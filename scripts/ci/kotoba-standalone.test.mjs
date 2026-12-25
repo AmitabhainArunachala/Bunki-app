@@ -167,10 +167,13 @@ function fixture(directory) {
   for (const rel of [
     'decks/player/mount.js',
     'decks/player/engine.js',
+    'decks/player/quick-answer.js',
     'decks/player/player.css',
     'decks/player/shared-mount.mjs',
     'modules/srs-ui-copy.mjs',
     'vendor/shared-study-engine/client/vendor/srs-core.mjs',
+    'modules/srs-days.mjs',
+    'modules/study-day.mjs',
     'shared-study-content.mjs',
     'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
     'data/fsrs-pin.json',

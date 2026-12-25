@@ -186,7 +186,7 @@ async function deckRow(origin) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: phone ? 844 : 1117 }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone,
     locale: LANG === 'ja' ? 'ja-JP' : 'en-US', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
   opened.push(context);
-  await context.addInitScript(() => { const m = HTMLMediaElement.prototype, play = m.play; m.play = function () { this.muted = true; return play.call(this); }; try { localStorage.setItem('kairo-voice-by-itself-v1', 'off'); } catch { /* none */ } });
+  await context.addInitScript(() => { const m = HTMLMediaElement.prototype, play = m.play; m.play = function () { this.muted = true; return play.call(this); }; try { localStorage.setItem('kairo-voice-by-itself-v2', 'off'); } catch { /* none */ } });
   await context.route('**/*', (route) => { const u = new URL(route.request().url()); return ['127.0.0.1', 'localhost'].includes(u.hostname) || !/^https?:$/.test(u.protocol) ? route.continue() : route.abort(); });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);

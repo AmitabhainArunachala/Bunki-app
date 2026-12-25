@@ -42,6 +42,10 @@ import {
   payloadHash,
   canonicalStringify,
 } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
+import {
+  PREVIEW_SCOPE,
+  grantPreviewDay,
+} from '../prototypes/corridor/shared-study-preview-day.mjs';
 import { buildSharedStudyBinding } from '../scripts/shared-study-binding.mjs';
 const root = new URL('../prototypes/corridor/', import.meta.url),
   read = (p) => JSON.parse(readFileSync(new URL(p, root)));
@@ -347,7 +351,7 @@ describe('Bunki canonical shared study consumer', () => {
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
         './shared-study-content-history.mjs': { createContentHistory },
-        './vendor/shared-study-engine/client/engine.mjs': { dayBounds, payloadHash },
+        './shared-study-preview-day.mjs': { PREVIEW_SCOPE, grantPreviewDay },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {
         bunkiSharedStudyHost: host,
@@ -397,7 +401,9 @@ describe('Bunki canonical shared study consumer', () => {
       expect(result.presentation).toBe(phone ? 'phone' : 'desktop');
       expect(queries).toEqual(['(max-width: 600px)']);
       expect(result.identity.learner).toBe('test-bunki-shared-preview');
-      expect(result.transport).toBeUndefined();
+      // the trial's own cards for each study day (tools/shared-study-preview-days.test.mjs), and no other authority
+      expect(Object.keys(result.transport)).toEqual(['reserveNewPermits']);
+      expect(result.canRequestNewCards).toBe(true);
       expect(result.isPaired).toBeUndefined();
     }
     for (const presentation of [undefined, 'phone', 'desktop']) {
@@ -405,6 +411,7 @@ describe('Bunki canonical shared study consumer', () => {
         bound = await mount({ host, phone: presentation !== 'phone' });
       expect(bound.result.presentation).toBe(presentation);
       expect(bound.result.identity).toBe(host.identity);
+      expect(bound.result.transport).toBeUndefined();
       expect(bound.queries).toEqual([]);
     }
     // The paired host returns a distinct frozen facade around the adapter

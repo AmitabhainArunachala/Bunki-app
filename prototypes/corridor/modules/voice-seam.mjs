@@ -88,7 +88,8 @@ export function sentencesOf(text) {
  * every surface, applied here to every sentence before it is asked for:
  *   - web and mail addresses are left out;
  *   - a run of Latin words (with the digits and joining marks inside it) is left out when it holds an English word:
- *     a run of four or more letters that is not a capital abbreviation;
+ *     a run of four or more letters that is not a capital abbreviation, or two short words side by side with a small
+ *     one among them ("So you can say", "Go to"), which are English too however short each is;
  *   - what stays is what a Japanese voice reads as Japanese: a single letter (Tシャツ, X線, ビタミンC), a short form
  *     of up to three letters (Web, pH, km), a capital abbreviation of up to five letters (AI, NHK, JAXA, SDGs, G7), a
  *     number with its unit (5km, 500kcal), and every number;
@@ -133,6 +134,41 @@ function spokenAsJapanese(token) {
   if (/^[0-9][0-9.,]*[A-Za-z]{1,4}$/u.test(plain)) return true;
   return (plain.match(/[A-Za-z]+/gu) || []).every((run) => run.length <= 3 || /^[A-Z]{1,5}s?$/u.test(run));
 }
+/** Small letters that are no English word on their own: the units (a number may stand before them, or a list of units),
+ * and the names a Japanese line writes in small letters beside another word (NHK NEWS web, au PAY). */
+const SMALL_NOT_ENGLISH = new Set(['km', 'cm', 'mm', 'nm', 'kg', 'mg', 'ml', 'dl', 'kl', 'cc', 'ha', 'kw', 'hz', 'db', 'kb', 'mb',
+  'gb', 'tb', 'bps', 'dpi', 'rpm', 'ppm', 'ppb', 'cal', 'kcal', 'fps', 'px', 'pt', 'web', 'au']);
+/** English that is English even alone ("So 昨日は…", "the 森"); in capitals (IT) it is an abbreviation and stays. */
+const ALWAYS_ENGLISH = /^(?:the|an|and|or|but|so|if|is|are|was|it|its|we|you|he|she|can|not|yes|oh)$/u;
+const smallWord = (token) => {
+  const plain = token.normalize('NFKC');
+  return /^[a-z]{2,}$/u.test(plain) ? !SMALL_NOT_ENGLISH.has(plain) : /^[A-Za-z]+['’][a-z]+$/u.test(plain);
+};
+const shortWord = (token) => smallWord(token) || /^[A-Z][a-z]{1,2}$/u.test(token.normalize('NFKC'));
+/** Whether a run of Latin tokens is English for all its short words: two words or more, one of them small (or one word that is
+ * English even alone). A number and
+ * its unit are neither (5 km, 10 cm). */
+function shortEnglish(tokens) {
+  // B to B, Q and A: capitals joined into one abbreviation
+  if (tokens.length === 3 && /^[A-Z][a-z]+[A-Z]$/u.test(tokens.join('').normalize('NFKC')) && tokens[0].length === 1) return false;
+  if (tokens.length === 1) return ALWAYS_ENGLISH.test(tokens[0].normalize('NFKC').replace(/^[A-Z](?=[a-z])/u, (c) => c.toLowerCase()));
+  const words = tokens.filter((token, at) => /[A-Za-z]/u.test(token.normalize('NFKC')) &&
+    !(at > 0 && /^[0-9][0-9.,]*$/u.test(tokens[at - 1].normalize('NFKC')) && !smallWord(token)));
+  return words.length > 1 && words.some(smallWord);
+}
+/** The short English words that only a comma or a stop parts from more of them ("Yes, you can say"; "Oh, no"), as the
+ * indexes of `runs` ({ start, end, tokens, cut }). An abbreviation beside them stays (WHO). */
+function shortEnglishBeside(raw, runs) {
+  const more = [];
+  const word = (run) => run.tokens.length === 1 && shortWord(run.tokens[0]);
+  for (const [at, run] of runs.entries()) {
+    if (run.cut || !word(run)) continue;
+    const near = [[runs[at - 1], run], [run, runs[at + 1]]].flatMap(([a, b], side) =>
+      a && b && /^[\s,.;:!?'"…-]+$/u.test(raw.slice(a.end, b.start)) ? [side ? b : a] : []);
+    if (near.some((other) => other.cut || (word(other) && [run, other].some((one) => smallWord(one.tokens[0]))))) more.push(at);
+  }
+  return more;
+}
 /** Where `raw` goes unsaid, as [start, end) ranges. `all` leaves out every Latin word, not only the English ones. */
 function unsaid(raw, all) {
   const cuts = [];
@@ -142,13 +178,23 @@ function unsaid(raw, all) {
     cuts.push([match.index, match.index + length]);
     masked = masked.slice(0, match.index) + ' '.repeat(length) + masked.slice(match.index + length);
   }
+  const runs = [];
   for (const match of masked.matchAll(all ? LATIN_TOKEN : LATIN_PHRASE)) {
     if (!HAS_LATIN.test(match[0])) continue;
-    if (!all && (match[0].match(LATIN_TOKEN) || []).every(spokenAsJapanese)) continue;
-    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const tokens = match[0].match(LATIN_TOKEN) || [];
+    // half of a word with an accent in it (Pokémon GO) is no short English word
     const end = match.index + match[0].length;
-    const counted = /\p{Script=Han}/u.test(raw[end] || '') ? match[0].match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
-    cuts.push([match.index, end - (counted ? counted[0].length : 0)]);
+    const whole = !/\p{Script=Latin}/u.test((raw[match.index - 1] || '') + (raw[end] || ''));
+    runs.push({ start: match.index, end, text: match[0], tokens,
+      cut: all || (whole && shortEnglish(tokens)) || !tokens.every((token, at) => spokenAsJapanese(token) ||
+        (at > 0 && /^[0-9０-９][0-9０-９.,]*$/u.test(tokens[at - 1]) && SMALL_NOT_ENGLISH.has(token.normalize('NFKC')))) });
+  }
+  if (!all) for (const at of shortEnglishBeside(masked, runs)) runs[at].cut = true;
+  for (const run of runs) {
+    if (!run.cut) continue;
+    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const counted = /\p{Script=Han}/u.test(raw[run.end] || '') ? run.text.match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
+    cuts.push([run.start, run.end - (counted ? counted[0].length : 0)]);
   }
   return cuts.sort((a, b) => a[0] - b[0]);
 }
@@ -417,13 +463,13 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
 
   /* A sentence on its way to the server is one request, whoever asks for it while it travels (the re-check's R1, fr2).
    * Each asker waits for it, leaves it (its read stopped: a request nobody waits for and nobody kept is aborted, as
-   * before) or gives it up (its read was cut by the ear's own time limit: the request runs on, and its clip is kept so
+   * before) or gives it up (its read was cut by a selection's own time limit: the request runs on, and its clip is kept so
    * the next ask plays at once, the review's K3). Asking again while it travels joins it: never a second request.
    * A request its only asker gave up on belongs to nobody: however it ends, nothing is recorded against the server,
    * nothing is told and nothing else is paused. While anyone waits, its end is theirs, as it always was: a refusal is
    * recorded once and each asker's read ends with it. One end is not the joiner's: the time a request ran out of, or the
    * connection it lost, was its sender's; when the sender no longer waits, whoever joined it asks once on its own, now
-   * that the first is over, and that request's end is theirs (otherwise the ear's lost request ends the read that
+   * that the first is over, and that request's end is theirs (otherwise a selection's lost request ends the read that
    * reached its sentence: John, 2026-11-11, only pause stops a read). */
   const flights = new Map();   // transport key → { key, transport, askers, sender, kept, stop }
   const ON_THE_WAY = new Set(['voice-timeout', 'network-failed']);
@@ -688,7 +734,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** Read sentences aloud. `sentences` is [{ text, recorded? }]; one read at a time: this one ends whatever was speaking.
    * `onSentence(index)` says which sentence starts; `onSource(source)` then says where it comes from ('recorded' or
    * 'server'). A read that cannot be voiced ends with onState('error', reason). Returns the read's own controls.
-   * `press`: the read is his press (a tap on a voice control, a tap the ear reads, play on the bar or the lock screen),
+   * `press`: the read is his press (a tap on a voice control, the Listen button beside a selection, play on the bar or the lock screen),
    * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not.
    * Without `press` the server is only asked for its read-only cache; such a read never synthesizes. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
@@ -818,7 +864,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       },
       stop: () => { if (!owner.ended) queue.stop(); },
       /** The read ends now, as stop() does, but a sentence already asked of the server is still received and kept, so
-       * asking for it again plays at once (the ear's own time limit, the review's K3); if nobody else asks for it, its
+       * asking for it again plays at once (a selection's own time limit, the review's K3); if nobody else asks for it, its
        * end, whatever it is, is nobody's (the re-check's R1). */
       cut: () => { if (!owner.ended) { owner.keep = !owner.reader; queue.stop(); } },
       jump: (index) => {

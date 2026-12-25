@@ -119,3 +119,6 @@ scripts/ci/star-words.node.mjs
 design/studio/
 .agents/skills/make-word-card/
 .claude/skills/
+
+# Answers from Anki's own engine, written by tools/fixtures/anki/generate.py and read as they came.
+tools/fixtures/anki/anki-26.11-histories.json

@@ -5,13 +5,13 @@
  *   node prototypes/corridor/tools/review-all/webkit-network-gone.mjs --site <built site> [--engine webkit|chromium]
  *        [--width 390] [--port 19588] [--mode gone|airplane|playwright]
  *
- * Online, the ear says one sentence of an article (armed tap) and the clip is kept on the device. The page is loaded again
+ * Online, Listen on a selected sentence of an article says it, and the clip is kept on the device. The page is loaded again
  * and the article opened. Then the network goes:
  *   gone       the site's server and the stand-in voice server are both shut (every request now fails at the socket);
  *   airplane   the same, and the page is told it is offline (navigator.onLine false and the offline event), as a phone
  *              in airplane mode is;
  *   playwright Playwright's own offline switch (the builder saw it refuse the kept clip's blob: address in WebKit).
- * The same sentence is tapped again: PASS when the voice element plays a clip longer than the priming silence with no
+ * The same sentence is selected and Listen pressed again: PASS when the voice element plays a clip longer than the priming silence with no
  * media error, and no speak request reached the stand-in. */
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -36,10 +36,10 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
 process.env.REVIEW_BASE = `http://127.0.0.1:${PORT}/`;
-const { open, openArticle, earMark, earState } = await import('../review-ear/lib.mjs');
+const { open, openArticle } = await import('../voice-review-lib.mjs');
 
 const s = await open({ engine: ENGINE, width: WIDTH, voicePort: PORT + 1, clipSeconds: () => 0.8 });
-const { page, press, context } = s;
+const { page, context } = s;
 await context.addInitScript(() => {
   window.__ev = [];
   for (const type of ['playing', 'error']) document.addEventListener(type, (e) => {
@@ -49,9 +49,11 @@ await context.addInitScript(() => {
 });
 const failed = [];
 page.on('requestfailed', (r) => { if (/\/v1\/audio\//.test(r.url())) failed.push(new URL(r.url()).pathname); });
-const tapWord = async (n) => {
-  const w = page.locator('.reader .tok.content').nth(n); await w.scrollIntoViewIfNeeded(); const b = await w.boundingBox();
-  if (s.phone) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+const listenTo = async (n) => {
+  const w = page.locator('.reader .tok.content').nth(n); await w.scrollIntoViewIfNeeded(); await s.sleep(300);
+  await w.evaluate((el) => getSelection().selectAllChildren(el));
+  await page.locator('.read-selection').waitFor({ state: 'visible' });
+  await page.locator('.read-selection').dispatchEvent('click');
 };
 const keptKeys = () => page.evaluate(() => new Promise((done) => {
   const req = indexedDB.open('bunki-voice-clips-v2');
@@ -61,9 +63,8 @@ const keptKeys = () => page.evaluate(() => new Promise((done) => {
 let verdict = { pass: false };
 try {
   await openArticle(s, { start: false });
-  await press(await earMark(page)); await s.sleep(300);
   const n0 = s.fake.speaks().length;
-  await tapWord(8); await s.sleep(3000);
+  await listenTo(8); await s.sleep(3000);
   const online = { asked: s.fake.speaks().slice(n0).map((r) => r.text), events: await page.evaluate(() => window.__ev) };
   const kept = await keptKeys();
   await openArticle(s, { start: false });
@@ -75,11 +76,10 @@ try {
     if (MODE === 'airplane') await page.evaluate(() => { Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline')); });
   }
   await page.evaluate(() => { window.__ev = []; });
-  await press(await earMark(page)); await s.sleep(300);
-  await tapWord(8); await s.sleep(3000);
+  await listenTo(8); await s.sleep(3000);
   const events = await page.evaluate(() => window.__ev);
-  const after = { asked: s.fake.speaks().length - speaksBefore, failed: [...failed], events, ear: await earState(page),
-    line: await page.evaluate(() => [...document.querySelectorAll('.ear-spot')].map((x) => x.lastElementChild).find((x) => x && !x.hidden)?.textContent || '') };
+  const after = { asked: s.fake.speaks().length - speaksBefore, failed: [...failed], events,
+    line: await page.evaluate(() => { const why = document.querySelector('.read-selection-why'); return why && !why.hidden ? why.textContent : ''; }) };
   const played = events.some((e) => e.type === 'playing' && e.d > 0.2);
   const errored = events.some((e) => e.type === 'error');
   verdict = { pass: online.asked.length > 0 && kept.length > 0 && played && !errored && after.asked === 0, mode: MODE, online, kept: kept.length, after };

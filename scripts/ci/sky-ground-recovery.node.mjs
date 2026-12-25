@@ -16,8 +16,10 @@ function model({
   hidden = false,
   covered = false,
   initial = 'star7',
+  refusedAtSwitch = false,
 } = {}) {
   const log = [];
+  let choice = '';
   const make = (id) => ({
     isConnected: true,
     closest: () => null,
@@ -51,15 +53,25 @@ function model({
     status: {},
     gaveBack: false,
     switching: false,
+    // Since Q03 (3182d4701, 17 Dec, "preserve live star7 API and clear stale kyoto choice on switch-time
+    // GPU refusal") the switch probes the drawing before the standing sky leaves, and a street that stands
+    // down clears the stored Kyoto choice. The model carries both: the standing sky's api (gone once it
+    // leaves), and the stored choice. The context is lost after departure unless refusedAtSwitch.
+    api: {},
+    visitChoice: () => choice,
     leaveStanding: () => {
+      ctx.api = null;
       log.push('leave');
     },
-    keepVisitChoice: (v) => log.push(v),
+    keepVisitChoice: (v) => {
+      choice = v;
+      log.push(v);
+    },
     dataUrl: 'local',
     settle: (s) => log.push(s),
     drawingRefused: () => {
       log.push('probe');
-      return 'no webgl2';
+      return refusedAtSwitch || ctx.api === null ? 'no webgl2' : null;
     },
     giveBack: () => {
       ctx.gaveBack = true;
@@ -75,10 +87,12 @@ test('loss after departure falls through the new ground, retries stars, and retu
   const { ctx, log } = model();
   await ctx.switchTo('kyoto');
   assert.deepEqual(log, [
+    'probe',
     'kyoto',
     'leave',
     'loading',
     'probe',
+    'stars',
     'leave',
     'probe',
     'restore',
@@ -87,7 +101,7 @@ test('loss after departure falls through the new ground, retries stars, and retu
   assert.equal(ctx.switching, false);
   assert.equal(ctx.status.kyoto, 'no webgl2');
   await ctx.switchTo('stars');
-  assert.equal(log.length, 8);
+  assert.equal(log.length, 10);
 });
 test('lost context never steals focus from another route, background tab or intervening action', async () => {
   for (const opt of [
@@ -125,4 +139,12 @@ test('a freshly installed chart brings all of its static imports, with GPU rende
   assert.ok(visit.size >= 4);
   for (const path of ['sky/kyoto/kyoto.mjs', 'sky/star7/sky-world.js'])
     assert.ok(!shell.includes("'" + path + "'"), path);
+});
+test('a refusal at the switch itself keeps the standing stars and hands the focus back to the switch', async () => {
+  const { ctx, log } = model({ refusedAtSwitch: true });
+  await ctx.switchTo('kyoto');
+  assert.deepEqual(log, ['probe', 'switch']);
+  assert.equal(ctx.standing, 'star7');
+  assert.equal(ctx.gaveBack, false);
+  assert.equal(ctx.status.kyoto, 'no webgl2');
 });

@@ -782,7 +782,7 @@ void main(){
     let hover = -1, hoverKind = '', grabbed = false, pullBack = 0; const openK = { x: 0, v: 0 }, famS = { x: 0, v: 0 };
     const pinch = { ids: new Map(), d0: 0, mx: null, my: null, fresh: false, anc: null };
     const hand = { anc: null, kind: '', gx: 0, gy: 0, px: 0, py: 0, rx: 0, ry: 0, t: 0, va: 0, vp: 0, sp: 0, free: 0 };   // (the hold, 2026-11-25) what the hand has taken hold of among the stars; where that must stand in this frame (gx, gy); for two fingers on a trackpad the pointer's place (px, py), how far the fingers have gone that the eye has not yet shown (rx, ry) and how fast the sky passes under the pointer (sp, px a second); when the hand last moved; how fast the eye is being turned and tilted (va, vp); free: frames in which the planes may be decided although the hand holds
-    const wh = { t: 0, kind: '', anc: null, po: 0, pp: 0, m: 0, fresh: true, mute: false, gs: 1 };   // (the hand, 2026-11-24) the stream of the wheel: when its last step came, what sends it, what it holds, how large the last step was
+    const wh = { t: 0, kind: '', anc: null, po: 0, pp: 0, m: 0, fresh: true, mute: false, gs: 1, at: -1e9 };   // (the hand, 2026-11-24) the stream of the wheel: when its last step came, what sends it, what it holds, how large the last step was
     const view = S.view = { eye: [0, 0, RE], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], over: 0 };
     W.cam = cam; W.tgt = tgt;
     W.famLift = () => (S.small ? 0.15 : 0.105);   // a whole family opened: the eye looks up this much, so the family stands in the sky above the horizon and the sea of clouds, not in them
@@ -1189,7 +1189,7 @@ void main(){
      * before the first touch; pIn: how far the touched star has come in (0..1, on the clock of the eye's own movement); pOut, ank: how far the star let go has gone back; dim0: the light of the others when
      * the movement began; thread: the word the eye is flying along, lit from star to star for the whole flight; pHits: the partner kanji written past each word of a touched star. */
     star.places = []; star.rest = null; star.pIn = 0; star.pOut = 1; star.ank = null; star.dim0 = 0; star.thread = null; star.pHits = []; star.aHits = []; star.ownK = new Uint8Array(4096); star.hold1 = 0; star.hold0 = 0; star.wish = -1; star.selX = 0; star.selY = 0;
-    star.wv = null; star.wvOut = null; star.wvK = 0; star.vHits = [];   // (star6) the word's own view: the word that is open, the one that is leaving, how much of either is there (0..1), and what can be touched in it (see wordOpen)
+    star.wv = null; star.wvOut = null; star.wvK = 0; star.wvP = false; star.wpK = 0; star.vHits = [];   // (star6) the word's own view: the word that is open, the one that is leaving, how much of either is there (0..1), and what can be touched in it (see wordOpen)
     W.star = star; W.figRed = true;   // the figure lines: fine vermilion (the sky's own seal red), as on the ceiling of the Kitora tomb; false = the sky's pale line colour. Judged live in 藍: red separates a figure from a word's gold line at once
     /* (star7) THE FAMILIES STAND APART, AND EACH HAS ONE PLACE. Star Sky 6 laid the families edge to edge and drew them through a lens: the family in the middle of the view large, the
      * others small and pushed aside, and all of that changed as the eye turned and for a third of a second after the hand had stopped. Here nothing is drawn through a lens. Every family is
@@ -1742,6 +1742,7 @@ void main(){
      * the places that printed the whole), else the table's. null where the file has no table: each place then prints what it printed before. */
     function kanjiSay(k) { const ln = W.kLine && W.kLine[k], kj = W.D.kanji[k]; if (!ln || !kj) return null; return { rd: ln[0] || ln[1] || '', gl: ln[2], gl1: ln[2] === cutT(kj[1]) ? kj[1] || '' : ln[2] }; }
     W.kanjiSay = kanjiSay;
+    W.wordGloss = (wi, size, room) => wordGloss(wi, size, room); W.spW = (sp, size) => spW(sp, size); W.pushKno = (x, y, size, sp, a) => pushKno(x, y, size, sp, null, a, 0, true);   /* (20 Dec) for the page layer's word view: the same cut of a meaning, the same measure of type, the same ground under small type */
     /** How the open word is read, over which of its characters: a copy of readShown (wordLayout may give up the cut where the kana would be too small to read). */
     function wordRead(wi) { const r = readShown(wi); return { kind: r.kind, whole: r.whole, per: r.per }; }
     /* a meaning cut to the room it has: whole senses first, then the first sense cut short */
@@ -1872,7 +1873,11 @@ void main(){
     }
     /* the open word leaves: it fades where it stands (it is not cut off) */
     function wordShut() { const st = star, v = st.wv; if (!v) return; if (v.inside) v.inside.disabled = true; st.wv = null; st.wvOut = S.reduced || v.a < 0.03 ? null : v; st.vHits.length = 0; st.dim0 = st.selS.x; if (!st.ank) st.pOut = 0; }
-    W.starWordOpen = wordOpen;
+    /* (20 Dec, John: "for a user it seems random") ONE VIEW OF A WORD from every way in. A word opened from a star's ring, from where it floats, from beside another word, from the trail, the
+     * search, the inlay or the chart used to open this column view; the same word opened from another order, a map or the street opened the page layer's map. Every way in now asks the page
+     * layer for its one word view (sky-web.js web.word: the map, with this view's type set into it), with the same letter and the same place it was touched. The column view stays here, unasked. */
+    W.starWordView = wordOpen; W.starWordShut = wordShut;
+    W.starWordOpen = (wi, o) => (W.web && W.web.word ? W.web.word(wi, o || {}) : wordOpen(wi, o));
     W.starWordKanji = (k) => { const v = star.wv; if (!v || !(star.con[k] >= 0)) return false; return starGo(k, { via: v.wi, keep: true, quiet: true, fwd: star.places.find((p) => p.w == null && p.k === k) || true }); };   // one of the open word's kanji touched: the eye goes to that kanji, and the word he came from stands first on its ring. (truth round) Both names go forward: the word stays on the way he came (宙 > 火 > 花火 > 火) and Escape comes back to it. The kanji he came from is arrived at as before, with its ring and its steps as he left them and the eye where it stood there (o.fwd: that place, copied)
     /** (builder 4) A family's title, read from the file and the kanji table: its radical's readings (the radical as a kanji: 人 ひと・ジン・ニン; where the radical is no kanji of the table, its Japanese name),
      * its meaning, what the red line is and how many kanji carry it, and the door to all of them. */
@@ -2438,9 +2443,10 @@ void main(){
         /* and the sea of clouds: from its top down nothing is written (type on white cloud is neither read nor gone); what stands there is a point of light until the eye lifts it clear */
         if (st.fzS < 0.3) { const a = cam.a + cam.yaw.x, E = view.eye, el = -0.225; stc[0] = E[0] + 20000 * Math.sin(a) * Math.cos(el); stc[1] = E[1] + 20000 * Math.sin(el); stc[2] = E[2] + 20000 * Math.cos(a) * Math.cos(el); st.seaY = sproj(stc, 0, sp4) ? sp4[1] : Hd; if (st.seaY < Hd) ygAdd(Wd / 2, (st.seaY + Hd) / 2 + 8, Wd / 2, (Hd - st.seaY) / 2, 1 - st.fzS / 0.3); } else st.seaY = Hd;   // (builder 4: also while a star is touched. Its ring of words keeps clear of the sea by its own layout, and no dimmed kanji is left standing on the cloud)
         const eg = sm ? 12 : 26; ygAdd(eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd - eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd / 2, (sm ? 40 : 30) / 2, Wd / 2, (sm ? 40 : 30) / 2, 1); }
-      const unit = st.unit, far = 1 - smooth(8.5, 12, unit), near = smooth(42, 70, unit), sel = st.sel, selK = st.selS.x, selC = sel >= 0 ? st.con[sel] : st.con1, dimA = 1 - 0.7 * S.dim.x, LK = LENS.K, tf = pal.textFar;
+      const unit = st.unit, far = 1 - smooth(8.5, 12, unit), near = smooth(42, 70, unit), sel = st.sel, selK = st.selS.x, selC = sel >= 0 ? st.con[sel] : st.con1, dimA = 1 - (W.web && W.web.wordOpen && W.web.wordOpen() ? 0.88 : 0.7) * S.dim.x /* (20 Dec) behind an open word the stars' writing steps further back, as it did behind the column view: no writing of the sky under the word's */, LK = LENS.K, tf = pal.textFar;
       /* the constellations in view: the one the eye faces (the one nearest the middle of the view: it leads), their figures, their names */
-      st.nHits.length = 0; st.aHits.length = 0; let face = -1, fb = -2; const lim = visLim();   // (the families at the edge are drawn in toward the middle: the eye takes in a wider ring than the frame alone would hold)
+      st.wvP = !!(W.web && W.web.wordOpen && W.web.wordOpen());   /* (20 Dec) the page layer's word view is open (sky-web.js): behind it, as behind the star6 word's own view, the sky writes nothing; every kanji, word, kana word and name is a point of light, and no figure is drawn (wvOn, the field, the river, st.wvK) */
+      st.nHits.length = 0; st.aHits.length = 0; let face = -1, fb = -2; let nFig = 0; const lim = visLim();   // (the families at the edge are drawn in toward the middle: the eye takes in a wider ring than the frame alone would hold)
       for (const c of st.cons) { c.vis = c.ok && visCos(c) > lim; if (c.vis && c.n > fb) { fb = c.n; face = c.i; } }
       if (st.leadCi >= 0 && LK > 0.5) face = st.leadCi; if (st.fzS > 0.5) face = -1; st.face = face;   // (the family that leads is the one the eye faces; in the farthest view no family is faced: all stand alike round the zenith)
       // Retain the near viewpoint across a fold. Neither a flyover nor a new
@@ -2477,7 +2483,7 @@ void main(){
       const ankK = st.ank ? st.ank.k : -1, CS_T = st.lay ? st.lay.cs : sm ? 70 : 104; let hullOn = false, hullX = 1, hullY = 1;
       for (const q of [sel, ankK]) if (q >= 0 && sproj(st.P, q * 3, sp3)) { const cq = st.cons[st.con[q]], fg = st.role[q] === 0, w = q === sel ? st.hold1 : st.hold0, csq = lerp(20, CS_T, w); if (!cq.ok) continue; if (fg) lpt(cq, sp3, 1); else lptD(cq, sp3, layOf(q), cq.mS); ygAdd(sp3[0], sp3[1], csq * 0.56, csq * 0.6, w, swF(cq, fg ? 1 : layOf(q)));
         if (q === sel && st.lay) { const s = clamp(st.lay.open, 1, st.lay.steps) - 1; st.selX = sp3[0]; st.selY = sp3[1]; { const out7 = ringOut(st.cs[q] || 0, st.lay.cs); hullX = (st.lay.hx[s] || 100) + out7; hullY = (st.lay.hy[s] || 100) + out7; } hullOn = st.fzS < 0.5; } }
-      const wvOn = !!st.wv && st.fzS < 0.5; if (wvOn) hullOn = true;   // (star6) a word is open: the whole view is its room, so every kanji and every name is a point of light (see wordOpen)
+      const wvOn = (!!st.wv || st.wvP) && st.fzS < 0.5; if (wvOn) hullOn = true;   // (star6) a word is open: the whole view is its room, so every kanji and every name is a point of light (see wordOpen)
       const inHull = (x, y) => hullOn && (wvOn || Math.pow((x - st.selX) / hullX, 4) + Math.pow((y - st.selY) / hullY, 4) < 1);
       const flyHide = !!(st.fly && st.fly.arc && st.fly.L > 0.15), thA = st.thread ? st.thread.a : -1, thB = st.thread ? st.thread.b : -1;   // (a long flight: between its two stars the sky is points of light and the lit thread; no stranger's character or name streaks past. They go as the eye begins to draw back and are written again when it has arrived)
       // A chart choice names an actual member when one exists. It takes the first
@@ -2511,10 +2517,10 @@ void main(){
         const la = Math.max(A, .95 * carried, opening && c.i === frontCi ? .48 : 0) * dimA * tierA * lerp(lerp(0.36, 0.8, far) * fall, 0.9, lit) * (1 - 0.3 * near * (1 - lit)) * (c.i !== selC ? 1 - 0.7 * selK : 1 - selK) * (1 - st.wvK) /* (star6: no stroke of a figure is drawn behind an open word) */, lw = lerp(1.0 + 0.4 * far, 1.15, lit);
         if (W.figRed) { const kr = smooth(0.1, 0.6, lit); figC[0] = lerp(hc[0], pal.cord[0], kr); figC[1] = lerp(hc[1], pal.cord[1], kr); figC[2] = lerp(hc[2], pal.cord[2], kr); } else { figC[0] = hc[0]; figC[1] = hc[1]; figC[2] = hc[2]; }   // full vermilion for the family that leads or holds a touched star; every other figure is a pale line at about a third
         if (wash) c.ink7 = smooth(0.3, 0.85, lit) * (1 - smooth(0.15, 0.5, st.fzS)) * (1 - smooth(W.inkN7[0], W.inkN7[1], c.uc));   /* (level-up, the next look: written for the family in front; not in the folded ring; thinning away as the eye comes nearer than the figure is large: by the family's own unit on the screen, 34 at the opening view, whatever rank it stands in; it is whole through the first spread and gone before the kanji stand a hundred px high) */
-        if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, false, carried); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
+        if (c.figN >= 3) { if (la > 0.02) nFig += 1; if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, false, carried); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         // At the chart scale its live seals carry the names. Before the
         // chart is available use the native signs, still at reading size.
-        if (W.nightChart?.fanned || !W.fonts || flyHide || st.wv || st.wvOut || !sproj(c.NF, 0, sp3)) continue;
+        if (W.nightChart?.fanned || !W.fonts || flyHide || st.wv || st.wvOut || (W.web && W.web.wordOpen && W.web.wordOpen()) || !sproj(c.NF, 0, sp3)) continue;   /* (20 Dec) nor while a word is open in the page layer's word view */
         lpt(c, sp3, 1);
         let x = sp3[0] + c.fx + swX(c, 1), y = sp3[1] + 6 + c.fy + swY(c, 1);
         const zf = Math.max(st.fzS, far);
@@ -2658,12 +2664,12 @@ void main(){
         }
       }
       /* the moon hides what is behind it (moonK). Only the family of a touched star, when it stands before the moon, makes the moon step back, so that what he touched can be read whole */
-      if (wvOn && LENS.mr > 0 && wordOnMoon(st.wv)) onMoon += 1;   // (star6: and when an open word's writing would stand before the moon)
+      if (wvOn && st.wv && LENS.mr > 0 && wordOnMoon(st.wv)) onMoon += 1;   // (star6: and when an open word's writing would stand before the moon)
       if (hullOn && !wvOn && LENS.mr > 0 && Math.pow((st.selX - LENS.mx) / (hullX + LENS.mr), 4) + Math.pow((st.selY - LENS.my) / (hullY + LENS.mr), 4) < 1) onMoon += 1;   // (and when the touched star's ring of words would stand before the moon)
       spring(st.moonS, onMoon ? 1 : 0, 3.2, dt); if (S.reduced) { st.moonS.x = onMoon ? 1 : 0; st.moonS.v = 0; } S.moonH = clamp(st.moonS.x, 0, 1) * st.kk;
       drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.72 * distance, opening ? front : -1); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
       { let kIn = 0; for (let q = 0; q < st.nShown; q += 1) { const k = st.shown[q]; if (st.sx[k] > 0 && st.sx[k] < Wd && st.sy[k] > 0 && st.sy[k] < Hd - S.foot) kIn += 1; }   // what the frame holds, for whoever measures it: lights (points of words, of stars, of the river) and what can be read (characters, words, kana, names)
-        W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
+        W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, figures: nFig, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
       // Distinct from countable text and selectable cells. A test can
       // distinguish an occluded bearing from a wrongly attributed one.
       if (passage) W.starStats.fold = { ci: passage.ci, amount: passage.amount, mark: foldSign(passage, st) };
@@ -2748,7 +2754,7 @@ void main(){
             if (W.fonts) {
               const held = cap && j === 0 && st.capAt[k] === fnow, pad = cap ? 0 : 2.4;
               const capE = cap ? capG[5] : 0;
-              const eligible = ws >= 18 && !st.wv && !st.wvOut && selK < 0.5 && !mark
+              const eligible = ws >= 18 && !st.wv && !st.wvOut && !st.wvP && selK < 0.5 && !mark
                 && y < foot - 8 && (own || dome < 0.3)
                 && (cap ? st.ca[k] > 0.5 : own || (st.on[k] === 1 &&
                   j < (fig ? 2 + Math.floor((st.cs[k] - 20) / 10) : Math.floor((st.cs[k] - 9) / 7))))
@@ -2811,7 +2817,7 @@ void main(){
       if (W.nightChart?.ready) { rv.nm.on = rv.nm.a = 0; rv.nm.at = fnow; }
       else if (W.fonts) { let bi = -1, bd = 1e9, bx = 0, by = 0; for (let q = 0; q < rv.names.length; q += 1) { if (riverAt(rv.names[q], 0) < 0) continue; const x = rv3[0], y = rv3[1]; if (y < 40 || y > foot - 30 || (dome > 0.3 && y > S.py)) continue; const dd = Math.abs(x - S.px); if (dd < bd) { bd = dd; bi = q; bx = x; by = y; } }
         const nm = rv.nm, s1 = S.small ? 11 : 12.5, s2 = S.small ? 9.5 : 10.5, tj = '天の川 かな', te = 'the river of kana', w1 = wideOf(tj, s1, 0.5), w2e = ja ? 0 : wideOf(te, s2, 0.5), hw = (w1 + (w2e ? 8 + w2e : 0)) / 2 + 4, hh = s1 * 0.7 + 2;
-        let on = false; if (bi >= 0 && bd < Wd * 0.46 && selK < 0.5 && !st.wv && clearAt(bx, by, hw)) { const room = ygFree(bx, by, hw, hh); on = nm.on && nm.q === bi ? room > 0.4 : room > 0.6; if (on) ygAdd(bx, by, hw, hh, 1); } nm.on = on ? 1 : 0; nm.q = bi; nm.a = nm.at === fnow - 1 ? fadeTo(nm.a, on ? 1 : 0, stepA) : on ? 1 : 0; nm.at = fnow; bx += ox; by += oy;
+        let on = false; if (bi >= 0 && bd < Wd * 0.46 && selK < 0.5 && !st.wv && !st.wvP && clearAt(bx, by, hw)) { const room = ygFree(bx, by, hw, hh); on = nm.on && nm.q === bi ? room > 0.4 : room > 0.6; if (on) ygAdd(bx, by, hw, hh, 1); } nm.on = on ? 1 : 0; nm.q = bi; nm.a = nm.at === fnow - 1 ? fadeTo(nm.a, on ? 1 : 0, stepA) : on ? 1 : 0; nm.at = fnow; bx += ox; by += oy;
         if (nm.a > 0.02 && bi >= 0) { const al = A * hush * nm.a * WR_AL * moonK(bx, by, hw) * edgeK(bx, by), x0 = bx - hw + 4; rvC[0] = lerp(tc[0], tf[0], WR_DK); rvC[1] = lerp(tc[1], tf[1], WR_DK); rvC[2] = lerp(tc[2], tf[2], WR_DK); inkUnder(bx, by, 2 * hw - 8, s1 * 1.2, s1 * 1.2, rvC, al);   /* (round 2: the river's name was written at 60%; see WR_ON) */
           const sj = spriteFor('rvJ', tj, 'w', s1 * d, null, 460, true); if (sj) { pushKno(x0 + w1 / 2, by, s1, sj, null, al, 0, true); pushLabel(x0 + w1 / 2, by, s1, sj, 0, rvC, al, mk, 0, 0); }
           if (w2e) { const se = spriteFor('rvE', te, 'e', s2 * d, null, 455, true); if (se) pushLabel(x0 + w1 + 8 + w2e / 2, by + (s1 - s2) * 0.3, s2, se, 0, rvC, al, mk, 0, 0); } } }
@@ -3018,7 +3024,7 @@ void main(){
           st.selS.x = clamp(st.dim0 + ((st.sel >= 0 || st.wv ? 1 : 0) - st.dim0) * (st.sel >= 0 ? pi : st.wv ? st.wv.a : po), 0, 1); st.selS.v = 0; st.selA = st.pIn;
           /* (star6) the word's own view on its own clock: from the touch, as long as its one movement takes (v.T, see wordOpen; on the second half of the eye's way where a step back makes the eye travel); the one that leaves takes a little over a quarter of a second */
           { const v = st.wv, vo = st.wvOut; if (v) { if (S.reduced) v.a = 1; else if (fl && fl.tr && v.fly) v.a = Math.max(v.a, e5((fl.t - 0.5) / 0.5)); else { v.fly = false; v.a = Math.min(1, v.a + dt / (v.T || 0.45)); } }
-            if (vo) { vo.a -= dt / 0.28; if (vo.a <= 0 || S.reduced) st.wvOut = null; } st.wvK = Math.max(v ? v.a : 0, st.wvOut ? st.wvOut.a : 0); }
+            if (vo) { vo.a -= dt / 0.28; if (vo.a <= 0 || S.reduced) st.wvOut = null; } st.wpK = S.reduced ? (st.wvP ? 1 : 0) : clamp((st.wpK || 0) + (st.wvP ? dt : -dt) / 0.28, 0, 1); st.wvK = Math.max(v ? v.a : 0, st.wvOut ? st.wvOut.a : 0, st.wpK); }
           if (st.prev) { st.prev.a -= dt / 0.25; if (st.prev.a <= 0 || S.reduced) { layMarks(st.prev.lay, 2, 0); st.prev = null; } }   // the words of the star let go leave in a quarter of a second (they are not cut off)
           if (st.thread && !(fl && fl.thread)) { st.thread.a1 -= dt / 0.25; if (st.thread.a1 <= 0 || S.reduced) st.thread = null; } }   // the thread he flew along stays lit until he has arrived, then gives way to the same word in the star's own ring
         const isFar = star.fzTo > 0.5; if (isFar !== star.far) { star.far = isFar; if (W.onOver && on) W.onOver(isFar); } }
@@ -3195,7 +3201,25 @@ void main(){
       let best = -1, ba = 1e12; for (let c = 0; c < nc; c += 1) { if (cb.n[c] < 3) continue; const pad = 22, w = cb.x1[c] - cb.x0[c], h = cb.y1[c] - cb.y0[c]; if (w * h < 900) continue; if (px < cb.x0[c] - pad || px > cb.x1[c] + pad || py < cb.y0[c] - pad || py > cb.y1[c] + pad) continue; const ar = (w + 2 * pad) * (h + 2 * pad); if (ar < ba) { ba = ar; best = c; } }
       return best;
     }
-    W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon = (ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
+    /* (21 Dec) THE VIEW BEFORE A SEARCH, kept and given back (sky-web.js retNow, goRet): where the eye stands and looks, its width of view and nearness (eyeGoal), the touched star with
+     * the steps that were open at it, the way he came (places) and where he stood before the first touch (rest), the framed family, the order and the view from above. Given back, the
+     * eye flies there as one step back does, and the touched star is touched again as he left it. */
+    const viewCopy = (v) => (v ? Object.assign({}, v, v.E ? { E: v.E.slice() } : null) : v);
+    W.starSnap = () => ({ lens: W.lens, view: eyeGoal(), sel: star.sel, open: star.lay ? star.lay.open : 1, why: star.why, places: star.places.map((p) => Object.assign({}, p, { view: viewCopy(p.view) })), rest: viewCopy(star.rest), con1: star.con1, over: tgt.ov > 0.5, tgt: { yaw: tgt.yaw, pitch: tgt.pitch, offY: tgt.offY, offZ: tgt.offZ }, a: cam.a + cam.yaw.x });
+    W.starRestore = (s) => {
+      if (!s || !star.ok) return false;
+      if (s.lens && s.lens !== 'star') { if (W.lens !== s.lens) setLens(s.lens); if (s.over !== tgt.ov > 0.5) setOver(s.over); Object.assign(tgt, s.tgt); cam.aTo = s.a; return true; }
+      if (W.lens !== 'star') setLens('star'); if (tgt.ov > 0.5) setOver(false);
+      if (s.sel >= 0 && star.con[s.sel] >= 0) {
+        const pl = s.places.map((p) => Object.assign({}, p, { view: viewCopy(p.view) })); let at = -1; for (let q = pl.length - 1; q >= 0; q -= 1) if (pl[q].k === s.sel) { at = q; break; }
+        if (at < 0) { pl.push({ k: s.sel, open: s.open, why: s.why, via: -1, view: null }); at = pl.length - 1; }
+        pl.length = at + 1; Object.assign(pl[at], { view: viewCopy(s.view), open: s.open, why: s.why }); star.places = pl; star.rest = viewCopy(s.rest);
+        starGo(s.sel, { back: at }); star.places[at].view = viewCopy(s.view); star.con1 = s.con1; starFlyTo(s.view.E, s.view.a, s.view.p, s.view.lf, s.view.fz || 0, { tr: true, arc: true });   /* (starGo keeps the eye of the star he leaves in that star's place: if the search had flown to this very star, that was the searched view, so the kept one is flown to after it) */
+        if (W.onStar) W.onStar(); return true; }
+      W.starLetGo(true); star.places.length = 0; star.rest = viewCopy(s.rest); star.con1 = s.con1 >= 0 && star.cons[s.con1] ? s.con1 : -1;
+      starFlyTo(s.view.E, s.view.a, s.view.p, s.view.lf, s.view.fz || 0, { tr: true, touch: true, arc: true }); if (W.onStar) W.onStar(); return true;
+    };
+    W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon =(ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
     W.starAlong = (wi, k) => { if (k >= 0) return starGo(k, { via: wi }); return false; };   // a lit word touched: the eye travels along it to the partner star
     /* one more touch of the touched star: its next layer of words. A first touch of a lit word: the word says why it exists (see the margin line); the second flies along it. */
     W.starMore = () => { const lay = star.lay; if (!lay) return false; if (W.nightChart?.fanned?.lay === lay) return W.nightChart.fanned.next(); while (lay.open < lay.steps) { lay.open += 1; if (lay.items.some((it) => it.placed && it.step === lay.open - 1)) { if (W.onStar) W.onStar(); return true; } } return false; };   // (a step that found no room, on a small screen, is passed over: a touch always brings words or says there are no more)
@@ -3585,7 +3609,7 @@ void main(){
     /** Nearer (dz > 0) or farther, about the place (x, y), whatever is open. dz is a logarithm: 0.69 is twice as near. */
     function handZoom(dz, x, y, held) {
       if (!dz || deaf7()) return; arriveEnd(); star.zoomed7 = true;
-      if (W.web && W.web.isOpen()) { if (W.web.zoom && W.web.zoom(dz, x, y, zIn.p ? 'pinch' : held ? 'touch' : 'mouse')) return; /* (19 Dec: a whole family zooms about the hand, see sky-web.js fz) */ if (W.web.fly) W.web.fly(dz * 520); return; }
+      if (W.web && W.web.isOpen()) { const kind = zIn.p ? 'pinch' : held ? 'touch' : 'mouse'; if (W.web.wordZoom && W.web.wordZoom(dz, x, y, kind)) return; /* (20 Dec: an open word zooms about the hand, see sky-web.js wz) */ if (W.web.zoom && W.web.zoom(dz, x, y, kind)) return; /* (19 Dec: a whole family zooms about the hand, see sky-web.js fz) */ if (W.web.fly) W.web.fly(dz * 520); return; }
       if (W.lens === 'star' && star.ok) { starZoom(dz, x, y, held); return; }
       if (tgt.ov > 0.5) { pullBack += dz * 540; if (pullBack > 160) setOver(false); return; }   // above the ring: coming nearer comes down
       if (dz < 0 && tgt.offZ <= -239 && Math.abs(cam.yaw.x) < 0.5) { pullBack -= dz * 540; if (pullBack > 420) { setOver(true); return; } } else pullBack = 0;   // drawn back as far as the ring allows, and on: the eye rises above it
@@ -3626,6 +3650,7 @@ void main(){
     const onMove = (e) => {
       const [x, y] = local(e); pt.x = x; pt.y = y; pt.inside = true;
       { const v = star.wv; if (v && v.tap && !v.tap.touch && Math.hypot(x - v.tap.x, y - v.tap.y) > 24) v.tap = null; }   // (round 2) the pointer has left the spot where the click that opened the word landed: that spot is live again (see wordHeld)
+      if (pt.wTap && !pt.wTap.touch && Math.hypot(x - pt.wTap.x, y - pt.wTap.y) > 24) pt.wTap = null;   /* (21 Dec) the same for the page layer's word view (see onUp) */
       // A press captures its pointer on wrap. The second finger ends the
       // single drag but both canvas contacts still belong to this pinch.
       if (e.target !== canvas && !pt.down && !(pinch.ids.size === 2 && pinch.ids.has(e.pointerId))) { pt.inside = false; setHover(null); return; }   // over a seal or a caption the pointer belongs to that control, not to the word behind it
@@ -3686,7 +3711,7 @@ void main(){
         pinch.anc = W.lens === 'star' && star.ok && star.kk > 0.5 && star.fzTo <= 1e-3 && !(W.web && W.web.isOpen()) && handTake('zoom', handPick(pinch.mx, pinch.my), pinch.mx, pinch.my) ? hand.anc : null;   // (among the stars the two fingers take hold of what stands between them now, before either has moved: taken at their first movement, it was already a step behind them)
         return; }
       pt.multi = false; star.glide = null; star.hold = null; handDrop(); pt.hist = null; pt.grab = handPick(x, y); if (pt.grab && handTake('drag', pt.grab, x, y)) pt.grab = null;   /* (a press takes hold at once: what is pressed floats no farther under a pointer that rests, and nothing has to be caught up when the pointer first moves. A press that never moves is still a touch: onUp lets go and chooses) */
-      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { (roseHold?.pin || wrap).setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
+      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = pt.t0 = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { (roseHold?.pin || wrap).setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
     const onUp = (e) => { const two = pinch.ids.size >= 2; pinch.ids.delete(e.pointerId); pinch.mx = null; if (two && hand.anc && hand.kind === 'zoom') zoomDown(e.type === 'pointercancel');   /* (two fingers on glass lift: what they held is set down as after a drag) */ if (!pt.down || e.pointerId !== pt.id) return;
       if (roseHold) {
         const up = e.type === 'pointerup';
@@ -3714,14 +3739,19 @@ void main(){
         if (d[1] < -1e-3) { const t = -view.eye[1] / d[1], hx = view.eye[0] + d[0] * t, hz = view.eye[2] + d[2] * t, rr = Math.hypot(hx, hz); if (rr > 1500 && rr < 7600) cam.aTo = Math.atan2(hx, hz); } setOver(false); return; }
       /* (round 2) see wordHeld: a double click is one click; the empty sky waits 0.7 s after a word opened; the click that opens a word leaves its place with the word */
       const inStar = W.lens === 'star' && star.ok && !(W.web && W.web.isOpen()), now = performance.now(), touch = e.pointerType === 'touch', lt = pt.lastTap; pt.lastTap = { x, y, t: now };
-      if (inStar && (pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30))) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
+      const dbl = pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30), wordP = () => !!(W.web && ((W.web.wordOpen && W.web.wordOpen()) || (W.web.famOpen && W.web.famOpen())));   /* (21 Dec: a whole family's empty sky is a step back too, by the same rules) */
+      if (inStar && dbl) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
       const h = pick(x, y, touch ? 14 : 8);
       if (inStar && !h && wordFresh()) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
-      const v0 = star.wv; if (W.web) W.web.tap(h, e);
-      if (inStar && h && h.t !== 'vv' && star.wv && star.wv !== v0) star.wv.tap = { x, y, t: now, touch }; };
+      /* (21 Dec) the empty sky of the page layer's open word is one step back (sky-web.js wordEmpty), at one clean click: never the second click of a double click, never the spot whose
+       * click opened the word (until the pointer has left it; for a finger, 2.5 s), never a press in which the wheel or a pinch moved the view. (A drag never comes here: see was, above) */
+      if (wordP() && !h && (dbl || wh.at > pt.t0 - 150 || (pt.wTap && pt.wTap.cur === W.web.cur && Math.hypot(x - pt.wTap.x, y - pt.wTap.y) <= 24 && (!pt.wTap.touch || now - pt.wTap.t < 2500)))) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
+      const v0 = star.wv, c0 = W.web && W.web.cur; if (W.web) W.web.tap(h, e);
+      if (inStar && h && h.t !== 'vv' && star.wv && star.wv !== v0) star.wv.tap = { x, y, t: now, touch };
+      if (h && wordP() && W.web.cur !== c0) pt.wTap = { x, y, t: now, touch, cur: W.web.cur }; };
     const onMouseDown = (e) => { if (e.detail > 1) pt.multi = true; };   // (the browser's own count of clicks: 2 for the second click of a double click. It comes after pointerdown and before pointerup)
     const onLeave = () => { pt.inside = false; S.par.x = 0; S.par.y = 0; setHover(null); };
-    const onWheel = (e) => { e.preventDefault(); const kind = wheelKind(e), u = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? S.H : 1, dx = e.deltaX * u, dy = e.deltaY * u, [x, y] = local(e);
+    const onWheel = (e) => { e.preventDefault(); wh.at = performance.now(); /* (21 Dec: a press the wheel moved is no click, see onUp) */ const kind = wheelKind(e), u = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? S.H : 1, dx = e.deltaX * u, dy = e.deltaY * u, [x, y] = local(e);
       if (wh.mute) { if (!wh.fresh) return; wh.mute = false; }   // (the eye is on a way he asked for with a touch: the glide of the stroke before it does not take it back. A new stroke does)
       if (e.altKey && !e.ctrlKey && handOrbit(x, y, dx, dy, wh.fresh || !(hand.anc && hand.kind === 'orb'))) { if (W.onTouch) W.onTouch('turn'); return; }   // (star7) Option held: the view swings about what the pointer rests on
       if (kind === 'pad') { handPan(x, y, -dx, -dy, wh.fresh); if (W.onTouch) W.onTouch('turn'); return; }
@@ -3729,7 +3759,7 @@ void main(){
       zIn.p = kind === 'pinch'; zIn.t = e.timeStamp || 0;
       handZoom(kind === 'pinch' ? clamp(-dy / 100, -1.5, 1.5) /* (star7: a trackpad's pinch as the browser reports it: e to the power of a hundredth of the step is the fingers' spread) */ : -Math.sign(dy) * clamp(0.1 + Math.abs(dy) * 0.0016, 0.1, 0.5), x, y); if (W.onTouch) W.onTouch('fly'); };
     /* Safari on a Mac sends a pinch on the trackpad as gesture events and no wheel steps; unanswered, it enlarges the whole page. (On glass the two fingers are read as pointers, above.) */
-    const onGesture = (e) => { e.preventDefault(); if (pinch.ids.size) return; if (e.type === 'gesturestart') { wh.gs = 1; return; } if (e.type !== 'gesturechange') return;
+    const onGesture = (e) => { e.preventDefault(); wh.at = performance.now(); if (pinch.ids.size) return; if (e.type === 'gesturestart') { wh.gs = 1; return; } if (e.type !== 'gesturechange') return;
       const sc = e.scale > 0 ? e.scale : 1, dz = clamp(Math.log(sc / wh.gs), -1.5, 1.5); wh.gs = sc; if (wh.mute) { wh.mute = false; } const r = wrap.getBoundingClientRect(), has = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX || e.clientY);
       zIn.p = true; zIn.t = e.timeStamp || 0;
       handZoom(dz, has ? e.clientX - r.left : pt.x, has ? e.clientY - r.top : pt.y); if (W.onTouch) W.onTouch('fly'); };
@@ -3747,7 +3777,7 @@ void main(){
         (control?.closest?.('.tools, .nc-inlay') && wrap.contains(control)) ||
         (e.key === 'Enter' && control?.closest?.('.ui button') && wrap.contains(control))
       )) return;
-      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { if (W.web.back) W.web.back(); else W.web.close(); e.stopPropagation(); }   /* (19 Dec: one layer per step, see sky-web.js back) */ else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
+      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { if (W.web.wordBack && W.web.wordBack()) { /* (20 Dec: a nearer word goes back to the whole word first) */ } else if (W.web.back) W.web.back(); else W.web.close(); e.stopPropagation(); }   /* (19 Dec: one layer per step, see sky-web.js back) */ else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
         if (/^Arrow/.test(e.key) || (opt.standalone && /^[adws]$/.test(e.key))) star.panned7 = true;   // (star7: the keys carry the sky too: what they come to stands forward)

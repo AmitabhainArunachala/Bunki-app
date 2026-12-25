@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { REVIEW_EXIT_NAMES, liftCorridor } from './srs-hooks-corridor-layer.mjs';
 import * as fsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
-import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../modules/srs-days.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { validSaveMemory } from '../modules/save-places.mjs';
 import { owns } from '../modules/host.mjs';
@@ -883,6 +883,7 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
     tx: (_ja, en) => en,
     srsKey: (t, id) => `${t}:${id}`,
     dayKey: () => '2026-08-16',
+    studyDayKey: () => '2026-08-16',
     window: { addEventListener: () => {} },
   });
   vm.runInContext(
@@ -1477,7 +1478,7 @@ await verifiedAsync('actual-scheduler-initialization-preserves-pin-and-gates-per
   assert.equal(PIN.enableFuzz, false); assert.equal(PIN.reviewTimePolicyId, 'append-order-monotonic-clamp-v1');
   const init = between('fsrsApi = window.__TSFSRS__', '  } catch (err) {');
   const tuned = { w: PIN.w.map((value, index) => index === 0 ? value + 0.01 : value), source: 'synthetic-personal', basedOnReviews: 50 };
-  const schedulerDefinitions = definitions('pinnedSchedulerInput', 'srsSchedulePolicy', 'buildSrsScheduler',
+  const schedulerDefinitions = definitions('srsSchedulePolicy', 'buildSrsScheduler',
     'syncSrsScheduler', 'SRS_PRESETS', 'SRS_PRESET_IDS', 'validPreset', 'validRetention', 'finiteNumber',
     'RETENTION_MIN', 'RETENTION_MAX', 'REVIEWS_PER_DAY_MAX');
   for (const fitted of [undefined, tuned, { w: PIN.w.slice(0, 20) }]) {

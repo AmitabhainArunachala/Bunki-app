@@ -208,6 +208,20 @@ describe('fsrs-optimize', () => {
     });
   });
 
+  it('counts study days from 04:00 on the local clock, as the scheduler does', async () => {
+    const elapsed = async (from, to) => {
+      const raw = await fixture('revocation.json');
+      raw.revlog[0][0] = from.getTime();
+      raw.revlog[1][0] = raw.revlog[2][0] = from.getTime() + 1;
+      raw.revlog[3][0] = to.getTime();
+      return reconstructReviewSequences(raw).sequences[0].reviews[1].elapsedDays;
+    };
+    // one sitting past midnight is one day; an evening and the next morning are two; 04:00 is where the day turns
+    expect(await elapsed(new Date(2027, 0, 12, 23, 55), new Date(2027, 0, 13, 0, 5))).toBe(0);
+    expect(await elapsed(new Date(2027, 0, 12, 22, 0), new Date(2027, 0, 13, 7, 0))).toBe(1);
+    expect(await elapsed(new Date(2027, 0, 13, 3, 59), new Date(2027, 0, 13, 4, 0))).toBe(1);
+  });
+
   it('conditions on a real-shaped left-censored SRS boundary and trains from its first observed outcome', async () => {
     const raw = await fixture('left-censored-existing-card.json');
     expect(raw.srs['word:pre-existing'].reps).toBe(9);

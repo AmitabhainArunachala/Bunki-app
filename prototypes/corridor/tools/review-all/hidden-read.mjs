@@ -31,7 +31,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(PORT, '127.0.0.1', resolve));
 process.env.REVIEW_BASE = `http://127.0.0.1:${PORT}/`;
-const { open, openArticle } = await import('../review-ear/lib.mjs');
+const { open, openArticle } = await import('../voice-review-lib.mjs');
 
 const s = await open({ engine: ENGINE, width: WIDTH, voicePort: PORT + 1, clipSeconds: () => 3 });
 const { page } = s;

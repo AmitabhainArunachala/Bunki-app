@@ -31,9 +31,9 @@
  *  refused-play   hidden: the next clip refused as a locked phone may refuse a new start: the read is paused at it and the
  *                 lock screen's play takes it up there; a clip that cannot play for any other reason ends the read, and
  *                 the bar says "could not play", not that the voice server failed.
- *  hidden-others  hidden still ends a deck card's control, the word box's 音 and the ear's voice, as before; a card's
+ *  hidden-others  hidden still ends a deck card's control, the word box's 音, as before; a card's
  *                 answer shown while hidden says nothing until the page is shown; and (fix round 1, the review's C4) a
- *                 read that had given way to the word box's 音, and one that had given way to the ear, hidden: that voice
+ *                 read that had given way to the word box's 音, hidden: that voice
  *                 ends and the read he started goes on, the bar and the lock screen saying playing.
  *
  * Fix round 1 (the review of da5a67960, 2026-11-12):
@@ -789,23 +789,10 @@ const CASES = {
       await press('#mini-voice');
       await endsWhenHidden('the word box\'s 音', () => page.evaluate(() => !!document.querySelector('#mini-voice.is-speaking')));
       for (let i = 0; i < 3 && (await page.locator('#mini').isVisible().catch(() => false)); i += 1) { await page.keyboard.press('Escape'); await wait(400); }
-      // the ear
-      where = 'ear';
-      const mark = page.locator('.ear-mark').first();
-      await press(mark);
-      await page.waitForFunction(() => document.documentElement.dataset.ear === 'armed', null, { timeout: 3000 });
-      const target = await page.evaluate(() => {
-        const t = [...document.querySelectorAll('#reader .tok.content')].find((x) => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 220 && /\p{Script=Han}/u.test(x.textContent); });
-        const r = t?.getBoundingClientRect();
-        return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-      });
-      if (!target) throw new Error('no word in view for the ear');
-      if (phone) await page.touchscreen.tap(target.x, target.y); else await page.mouse.click(target.x, target.y);
-      await endsWhenHidden('the ear\'s voice', () => page.evaluate(() => document.documentElement.dataset.ear === 'speaking' || document.documentElement.hasAttribute('data-ear-voice')));
       // fix round 1 (the review's C4; its yield-hide is the model): a read he started had given way to the word box's 音,
-      // or to the ear, and then the page is hidden: that voice ends, and the read goes on, the bar and the lock screen
+      // and then the page is hidden: that voice ends, and the read goes on, the bar and the lock screen
       // saying playing; shown again, the lit sentence is the one being read
-      for (const by of ['word box', 'ear']) {
+      for (const by of ['word box']) {
         where = `a read under the ${by}, hidden`;
         clipSeconds = 1.2;
         // each in a page of its own: in a page that has read the article before, its clips come from the device's store
@@ -815,27 +802,15 @@ const CASES = {
         await openArticle(t);
         const title = await articleTitle(page);
         await until(t, (x) => x.lit >= 2, 15000);
-        clipSeconds = 3; // the word or the ear's sentence speaks long enough to be hidden while it speaks
-        const voice = by === 'word box'
-          ? () => page.evaluate(() => !!document.querySelector('#mini-voice.is-speaking'))
-          : () => page.evaluate(() => document.documentElement.dataset.ear === 'speaking' || document.documentElement.hasAttribute('data-ear-voice'));
-        if (by === 'word box') {
+        clipSeconds = 3; // the word speaks long enough to be hidden while it speaks
+        const voice = () => page.evaluate(() => !!document.querySelector('#mini-voice.is-speaking'));
+        {
           const n = await page.evaluate(() => [...document.querySelectorAll('.reader .tok.content')].findIndex((t) => /^\p{Script=Han}{2,}$/u.test(t.textContent.trim())));
           const word = page.locator('.reader .tok.content').nth(Math.max(0, n));
           await word.scrollIntoViewIfNeeded();
           for (let i = 0; i < 4 && !(await page.locator('#mini').isVisible().catch(() => false)); i += 1) { await press(word); await wait(450); }
           await page.locator('#mini-voice').waitFor();
           await press('#mini-voice');
-        } else {
-          await press(page.locator('.ear-mark').first());
-          await page.waitForFunction(() => document.documentElement.dataset.ear === 'armed', null, { timeout: 3000 });
-          const spot = await page.evaluate(() => {
-            const t = [...document.querySelectorAll('#reader .tok.content')].find((x) => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 220 && /\p{Script=Han}/u.test(x.textContent); });
-            const r = t?.getBoundingClientRect();
-            return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-          });
-          if (!spot) throw new Error('no word in view for the ear');
-          if (phone) await page.touchscreen.tap(spot.x, spot.y); else await page.mouse.click(spot.x, spot.y);
         }
         const started = await (async () => { const t = Date.now(); while (Date.now() - t < 8000) { if (await voice()) return true; await wait(100); } return false; })();
         if (!started) { problems.push(`${by}: it never spoke over the read (the step did not reach its point)`); if (t !== s) await t.close(); continue; }

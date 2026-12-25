@@ -8,6 +8,7 @@ import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, 
 import { learnerLevel, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
 import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
+import { endOfStudyDay } from './study-day.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
 import { GRAMMARS, kanjiFactsState, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
@@ -164,8 +165,8 @@ function todayLargestPart(c) {
 
 function todayDueKeys(today) {
   const keys = new Set((today?.order || []).map((item) => srsKey(item.t, item.id)));
-  const end = startOfDay(new Date()) + 86400000;
-  for (const [key, rec] of Object.entries(S.srs || {})) if (Date.parse(rec?.due) < end) keys.add(key);
+  const end = endOfStudyDay();
+  for (const [key, rec] of Object.entries(S.srs || {})) if (Date.parse(rec?.due) <= end) keys.add(key);
   return keys;
 }
 

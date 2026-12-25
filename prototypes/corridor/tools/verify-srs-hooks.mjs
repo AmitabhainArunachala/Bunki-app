@@ -317,13 +317,13 @@ function suite(core, glue = {}) {
       const soon = new Date(dueNow.getTime() + 20 * MIN);
       assert.equal(core.servable(f.ledger.records.get(T), soon), true);
       assert.deepEqual(await hook(locks, f, attempt('room:sound', { answer: { rating: 3 } }), soon), no('answered-today'));
-      const lastSecond = D(`${core.dayOf(dueNow)}T23:59:59`);
+      const lastSecond = new Date(core.endOfDay(dueNow) - 999); // the study day turns at 04:00
       assert.deepEqual(await hook(locks, f, attempt('world:loom', { answer: { rating: 3 } }), lastSecond), no('answered-today'));
       assert.equal((await hook(locks, f, attempt('world:loom', { answer: { rating: 3 } }), new Date(lastSecond.getTime() + 2000))).write, true);
       const c = seeded();
       assert.equal((await hook(locks, c, attempt('course:shiki', { answer: { rating: 1 } }))).write, true);
       assert.deepEqual(await hook(locks, c, attempt('course:shiki', { answer: { rating: 1 } }), soon), no('answered-today'));
-      return 'a katakana alias blocks the world; after an Again a room is refused; 23:59:59 refused, 00:00:01 graded; course under the same cap';
+      return 'a katakana alias blocks the world; after an Again a room is refused; 03:59:59 refused, 04:00:01 graded; course under the same cap';
     });
     await check('P8', 4, async () => {
       const e = owner();
@@ -431,7 +431,7 @@ function suite(core, glue = {}) {
       const dk = deckOf(storage);
       const dk2 = deckOf(storage, 'n1');
       const locks = L();
-      const midnight = D(`${core.dayOf(dueNow)}T23:59:59.999`).getTime() + 1;
+      const midnight = core.endOfDay(dueNow) + 1; // the study day's own turn, 04:00
       let t = midnight - 50;
       const clock = () => new Date(t);
       const d1 = deck(locks, dk, 'n2:組織', WORD, 3, new Date(midnight + 50));
@@ -443,7 +443,7 @@ function suite(core, glue = {}) {
       t = midnight + 100;
       assert.equal(await deck(locks, dk2, 'n1:組織', WORD, 3, clock), 'answered-elsewhere');
       assert.equal(world.ledger.applied + dk.ledger.applied + dk2.ledger.applied, 1);
-      return 'midnight while waiting for the lock: the day is sampled inside the admission; the new day’s key survives; one grade';
+      return 'the day turns while waiting for the lock: the day is sampled inside the admission; the new day’s key survives; one grade';
     });
     await check('P20', 4, async () => {
       for (const surface of ['world:loom', 'quest:q1', 'room:sound', 'ride:shiki', 'course:shiki']) {
@@ -557,11 +557,22 @@ const ENGINE_SOURCES = {
   context: readFileSync(join(CORRIDOR, 'decks/context-dense/engine.js'), 'utf8'),
 };
 const CORRIDOR_SOURCE = readFileSync(join(CORRIDOR, 'corridor.js'), 'utf8');
-const CORE_IMPORT = "import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';";
+const CORE_IMPORT = "import * as srsCore from '../../modules/srs-days.mjs';";
+const DAYS_SOURCE = readFileSync(join(CORRIDOR, 'modules/srs-days.mjs'), 'utf8');
+const STUDY_DAY_SOURCE = readFileSync(join(CORRIDOR, 'modules/study-day.mjs'), 'utf8');
+const dataUrl = (text) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
+/** the app's door to the scheduler (modules/srs-days.mjs) over the given srs-core source, so a control's edit reaches it */
+function daysSource(coreSource) {
+  const swap = (text, from, to) => {
+    if (!text.includes(from)) throw new Error(`srs-days: its import of ${from} changed`);
+    return text.replaceAll(from, to);
+  };
+  return swap(swap(DAYS_SOURCE, "'../vendor/shared-study-engine/client/vendor/srs-core.mjs'", `'${dataUrl(coreSource)}'`), "'./study-day.mjs'", `'${dataUrl(STUDY_DAY_SOURCE)}'`);
+}
 const UI_COPY_IMPORT = "import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';";
 /** the actual engines, importing the given srs-core source (a control's edit reaches them too) */
 async function loadEngines(coreSource, edits = {}) {
-  const coreUrl = `data:text/javascript;base64,${Buffer.from(coreSource).toString('base64')}`;
+  const coreUrl = dataUrl(daysSource(coreSource));
   const uiCopyUrl = `data:text/javascript;base64,${Buffer.from(UI_COPY_SOURCE).toString('base64')}`;
   const out = {};
   for (const [name, original] of Object.entries(ENGINE_SOURCES)) {
@@ -842,10 +853,8 @@ async function glueSuite(core, engines, corridorProgram, mods = R8_MODS) {
     return 'a corridor grade (the hook, or the review) and a deck page committing at once on one word: one grade (actual corridor code and actual deck engine)';
   });
   await check('C8', 4, async () => {
-    const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const eve = new Date(dueNow);
-    eve.setHours(23, 59, 30, 0);
-    if (eve < dueNow) eve.setDate(eve.getDate() + 1);
+    const day = core.dayOf;
+    const eve = new Date(core.endOfDay(dueNow) - 30e3); // half a minute before the study day turns, 04:00
     const after = new Date(eve.getTime() + 60e3);
     for (const side of ['review', 'hook']) {
       let t = eve;
@@ -853,7 +862,7 @@ async function glueSuite(core, engines, corridorProgram, mods = R8_MODS) {
       const release = box.locks.hold();
       const pending = side === 'review' ? reviewRun(box).grade() : box.lifted.reportHookAttempt(hookEvidence());
       pending.catch(() => {}); // awaited below; on a red tree its rejection must not escape
-      t = after; // midnight passes while the commit waits for the lock
+      t = after; // the study day turns while the commit waits for the lock
       release();
       const r = await pending;
       assert.ok(side === 'review' ? r === true : r.write === true, `${side}: graded`);
@@ -861,7 +870,7 @@ async function glueSuite(core, engines, corridorProgram, mods = R8_MODS) {
       const days = Object.keys(box.box.record.stats || {});
       assert.ok(days.includes(day(after)) && !days.includes(day(eve)), `${side}: the grade counts on the new day (stats ${days.join(', ')})`);
     }
-    return 'midnight while the review grade or the hook waits for the lock: the day is sampled inside the admission on the actual corridor path (the mark and the day’s count are the new day’s)';
+    return 'the day turns while the review grade or the hook waits for the lock: the day is sampled inside the admission on the actual corridor path (the mark and the day’s count are the new day’s)';
   });
   await check('C9', 4, async () => {
     // W3 slice5-independent (owner-wait): the record is replaced by another owner while the attempt waits for the lock
@@ -1038,7 +1047,7 @@ function mutate(source, edits, name) {
   return out;
 }
 
-const core = await import(pathToFileURL(CORE_PATH));
+const core = await importSource(daysSource(CORE_SOURCE));
 const engines = await loadEngines(CORE_SOURCE);
 /* a tree without the hook definitions (df617045) reports every corridor case red instead of stopping */
 const liftOrError = (source) => { try { return layer.liftCorridor(source); } catch (error) { return error; } };
@@ -1048,7 +1057,7 @@ const baseline = await everything(core, engines, corridorProgram);
 const report = {
   format: 'kairo-srs-hooks-verification',
   spec: { path: 'one-hand/SRS/HOOKS-SPEC.md', sha256: '4fae8c1b14f844e6d6491fe4c3e7b520280f568f12ad1260ed4a02c902198a20', verdict: 'W2 PASS (design model), 2026-10-21T02:01' },
-  sources: { 'vendor/shared-study-engine/client/vendor/srs-core.mjs': sha(CORE_SOURCE), 'corridor.js': sha(CORRIDOR_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
+  sources: { 'vendor/shared-study-engine/client/vendor/srs-core.mjs': sha(CORE_SOURCE), 'modules/srs-days.mjs': sha(DAYS_SOURCE), 'modules/study-day.mjs': sha(STUDY_DAY_SOURCE), 'corridor.js': sha(CORRIDOR_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
     'decks/context-dense/engine.js': sha(ENGINE_SOURCES.context), 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs': sha(readFileSync(join(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'))),
     'data/fsrs-pin.json': sha(readFileSync(join(CORRIDOR, 'data/fsrs-pin.json'))), 'kanji-course.js': sha(R8_SOURCES.course),
     'help-relevance.mjs': sha(R8_SOURCES.relevance), 'review-caller.mjs': sha(R8_SOURCES.caller), 'data/help-relevance-catalog.json': sha(R8_SOURCES.catalog) },
@@ -1063,7 +1072,7 @@ let ok = baseline.every((c) => c.pass);
 if (!args.includes('--no-controls')) {
   for (const [name, edits] of Object.entries(CORE_MUTANTS)) {
     const source = mutate(CORE_SOURCE, edits, name);
-    const failed = (await everything(await importSource(source), await loadEngines(source), corridorProgram)).filter((c) => !c.pass).map((c) => c.id);
+    const failed = (await everything(await importSource(daysSource(source)), await loadEngines(source), corridorProgram)).filter((c) => !c.pass).map((c) => c.id);
     const caught = EXPECT[name].every((id) => failed.includes(id));
     report.controls.push({ name, layer: 'srs-core', failed, expected: EXPECT[name], caught });
     console.log(`${caught ? 'CAUGHT' : 'MISSED'} control ${name}: red ${failed.join(', ') || 'none'} (expects ${EXPECT[name].join(', ')})`);

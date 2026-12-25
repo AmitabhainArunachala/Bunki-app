@@ -298,7 +298,7 @@ try {
         );
       };
       await assertWidth();
-      // Embedded single-chrome mode: host owns masthead, banner, outer nav and footer; ear stays mounted.
+      // Embedded single-chrome mode: host owns masthead, banner, outer nav and footer; no 耳 stands anywhere.
       assert.deepEqual(
         await narrowFrame.evaluate(() => ({
           embedded: document.documentElement.dataset.embedded,
@@ -308,7 +308,7 @@ try {
           footers: document.querySelectorAll('footer').length,
           ears: document.querySelectorAll('.ear-mark').length,
         })),
-        { embedded: '1', headers: 0, banners: 0, navs: 0, footers: 0, ears: 1 },
+        { embedded: '1', headers: 0, banners: 0, navs: 0, footers: 0, ears: 0 },
       );
       // Use the shipped Words -> Extra practice -> Reveal flow in all labels.
       for (const language of ['ja', 'en', 'both']) {
@@ -692,7 +692,7 @@ try {
   assert.match(await frame.locator('[data-today-counts]').innerText(), /20 new cards/);
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.canRequestNewCards()),
-    false,
+    true, // the unpaired trial record gives itself each day's cards (shared-study-preview-day.mjs)
   );
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.presentation),
@@ -996,6 +996,7 @@ try {
   const parentRoots = [
     'shared-study-paired-host.mjs',
     'shared-study-runtime.mjs',
+    'shared-study-preview-day.mjs',
     'decks/player/shared-mount.mjs',
     'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
     'vendor/shared-study-engine/client/app/accepted-audio-host.mjs',
@@ -1095,8 +1096,9 @@ try {
       presentation: 'phone',
       storageKind: 'bunki-shared',
       paired: false,
-      canRequest: false,
-      requestBound: false,
+      // the trial record hands itself a new day's cards, and asks no server for them
+      canRequest: true,
+      requestBound: true,
     },
   );
   const phoneBefore = await onlineFrame.evaluate(() => ({
