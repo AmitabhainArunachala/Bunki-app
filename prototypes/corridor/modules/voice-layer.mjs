@@ -792,11 +792,12 @@ export function installVoiceLayer(host) {
   // can tell whether a kept clip is there
   const clips = createClipStore({ storage: createIndexedDbClipStorage(globalThis) });
   void clips.ready().then((ok) => {
-    // The device index can finish after the pairing check painted the idle bar.
-    if (ok && !manualPassage && host.view?.() === 'reader' &&
-        doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
+    if (!ok || manualPassage) return;
     // At an address without a voice the kept clips are heard beside the recordings: its speakers are looked at again.
-    else if (ok && voiceless()) { host.refreshListenRow?.(); rescan(); }
+    if (voiceless()) rescan();
+    // The device index can finish after the pairing check painted the idle bar.
+    if (voiceless() || (host.view?.() === 'reader' &&
+        doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]'))) host.refreshListenRow?.();
   });
   const seam = createVoiceSeam({
     client, player, store: clips, level, recordings: endpoint?.recordings ?? null,
