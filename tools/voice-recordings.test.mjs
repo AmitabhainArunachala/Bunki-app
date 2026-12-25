@@ -28,7 +28,8 @@ import {
   createRecordings,
   createVoiceClient,
 } from '../prototypes/corridor/modules/voice-client.mjs';
-import { createVoiceSeam } from '../prototypes/corridor/modules/voice-seam.mjs';
+import { deckFrontReads } from '../prototypes/corridor/modules/card-audio.mjs';
+import { createVoiceSeam, spokenSentences } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { createStudyVoiceBridge } from '../prototypes/corridor/modules/shared-study-voice.mjs';
 import { voiceLineOf } from '../prototypes/corridor/modules/voice-lines.mjs';
 import { voiceSeed } from '../prototypes/corridor/modules/nihongo-speech/audio/speech-text.mjs';
@@ -49,6 +50,8 @@ const voices = Object.fromEntries(
 const other = (voices['word:決'] + 1) % 4;
 const RAIN = '雨が降っている。';
 const MORNING = '今朝は雨だ。';
+const BREATH = '秋だ。空が高い。';
+const breathVoice = (voices['word:口'] + 1) % 4;
 const list = {
   schemaVersion: 1,
   edition: 'test-1',
@@ -70,7 +73,7 @@ const list = {
     '与|てん、てんてん|=',
     '',
   ].join('\n'),
-  sentences: nameOf(RAIN, voices['word:雨']).slice(0, 8),
+  sentences: nameOf(RAIN, voices['word:雨']).slice(0, 8) + nameOf(BREATH, breathVoice).slice(0, 8),
   others: `\n${nameOf(MORNING, voices['word:雨']).slice(0, 8)}|0|2|けさ|\n`,
 };
 const book = createRecordings(list, LIST);
@@ -151,6 +154,7 @@ function host({
   route = {},
   speak = () => new Response(null, { status: 503 }),
   files = true,
+  store = null,
 } = {}) {
   const asked = { route: 0, list: 0, files: [], speak: [] };
   const answer = async (url, init = {}) => {
@@ -199,6 +203,7 @@ function host({
   const seam = createVoiceSeam({
     client,
     player,
+    store,
     recordings: endpoint.recordings,
     sleep: async () => {},
     online: () => true,
@@ -243,6 +248,16 @@ describe('the order: the recording, then a kept clip, then the voice', () => {
     const app = host({ speak: clip, files: false });
     expect(await app.read('word:辛い', ['からい'])).toBe('done');
     expect(app.asked.speak).toEqual(['からい']);
+  });
+  it('an example of two sentences recorded in one breath: what is looked up is what is played', async () => {
+    const app = host({ speak: clip });
+    await app.endpoint.recordings.ready();
+    // looked up without a reading, as the page does it, and played as the one sentence it then is
+    expect(app.seam.recorded(BREATH, 'word:口')).toBe(true);
+    expect(app.seam.recorded('秋だ。', 'word:口')).toBe(false);
+    expect(await app.read('word:口', [{ text: BREATH }])).toBe('done');
+    expect(app.asked.files).toEqual([`${nameOf(BREATH, breathVoice)}.mp3`]);
+    expect(app.asked.speak).toEqual([]);
   });
   it('what stands on the screen is brought near in silence: a few recordings, and the voice is never asked', async () => {
     const app = host({ speak: clip });
@@ -310,6 +325,20 @@ describe('no credit for new recordings', () => {
     expect(app.seam.known(RAIN, 'word:雨')).toBe(true);
     expect(app.seam.known('風だ。', 'word:雨')).toBe(false);
     expect(app.asked.speak).toEqual([]);
+  });
+  it('a fault of the device’s own store is never the page’s: what is known is still told', async () => {
+    const closed = () => {
+      throw new Error('closed');
+    };
+    const app = host({
+      speak: refusal,
+      store: { has: closed, get: async () => null, put: async () => {}, isReady: () => true },
+    });
+    await app.endpoint.recordings.ready();
+    expect(app.seam.known('雨は嫌いだ。', 'word:雨')).toBe(null);
+    expect(app.seam.known(RAIN, 'word:雨')).toBe(true);
+    expect(await app.read('word:雨', ['雨は嫌いだ。'])).toBe('error:no-recording');
+    expect(app.seam.known('雨は嫌いだ。', 'word:雨')).toBe(false);
   });
   it('after ten minutes it asks again, first for the host’s own answer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -544,7 +573,48 @@ describe('the route', () => {
   });
 });
 
+describe('an article at an address without a voice', () => {
+  it('is looked at again once the device’s own index has been read', () => {
+    const source = readFileSync(
+      new URL('../prototypes/corridor/modules/voice-layer.mjs', import.meta.url),
+      'utf8',
+    );
+    const from = source.indexOf('  const canRead = new WeakMap();');
+    const to = source.indexOf('  const readerApi = {', from);
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    let ready = false,
+      looks = 0;
+    const heard = runInNewContext(`${source.slice(from, to)}\narticleHeard`, {
+      voiceless: () => true,
+      endpoint: { recordings: { edition: 'test-1' } },
+      clips: { isReady: () => ready },
+      wholeHeard: () => {
+        looks += 1;
+        return ready;
+      },
+    });
+    const article = {},
+      plan = [{ text: '一。' }, { text: '二。' }];
+    expect(heard(article, plan, 'article:a')).toBe(false);
+    expect(heard(article, plan, 'article:a')).toBe(false);
+    expect(looks).toBe(1);
+    ready = true;
+    expect(heard(article, plan, 'article:a')).toBe(true);
+    expect(heard(article, plan, 'article:a')).toBe(true);
+    expect(looks).toBe(2);
+  });
+});
+
 describe('the front of a card whose passage nobody has recorded', () => {
+  it('a kanji card reads its passage whole, sentence by sentence, and nothing without it', () => {
+    const front = { kind: 'ji', pieces: ['彼は', '産を持つ。家も広い。'] };
+    expect(deckFrontReads({ ...front, whole: '彼は財産を持つ。家も広い。' }, spokenSentences)).toEqual([
+      { text: '彼は財産を持つ。' },
+      { text: '家も広い。' },
+    ]);
+    expect(deckFrontReads(front, spokenSentences)).toBe(null);
+  });
   /** The layer's own press, lifted from its source; `answers` says how each read it starts ends. */
   function presser(answers) {
     const source = readFileSync(

@@ -1052,7 +1052,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
      * host makes nothing new and keeps none of it), or null (not known). */
     known: (text, voiceKey, reading = '') => {
       const normal = spokenText(text), key = `${voiceKey}|${normal}`;
-      if (fileOf(normal, reading, voiceKey, true) || cache.has(key) || (storeOn() && store.has?.(key) === true)) return true;
+      let held = cache.has(key);
+      try { held ||= storeOn() && store.has?.(key) === true; } catch { /* the store's own */ }
+      if (held || fileOf(normal, reading, voiceKey, true)) return true;
       return makesNew() ? null : missing.has(key) ? false : recordings?.kept?.(normal, voiceKey) ?? null;
     },
     /** Why a sentence could not be voiced right now ('not-paired', 'offline', 'day-budget', …), or null when the

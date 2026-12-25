@@ -795,6 +795,8 @@ export function installVoiceLayer(host) {
     // The device index can finish after the pairing check painted the idle bar.
     if (ok && !manualPassage && host.view?.() === 'reader' &&
         doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
+    // At an address without a voice the kept clips are heard beside the recordings: its speakers are looked at again.
+    else if (ok && voiceless()) { host.refreshListenRow?.(); rescan(); }
   });
   const seam = createVoiceSeam({
     client, player, store: clips, level, recordings: endpoint?.recordings ?? null,
@@ -1332,11 +1334,12 @@ export function installVoiceLayer(host) {
     barChanged();
   }
   /** Whether the article can be read aloud here: always where there is a voice; at an address without one only when every
-   * sentence of it can be heard. Asked at each repaint of the bar, so the answer is kept with the article. */
+   * sentence of it can be heard. Asked at each repaint of the bar, so the answer is kept with the article for as long as
+   * the list of recordings and the device's own index stay what they were. */
   const canRead = new WeakMap();
   function articleHeard(p, plan, voiceKey) {
     if (!voiceless() || plan[0]?.recorded) return true;
-    const sign = `${plan.length}|${endpoint?.recordings.edition ?? ''}`;
+    const sign = `${plan.length}|${endpoint?.recordings.edition ?? ''}|${clips.isReady?.() === true}`;
     const known = canRead.get(p);
     if (known?.sign === sign) return known.heard;
     const heard = wholeHeard(plan, voiceKey);

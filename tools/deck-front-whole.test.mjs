@@ -138,12 +138,12 @@ describe('the deck card front: the one control reads the whole front as printed'
 
   test('a character card (字: it prints how the missing kanji is read): the whole passage, as the back says it', async () => {
     const got = await inApp(
-      card('ji', '彼は<span class="kp-blank">〔ざい〕</span>産を持つ。とても広い。'),
+      card('ji', '彼は<span class="kp-blank">〔ざい〕</span>産を持つ。家も広い。'),
       press,
-      '彼は財産を持つ。とても広い。',
+      '彼は財産を持つ。家も広い。',
     );
     expect(got.control).toBe(true);
-    expect(got.turns[0].texts).toEqual(['彼は財産を持つ。', 'とても広い。']);
+    expect(got.turns[0].texts).toEqual(['彼は財産を持つ。', '家も広い。']);
     expect(got.turns[0].voiceKey).toBe('word:森');
   }, 30000);
 

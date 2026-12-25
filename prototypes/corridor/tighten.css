@@ -383,6 +383,7 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
 .card-voice[aria-busy='true'] { opacity: 0.6; }
 /* while nothing new can be recorded, a speaker with nothing to say yet stands without its sound waves (voice-layer.mjs, showWaiting) */
 :is(.voice-say, .card-voice)[data-voice-waits]:not(.is-speaking) svg path + path { opacity: 0.2; }
+#mini .mini-voice[data-voice-waits]:not(.is-speaking) { color: var(--color-muted); }
 .kp-card .card-voice { align-self: center; }
 .kp-eyebrow > .card-voice { margin: -10px 0 -10px auto; }
 /* the deck answer's word line: the control stands after the word type, where the 音 it replaced stood, and takes no more of
