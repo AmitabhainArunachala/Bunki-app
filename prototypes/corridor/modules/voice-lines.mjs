@@ -42,6 +42,8 @@ const VOICE_CAUSES = Object.freeze({
   'update': voiceLineCause('C15', '声を使うには、アプリを更新してください。', 'Update the app to use the voice.', '要更新', 'update needed'),
   'no-new-sentences': voiceLineCause('C16', 'いまは新しい文を読み上げられません。', "New sentences can't be read aloud right now.", '新規は停止中', 'no new sentences'),
   'failed': voiceLineCause('C17', '読み上げられませんでした。もう一度タップしてください。', "This couldn't be read aloud. Tap to try again.", '音声エラー', 'voice error'),
+  // C19: nothing is recorded of this, and no new recording can be made now
+  'no-recording': voiceLineCause('C19', 'まだ録音がない', 'No recording yet', 'まだ録音がない', 'No recording yet'),
   'no-voice-here': voiceLineCause('C18', 'このバージョンでは声を使えません。', "The voice isn't available in this version of the app."),
 });
 
@@ -61,6 +63,7 @@ const VOICE_CODE_CAUSE = Object.freeze({
   'decode': 'could-not-play', 'audio-error': 'could-not-play',
   'upgrade-required': 'update',
   'not-in-release': 'no-new-sentences',
+  'no-recording': 'no-recording', 'no-balance': 'no-recording',
   'nothing-to-say': 'nothing-to-read', 'not-japanese': 'nothing-to-read',
   'several-readings': 'several-readings',
   // the review card's control with no voice layer at all: the single-file build

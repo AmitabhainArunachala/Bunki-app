@@ -1017,7 +1017,8 @@ export function installVoiceLayer(host) {
           mine.button?.removeAttribute('aria-busy');
           if (spoken === mine) spoken = null;
           // no sound was made: his tap is told why, in words; a read by itself says nothing
-          const why = state === 'error' ? code || 'speak-failed' : state === 'done' && !mine.voiced ? 'nothing-to-say' : null;
+          // (done with a code: what is recorded of it was said, and the rest is not recorded yet)
+          const why = state === 'error' ? code || 'speak-failed' : state === 'done' ? code || (mine.voiced ? null : 'nothing-to-say') : null;
           if (why && !automatic) tell(silenceLine(why), why);
           onDone?.(state, code);
           yieldEnded(mine);
@@ -1819,8 +1820,19 @@ export function installVoiceLayer(host) {
       const sign = JSON.stringify(wanted);
       if (sign === nearSign) return;
       nearSign = sign;
-      bringNear(wanted);
+      if (wanted.length) void Promise.resolve(seam.ahead?.(wanted)).then(showWaiting);
     }, 250);
+  }
+  /** While nothing new can be recorded, a speaker known to have nothing to say stands without its sound waves (tighten.css). */
+  function showWaiting() {
+    if (typeof seam.known !== 'function') return;
+    const none = client.makesNew?.() === false;
+    for (const control of doc.querySelectorAll(VOICE_CONTROL)) {
+      if (!turnOf.has(control) && !control.dataset.voiceText) continue;
+      const plan = none ? turn(control) : null;
+      const waits = !!plan?.sentences?.length && inOneBreath(plan.sentences, plan.voiceKey).every((one) => seam.known(one.text, plan.voiceKey, one.reading) === false);
+      if (waits !== control.hasAttribute('data-voice-waits')) control.toggleAttribute('data-voice-waits', waits);
+    }
   }
   function makeMark(rule, passage) {
     const mark = el('button', 'play-mark voice-say');

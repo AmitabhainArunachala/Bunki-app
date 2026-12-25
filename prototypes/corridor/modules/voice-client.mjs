@@ -46,7 +46,7 @@ export const isVoiceServer = (value) => typeof value === 'string' && value.lengt
 const PAIR_CODES = new Set(['invalid-pairing', 'authentication-required', 'installation-exists', 'authentication-rate-limit', 'pairing-unavailable']);
 const SPEAK_CODES = new Set(['speech-input-invalid', 'speech-input-not-normal', 'japanese-only', 'profile-not-approved',
   'authentication-required', 'budget-exhausted', 'not-in-release', 'audio-cache-miss', 'speech-input-too-large', 'day-budget',
-  'request-rate-limit', 'voice-unavailable', 'server-failed', 'upgrade-required']);
+  'request-rate-limit', 'voice-unavailable', 'server-failed', 'upgrade-required', 'no-balance']);
 /** The code an answer carries when its body names none the contract knows: a 401 ends the pairing, a 426 asks for a newer
  * app (its line says to update, not to tap again), anything else is the server's failure. */
 const STATUS_CODES = new Map([[401, 'authentication-required'], [426, 'upgrade-required']]);
@@ -231,11 +231,12 @@ const asWritten = (label) => label.split(/[;、]/u)[0].replace(/[〜～…\s]+|[
  *   others     a line a sentence that was said a little otherwise: its eight signs | from | how many signs | the kana
  *              said there | another of the voices
  *
- * find({ text, reading, voiceKey, word, single, any }) → { name, url, voiceId, key } or null, and it never guesses:
+ * find({ text, reading, voiceKey, word, single, any, lone }) → { name, url, voiceId, key } or null, and it never guesses:
  *   - a word (`voiceKey` word:<spelling>, or `word` beside another key) fits by its spelling and its reading together;
  *   - a sentence fits by its very words;
- *   - the voice is the one the key speaks with. A word said by itself (`single`) may be in the voice it was recorded in,
- *     which is another where its own said it wrongly. `any`: whichever of the voices has it, for a host with no other. */
+ *   - the voice is the one the key speaks with. What is said by itself (`single`) may be in the one of the voices it was
+ *     recorded in, looked for from its own on. `any`: the same for every sentence of a turn, for a host with no voice; `lone`: for its
+ *     word only, while the host makes nothing new. */
 export function createRecordings(list, at) {
   const { rows, voices, model, sentences = '', others = '', edition = '' } = list || {};
   if (list?.schemaVersion !== 1 || typeof rows !== 'string' || typeof model !== 'string' || !Array.isArray(voices) || !voices.length) return null;
@@ -267,15 +268,15 @@ export function createRecordings(list, at) {
   }
   return Object.freeze({
     edition,
-    find({ text, reading = '', voiceKey, word = '', single = false, any = false } = {}) {
+    find({ text, reading = '', voiceKey, word = '', single = false, any = false, lone = false } = {}) {
       if (!text || !isVoiceKey(voiceKey)) return null;
       const own = voiceOf(voiceKey), label = word || (voiceKey.startsWith('word:') ? voiceKey.slice(5) : '');
       const row = label ? rowOf(label, reading || text) : null;
       if (row) {
         const voice = row.voice ?? (word ? voiceOf(`word:${word}`) : own);
-        return row.spoken && voices[voice] && (voice === own || single || any) ? file(row.spoken, voice) : null;
+        return row.spoken && voices[voice] && (voice === own || single || any || lone) ? file(row.spoken, voice) : null;
       }
-      return sentenceOf(text, own, any || text === label);
+      return sentenceOf(text, own, any || single || text === label);
     },
   });
 }
@@ -283,7 +284,9 @@ export function createRecordings(list, at) {
 /** What a page knows of its host's recordings, one for all who ask on that page: the app's own layer, the Study Room and
  * the star sky read one list, once. */
 const shelves = new WeakMap();
-const newShelf = () => ({ list: '', book: null, opening: null });
+const newShelf = () => ({ list: '', book: null, opening: null, noneUntil: 0 });
+/** How long a visit remembers that its host makes no new clips (no credit, or no key) before it asks again. */
+const NONE_NEW_MS = 10 * 60 * 1000;
 const shelfOf = (page) => {
   if (!page || typeof page !== 'object') return newShelf();
   if (!shelves.has(page)) shelves.set(page, newShelf());
@@ -296,6 +299,8 @@ export const VOICE_ROUTE_FILE = 'api/voice-route.json';
  * single-file build), which has no server to ask. { origin, available, known, credential, recordings }: available()
  * resolves whether the origin has the voice (asked once; a lost connection is asked again next time), known() is that
  * answer or null before it, credential() the Authorization value a server wants, or null (none does today).
+ * makesNew(): whether the host makes new clips now, as far as this visit knows: it says so in its answer (`newClips: false`)
+ * or by refusing one for want of credit (noneNew()), and either is remembered for ten minutes for the whole page.
  * recordings: ready() resolves when the host's list is read, or there is none (`elsewhere`: where to look when the
  * host's answer names no list); find() is createRecordings' own, null before that; load(file) brings one recording. */
 export function appVoiceEndpoint(env = globalThis) {
@@ -318,6 +323,7 @@ export function appVoiceEndpoint(env = globalThis) {
         let body = null;
         try { body = await response.json(); } catch { body = null; }
         if (response.ok && typeof body?.recordings === 'string') shelf.list = body.recordings;
+        if (response.ok && body?.newClips === false) noneNew();
         known = response.ok && body?.voice === true;
       } catch { /* a lost connection says nothing about the host: asked again next time */ }
       finally { asking = null; }
@@ -325,6 +331,15 @@ export function appVoiceEndpoint(env = globalThis) {
     })());
   };
   const shelf = shelfOf(env.document);
+  const noneNew = () => { shelf.noneUntil = Date.now() + NONE_NEW_MS; };
+  const makesNew = () => shelf.noneUntil <= Date.now();
+  /** The ten minutes are over: the host's own answer (free) is read again before a new clip is asked for. */
+  const recheck = async () => {
+    if (!shelf.noneUntil || !makesNew()) return;
+    shelf.noneUntil = 0;
+    known = null;
+    await available();
+  };
   const recordings = Object.freeze({
     ready: (elsewhere = '') => {
       if (shelf.book || !fetchFn) return Promise.resolve(shelf.book);
@@ -354,7 +369,7 @@ export function appVoiceEndpoint(env = globalThis) {
       return { bytes, contentType: /^audio\//iu.test(contentType) ? contentType : 'audio/mpeg', voiceId: file.voiceId };
     },
   });
-  return Object.freeze({ origin, available, known: () => known, credential: async () => null, recordings });
+  return Object.freeze({ origin, available, known: () => known, credential: async () => null, makesNew, noneNew, recheck, recordings });
 }
 
 /** The answers that mean "this origin has no voice route" (a host whose api/voice-route.json said otherwise): asked once,
@@ -399,25 +414,32 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
     forget: async () => {},
     check: async () => ({ ok: false, code: 'not-needed' }),
     pair: async () => ({ ok: false, code: 'not-needed' }),
-    /** `reading`: how a word is read, sent beside it in the contract's own place for that. */
-    async speak({ text, voiceKey, signal, reading = '' } = {}) {
+    /** Whether a sentence nobody has recorded can be had now (false: only what is kept can be heard). */
+    makesNew: () => endpoint.makesNew?.() !== false,
+    /** `reading`: how a word is read, sent beside it in the contract's own place for that. `keptOnly`: only look whether the
+     * server keeps this clip; nothing new is made for it. While the host makes nothing new every request only looks. A
+     * sentence that is not to be had is 'no-recording'. */
+    async speak({ text, voiceKey, signal, reading = '', keptOnly = false } = {}) {
       let normal = null;
       try { normal = normaliseSpeechText(text); } catch { /* not a string */ }
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
       // a host that said no is not asked; one not reached yet (offline) is a lost connection, not "no server"
       if (!(await hasVoice())) throw new VoiceError(endpoint.known?.() === false ? 'not-configured' : 'network-failed');
+      if (!keptOnly) await endpoint.recheck?.();
+      const look = keptOnly || endpoint.makesNew?.() === false;
       const input = createSpeechInput({ segments: [{ language: 'ja', text: normal,
         pronunciationDirectives: reading ? [{ start: 0, end: [...normal].length, reading }] : [] }], profile: SPEAK_PROFILE });
       const headers = { 'Content-Type': 'application/json' };
       let credential = null;
       try { credential = await endpoint.credential?.(); } catch { credential = null; }
       if (typeof credential === 'string' && credential) headers.Authorization = credential;
-      const response = await ask('/v1/audio/speak', { method: 'POST', headers,
+      const response = await ask(`/v1/audio/speak${look ? '?kept=only' : ''}`, { method: 'POST', headers,
         body: JSON.stringify({ format: input.format, version: input.version, inputKey: input.inputKey, segments: input.segments, profile: input.profile, voiceKey }) }, signal);
       if (response.status !== 200) {
         // a host with no voice route; a refusal of this request (no pairing exists to end, so a 401 or 403 is the
         // server's refusal, never "pair again"); otherwise the contract's own code
+        if (look && (response.status === 204 || response.status === 400)) throw new VoiceError('no-recording', response.status);
         const fallback = NO_ROUTE.has(response.status) ? 'not-in-release' : response.status === 426 ? 'upgrade-required' : 'speak-failed';
         let code = fallback;
         if (!NO_ROUTE.has(response.status) && response.status !== 401 && response.status !== 403) {
@@ -425,6 +447,8 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
           try { body = await response.json(); } catch { /* not JSON */ }
           if (typeof body?.error === 'string' && SPEAK_CODES.has(body.error) && body.error !== 'authentication-required') code = body.error;
         }
+        // the server looked, found nothing kept, and has no credit for a new one
+        if (code === 'no-balance') { endpoint.noneNew?.(); code = 'no-recording'; }
         throw new VoiceError(code, response.status);
       }
       const contentType = response.headers.get('Content-Type') || '';

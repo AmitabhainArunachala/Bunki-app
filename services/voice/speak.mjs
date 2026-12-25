@@ -28,6 +28,10 @@
  *    when the lock bound as `VOICE_RATE` says yes (services/voice/rate-worker, over a service
  *    binding: a Pages project holds no rate limit itself). With no lock, only kept clips play.
  *
+ * Without a key, or while the provider's account has no credit, nothing new is made: kept clips play on, the route's
+ * answer says `newClips: false`, and a new sentence is refused by name (`no-balance`) with nothing asked of the provider
+ * for ten minutes. `POST /v1/audio/speak?kept=only` only looks: the clip when it is kept, else 204, and never a new one.
+ *
  * The key is read from the server's own environment, used in one Authorization header to fal and
  * nowhere else: never logged, written, put in a URL or a response. No spending ceiling; only a
  * loop guard (120 new clips a minute from one process or isolate), and kept clips always play.
@@ -56,6 +60,8 @@ const USD_PER_CHAR = 0.08 / 1000;
 export const MAX_CHARS = 2000;
 export const MAX_BODY = 512 * 1024;
 const PROVIDER_MS = 60 * 1000;
+/** An account that said it has no credit is not asked again before this. */
+export const NO_BALANCE_MS = 10 * 60 * 1000;
 const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/u;
 const KEY = /^[a-f0-9]{64}$/;
 const CARD = /^nsrs-[a-z]-[0-9a-f]{12}$/;
@@ -176,12 +182,16 @@ export async function falSynthesize(
       body: JSON.stringify({ language_code: 'ja', text, voice }),
     });
     if (!post.ok) {
+      // fal refuses an account without credit with a 403 that says so in its words; they are read here and kept nowhere
+      let words = '';
       try {
-        await post.body?.cancel();
+        if (post.status === 403) words = (await post.text()).slice(0, 2000);
+        else await post.body?.cancel();
       } catch {
         /* gone */
       }
-      throw fail(`provider ${post.status}`, false);
+      const noBalance = post.status === 402 || /balance|billing|credit/i.test(words);
+      throw Object.assign(fail(`provider ${post.status}`, false), { noBalance });
     }
     const descriptor = await post.json();
     const url = new URL(descriptor?.audio?.url);
@@ -302,6 +312,9 @@ function json(status, body, headers = {}) {
  * gets one row per new clip asked of fal (characters, estimated cost, time; never the text or the
  * key); `limiter(request)` may refuse a new clip, and the phone copy's Worker always gives one. It is
  * asked before the loop guard, which every visitor shares: a refused client uses up nobody's turn.
+ * `recordings` is the address of the list of recordings this host serves as files (modules/voice-client.mjs,
+ * createRecordings); the route's answer passes it on. `credit` remembers that the account was empty (`until`): hand the
+ * same object to every route of one server.
  */
 export function createSpeakRoute({
   falKey = () => null,
@@ -315,7 +328,10 @@ export function createSpeakRoute({
   waitUntil = (promise) => promise,
   now = () => Date.now(),
   recorded = RECORDED_VOICES,
+  recordings = null,
+  credit = { until: 0 },
 } = {}) {
+  const noBalance = () => credit.until > now();
   const keyNow = () => {
     try {
       const value = falKey();
@@ -341,6 +357,7 @@ export function createSpeakRoute({
     const pending = (async () => {
       const providerKey = keyNow();
       if (!providerKey) return { refused: [503, { error: 'voice-unavailable' }] };
+      if (noBalance()) return { refused: [402, { error: 'no-balance' }] };
       if (limiter && !(await limiter(request)))
         return { refused: [429, { error: 'request-rate-limit' }, { 'retry-after': '60' }] };
       if (!guard.allows())
@@ -371,6 +388,10 @@ export function createSpeakRoute({
         quietly(record(row({ ok: true, bytes: clip.bytes.length })));
         return { clip };
       } catch (error) {
+        if (error?.noBalance === true) {
+          credit.until = now() + NO_BALANCE_MS;
+          return { refused: [402, { error: 'no-balance' }] };
+        }
         if (error?.billed !== false)
           quietly(
             record(row({ ok: false, billed: error?.billed ?? 'unknown', error: error?.message })),
@@ -428,6 +449,8 @@ export function createSpeakRoute({
         model: VOICE_MODEL,
         voiceId: VOICE_ID,
         voices: VOICE_ROSTER,
+        ...(typeof recordings === 'string' && recordings ? { recordings } : {}),
+        ...(!keyNow() || noBalance() ? { newClips: false } : {}),
       });
     }
     if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
@@ -438,7 +461,8 @@ export function createSpeakRoute({
     const site = request.headers.get('sec-fetch-site');
     if (origin !== url.origin || (site !== null && site !== 'same-origin'))
       return json(403, { error: 'origin' });
-    if (url.search && url.search !== '?cache=only')
+    const look = url.search === '?kept=only';
+    if (url.search && url.search !== '?cache=only' && !look)
       return json(400, { error: 'speech-input-invalid' });
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') || ''))
       return json(400, { error: 'speech-input-invalid' });
@@ -470,6 +494,11 @@ export function createSpeakRoute({
       clip = null;
     }
     if (!clip?.bytes?.length) {
+      if (look)
+        return new Response(null, {
+          status: 204,
+          headers: { ...NO_STORE, 'x-nsrs-audio-voice-id': voice, 'x-nsrs-audio-cache': 'miss' },
+        });
       cache = 'miss';
       // a read that starts by itself (cache=only) speaks too: "it should just play no matter what or where"
       const made = await newClip(request, parsed.text, key, url.search === '?cache=only', voice);
@@ -492,6 +521,7 @@ export function createSpeakRoute({
 // One per isolate: the guard and the requests in flight outlive a single request.
 const WORKER_GUARD = createLoopGuard();
 const WORKER_INFLIGHT = new Map();
+const WORKER_CREDIT = { until: 0 };
 
 /** The site's own files. Pages answers `.html` paths with a redirect, and the app's service worker
  * fetches with `redirect: 'error'`, so a `.html` path is asked for by its clean name. */
@@ -529,6 +559,7 @@ export default {
         store,
         guard: WORKER_GUARD,
         inflight: WORKER_INFLIGHT,
+        credit: WORKER_CREDIT,
         waitUntil: (promise) => ctx?.waitUntil?.(promise),
         record: (row) => console.log(JSON.stringify({ event: 'new-clip', ...row })),
         // a plain yes from the lock, or no new clip: none bound, or one that fails, is a no

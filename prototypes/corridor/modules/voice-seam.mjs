@@ -363,6 +363,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     cache.set(key, clip);
     while (cache.size > CACHE_CLIPS) cache.delete(cache.keys().next().value);
   };
+  /* A host that makes nothing new for now (no credit, or no key: voice-client.mjs, makesNew) still says all it has: its
+   * recordings and every clip it keeps. What it said it has not is remembered here, so pressing again asks nobody. */
+  const makesNew = () => client.makesNew?.() !== false;
+  const missing = new Set();   // `${voiceKey}|${text}`
   const abortError = () => { const error = new Error('aborted'); error.name = 'AbortError'; return error; };
   const aborted = (signal) => { if (signal?.aborted) throw abortError(); };
   /** No voice for this sentence: the read ends, and `code` is the reason the screen will give. */
@@ -440,7 +444,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** The file that says exactly this, or null. `single`: nothing else is said with it. */
   function fileOf(text, reading, voiceKey, single) {
     if (!recordings || !text || !isVoiceKey(voiceKey) || voiceKey.startsWith('conv:') || manualCapability()) return null;
-    try { return recordings.find({ text, reading, voiceKey, single, any: !client.configured() }); } catch { return null; }
+    try { return recordings.find({ text, reading, voiceKey, single, any: !client.configured(), lone: !makesNew() }); } catch { return null; }
   }
   const arriving = new Map();   // the files on their way: each is fetched once, whoever waits for it
   async function bring(file) {
@@ -604,10 +608,16 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const earlier = keyOfKana(voiceKey, sentence.reading);
       const clip = earlier ? await keptClip(earlier, signal) : null;
       if (clip) return clip;
+      if (why === 'no-recording') {
+        missing.add(key);
+        // a card or an example says what is recorded of it and passes over the rest; a text that is read through stops here
+        if (voiceKey.startsWith('word:') || voiceKey.startsWith('card:')) { owner.unrecorded = true; return { skip: true, source: 'none', reason: why }; }
+      }
       throw silence(why);
     };
     // Stop before the remote-cache path, including when an identical request is already in flight.
     if (owner.keptOnly) return orKana('recording-missing');
+    if (!makesNew() && missing.has(key)) return orKana('no-recording');
     // A read that no press authorized may only look; a pressed read uses the regular route it always had.
     const cacheOnly = owner.cacheOnly !== false;
     for (;;) {
@@ -717,7 +727,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // A synchronous observer can retire the queue just before media dispatch. A split
     // sentence can also finish a part in the same turn as Stop. Neither may own audio.
     if (session !== owner || owner.ended || owner.over) { unheard(clip); return 'stopped'; }
+    owner.passed = clip.skip === true && clip.reason === 'no-recording';
     if (clip.skip) return 'ended';
+    owner.voiced = true;
     const turn = owner.turn = {};
     owner.held = false;
     owner.lost = null;
@@ -877,6 +889,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       }
       // a pairing the server ended is named so as the tap happens, and reads so afterwards ("pair again", not "not
       // paired": the amendment of 2026-11-14), wherever the tap is shown
+      if (state === 'done' && owner.unrecorded) { if (owner.voiced) code = 'no-recording'; else { state = 'error'; code = 'no-recording'; } }
       if (state === 'error') { silent = { reason: code === 'not-paired' && status().pairAgain ? 'authentication-required' : code || 'speak-failed', at: now() }; tell(); }
       onState(state, code);
     };
@@ -913,7 +926,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       }),
       player: composite(owner),
       // End must be able to retire an unsent second sentence while the first is pending.
-      prefetch: manual || conversation ? 0 : prefetch, gapMs, sleep: gapSleep || sleep,
+      // (a sentence passed over for want of a recording leaves no pause after it)
+      prefetch: manual || conversation ? 0 : prefetch, gapMs, sleep: (ms) => (owner.passed ? Promise.resolve() : (gapSleep || sleep)(ms)),
       onSentence: (index) => { if (!owner.over && (session === owner || index < 0)) onSentence(index); },
       onState: (state, code) => {
         // the queue ending after its read ended at a held sentence: that end was told then (`due`)
@@ -1013,9 +1027,23 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       return !!answer?.clip;
     } catch { return false; }
   }
-  /** What stands on the screen brought near, in silence: each sentence's recording or the clip this device has kept,
-   * fetched and set to its loudness, so that a press sounds at once. It never asks a voice to speak (nothing here can cost
-   * anything), takes at most AHEAD_CLIPS, and a new call takes the place of the one before. `sentences`:
+  /** The clip the server keeps of this sentence, or null. It only looks: nothing new is made. */
+  async function look(text, reading, voiceKey) {
+    const key = `${voiceKey}|${text}`;
+    if (typeof client.makesNew !== 'function' || serverSkips(voiceKey) || (!makesNew() && missing.has(key))) return null;
+    try {
+      const served = { ...(await client.speak({ text, voiceKey, keptOnly: true, ...(reading ? { reading } : {}) })), source: 'server', key };
+      remember(key, served);
+      if (storeOn()) quietly(() => store.put(key, served));
+      return served;
+    } catch (error) {
+      if (error?.code === 'no-recording') missing.add(key);
+      return null;
+    }
+  }
+  /** What stands on the screen brought near, in silence: each sentence's recording, or the clip this device or the server
+   * has kept, fetched and set to its loudness, so that a press sounds at once. It never asks a voice to speak (nothing here
+   * can cost anything), takes at most AHEAD_CLIPS, and a new call takes the place of the one before. `sentences`:
    * [{ text, reading?, voiceKey, single? }]. */
   let aheadTurn = 0;
   async function ahead(sentences = []) {
@@ -1025,7 +1053,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const normal = spokenText(text);
       if (!normal || !isVoiceKey(voiceKey)) continue;
       try {
-        const clip = await recording(normal, reading, voiceKey, single) || await keptClip(`${voiceKey}|${normal}`);
+        const clip = await recording(normal, reading, voiceKey, single) || await keptClip(`${voiceKey}|${normal}`) || await look(normal, reading, voiceKey);
         if (clip && level) await levelInTime(clip);
       } catch { /* the press asks for itself */ }
     }
@@ -1034,13 +1062,20 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     read, stop, warm, ahead, status, refreshBudget,
     /** Whether the host carries a recording of exactly this, said by itself. */
     recorded: (text, voiceKey, reading = '') => !!fileOf(spokenText(text), reading, voiceKey, true),
+    /** Whether this can be heard, as far as this page knows without asking: true (its recording or a kept clip), false (the
+     * host said it has none and makes none now), or null (not known). */
+    known: (text, voiceKey, reading = '') => {
+      const normal = spokenText(text), key = `${voiceKey}|${normal}`;
+      if (fileOf(normal, reading, voiceKey, true) || cache.has(key) || (storeOn() && store.has?.(key) === true)) return true;
+      return !makesNew() && missing.has(key) ? false : null;
+    },
     /** Why a sentence could not be voiced right now ('not-paired', 'offline', 'day-budget', …), or null when the
      * server may be asked. Asking is free: a read that would start by itself looks here first, and when there is no
      * voice to be had it does not start, so it stops no other sound. Given the sentence's `text`, a recording the host
      * carries or a clip this device keeps for it is a voice to be had, with or without the server. `press`: asked for his
      * press, which the short wait after a lost connection or a slow answer does not hold. */
     cannot: (voiceKey = 'word:bunki', text = null, { press = false, reading = '' } = {}) => {
-      const why = serverSkips(voiceKey, press);
+      const why = serverSkips(voiceKey, press) || (text !== null && !makesNew() && missing.has(`${voiceKey}|${spokenText(text)}`) ? 'no-recording' : null);
       if (!why || text == null) return why;
       const normal = spokenText(text);
       const held = (key) => !!key && (cache.has(key) || (storeOn() && !!store.has?.(key)));

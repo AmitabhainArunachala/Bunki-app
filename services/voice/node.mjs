@@ -50,6 +50,13 @@ export function diskClipStore(dir) {
   };
 }
 
+/** The recordings a host serves as files are clips of the same making under the same names: one asked for by its very words
+ * and in its voice is found there too. Read only: a new clip is kept with the others. */
+export function withRecordings(store, dir) {
+  const files = diskClipStore(dir);
+  return { get: async (key) => (await store.get(key)) || files.get(key), put: store.put };
+}
+
 /** One JSON line per new clip asked of fal: what it cost, never its text or the key. */
 export function fileLedger(path) {
   return async (row) => {
@@ -83,7 +90,10 @@ async function webRequest(req) {
 }
 
 async function sendWeb(response, req, res) {
-  const body = req.method === 'HEAD' ? null : Buffer.from(await response.arrayBuffer());
+  const body =
+    req.method === 'HEAD' || response.status === 204
+      ? null
+      : Buffer.from(await response.arrayBuffer());
   const headers = Object.fromEntries(response.headers);
   if (body) headers['content-length'] = String(body.length);
   res.writeHead(response.status, headers);
@@ -93,7 +103,8 @@ async function sendWeb(response, req, res) {
 /**
  * The voice route for a Node server. `handles(req)` says whether a request is the route's;
  * `serve(req, res)` answers it (the speak route and /api/voice-route.json). `hosts`, when given, is the set of Host values the route answers
- * (the static host checks Host itself). `synthesize` stands in for fal in tests.
+ * (the static host checks Host itself). `synthesize` stands in for fal in tests. `recordings`: the address of the list of
+ * recordings the host serves as files, passed on in the route's answer; `recordingsDir`: the folder they lie in.
  */
 export function createNodeVoice({
   falKey = null,
@@ -103,10 +114,14 @@ export function createNodeVoice({
   synthesize,
   fetch,
   guard = createLoopGuard(),
+  recordings = null,
+  recordingsDir = null,
 } = {}) {
+  const kept = cacheDir ? diskClipStore(cacheDir) : memoryClipStore();
   const route = createSpeakRoute({
     falKey: () => falKey,
-    store: cacheDir ? diskClipStore(cacheDir) : memoryClipStore(),
+    recordings,
+    store: recordingsDir ? withRecordings(kept, recordingsDir) : kept,
     record: ledgerPath ? fileLedger(ledgerPath) : () => {},
     guard,
     ...(synthesize ? { synthesize } : {}),
