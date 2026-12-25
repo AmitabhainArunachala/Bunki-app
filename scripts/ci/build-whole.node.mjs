@@ -83,7 +83,9 @@ function world() {
   lay(`sky/recordings/${clip}`, 'sound');
   lay('sky/recordings/stray.txt');
   lay('sky/voice-route.json', '{}');
-  lay('street/street.mjs', 'export {}');
+  lay('site/sky/kyoto/kyoto.mjs', 'the app’s own street');
+  lay('site/sky/kyoto/assets/own.webp');
+  for (const f of ['kyoto.mjs', 'kyoto.css', 'assets/new.webp']) lay(`street/${f}`, 'new street');
   return {
     root,
     lay,
@@ -106,7 +108,8 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
       `api/recordings/${clip}`,
       'api/recordings/map.json',
       'api/voice-route.json',
-      '_street/street.mjs',
+      'sky/kyoto/kyoto.mjs',
+      'sky/kyoto/assets/new.webp',
       'sky/night-door.mjs',
     ])
       assert.ok(paths.includes(p), p);
@@ -114,6 +117,8 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
       !paths.includes('_night/bridge/notes.md') && !paths.includes('api/recordings/stray.txt'),
       'only served kinds',
     );
+    assert.equal(readFileSync(join(w.out, 'sky/kyoto/kyoto.mjs'), 'utf8'), 'new street');
+    assert.ok(!paths.includes('sky/kyoto/assets/own.webp'), 'nothing of the old street is left');
     for (const f of id.files)
       assert.equal(
         createHash('sha256')
@@ -156,7 +161,7 @@ test('the app’s own offline worker accepts the whole folder and names the new 
       return worker.validateRelease(new Response(identity), new Response(read('sw.js')));
     };
     const { entries } = await release(read('build-identity.json'));
-    for (const f of ['sky/night-door.mjs', '_night/bridge/bridge.mjs', '_street/street.mjs'])
+    for (const f of ['sky/night-door.mjs', '_night/bridge/bridge.mjs', 'sky/kyoto/kyoto.mjs'])
       assert.equal(entries.get(`https://example.test/${f}`)?.sha256, sha(read(f)), f);
     assert.ok(
       ![...entries.keys()].some((url) => url.includes('/api/')),
@@ -182,7 +187,7 @@ test('refused with nothing left behind when a part is missing', () => {
     ['the door', (w) => rmSync(join(w.site, 'sky/night-door.mjs'))],
     ['not the shut door', (w) => w.lay('site/sky/night-door.mjs', 'export const NIGHT = {};\n')],
     ['no stamp', (w) => w.lay('site/sw.js', plainWorker)],
-    ['the street’s files', (w) => rmSync(join(w.street, 'street.mjs'))],
+    ['the street’s kyoto.css', (w) => rmSync(join(w.street, 'kyoto.css'))],
     ['no content type', (w) => w.lay('site/tool.exe')],
     ['already stands', (w) => mkdirSync(w.out)],
     ['the limit', (w) => (w.limit = 1e-9)],

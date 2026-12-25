@@ -6,7 +6,8 @@
 //
 // --site    a build made by scripts/build-corridor-site.mjs (it carries sky/night-door.mjs, the one switch)
 // --sky     the private sky's folder: owners/, recordings/ (map.json and the clips) and voice-route.json
-// --street  the new street's folder, laid at /_street/ (left out: the app's own street stands)
+// --street  the new street's bundle (kyoto.mjs, kyoto.css, assets/), laid in place of the app's own at /sky/kyoto/,
+//           where the app and the new sky load it from (left out: the app's own street stands)
 // --link    hard links in place of copies where the disk allows (for a proof; a packed app wants copies)
 //
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
@@ -14,7 +15,7 @@
 // a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
-// makes them: the opened door, /_night/ and /_street/ are named. /api/ (the clips) never passes through the worker.
+// makes them: the opened door, /_night/ and the new street are named. /api/ (the clips) never passes through the worker.
 // Refused, with nothing left behind: a part that is missing, a file of a kind no web server would name, a folder
 // that already stands, a result above the size limit.
 import { createHash } from 'node:crypto';
@@ -84,6 +85,7 @@ const DOOR = {
 
 // written new for the whole folder, never linked: a link would change the site build it came from
 const REMADE = new Set(['sky/night-door.mjs', 'sw.js', 'build-identity.json']);
+const STREET = 'sky/kyoto/';
 const digest = (body) => createHash('sha256').update(body).digest('hex');
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
@@ -179,7 +181,8 @@ export function buildWhole({
     plan.has(to) && part !== 'door'
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
-  for (const rel of filesUnder(site)) put(rel, join(site, rel), 'site');
+  for (const rel of filesUnder(site))
+    if (!street || !rel.startsWith(STREET)) put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
     put(`_night/${rel}`, join(owners, rel), 'sky');
   const clips = filesUnder(recordings, (r) => r === 'map.json' || /^[0-9a-f]{64}\.mp3$/u.test(r));
@@ -189,9 +192,9 @@ export function buildWhole({
   if (street) {
     if (!lstatSync(street, { throwIfNoEntry: false })?.isDirectory())
       refuse(`missing: the street’s folder (${street})`);
+    for (const name of ['kyoto.mjs', 'kyoto.css']) need(join(street, name), `the street’s ${name}`);
     const laid = filesUnder(street, (r) => !r.startsWith('.') && !r.includes('/.'));
-    if (!laid.length) refuse('missing: the street’s files (the folder is empty)');
-    for (const rel of laid) put(`_street/${rel}`, join(street, rel), 'street');
+    for (const rel of laid) put(`${STREET}${rel}`, join(street, rel), 'street');
   }
   for (const to of plan.keys()) if (!CONTENT_TYPES[kindOf(to)]) refuse(`no content type for ${to}`);
   for (const reserved of ['whole-identity.json', 'whole-offline.json'])
