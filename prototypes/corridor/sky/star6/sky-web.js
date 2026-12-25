@@ -1027,8 +1027,10 @@
       if (e.key === 'Escape') { e.preventDefault(); findClose(); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = Math.min(8, fList.length); if (n) { fSel = (fSel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; findShow(); } return; }
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (fin.value.trim()) findGo(fList[fSel]); else findClose(); } });
-    window.addEventListener('keydown', (e) => { if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || S.paused || !wrap.isConnected || wrap.getClientRects().length === 0) return; const root = wrap.getRootNode(), sae = root.activeElement; if (sae === fin) return;
-      const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && ae !== root.host && ae.closest && ae.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return; e.preventDefault(); e.stopPropagation(); findOpen(); }, true);
+    const onSlash = (e) => { if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || S.paused || !wrap.isConnected || wrap.getClientRects().length === 0) return; const root = wrap.getRootNode(), sae = root.activeElement; if (sae === fin) return;
+      const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && ae !== root.host && ae.closest && ae.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return; e.preventDefault(); e.stopPropagation(); findOpen(); };
+    window.addEventListener('keydown', onSlash, true);
+    { const unbind = S.unbind; S.unbind = () => { window.removeEventListener('keydown', onSlash, true); unbind?.(); }; }   // (a key left on the window keeps the whole sky that was taken down in memory)
     web.find = { open: findOpen, close: findClose, match: findMatch, go: findGo, canon, romaji };
 
     /* ---------------------------------------------------------------- data helpers */

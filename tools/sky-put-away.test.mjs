@@ -452,3 +452,19 @@ test('a star sky that is taken down gives its graphics back', async () => {
   expect(page.status()).toMatchObject({ state: 'mounted', engine: 'star7' });
   expect(standing(page)).toHaveLength(1);
 }, 60000);
+
+test('a star sky that is taken down leaves no key behind on the window', async () => {
+  const page = await open();
+  const own = page.keys();
+  // the sky's own keys, the search's / and the wall's
+  expect(own).toBeGreaterThanOrEqual(3);
+  await page.press();
+  expect(page.status()).toMatchObject({ engine: 'kyoto' });
+  expect(page.keys()).toBe(own - 3);
+  for (let i = 0; i < 3; i += 1) await page.press();
+  for (let i = 0; i < 2; i += 1) await page.changeLanguage();
+  expect(page.status()).toMatchObject({ state: 'mounted', engine: 'star7' });
+  expect(page.keys()).toBe(own);
+  // and the sky that stands still has its search under /
+  expect(page.window.hear('keydown', { key: '/' }).defaultPrevented).toBe(true);
+}, 60000);
