@@ -98,6 +98,9 @@ const LIGHT = {
     ['bridge/first-light.mjs', 'script'],
   ],
 };
+/** The mark on a page's html element by which its first lines know, before the first paint, that this build carries
+ * the new sky (prototypes/corridor/index.html reads data-new-sky, as look-seal.js and modules/learner.mjs do). */
+export const withSkyMark = (html) => html.replace(/<html\b/u, '<html data-new-sky');
 const STREET = 'sky/kyoto/';
 // a module's own imports by address, as they stand in its text
 const IMPORTS =
@@ -334,7 +337,7 @@ export async function buildWhole({
     if (failed) throw failed.reason;
     // the sky's first moment, in the page's one empty place
     for (const [name, text] of pages) {
-      const page = Buffer.from(text.replace(LIGHT.place, () => opening));
+      const page = Buffer.from(withSkyMark(text.replace(LIGHT.place, () => opening)));
       writeFileSync(join(stage, name), page);
       record(name, 'door', page);
     }
