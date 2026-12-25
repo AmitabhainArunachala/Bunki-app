@@ -81,7 +81,12 @@ export function survey(floor) {
       const width = m.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
       if (width > most + 1) out.push(`a line in ${m.parentElement.id || m.parentElement.className} may run ${Math.round((width / most) * 70)} letters, over 70`);
     }
-    const small = [...entry.querySelectorAll('button, summary, select')].filter((b) => seen(b) && !b.closest('p, li, td') && b.getBoundingClientRect().height < 43.5);
+    // a small mark may answer a finger over a larger box of its own (its ::after)
+    const reach = (b) => {
+      const more = getComputedStyle(b, '::after');
+      return Math.max(b.getBoundingClientRect().height, more.position === 'absolute' ? parseFloat(more.height) || 0 : 0);
+    };
+    const small = [...entry.querySelectorAll('button, summary, select')].filter((b) => seen(b) && !b.closest('p, li, td') && reach(b) < 43.5);
     if (small.length) out.push(`too low for a finger: ${small.slice(0, 4).map((b) => `“${(b.textContent.trim() || b.getAttribute('aria-label') || b.className).slice(0, 18)}”`).join(', ')}`);
   }
   if (!(open && (whole || !wide))) {

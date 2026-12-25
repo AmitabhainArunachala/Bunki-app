@@ -100,7 +100,7 @@ export function sample({ bare = false, reviews = [], change = (q) => q } = {}) {
 export const packing = (says) => ({
   slug: 'inu',
   page,
-  style: '#open { background: #28466e; }',
+  style: '#open { height: 614u; background: #28466e; } #open img { position: absolute; left: 0; top: 0; width: 390u; } #meaning { height: 300u; background: #f7f3e9; }',
   steps,
   works,
   sizes: { open: [390, 650] },

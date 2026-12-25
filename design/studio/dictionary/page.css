@@ -6,7 +6,7 @@
 .wall { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; }
 html, body { background: #14161b; } body { color: #f8f1e2; }
 /* inside the app its own buttons keep the record, so the entry's stay out */
-.hall.guest :is(.study, #foot) { display: none; } .hall.guest :is(#entry, #full) { bottom: var(--app-foot, 0px); } .hall:not(.guest) .chip.own { display: none; }
+.hall.guest :is(.study, #foot) { display: none; } .hall.guest :is(#entry, #acts) { bottom: var(--app-foot, 0px); } .hall:not(.guest) .chip.own { display: none; }
 
 /* ── the pictures ── */
 #w { width: 390u; display: flex; flex-direction: column; margin: 0 auto; }
@@ -28,10 +28,12 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
 #credits { background: #14161b; color: #cfc6b4; padding: 30u 20u 40u; font: 400 max(16px, 17u)/1.42 GM, GME, serif; order: 99; }
 #credits h2 { font: 640 21u/26u GM, serif; color: #f6eedb; margin: 0 0 8u; } #credits ul { list-style: none; margin: 0; }
 #credits li { margin: 0 0 9u; break-inside: avoid; overflow-wrap: anywhere; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: italic; } #credits a { color: inherit; }
-#full { position: fixed; right: 16u; bottom: 0; z-index: 25; padding: 11u 15u calc(9u + env(safe-area-inset-bottom)); min-height: max(44px, 46u); background: var(--paper); color: var(--ink); font: italic 540 19u/24u GM, GME, serif; white-space: nowrap; }
-.entry-open #full { background: #14161b; color: #fff8ea; }
+#acts { position: fixed; right: 16u; bottom: 0; z-index: 25; display: flex; } #acts button { background: var(--paper); color: var(--ink); } .entry-open #acts button { background: #14161b; color: #fff8ea; }
+#hear { display: grid; place-items: center; width: 46px; border-right: 1px solid var(--rule); } .entry-open #hear { border-color: #fff8ea33; } #hear .stop, #hear[aria-pressed="true"] .go { display: none; } #hear[aria-pressed="true"] .stop { display: inline; } #hear[hidden] { display: none; }
+#entry .now { background: #9c160814; box-shadow: 0 0 0 4px #9c160814; }
+#full { padding: 11u 15u calc(9u + env(safe-area-inset-bottom)); min-height: max(44px, 46u); font: italic 540 19u/24u GM, GME, serif; white-space: nowrap; }
 /* inside the app the first screen is shorter: the reading and the meaning stand at its foot until the word's own block is in view */
-#gist { position: fixed; left: 0; right: 0; bottom: 0; z-index: 24; display: flex; align-items: baseline; gap: 12u; padding: 11u 140u 9u 16u; min-height: max(44px, 46u); background: var(--paper); color: var(--ink); font: 460 18u/24u GM, GME, serif; }
+#gist { position: fixed; left: 0; right: 0; bottom: 0; z-index: 24; display: flex; align-items: baseline; gap: 12u; padding: 11u 186u 9u 16u; min-height: max(44px, 46u); background: var(--paper); color: var(--ink); font: 460 18u/24u GM, GME, serif; }
 #gist [lang="ja"] { font: 600 17u/24u JP, serif; white-space: nowrap; } #gist span + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #gist.seen, .entry-open #gist { display: none; }
 
@@ -111,7 +113,7 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
 #entry :is(.b-src, .b-hist) { padding: 0; } #entry :is(.b-src, .b-hist) > summary { padding: 0 20u; } #entry :is(.b-src, .b-hist) > summary .m { display: block; } #entry :is(.b-src, .b-hist) > div.m { padding: 0 20u 22u; box-sizing: content-box; }
 #entry .hist li { margin-bottom: 12u; } #entry .hist b { font: 700 27u/1.5 JP, serif; } #entry .hist small { font-size: 16.5u; font-style: italic; margin-left: 10u; } #entry .poem { margin: 18u 0 14u; padding-left: 16u; border-left: 2px solid var(--mark); } #entry .poem .ja { font-size: 21u; line-height: 1.7; }
 #entry .src { font-size: max(14px, 16.5u); line-height: 23u; overflow-wrap: anywhere; } #entry .src li { margin-bottom: 10u; } #entry .src b { font-weight: 460; }
-#foot { position: sticky; bottom: 0; z-index: 3; padding: 0 130u env(safe-area-inset-bottom) 20u; background: var(--paper); border-top: 1u solid #1d191433; } #entry #foot .m { display: flex; gap: 17u; } #entry #foot button { font: 540 17.5u/24u GM, GME, serif; padding: 11u 0 9u; min-height: max(44px, 46u); white-space: nowrap; } #entry #foot .mark[aria-pressed="true"] { box-shadow: inset 0 -3u 0 var(--mark); }
+#foot { position: sticky; bottom: 0; z-index: 3; padding: 0 160u env(safe-area-inset-bottom) 20u; background: var(--paper); border-top: 1u solid #1d191433; } #entry #foot .m { display: flex; gap: 12u; } #entry #foot button { font: 540 17.5u/24u GM, GME, serif; padding: 11u 0 9u; min-height: max(44px, 46u); white-space: nowrap; } #entry #foot .mark[aria-pressed="true"] { box-shadow: inset 0 -3u 0 var(--mark); }
 
 /* ── the box at the foot ── */
 .gloss { --rt: 16u; position: fixed; left: var(--gl, 0); bottom: 0; width: var(--gw, 390u); max-height: min(56vh, 480u); overflow-y: auto; overscroll-behavior: contain; z-index: 30; padding: 0 20u calc(20u + env(safe-area-inset-bottom)); background: #17181b; color: #f6efdf; display: grid; grid-template-columns: auto 1fr; gap: 6u 16u; align-items: baseline; font: 460 19u/24u GM, GME, serif; box-shadow: 0 -1u 0 #f6efdf33; } .gloss.top { bottom: auto; top: 0; }
@@ -131,10 +133,10 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
   #w { --u: min(calc(var(--room) / 780), calc((100vh - 48px) / 700)); width: auto; margin: 0; display: block; }
   .row { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: var(--g); scroll-snap-align: center; --u: min(calc(var(--room) / 780), calc((100vh - 56px) / var(--h))); }
   .col { display: block; width: 390u; } html:not(.one) .wide :is(.col, .sc) { width: 780u; }
-  #credits { --u: 1.05px; width: auto; margin: 0; padding: 48px max(48px, calc((100vw - 1100px) / 2)) 80px; columns: 2; column-gap: 40u; } #full { --u: 1.05px; right: 28px; }
+  #credits { --u: 1.05px; width: auto; margin: 0; padding: 48px max(48px, calc((100vw - 1100px) / 2)) 80px; columns: 2; column-gap: 40u; } #acts { --u: 1.05px; right: 28px; }
   #entry { --u: min(calc(var(--sheet) / 390), 1.2px); left: auto; width: var(--sheet); transform: translateX(103%); box-shadow: inset 1px 0 0 var(--rule); } .drag #entry, .drag #entry * { transition: none; } .drag { cursor: col-resize; } .drag body { user-select: none; -webkit-user-select: none; }
   #entry > nav { padding: 3u 20u 0; } #entry nav .m { gap: 14px; } #entry .jump { margin: 0; padding: 0; gap: 12px; } #entry .jump a { font-size: 17px; line-height: 24px; }
-  #pane { display: flex; flex: none; border: 1px solid #1d191466; margin-bottom: 3px; } #entry #pane button { display: grid; place-items: center; width: 34px; height: 34px; cursor: pointer; } #entry #pane button + button { border-left: 1px solid #1d191430; } #entry #pane button[aria-pressed="true"] { background: var(--ink); color: #fbf9f3; }
+  #pane { display: flex; flex: none; border: 1px solid #1d191466; margin-bottom: 3px; } #entry #pane button { display: grid; place-items: center; position: relative; width: 34px; height: 34px; cursor: pointer; } #entry #pane button::after { content: ""; position: absolute; inset: -5px 0; } #entry #pane button + button { border-left: 1px solid #1d191430; } #entry #pane button[aria-pressed="true"] { background: var(--ink); color: #fbf9f3; }
   .entry-open #grip { display: block; position: fixed; z-index: 24; top: 0; bottom: 0; right: calc(var(--sheet) - 5px); width: 10px; cursor: col-resize; touch-action: none; }
   #grip::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: #1d191466; } #grip::after { content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #efe6d2; box-shadow: 0 0 0 1px #1d191488; opacity: 0; transition: opacity .16s; } #grip:hover::after, #grip:focus-visible::after, .drag #grip::after { opacity: 1; } #grip:focus-visible { outline: none; } #grip:focus-visible::before { width: 3px; left: 3px; background: var(--mark); }
   html.entry-open { scroll-snap-type: none; } .entry-open #w { width: calc(100vw - var(--sheet)); } .entry-open .row { min-height: 0; --u: min(calc(var(--room) / 780), calc((100vh - 48px) / 700)); } .entry-open .row:first-child { padding-top: 24px; } .entry-open .row:last-of-type { padding-bottom: 24px; }

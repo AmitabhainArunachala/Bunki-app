@@ -8,6 +8,8 @@
  *   base     where the word's pictures lie;  works  where the uncropped works lie;  css  the shared style
  *   say      (reading, element) => true when there is a recording; one sound at a time is the app's own rule
  *   keep     { get, set } for the reader's width, level and "verified only"
+ *   hearAll  (lines, element, onLine, onEnd) => reads the lines one after another, each with its recording; onLine(i) as one
+ *            begins, onEnd(finished) when it is over. Called again with no lines it stops. Without it there is no such button
  *   study    cards and practice (study.mjs), when this page keeps them itself. Without it the app's own buttons do
  *   known    () => Set of the words the reader knows, or null when nobody can say
  *   ask      (prompt) => Promise of Claude's answer; without it "Check my sentence" is not offered
@@ -36,7 +38,9 @@ export function mount(host, word, app) {
   const known = $('#known');
   const keep = app.keep ?? { get: () => null, set: () => {} };
   const study = app.study ?? null;
-  const say = (t, by) => app.say(t, by);
+  let aloud = null; // the lines being read, while all of it is heard
+  /** While all of it is heard, only its own button stops it: a tap opens what it opens, and says nothing over the reading. */
+  const say = (t, by) => (aloud ? Boolean(word.voice?.[t]) : app.say(t, by));
   const place0 = app.state ?? {};
   let W = 0;
   let H = 0;
@@ -884,7 +888,7 @@ export function mount(host, word, app) {
       b.setAttribute('aria-label', `See the whole picture: ${WORKS[ENTRY.pictures[id].work].title}`);
       b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
       s.append(b);
-      const free = ['br', 'tr', 'bl', 'tl'].find((c) => {
+      const free = (W < 760 ? ['tr', 'br', 'tl', 'bl'] : ['br', 'tr', 'bl', 'tl']).find((c) => {
         b.className = `eye ${c}`;
         const r = b.getBoundingClientRect();
         return !$$('.lt, .lt i, .p, .v i, .flow, .num, .fine, #word > *', s).some((q) => {
@@ -895,6 +899,59 @@ export function mount(host, word, app) {
       b.className = `eye ${free ?? 'br'}`;
     }
   };
+  /* ── hear all of it: every line on show that has a recording, from the top, or from where it was stopped ── */
+  const hear = $('#hear');
+  const hearable = () => {
+    const open = root.classList.contains('entry-open');
+    const seen = new Set();
+    return $$(open ? '#entry h1[data-say], #entry .def[data-say], #entry .ja[data-say]' : '.sc [data-say]').filter((e) => {
+      const t = e.dataset.say;
+      if (seen.has(t) || !word.voice?.[t] || !e.getClientRects().length) return false;
+      seen.add(t);
+      return true;
+    });
+  };
+  const follow = (e) => {
+    const at = entry.contains(e) ? entry : wall;
+    const r = rect(at === entry ? e : e.closest('.sc') ?? e);
+    const room = at.clientHeight;
+    const top = rect(at).top + (at === entry ? 70 : 0);
+    if (r.top >= top - 2 && r.bottom <= rect(at).top + room - 60) return;
+    at.scrollTo({ top: at.scrollTop + r.top - top - (at === entry ? 40 : Math.max(0, (room - r.height) / 2)), behavior: still ? 'auto' : 'smooth' });
+  };
+  const hearAll = () => {
+    if (aloud) {
+      app.hearAll(null, hear);
+      return;
+    }
+    const all = hearable();
+    const from = Math.max(0, all.findIndex((e) => e.dataset.say === place0.heard));
+    const list = all.slice(from);
+    if (!list.length) return;
+    aloud = list;
+    hear.setAttribute('aria-pressed', 'true');
+    hear.setAttribute('aria-label', 'Stop');
+    hear.title = 'Stop';
+    const light = (e) => {
+      $('.now')?.classList.remove('now');
+      e?.classList.add('now');
+    };
+    app.hearAll(list.map((e) => e.dataset.say), hear, (i) => {
+      if (!list[i]) return;
+      place0.heard = list[i].dataset.say;
+      light(list[i]);
+      follow(list[i]);
+    }, (finished) => {
+      if (finished) delete place0.heard;
+      aloud = null;
+      light(null);
+      hear.setAttribute('aria-pressed', 'false');
+      hear.setAttribute('aria-label', 'Hear all of it');
+      hear.title = 'Hear all of it';
+    });
+  };
+  hear.hidden = !app.hearAll || !Object.keys(word.voice ?? {}).length;
+
   /* ── one listener for everything that can be tapped ── */
   const APP = { article: 'In the app this opens the article or story the sentence comes from.', kanji: 'In the app this opens the kanji’s own page, with stroke order and writing practice.' };
   const go = (href) => {
@@ -912,7 +969,7 @@ export function mount(host, word, app) {
   shadow.addEventListener('click', (e) => {
     if (look?.contains(e.target)) return;
     if (e.target.closest('.gloss')) return;
-    const t = e.target.closest('[data-look], [data-trust], [data-c]:is(button), [data-app], [data-say], .mark, #full, a[href^="#"]');
+    const t = e.target.closest('[data-look], [data-trust], [data-c]:is(button), [data-app], [data-say], .mark, #full, #hear, a[href^="#"]');
     if (!t) {
       const s = W >= 760 || !$('.gloss') ? e.target.closest('.sc[id] > img, .sc[id] > picture') : null;
       close();
@@ -941,7 +998,8 @@ export function mount(host, word, app) {
         box(t, w, '', [...row(w, ENTRY.near[w].r, ENTRY.near[w].m.join(', ')), opens(w, ENTRY.near[w].r)]);
       } else if (!heard) box(t, `mute ${t.dataset.say}`, '', [el('p', 'There is no recording of this yet.')]);
       else close();
-    } else if (t === full) {
+    } else if (t === hear) hearAll();
+    else if (t === full) {
       close();
       sheet(!root.classList.contains('entry-open'));
     } else if (t.matches('a')) {
@@ -1008,7 +1066,7 @@ export function mount(host, word, app) {
     if (block) {
       const gist = el('div');
       gist.id = 'gist';
-      gist.append(ja('span', ENTRY.reading), el('span', ENTRY.lead));
+      gist.append(ja('span', ENTRY.reading), el('span', ENTRY.card.lead));
       root.append(gist);
       new IntersectionObserver(([q]) => gist.classList.toggle('seen', q.isIntersecting), { root: wall, threshold: 0.5 }).observe(block);
     }
