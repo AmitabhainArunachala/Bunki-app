@@ -5010,7 +5010,8 @@ async function ensureArticle(p) {
     bundledBody
       ? Promise.resolve(bundledBody)
       : fetch(`data/articles/${p.file}`).then((res) => {
-          if (!res.ok) throw new Error(`data/articles/${p.file} → ${res.status}`);
+          // notHere: the offline worker's own refusal (sw.js updateNeeded), not saved and not to be had now
+          if (!res.ok) throw Object.assign(new Error(`data/articles/${p.file} → ${res.status}`), { notHere: res.headers?.get?.('x-kairo-update-needed') === '1' });
           return res.json();
         })
   )
@@ -6819,8 +6820,10 @@ function openPassage(id, anchor = null) {
       })
       .catch((err) => {
         console.error(err);
+        // a newer version may be out: fetched now, it takes over once every window is closed
+        if (err?.notHere) void navigator.serviceWorker?.getRegistration?.().then((worker) => worker?.update()).catch(() => {});
         if (S.view === 'reader' && S.passageId === id) {
-          S.loadError = true;
+          S.loadError = err?.notHere ? 'not-here' : true;
           render();
         }
       });
@@ -16938,7 +16941,10 @@ function renderReader(main) {
   if (!p.tokens) {
     // the article body is still arriving from its own file
     const wait = el('div', 'note');
-    wait.textContent = S.loadError
+    wait.textContent = S.loadError === 'not-here'
+      ? tx('この本文は、まだこの端末にありません。インターネットにつないだまま、アプリの窓をすべて閉じて、もう一度ひらいてください。',
+        'This text is not on this device yet. While you are online, close every window of the app, then open it again.')
+      : S.loadError
       ? tx('本文を読み込めなかった。もう一度ひらいてください。', 'The text failed to load — please open it again.')
       : tx('本文を読み込んでいる…', 'Fetching the text…');
     main.append(reader, wait);
