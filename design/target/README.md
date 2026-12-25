@@ -3,14 +3,13 @@
 Set by the owner on 22 December 2026. **For how anything in Bunki looks, this file comes first.** Every older
 direction in this repository is history where the two differ; [the list](#what-this-replaces) names them.
 
-The owner's words, on a word page for 水面:
+What the owner decided, on a word page for 水面. His own words are kept privately, not in this public repository.
 
-> "Very very very close! This is definitely the direction and I want to give it like 100 points, mor weight, elevate
-> it and promote through the entire ecosystem and repo so it locks in as the directionally accurate target. Still open
-> for new designs and remixes, iterations, refinements, experiments ect. But this should be the new floor."
-
-> "Is the thousand character poem a Chinese or Japanese poem? If Chinese we have to cut it and go for Japanese
-> historical accuracy when using such sources. Also, mask is good idea but please find a better mask"
+- This page is the direction and the new floor. It is to be carried through the whole app.
+- It stays open to new designs, remixes, refinements and experiments.
+- Sources have to be Japanese and historically accurate. Single brush characters from Japanese masters' copies of the
+  Thousand Character poem may stay (24 December 2026).
+- A mask is a good idea, and this one needs a better one.
 
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 
@@ -62,12 +61,13 @@ screen.
 
 ## The sourcing rule
 
-The owner asked for "Japanese historical accuracy". For every borrowed picture, text, quotation or story, check four
+The owner asked for sources that are Japanese and historically accurate. For every borrowed picture, text, quotation or story, check four
 things and write them in [SOURCES.md](SOURCES.md):
 
 1. **Who made it:** a Japanese maker, with the date and the holder.
-2. **Whose text it is:** a Japanese author. A Chinese text in a Japanese hand fails, and so do the Chinese poems inside
-   Japanese collections.
+2. **Whose text it is:** a Japanese author, for any line that is shown or read out. Single characters may come from a
+   Japanese master's copy of a Chinese text (the owner, 24 December 2026): the hand is Japanese, and none of the text's
+   lines are shown.
 3. **What it says:** from a source you can cite, not a guess. An old story is called a story, not a word's origin,
    unless a dictionary says so.
 4. **The terms:** the holder's own words on reuse. A photograph of a mask or another solid object has its own rights.

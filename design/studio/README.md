@@ -6,14 +6,16 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 
 **To make a card, use the skill:** [`.agents/skills/make-word-card`](../../.agents/skills/make-word-card/SKILL.md). Claude Code: `/make-word-card 夕立`. Codex: `$make-word-card 夕立`. Any other agent: read that file and follow it.
 
-**What good looks like:** [`design/target/README.md`](../target/README.md) is the bar and the owner's words. [`cards/水面/`](cards/%E6%B0%B4%E9%9D%A2/) is the page itself, with its code, pictures, sources and scores.
+**What good looks like:** [`design/target/README.md`](../target/README.md) is the bar the owner set. [`cards/水面/`](cards/%E6%B0%B4%E9%9D%A2/) is the page itself, with its code, pictures, sources and scores.
 
 ## Where the cards stand, and who does what
 
-Newest state, the morning of 25 December 2026, and newer than the line at the top.
+Newest state, 25 December 2026, 5 PM in Japan, and newer than the line at the top.
 
 - **47 words from the list are `ready`:** each went through every locked step, with a judge who didn't make it. `ready` means it can be shown to the owner. It doesn't mean approved.
-- **No new word starts for now.** The branch `claude/design-factory-20261224` (#231) records that the owner wants to see ten cards in a row first: 飛ぶ, 光, 笑う, 静か, 沈む, 登る, 大きい, 同じ, 離れる and 傾く. On 25 December four of them are whole pages there: 大きい, 同じ, 離れる and 傾く. The other six have openings.
+- **No new word starts for now.** The branch `claude/design-factory-20261224` (#231) records that the owner wants to see ten cards in a row first: 飛ぶ, 光, 笑う, 静か, 沈む, 登る, 大きい, 同じ, 離れる and 傾く. Four of them are whole pages there: 大きい, 同じ, 離れる and 傾く. On 25 December the owner said yes to all four. The other six have openings.
+- **An art card is to replace the dictionary card and hold everything it holds.** That is the owner's decision of 25 December, written down in `HANDOFF.md` on that branch, with a plan that waits for the owner's yes. No card here holds the whole entry yet, so none is finished in that sense.
+- **The owner's own words stay out of this repository,** because it is public. The lessons and the pick list keep what was decided. `lint` refuses a quote.
 - **Four of those ten are also in `plan-100.jsonl`:** 大きい (41), 静か (51), 光 (54) and 傾く (72). Leave 静か, 光 and 傾く to that branch. 大きい exists twice, so its folder clashes when the two are joined. The owner sees both and keeps one.
 - **怒る, びっくり, もったいない, 影 and 恥ずかしい have new openings,** after the owner's notes. What they taught is in `library/lessons.jsonl`: the picture acts the word out, a mask isn't the default for a strong feeling, one small movement is enough.
 - **A fuller middle is on trial** on 見下ろす and もったいない: writing samples, classic examples, edge uses. The trial pages aren't in this repository. The form stays off the other cards until the owner has chosen.

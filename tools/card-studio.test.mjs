@@ -119,6 +119,19 @@ describe('what we learned gets used', () => {
     expect(lessons[0].id).toBe('readable-hand');
   });
 
+  it('keeps the owner’s choices and not his words, because the repository is public', () => {
+    for (const l of rows('design/studio/library/lessons.jsonl'))
+      for (const seen of l.seen)
+        if (String(seen.by).includes('owner')) expect(seen.said ?? '', l.id).toBe('');
+    for (const pick of rows('design/studio/library/picks.jsonl'))
+      expect(pick.said ?? '', pick.id).toBe('');
+    for (const word of cards.filter((w) =>
+      existsSync(at(`design/studio/cards/${w}/verdicts.jsonl`)),
+    ))
+      for (const v of rows(`design/studio/cards/${word}/verdicts.jsonl`))
+        if (String(v.by).includes('owner')) expect(v.said ?? '', word).toBe('');
+  });
+
   it('a picture page that stands on one work is asked for another', () => {
     const page = { tier: 'picture', state: 'made', works: ['a'] };
     expect(checkCraft(page).join()).toContain('stands on 1 works');

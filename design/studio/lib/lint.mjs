@@ -90,6 +90,13 @@ export function lint(lib) {
     if (l.rule?.length > 220)
       bad.push(`${l._at}: the rule is ${l.rule.length} letters. Say it in 220.`);
   }
+  // The repository is public. The owner's choices and what they taught belong here, his own words don't.
+  for (const l of lib.lessons)
+    if (l.seen?.some((s) => String(s.by).includes('owner') && s.said))
+      bad.push(`${l._at}: "said" holds the owner's words. Leave it empty and put what was decided in "rule" and "why".`);
+  for (const p of picks())
+    if (p.said)
+      bad.push(`${p._at}: "said" holds the owner's words. Keep the choice in "kept" and leave "said" empty.`);
   for (const p of picks())
     if (!(p.asks && p.a && p.b && p.if_a && p.if_b) || ![null, 'a', 'b', 'none'].includes(p.kept))
       bad.push(
