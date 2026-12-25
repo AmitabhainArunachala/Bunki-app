@@ -6662,6 +6662,8 @@ function resumeWalkEntry() {
   walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; syncWalkSentinel(); }, 400);
   try { history.forward(); } catch { /* the timer answers */ }
 }
+// Another page opened from here takes the place ahead: come back from it, the next entry is made anew.
+addEventListener('pagehide', () => { walkAhead = false; });
 
 // iPhone Back and the edge-swipe are the corridor's invisible exit ramp. The
 // stroke room's own sentinel stays the topmost layer's contract; beneath it
