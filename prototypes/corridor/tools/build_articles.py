@@ -44,6 +44,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -425,8 +426,24 @@ def build_archive(out: Path) -> int:
     return 0
 
 
+def lay_readings(body: dict, name: str) -> int:
+    """Lay the committed reading-override lexicon on a body's committed tokens,
+    paragraph by paragraph; says how many tokens changed."""
+    old = body["tokens"]
+    edges = [0, *body["paras"], len(old)]
+    fresh: list[dict] = []
+    for start, end in zip(edges, edges[1:]):
+        fresh.extend(bc.apply_reading_overrides([dict(tok) for tok in old[start:end]]))
+    kept = [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in old]
+    if [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in fresh] != kept:
+        raise SystemExit(f"{name}: more than readings would change; refusing to write")
+    body["tokens"] = fresh
+    return sum(a != b for a, b in zip(fresh, old))
+
+
 def remint_readings(out: Path) -> int:
-    """Re-mint ONLY token readings for the curated shelf (RENKAN R3-A).
+    """Re-mint ONLY token readings for the curated shelf (RENKAN R3-A) and for
+    the waiting pieces beside it.
 
     The committed reading-override lexicon is laid on the tokens as they are
     committed, paragraph by paragraph. The text is not cut again, so neither a
@@ -446,23 +463,49 @@ def remint_readings(out: Path) -> int:
             continue
         path = out / row["file"]
         body = json.loads(path.read_text("utf-8"))
-        old = body["tokens"]
-        edges = [0, *body["paras"], len(old)]
-        fresh: list[dict] = []
-        for start, end in zip(edges, edges[1:]):
-            fresh.extend(bc.apply_reading_overrides([dict(tok) for tok in old[start:end]]))
-        kept = [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in old]
-        if [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in fresh] != kept:
-            raise SystemExit(f"{row['id']}: more than readings would change; refusing to write")
-        changed = sum(a != b for a, b in zip(fresh, old))
+        changed = lay_readings(body, row["id"])
         if not changed:
             continue
-        body["tokens"] = fresh
         path.write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")), "utf-8")
         reminted += 1
         print(f"    {row['id']:>34}  {changed} token readings re-minted")
     print(f"· readings re-mint: {reminted} articles touched, bodies otherwise byte-stable")
+    remint_waiting(out / "library-candidates")
     return 0
+
+
+def remint_waiting(folder: Path) -> None:
+    """The same pass over the waiting pieces. Their set pins the bytes of every
+    body, so a body must be the one its pin names, and the pin follows it. The
+    set's own test pins the index in turn (tools/verify-licence-pools.test.mjs)."""
+    path = folder / "index.json"
+    if not path.exists():
+        return
+    listed = path.read_text("utf-8")
+    index = json.loads(listed)
+    reminted = 0
+    for row in index["candidateRows"]:
+        raw = (folder / row["file"]).read_bytes()
+        pin = index["bodies"][row["file"]]
+        if hashlib.sha256(raw).hexdigest() != pin["sha256"]:
+            raise SystemExit(f"{row['id']}: not the body its set pins; refusing to write")
+        body = json.loads(raw)
+        if body.get("rubySource") != "tokenizer":
+            continue
+        changed = lay_readings(body, row["id"])
+        if not changed:
+            continue
+        fresh = json.dumps(body, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
+        was = f'"bytes": {pin["bytes"]},\n   "sha256": "{pin["sha256"]}"'
+        if listed.count(was) != 1:
+            raise SystemExit(f"{row['id']}: its pin is not in the set once; refusing to write")
+        now = f'"bytes": {len(fresh)},\n   "sha256": "{hashlib.sha256(fresh).hexdigest()}"'
+        listed = listed.replace(was, now)
+        (folder / row["file"]).write_bytes(fresh)
+        reminted += 1
+        print(f"    {row['id']:>34}  {changed} token readings re-minted")
+    path.write_text(listed, "utf-8")
+    print(f"· readings re-mint: {reminted} waiting pieces touched, each pin follows its body")
 
 
 def regrade_jlpt(out: Path) -> int:
