@@ -28,7 +28,7 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 ## Pictures
 
-`studio fetch <word> <id>` brings the museum's file into `raw/`. Works whose id starts with `nmaa` or `chsdm` come at full size from anywhere. Cleveland and the Met may turn a cloud computer away. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. If a site won't give the picture, choose another work.
+`studio fetch <word> <id>` brings the museum's file into `raw/`. Works whose id starts with `nmaa` or `chsdm` come at full size from anywhere. Cleveland and the Met may turn a cloud computer away. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. Museums photograph in wide colour profiles. `fetch` turns the file into sRGB, and `check` refuses a card whose museum file is still in another profile, because a crop made without it comes out dull. Take flat grounds from the picture after that, never before. If a site won't give the picture, choose another work.
 
 ## Setting it
 

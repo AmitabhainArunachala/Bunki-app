@@ -1,19 +1,19 @@
 /* 髪. The black is the hair and the lacquer tub; every other ground is the picture itself. */
 html, body { background: #1d1c1c; }
 body { color: #1a1715; }
-#open { height: 638u; background: #cbbfae; }
+#open { height: 638u; background: #d1c0af; }
 #meaning { height: 420u; background: #1d1c1c; color: #f3ead9; }
 #meaning .h { color: var(--red-on-dark); }
 .say { position: absolute; left: 20u; top: 356u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#long { height: 776u; background: #c9c5a6; }
-#boy { height: 442u; background: #e4ddd4; }
-#kanji { height: 680u; background: #e2cfa6; }
+#long { height: 776u; background: #ccc6a6; }
+#boy { height: 442u; background: #e7ded5; }
+#kanji { height: 680u; background: #ebdab2; }
 #big { left: 205u; top: 4u; width: 178u; height: 150u; cursor: pointer; }
 #foot { left: 0; top: 568u; width: 390u; height: 112u; background: #1d1c1c; }
 #kanji en, #kanji .gm { color: #f3ead9; }
 #kanji .v .h { color: var(--red-on-dark); }
-#beard { height: 519u; background: #a08a64; }
+#beard { height: 519u; background: #a98b62; }
 #knot { height: 448u; background: #d8a84c; }
 /* 髟 is red in both words, as it is in the brushed one above. */
 #beard [aria-label="髭"] i:not(.rb)::after, #knot [aria-label="髷"] i:not(.rb)::after { position: absolute; left: 0; top: 0; color: #a01409; }

@@ -8,8 +8,8 @@ body { color: #17181a; }
 #meaning .say { top: 262u; }
 #fuji { height: 706u; background: #1b2c5a; color: #f5ecd6; }
 #fuji .h, #year .h { color: var(--red-on-dark); }
-#deer { height: 533u; background: #c9b390; }
-#year { height: 902u; background: #2b221b; color: #f1e2bd; }
+#deer { height: 533u; background: #d2b490; }
+#year { height: 902u; background: #2a1c14; color: #f1e2bd; }
 #swing { height: 962u; background: #c8ae8d; }
 #swing i, #return i { font-style: italic; }
 #swing .v i, #return .v i { font-style: normal; }

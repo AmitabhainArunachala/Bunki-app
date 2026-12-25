@@ -1,17 +1,17 @@
 /* 走る. The word is laid into Hokusai’s sheet: 走 on the horse’s back, る under its belly. Every ground is a tone of the work beside it. */
 html, body { background: #1b1f1f; }
 body { color: #17181a; }
-#open { height: 523u; background: #cfc09f; }
+#open { height: 523u; background: #d6c19f; }
 #meaning { height: 262u; background: #553a36; color: #f3ead6; }
 #meaning .v .h { color: #f3ead6; }
 .say { position: absolute; left: 20u; top: 204u; min-height: 45u; padding: 9u 0 0; font: 540 20u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#rain { height: 463u; background: #8d877a; }
-#ship { height: 838u; background: #e6cf98; }
-#kanji { height: 533u; background: #b39a6a; }
+#rain { height: 463u; background: #91887a; }
+#ship { height: 838u; background: #efd096; }
+#kanji { height: 533u; background: #bd9b68; }
 #big { left: 20u; top: 8u; width: 202u; height: 200u; cursor: pointer; }
 #snow { height: 683u; background: #6d7788; color: #0f1218; }
 #priest { height: 98u; background: #5b1d17; color: #fbeedd; }
-#road { height: 609u; background: #4b463c; }
+#road { height: 609u; background: #4c4439; }
 #road .gm, #road en { color: #fff6df; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

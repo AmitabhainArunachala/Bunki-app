@@ -5,6 +5,51 @@ import { extname } from 'node:path';
 
 export const dataUrl = (path) => `data:image/${{ '.png': 'png', '.webp': 'webp' }[extname(path).toLowerCase()] ?? 'jpeg'};base64,${readFileSync(path).toString('base64')}`;
 
+/** The name of the colour profile a JPEG carries, such as "Adobe RGB (1998)", or '' for none. Museums photograph in wide profiles. */
+export function profileOf(jpeg) {
+  const at = jpeg.indexOf('ICC_PROFILE\0', 0, 'latin1');
+  if (at < 0) return '';
+  const icc = at + 14; // after the name, a part number and a count of parts
+  for (let i = 0, n = Math.min(64, jpeg.readUInt32BE(icc + 128)); i < n; i++) {
+    const tag = icc + 132 + 12 * i;
+    if (jpeg.toString('latin1', tag, tag + 4) !== 'desc') continue;
+    const d = icc + jpeg.readUInt32BE(tag + 4);
+    if (jpeg.toString('latin1', d, d + 4) === 'desc') return jpeg.toString('latin1', d + 12, d + 11 + jpeg.readUInt32BE(d + 8)).trim();
+    const text = d + jpeg.readUInt32BE(d + 24); // newer profiles write it in two bytes a letter, high byte first
+    return jpeg.toString('latin1', text, text + jpeg.readUInt32BE(d + 20)).replaceAll('\0', '').trim();
+  }
+  return 'unnamed';
+}
+
+/**
+ * Rewrites a museum's JPEG in sRGB, the colours a phone page is drawn in. A picture cropped without its profile comes out dull:
+ * of the first cards, prints lost up to a third of their colour that way. Gives back the old profile's name, or '' if nothing was needed.
+ */
+export async function trueColour(browser, path) {
+  const jpeg = readFileSync(path);
+  const profile = jpeg[0] === 0xff && jpeg[1] === 0xd8 ? profileOf(jpeg) : '';
+  if (!profile || /^sRGB/i.test(profile)) return '';
+  const page = await browser.newPage();
+  const data = await page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.95));
+    if (!blob) throw new Error('The picture is too large to convert here.');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(s);
+  }, dataUrl(path));
+  await page.close();
+  writeFileSync(path, Buffer.from(data, 'base64'));
+  return profile;
+}
+
 /**
  * box: [x, y, w, h] in the source picture. width: pixels wide in the result (1170 is three per phone unit).
  * red: { box, dark, light, poly } turns the ink inside from black to vermilion and keeps its tone.

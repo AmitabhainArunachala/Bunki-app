@@ -1,13 +1,13 @@
 /* 夫婦. Every ground is a tone of the work beside it. The word stands behind the painted umbrella, one character over each head. */
-html, body { background: #15191d; }
+html, body { background: #161b1e; }
 body { color: #17140f; --red-on-dark: #f0532f; }
-#open { height: 700u; background: #a88f64; }
+#open { height: 700u; background: #b8a472; }
 #meaning { height: 282u; background: #45232a; color: #fbf1de; }
 .say { position: absolute; left: 20u; top: 220u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#ducks { height: 576u; background: #b2976c; }
+#ducks { height: 576u; background: #b98c5f; }
 #cups { height: 474u; background: #dccfc0; }
-#quarrel { height: 1051u; background: #1f1b17; color: #fbf1de; }
+#quarrel { height: 1051u; background: #1b1410; color: #fbf1de; }
 #man { height: 805u; background: #b58a3a; }
 #woman { height: 700u; background: #37312c; color: #fbf1de; }
 #last { height: 936u; background: #15242b; color: #fbf1de; }

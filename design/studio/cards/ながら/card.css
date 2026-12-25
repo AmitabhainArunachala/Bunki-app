@@ -1,21 +1,21 @@
 /* ながら. Two actions with the word between them. Every ground is a tone of the work on it. */
 html, body { background: #0f1015; }
 body { color: #17140f; }
-#open { height: 707u; background: #6b6252; }
+#open { height: 707u; background: #8b7362; }
 #meaning { height: 364u; background: #c3ad8c; }
 .say { position: absolute; left: 20u; top: 300u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #boy { height: 929u; background: #0f1015; color: #ecdcc0; }
 #boy > img { top: 496u; }
 #boy .h, #rain .h { color: var(--red-on-dark); }
-#lie { height: 632u; background: #8c6f36; color: #fffaf0; }
+#lie { height: 632u; background: linear-gradient(#8c6f36 40%, #a18249 54%); color: #fffaf0; }
 /* The whole length of her is here, wider than the phone. It rests on the book, and scrolling walks it there from her feet. */
 #lie > img { top: 342u; width: auto; height: 266u; max-width: none; transform: translate3d(calc(var(--at, 0) * var(--u)), 0, 0); will-change: transform; }
 #lie .h { color: #4d0500; }
-#dance { height: 644u; background: #816c52; color: #fffaf0; }
+#dance { height: 644u; background: #8a6c50; color: #fffaf0; }
 #dance .h { color: #4d0500; }
-#rain { height: 908u; background: #28271f; color: #f1edd2; }
+#rain { height: 908u; background: #393428; color: #f1edd2; }
 #rain > img { top: 368u; }
-#night { height: 1192u; background: #35362f; color: #f1edd2; }
+#night { height: 1192u; background: #32332d; color: #f1edd2; }
 #night .h { color: var(--red-on-dark); }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

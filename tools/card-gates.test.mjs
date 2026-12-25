@@ -1,4 +1,4 @@
-/* global URL, process */
+/* global Buffer, URL, process */
 // Tries to cheat the card studio. A step of a card can't be skipped, a card can't say more about itself than was done for
 // it, and every attempt here has to be refused. The cards are made in an empty folder of the test's own.
 import { spawnSync } from 'node:child_process';
@@ -24,6 +24,7 @@ const { openings } = await import('../design/studio/lib/opening.mjs');
 const { press } = await import('../design/studio/lib/press.mjs');
 const { BEFORE_LOCKS, hashOf, lintRecords, missing, note, readRecord } =
   await import('../design/studio/lib/record.mjs');
+const { colourFaults } = await import('../design/studio/lib/colour.mjs');
 const { library } = await import('../design/studio/lib/store.mjs');
 
 const studio = (...args) => {
@@ -82,7 +83,7 @@ const drawn = (word) => {
   expect(studio('plan', word).says).toContain('is whole');
   expect(studio('build', word).ok).toBe(true);
   for (const step of ['check', 'shot', 'press'])
-    note(word, step, { ok: true, state: hashOf(card(word)) });
+    note(word, step, { ok: true, colour: 'sRGB', state: hashOf(card(word)) });
 };
 const packed = (word, token) => note(word, 'pack', { token, state: hashOf(card(word)) });
 const judge = (word, answer, by = 'judge-1') => {
@@ -189,6 +190,34 @@ describe('cheating is refused', { timeout: 60_000 }, () => {
     expect(studio('lint').says).toContain('it says ready, but check: the card has changed since');
   });
 
+  it('a check that didn’t look at the colours', () => {
+    drawn('雨');
+    note('雨', 'check', { ok: true, state: hashOf(card('雨')) });
+    expect(studio('judge', '雨', '--pack').says).toContain('museums’ colours were kept');
+  });
+
+  it('a museum’s file left in its own wide colours, which every crop would come out dull from', () => {
+    start('雨');
+    change('雨', { works: ['met-1'] });
+    const icc = Buffer.alloc(200);
+    icc.writeUInt32BE(1, 128);
+    icc.write('desc', 132, 'latin1');
+    icc.writeUInt32BE(150, 136);
+    icc.write('desc', 150, 'latin1');
+    icc.writeUInt32BE(17, 158);
+    icc.write('Adobe RGB (1998)\0', 162, 'latin1');
+    const jpeg = [
+      Buffer.from('ffd8ffe200d8', 'hex'),
+      Buffer.from('ICC_PROFILE\0\x01\x01', 'latin1'),
+      icc,
+    ];
+    mkdirSync(join(dir('雨'), 'raw'), { recursive: true });
+    writeFileSync(file('雨', 'raw/met-1.jpg'), Buffer.concat(jpeg));
+    expect(colourFaults(card('雨')).join()).toContain('still in Adobe RGB (1998)');
+    writeFileSync(file('雨', 'raw/met-1.jpg'), Buffer.from('ffd8ffe0', 'hex'));
+    expect(colourFaults(card('雨'))).toEqual([]);
+  });
+
   it('judging your own card', () => {
     drawn('雨');
     packed('雨', 't1');
@@ -205,7 +234,7 @@ describe('cheating is refused', { timeout: 60_000 }, () => {
     writeFileSync(file('雨', 'card.css'), '.sc { height: 900u; }');
     studio('build', '雨');
     for (const step of ['check', 'shot', 'press'])
-      note('雨', step, { ok: true, state: hashOf(card('雨')) });
+      note('雨', step, { ok: true, colour: 'sRGB', state: hashOf(card('雨')) });
     expect(judge('雨', { ...ANSWER, token: 'old' }).says).toContain('an older version');
     expect(judge('雨', { ...ANSWER, token: 'made-up' }).says).toContain('no token from a pack');
     expect(judge('雨', ANSWER).says).toContain('no token from a pack');

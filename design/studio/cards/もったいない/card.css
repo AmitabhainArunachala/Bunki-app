@@ -20,9 +20,9 @@ body { color: #17181a; }
 #meaning { height: 284u; background: #1d1f1c; color: #f1e9d8; }
 .say { position: absolute; left: 20u; top: 223u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#burn { height: 603.5u; background: #dcc08f; }
+#burn { height: 603.5u; background: #e7c18e; }
 #bowl { height: 612u; background: #f1f1f1; }
-#desk { height: 636u; background: #dfcf9f; }
+#desk { height: 636u; background: #e6d09e; }
 #robe { height: 712u; background: #471712; color: #f6e8c9; --red: #ffab5e; }
 #turn { position: absolute; left: 20u; top: 642u; min-height: 48u; font: 540 20u/26u GME, GM, serif; }
 #ask { text-decoration: underline; text-decoration-thickness: 1u; text-underline-offset: 4u; }

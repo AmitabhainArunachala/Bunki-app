@@ -1,28 +1,28 @@
 /* 細かい. The word is made of a stencil’s own pinholes. Every ground is a tone of the work on it. */
-html, body { background: #2a201d; }
+html, body { background: #2c201e; }
 body { color: #17181a; }
-#open { height: 700u; background: #2a201d; }
+#open { height: 700u; background: #2c201e; }
 #pins { position: absolute; left: 0; top: 0; width: 390u; height: 700u; }
-#meaning { height: 340u; background: #2a201d; color: #fbf3e4; }
+#meaning { height: 340u; background: #2c201e; color: #fbf3e4; }
 #meaning .h { color: #ff5a34; }
 .say { position: absolute; left: 20u; top: 281u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 #again { left: 106u; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#rain { height: 733u; color: #f4ead2; background: #33322f; }
+#rain { height: 733u; color: #f4ead2; background: #302e2b; }
 #rain .h { color: #ff6a45; }
-#money { height: 768u; background: #060606; color: #f7ead6; }
+#money { height: 768u; background: #010101; color: #f7ead6; }
 #money .h { color: #ff5a34; }
 #money .c { position: absolute; }
 #two { left: -34u; top: 172u; width: 290u; }
 #one { left: 158u; top: 372u; width: 238u; }
 #ten { left: 250u; top: 196u; width: 122u; }
-#dragon { height: 794u; background: #4d3019; color: #f8ecd2; }
+#dragon { height: 794u; background: #552c10; color: #f8ecd2; }
 #dragon .h { color: #ff8258; }
-#line { height: 818u; background: #16304f; color: #f4ecd9; }
+#line { height: 818u; background: #17394a; color: #f4ecd9; }
 .thread { color: #ff7a58; }
-#guard { height: 566u; background: #e5e4e4; }
+#guard { height: 566u; background: #e2e1e1; }
 #guard > img { top: 30u; }
-#robe { height: 792u; background: #efeeef; }
+#robe { height: 792u; background: #f0eff0; }
 #near { position: absolute; left: 0; top: 266u; width: 390u; height: 483u; overflow: hidden; }
 #near img { width: 390u; display: block; transform-origin: var(--x, 50%) var(--y, 50%); transition: transform 1.1s cubic-bezier(.3, 0, .2, 1); }
 #near.in img { transform: scale(2.4); }

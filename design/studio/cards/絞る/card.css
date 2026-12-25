@@ -1,20 +1,20 @@
 /* 絞る. Every ground is a tone of the work on it. */
 html, body { background: #1c1b1a; }
 body { color: #17181a; }
-#open { height: 698u; background: #d3cbb4; }
+#open { height: 698u; background: #d7ccb4; }
 #word { left: 160u; top: 30u; width: 220u; height: 490u; cursor: pointer; }
-#meaning { height: 288u; background: #d3cbb4; }
+#meaning { height: 288u; background: #d7ccb4; }
 .say { position: absolute; left: 20u; top: 228u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#target { height: 766u; background: #90b586; }
-#brains { height: 471u; background: #dec39d; }
-#curtain { height: 606u; background: #b08f55; }
-#kanji { height: 702u; background: #2f4144; color: #f0e6cf; }
+#target { height: 766u; background: #71ad7b; }
+#brains { height: 471u; background: #e8d1aa; }
+#curtain { height: 606u; background: #bd9050; }
+#kanji { height: 702u; background: #203f42; color: #f0e6cf; }
 #big { left: 20u; top: 432u; width: 226u; height: 210u; cursor: pointer; }
 #kanji .weave { top: 416u; }
 .th { color: #ffab9e; }
 #narumi { height: 886u; background: #8fbfae; }
-#wash { height: 507.6u; background: #a98e55; }
+#wash { height: 507.6u; background: #b48f51; }
 #wash .h { color: #800902; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
 #curtain .h { color: #800902; }

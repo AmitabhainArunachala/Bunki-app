@@ -1,17 +1,17 @@
 /* だけ. One thing in each picture, and the word right after it. Every ground is a tone of the work on it. */
-html, body { background: #17181a; }
+html, body { background: #0f1113; }
 body { color: #17181a; }
-#open { height: 647u; background: #c7bfab; }
-#meaning { height: 354u; background: #c7bfab; }
+#open { height: 647u; background: #cbc0ac; }
+#meaning { height: 354u; background: #cbc0ac; }
 .say { position: absolute; left: 20u; top: 294u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #fisher { height: 1121u; background: #e0c59b; }
-#cup { height: 532u; background: #e0e0df; }
-#run { height: 502u; background: #5c5753; color: #fffaf0; }
+#cup { height: 532u; background: #e1e1e0; }
+#run { height: 502u; background: #5e5652; color: #fffaf0; }
 #run .h { color: #ffeca6; }
-#eat { height: 678u; background: #f0dfb4; }
+#eat { height: 678u; background: #f7e0b3; }
 #eat > img { top: 280u; }
-#rest { height: 768u; background: #ccb890; }
+#rest { height: 768u; background: #d4b98f; }
 #rest > img { top: 212u; }
 #egret { height: 1157u; background: #a07d5e; }
 #egret .h { color: #6f0a00; }

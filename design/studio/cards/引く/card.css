@@ -16,11 +16,11 @@ body { color: #1d1815; }
 #meaning .h { color: var(--red-on-dark); }
 #turtle { height: 640u; background: #cba882; }
 #tide { height: 525u; background: #1f5a9c; }
-#kanji { height: 326u; background: #1b426d; color: #f8f2e6; }
+#kanji { height: 326u; background: #0a5478; color: #f8f2e6; }
 #big { left: 14u; top: 32u; width: 240u; cursor: pointer; }
 #big img { width: 233u; display: block; }
 #kanji [aria-label="弓"] { color: #f2c85a; }
-#archer { height: 348u; background: #a9a48f; }
+#archer { height: 348u; background: #aca58f; }
 #minus { height: 422u; background: #241f1a; color: #f3e6c4; }
 #minus .h { color: var(--red-on-dark); }
 #armour { height: 952u; background: #8a2219; color: #fbeed8; }

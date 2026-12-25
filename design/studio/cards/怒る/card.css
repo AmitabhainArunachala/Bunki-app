@@ -15,9 +15,9 @@ body { color: #17130f; }
 #red, #told, #kanji, #held { --red: #930d00; }
 #kanji { --red: #7c0900; }
 #red { height: 920u; background: #d9b48c; }
-#teeth { height: 788u; background: #b5b9bc; }
-#told { height: 686u; background: #a8976f; }
+#teeth { height: 788u; background: #abb2b5; }
+#told { height: 686u; background: #b0986d; }
 #kanji { height: 1054u; background: #c0a78b; }
 #big { left: 12u; top: 20u; width: 206u; height: 210u; cursor: pointer; }
-#held { height: 846u; background: #9d9985; }
+#held { height: 846u; background: #98907b; --red: #860a00; }
 #credits { color: #d2c6bd; } #credits b { color: #f8ece2; font-weight: 600; } #credits cite { font-style: normal; }

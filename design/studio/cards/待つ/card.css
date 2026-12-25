@@ -4,10 +4,10 @@ body { color: #17140f; }
 #open { height: 750u; background: #8a6c45; }
 #open #tsu { left: 240u; top: 153.33u; width: 140u; animation: late 1.6s ease-in 2.4s both; }
 @keyframes late { from { opacity: 0; } }
-#meaning { height: 340u; background: #d8c6a2; }
+#meaning { height: 340u; background: #e0c7a2; }
 .say { position: absolute; left: 20u; top: 284u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#ferry { height: 590u; background: #ece4c4; }
+#ferry { height: 590u; background: #f0e5c4; }
 .sc > img.over { pointer-events: none; }
 #ferry .over { left: 253.33u; top: 0; width: 60u; }
 #arm { height: 616u; background: #1a1917; color: #f3e9d2; }
@@ -18,7 +18,7 @@ body { color: #17140f; }
 #moor.dark #pan { transform: none; }
 #moor.rise #pan { transition: transform 6s cubic-bezier(.45,0,.3,1) 1.8s; }
 #kanji { height: 504u; background: #e2caa2; }
-#lady { height: 528u; background: #cdb996; }
+#lady { height: 528u; background: #d5ba96; }
 #snow { height: 826u; background: #9c7148; color: #050403; }
 #spring { height: 910u; background: #14294f; color: #fbf3e2; }
 #credits { background: #17140f; color: #cfc6b2; } #credits b { color: #f3e9d2; font-weight: 600; } #credits cite { font-style: normal; }

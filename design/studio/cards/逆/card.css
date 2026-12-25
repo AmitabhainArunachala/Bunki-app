@@ -2,21 +2,21 @@
 html, body { background: #17181a; }
 body { color: #17181a; }
 #open { height: 710u; background: #6981a0; }
-#meaning { height: 308u; background: #e2d3ae; }
+#meaning { height: 308u; background: #e8d4ae; }
 .say { position: absolute; left: 20u; top: 246u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 .two { left: 112u; }
 #man, #wood, #scroll { transition: transform 1s cubic-bezier(.5, 0, .2, 1); }
 #man.over, #scroll.over { transform: rotate(180deg); }
 #wood.over { transform: scaleX(-1); }
-#block { height: 779u; background: #211e1d; color: #f4ead2; }
+#block { height: 779u; background: #1d1817; color: #f4ead2; }
 #block .h { color: var(--red-on-dark); } #fish .h { color: #ff6f4d; }
 #block .say { top: 711u; }
-#bridge { height: 690u; background: #f4eac6; }
-#child { height: 1468u; background: #dfccb4; }
+#bridge { height: 690u; background: #f8ebc6; }
+#child { height: 1468u; background: #e7cdb4; }
 #big { left: 61u; top: 1066u; width: 268u; height: 254u; cursor: pointer; }
-#fish { height: 850u; background: #4e443d; color: #f8f2e6; }
-#hung { height: 1230u; background: #f8f8f8; }
+#fish { height: 850u; background: #51423a; color: #f8f2e6; }
+#hung { height: 1230u; background: #f7f7f7; }
 #hung .say { top: 1158u; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
 @media (prefers-reduced-motion: reduce) { #man, #wood, #scroll { transition: none; } }

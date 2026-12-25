@@ -93,6 +93,9 @@ const STEPS = [
   { step: 'judge', run: (w) => `judge ${w} --pack` },
 ];
 
+/** From this hour a check looks at the colours too, and a card checked since then needs that look. */
+const COLOUR_SINCE = '2026-12-24T23';
+
 /** Every step before this one that is missing, failed or out of date, each with what to run. An empty list opens the gate. */
 export function missing(card, before = 'ready') {
   const { rows, broken } = readRecord(card.id);
@@ -107,6 +110,7 @@ export function missing(card, before = 'ready') {
     else if (step === 'judge') out.push(...judged(done, now));
     else if (mustBeNow && done.at(-1).state !== now) say('the card has changed since');
     else if (passes && !done.at(-1).ok) say('it didn’t pass');
+    else if (step === 'check' && done.at(-1).at >= COLOUR_SINCE && done.at(-1).colour !== 'sRGB') say('nobody looked whether the museums’ colours were kept');
   }
   return out;
 }

@@ -1,7 +1,7 @@
 /* 矢. The word is the head of the stencil's own arrow. Every ground is a tone of the work beside it. */
 html, body { background: #1b1a18; }
 body { color: #1d1815; }
-#open { height: 764u; background: #443830; }
+#open { height: 764u; background: #47352c; }
 #open > #ya { left: 95u; top: 93.33u; width: 202u; }
 #shoot { left: 80u; top: 80u; width: 235u; height: 640u; cursor: pointer; }
 #open.go > #ya { animation: flies 1.15s linear 1 both; }
@@ -14,15 +14,15 @@ body { color: #1d1815; }
   84% { transform: rotate(-.4deg); animation-timing-function: ease-in-out; }
   100% { transform: none; }
 }
-#meaning { height: 226u; background: #f1ecdc; }
+#meaning { height: 226u; background: #f3eddc; }
 #rider { height: 686u; background: #2c3a44; color: #f4ecd8; }
 #rider .h { color: var(--red-on-dark); }
-#sign { height: 858u; background: #43332a; color: #f4eedd; }
+#sign { height: 858u; background: #473025; color: #f4eedd; }
 #guardian { height: 658u; background: #f0f0f0; }
 #battle { height: 572u; background: #1e2527; color: #f0ead9; }
-#kanji { height: 780u; background: #f1ecdc; }
+#kanji { height: 780u; background: #f3eddc; }
 #kanji .k { width: 200u; }
 #kanji .gm i { font-style: italic; }
-#target { height: 807u; background: #86af86; }
+#target { height: 807u; background: #63a77c; }
 #credits { background: #1b1a18; color: #d6cdbb; } #credits b { color: #f4eedd; font-weight: 600; } #credits cite { font-style: normal; }
 @media (prefers-reduced-motion: reduce) { #open.go > #ya { animation: none; } }

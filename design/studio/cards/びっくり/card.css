@@ -37,9 +37,9 @@ body { color: #15120f; --red: #a30f08; }
 #gape { height: 868u; background: #d9c5a8; overflow: hidden; }
 #gape > img { position: absolute; left: 0; top: 349u; width: 350u; }
 /* No red can be read on this silk, so the word is as pale as the quills. */
-#tail { height: 981.3u; background: #987b52; --red: #fbf0d8; }
+#tail { height: 981.3u; background: #a37c4f; --red: #fbf0d8; }
 /* Touch it and it comes at you. */
-#tiger { height: 827u; --red: #8c0a04; background: #b8a77a; overflow: hidden; }
+#tiger { height: 827u; --red: #8c0a04; background: #c0a978; overflow: hidden; }
 #beast { transform-origin: 62% 56%; }
 #roar { left: 0; top: 250u; width: 390u; height: 577u; cursor: pointer; }
 #tiger.up > #beast { animation: lunges 1.5s linear 1; }

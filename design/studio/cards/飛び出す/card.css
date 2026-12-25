@@ -1,7 +1,7 @@
 /* 飛び出す. The word is thrown out of the wall with the man. Every ground is a tone of the work on it. */
 html, body { background: #17181a; }
 body { color: #17181a; }
-#open { height: 740u; background: #e8daba; overflow: hidden; }
+#open { height: 740u; background: #efd4b0; overflow: hidden; }
 #open > .w, #open > #arm, #open > #foot { position: absolute; }
 #open > #w1 { left: 6.33u; top: 85.33u; width: 128.67u; height: 156u; --dx: 170u; --dy: 110u; }
 #open > #w2 { left: 12.67u; top: 240.67u; width: 123u; height: 99.67u; --dx: 170u; --dy: -10u; }
@@ -21,7 +21,7 @@ body { color: #17181a; }
   100% { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { #open.out > .w { animation: none; } }
-#meaning { height: 322u; background: #e8daba; }
+#meaning { height: 322u; background: #efd4b0; }
 .say { position: absolute; left: 20u; top: 258u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #birds { height: 694u; background: #2e2a21; color: #f3e6c8; }
@@ -32,7 +32,7 @@ body { color: #17181a; }
 #big { left: 192u; top: 172u; width: 150u; height: 164u; cursor: pointer; }
 #eyes { height: 542.6u; background: #c4c4cd; }
 #eyes { --red: #9c0c04; }
-#fish { height: 796u; background: #50463e; color: #f6efe2; }
+#fish { height: 796u; background: #53443b; color: #f6efe2; }
 #fly { left: 30u; top: 50u; width: 330u; height: 420u; cursor: pointer; }
 #dragon { height: 716u; background: #3b332b; color: #f7ecd9; }
 #dragon .h { color: var(--red-on-dark); }

@@ -274,8 +274,10 @@ const commands = {
     } catch (error) {
       byHand(`Couldn't reach the museum from here (${error.cause?.code ?? error.message}).`);
     }
+    const { trueColour } = await import('./lib/cut.mjs');
+    const profile = await withBrowser((b) => trueColour(b, to));
     note(card.id, 'fetch', { work: id });
-    say(`${short(to)}, ${(statSync(to).size / 1e6).toFixed(1)} MB.`);
+    say(`${short(to)}, ${(statSync(to).size / 1e6).toFixed(1)} MB.${profile ? ` Turned from ${profile} into sRGB, so any crop keeps its colour.` : ''}`);
   },
 
   /** cut <from> <to.webp> --box x,y,w,h --width 1170 [--quality .84] [--red x,y,w,h --dark 60 --light 170] [--ink 60,170] */
@@ -366,18 +368,20 @@ const commands = {
     if (!existsSync(join(card.dir, 'card.html'))) stop(`${card.word} has no card.html yet. To check the plan alone: studio.mjs plan ${card.word}`);
     const record = checkRecord({ ...card, state: card.state === 'planned' ? 'made' : card.state }, lib);
     const { measureCraft } = await import('./lib/measure.mjs');
+    const { colourFaults } = await import('./lib/colour.mjs');
     const { path, state } = await pageOf(card, lib);
+    const dull = colourFaults(card);
     const page = await withBrowser(async (b) => {
       const [one, two] = await Promise.all([checkPage(b, card, path, lib), measureCraft(b, card, path)]);
       return { ...one, bad: [...one.bad, ...two.bad], note: [...one.note, ...two.note] };
     });
     const known = (card.known ?? []).filter((k) => k.has && k.why);
-    const all = [...record, ...page.bad];
+    const all = [...record, ...dull, ...page.bad];
     const bad = all.filter((b) => !known.some((k) => b.includes(k.has)));
     say(`${card.word}: ${page.sections} sections, ${page.height} px tall, pictures ${page.mb.toFixed(2)} MB.`);
     page.note.forEach((n) => say(`  look: ${n}`));
     if (all.length > bad.length) say(`  known and allowed: ${all.length - bad.length}, each with its reason in card.json`);
-    note(card.id, 'check', { ok: !bad.length, faults: bad, set_aside: all.filter((b) => !bad.includes(b)), state });
+    note(card.id, 'check', { ok: !bad.length, faults: bad, set_aside: all.filter((b) => !bad.includes(b)), colour: dull.length ? 'dull' : 'sRGB', state });
     if (!bad.length && card.state === 'planned') writeCard(card, { state: 'made' });
     if (!bad.length) return say('Every machine check passes. That says it isn’t broken. It doesn’t say it’s good.');
     say(...bad.map((b) => `  fix: ${b}`));

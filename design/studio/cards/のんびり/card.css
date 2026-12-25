@@ -5,14 +5,14 @@ body { color: #17150f; }
 #meaning { height: 232u; background: #223c57; color: #f7ecd6; }
 .say { position: absolute; left: 20u; top: 170u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#men { height: 521u; background: #d8c1a3; }
-#ferry { height: 604u; background: #17407a; color: #fdf4de; }
-#turtles { height: 819u; background: #b09c6f; }
+#men { height: 521u; background: #e2cfb0; }
+#ferry { height: 604u; background: #1e526d; color: #fdf4de; }
+#turtles { height: 819u; background: #b99d6d; }
 #stretch { height: 630u; background: #6d2c22; color: #fbeed8; }
 #big { left: 137u; top: 82u; width: 240u; height: 260u; cursor: pointer; }
-#picnic { height: 490u; background: #5d5038; color: #fff6e2; }
+#picnic { height: 490u; background: #624f34; color: #fff6e2; }
 #two { height: 164u; background: #2a2118; color: #f8ebd0; }
-#ride { height: 678u; background: #887144; }
+#ride { height: 678u; background: #91723f; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
 #meaning .h, #two .h { color: #ff6a42; }
 #ride { color: #0b0905; } #turtles { color: #14110a; } #picnic { color: #fffdf6; }

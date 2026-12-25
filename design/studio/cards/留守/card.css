@@ -1,15 +1,15 @@
 /* 留守. An empty house, and the cats in it. Every flat ground is a tone from the work beside it. */
 html, body { background: #cfc3b1; }
 body { color: #17150f; }
-#open { height: 691u; background: #746f65; }
+#open { height: 691u; background: #777065; }
 #meaning { height: 282u; background: #cfc3b1; }
 .say { position: absolute; left: 20u; top: 220u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#away { height: 732u; background: #c7a96d; }
+#away { height: 732u; background: #d3ab6a; }
 #proverb { height: 920u; background: #dac49a; }
 #pretend { height: 924u; background: #1f5f57; color: #f3ecdc; }
-#minding { height: 448u; background: #e1d2bb; }
-#kanji { height: 733u; background: #c7a96d; }
+#minding { height: 448u; background: #e7d3bb; }
+#kanji { height: 733u; background: #d3ab6a; }
 #sentence { height: 656u; background: #2e2d18; color: #f3ecdc; }
 #sentence .h { color: var(--red-on-dark); }
 #credits { color: #35312a; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }

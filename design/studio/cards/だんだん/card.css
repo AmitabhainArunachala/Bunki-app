@@ -6,14 +6,14 @@ body { color: #17181a; }
 .say { position: absolute; left: 20u; top: 202u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 /* The whole screen is here, wider than the phone, and the phrase stands on it, inside one panel, so no fold ever crosses a letter. */
-#cold { height: 700u; background: #bab6ab; }
+#cold { height: 700u; background: #bdb7ac; }
 #pan { position: absolute; left: 0; top: 0; width: 1500u; height: 700u; transform: translate3d(calc(var(--at, -642) * var(--u)), 0, 0); will-change: transform; }
 #cold .h { color: #930f02; }
 #pan > img { position: absolute; left: 0; top: 0; height: 700u; display: block; }
-#few { height: 392u; background: #cec0a3; }
+#few { height: 392u; background: #d4c1a3; }
 #tame { height: 983u; background: #2a241c; color: #f0ead9; }
-#dark { height: 634u; background: #cfc4a7; }
+#dark { height: 634u; background: #d4c5a7; }
 #dark > img { top: 225u; }
-#near { height: 884u; background: #22304c; color: #f0ead9; }
+#near { height: 884u; background: #132c4c; color: #f0ead9; }
 #near > img { top: 522u; }
 #credits { color: #35312a; background: #ece4d2; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
