@@ -157,6 +157,8 @@ function commitOf(folder) {
  * import, nearest first. A name of the sky's own that is not there stops the build, so that the list cannot go stale
  * unseen; one of the app's that is gone is left out and said. `fileOf(address)` is the file laid there, or undefined. */
 export function firstWave(names, styles, fileOf) {
+  const lacks = ['app', 'sky', 'boot', 'data', 'pictures'].filter((k) => !Array.isArray(names[k]));
+  if (lacks.length) refuse(`the new sky’s ${FIRST} has no list for: ${lacks.join(', ')}`);
   const night = (name) => `/_night/${name}`;
   const gone = [...names.sky, ...names.pictures].filter((name) => !fileOf(night(name)));
   if (gone.length) refuse(`the new sky’s ${FIRST} names what is not there: ${gone.join(', ')}`);
@@ -199,10 +201,13 @@ function insideRepository(folder) {
   }
 }
 
+/** `link`: true for every file, or the names of the parts whose files may be linked. `streetSource`: the folder the
+ * street was built from, when `street` itself is in no repository. */
 export async function buildWhole({
   site,
   sky,
   street = null,
+  streetSource = street,
   out,
   link = false,
   limitGiB = 6,
@@ -331,7 +336,7 @@ export async function buildWhole({
           const target = join(stage, to);
           // another disk, or one without links: copy
           const linked =
-            link &&
+            (link === true || (link && link.includes(part))) &&
             (await linkFile(from, target).then(
               () => true,
               () => false,
@@ -416,6 +421,7 @@ export async function buildWhole({
       parts[f.part].files += 1;
       parts[f.part].bytes += f.bytes;
     }
+    const hashOf = (path) => files.find((f) => f.path === path).sha256;
     const root = createHash('sha256');
     for (const f of files) root.update(f.path).update('\0').update(f.sha256).update('\0');
     const identity = {
@@ -428,7 +434,10 @@ export async function buildWhole({
         clipsLeftOut: leftOut,
       },
       sky: commitOf(sky),
-      street: street ? commitOf(street) : null,
+      street: street ? commitOf(streetSource) : null,
+      // neither is in the sky's repository, so the build says which ones it carries
+      recordings: { clips: clips.length - 1, mapSha256: hashOf('api/recordings/map.json') },
+      voiceRouteSha256: hashOf(VOICE_ROUTE),
       door,
       first: first && {
         files: Object.values(first.wave).flat().length,

@@ -11,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -160,6 +161,11 @@ test('a list that names a file the sky no longer has stops the build; without a 
       buildWhole({ site: w.site, sky: w.sky, out: `${w.out}-2` }),
       /names what is not there: air\/old\.webp/u,
     );
+    w.lay('sky/owners/bridge/wave.json', JSON.stringify({ ...wave, boot: undefined }));
+    await assert.rejects(
+      buildWhole({ site: w.site, sky: w.sky, out: `${w.out}-2` }),
+      /has no list for: boot/u,
+    );
     assert.ok(!existsSync(`${w.out}-2`));
   } finally {
     rmSync(w.root, { recursive: true, force: true });
@@ -214,6 +220,8 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
       'the site keeps its own page',
     );
     assert.equal(id.site.gitSha, 'a'.repeat(40));
+    assert.deepEqual(id.recordings, { clips: 1, mapSha256: sha('{}') });
+    assert.equal(id.voiceRouteSha256, sha(readFileSync(join(w.sky, 'voice-route.json'))));
     assert.deepEqual(
       JSON.parse(readFileSync(join(w.out, 'whole-identity.json'), 'utf8')).door,
       id.door,
@@ -260,6 +268,43 @@ test('the app’s own offline worker accepts the whole folder and names the new 
       before,
       'the site build itself is untouched, though its files are linked',
     );
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('only the named parts are linked, and the street’s commit is that of the folder it was built from', async () => {
+  const w = world();
+  const git = (...a) =>
+    execFileSync(
+      'git',
+      ['-C', join(w.root, 'source'), '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a],
+      {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: w.root },
+      },
+    ).trim();
+  try {
+    w.lay('source/street.js');
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-qm', 'street');
+    const id = await buildWhole({
+      ...w,
+      streetSource: join(w.root, 'source'),
+      link: ['site', 'street'],
+    });
+    const links = (path) => statSync(join(w.out, path)).nlink;
+    assert.deepEqual(
+      [
+        'sky/mount.mjs',
+        'sky/kyoto/kyoto.mjs',
+        '_night/bridge/bridge.mjs',
+        'api/recordings/map.json',
+      ].map(links),
+      [2, 2, 1, 1],
+    );
+    assert.deepEqual(id.street, { commit: git('rev-parse', 'HEAD'), dirty: false });
   } finally {
     rmSync(w.root, { recursive: true, force: true });
   }
