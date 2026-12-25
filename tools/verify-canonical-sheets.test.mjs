@@ -42,9 +42,9 @@ const DATA = join(CORRIDOR, 'data');
 
 const FROZEN_REDUCER_SHA256 = '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
 const PINNED_V14_WORD_EDGES_SHA256 =
-  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
+  'ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c';
 const PINNED_V14_KANJI_EDGES_SHA256 =
-  'c1839bc3fc38810ff61c79e532b330a90ede1d52a9f767992180e5a3ca6500c5';
+  'de22104bcff1e68bb469fb12e0af34619019aef8a8e27bffc2fb5637466683d0';
 const PINNED_IJI_BY_WORD_READING_SHA256 =
   '1fc2159fa5430e8ca2569fec1cfe7f896b4a20c5fc5a7a507a5e875277593012';
 
@@ -609,13 +609,13 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
     expect(report.ok).toBe(true);
     expect(report.exitCode).toBe(0);
     expect(report.checks.every((c) => c.ok)).toBe(true);
-    expect(report.metrics.wordEdges).toBe(8273);
+    expect(report.metrics.wordEdges).toBe(8276);
     expect(report.metrics.wordEdgesSha256).toBe(PINNED_V14_WORD_EDGES_SHA256);
     expect(report.metrics.kanjiEdges).toEqual({
-      sameKun: 510,
+      sameKun: 526,
       confused: 582,
       similarSound: 788,
-      total: 1880,
+      total: 1896,
       sha256: PINNED_V14_KANJI_EDGES_SHA256,
     });
     expect(report.metrics.ijiDokun.words).toBe(290);

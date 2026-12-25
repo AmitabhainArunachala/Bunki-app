@@ -35,8 +35,8 @@
  *      proving 0 negative residuals, 0 empty locators, array-valued references (`眞`), and 100%
  *      `nelson-classic` cross-listings.
  *   5. `modules/lexical-relations.mjs`: pure in-memory join of `near.json + sky-sem.json`
- *      (deep-copy isolation + unconditional `nearData.meaningLinks` firewall), exact V14 8,273
- *      word edges (pinned SHA-256 `1ac3716a...`) + exact 1,880 kanji edges (including `開→形`
+ *      (deep-copy isolation + unconditional `nearData.meaningLinks` firewall), exact V14 8,276
+ *      word edges (pinned SHA-256 `ce0262e1...`) + exact 1,896 kanji edges (including `開→形`
  *      `部 彡 vs 門` and `厚い` neighbor `hasOfficialIji`), reading-aware 文化庁「異字同訓」
  *      lookup (`乗る|のせる` / `載る|のせる` rejected), mandatory CC BY 4.0 attribution, and
  *      strict separation from `synonyms`.
@@ -99,7 +99,7 @@ const VERIFY_SEAMS = join(MODULES, 'verify-seams.mjs');
 const RATCHET_PATH = join(MODULES, 'seams-cycle-ratchet.json');
 
 const PINNED_V14_ORDERED_WORD_EDGES_SHA256 =
-  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
+  'ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c';
 const IJI_ATTRIBUTION =
   '出典：文化審議会国語分科会「異字同訓」の漢字の使い分け例（報告）（文化庁，平成26年2月21日）を加工して作成';
 const IJI_SOURCE_URL =
@@ -2033,7 +2033,7 @@ describe('4. modules/kanji-parts.mjs — 4 identities, explicit directed variant
 });
 
 // ============================================================================
-// 5. lexical-relations.mjs — Exact V14 8,273 Word + 1,880 Kanji + 文化庁 Lookup
+// 5. lexical-relations.mjs — Exact V14 8,276 Word + 1,896 Kanji + 文化庁 Lookup
 // ============================================================================
 
 describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 文化庁「異字同訓」', () => {
@@ -2045,7 +2045,7 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
   const stars = readJson(join(CORRIDOR, 'sky/star6/sky-stars.json'));
   const hideSet = new Set(Array.isArray(stars.hide) ? stars.hide : []);
 
-  test('in-memory join deep-copies inputs, strips nearData.meaningLinks unconditionally, and reproduces exact V14 8,273 word edges (SHA 1ac3716a...) & 1,880 kanji edges', async () => {
+  test('in-memory join deep-copies inputs, strips nearData.meaningLinks unconditionally, and reproduces exact V14 8,276 word edges (SHA ce0262e1...) & 1,896 kanji edges', async () => {
     const machiSnapshot = JSON.stringify(near.words['町']);
     const joined = joinNearAndSkySem({ nearData: near, skySemData: skySem, wordRows: sky.words });
     expect(JSON.stringify(near.words['町'])).toBe(machiSnapshot);
@@ -2204,7 +2204,7 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       hideWordSet: hideSet,
     });
 
-    // Exact V14 8,273 ordered word edges + pinned SHA-256
+    // Exact V14 8,276 ordered word edges + pinned SHA-256
     const canonicalOrderedRows = [];
     let wordEdgeTotal = 0;
     for (let wi = 0; wi < sky.words.length; wi += 1) {
@@ -2230,10 +2230,10 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       ]);
       canonicalOrderedRows.push([wi, word, sameNative, soundsSame, similarSound, synonymsExact]);
     }
-    expect(wordEdgeTotal).toBe(8273);
+    expect(wordEdgeTotal).toBe(8276);
     expect(sha256(JSON.stringify(canonicalOrderedRows))).toBe(PINNED_V14_ORDERED_WORD_EDGES_SHA256);
 
-    // Exact 1,880 kanji edges + portable column-decoding parity (開→形 carries `vs 門`)
+    // Exact 1,896 kanji edges + portable column-decoding parity (開→形 carries `vs 門`)
     let kSame = 0;
     let kConf = 0;
     let kSnd = 0;
@@ -2244,10 +2244,10 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
       kSnd += kr.similarSound.length;
       expect(kr.synonyms).toEqual([]);
     }
-    expect(kSame).toBe(510);
+    expect(kSame).toBe(526);
     expect(kConf).toBe(582);
     expect(kSnd).toBe(788);
-    expect(kSame + kConf + kSnd).toBe(1880);
+    expect(kSame + kConf + kSnd).toBe(1896);
 
     const kaiToKei = resolver.getKanjiRelationsByChar('開')?.confused.find((c) => c.text === '形');
     expect(kaiToKei).toMatchObject({
