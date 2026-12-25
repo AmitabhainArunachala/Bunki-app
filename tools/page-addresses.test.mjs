@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { ROWS } from '../prototypes/corridor/whats-new.mjs';
+import { PHONE_URL } from '../scripts/release/publish.mjs';
 
 const app = fileURLToPath(new URL('../prototypes/corridor/', import.meta.url));
 const layer = readFileSync(join(app, 'prototype-layer.mjs'), 'utf8');
@@ -72,5 +73,42 @@ describe('an address the app moves to', () => {
     );
     expect(preview).toMatch(/manifest\.start_url = "index\.html"/u);
     expect(JSON.parse(readFileSync(join(app, 'manifest.webmanifest'), 'utf8')).start_url).toBe('.');
+  });
+});
+
+/** corridor.js's own statement that brings in the owner's review layer, run at an address: did the layer open? */
+function reviewLayerOpensAt(address, bundled = false) {
+  const boot = readFileSync(join(app, 'corridor.js'), 'utf8');
+  const call = boot.indexOf("import('./prototype-layer.mjs')");
+  const statement = boot.slice(boot.lastIndexOf('\nif (', call), boot.indexOf('\n}', call) + 2);
+  let opened = 0;
+  const layer = { installPrototypeLayer: () => (opened += 1) };
+  const location = new URL(address);
+  vm.runInNewContext(statement.replace('import(', 'load('), {
+    window: { __CORRIDOR_BUNDLE__: bundled, location },
+    location,
+    load: () => ({ then: (use) => (use(layer), { catch() {} }) }),
+    S: {},
+    tx() {},
+    sealCaption() {},
+    maintenanceServedBuild() {},
+  });
+  return opened === 1;
+}
+
+describe("the owner's list of new things and his notes", () => {
+  it('never open at the public address, whatever stands behind it', () => {
+    for (const page of ['', 'index.html', '?room=study-room', '?pl=wall-level#x'])
+      expect(reviewLayerOpensAt(`${PHONE_URL}${page}`), page).toBe(false);
+  });
+
+  it('open on every copy he tries out, and are not in the one-file build', () => {
+    for (const page of [
+      'http://127.0.0.1:18841/',
+      'https://pub-0.r2.dev/index.html',
+      'https://preview.invalid/index.html',
+    ])
+      expect(reviewLayerOpensAt(page), page).toBe(true);
+    expect(reviewLayerOpensAt('https://preview.invalid/one.html', true)).toBe(false);
   });
 });

@@ -41138,7 +41138,8 @@ async function openStillDoor(which) {
   }
 }
 
-if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
+// The list of new things and the notes belong to the copies the owner tries out. The public app never opens them.
+if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__ && location.hostname !== 'amitabhainarunachala.github.io') {
   void import('./prototype-layer.mjs').then((layer) => layer.installPrototypeLayer({ state: S, tx, sealCaption, served: maintenanceServedBuild,
     openWall: () => bootKanjiPoster()?.then((wall) => wall?.open()) }))
     .catch((err) => console.warn('prototype layer unavailable', err));
