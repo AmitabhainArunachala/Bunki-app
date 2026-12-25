@@ -195,6 +195,7 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  'sky/night-door.mjs',
   // Without GPU drawing, the Star chart is the only browsable family map.
   // Its two JSON sources are already installed. Keep the 3D scenes lazy.
   'sky/star7/chart-still.mjs',
@@ -257,6 +258,8 @@ const SHELL = [
   'study-engine-adapter.mjs',
   'modules/shared-study-voice.mjs',
   'modules/voice-layer.mjs',
+  'modules/voice-level.mjs',
+  'modules/voice-readings.mjs',
   'modules/voice-seam.mjs',
   'modules/voice-client.mjs',
   'modules/voice-bands.mjs',
@@ -432,6 +435,8 @@ const BOOT_DATA = [
   'modules/voice-bands.mjs',
   'modules/card-audio.mjs',
   'modules/save-places.mjs',
+  'modules/voice-level.mjs',
+  'modules/voice-readings.mjs',
   'modules/voice-seam.mjs',
   'modules/voice-client.mjs',
   'modules/voice-clip-store.mjs',

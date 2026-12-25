@@ -214,6 +214,47 @@ test('the preparation command advances synchronized identities and requires comp
   }
 });
 
+test('a stable release with the journey on says that its records are of a new kind', () => {
+  const app = readFileSync(
+    new URL('../../prototypes/corridor/corridor.js', import.meta.url),
+    'utf8',
+  );
+  assert.equal([...app.matchAll(/^const JOURNEY_WRITES = (?:true|false);$/gmu)].length, 1);
+  const f = fixture();
+  const file = join(f.root, 'prototypes/corridor/corridor.js');
+  const journey = (on, release = baseline()) =>
+    writeFileSync(file, `${releaseBlock(release)}\nconst JOURNEY_WRITES = ${on};\n`);
+  try {
+    journey(false);
+    verifyRelease(f.root, { stable: true });
+    journey(true);
+    verifyRelease(f.root); // a candidate on its way may carry it
+    assert.throws(() => verifyRelease(f.root, { stable: true }), /journey/u);
+    const major = {
+      ...next('2.0.0'),
+      learnerDataEpoch: 2,
+      migration: 'docs/migrations/new-record.md',
+      rollbackCompatible: false,
+    };
+    f.save('release.json', major);
+    f.save('package.json', { version: '2.0.0' });
+    f.save('package-lock.json', { version: '2.0.0', packages: { '': { version: '2.0.0' } } });
+    mkdirSync(join(f.root, 'docs/migrations'), { recursive: true });
+    writeFileSync(
+      join(f.root, major.migration),
+      '# Plan\n\n## Upgrade\n\nA.\n\n## Recovery\n\nB.\n\n## Verification\n\nC.\n',
+    );
+    writeFileSync(
+      join(f.root, major.notes),
+      '# Bunki / KAIRO 2.0.0\n\n## Changes\n\nA.\n\n## Data and compatibility\n\nB.\n\n## Verification\n\nC.\n',
+    );
+    journey(true, major);
+    assert.equal(verifyRelease(f.root, { stable: true }).learnerDataEpoch, 2);
+  } finally {
+    f.close();
+  }
+});
+
 const proof = () => {
   const release = { ...baseline(), scheduler: { version: '5.4.1' } };
   const producer = 'a'.repeat(40),

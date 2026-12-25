@@ -3,13 +3,18 @@
 // study day, not only on the day it was first opened. Runs the real engine on a made-up record held in memory.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHARED_DECKS, decodeSharedContent } from '../prototypes/corridor/shared-study-content.mjs';
 import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
-import { grantPreviewDay } from '../prototypes/corridor/shared-study-preview-day.mjs';
+import {
+  grantOnOpening,
+  grantPreviewDay,
+  settleAsSaved,
+} from '../prototypes/corridor/shared-study-preview-day.mjs';
 import {
   createMemoryAdapter,
   dayBounds,
+  payloadHash,
   studyDayAllowance,
 } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
 import { studyDayView } from '../prototypes/corridor/vendor/shared-study-engine/client/app/study-loop.mjs';
@@ -41,11 +46,19 @@ const content = {
   },
 };
 
-async function open({ storage, at, fresh = false }) {
+// `waiting`: what is saved stays unsettled until the next opening, as the app before 25 December left it
+async function open({ storage, at, fresh = false, waiting = false, timezone = 'Asia/Tokyo' }) {
   const clock = { at };
   const now = () => clock.at;
   let n = 0;
-  const grant = ({ store }) => grantPreviewDay(store, { now });
+  // the page's one lock (navigator.locks in the browser): settling and granting take turns
+  let turn = Promise.resolve();
+  const locked = (run) => {
+    const mine = turn.then(run);
+    turn = mine.catch(() => {});
+    return mine;
+  };
+  const grant = ({ store }) => locked(() => grantPreviewDay(store, { now }));
   const adapter = await createBunkiStudyAdapter({
     content: structuredClone(content),
     storage,
@@ -54,15 +67,24 @@ async function open({ storage, at, fresh = false }) {
       environment: SCOPE,
       installation: 'test-bunki-day-check',
       mode: fresh ? 'fresh' : 'open',
+      timezone,
     },
     now,
     uuid: () => `${at}-${++n}`,
     canRequestNewCards: true,
     isOnline: () => true,
     transport: { reserveNewPermits: grant },
-    initialize: grant,
+    initialize: async ({ store }) => {
+      await grant({ store });
+      if (!waiting) settleAsSaved(store, locked);
+    },
     intentStorage: null,
   });
+  /** until every saved change is settled, as the page does by itself a moment after each one */
+  const settled = () =>
+    vi.waitFor(async () =>
+      expect(Object.keys((await adapter.store.readState()).local)).toHaveLength(0),
+    );
   const view = () =>
     studyDayView(adapter.backend.readProjection(), adapter.catalog, {
       at: now(),
@@ -70,16 +92,27 @@ async function open({ storage, at, fresh = false }) {
       queue: adapter.backend.queue(),
       canRequestPermits: true,
     });
-  return { adapter, clock, now, view };
+  return { adapter, clock, now, view, settled };
 }
-async function answer(room, count) {
+async function answer(room, count, rating = 3) {
   for (let i = 0; i < count; i++) {
     const [entry] = room.adapter.backend.queue();
     const attempt = room.adapter.begin(entry.taskKey);
     const { intents } = room.adapter.preview(attempt, 1500);
-    await room.adapter.submit(intents[3]);
+    expect((await room.adapter.submit(intents[rating])).kind).toBe('durable');
     room.clock.at += 30e3;
   }
+}
+/** what the learner's settings screen sends */
+const change = ({ adapter: { backend, submit } }, key, value) =>
+  submit(backend.command('settings', { key, value }));
+/** every answer, and the schedule of every card that has one */
+function learned({ adapter }) {
+  const { reviews, tasks } = adapter.backend.readProjection();
+  return structuredClone({
+    answers: reviews.map((row) => [row.id, row.taskKey, row.at, row.effectiveRating]),
+    cards: Object.values(tasks).flatMap((task) => (task.card ? [[task.taskKey, task.card]] : [])),
+  });
 }
 
 describe('the trial record of a device that is not connected', () => {
@@ -141,6 +174,275 @@ describe('the trial record of a device that is not connected', () => {
   });
 });
 
+// No server ever settles this record's own changes, and the engine counts a day's cards from settled changes only. Left
+// pending, a raised limit had its cards refused, and the refusal kept the whole room shut.
+describe('a change the learner makes on a device that is not connected', () => {
+  it('gives five more cards on the same day, and the room opens afterwards', async () => {
+    const storage = createMemoryAdapter();
+    const room = await open({ storage, at: FIRST, fresh: true });
+    await answer(room, 3);
+    const before = learned(room);
+    const { limit, ...today } = room.adapter.backend.todayAllowance();
+    const { preparation } = await room.adapter.backend.setNewTodayTotal(limit + 5, today);
+    expect(preparation).toMatchObject({ status: 'ready', current: { limit: 25 } });
+    expect(room.view().newToday).toBe(22);
+    expect(learned(room)).toEqual(before);
+    room.adapter.backend.dispose();
+    for (const [at, cards] of [
+      [FIRST + HOUR, 22],
+      [FIRST + DAY, 20],
+    ]) {
+      const again = await open({ storage, at });
+      expect(again.view().newToday).toBe(cards);
+      expect(learned(again)).toEqual(before);
+      again.adapter.backend.dispose();
+    }
+  });
+
+  it.each([
+    ['30 cards a day', 'newPerDayTotal', 30, { limit: 30, timezone: 'Asia/Tokyo' }],
+    [
+      '30 cards on every weekday',
+      'studyPolicy',
+      { version: 2, newByWeekday: Array(7).fill(30) },
+      { limit: 30, timezone: 'Asia/Tokyo' },
+    ],
+    [
+      'the time in New York',
+      'learnerTimezone',
+      'America/New_York',
+      { limit: 20, timezone: 'America/New_York' },
+    ],
+  ])('starts %s on the next day, and opens on every later one', async (_, key, value, then) => {
+    const storage = createMemoryAdapter();
+    const room = await open({ storage, at: FIRST, fresh: true });
+    await answer(room, 1);
+    expect((await change(room, key, value)).kind).toBe('durable');
+    await answer(room, 2);
+    const before = learned(room);
+    room.adapter.backend.dispose();
+    for (const days of [1, 2, 5]) {
+      const later = await open({ storage, at: FIRST + days * DAY });
+      expect(later.adapter.backend.todayAllowance(), `day ${days + 1}`).toMatchObject(then);
+      expect(later.view().newToday, `day ${days + 1}`).toBe(then.limit);
+      expect(learned(later)).toEqual(before);
+      later.adapter.backend.dispose();
+    }
+  });
+
+  // An earlier version asked for the raised number at once. The engine refused, and that refusal stays in the record,
+  // later than the answers and the change that still have to be settled.
+  it('opens a record that was already shut, with every answer and the new number', async () => {
+    const storage = createMemoryAdapter();
+    const room = await open({ storage, at: FIRST, fresh: true, waiting: true });
+    await answer(room, 2);
+    await change(room, 'newPerDayTotal', 30);
+    await answer(room, 1);
+    const before = learned(room);
+    const { store } = room.adapter;
+    room.adapter.backend.dispose();
+    const ts = FIRST + DAY;
+    const day = dayBounds(ts, 'Asia/Tokyo');
+    const { head, epoch } = await store.readState();
+    const permitIds = Array.from({ length: 30 }, (_, i) => `preview-intro-${day.day}-${i + 1}`);
+    const event = {
+      v: 4,
+      id: '@server:2',
+      learner: SCOPE,
+      install: '@server',
+      dseq: 2,
+      base: head,
+      ts,
+      epoch,
+      policy: 'nsrs-policy-v1',
+      type: 'permit-grant',
+      data: { install: 'test-bunki-day-check', permitIds, ...day },
+    };
+    const row = { seq: head + 1, rt: ts, authority: 'server', event, bodyHash: payloadHash(event) };
+    await store.reconcile({ events: [row], head: row.seq });
+    expect((await store.readProjection()).outcomes[event.id].reason).toBe('daily-permit-budget');
+    for (const [days, cards] of [
+      [1, 20],
+      [2, 30],
+      [6, 30],
+    ]) {
+      const later = await open({ storage, at: FIRST + days * DAY + HOUR });
+      expect(later.view().newToday, `day ${days + 1}`).toBe(cards);
+      expect(learned(later)).toEqual(before);
+      later.adapter.backend.dispose();
+    }
+  });
+
+  it('keeps every answer that waited with a new time zone on a page left open past midnight', async () => {
+    const storage = createMemoryAdapter();
+    const first = await open({ storage, at: FIRST, fresh: true });
+    await answer(first, 1, 4);
+    const [[known, card]] = learned(first).cards;
+    first.adapter.backend.dispose();
+    // the evening before that card is due again; in New York its day is over ten hours sooner than here
+    const midnight = dayBounds(Date.parse(card.due), 'Asia/Tokyo').startsAt;
+    const room = await open({ storage, at: midnight - HOUR / 3, waiting: true });
+    await change(room, 'learnerTimezone', 'America/New_York');
+    await answer(room, 1);
+    room.clock.at = midnight + HOUR / 2;
+    await answer(room, 2);
+    const before = learned(room);
+    expect(
+      before.answers.map(([, taskKey]) => taskKey).filter((key) => key === known),
+    ).toHaveLength(2);
+    room.adapter.backend.dispose();
+    const later = await open({ storage, at: midnight + 8 * HOUR });
+    expect(learned(later)).toEqual(before);
+    later.adapter.backend.dispose();
+    const next = await open({ storage, at: midnight + 2 * DAY });
+    expect(next.adapter.backend.todayAllowance().timezone).toBe('America/New_York');
+    expect(learned(next)).toEqual(before);
+    next.adapter.backend.dispose();
+  });
+});
+
+// Until a change is settled the engine judges it again at the time of every later save. It is settled as it is saved.
+describe('what is saved on a page that stays open past midnight', () => {
+  it('keeps an answer given after the time zone was changed that morning', async () => {
+    const storage = createMemoryAdapter();
+    const first = await open({ storage, at: FIRST, fresh: true });
+    await answer(first, 1, 4);
+    const [[known, card]] = learned(first).cards;
+    first.adapter.backend.dispose();
+    const day = dayBounds(Date.parse(card.due), 'Asia/Tokyo');
+    const morning = await open({ storage, at: day.startsAt + 9 * HOUR });
+    await change(morning, 'learnerTimezone', 'America/New_York');
+    morning.adapter.backend.dispose();
+
+    const room = await open({ storage, at: day.startsAt + 10 * HOUR });
+    await answer(room, 1);
+    const before = learned(room);
+    expect(before.answers.map(([, taskKey]) => taskKey)).toEqual([known, known]);
+    await room.settled();
+    room.clock.at = day.endsAt + HOUR / 3;
+    // any save does it: here the learner changes the daily limit
+    await change(room, 'newPerDayTotal', 25);
+    await room.settled();
+    await room.adapter.backend.refresh();
+    expect(learned(room)).toEqual(before);
+    expect(room.adapter.backend.queue().map((entry) => entry.taskKey)).not.toContain(known);
+    room.adapter.backend.dispose();
+    const later = await open({ storage, at: day.endsAt + 8 * HOUR });
+    expect(learned(later)).toEqual(before);
+    later.adapter.backend.dispose();
+  });
+
+  it('gives five more cards beside a limit that was changed that morning', async () => {
+    const room = await open({ storage: createMemoryAdapter(), at: FIRST, fresh: true });
+    await change(room, 'newPerDayTotal', 40);
+    await room.settled();
+    room.clock.at = dayBounds(FIRST, 'Asia/Tokyo').endsAt + HOUR;
+    await room.adapter.platform.requestNewCards();
+    await room.adapter.backend.refresh();
+    const { limit, ...today } = room.adapter.backend.todayAllowance();
+    expect(limit).toBe(40);
+    const { preparation } = await room.adapter.backend.setNewTodayTotal(limit + 5, today);
+    expect(preparation).toMatchObject({ status: 'ready', current: { limit: 45 } });
+    room.adapter.backend.dispose();
+  });
+
+  it.each([
+    ['Pacific/Kiritimati', 'Pacific/Honolulu'],
+    ['Pacific/Apia', 'Pacific/Pago_Pago'],
+  ])('gives the first day in a new zone its cards, a whole day from %s to %s', async (from, to) => {
+    const storage = createMemoryAdapter();
+    const at = Date.parse('2026-12-10T02:00:00Z');
+    const room = await open({ storage, at, fresh: true, timezone: from });
+    await answer(room, 1);
+    await change(room, 'learnerTimezone', to);
+    await room.settled();
+    const before = learned(room);
+    room.adapter.backend.dispose();
+    // the same date again, without one hour in common
+    const later = await open({
+      storage,
+      at: dayBounds(at, from).endsAt + HOUR,
+      timezone: from,
+    });
+    expect(later.adapter.backend.todayAllowance()).toMatchObject({
+      day: '2026-12-10',
+      timezone: to,
+    });
+    expect(later.view().availability.readyNew).toBe(20);
+    expect(learned(later)).toEqual(before);
+    await answer(later, 1);
+    later.adapter.backend.dispose();
+  });
+});
+
+describe('the opening of the trial room itself', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock('../prototypes/corridor/shared-study-content.mjs');
+    vi.doUnmock('../prototypes/corridor/shared-study-storage.mjs');
+    vi.resetModules();
+  });
+  /** the page's own runtime on this storage; installed: the device already has the record */
+  async function runtime(storage, { installed = true } = {}) {
+    const kept = new Map(
+      installed ? [['bunki-shared-study:preview-install:v1', 'test-bunki-day-check']] : [],
+    );
+    vi.resetModules();
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => kept.set(key, value),
+      removeItem: (key) => kept.delete(key),
+    });
+    vi.stubGlobal('navigator', { onLine: true, locks: { request: async (_, run) => run() } });
+    vi.doMock('../prototypes/corridor/shared-study-content.mjs', async (original) => ({
+      ...(await original()),
+      loadSharedContent: async () => ({ content: structuredClone(content), binding: {} }),
+    }));
+    vi.doMock('../prototypes/corridor/shared-study-storage.mjs', () => ({
+      createSharedStudyStorage: () => storage,
+    }));
+    const { sharedStudyRuntime } = await import('../prototypes/corridor/shared-study-runtime.mjs');
+    return { adapter: await sharedStudyRuntime({ local: true }) };
+  }
+  async function yesterday(storage) {
+    const room = await open({ storage, at: Date.now() - DAY, fresh: true });
+    await answer(room, 3);
+    room.adapter.backend.dispose();
+    return { before: learned(room), store: room.adapter.store };
+  }
+
+  it('opens a record that exists on a device that can write nothing', async () => {
+    const storage = createMemoryAdapter();
+    const { before } = await yesterday(storage);
+    const full = {
+      read: (scope) => storage.read(scope),
+      compareAndSwap: async () => {
+        throw new Error('the device is full');
+      },
+    };
+    const room = await runtime(full);
+    expect(learned(room)).toEqual(before);
+    room.adapter.backend.dispose();
+    // a first opening has no record to show, so there the refusal is still the answer
+    await expect(runtime(full, { installed: false })).rejects.toThrow('storage-failed');
+  });
+
+  it('opens a record that holds something from a later version', async () => {
+    const storage = createMemoryAdapter();
+    const { before, store } = await yesterday(storage);
+    const { head, epoch } = await store.readState();
+    const event = {
+      ...{ v: 5, id: 'later-device:1', learner: SCOPE, install: 'later-device', dseq: 1 },
+      ...{ base: head, ts: Date.now(), epoch, policy: 'later', type: 'later', data: {} },
+    };
+    const row = { seq: head + 1, rt: event.ts, authority: 'device', event };
+    await store.reconcile({ events: [{ ...row, bodyHash: payloadHash(event) }], head: row.seq });
+    const room = await runtime(storage);
+    expect(learned(room)).toEqual(before);
+    room.adapter.backend.dispose();
+  });
+});
+
 describe('a record that is not this trial', () => {
   it('is never given cards by the app: only its own server grants them', async () => {
     const reconcile = vi.fn();
@@ -149,9 +451,15 @@ describe('a record that is not this trial', () => {
       { learner: SCOPE, environment: 'production', installation: 'test-bunki-x' },
       { learner: SCOPE, environment: SCOPE, installation: 'phone-1' },
     ])
-      await expect(grantPreviewDay({ scope, reconcile, readState: vi.fn() })).rejects.toThrow(
-        'preview-scope-required',
-      );
+      // the opening forgives a full device, never another learner's record
+      for (const grant of [
+        grantPreviewDay,
+        (store) => grantOnOpening(store, { existing: true }),
+        async (store) => settleAsSaved(store, (run) => run()),
+      ])
+        await expect(grant({ scope, reconcile, readState: vi.fn() })).rejects.toThrow(
+          'preview-scope-required',
+        );
     expect(reconcile).not.toHaveBeenCalled();
     // and the paired host's own files never reach for it
     const app = fileURLToPath(new URL('../prototypes/corridor/', import.meta.url));
@@ -160,12 +468,14 @@ describe('a record that is not this trial', () => {
       'shared-study-pairing.mjs',
       'shared-study-sync.mjs',
     ])
-      expect(readFileSync(app + file, 'utf8')).not.toMatch(/grantPreviewDay/u);
+      expect(readFileSync(app + file, 'utf8')).not.toMatch(
+        /grantPreviewDay|grantOnOpening|settleAsSaved/u,
+      );
     const runtime = readFileSync(`${app}shared-study-runtime.mjs`, 'utf8');
     const host = runtime.slice(
       runtime.indexOf('    if (host) {'),
       runtime.indexOf("Error('shared-preview-profile-lock-required')"),
     );
-    expect(host).not.toMatch(/grantPreviewDay/u);
+    expect(host).not.toMatch(/grantPreviewDay|grantOnOpening|settleAsSaved/u);
   });
 });

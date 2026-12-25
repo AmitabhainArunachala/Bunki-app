@@ -36,7 +36,7 @@ test('same licensed source and deterministic byte identity', () => {
   } else {
     assert.deepEqual(prior.dictionaryReadings, add.dictionaryReadings);
     assert.deepEqual(prior.dictionaryReadingProjection, add.dictionaryReadingProjection);
-    assert.equal(sha(input), '03d69e2444e8ba2e23cee9f270d736707c01a9d5bf229e9e7d3b6891c0cf7489');
+    assert.equal(sha(input), '3a521677c10fe1e1aec56b9f4621ee6692576f7c118a8bc172b5330463102c35');
     const manifest = JSON.parse(read('data/manifest.json'));
     const wall = JSON.parse(read('sky/star7/wall.json'));
     assert.equal(wall.sources.find((r) => r.path.endsWith('/reference-extra.json')).sha256, sha(input));

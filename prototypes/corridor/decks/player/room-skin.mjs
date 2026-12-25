@@ -41,10 +41,10 @@ const blend=(a,b,share)=>a.map((c,i)=>c*share+b[i]*(1-share));
 const contrast=(a,b)=>{const [x,y]=[luminance(hexOf(a)),luminance(hexOf(b))].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
 /** The accent as text. Any colour may be picked for the room, so words written in it (the asked word above all) take as
  * much of it as still reads at 7:1, and the rest from the ink. */
-export function readableAccent({accent,ink,surface}) {
+export function readableAccent({accent,ink,surface,floor=7}) {
   if(![accent,ink,surface].every(value=>HEX.test(value)))return null;
   const [a,i,s]=[accent,ink,surface].map(rgbOf);
-  for(let step=20;step>0;step-=1){const text=hexOf(blend(a,i,step/20));if(contrast(rgbOf(text),s)>=7)return text;}
+  for(let step=20;step>0;step-=1){const text=hexOf(blend(a,i,step/20));if(contrast(rgbOf(text),s)>=floor)return text;}
   return ink;
 }
 /** The saved look, by today's names: Study's own colours were "classic" before the lake look took their place. */
@@ -223,8 +223,12 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   function paintAccentText(){
     const style=getComputedStyle(html),read=name=>style.getPropertyValue(name).trim();
     const text=lookId()===LAKE?null:readableAccent({accent:html.style.getPropertyValue('--room-accent').trim()||look()?.accent||'',ink:read('--ink'),surface:read('--surface')});
-    if((html.style.getPropertyValue('--room-accent-text')||null)===text)return;
-    if(text)html.style.setProperty('--room-accent-text',text);else html.style.removeProperty('--room-accent-text');
+    // A colour of the learner's own also draws the focus ring, the main button and the marks of a choice: it moves toward
+    // the ink until it stands out from the ground (3 to 1), and its letters take whichever of dark and white reads better.
+    const pick=html.style.getPropertyValue('--room-accent').trim(),mark=pick?readableAccent({accent:pick,ink:read('--ink'),surface:read('--ground'),floor:3}):null;
+    const put=(name,value)=>{if((html.style.getPropertyValue(name)||null)===value)return;if(value)html.style.setProperty(name,value);else html.style.removeProperty(name);};
+    put('--room-accent-text',text);put('--room-accent-mark',mark);
+    if(mark)put('--room-on-accent',contrast(rgbOf('#0b0b0c'),rgbOf(mark))>=contrast(rgbOf('#ffffff'),rgbOf(mark))?'#0b0b0c':'#ffffff');
   }
   function sync(){
     paintAccentText();

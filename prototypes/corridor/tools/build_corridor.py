@@ -499,6 +499,7 @@ def main() -> int:
     # Apply only the reviewed exact word/reading repairs here, not a new broad heal.
     reviewed_glosses = gloss_heal.apply_reviewed_glosses(words)
     print(f"    reviewed word glosses completed: {reviewed_glosses}")
+    print(f"    checked word lines set: {gloss_heal.apply_checked_words(words)}")
 
     # kanji -> words containing it is derived in the browser from words.json's
     # `k` arrays (same data, ~400 KB smaller over the wire); the cap the UI

@@ -39,6 +39,29 @@ if(room){
   const skin=document.createElement('link');skin.rel='stylesheet';skin.dataset.roomSkinSheet='';skin.href=new URL('./room-skin.css',import.meta.url).href;
   document.head.append(skin);
 }
+/** M6 · which word a card request of the room is about, as its passage has it: the request holds the tapped form (読ん) and
+ * its sentence (Unknown's only its card), and the passage carries the dictionary form of every word (読む). Two words can
+ * share a form in one sentence (なく); the reading the room showed for the tapped one tells them apart. Null when the
+ * passage has no such word, or cannot tell. */
+async function passageWord(dictionary,catalog,{surface='',reading='',contextTaskKey='',contextSentence=''}={}) {
+  if(!surface||typeof dictionary?.segments!=='function')return null;
+  const card=catalog.find(entry=>entry.taskKey===contextTaskKey)??{taskKey:contextTaskKey};
+  const words=[];
+  for(const text of contextSentence?[contextSentence]:[card.ja,card.defJa,...(card.collocations??[])]){
+    if(typeof text!=='string'||!text)continue;
+    await dictionary.ensurePassageByText?.(text);
+    for(const token of dictionary.segments(card,text,'passage')??[]){
+      if(!token.isWord||token.surface!==surface)continue;
+      const shown=dictionary.resolve({surface,span:{start:token.start,end:token.end},source:{context:text}});
+      // the room's own answer for the word; in a longer phrase (読んでいる) it answers for the phrase, and the word is the token's
+      const word=['dictionary','deck'].includes(shown?.kind)?shown:token;
+      words.push({lemma:String(word.lemma??'').replace(/-.*$/u,''),reading:word.reading??'',shown:!reading||[shown?.reading,token.reading].includes(reading)});
+    }
+  }
+  const told=words.some(word=>word.shown)?words.filter(word=>word.shown):words;
+  const [first]=told;
+  return first?.lemma&&told.every(word=>word.lemma===first.lemma&&word.reading===first.reading)?{lemma:first.lemma,reading:first.reading}:null;
+}
 const root=document.querySelector('#app');
 let roomLanguage=null;
 if(room){
@@ -423,9 +446,12 @@ try {
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
   // M6 · the room's card requests become Bunki cards: Unknown asks requestCard, Make a card writes to this journal
-  // (shared-mount roomCardRequest, roomCardJournal)
+  // (shared-mount roomCardRequest, roomCardJournal). Both are told which word of the passage was tapped (passageWord):
+  // Make a card names no word, and Unknown inside a longer phrase names the phrase (読んで)
   const roomCards=room&&typeof port.requestCard==='function'&&typeof port.intentJournal?.appendAsync==='function'
-    ?{requestCard:port.requestCard,intentJournal:port.intentJournal}:{};
+    ?{requestCard:async request=>port.requestCard({...request,...await passageWord(dictionary,catalog,request).catch(()=>null)}),
+      intentJournal:Object.freeze({...port.intentJournal,
+      appendAsync:(type,data)=>port.intentJournal.appendAsync(type,data,()=>passageWord(dictionary,catalog,data))})}:{};
   const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;

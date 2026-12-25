@@ -33,10 +33,10 @@ const ref = id => ({ type: 'kanji', id });
 const hosts = freeze({ 職: '耳', 識: '言', 織: '糸' });
 const fields = ['familyBytes', 'structureBytes', 'kanjiBytes', 'wordsBytes', 'strokesBytes'];
 export const SOURCE_PINS = freeze({
-  familyBytes: { file: 'kanji-family.json', sha256: 'd164ec7b2fe39c5920d7fc05f4731c79db535815c5495aea7c2904b59532499b' },
+  familyBytes: { file: 'kanji-family.json', sha256: '7693d24b739a99a3a02214426fedfad855c3a58360747d5bb27e6e94a71547bc' },
   structureBytes: { file: 'kanji-structure.json', sha256: '1d20c18a662734f84eb6b718457de35536d51952b56328cefa7eaa111251537a' },
   kanjiBytes: { file: 'kanji.json', sha256: '8ce7ad0151a2bf487bda72c384460eca908fc1bdc2a4073042b9e3db7342d2ce' },
-  wordsBytes: { file: 'words.json', sha256: 'd21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b' },
+  wordsBytes: { file: 'words.json', sha256: 'c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14' },
   strokesBytes: { file: 'strokes.json', sha256: '435c37c0063fba4180d3cb444ef54cfa2430e71a650a4032cc481ada29627f2b' },
 });
 

@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import {
   buildReferenceData,
+  correctExtraWords,
   dictionaryCandidates,
   OUTPUT,
   serialize,
@@ -111,6 +112,27 @@ const expectedLevel = (value) =>
       ? `N${String(value).slice(-1)}`
       : String(value);
 
+// The three lists as they are stored, one row per attestation, before the checked lines go in.
+const sourceWords = [
+  ...kotobako.vocab
+    .filter((row) => row.jlpt)
+    .map((row) => [
+      row.word,
+      row.reading,
+      row.meanings,
+      row.jlpt,
+      row.id,
+      'kotobako',
+      (row.containsKanji || []).map((id) => kotobako.kanji.find((item) => item.id === id).char),
+    ]),
+  ...json(sourcePaths.driftWords).flatMap(([id, reading, meaning, level], i) =>
+    level ? [[id, reading, [meaning], level, `row:${i + 1}`, 'drift-words']] : [],
+  ),
+  ...wbig.flatMap(([id, reading, meaning, level], i) =>
+    level ? [[id, reading, [meaning], level, `row:${i + 1}`, 'wbig']] : [],
+  ),
+];
+
 test('Frozen inputs remain byte-identical; generated core is pure', () => {
   assert.equal(JSON.stringify(input), inputSnapshot);
   assert.deepEqual(core.createCatalog(input), catalog);
@@ -139,35 +161,17 @@ test('Every dictionary and graded-word row reaches a labelled or unknown collect
 });
 
 test('Every wbig/drift word and kotobako vocabulary classification is represented', () => {
-  for (const [id, reading, , level] of wbig) assert(at(`jlpt:N${level}`, id, reading), id);
-  for (const [id, reading, , level] of json(sourcePaths.driftWords))
-    assert(at(`jlpt:N${level}`, id, reading), id);
-  for (const row of kotobako.vocab) {
-    if (row.jlpt) assert(at(`jlpt:${row.jlpt}`, row.word, row.reading), `${row.id}:${row.jlpt}`);
-  }
+  const corrected = correctExtraWords(sourceWords, json(sourcePaths.wordCorrections));
   assert.deepEqual(
     committed.extraWords,
-    [
-      ...kotobako.vocab
-        .filter((row) => row.jlpt)
-        .map((row) => [
-          row.word,
-          row.reading,
-          row.meanings,
-          row.jlpt,
-          row.id,
-          'kotobako',
-          (row.containsKanji || []).map((id) => kotobako.kanji.find((item) => item.id === id).char),
-        ]),
-      ...json(sourcePaths.driftWords).flatMap(([id, reading, meaning, level], i) =>
-        level ? [[id, reading, [meaning], level, `row:${i + 1}`, 'drift-words']] : [],
-      ),
-      ...wbig.flatMap(([id, reading, meaning, level], i) =>
-        level ? [[id, reading, [meaning], level, `row:${i + 1}`, 'wbig']] : [],
-      ),
-    ],
+    corrected,
     'Do not discard an attestation just because another source has the same level',
   );
+  // the checked lines change readings and meanings, never a row, its order, its level, its id or its source
+  const identity = ([id, , , ...rest]) => [id, ...rest];
+  assert.deepEqual(corrected.map(identity), sourceWords.map(identity));
+  for (const [id, reading, , level] of corrected)
+    assert(at(`jlpt:${expectedLevel(level)}`, id, reading), id);
   for (const [id, reading, meanings, level, sourceId, source] of committed.extraWords) {
     const entry = at(`jlpt:${expectedLevel(level)}`, id, reading);
     assert(
@@ -263,12 +267,11 @@ test('Exact membership sets match the independently calculated all-source union'
     for (const [id, row] of Object.entries(input[source]))
       add('jlpt', expectedLevel(row.jlpt), JSON.stringify([id, row.r ?? '']));
   }
-  for (const row of kotobako.vocab)
-    add('jlpt', row.jlpt, JSON.stringify([row.word, row.reading ?? '']));
-  for (const [id, reading, , level] of json(sourcePaths.driftWords))
-    add('jlpt', `N${level}`, JSON.stringify([id, reading ?? '']));
-  for (const [id, reading, , level] of wbig)
-    add('jlpt', `N${level}`, JSON.stringify([id, reading ?? '']));
+  for (const [id, reading, , level] of correctExtraWords(
+    sourceWords,
+    json(sourcePaths.wordCorrections),
+  ))
+    add('jlpt', expectedLevel(level), JSON.stringify([id, reading ?? '']));
   for (const [id, row] of Object.entries(input.kanji)) {
     add('kanken', row.kk, id);
     add('jlpt-kanji', expectedLevel(row.jlpt), id);

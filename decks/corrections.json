@@ -1,0 +1,336 @@
+{
+  "format": "bunki-deck-corrections",
+  "version": 1,
+  "about": "Faults mended in the shipped study cards, on top of the frozen packs (n2, n1, senmon, kotoba-master) and of the Study content bound to them. A row names a word, or one card of it, by its id, one field, the faulty value and the right one. No id is ever a field here: an id was made from the word as it was first spelled, and it stays, so a learner's schedule never moves. scripts/deck-corrections.mjs applies the rows; every value must be found exactly as written, or it stops.",
+  "rows": [
+    {
+      "deck": "n2",
+      "word": "nn-7eba21bf9c",
+      "field": "meaning",
+      "was": "to be shut out",
+      "now": "to separate; to have (the sea, a wall, a distance) in between",
+      "why": "隔てる is to separate; the passage says 大西洋を隔てた, separated by the Atlantic"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "term",
+      "was": "摩する",
+      "now": "摩る",
+      "why": "さする, the word of the passage, is written 摩る; 摩する is another word, read まする"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "kanji",
+      "was": [
+        {
+          "c": "摩",
+          "m": "chafe",
+          "parts": ["麻", "手"],
+          "st": 15
+        }
+      ],
+      "now": [
+        {
+          "c": "摩",
+          "m": "chafe",
+          "parts": ["麻", "手"],
+          "st": 15,
+          "r": "さす"
+        }
+      ],
+      "why": "with the right spelling the kanji has its reading"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "note",
+      "was": "Usually written in kana as さする (in kanji 摩る or 擦る; 摩する itself is normally read まする, as in the literary 天を摩する). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
+      "now": "Usually written in kana as さする (in kanji 摩る or 擦る). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
+      "why": "the note corrected its own headword"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "term",
+      "was": "副",
+      "now": "取り分け",
+      "why": "副 is read ふく; the word of the passage is とりわけ, in kanji 取り分け"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "kanji",
+      "was": [
+        {
+          "c": "副",
+          "m": "vice-",
+          "parts": ["畐", "一", "口"],
+          "st": 11
+        }
+      ],
+      "now": [
+        {
+          "c": "取",
+          "m": "take",
+          "parts": ["耳", "又"],
+          "st": 8,
+          "r": "と"
+        },
+        {
+          "c": "分",
+          "m": "part",
+          "parts": ["八", "刀"],
+          "st": 4,
+          "r": "わ"
+        }
+      ],
+      "why": "the kanji of 取り分け"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "note",
+      "was": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け. The headword 副 is erroneous here: it is read ふく, not とりわけ.",
+      "now": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け.",
+      "why": "the note corrected its own headword"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "term",
+      "was": "兆",
+      "now": "兆し",
+      "why": "the headword lost its し; きざし is written 兆し, as in the passage"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "kanji",
+      "was": [
+        {
+          "c": "兆",
+          "m": "portent",
+          "parts": ["儿", "八", "丿"],
+          "st": 6
+        }
+      ],
+      "now": [
+        {
+          "c": "兆",
+          "m": "portent",
+          "parts": ["儿", "八", "丿"],
+          "st": 6,
+          "r": "きざ"
+        }
+      ],
+      "why": "with the right spelling the kanji has its reading"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "note",
+      "was": "Normally written 兆し with okurigana; a literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
+      "now": "A literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
+      "why": "the headword now is written that way"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-c2401fc55e",
+      "field": "meaning",
+      "was": "it&#x27;ll all work out",
+      "now": "it'll all work out",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-e6f22b29ba",
+      "field": "meaning",
+      "was": "right before one&#x27;s eyes",
+      "now": "right before one's eyes",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-edf40ac595",
+      "card": "nn-edf40ac595-bf7c4d8f",
+      "field": "ruby",
+      "was": [["姿の", ""]],
+      "now": [
+        ["姿", "すがた"],
+        ["の", ""]
+      ],
+      "why": "姿 had no reading (浴衣姿, ゆかたすがた)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-83a355deb7",
+      "card": "nn-83a355deb7-714657d7",
+      "field": "ruby",
+      "was": [["線では、", ""]],
+      "now": [
+        ["線", "せん"],
+        ["では、", ""]
+      ],
+      "why": "線 had no reading (上り線, のぼりせん)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-f136518468",
+      "card": "nn-f136518468-37b2c958",
+      "field": "ruby",
+      "was": [["った地下", ""]],
+      "now": [
+        ["った", ""],
+        ["地下", "じか"]
+      ],
+      "why": "地下 had no reading (地下足袋, じかたび)"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-9fcb9c40cc",
+      "card": "nn-9fcb9c40cc-ac2731fc",
+      "field": "ruby",
+      "was": [["の「扶」と、", ""]],
+      "now": [
+        ["の「", ""],
+        ["扶", "ふ"],
+        ["」と、", ""]
+      ],
+      "why": "扶 had no reading (the 扶 of 扶養)"
+    },
+    {
+      "deck": "senmon",
+      "word": "nn-3f5adda8e4",
+      "card": "nn-3f5adda8e4-16dd4d2a",
+      "field": "ruby",
+      "was": [["」は、杞の", ""]],
+      "now": [
+        ["」は、", ""],
+        ["杞", "き"],
+        ["の", ""]
+      ],
+      "why": "杞 had no reading (the country in 杞憂)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-80df7355d2",
+      "card": "nn-80df7355d2-72b2c650",
+      "field": "ruby",
+      "was": [
+        ["1日", "ついたち"],
+        ["8", ""]
+      ],
+      "now": [
+        ["1日", "いちにち"],
+        ["8", ""]
+      ],
+      "why": "1日8時間 is eight hours a day (いちにち), not the first of the month"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-ef8b52720d",
+      "field": "note",
+      "was": "まな板の鯉, a carp on the cutting board, is an idiom for being helpless in someone else&#x27;s hands.",
+      "now": "まな板の鯉, a carp on the cutting board, is an idiom for being helpless in someone else's hands.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-e3b279f131",
+      "field": "note",
+      "was": "Literally the spot where a performer stands; now often used for one&#x27;s role in a group.",
+      "now": "Literally the spot where a performer stands; now often used for one's role in a group.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-ff44f91edf",
+      "field": "note",
+      "was": "Also used casually for a frosty standoff, such as a couple who aren&#x27;t speaking.",
+      "now": "Also used casually for a frosty standoff, such as a couple who aren't speaking.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-84d2b89f69",
+      "field": "note",
+      "was": "Often used to tease someone: 自意識過剰じゃない？ means aren&#x27;t you overthinking it?",
+      "now": "Often used to tease someone: 自意識過剰じゃない？ means aren't you overthinking it?",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-3768824eeb",
+      "field": "note",
+      "was": "〜くさる adds strong contempt, so use it about others, never to someone&#x27;s face.",
+      "now": "〜くさる adds strong contempt, so use it about others, never to someone's face.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-ee8d3e7df1",
+      "field": "note",
+      "was": "Used for planets and stars; a machine&#x27;s shaft is 回転軸 or シャフト.",
+      "now": "Used for planets and stars; a machine's shaft is 回転軸 or シャフト.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-34181e2df9",
+      "field": "note",
+      "was": "Its police force is 神奈川県警 in the news; Tokyo&#x27;s police is 警視庁.",
+      "now": "Its police force is 神奈川県警 in the news; Tokyo's police is 警視庁.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-f88d412cda",
+      "field": "note",
+      "was": "Only Tokyo&#x27;s police has this name; other prefectures have 県警 or 府警.",
+      "now": "Only Tokyo's police has this name; other prefectures have 県警 or 府警.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-fc77cb783a",
+      "field": "note",
+      "was": "性能 is how well a machine works; 機能 is what it can do. For people&#x27;s ability use 能力.",
+      "now": "性能 is how well a machine works; 機能 is what it can do. For people's ability use 能力.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-4a4b90d44f",
+      "field": "note",
+      "was": "Usually negative; it comes from an old Chinese phrase about holding an ox&#x27;s ear.",
+      "now": "Usually negative; it comes from an old Chinese phrase about holding an ox's ear.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-2595f2b96e",
+      "field": "note",
+      "was": "Used for finances, organizations and upbringing; for a person&#x27;s body say 健康.",
+      "now": "Used for finances, organizations and upbringing; for a person's body say 健康.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-e9dd454f73",
+      "field": "note",
+      "was": "Don&#x27;t mix it up with 検討, which has the same reading; ご健闘をお祈りします means good luck.",
+      "now": "Don't mix it up with 検討, which has the same reading; ご健闘をお祈りします means good luck.",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-d9a3d6369f",
+      "field": "note",
+      "was": "Formal; best known from 小選挙区比例代表並立制, Japan&#x27;s lower house election system.",
+      "now": "Formal; best known from 小選挙区比例代表並立制, Japan's lower house election system.",
+      "why": "raw code instead of an apostrophe"
+    }
+  ]
+}

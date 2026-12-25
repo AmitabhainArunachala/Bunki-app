@@ -1,0 +1,978 @@
+{
+ "v": 1,
+ "signed": "24 December 2026: read by eight readers, refuted by one, read again by the lead",
+ "off": [
+  {
+   "sentence": 2674,
+   "textSha256": "84cad1823ad3912f899da33a3029489d39bec3079d4899ae740d28ef349ef566",
+   "why": "coarse"
+  },
+  {
+   "sentence": 5187,
+   "textSha256": "45adad6a342e4d2db672a6277932d417bddd2f7d40aa822e6282b82b0901377c",
+   "why": "coarse"
+  },
+  {
+   "sentence": 11267,
+   "textSha256": "448a22ae1cb00793b38cf3116d3f5326a2f38a497024a6309af0300ee1bbd20a",
+   "why": "coarse"
+  },
+  {
+   "sentence": 12125,
+   "textSha256": "1a253d01a66e112f7d96313b8e33efd398820b14b7afc611a9e5dd186c509b57",
+   "why": "coarse"
+  }
+ ],
+ "links": [
+  {
+   "word": "自転",
+   "sentence": 425,
+   "start": 0,
+   "length": 2,
+   "rank": 0,
+   "belongsTo": "自転車",
+   "textSha256": "924127943309d40e471fdcbe3c504a2366dee5d09e206407f86d97f4b1c8ca3d"
+  },
+  {
+   "word": "自転",
+   "sentence": 426,
+   "start": 8,
+   "length": 2,
+   "rank": 1,
+   "belongsTo": "自転車",
+   "textSha256": "e6015154708950546410edcb9f57b4df6be1271924c8583ad3050974cce80f7f"
+  },
+  {
+   "word": "自転",
+   "sentence": 354,
+   "start": 15,
+   "length": 2,
+   "rank": 2,
+   "belongsTo": "自転車",
+   "textSha256": "96e4abafd7808e59a4bb8bbab72da9c61911b481dc573aa5434def1d60415718"
+  },
+  {
+   "word": "来場",
+   "sentence": 11486,
+   "start": 5,
+   "length": 2,
+   "rank": 0,
+   "belongsTo": "来場所",
+   "textSha256": "d803b9adba4796e18a83b7b054ab7dffce50bdd821c803ae69b07fd18431ee62"
+  },
+  {
+   "word": "来場",
+   "sentence": 11488,
+   "start": 0,
+   "length": 2,
+   "rank": 2,
+   "belongsTo": "来場所",
+   "textSha256": "c62c4eca5ae51da964b1614b8d26d75662743b3c6d9643e7b038b9cf04b2609b"
+  },
+  {
+   "word": "先だって",
+   "sentence": 9999,
+   "start": 8,
+   "length": 4,
+   "rank": 1,
+   "belongsTo": "に先だって",
+   "textSha256": "24dbb6742a841cdbf3b04b2812b010e4c9b8972d915fa68876138fb7f363cd0f"
+  },
+  {
+   "word": "先だって",
+   "sentence": 10000,
+   "start": 17,
+   "length": 4,
+   "rank": 2,
+   "belongsTo": "に先だって",
+   "textSha256": "1284e99524afacdf6edfebfd1c3c1b18219f50e2cccc8b0be743593e6998ed7e"
+  },
+  {
+   "word": "努めて",
+   "sentence": 1481,
+   "start": 35,
+   "length": 3,
+   "rank": 0,
+   "belongsTo": "努める",
+   "textSha256": "4a765239808365cb52c4d96073afa78ea3967dc4bfea51047d3685a6161ba022"
+  },
+  {
+   "word": "結び",
+   "sentence": 11231,
+   "start": 20,
+   "length": 2,
+   "rank": 0,
+   "belongsTo": "結ぶ",
+   "textSha256": "f6e33e7968ecbb48a0686afea8fd7853672c3355b6692a271feeb5e15575d95a"
+  },
+  {
+   "word": "結び",
+   "sentence": 2620,
+   "start": 17,
+   "length": 2,
+   "rank": 1,
+   "belongsTo": "結ぶ",
+   "textSha256": "a813b475816aa5c7604aa274e0f3f4b4e0590af281d6f9ef9cb47967ec026277"
+  },
+  {
+   "word": "進み",
+   "sentence": 1255,
+   "start": 18,
+   "length": 2,
+   "rank": 0,
+   "belongsTo": "進む",
+   "textSha256": "6733b84490ba633db05fd81a83984bfcc879a5cbfc0f5637383961594d5dc1ca"
+  },
+  {
+   "word": "進み",
+   "sentence": 7236,
+   "start": 22,
+   "length": 2,
+   "rank": 1,
+   "belongsTo": "進む",
+   "textSha256": "a870b6f246ffb6381e78de7e438a7abb7cfe16ff1a924c98424b059a3274ac21"
+  }
+ ],
+ "english": [
+  {
+   "sentence": 34,
+   "was": "He is a man of warm heart.",
+   "now": "He is a man with a warm heart.",
+   "textSha256": "22a1967acf1437e7f29ce2151d37c7cbda5aa144ff80d63cbaa966102ebd44b9"
+  },
+  {
+   "sentence": 292,
+   "was": "we are brother and sister .",
+   "now": "We are brothers.",
+   "textSha256": "65426e126a47d96c7d79086bb8235321ee80a9f54fa3cd35b8ec2dc4d110dbaf"
+  },
+  {
+   "sentence": 370,
+   "was": "we have a severe winter this year .",
+   "now": "We are having a severe winter this year.",
+   "textSha256": "7d7e2a900917c845331f24e264ec7355208b90883e5e6dd4b0376d48212f95a5"
+  },
+  {
+   "sentence": 669,
+   "was": "it is the summer vacation soon .",
+   "now": "It will be summer vacation soon.",
+   "textSha256": "1562204045014a82a8978046cff5126f9943437105b37de161210ea2c772d55e"
+  },
+  {
+   "sentence": 752,
+   "was": "there is a hospital near by .",
+   "now": "There is a hospital nearby.",
+   "textSha256": "b51016ca7b7df0da84750f688ac32af3345dd1e8bf0781a9c0238b8d040bc255"
+  },
+  {
+   "sentence": 999,
+   "was": "it will soon be new year .",
+   "now": "It will soon be New Year's.",
+   "textSha256": "2a826b22cd38e9945418590549afe1c920d797c091361ebe907d1254bd51b661"
+  },
+  {
+   "sentence": 1049,
+   "was": "I was appointed to section chief.",
+   "now": "I was appointed section chief.",
+   "textSha256": "343dee592fd06afa202cdbf6c1d8507e9f8e80ce42b62d1069ed9cb31964546d"
+  },
+  {
+   "sentence": 1641,
+   "was": "we lost by score of three to one .",
+   "now": "We lost by a score of three to one.",
+   "textSha256": "4020c6a41348c3c5e19bd6982ccba4fcbabf9a715ca245878b355b8b0285ada3"
+  },
+  {
+   "sentence": 1763,
+   "was": "Pardon me for being in this dress.",
+   "now": "Pardon me for being dressed like this.",
+   "textSha256": "beb9addc5ab8d4079b9bdef7e178df090394b7b773e1cb3165e422c8563fe7f9"
+  },
+  {
+   "sentence": 1820,
+   "was": "i will grow many trees here .",
+   "now": "Let's plant a lot of them here.",
+   "textSha256": "2506330349a473dc15b914d741ff74f1705554d9d0f89dbb2c7d85e6be294131"
+  },
+  {
+   "sentence": 1840,
+   "was": "Could you exchange it with another one?",
+   "now": "Could you exchange it for another one?",
+   "textSha256": "833f5771533fb1b1aeb06913ce1bbf1e4a8950e785240dcaca7330e8b921a07d"
+  },
+  {
+   "sentence": 1900,
+   "was": "let 's go to eat .",
+   "now": "Let's go eat.",
+   "textSha256": "0ed699deaacc620a914653f8e96de463c1b145ac94fcac9f5ab9026e4ea373d8"
+  },
+  {
+   "sentence": 1935,
+   "was": "My hobby is to read.",
+   "now": "My hobby is reading.",
+   "textSha256": "6a5c906ce76f965617f906e700aeb58886ac0dbcc6976abf64b81097403a8372"
+  },
+  {
+   "sentence": 2324,
+   "was": "We will take care of this for you.",
+   "now": "We will take care of this right away.",
+   "textSha256": "fd0631b32dfa5ef6cb6e4605e2ca37ebd77465dbab064a2668047d9ee5840be1"
+  },
+  {
+   "sentence": 2376,
+   "was": "he is my close friend",
+   "now": "He is my close friend.",
+   "textSha256": "984dd1ccddeb48a23058eb3b45544079877c833e89633fffbaaf1d8902be23af"
+  },
+  {
+   "sentence": 2731,
+   "was": "i hope it 'll come out good .",
+   "now": "I hope it'll come out well.",
+   "textSha256": "9a25c1bf2c3357dedd58d5fc506fa95cec7d222010125403b3a268e3dff06f48"
+  },
+  {
+   "sentence": 2780,
+   "was": "she is excellent in making speeches .",
+   "now": "She is excellent at making speeches.",
+   "textSha256": "f536fdfb4e6774e1703cfa0bf582e42be705caf3bfccf0e8fc62e9a42c14af53"
+  },
+  {
+   "sentence": 2787,
+   "was": "Both young and old, men and women, regularly get together at the local bathhouses.",
+   "now": "Both young and old, men and women, looked forward to getting together at the local bathhouses.",
+   "textSha256": "ebc03f950e3d61d54c37036ce0ae49304d975a05b3268db3ceffbc97fc180cdf"
+  },
+  {
+   "sentence": 2792,
+   "was": "My sister cheers young sumo wrestlers.",
+   "now": "My sister cheers for young sumo wrestlers.",
+   "textSha256": "018cef0625c687dcd39d1d89905146a840cfa1d8ab89b43067a86f7b6e4bbf3a"
+  },
+  {
+   "sentence": 2828,
+   "was": "it will rain perhaps tomorrow .",
+   "now": "It will probably rain tomorrow.",
+   "textSha256": "635855c559d5e6a7041104eeea2258d304b25c4651311977faa9e355e1869e35"
+  },
+  {
+   "sentence": 3024,
+   "was": "let 's suppose its true .",
+   "now": "Let's suppose it's true.",
+   "textSha256": "8d094503179aca9d184e215c74609f16a5388d13380a9fcd1bc37d0ff8f371e0"
+  },
+  {
+   "sentence": 3136,
+   "was": "He is in good temper.",
+   "now": "He is in a good mood.",
+   "textSha256": "f1e0f6c5f5b5e6293e79ffe48082946d11c2e8586e0b189391b46a7f2af769f7"
+  },
+  {
+   "sentence": 3595,
+   "was": "The expense is 10000 yen at lowest.",
+   "now": "The cost is at least 10,000 yen.",
+   "textSha256": "9eec633f572e8be6d6f30558c57e508435386eb6c34db330e1e24dc2189fcd81"
+  },
+  {
+   "sentence": 3662,
+   "was": "I side with a weaker party.",
+   "now": "I side with the weaker party.",
+   "textSha256": "8078b7f9ec627568e4847707eb84b099dc09675f4beef814d45fb31fe1c46355"
+  },
+  {
+   "sentence": 3745,
+   "was": "It is truly regrettable.",
+   "now": "I am truly sorry.",
+   "textSha256": "455958c967b12ffa3b5a00fd25e43f29518b662ef1a2472c2ce5b4c366b29536"
+  },
+  {
+   "sentence": 3893,
+   "was": "it 's midnight already .",
+   "now": "It's past midnight already.",
+   "textSha256": "d7429594f12e029509d2916941ea1ae047058e313ca6ad929278281408c4aec7"
+  },
+  {
+   "sentence": 3992,
+   "was": "He forbore his anger.",
+   "now": "He held back his anger.",
+   "textSha256": "92097db766a518b513602081915bb4e5b9e3a41be08267f1bfbc589d2ece90be"
+  },
+  {
+   "sentence": 4002,
+   "was": "the rain is raining all around .",
+   "now": "The rain is falling all around.",
+   "textSha256": "02aa24e760d983d3390b755528c8321e67709ebfc969390619499dc4bfb398e0"
+  },
+  {
+   "sentence": 4073,
+   "was": "we consulted them about the problem .",
+   "now": "We discussed the problem with them.",
+   "textSha256": "2083fe4e91922ba13a8a918f94ed790ab1ea1539e813c43c1d2173d717f0b1be"
+  },
+  {
+   "sentence": 4075,
+   "was": "He consulted with some of the staff on the matter.",
+   "now": "He consulted with some of the executives on the matter.",
+   "textSha256": "78f24c7e9ef29f532608d09fa97ee286dba738ae938844e236f517845291b02b"
+  },
+  {
+   "sentence": 4103,
+   "was": "Workers at the company went on a strike.",
+   "now": "Workers at the company went on strike.",
+   "textSha256": "d9060813f7ea7420692c73bcdd0b0cf7dc3ec413d555fb83365355324476c1f7"
+  },
+  {
+   "sentence": 4116,
+   "was": "The castle was in disrepair.",
+   "now": "The castle is in disrepair.",
+   "textSha256": "226f8c85d991c0522d78cb0d9e82c4554e46cbf8d4a36aad4548ea69e1511f31"
+  },
+  {
+   "sentence": 4144,
+   "was": "He accused me of my mistake.",
+   "now": "He blamed me for my mistake.",
+   "textSha256": "af22ba0a4b78bbc6f856fd4d846e833c090dd69ca48d8ac747ce8108d53a036f"
+  },
+  {
+   "sentence": 4152,
+   "was": "Are there any detergents in the laundry?",
+   "now": "Is there any detergent in the laundry room?",
+   "textSha256": "d0d449aaa616a1d5085d18cef52fa785872767fe0785ead570041db807e14c0f"
+  },
+  {
+   "sentence": 4374,
+   "was": "I ran for the governor.",
+   "now": "I ran for governor.",
+   "textSha256": "e170e1c1760805bfcd53c4c4c4b23afe3e573cef74ef2e725dc88d98bf56e3d7"
+  },
+  {
+   "sentence": 4486,
+   "was": "The truck carried a load of furniture.",
+   "now": "The truck is carrying a load of furniture.",
+   "textSha256": "76d08696ade487da444b0c1fad5fd5b38b334ad38886ea679b8630fba992ab3f"
+  },
+  {
+   "sentence": 4497,
+   "was": "it was a casual meeting .",
+   "now": "It was a chance meeting.",
+   "textSha256": "adad6c7b99e4e7e5a8c3296e25b9b66de4dbf3b4a2d467be520617321a4dea63"
+  },
+  {
+   "sentence": 4512,
+   "was": "that is a matter of degrees .",
+   "now": "That is a matter of degree.",
+   "textSha256": "d52aef21ca99fc7e2ccfc2d80135840c528afcbc33fced6fd98c50367de8de8d"
+  },
+  {
+   "sentence": 4540,
+   "was": "i worked all night .",
+   "now": "I studied all night.",
+   "textSha256": "cfe15a6e524e4fc8cbf8f8709e775a3f347a14c3a335140d87b8c24e6150ae79"
+  },
+  {
+   "sentence": 4735,
+   "was": "He is raising tropical fishes.",
+   "now": "He is raising tropical fish.",
+   "textSha256": "2cb6419008f550f24ae6e05d13f97182760da3fa71afcecb56672a374e77e837"
+  },
+  {
+   "sentence": 5075,
+   "was": "I will endorse it.",
+   "now": "I guarantee it.",
+   "textSha256": "1bccc6577fcc954b22735d5c6d69e8482d4ac3984f0c6e74834f5b24cc3bf562"
+  },
+  {
+   "sentence": 5216,
+   "was": "I was asked to cooperate with them for the criminal investigation.",
+   "now": "I was asked to cooperate with them in the criminal investigation.",
+   "textSha256": "45234b9ed9ce2cc67618bb5cf71aa059ab9c4ace936e7d926c8b7901bfb8c702"
+  },
+  {
+   "sentence": 5244,
+   "was": "he changed school last year .",
+   "now": "He changed schools last year.",
+   "textSha256": "f6b2576c29bc22fda10cff2bcf1527837c8a3560f7b5256c4082002eed068808"
+  },
+  {
+   "sentence": 5290,
+   "was": "He extended the knowledge of biochemistry.",
+   "now": "He extended his knowledge of biochemistry.",
+   "textSha256": "0d4c0aab7dfae784e354df77acc514d4e9f6145652caabd4a9487cdaf01497c3"
+  },
+  {
+   "sentence": 5579,
+   "was": "The student hall is for benefit of the students.",
+   "now": "The student hall is for the benefit of the students.",
+   "textSha256": "2cfdc56b90872983974e19662b245b09de747daa9ece15209da8a32819904e6c"
+  },
+  {
+   "sentence": 5696,
+   "was": "Import goods are subject to high taxes.",
+   "now": "Imported goods are subject to high taxes.",
+   "textSha256": "4fce24362c5373fe876982e0b5a10fe61ee6d93930980c53fc4ad1e57e137894"
+  },
+  {
+   "sentence": 5700,
+   "was": "He accelerated his car and overtook me.",
+   "now": "He accelerated his car and caught up with me.",
+   "textSha256": "68f7e6b4a78ae8a22e1e1445b7d63b7e129a14275e4bb7632112cb7ef2564105"
+  },
+  {
+   "sentence": 5740,
+   "was": "That aircraft company deals in freight only.",
+   "now": "That airline deals in freight only.",
+   "textSha256": "59fffaae383f6547a89bcd5e643e978843ed264252d2870a92ca14aaf5105d32"
+  },
+  {
+   "sentence": 5812,
+   "was": "It is important to strengthen the basis.",
+   "now": "It is important to strengthen the foundation.",
+   "textSha256": "41e8c04637bc2918cca6bef96f71b20ade22cfd59da480b05e332f834d915c22"
+  },
+  {
+   "sentence": 6059,
+   "was": "Human beings are the higher mammals.",
+   "now": "Human beings are higher mammals.",
+   "textSha256": "4d7836199f9f0397fba9d742811e2e21ac6c772a90253392d4335a7ea1dddb4a"
+  },
+  {
+   "sentence": 6125,
+   "was": "Mixture of the three primary colors creates black.",
+   "now": "A mixture of the three primary colors creates black.",
+   "textSha256": "321b44008b22fb78dfaf414b1ab8023f46b726eecf12f55ce066cc02b1c4ec8e"
+  },
+  {
+   "sentence": 6180,
+   "was": "The radio is disturbed by noises.",
+   "now": "There is static on the radio.",
+   "textSha256": "78112c4cdca9ffd95fc12bb424344be01c246a6f1dd65e4c603e03b138b10e24"
+  },
+  {
+   "sentence": 6251,
+   "was": "She was born and brought up on the backstreets.",
+   "now": "She was born and raised in the old part of town.",
+   "textSha256": "9ba8784ce76f98d9bb1c3ef22b44fe4018a6814518ad4fda04a05bca4ac6703c"
+  },
+  {
+   "sentence": 6258,
+   "was": "Just getting one-to-one guidance was enough to make it an extremely fulfilling practise session.",
+   "now": "Just getting one-to-one guidance was enough to make it an extremely fulfilling practice session.",
+   "textSha256": "63a3a19c952358c46dbb16a7eb03d1d2e3e3cef8cc4ce7feb060b475394e175f"
+  },
+  {
+   "sentence": 6269,
+   "was": "The method was too expensive to be practical.",
+   "now": "The method is too expensive to be practical.",
+   "textSha256": "9f79705b7cc9e5bfb8a1d6a1e412520f569340f14f1640ba3c65cb3e7cb21905"
+  },
+  {
+   "sentence": 6376,
+   "was": "Kate has been given an opportunity to play a major role in a movie.",
+   "now": "Kate has been given an opportunity to play the leading role in a movie.",
+   "textSha256": "0eb696f5ad445b11f59294aa36d86db39c12c0fa1baef4d83a434e6752b587fb"
+  },
+  {
+   "sentence": 6399,
+   "was": "This ruler has the scale in millimeters.",
+   "now": "This ruler has a scale in millimeters.",
+   "textSha256": "9872c43825149e6f230eea859b816e941a435f87266e607c367f3830c8d3b197"
+  },
+  {
+   "sentence": 6408,
+   "was": "He shook his head up and down.",
+   "now": "He nodded his head up and down.",
+   "textSha256": "a12424eca48db0a978bcf259dab44bf143f1b3d756866740a695cad019add734"
+  },
+  {
+   "sentence": 6504,
+   "was": "The thief seemed to break in through a window.",
+   "now": "The thief seems to have broken in through a window.",
+   "textSha256": "0b992e98a8d7c14fde851e181b31b8429eaeecc377f656e486246f6933012c95"
+  },
+  {
+   "sentence": 6510,
+   "was": "He is my distant relation.",
+   "now": "He is a distant relation of mine.",
+   "textSha256": "613f479a8e0555bd015ea72bf038e89f3a858cb617365ffe70a42bdc7f649792"
+  },
+  {
+   "sentence": 6569,
+   "was": "May I take your size, madam?",
+   "now": "May I take your measurements, madam?",
+   "textSha256": "26542ad4a842430396800a2e7a2b2c2ba09f99bc740f4d2063f12354bc26b605"
+  },
+  {
+   "sentence": 6581,
+   "was": "I can not understand the psychology of adolescents.",
+   "now": "I cannot understand the psychology of adolescents.",
+   "textSha256": "8fc87f5f9afe54c97fd90d0dcf1487455ab9ed9a27001531264023227063c045"
+  },
+  {
+   "sentence": 6591,
+   "was": "This car has a better performance than that one.",
+   "now": "This car has better performance than that one.",
+   "textSha256": "e1d3f3421bab1a18b6a0440f78c3f1fe28694249dde4f53150bca84d9fe763cc"
+  },
+  {
+   "sentence": 6791,
+   "was": "The coast was warned against a tsunami.",
+   "now": "The coast was warned of a tsunami.",
+   "textSha256": "27553f89d99575f87ccc36f5803e255b76636f1bac086045f53508784c577dc6"
+  },
+  {
+   "sentence": 6843,
+   "was": "The economy is at peak of a business cycle at present.",
+   "now": "The economy is at the peak of a business cycle at present.",
+   "textSha256": "0d22173111dd45a573126a8256fc04767e1631d9b6a434977692be537bc62ea4"
+  },
+  {
+   "sentence": 6989,
+   "was": "When a coil is moved near to a wire with current flowing in it current flows in the coil as well.",
+   "now": "When a coil is moved near to a wire with current flowing in it, current flows in the coil as well.",
+   "textSha256": "11ac717c88f707569199e0bb3743d5508e4341f00093d07b93f56f28dc4c83c6"
+  },
+  {
+   "sentence": 7075,
+   "was": "Operator. Which extension would you like.",
+   "now": "Operator. Which extension would you like?",
+   "textSha256": "7069a557626028fd36e05f43bbd52dd0ab760e5cc117612f0efba9de253121c7"
+  },
+  {
+   "sentence": 7094,
+   "was": "Mom sighed, and tousled the hair of her first-year high school son's head.",
+   "now": "Mom sighed, and tousled her first-year high school son's hair.",
+   "textSha256": "ee44b9cf33770a875564685eb97e22a1c55c821f2c223f4ca0232ed314cea051"
+  },
+  {
+   "sentence": 7352,
+   "was": "The road is blocked with fallen trees.",
+   "now": "The road was blocked with fallen trees.",
+   "textSha256": "9dc3c7ca564b3a800488545b9c07e118120c934e1addd98283d58065f85dab58"
+  },
+  {
+   "sentence": 7362,
+   "was": "After the earthquake the neighbourhood felt insecure.",
+   "now": "After the earthquake this neighborhood is unsafe.",
+   "textSha256": "863f25f0eb2e58cb6910c55d3b19f2c07f9cf87571974227c3fc116137b62e10"
+  },
+  {
+   "sentence": 7555,
+   "was": "I asked after my sick friend.",
+   "now": "I visited my sick friend.",
+   "textSha256": "7a342ebd3f77538f2651aa2a90b4dd3b1ed5165652cd992be45967ac0c939896"
+  },
+  {
+   "sentence": 7638,
+   "was": "An old wooden box served as table.",
+   "now": "An old wooden box served as a table.",
+   "textSha256": "972272b623956e7b31e5ff6bf6ae78f2852ad7e0b40948dab5e638fae0c682a8"
+  },
+  {
+   "sentence": 7846,
+   "was": "The tax agent allowed the deduction.",
+   "now": "The tax office allowed the deduction.",
+   "textSha256": "f7a0768449ec59ac85fd6560ffdf3b56074c15384d1d82df1bfb92d5e8869b7c"
+  },
+  {
+   "sentence": 7928,
+   "was": "A considerable amount of money was appropriated for the national defense.",
+   "now": "A considerable amount of money was appropriated for national defense.",
+   "textSha256": "282d45064eac22220a85a2bd81292e92a262098691d310e51c96b4059cfec638"
+  },
+  {
+   "sentence": 8082,
+   "was": "Recently there have been a lot of nasty incidents with fraud.",
+   "now": "Recently there have been a lot of nasty incidents of fraud.",
+   "textSha256": "187ab39a4bdce2ea9d0ab222ce967c3db2e60b71d0abb4ec40ebf6cc55be84e5"
+  },
+  {
+   "sentence": 8166,
+   "was": "Police rushed to the scene on the tip that a time bomb was planted.",
+   "now": "Police rushed to the scene on a tip that a time bomb had been planted.",
+   "textSha256": "f5984231fc08e1315197c8690171138405261704ae1d241636c0f248f2a68161"
+  },
+  {
+   "sentence": 8219,
+   "was": "i can 't be around smoke .",
+   "now": "It's smoky, and it's bothering me.",
+   "textSha256": "e068f670d3f7e224bbf2ec2e10a1a48817174296cc165580229bc580bd2bea75"
+  },
+  {
+   "sentence": 8366,
+   "was": "The heavy rain was accompanied with thunder.",
+   "now": "The heavy rain was accompanied by thunder.",
+   "textSha256": "021f7d9740e7f5bfa6a448d666168d1dc3d503659bdc8663ee3dcdeb798f5d2a"
+  },
+  {
+   "sentence": 8755,
+   "was": "\"Going to the little girl's room\" is an euphemistic expression for \"going to the toilet.\"",
+   "now": "\"Going to the little girls' room\" is a euphemistic expression for \"going to the toilet.\"",
+   "textSha256": "6986622a60d01977ac1f78cfb89783f2a0d5bda7abc8262a2116b1adfb87c5d9"
+  },
+  {
+   "sentence": 8756,
+   "was": "The play was produced by him.",
+   "now": "The play was directed by him.",
+   "textSha256": "95be25532ee8324c5c4262dc3bbb794f8bd8c1c2e5d24b28bbfc07a2eb45681f"
+  },
+  {
+   "sentence": 8817,
+   "was": "He spared no efforts.",
+   "now": "He spared no effort.",
+   "textSha256": "c6fe71e20c791e4594938b5915f069e9e68083027f9d5fe2f84b602c12fef087"
+  },
+  {
+   "sentence": 8823,
+   "was": "He is depressed lately.",
+   "now": "He has been depressed lately.",
+   "textSha256": "4f4968c5153d3a8607004ba927f76fd4c59401ddb17d2eb2721c26546e321b36"
+  },
+  {
+   "sentence": 8884,
+   "was": "They give part of their spare time to take care of the sick.",
+   "now": "They give part of their spare time to taking care of the sick.",
+   "textSha256": "9bafb50ac7fc6d80b039c739dae40f819a0bbdd92874075ec7234e8c5efd6b8e"
+  },
+  {
+   "sentence": 9015,
+   "was": "The two companies plan to unite.",
+   "now": "The two companies plan to merge.",
+   "textSha256": "dd5f9194b9760d1cc79f027c6b6e6224ca06aacfb28d5086bb06d6746968698e"
+  },
+  {
+   "sentence": 9065,
+   "was": "International observers counted up the ballot.",
+   "now": "International observers counted up the ballots.",
+   "textSha256": "66bec3c4088cd73b286e1594780616356423df96928dd9c7fe73ad958e6ae959"
+  },
+  {
+   "sentence": 9126,
+   "was": "Frictions between Japan and the U.S. are easing up for a change.",
+   "now": "Friction between Japan and the U.S. is easing.",
+   "textSha256": "abd3b607b41439b4961d4f0241058a611f431fb519d4645f5e0340ed464ff842"
+  },
+  {
+   "sentence": 9181,
+   "was": "the steam ship has gone out of sight .",
+   "now": "The steamship has gone out of sight.",
+   "textSha256": "a8eeee1b996aae78b4ecc461f8da9e2b99f08fa5b501688bf1aa29accf1c973c"
+  },
+  {
+   "sentence": 9259,
+   "was": "They are in comfortable circumstance.",
+   "now": "They are in comfortable circumstances.",
+   "textSha256": "e47f46bef5ed5e5781bccbb5f917b490036c853a6738cd12fe27670ae487aac9"
+  },
+  {
+   "sentence": 9288,
+   "was": "It's you who has broken our agreement.",
+   "now": "It's you who have broken our agreement.",
+   "textSha256": "0cb4dc239c2ac058084e393f67f7ebc580c59739bca79d25b13a4d8a35bc1e32"
+  },
+  {
+   "sentence": 9374,
+   "was": "He is almost professional.",
+   "now": "He is almost a professional.",
+   "textSha256": "95c5a7dddbac9d424ff6cbd12e045548e39ac7740f98b62560abd4be804368d6"
+  },
+  {
+   "sentence": 9475,
+   "was": "Newspapers influence the current of time.",
+   "now": "Newspapers influence the current of the times.",
+   "textSha256": "9c635eb53746c95096833e9c24240054174a381ffc396a98ecc68167141c1ed5"
+  },
+  {
+   "sentence": 9636,
+   "was": "As was to be expected, he took the first place.",
+   "now": "As was to be expected, he took first place.",
+   "textSha256": "39e2d0a6b11d1a4a56bed74afa7c5c4ce98391b692216ca47ee145ee7286e983"
+  },
+  {
+   "sentence": 9697,
+   "was": "Our football team has a good defense.",
+   "now": "Our team has a good defense.",
+   "textSha256": "e8a61daf5211322cd9d4d059e8435709e59dc6707f5804f111c85ed917430902"
+  },
+  {
+   "sentence": 9725,
+   "was": "He called himself an Edison of Japan.",
+   "now": "He called himself the Edison of Japan.",
+   "textSha256": "e784647c5c97efba24869ff49f90d95817bb06a643e7b3523b36a4db79251e70"
+  },
+  {
+   "sentence": 9917,
+   "was": "The Bible has it written like this.",
+   "now": "This is what is written in the Bible.",
+   "textSha256": "06030cee0cbff53eab5970efc97469f588c9d6307e15200d77a7d27aa17f2908"
+  },
+  {
+   "sentence": 9918,
+   "was": "this is the first time for me to read the bible .",
+   "now": "This is the first time I've read the Bible.",
+   "textSha256": "d82a553f18885eb7d5c862c2aa2a32324dbb9bbba82b03d19b8bf4876fa99171"
+  },
+  {
+   "sentence": 9948,
+   "was": "At the bus stop, people waited in orderly lines, but as soon as the bus pulled up, the line broke up.",
+   "now": "At the bus stop, people waited in an orderly line, but as soon as the bus pulled up, the line broke up.",
+   "textSha256": "e68a91a9165fd4b378a07c51f08c1094a2eb2b5a75d68254725211ee725d4164"
+  },
+  {
+   "sentence": 9950,
+   "was": "He performed duty at last.",
+   "now": "He performed his duty at last.",
+   "textSha256": "14b99dc997ec2fd9f59efbb3fea5dbe686a16eaebfcd8c12d5f98ebc7288fbb6"
+  },
+  {
+   "sentence": 9998,
+   "was": "Last I met him, he was very well.",
+   "now": "The last time I met him, he was very well.",
+   "textSha256": "18b60001b26b9cebc8fc72ebb2a88da6e7a4d9388a620dfdf67224a477a6b48a"
+  },
+  {
+   "sentence": 10029,
+   "was": "The shareholder's meeting was held.",
+   "now": "The shareholders' meeting was held.",
+   "textSha256": "8ef1c177344cdfa059c97102a0062c29d06f971ebc7a2d259489ac837bf6538a"
+  },
+  {
+   "sentence": 10081,
+   "was": "The rice is coming well this year.",
+   "now": "The rice is coming along well this year.",
+   "textSha256": "892c872769095ff7bf8a19ca39e9ab09567b338e8d1dc5832d5ae77f314e32d0"
+  },
+  {
+   "sentence": 10092,
+   "was": "he betrayed his promises .",
+   "now": "He broke his promise.",
+   "textSha256": "6a3cc8b1c2539e795118727a938bef85e68645a94531b1bf7880dd40623a94f4"
+  },
+  {
+   "sentence": 10114,
+   "was": "There is going to be a show-down between management and labor.",
+   "now": "There is going to be a showdown between management and labor.",
+   "textSha256": "8533239ddf2270f829309d3689924f7d5f68e19c4e883a498836e2f88af3f15a"
+  },
+  {
+   "sentence": 10156,
+   "was": "i met him for the first time .",
+   "now": "I am meeting him for the first time.",
+   "textSha256": "ee2bfd0667944d55e169667ffd36e578e16f71f3f566a4fcb80a77bfd7eec697"
+  },
+  {
+   "sentence": 10174,
+   "was": "He has a good art of talking.",
+   "now": "He is a skillful talker.",
+   "textSha256": "6c013e906e0e1385369b901c556b6b1e8cce8f834a823b2bd35700e443d34793"
+  },
+  {
+   "sentence": 10264,
+   "was": "He has fund of information about world politics.",
+   "now": "He has a fund of information about world politics.",
+   "textSha256": "c71333aef670d87c687a5b8f1893b5f0ab1ee2403714bea504e05c7de1b25cf9"
+  },
+  {
+   "sentence": 10356,
+   "was": "The Titanic sunk on its maiden voyage.",
+   "now": "The Titanic sank on its maiden voyage.",
+   "textSha256": "63374c933c9e4e970887098ae34726353e24ba7e8080f0170f4596bfd91812d6"
+  },
+  {
+   "sentence": 10395,
+   "was": "I sewed the dress with silk thread.",
+   "now": "I mended the dress with silk thread.",
+   "textSha256": "d7f694ab9474b4b030ba3fe0d329375145199b355c29df635cc6556a13aec257"
+  },
+  {
+   "sentence": 10420,
+   "was": "We are affiliated with the new joint venture company.",
+   "now": "We are affiliated with that joint venture company.",
+   "textSha256": "6f5ae613c8b79cad5b6ea56ad6622111ae61557b040e93b0afa5c6b1a457dc00"
+  },
+  {
+   "sentence": 10446,
+   "was": "Keiko deftly piles up the cutlery and takes them to the sink.",
+   "now": "Keiko deftly piles up the dishes and takes them to the sink.",
+   "textSha256": "44637459decfdf3bc72d3501c9452297e67e2c28fb25df207de6f6a8faa2b817"
+  },
+  {
+   "sentence": 10457,
+   "was": "Steel production of the year was the highest on record.",
+   "now": "Steel production that year was the highest on record.",
+   "textSha256": "a6a5172b137695f98a09871652597c86c38bce96351124414b7f278b21372cb9"
+  },
+  {
+   "sentence": 10566,
+   "was": "The baby showed a normal development.",
+   "now": "The baby showed normal development.",
+   "textSha256": "72e9fdd36f67fc84816c6e66273acb077554cd9fb3bb3f6196046e9e3c905991"
+  },
+  {
+   "sentence": 10612,
+   "was": "what shall i do with it ?",
+   "now": "How are you going to deal with that?",
+   "textSha256": "3cd82e41dade5e01098f460216d72d5c0c6d3ee563fcf1bc0f880316ac93c4b3"
+  },
+  {
+   "sentence": 10619,
+   "was": "He has wide views.",
+   "now": "He has a broad outlook.",
+   "textSha256": "4a9a2bb4d11c9027f146b76bf3cfd9f335394b2ac854b111b1f5f958e8ae6a61"
+  },
+  {
+   "sentence": 10663,
+   "was": "I want to have a full and enriching student-life.",
+   "now": "I want to have a full and enriching student life.",
+   "textSha256": "f3910a2cae45138bb1aff2730c4399321e59d9c7a51163fef2cbbea7d3ac478c"
+  },
+  {
+   "sentence": 10687,
+   "was": "Previously, floods were fate for the region.",
+   "now": "Previously, floods were the fate of the region.",
+   "textSha256": "f6fd8f587d61fe4c1303da6a4ac58b8d3da71a2fae71120aae43c9048f3d2b69"
+  },
+  {
+   "sentence": 10690,
+   "was": "who was in charge of today 's party ?",
+   "now": "Who is in charge of today's party?",
+   "textSha256": "1c8d4f18bf18c8c3d39b993513aad36d1590cdd6736c8b9f85a66178ff873e27"
+  },
+  {
+   "sentence": 10696,
+   "was": "The main diet in Japan is rice.",
+   "now": "The staple food in Japan is rice.",
+   "textSha256": "1f54ed4b0490eea2e255639f3caa12a65ae428ee104f9c19e1c9006005385244"
+  },
+  {
+   "sentence": 10699,
+   "was": "The president urged employees to act on their initiative.",
+   "now": "The president urged employees to act on their own initiative.",
+   "textSha256": "d2fd9cc9c480a8274307658723ef763def82a34fe400532e827cd705096d7d78"
+  },
+  {
+   "sentence": 10738,
+   "was": "Not until the end of the nineteenth century, did plant breeding become a scientific discipline.",
+   "now": "Not until the end of the nineteenth century did plant breeding become a scientific discipline.",
+   "textSha256": "7abebd010f7135bc8787357342a9fec64445617d62f76cc4cdf498175e8c3b5e"
+  },
+  {
+   "sentence": 10816,
+   "was": "Japan is a famous come-back story after World War II.",
+   "now": "Japan's comeback after World War II is a famous story.",
+   "textSha256": "99274892885ea151bb351543923b290e0c9aff4ba05ccdefbf6f02a97657ce28"
+  },
+  {
+   "sentence": 10894,
+   "was": "That naughty boy annoys me by his pranks.",
+   "now": "That naughty boy annoys me with his pranks.",
+   "textSha256": "8a542ec1d74efdfe0071b84210ad6500b641394b76703359a7c331877291da19"
+  },
+  {
+   "sentence": 11058,
+   "was": "He showed what he meant.",
+   "now": "He revealed his true feelings.",
+   "textSha256": "ec4f8b17269a7301abfde5c616888e59cf83469e9156b01fd2016dcacd02c97a"
+  },
+  {
+   "sentence": 11269,
+   "was": "He was explicit in his instruction.",
+   "now": "He was explicit in his instructions.",
+   "textSha256": "07a29e322cc3c055927c76abdc4a60612b0a19df6351b63beb876c2091277b9c"
+  },
+  {
+   "sentence": 11407,
+   "was": "The dancer's graceful action charmed the audience.",
+   "now": "The dancer's graceful dancing charmed the audience.",
+   "textSha256": "44ebae67e54ef7ace5e89b3cff7b1deeca4194dcb24e2dcc3ed8212a8d96f797"
+  },
+  {
+   "sentence": 11432,
+   "was": "Health is an important factor of happiness.",
+   "now": "Health is an important factor in happiness.",
+   "textSha256": "45b27ba42bd392bc318227d283d3ba7768111be3b03cd4ebf44c047af56494d3"
+  },
+  {
+   "sentence": 11491,
+   "was": "This hole was formed by a falling of a meteorite.",
+   "now": "This hole was formed by the fall of a meteorite.",
+   "textSha256": "4343ec5794661caeb2225612b96e634aef403e84051fbae3ae7c546755c4985d"
+  },
+  {
+   "sentence": 11556,
+   "was": "I want to buy a large sized refrigerator.",
+   "now": "I want to buy a large-sized refrigerator.",
+   "textSha256": "2999fc2f9d621e62aa7e7e627ddf7b2f679d1de11fa0ce08523c20d3572ab79d"
+  },
+  {
+   "sentence": 11577,
+   "was": "The thing blocking my path was a stone wall of less than 1 meter's height.",
+   "now": "The thing blocking my path was a stone wall less than 1 meter high.",
+   "textSha256": "2c1bc83d2f9a9b8637dd8acc56585f74feac683d6522b776ae73ea488b3022c7"
+  },
+  {
+   "sentence": 11600,
+   "was": "the room echoes with his voice .",
+   "now": "The room echoed with his voice.",
+   "textSha256": "aea85c5929135c397a97f7d748d8fe90c3e1b85bee5194553e9f89ba8ca6bbd4"
+  },
+  {
+   "sentence": 11612,
+   "was": "It is contrary to the morals.",
+   "now": "It is contrary to morals.",
+   "textSha256": "39be0a677dfe19e1599e3fcc79071755c9c09516926ab60a1118e87980f4e2af"
+  },
+  {
+   "sentence": 11636,
+   "was": "They drew their boat on the beach.",
+   "now": "They drew their boat up on the beach.",
+   "textSha256": "9fe192c9fff9be307fc4f0746a7aefef21173458eb7860d2ce6a280e17f7fa9e"
+  },
+  {
+   "sentence": 11863,
+   "was": "i stay in osaka .",
+   "now": "I live in Osaka.",
+   "textSha256": "ff727d663ff83998ee2b07a1082cdcdc6972f45ca4b8ee5ac5eb208b1945572d"
+  },
+  {
+   "sentence": 11887,
+   "was": "That day proved to be the turning point in his career.",
+   "now": "That day proved to be the turning point in his life.",
+   "textSha256": "1824537f6bb47cbd97919ced5eee1ce662cd4a5bcd44707026fa76ca3dd2f0d0"
+  },
+  {
+   "sentence": 12111,
+   "was": "you can get over the handicap soon .",
+   "now": "You can get over the difficulty soon.",
+   "textSha256": "5e4e3576de0ac6262c3991d266eac14fe060a650f8e19172cc52b3b3340d7baf"
+  },
+  {
+   "sentence": 12152,
+   "was": "Adolescence is viewed as time of transition.",
+   "now": "Adolescence is viewed as a time of transition.",
+   "textSha256": "4169a040c0b3cbb9fcf00fe4c8946d4af41004a996655c5c782dca3906d71421"
+  },
+  {
+   "sentence": 12194,
+   "was": "His income has been reduced after he changed his job.",
+   "now": "His income was reduced after he changed his job.",
+   "textSha256": "d9e63b904805856d9a375d7f3912b68316d6a27dbe3a30e53b5e5f30d3e464b6"
+  },
+  {
+   "sentence": 12500,
+   "was": "His heart filled with sorrow.",
+   "now": "His heart was filled with sorrow.",
+   "textSha256": "f7dd64dadbffea5fbe9aedf6310db91dcf6fd3069fa596c446b53c83add48ea1"
+  },
+  {
+   "sentence": 12575,
+   "was": "Every month, he saved ten thousand yen out of his income for his daughter.",
+   "now": "Every month, he saved ten thousand yen out of his income in his daughter's name.",
+   "textSha256": "51410abc5833d3b53b1cffe7be9bfb36ed8d3db910bec7150f7d8a1f19d5ce89"
+  },
+  {
+   "sentence": 12583,
+   "was": "in other words , i don 't like to work with him .",
+   "now": "In other words, I don't want to work with him.",
+   "textSha256": "c2223d656e477842f51a58a03b3984af91afa2f4c4e957897e94e9e495ba1179"
+  }
+ ]
+}
