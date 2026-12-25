@@ -66,11 +66,13 @@ const root=document.querySelector('#app');
 // One language for the whole app: the room is in the language Bunki is in. Japanese there is Japanese here; English there
 // is English here, or both side by side where that is what the learner last chose in this room (the room's own third way).
 const roomFollows=(bunki,own)=>bunki==='ja'?'ja':own==='both'?'both':'en';
-let roomLanguage=null;
+// roomKept is what the learner chose in this room by hand; the room following Bunki never writes over it
+let roomLanguage=null,roomKept=null;
 if(room){
   // Nihongo Study's own first lines (client/app/main.mjs) are in that language from the first moment.
   let stored=null;
   try{stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');}catch{/* storage unavailable */}
+  roomKept=stored;
   roomLanguage=roomFollows(params.get('bunki')==='en'?'en':'ja',stored);
   const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
   document.documentElement.lang=roomLanguage==='en'?'en':'ja';
@@ -361,6 +363,7 @@ try {
     oneSwitch.textContent='label:has(> input[data-speak-on-reveal]){display:none!important}';
     document.head.append(oneSwitch);
   }
+  let following=false;
   const preferences=room?{
     getItem:key=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){const on=hostVoice.read()===true;heardVoice??=on;return String(on);}
@@ -370,8 +373,12 @@ try {
     setItem:(key,value)=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){heardVoice=value==='true';hostVoice.write(heardVoice);return;}
       if(key==='nihongo.interface-language.v1'&&['ja','en','both'].includes(value)){
-        // a change made in the room is the same one choice: Bunki takes it and keeps it
         roomLanguage=value;
+        // the room following Bunki goes through Study's own control, which writes like a learner: that is no choice
+        // of the learner's, and what was kept here stays as it is
+        if(following)return;
+        // a change made in the room is the same one choice: Bunki takes it and keeps it
+        roomKept=value;
         const mine=value==='ja'?'ja':'en';
         try{if(hostLanguage&&hostLanguage.read()!==mine)hostLanguage.write(mine);}catch{/* Bunki keeps the language it has */}
       }
@@ -530,10 +537,11 @@ try {
   // A room left standing while Bunki's language changed takes it when it is shown again, through Study's own control
   // (applyHostAppearance); a card in hand keeps its language until the room is next shown at rest.
   const followHostLanguage=()=>{
-    const want=roomFollows(hostLanguage.read()==='en'?'en':'ja',roomLanguage);
+    const want=roomFollows(hostLanguage.read()==='en'?'en':'ja',roomKept);
     if(want===roomLanguage)return;
     sessionLanguage=roomLanguage;
-    applyHostAppearance({language:want},{syncLanguage:true});
+    following=true;
+    try{applyHostAppearance({language:want},{syncLanguage:true});}finally{following=false;}
   };
   const unfollowHostLanguage=hostLanguage&&typeof hostLanguage.subscribe==='function'?hostLanguage.subscribe(followHostLanguage):()=>{};
   // Rotating changes the parent header and the trial copy's line wrapping. Seat

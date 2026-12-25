@@ -329,13 +329,17 @@ test('the Study Room is in the language Bunki is in, and a change made in the ro
     'the first lines of the room follow the same rule',
   );
   const code = body(frame, 'const hostVoice=', 'const corpus=');
-  const open = (room, bunki) => {
+  // Study's own control writes its choice the way a learner's hand does: the room's follow goes through it
+  const follow = body(frame, 'const followHostLanguage=', 'const unfollowHostLanguage=');
+  const open = (room, bunki, kept = null) => {
     const told = [],
-      stored = new Map();
-    const preferences = runInNewContext(
+      stored = new Map(kept ? [['room:' + KEY, kept]] : []);
+    const { preferences, followHostLanguage } = runInNewContext(
       `const ROOM_HOST_VOICE_KEY='nihongo.speak-on-reveal.v1',ROOM_PREFIX='room:',ROOM_OWN_KEYS=new Set(['${KEY}']),prefix='deck:';` +
-        `let sessionLanguage=null,sessionTheme=null,roomLanguage=${JSON.stringify(room ? bunki : null)};${code};preferences`,
+        `let sessionLanguage=null,sessionTheme=null,roomKept=${JSON.stringify(kept)},roomLanguage=${JSON.stringify(room ? follows(bunki, kept) : null)};` +
+        `const applyHostAppearance=next=>preferences.setItem('${KEY}',next.language);${code};${follow};({preferences,followHostLanguage})`,
       {
+        roomFollows: follows,
         room,
         port: {
           language: {
@@ -353,7 +357,11 @@ test('the Study Room is in the language Bunki is in, and a change made in the ro
         },
       },
     );
-    return { preferences, told, stored };
+    const host = (value) => {
+      bunki = value;
+      followHostLanguage();
+    };
+    return { preferences, told, stored, host };
   };
   const studyRoom = open(true, 'en');
   studyRoom.stored.set('room:' + KEY, 'ja');
@@ -374,6 +382,22 @@ test('the Study Room is in the language Bunki is in, and a change made in the ro
     'and is told once, not at every change that is none to Bunki',
   );
   assert.equal(studyRoom.stored.get('room:' + KEY), 'en');
+  const sideBySide = open(true, 'en', 'both');
+  assert.equal(sideBySide.preferences.getItem(KEY), 'both');
+  sideBySide.host('ja');
+  assert.equal(sideBySide.preferences.getItem(KEY), 'ja', 'the room follows Bunki into Japanese');
+  assert.equal(
+    sideBySide.stored.get('room:' + KEY),
+    'both',
+    'and following does not write over what the learner kept in the room',
+  );
+  sideBySide.host('en');
+  assert.equal(
+    sideBySide.preferences.getItem(KEY),
+    'both',
+    'back in English it is side by side again',
+  );
+  assert.deepEqual(sideBySide.told, [], 'a follow tells Bunki nothing');
   const deck = open(false, 'en');
   deck.stored.set('deck:' + KEY, 'ja');
   assert.equal(deck.preferences.getItem(KEY), 'ja');

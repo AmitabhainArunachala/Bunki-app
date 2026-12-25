@@ -394,7 +394,8 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null,
   host.hidden=false;host.style.display='block';markRoomOpen(true);
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
   placeRoom(host);
-  if(room){room.voice?.setQuiet?.(false);room.followVoice();room.frame?.focus?.();return;}
+  // a standing room shown again in another language: its way out is named in that language too
+  if(room){host.querySelector('[data-room-exit]')?.setAttribute('aria-label',english?'Back to Bunki':'Bunkiに戻る');room.voice?.setQuiet?.(false);room.followVoice();room.frame?.focus?.();return;}
   // Bunki's one voice switch is the room's "say answers aloud when shown" (his must M16): the room reads and writes it
   // through its port, and a room left standing while the switch changed follows it when shown again.
   const followers=new Set();
