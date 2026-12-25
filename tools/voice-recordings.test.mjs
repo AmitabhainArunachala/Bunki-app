@@ -121,7 +121,7 @@ describe('which recording fits', () => {
   });
 });
 
-/** The app's own origin: its route file, its recordings and its voice, each counted. `speak(text, look)` answers a sentence. */
+/** The app's own origin: its route file, its recordings and its voice, each counted. `speak(text)` answers a sentence. */
 function host({
   route = {},
   speak = () => new Response(null, { status: 503 }),
@@ -152,9 +152,8 @@ function host({
     const text = JSON.parse(init.body)
       .segments.map((one) => one.text)
       .join('');
-    const look = at.search === '?kept=only';
-    asked.speak.push(`${look ? 'look ' : ''}${text}`);
-    return speak(text, look);
+    asked.speak.push(text);
+    return speak(text);
   };
   const env = {
     location: { origin: APP, href: `${APP}/` },
@@ -194,7 +193,8 @@ function host({
   return { asked, endpoint, client, seam, played, read, fetch: answer };
 }
 const clip = () => new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
-const refusal = () => Response.json({ error: 'no-balance' }, { status: 402 });
+const refusal = () =>
+  Response.json({ error: 'voice-unavailable', reason: 'no-balance' }, { status: 503 });
 
 describe('the order: the recording, then a kept clip, then the voice', () => {
   it('a word with a recording is heard from its file and nobody is asked to speak', async () => {
@@ -219,11 +219,8 @@ describe('the order: the recording, then a kept clip, then the voice', () => {
     expect(await app.read('word:辛い', ['からい'])).toBe('done');
     expect(app.asked.speak).toEqual(['からい']);
   });
-  it('what stands on the screen is brought near in silence: recordings and kept clips, a few, and never a new one', async () => {
-    const app = host({
-      speak: (text, look) =>
-        look && text === '二。' ? clip() : new Response(null, { status: 204 }),
-    });
+  it('what stands on the screen is brought near in silence: a few recordings, and the voice is never asked', async () => {
+    const app = host({ speak: clip });
     await app.endpoint.available();
     const wanted = ['からい', '一。', '二。', '三。', '四。', '五。'].map((text) => ({
       text,
@@ -231,10 +228,10 @@ describe('the order: the recording, then a kept clip, then the voice', () => {
     }));
     await app.seam.ahead(wanted);
     expect(app.asked.files).toHaveLength(1);
-    expect(app.asked.speak).toEqual(['look 一。', 'look 二。', 'look 三。']);
+    expect(app.asked.speak).toEqual([]);
     expect(app.played).toEqual([]);
-    expect(await app.read('word:辛い', ['二。'])).toBe('done');
-    expect(app.asked.speak).toHaveLength(3);
+    expect(await app.read('word:辛い', ['からい'])).toBe('done');
+    expect(app.asked.files).toHaveLength(1);
   });
 });
 
@@ -242,15 +239,15 @@ describe('no credit for new recordings', () => {
   afterEach(() => vi.useRealTimers());
   it('the press ends with one short line, and the same press asks nobody again', async () => {
     const app = host({
-      speak: (text, look) => (look ? new Response(null, { status: 204 }) : refusal()),
+      speak: refusal,
     });
     expect(await app.read('word:雨', ['雨は嫌いだ。'])).toBe('error:no-recording');
     expect(app.asked.speak).toEqual(['雨は嫌いだ。']);
     expect(await app.read('word:雨', ['雨は嫌いだ。'])).toBe('error:no-recording');
     expect(app.asked.speak).toHaveLength(1);
-    // another sentence: the host only looks whether it keeps it
+    // another sentence is asked for once: the host may have kept it
     expect(await app.read('word:雨', ['雨は好きだ。'])).toBe('error:no-recording');
-    expect(app.asked.speak.at(-1)).toBe('look 雨は好きだ。');
+    expect(app.asked.speak.at(-1)).toBe('雨は好きだ。');
     expect(app.played).toEqual([]);
     expect(voiceLineOf('no-recording')).toEqual(['まだ録音がない', 'No recording yet']);
     expect(app.seam.known('雨は嫌いだ。', 'word:雨')).toBe(false);
@@ -258,7 +255,7 @@ describe('no credit for new recordings', () => {
   });
   it('a card still says all that is recorded of it, and says so at its end', async () => {
     const app = host({
-      speak: (text, look) => (look ? new Response(null, { status: 204 }) : refusal()),
+      speak: refusal,
     });
     expect(await app.read('word:雨', ['あめ', '雨は嫌いだ。', RAIN, '雨は好きだ。'])).toBe(
       'done:no-recording',
@@ -271,18 +268,29 @@ describe('no credit for new recordings', () => {
   it('clips the server keeps are still heard, and a text read through stops where nothing is recorded', async () => {
     const app = host({
       route: { newClips: false },
-      speak: (text) => (text === '一。' ? clip() : new Response(null, { status: 204 })),
+      speak: (text) => (text === '一。' ? clip() : refusal()),
     });
     expect(await app.read('article:a', ['一。', '二。', '三。'])).toBe('error:no-recording');
     expect(app.played).toEqual(['article:a|一。']);
-    expect(app.asked.speak.every((one) => one.startsWith('look '))).toBe(true);
+  });
+  it('what the host keeps is known beforehand, so a speaker can show that it has nothing to say yet', async () => {
+    const snow = await clipKey('雪だ。', await voiceForSeed('word:雨'));
+    const app = host({
+      route: { newClips: false, kept: snow.slice(0, 8), voices: VOICE_ROSTER, model: VOICE_MODEL },
+      speak: refusal,
+    });
+    expect(app.seam.known('雪だ。', 'word:雨')).toBe(null);
+    await app.endpoint.recordings.ready();
+    expect(app.seam.known('雪だ。', 'word:雨')).toBe(true);
+    expect(app.seam.known(RAIN, 'word:雨')).toBe(true);
+    expect(app.seam.known('風だ。', 'word:雨')).toBe(false);
+    expect(app.asked.speak).toEqual([]);
   });
   it('after ten minutes it asks again, first for the host’s own answer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let credit = false;
     const app = host({
-      speak: (text, look) =>
-        credit ? clip() : look ? new Response(null, { status: 204 }) : refusal(),
+      speak: () => (credit ? clip() : refusal()),
     });
     expect(await app.read('word:雨', ['雨は嫌いだ。'])).toBe('error:no-recording');
     credit = true;
@@ -327,7 +335,6 @@ describe('the Study Room', () => {
     });
     return { ...app, bridge };
   };
-  const none = (text, look) => (look ? new Response(null, { status: 204 }) : refusal());
   it('a looked-up word is heard from its recording by the reading its box prints, and never by a guess', async () => {
     const study = room({ speak: clip });
     const spicy = await study.bridge.speak('word:辛い', input('辛い'), { reading: 'からい' });
@@ -355,27 +362,27 @@ describe('the Study Room', () => {
     const rich = room({ speak: clip });
     await rich.bridge.speak(GUID, input(term), { reading });
     expect(rich.asked.files).toEqual([]);
-    const poor = room({ route: { newClips: false }, speak: none });
+    const poor = room({ route: { newClips: false }, speak: refusal });
     await poor.endpoint.available();
     expect((await poor.bridge.speak(GUID, input(term), { reading })).ok).toBe(true);
     expect(poor.asked.files).toEqual([`${nameOf(spoken, voices[word])}.mp3`]);
   });
   it('a sentence without a recording ends with the study screen’s own calm line, and is asked for once', async () => {
-    const study = room({ speak: none });
+    const study = room({ speak: refusal });
     const first = await study.bridge.speak(GUID, input('風が吹く。'));
     expect(first).toEqual({ ok: false, error: 'recording-missing' });
     expect(await study.bridge.speak(GUID, input('風が吹く。'))).toEqual(first);
     expect(study.asked.speak).toEqual(['風が吹く。']);
     await study.bridge.speak(GUID, input('雪が降る。'));
-    expect(study.asked.speak.at(-1)).toBe('look 雪が降る。');
+    expect(study.asked.speak.at(-1)).toBe('雪が降る。');
   });
   it('a clip the server keeps is heard while nothing new is made', async () => {
     const study = room({
       route: { newClips: false },
-      speak: (text) => (text === '風が吹く。' ? clip() : new Response(null, { status: 204 })),
+      speak: (text) => (text === '風が吹く。' ? clip() : refusal()),
     });
     expect((await study.bridge.speak(GUID, input('風が吹く。'))).ok).toBe(true);
-    expect(study.asked.speak).toEqual(['look 風が吹く。']);
+    expect(study.asked.speak).toEqual(['風が吹く。']);
   });
 });
 
@@ -445,15 +452,18 @@ describe('the route', () => {
     const key = await clipKey('雨。', await voiceForSeed('word:雨'));
     await store.put(key, { bytes: new Uint8Array(silentMp3()), contentType: 'audio/mpeg' });
     const first = await ask(route, '風。');
-    expect([first.status, await first.json()]).toEqual([402, { error: 'no-balance' }]);
-    expect((await ask(route, '風。')).status).toBe(402);
-    expect((await ask(route, '雪。')).status).toBe(402);
+    expect([first.status, await first.json()]).toEqual([
+      503,
+      { error: 'voice-unavailable', reason: 'no-balance' },
+    ]);
+    expect((await ask(route, '風。')).status).toBe(503);
+    expect((await ask(route, '雪。')).status).toBe(503);
     expect(asked).toBe(1);
     expect(rows).toEqual([]);
     expect((await ask(route, '雨。')).status).toBe(200);
     expect((await (await route(new Request(`${APP}${ROUTE_PATH}`))).json()).newClips).toBe(false);
     clock += NO_BALANCE_MS + 1;
-    expect((await ask(route, '風。')).status).toBe(402);
+    expect((await ask(route, '風。')).status).toBe(503);
     expect(asked).toBe(2);
   });
   it('another refusal of the provider is no word about credit', async () => {
@@ -464,26 +474,13 @@ describe('the route', () => {
     });
     expect((await ask(route, '風。')).status).toBe(502);
   });
-  it('a request that only looks never makes a clip', async () => {
-    let made = 0;
-    const route = createSpeakRoute({
-      falKey: () => 'k',
-      synthesize: async () => {
-        made += 1;
-        return { bytes: new Uint8Array(silentMp3()), contentType: 'audio/mpeg' };
-      },
-    });
-    const none = await ask(route, '風。', '?kept=only');
-    expect([none.status, none.headers.get('x-nsrs-audio-cache')]).toEqual([204, 'miss']);
-    expect(made).toBe(0);
-    expect((await ask(route, '風。')).status).toBe(200);
-    expect((await ask(route, '風。', '?kept=only')).status).toBe(200);
-    expect(made).toBe(1);
-  });
   it('on a Node server the recordings’ own folder answers too, by the very words and the voice', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bunki-recordings-'));
     const files = join(dir, 'recordings');
+    const snow = await clipKey('雪だ。', await voiceForSeed('word:雨'));
     mkdirSync(files);
+    mkdirSync(join(dir, 'cache'));
+    writeFileSync(join(dir, 'cache', `${snow}.mp3`), silentMp3());
     writeFileSync(
       join(files, `${await clipKey(RAIN, await voiceForSeed('word:雨'))}.mp3`),
       silentMp3(),
@@ -496,21 +493,25 @@ describe('the route', () => {
     const server = createServer((req, res) => void voice.serve(req, res));
     await new Promise((done) => server.listen(0, '127.0.0.1', done));
     const origin = `http://127.0.0.1:${server.address().port}`;
-    const post = (text, search) =>
-      fetch(`${origin}${SPEAK_PATH}${search}`, {
+    const post = (text) =>
+      fetch(`${origin}${SPEAK_PATH}`, {
         method: 'POST',
         headers: { origin, 'content-type': 'application/json' },
         body: bodyOf(text),
       });
     try {
+      // it makes nothing new without a key: its answer says so, and which clips it keeps besides the recordings
       expect(await (await fetch(`${origin}${ROUTE_PATH}`)).json()).toMatchObject({
         recordings: '/api/recordings/map.json',
         newClips: false,
+        kept: snow.slice(0, 8),
       });
-      const kept = await post(RAIN, '?kept=only');
-      expect(kept.status).toBe(200);
-      expect(Buffer.from(await kept.arrayBuffer()).length).toBe(silentMp3().length);
-      expect((await post('雪だ。', '?kept=only')).status).toBe(204);
+      for (const text of [RAIN, '雪だ。']) {
+        const kept = await post(text);
+        expect(kept.status).toBe(200);
+        expect(Buffer.from(await kept.arrayBuffer()).length).toBe(silentMp3().length);
+      }
+      expect((await post('風だ。')).status).toBe(503);
     } finally {
       await new Promise((done) => server.close(done));
       rmSync(dir, { recursive: true, force: true });

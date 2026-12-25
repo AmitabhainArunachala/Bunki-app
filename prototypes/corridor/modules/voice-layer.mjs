@@ -2489,6 +2489,14 @@ export function installVoiceLayer(host) {
       return speakFrom(button, { sentences: ask.text ? withReading(answerReads(ask.text, sentence), ask) : [], voiceKey: ask.voiceKey,
         single: !sentence.length, onNote, automatic });
     },
+    /** A surface with speakers of its own (the star sky) tells what stands beside one now: its recording is brought near in
+     * silence. Resolves whether it can be heard: true, false (nothing recorded, and nothing new is made now), or null. */
+    async near({ text, word }) {
+      const ask = manualPassage ? null : askWord(text, word);
+      if (!ask?.text || typeof seam.known !== 'function') return null;
+      await seam.ahead?.([{ ...ask, single: true }]);
+      return seam.known(ask.text, ask.voiceKey, ask.reading);
+    },
     /** Whether a control is saying the turn its own tap started: a further tap stops it (corridor.js asks this before it
      * ends the card's other sounds, so that a tap during the answer's word said by itself starts the control's turn). */
     tapSpeaking,

@@ -1027,23 +1027,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       return !!answer?.clip;
     } catch { return false; }
   }
-  /** The clip the server keeps of this sentence, or null. It only looks: nothing new is made. */
-  async function look(text, reading, voiceKey) {
-    const key = `${voiceKey}|${text}`;
-    if (typeof client.makesNew !== 'function' || serverSkips(voiceKey) || (!makesNew() && missing.has(key))) return null;
-    try {
-      const served = { ...(await client.speak({ text, voiceKey, keptOnly: true, ...(reading ? { reading } : {}) })), source: 'server', key };
-      remember(key, served);
-      if (storeOn()) quietly(() => store.put(key, served));
-      return served;
-    } catch (error) {
-      if (error?.code === 'no-recording') missing.add(key);
-      return null;
-    }
-  }
-  /** What stands on the screen brought near, in silence: each sentence's recording, or the clip this device or the server
-   * has kept, fetched and set to its loudness, so that a press sounds at once. It never asks a voice to speak (nothing here
-   * can cost anything), takes at most AHEAD_CLIPS, and a new call takes the place of the one before. `sentences`:
+  /** What stands on the screen brought near, in silence: each sentence's recording, or the clip this device has kept,
+   * fetched and set to its loudness, so that a press sounds at once. It never asks the voice (nothing here can cost
+   * anything), takes at most AHEAD_CLIPS, and a new call takes the place of the one before. `sentences`:
    * [{ text, reading?, voiceKey, single? }]. */
   let aheadTurn = 0;
   async function ahead(sentences = []) {
@@ -1053,7 +1039,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const normal = spokenText(text);
       if (!normal || !isVoiceKey(voiceKey)) continue;
       try {
-        const clip = await recording(normal, reading, voiceKey, single) || await keptClip(`${voiceKey}|${normal}`) || await look(normal, reading, voiceKey);
+        const clip = await recording(normal, reading, voiceKey, single) || await keptClip(`${voiceKey}|${normal}`);
         if (clip && level) await levelInTime(clip);
       } catch { /* the press asks for itself */ }
     }
@@ -1063,11 +1049,11 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     /** Whether the host carries a recording of exactly this, said by itself. */
     recorded: (text, voiceKey, reading = '') => !!fileOf(spokenText(text), reading, voiceKey, true),
     /** Whether this can be heard, as far as this page knows without asking: true (its recording or a kept clip), false (the
-     * host said it has none and makes none now), or null (not known). */
+     * host makes nothing new and keeps none of it), or null (not known). */
     known: (text, voiceKey, reading = '') => {
       const normal = spokenText(text), key = `${voiceKey}|${normal}`;
       if (fileOf(normal, reading, voiceKey, true) || cache.has(key) || (storeOn() && store.has?.(key) === true)) return true;
-      return !makesNew() && missing.has(key) ? false : null;
+      return makesNew() ? null : missing.has(key) ? false : recordings?.kept?.(normal, voiceKey) ?? null;
     },
     /** Why a sentence could not be voiced right now ('not-paired', 'offline', 'day-budget', …), or null when the
      * server may be asked. Asking is free: a read that would start by itself looks here first, and when there is no

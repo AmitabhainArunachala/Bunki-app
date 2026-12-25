@@ -29,8 +29,8 @@
  *    binding: a Pages project holds no rate limit itself). With no lock, only kept clips play.
  *
  * Without a key, or while the provider's account has no credit, nothing new is made: kept clips play on, the route's
- * answer says `newClips: false`, and a new sentence is refused by name (`no-balance`) with nothing asked of the provider
- * for ten minutes. `POST /v1/audio/speak?kept=only` only looks: the clip when it is kept, else 204, and never a new one.
+ * answer says `newClips: false` (with the names of the kept clips, where the store can tell them), and a new sentence is
+ * refused with `reason: no-balance`, nothing asked of the provider for ten minutes.
  *
  * The key is read from the server's own environment, used in one Authorization header to fal and
  * nowhere else: never logged, written, put in a URL or a response. No spending ceiling; only a
@@ -62,6 +62,9 @@ export const MAX_BODY = 512 * 1024;
 const PROVIDER_MS = 60 * 1000;
 /** An account that said it has no credit is not asked again before this. */
 export const NO_BALANCE_MS = 10 * 60 * 1000;
+const NO_BALANCE = [503, { error: 'voice-unavailable', reason: 'no-balance' }];
+/** The names of kept clips a page is told, by their first eight signs; a larger store tells none. */
+const KEPT_NAMES = 4000;
 const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/u;
 const KEY = /^[a-f0-9]{64}$/;
 const CARD = /^nsrs-[a-z]-[0-9a-f]{12}$/;
@@ -332,6 +335,12 @@ export function createSpeakRoute({
   credit = { until: 0 },
 } = {}) {
   const noBalance = () => credit.until > now();
+  const keptNames = async () => {
+    const names = (await store.names?.().catch(() => null)) ?? null;
+    return names && names.length <= KEPT_NAMES
+      ? { kept: names.map((name) => name.slice(0, 8)).join('') }
+      : {};
+  };
   const keyNow = () => {
     try {
       const value = falKey();
@@ -357,7 +366,7 @@ export function createSpeakRoute({
     const pending = (async () => {
       const providerKey = keyNow();
       if (!providerKey) return { refused: [503, { error: 'voice-unavailable' }] };
-      if (noBalance()) return { refused: [402, { error: 'no-balance' }] };
+      if (noBalance()) return { refused: NO_BALANCE };
       if (limiter && !(await limiter(request)))
         return { refused: [429, { error: 'request-rate-limit' }, { 'retry-after': '60' }] };
       if (!guard.allows())
@@ -390,7 +399,7 @@ export function createSpeakRoute({
       } catch (error) {
         if (error?.noBalance === true) {
           credit.until = now() + NO_BALANCE_MS;
-          return { refused: [402, { error: 'no-balance' }] };
+          return { refused: NO_BALANCE };
         }
         if (error?.billed !== false)
           quietly(
@@ -450,7 +459,7 @@ export function createSpeakRoute({
         voiceId: VOICE_ID,
         voices: VOICE_ROSTER,
         ...(typeof recordings === 'string' && recordings ? { recordings } : {}),
-        ...(!keyNow() || noBalance() ? { newClips: false } : {}),
+        ...(!keyNow() || noBalance() ? { newClips: false, ...(await keptNames()) } : {}),
       });
     }
     if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
@@ -461,8 +470,7 @@ export function createSpeakRoute({
     const site = request.headers.get('sec-fetch-site');
     if (origin !== url.origin || (site !== null && site !== 'same-origin'))
       return json(403, { error: 'origin' });
-    const look = url.search === '?kept=only';
-    if (url.search && url.search !== '?cache=only' && !look)
+    if (url.search && url.search !== '?cache=only')
       return json(400, { error: 'speech-input-invalid' });
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') || ''))
       return json(400, { error: 'speech-input-invalid' });
@@ -494,11 +502,6 @@ export function createSpeakRoute({
       clip = null;
     }
     if (!clip?.bytes?.length) {
-      if (look)
-        return new Response(null, {
-          status: 204,
-          headers: { ...NO_STORE, 'x-nsrs-audio-voice-id': voice, 'x-nsrs-audio-cache': 'miss' },
-        });
       cache = 'miss';
       // a read that starts by itself (cache=only) speaks too: "it should just play no matter what or where"
       const made = await newClip(request, parsed.text, key, url.search === '?cache=only', voice);

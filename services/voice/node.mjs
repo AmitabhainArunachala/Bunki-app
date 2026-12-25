@@ -12,7 +12,7 @@
  * pointing BUNKI_VOICE_CACHE at its cache folder plays every clip it already made at no cost.
  */
 /* global Request, Headers, Buffer, process */
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -47,6 +47,12 @@ export function diskClipStore(dir) {
       await writeFile(tmp, clip.bytes);
       await rename(tmp, path);
     },
+    async names() {
+      const files = await readdir(dir).catch(() => []);
+      return files
+        .filter((file) => file.endsWith('.mp3') && KEY.test(file.slice(0, -4)))
+        .map((file) => file.slice(0, -4));
+    },
   };
 }
 
@@ -54,7 +60,7 @@ export function diskClipStore(dir) {
  * and in its voice is found there too. Read only: a new clip is kept with the others. */
 export function withRecordings(store, dir) {
   const files = diskClipStore(dir);
-  return { get: async (key) => (await store.get(key)) || files.get(key), put: store.put };
+  return { ...store, get: async (key) => (await store.get(key)) || files.get(key) };
 }
 
 /** One JSON line per new clip asked of fal: what it cost, never its text or the key. */
@@ -90,10 +96,7 @@ async function webRequest(req) {
 }
 
 async function sendWeb(response, req, res) {
-  const body =
-    req.method === 'HEAD' || response.status === 204
-      ? null
-      : Buffer.from(await response.arrayBuffer());
+  const body = req.method === 'HEAD' ? null : Buffer.from(await response.arrayBuffer());
   const headers = Object.fromEntries(response.headers);
   if (body) headers['content-length'] = String(body.length);
   res.writeHead(response.status, headers);

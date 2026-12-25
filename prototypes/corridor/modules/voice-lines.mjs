@@ -63,7 +63,7 @@ const VOICE_CODE_CAUSE = Object.freeze({
   'decode': 'could-not-play', 'audio-error': 'could-not-play',
   'upgrade-required': 'update',
   'not-in-release': 'no-new-sentences',
-  'no-recording': 'no-recording', 'no-balance': 'no-recording',
+  'no-recording': 'no-recording',
   'nothing-to-say': 'nothing-to-read', 'not-japanese': 'nothing-to-read',
   'several-readings': 'several-readings',
   // the review card's control with no voice layer at all: the single-file build

@@ -12,8 +12,8 @@
  *
  * The recordings the host carries as files come first here too (`recordings`, voice-client.mjs, createRecordings): a card's
  * sentence by its very words, a looked-up word by its spelling and the reading its box prints (shared-frame.mjs). While
- * the host makes nothing new, only what is kept is looked for, and a text without a recording is told as
- * `recording-missing`, the study screen's own calm line; the same press asks nobody a second time.
+ * the host makes nothing new, a text without a recording is told as `recording-missing`, the study screen's own calm
+ * line; the same press asks nobody a second time.
  *
  * `createStudyVoiceBridge` still takes the older bearer credential (`credentialRequired`, a
  * pairing's speak-only token) for a server that wants one. */
@@ -339,16 +339,14 @@ export function createStudyVoiceBridge({
       /* what was known stands */
     }
     if (disposed || signal?.aborted) return failure('aborted');
-    // nothing new is made now: only look whether the host keeps this clip
-    const look = !credentialRequired && !makesNew();
     const none = () => {
       if (key) missing.add(key);
       return failure('recording-missing');
     };
-    if (look && key && missing.has(key)) return none();
+    if (key && missing.has(key) && !makesNew()) return none();
     let response;
     try {
-      response = await request(`${origin}/v1/audio/speak${look ? '?kept=only' : ''}`, {
+      response = await request(`${origin}/v1/audio/speak`, {
         method: 'POST',
         credentials: 'omit',
         cache: 'no-store',
@@ -396,7 +394,6 @@ export function createStudyVoiceBridge({
         bytes,
       );
     }
-    if (look && (response.status === 204 || response.status === 400)) return none();
     if (response.status === 426) return failure('update-required');
     if (!credentialRequired && NO_ROUTE.has(response.status)) return failure('not-in-release');
     // no pairing exists to end: a refusal of the app's own server is its refusal, never "pair again"
@@ -417,11 +414,10 @@ export function createStudyVoiceBridge({
     }
     if (disposed) return failure('aborted');
     if (over()) return failure('voice-timeout');
-    if (response.status === 402 && body?.error === 'no-balance') {
-      noneNew?.();
-      return none();
-    }
-    return failure(refusalCode(response.status, body));
+    // nothing kept of it, and no credit (or no key) for a new one
+    if (body?.reason === 'no-balance') noneNew?.();
+    const code = refusalCode(response.status, body);
+    return body?.reason === 'no-balance' || (code === 'voice-unavailable' && !makesNew()) ? none() : failure(code);
   }
 
   function formatReply(reply, needBase64) {
