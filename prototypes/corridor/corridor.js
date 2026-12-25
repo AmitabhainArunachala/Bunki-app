@@ -33167,6 +33167,8 @@ function cloneClozeSnapshot(cloze) {
       passage: cloze.passage || null,
       start: Number.isInteger(cloze.start) ? cloze.start : null,
       targetOffset: Number.isInteger(cloze.targetOffset) ? cloze.targetOffset : null,
+      // a bank sentence has no article to ask for its English: the turned card shows this one (appendReviewEnglish)
+      ...(typeof cloze.en === 'string' && cloze.en ? { en: cloze.en } : {}),
     };
   } catch { return null; }
 }

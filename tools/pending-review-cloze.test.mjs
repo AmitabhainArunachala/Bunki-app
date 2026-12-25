@@ -43,7 +43,7 @@ const face = (label, passage = null) => ({
 });
 const old = face('KEEP_OUT_FIRST', 'KEEP_OUT_ARTICLE');
 const other = face('KEEP_OUT_SECOND', 'KEEP_OUT_OTHER');
-const bank = face('KEEP_OUT_BANK');
+const bank = { ...face('KEEP_OUT_BANK'), en: 'KEEP_OUT_ENGLISH' };
 function open(storage, shelf, examples = [], { cold = false, paired = false } = {}) {
   const renders = [],
     reads = [];
@@ -137,6 +137,8 @@ for (const revealed of [false, true]) {
         assert.equal(rv?.attemptId, id);
         assert.equal(rv.revealed, revealed);
         assert.equal(rv.clozeSnapshot?.tokens[0].s, prompt.tokens[0].s);
+        // the bank's sentence brings its English back with it, from the bank and never from the device's storage
+        assert.equal(rv.clozeSnapshot?.en, prompt.en);
         assert.deepEqual(next.renders, [prompt.tokens[0].s]);
         assert.ok(!next.reads.includes(other.passage), 'do not warm an unrelated article');
         assert.doesNotMatch(JSON.stringify([...storage]), /KEEP_OUT_/);

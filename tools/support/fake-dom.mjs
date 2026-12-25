@@ -152,6 +152,11 @@ class Element extends Node {
     this.attributes.delete(name);
   }
   insertAt(index, node) {
+    // a fragment leaves itself behind and hands over what it holds
+    if (node.nodeType === 11) {
+      for (const [i, child] of [...node.childNodes].entries()) this.insertAt(index + i, child);
+      return;
+    }
     const child = typeof node === 'string' ? new Text(node, this.ownerDocument) : node;
     child.remove();
     child.parentNode = this;
@@ -239,6 +244,21 @@ export function fakeDocument() {
   const doc = { nodeType: 9, hidden: false, listeners: {}, baseURI: 'http://127.0.0.1/' };
   doc.createElement = (tag) => new Element(tag, doc);
   doc.createTextNode = (text) => new Text(text, doc);
+  doc.createDocumentFragment = () => Object.assign(new Element('fragment', doc), { nodeType: 11 });
+  /** Text nodes only: the one walk the app's prose pass asks for. */
+  doc.createTreeWalker = (root) => {
+    const inside = (node) =>
+      node.childNodes.flatMap((child) => (child.nodeType === 3 ? [child] : inside(child)));
+    const texts = inside(root);
+    return {
+      currentNode: root,
+      nextNode() {
+        const next = texts.shift() ?? null;
+        if (next) this.currentNode = next;
+        return next;
+      },
+    };
+  };
   doc.documentElement = doc.createElement('html');
   doc.body = doc.createElement('body');
   doc.documentElement.append(doc.body);

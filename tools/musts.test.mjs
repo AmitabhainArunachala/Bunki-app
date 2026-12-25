@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
+import { reviewCard } from './support/review-card.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
 const source = (path) => readFileSync(new URL(path, CORRIDOR), 'utf8');
@@ -232,6 +233,41 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     expect(review).toMatch(
       /if \(item\.t === 'word'\) appendReviewNotes\(face, item, backc\.reading\);/u,
     );
+  });
+  const text = ({ tokens }) => tokens.map((token) => token.s).join('');
+  it('a word asked inside a bank sentence turns over with that sentence’s English', async () => {
+    const card = await reviewCard({ word: '助け', reading: 'たすけ' });
+    const asked = text(card.S.review.clozeSnapshot);
+    const { en } = card.examples().find((example) => text(example) === asked);
+    expect(card.find('.review-cloze').textContent).toBe(asked.replace('助け', '＿＿＿'));
+    expect(card.find('.review-english')).toBeNull();
+    card.turn();
+    expect(card.find('.review-cloze').textContent).toBe(asked);
+    expect(en).toMatch(/[a-z]{3}/u);
+    expect(card.find('.review-english').textContent).toBe(en);
+    expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('a word asked inside its article turns over with the article’s English for that sentence', async () => {
+    const tokens = [
+      { s: '雨', b: '雨', r: 'あめ', c: true },
+      { s: 'だ', b: 'だ', r: 'だ' },
+      { s: '。', b: '。', r: '' },
+      { s: '助け', b: '助け', r: 'たすけ', c: true },
+      { s: '。', b: '。', r: '' },
+    ];
+    const english = [
+      [0, 3, 'It is raining.'],
+      [3, 5, 'Help.'],
+    ];
+    const card = await reviewCard({
+      word: '助け',
+      reading: 'たすけ',
+      passages: [{ id: 'rain', file: 'rain.json', tokens, english }],
+      saved: { passage: 'rain', start: 3, tokens: tokens.slice(3) },
+    });
+    card.turn();
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.find('.review-english').hidden).toBe(false);
   });
   it.todo('saved kanji, grammar and whole sentences: English and an explanation on every back');
 });
