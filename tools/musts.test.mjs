@@ -286,6 +286,38 @@ describe('M12 · any tapped word, conjugated forms included, opens a full dictio
       /ui\.phase === 'answer'\)\) opts\.onAnswer\?\.\(room\);/u,
     );
   });
+  it('the definition and the explanation arrive after the card is turned: their words open, and a tap on one is no answer', async () => {
+    const card = await reviewCard({ word: '交渉', reading: 'こうしょう' });
+    card.turn();
+    expect(card.find('.review-notes').hidden).toBe(true);
+    await card.notes();
+    for (const [line, starts] of [
+      ['.review-def-ja', '話し合いによって条件をまとめる'],
+      ['.review-note', '「交渉が決裂する」'],
+    ]) {
+      const node = card.find(line);
+      const words = node.querySelectorAll('.japanese-lookup-word');
+      const said = node.textContent.replace(/[^\p{L}\p{N}ー]/gu, '');
+      expect(node.textContent.startsWith(starts), line).toBe(true);
+      expect(words.map((word) => word.textContent).join(''), line).toBe(said);
+      card.opened.length = 0;
+      // the card's left quarter is Again, its right quarter Good (quick-answer.js); the middle opens too
+      for (const word of words) for (const x of [20, 200, 380]) card.touch(word, x);
+      expect(card.answers, line).toEqual([]);
+      expect(card.opened, line).toEqual(words.flatMap((word) => Array(3).fill(word.textContent)));
+    }
+  });
+  it('beside those words the card answers as before: a side tap, and a swipe begun on the explanation', async () => {
+    const card = await reviewCard({ word: '交渉', reading: 'こうしょう' });
+    card.turn();
+    await card.notes();
+    card.touch(card.find('.review-notes'), 20);
+    card.touch(card.find('.review-notes'), 200);
+    card.touch(card.find('.review-note'), 200, 340);
+    card.touch(card.find('.review-english'), 300, 160);
+    expect(card.answers).toEqual(['again', 'good', 'again']);
+    expect(card.opened).toEqual([]);
+  });
   it.todo(
     'the Study Room opens Bunki’s entry: its engine has its own word box, so this starts in Nihongo Study',
   );

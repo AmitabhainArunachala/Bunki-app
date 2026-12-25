@@ -33730,6 +33730,8 @@ function appendReviewNotes(face, item, reading) {
     if (row.defJa) { const line = el('p', 'review-def-ja', row.defJa); line.lang = 'ja'; box.append(line); }
     if (row.note) { const line = el('p', 'review-note', row.note); line.lang = /[ぁ-んァ-ン一-龠]/u.test(row.note.slice(0, 12)) ? 'ja' : 'en'; box.append(line); }
     box.hidden = !box.childNodes.length;
+    // later than the room's own pass: until these words are doors too, a tap on one near the card's edge is an answer
+    enhanceJapaneseProse(box);
   });
 }
 
