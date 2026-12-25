@@ -170,6 +170,7 @@
     "modules/voice-clip-store.mjs",
     "modules/voice-level.mjs",
     "modules/voice-lines.mjs",
+    "modules/voice-readings.mjs",
     "modules/word-guide.mjs"
   ]
 }

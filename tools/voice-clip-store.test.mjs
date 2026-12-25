@@ -566,7 +566,7 @@ describe('B3: heard clips play offline', () => {
     expect(typeof request).toBe('function');
     // a tap on 音 and the answer saying itself ask the seam the same thing for the same word
     const ask = request('きかい', '機械');
-    expect(ask).toEqual({ text: 'きかい', voiceKey: 'word:機械' });
+    expect(ask).toEqual({ text: '機械', reading: 'きかい', voiceKey: 'word:機械' });
     // his tap, online: one request, and the clip is kept
     const storage = createMemoryClipStorage();
     const online = page({ storage });
@@ -594,7 +594,7 @@ describe('B3: heard clips play offline', () => {
       (await run(tap.seam, { voiceKey: other.voiceKey, sentences: [{ text: other.text }] })).at(-1),
     ).toBe('done');
     expect(tap.calls.speak).toHaveLength(0);
-    expect(tap.calls.played[0].bytes).toEqual([...bytesOf('word:猫', 'ねこ')]);
+    expect(tap.calls.played[0].bytes).toEqual([...bytesOf('word:猫', '猫')]);
   });
 
   it('the store is not read by any export of the learner’s record: its database is named by its own module only', () => {

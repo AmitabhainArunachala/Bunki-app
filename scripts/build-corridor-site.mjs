@@ -148,6 +148,7 @@ try {
     'modules/save-places.mjs',
     'modules/voice-lines.mjs',
     'modules/voice-level.mjs',
+    'modules/voice-readings.mjs',
     'modules/voice-seam.mjs',
     'modules/voice-client.mjs',
     'modules/voice-connect.mjs',

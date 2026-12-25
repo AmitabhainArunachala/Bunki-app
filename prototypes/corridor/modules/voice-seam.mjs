@@ -421,14 +421,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return kept;
   }
 
-  async function fromServer(text, voiceKey, signal, onAudio = null, cacheOnly = false) {
+  async function fromServer(text, voiceKey, signal, onAudio = null, cacheOnly = false, reading = '') {
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
     const manual = !!manualCapability();
     // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
     // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
-    const clip = await client.speak({ text, voiceKey, signal, ...(cacheOnly ? { cacheOnly: true } : {}), ...(onAudio ? { onAudio } : {}) });
+    const clip = await client.speak({ text, voiceKey, signal, ...(cacheOnly ? { cacheOnly: true } : {}), ...(onAudio ? { onAudio } : {}), ...(reading && !manual ? { reading } : {}) });
     // Eligibility that changed while the request travelled is refused, never played.
     if (manual && !manualCapability()) throw silence('not-paired');
     const served = { ...clip, source: 'server', key };
@@ -451,9 +451,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     }
     return { parts, source: 'server' };
   }
-  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null, cacheOnly = false) {
+  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null, cacheOnly = false, reading = '') {
     try {
-      return await fromServer(text, voiceKey, signal, onAudio, cacheOnly);
+      return await fromServer(text, voiceKey, signal, onAudio, cacheOnly, reading);
     } catch (error) {
       // manual QA is one request for this sentence: a typed refusal is final, never split or retried. An ordinary
       // 413 splits again, each piece with the same permission: a read-only lookup never turns into a synthesis.
@@ -477,12 +477,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   // A cache-only lookup and a pressed request are different authorizations even for the same sentence: they travel
   // separately. The stored clip keeps its stable key (`${voiceKey}|${text}`); only the in-flight map is split.
   const transportOf = (key, cacheOnly) => `${cacheOnly ? 'cache' : 'regular'}|${key}`;
-  function launch(key, text, voiceKey, manualOnly = false, cacheOnly = false) {
+  function launch(key, text, voiceKey, manualOnly = false, cacheOnly = false, reading = '') {
     const flight = { key, transport: transportOf(key, cacheOnly), cacheOnly, askers: new Set(), sender: null, kept: false,
       stop: new AbortController() };
     flights.set(flight.transport, flight);
     const answer = serverClip(text, voiceKey, flight.stop.signal, manualOnly,
-      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null, cacheOnly);
+      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null, cacheOnly, reading);
     answer.then(
       (clip) => land(flight, { clip }),
       (error) => land(flight, error?.name === 'AbortError' ? { aborted: true }
@@ -561,7 +561,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const why = serverSkips(voiceKey);
       if (why) throw silence(why);
       const transport = transportOf(key, cacheOnly);
-      const answer = await join(flights.get(transport) || launch(key, text, voiceKey, owner.manual, cacheOnly), signal, owner);
+      const answer = await join(flights.get(transport) || launch(key, text, voiceKey, owner.manual, cacheOnly, sentence.reading), signal, owner);
       if (owner.manual && !manualCapability()) throw silence('not-paired');
       if (answer.clip) return answer.clip;
       if (!answer.again) throw silence(answer.code);
@@ -741,7 +741,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     setRate(rate) { player.setRate?.(rate); owner.rateRecorded?.(rate); },
   });
 
-  /** Read sentences aloud. `sentences` is [{ text, recorded? }]; one read at a time: this one ends whatever was speaking.
+  /** Read sentences aloud. `sentences` is [{ text, reading?, recorded? }] (a word's reading goes with the request); one read at a time: this one ends whatever was speaking.
    * `onSentence(index)` says which sentence starts; `onSource(source)` then says where it comes from ('recorded' or
    * 'server'). A read that cannot be voiced ends with onState('error', reason). Returns the read's own controls.
    * `press`: the read is his press (a tap on a voice control, the Listen button beside a selection, play on the bar or the lock screen),
