@@ -59,6 +59,7 @@ const LEVEL_NAMES = [
   'KANKEN_BAND',
   'kankenLevelNumber',
   'kanjiLevelNumber',
+  'listedLevelNumber',
   'wordLevelNumber',
   'aboveLearnerLevel',
   'levelDistance',
@@ -505,6 +506,28 @@ test('the deck list: the deck at the level first; below N2, where no deck lies, 
   expect([...ids('N2')]).toEqual(['n2', 'n1', ...rest]);
   expect([...ids('N5')]).toEqual(['N5 words · in short lessons', '706 words', 'n2', 'n1', ...rest]);
   expect(ids('N3')[0]).toBe('N3 words · in short lessons');
+});
+
+test('the context cards: words a JLPT list names at the level first, the unlisted ones as N1; none lost', () => {
+  const deck = json('decks/context-dense/deck.json');
+  const [, order] = /newOrder: (\(cards\) => .*?),\n\s+onAnswer/su.exec(
+    readFileSync(new URL('corridor.js', CORRIDOR), 'utf8'),
+  );
+  const first = (level) => {
+    const cards = (deck.cards || deck).map(({ target }) => ({ target }));
+    const run = room(level);
+    const out = [...run(`(${order})(${JSON.stringify(cards)})`)].map((card) => card.target);
+    expect([...out].sort()).toEqual(cards.map((card) => card.target).sort());
+    return {
+      out,
+      listed: out.slice(0, 19).map((w) => run(`listedLevelNumber(${JSON.stringify(w)})`)),
+    };
+  };
+  const plain = (deck.cards || deck).map((card) => card.target);
+  expect(first(null).out).toEqual(plain);
+  // the deck holds one N5 word, no N4 one and eighteen at N3
+  expect(first('N5').listed).toEqual([5, ...Array(18).fill(3)]);
+  expect(first('N1').listed.every((n) => n === 1 || n === null)).toBe(true);
 });
 
 test('the guided practice says it has N2 only when another level is chosen', () => {

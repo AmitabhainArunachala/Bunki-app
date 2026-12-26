@@ -231,16 +231,21 @@ function kanjiLevelNumber(c) {
 }
 function wordLevelNumber(word) {
   const w = String(word || '');
-  const own = Number(D.words?.[w]?.jlpt);
-  if (own >= 1 && own <= 5) return own;
-  const core = /^N([1-5])$/u.exec(String(D.dict?.[w]?.jlpt || ''));
-  if (core) return Number(core[1]);
+  const listed = listedLevelNumber(w);
+  if (listed) return listed;
   let hardest = null;
   for (const c of w) {
     const n = kanjiLevelNumber(c);
     if (n != null) hardest = Math.min(hardest ?? 5, n);
   }
   return hardest;
+}
+
+/** A word's own JLPT level where a list names it, else null: no guess from its kanji. */
+function listedLevelNumber(word) {
+  const own = Number(D.words?.[word]?.jlpt);
+  if (own >= 1 && own <= 5) return own;
+  return Number(/^N([1-5])$/u.exec(String(D.dict?.[word]?.jlpt || ''))?.[1]) || null;
 }
 
 /** How far a level number lies from the learner's level (M10: what is nearest the level comes first): 0 at the level,
@@ -1371,4 +1376,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, carriesSky, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, carriesSky, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, listedLevelNumber, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
