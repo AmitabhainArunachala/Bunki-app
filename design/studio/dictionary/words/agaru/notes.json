@@ -192,7 +192,7 @@
    ],
    [
     "花火が揚がる",
-    "fireworks go up (with 揚)",
+    "fireworks go up (揚, because they hang in the sky)",
     "night"
    ]
   ],
@@ -518,7 +518,7 @@
  },
  "tags": {
   "2": {
-   "domain": "a home, a stage"
+   "domain": "a home"
   },
   "3": {
    "domain": "school"
@@ -539,12 +539,10 @@
    "domain": "rank"
   },
   "9": {
-   "domain": "business",
-   "register": "formal"
+   "domain": "business"
   },
   "10": {
-   "domain": "results",
-   "register": "formal"
+   "domain": "results"
   },
   "11": {
    "domain": "cost"

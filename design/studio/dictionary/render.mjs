@@ -102,12 +102,11 @@ export function render(entry) {
     const all = refs.map((r) => state(claim(r)));
     return ['flag', 'ai', 'ok', 'src'].find((s) => all.includes(s)) ?? 'src';
   };
-  const LABEL = { ai: ['AI', 'AI draft, not checked'], ok: ['Checked', 'Checked by a person'], flag: ['Questioned', 'A reader has questioned this'] };
-  /** The small mark after a text. Text from a named source carries none; its source stands at the end of the line. */
+  /** Only a text that a reader has questioned carries a mark. Where the rest comes from is said once, at the entry's end. */
   const mark = (...refs) => {
     const s = worst(refs);
     for (const r of refs) shown.add(r.$);
-    return s === 'src' ? '' : ` <button type="button" class="mk ${s}" data-c="${refs.map((r) => attr(r.$)).join(' ')}" aria-label="${LABEL[s][1]}. Where this comes from">${LABEL[s][0]}</button>`;
+    return s === 'flag' ? ` <button type="button" class="mk flag" data-c="${refs.map((r) => attr(r.$)).join(' ')}" aria-label="A reader has questioned this. Where this comes from">Questioned</button>` : '';
   };
   const from = (ref) => {
     shown.add(ref.$);
@@ -177,8 +176,7 @@ export function render(entry) {
     return `<header><h1 role="button" tabindex="0" lang="ja" ${single(entry.word, entry.reading)}>${entry.head ?? ruby(entry.word, entry.reading)}</h1><p class="lead"${from(entry.lead)}>${mixed(tx(entry.lead))}</p>
 <div class="facts"><button type="button" class="tap" data-say="${attr(entry.reading)}">Hear it</button>${p ? `<a class="pitch" href="#e-pitch" aria-label="Tokyo pitch accent ${p.n}: ${attr(pitchWords(entry.reading, p.n))}. See the pitch">${pitchLine(entry.reading, p.n)} <small${from(p.t)}>[${p.n}]</small></a>` : ''}${entry.level ? `<button type="button" class="lv" data-c="${entry.level.t.$}">${tx(entry.level.t)}</button>` : ''}${n ? `<button type="button" class="lv" data-open="count" data-c="${n.t.$}">${tx(n.t)}</button>` : ''}</div></header>
 ${entry.alsoLine ? text(entry.alsoLine, 'p', 'also') : entry.also?.length ? `<p class="also"><em>also written</em> ${entry.also.map((a) => jw(a.w, a.r)).join('　')}</p>` : ''}
-<div class="study"><span id="known">${entry.status === 'New to you' || !entry.status ? 'New to you. No card yet.' : esc(entry.status)}</span><button type="button" class="tap" data-app="practice">Practice once</button><button type="button" class="tap" data-app="card">Make a card</button></div>
-<div class="trust"><div class="seg" role="group" aria-label="What to show"><button type="button" data-trust="all" aria-pressed="true">Everything</button><button type="button" data-trust="verified" aria-pressed="false">Show verified only</button></div><p>${good} of ${total} texts come from a named source${people ? `, ${people} of them checked by a person` : ''}. The others are AI drafts, marked <span class="mk ai">AI</span>; one mark covers everything under it. ${people ? '' : 'No teacher has checked this entry yet.'}</p></div>`;
+<div class="study"><span id="known">${entry.status === 'New to you' || !entry.status ? 'New to you. No card yet.' : esc(entry.status)}</span><button type="button" class="tap" data-app="practice">Practice once</button><button type="button" class="tap" data-app="card">Make a card</button></div>`;
   };
 
   const pair = () => {
@@ -352,6 +350,8 @@ ${entry.alsoLine ? text(entry.alsoLine, 'p', 'also') : entry.also?.length ? `<p 
 ${bands.map(([id, , title, inner]) => `<section class="band b-${id}" id="e-${id}"><div class="m">${title ? `<h2>${title}</h2>` : ''}${inner}${none}</div></section>`).join('\n')}
 ${hist ? `<details class="band b-hist" id="e-hist"><summary><span class="m">Where <span class="jp" lang="ja">${esc(entry.word)}</span> comes from</span></summary><div class="m">${hist}</div></details>` : ''}
 <details class="band b-src" id="e-src"><summary><span class="m">Sources <span>· ${Object.keys(sources).length}</span></span></summary><div class="m">${src()}</div></details>
+<section class="band b-end" aria-label="Where the texts come from"><div class="m"><div class="trust"><div class="seg" role="group" aria-label="What to show"><button type="button" data-trust="all" aria-pressed="true">Everything</button><button type="button" data-trust="verified" aria-pressed="false">Show verified only</button></div><p>${good} of ${total} texts come from a named source${people ? `, ${people} of them checked by a person` : ''}. The others were written by AI${entry.checked ? ` and read for mistakes by ${entry.checked.by} on ${entry.checked.on}` : ''}.${people ? '' : ' No teacher has checked this entry yet.'}</p></div></div></section>
+<button type="button" id="old" hidden><span class="m">Old page</span></button>
 <div id="foot" role="group" aria-label="How well do you know it?"><div class="m">${['Unknown', 'Not sure', 'Know it'].map((q) => `<button type="button" class="mark" aria-pressed="false">${q}</button>`).join('')}</div></div></aside>
 <div id="grip" role="separator" aria-orientation="vertical" aria-label="Width of the entry" aria-controls="entry" tabindex="0"></div>
 <div id="acts"><button type="button" id="hear" aria-label="Hear all of it" title="Hear all of it"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path class="go" d="M7 4.5v15l12-7.5z"/><path class="stop" d="M6.5 5h3.6v14H6.5zM13.9 5h3.6v14h-3.6z"/></svg></button><button type="button" id="full" aria-expanded="false" aria-controls="entry">Full entry</button></div>`;

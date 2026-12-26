@@ -115,6 +115,7 @@ export function compile({ facts: f, notes: x, steps, found, reviews = [], source
     head: x.head ?? null,
     stem: { w: x.stemOf ?? f.word.slice(0, -1), r: x.stem ?? f.reading.slice(0, -1) },
     status: f.status,
+    checked: x.checked ?? null, // { by, on } once other AI models have read every AI text, and their finds are mended
     level: level ? { t: say('level', 'JLPT level', level, { ...JMDICT, source: 'jlpt', confidence: 'medium', reviewer_note: 'There is no official JLPT word list' }), n: level.replace('JLPT ', '') } : null,
     also: [...new Set([...f.entries[0].spellings.split('・').filter((w) => w !== f.word), ...f.entries[0].readings.split('・').filter((w) => w !== f.reading)].filter(Boolean))].map((w) => ({ w, r: x.read?.[w] ?? know(w).r })),
     alsoLine: x.alsoLine ? say('also', 'other readings', x.alsoLine, JMDICT) : x.also ? say('also', 'other spellings', x.also, ai()) : null,
