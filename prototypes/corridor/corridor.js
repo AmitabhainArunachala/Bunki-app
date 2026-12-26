@@ -4627,15 +4627,12 @@ function installLibraryVisibility(articleIndex) {
 }
 
 /** PROTOTYPE library110-20261110 — remove with data/articles/library-candidates/ once John has chosen.
- * The unadmitted candidates ride their own index: the shipped catalogue is untouched and nothing here admits, installs or
- * activates a row. A candidate stands after the shelf's own readings, tagged 候補 / candidate.
- * It stays outside every other discovery surface and is never bulk-prefetched.
- * Neither the single-file build nor an app that starts offline carries it, and the public app never shows it: a text that
- * waits for a choice belongs to the copies the owner tries out, like the prototype layer. */
+ * The candidates ride their own index: the shipped catalogue is untouched, nothing here admits or installs a row.
+ * One stands after the shelf's own, tagged 候補 / candidate, outside every other discovery surface, never
+ * bulk-prefetched. The public app, the single-file build and an offline start never show it. */
 async function installLibraryCandidates() {
   D.libraryCandidates = [];
-  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io') return;
-  if (navigator.onLine === false && navigator.serviceWorker?.controller) return;
+  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io' || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
   try {
     const res = await firstAsked('data/articles/library-candidates/index.json');
     const set = res.ok ? await res.json() : null;

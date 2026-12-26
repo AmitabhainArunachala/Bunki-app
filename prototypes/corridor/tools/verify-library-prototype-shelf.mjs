@@ -134,8 +134,7 @@ const runtime = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
 check('the app reads the candidate folder in one place, behind the prototype marker; never in the single-file build, on the public address or in an installed app offline',
   runtime.split('library-candidates/').length === 4 && runtime.includes(`set?.prototype !== '${MARKER}'`) &&
   runtime.includes(`async function installLibraryCandidates() {\n  D.libraryCandidates = [];\n` +
-    `  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io') return;\n` +
-    `  if (navigator.onLine === false && navigator.serviceWorker?.controller) return;\n`));
+    `  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io' || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;\n`));
 
 // --------------------------------------------------------------- browser
 const site = arg('--site');
