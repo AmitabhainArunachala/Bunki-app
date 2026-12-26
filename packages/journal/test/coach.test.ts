@@ -7,13 +7,13 @@ import {
   KEY,
   lay,
   mended,
+  mendedOnTheWay,
   met,
   open,
   ownDrill,
   parse,
   pass,
   passDrill,
-  passLead,
   put,
   receive,
   sentenceAt,
@@ -72,6 +72,26 @@ describe('what the journal notices', () => {
       says: 'slip',
     });
     expect(JSON.stringify(b.notes)).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/u);
+  });
+
+  it('notes what was put right on the way where it stands in the end, if it still does', () => {
+    const [b, page] = looked();
+    const mends = [
+      { quote: '映画に', better: '映画を', why: '', point: 'o-object' as const },
+      { quote: '犬が', better: '犬を', why: '', point: 'o-object' as const },
+    ];
+    const day = now('2026-12-26');
+    const after = mendedOnTheWay(b, { ...page, mends }, day);
+    expect(after.notes).toHaveLength(3);
+    expect(after.notes[2]).toMatchObject({
+      on: 'pattern:o-object',
+      place: { page: 'p0', range: [3, 6] },
+    });
+    expect(mendedOnTheWay(b, { ...page, mends, care: true }, day)).toBe(b);
+    // a page from before there were offers has none
+    const old = JSON.stringify(b).replaceAll(',"mends":[]', '');
+    expect(old).not.toContain('mends');
+    expect(parse(old)?.pages[0]?.mends).toEqual([]);
   });
 
   it('only ever adds to the notes', () => {
@@ -220,19 +240,6 @@ describe('an exercise', () => {
     ['a form it does not have', 'hear', { line: '寒＿。', answer: 'い' }],
   ] as const)('is thrown away with %s', (_, as, v) => {
     expect(passDrill(raw(v), as, 'i-adjective')).toBeNull();
-  });
-});
-
-describe('a step for somebody who is led', () => {
-  it('keeps the question and drops help that is no help', () => {
-    const v = {
-      ja: 'どこへ行きましたか。',
-      en: 'Where did you go?',
-      start: 'I went',
-      words: [{ ja: '駅', reading: 'えき', en: 'station' }, { ja: 'x' }, 'y'],
-    };
-    expect(passLead(JSON.stringify(v))).toEqual({ ...v, start: '', words: [v.words[0]] });
-    expect(passLead('{"ja":"Where?","en":"Where?"}')).toBeNull();
   });
 });
 

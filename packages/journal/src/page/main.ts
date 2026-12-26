@@ -19,7 +19,8 @@ import {
 } from './desk';
 import { both, el } from './dom';
 import { begin, drillCard, offer } from './drill';
-import { leadCard, nextStep, ways } from './lead';
+import { beginLead, hang, leaveTree, typedOn } from './choose';
+import { ways } from './lead';
 import { fetchCopy, say } from './line';
 import { dayInWords, ROAD } from './stations';
 
@@ -91,10 +92,15 @@ function path(step: Page['step']): HTMLElement {
           'まず、ひとつだけ。それから書きます。',
           'First, one thing that has come back. Then you write.',
         )
-      : both(
-          '書いているあいだは、何も直しません。',
-          'Nothing is corrected while you write. A word that won’t come can stay in English.',
-        ),
+      : desk.book.led
+        ? both(
+            'うすい字をなぞるか、下からひとつ選びます。',
+            'Pick what comes next. Each choice opens the ones after it, and you can write something else at any time.',
+          )
+        : both(
+            '書いているあいだは、何も直しません。',
+            'Nothing is corrected while you write. A word that won’t come can stay in English.',
+          ),
     p.care || n === 0
       ? both('読みました。', 'Read.')
       : both(
@@ -208,9 +214,13 @@ function drawWriting(): (Node | null)[] {
     id: 'page',
     lang: 'ja',
     attr: { 'aria-label': 'Your page', spellcheck: 'false', autocapitalize: 'off' },
-    set: { value: page.text, maxLength: 6000, placeholder: '今日は……' },
+    set: { value: page.text, maxLength: 6000 },
   });
+  const back = drillCard();
+  const led = desk.book.led && !back && busy !== 'look';
+  if (!led) area.placeholder = '今日は……';
   const grow = (): void => {
+    if (led) return; // the grey words behind the sheet give it its height
     area.style.height = 'auto';
     area.style.height = `${area.scrollHeight}px`;
   };
@@ -226,16 +236,17 @@ function drawWriting(): (Node | null)[] {
     go.disabled = busy === 'look' || desk.page.text.trim() === '';
   };
   // every letter is kept as it's typed, also in the middle of a word that isn't converted yet
-  area.addEventListener('input', () => {
+  area.addEventListener('input', (e) => {
     desk.silent = false;
     keepPage({ ...desk.page, text: area.value });
     ready();
     grow();
+    if (led) typedOn(e instanceof InputEvent && e.isComposing);
   });
   area.readOnly = busy === 'look';
   ready();
   requestAnimationFrame(grow);
-  const back = drillCard();
+  const tree = led ? hang(area, ready) : null;
   const from = back || desk.offered ? null : s.fromLastTime(desk.book, page);
   return [
     back,
@@ -243,13 +254,36 @@ function drawWriting(): (Node | null)[] {
       ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
       : null,
     ways(),
-    leadCard(area),
-    area,
+    tree
+      ? el(
+          'div',
+          { className: 'trunk' },
+          tree.head,
+          el('div', { className: 'sheet' }, tree.ghost, area),
+          along(),
+        )
+      : area,
+    tree?.box ?? null,
     desk.silent ? noAnswer() : null,
     el('div', { className: 'foot end' }, go),
     saved,
   ];
 }
+
+const along = (): HTMLElement =>
+  el(
+    'p',
+    { id: 'along', className: 'along' },
+    el(
+      'span',
+      { className: 'keys' },
+      el('kbd', {}, '→'),
+      ' takes the grey words　',
+      el('kbd', {}, '↓'),
+      ' shows another　or just type along them',
+    ),
+    el('span', { className: 'taps' }, 'Type along the grey words, or tap a choice'),
+  );
 
 const noAnswer = (): HTMLElement =>
   el(
@@ -272,7 +306,7 @@ async function lookTogether(): Promise<void> {
   const next = passed ? s.receive(desk.page, sent, passed.reply) : null;
   if (next) {
     keepPage(next);
-    keep(r.found(desk.book, next, next.looks, now()));
+    keep(r.mendedOnTheWay(r.found(desk.book, next, next.looks, now()), next, now()));
     desk.chosen = next.looks[0]?.at ?? null;
     desk.drill = null;
   } else desk.silent = true;
@@ -859,7 +893,7 @@ function turnPage(): void {
   desk.reading = null;
   desk.chosen = null;
   desk.drill = null;
-  desk.lead = null;
+  leaveTree();
   settleIn();
   window.scrollTo({ top: 0 });
 }
@@ -868,7 +902,7 @@ function turnPage(): void {
 function settleIn(): void {
   draw();
   offer();
-  if (desk.page.step === 'writing' && desk.book.led && desk.lead === null) void nextStep();
+  if (desk.page.step === 'writing' && desk.book.led && desk.lead === null) beginLead();
 }
 
 painted(() => {

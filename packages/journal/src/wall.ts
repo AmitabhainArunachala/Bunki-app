@@ -135,21 +135,6 @@ export interface Lead {
   words: Missing[];
 }
 
-export function passLead(raw: string): Lead | null {
-  const v = read(raw);
-  const ja = v && text(v, 'ja', 60);
-  const en = v && text(v, 'en', 140);
-  if (!v || !ja || !en || !JAPANESE.test(ja)) return null;
-  const start = text(v, 'start', 40) ?? '';
-  const words: Missing[] = [];
-  for (const w of list(v, 'words').slice(0, 3)) {
-    if (!isObject(w)) continue;
-    const [jw, reading, ew] = [text(w, 'ja', 20), text(w, 'reading', 30), text(w, 'en', 40)];
-    if (jw && reading && ew && JAPANESE.test(jw)) words.push({ ja: jw, reading, en: ew });
-  }
-  return { ja, en, start: JAPANESE.test(start) ? start : '', words };
-}
-
 /** An exercise out of the model's hand. What can't be solved or gives itself away never reaches the page. */
 export function passDrill(raw: string, as: Form, point: PointId): Drill | null {
   const v = read(raw);

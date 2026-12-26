@@ -48,6 +48,14 @@ export interface Look extends Slip {
 
 export type Step = 'writing' | 'looking' | 'done';
 
+/** An offer to put right what was just typed. Nothing is changed unless it's taken. */
+export interface Mend {
+  quote: string;
+  better: string;
+  why: string;
+  point: PointId;
+}
+
 export interface Page {
   id: string;
   /** the learner's own calendar day, 2026-12-26 */
@@ -63,6 +71,8 @@ export interface Page {
   more: Look[];
   missing: (Missing & { kept: boolean })[];
   care: boolean;
+  /** what was put right on the way, by taking an offer while writing */
+  mends: Mend[];
   /** the line the next session begins with */
   tomorrow: string | null;
 }

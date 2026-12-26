@@ -76,6 +76,30 @@ const PAGES: Record<
   own: { text: '母は電話で話しました。', slips: [slip('母は', '母と')] },
 };
 
+/** An invented tree: what can come next hangs on how the page ends. */
+function branches(ask: Extract<Ask, { kind: 'lead' }>): string {
+  const lines = ask.question ? [] : ['?|どこで会いましたか。|Where did you meet?'];
+  if (ask.typed && ask.page.includes('友達を会い'))
+    lines.push('!|友達を会い|友達に会い|ni-person|会う takes に.');
+  if (ask.used.length > 0) lines.push('1|寝ました。|ねました。|I slept.');
+  else if (ask.page.endsWith('行って、'))
+    lines.push(
+      '1|本を買いました。|ほんをかいました。|I bought a book.',
+      '2|駅でお茶を飲みました。|えきでおちゃをのみました。|I had tea at the station.',
+      '3|雨だったので、|あめだったので、|It rained, so',
+    );
+  else
+    lines.push(
+      '1|家にいました。|いえにいました。|I was at home.',
+      '2|友達と町へ行って、|ともだちとまちへいって、|I went to town with a friend and',
+      '3|寒かったので、|さむかったので、|It was cold, so',
+      '1|<img src=x>|x|markup',
+      '>2|本を買いました。|ほんをかいました。|I bought a book.',
+      '>2|すぐ帰りました。|すぐかえりました。|I soon went home.',
+    );
+  return `${lines.join('\n')}\n`;
+}
+
 describe.each(engines)('the journal page in %s', (engine, type) => {
   let server: Server;
   let origin: string;
@@ -89,8 +113,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
   const answer = (ask: Ask): string | null => {
     asked.push(ask);
     if (silent) return null;
-    if (ask.kind === 'lead')
-      return '{"ja":"どこで会いましたか。","en":"Where did you meet?","start":"駅の","words":[{"ja":"前","reading":"まえ","en":"in front"}]}';
+    if (ask.kind === 'lead') return branches(ask);
     if (ask.kind === 'drill')
       return '{"line":"旅行は楽しいでした。","en":"The trip was fun.","answer":"旅行は楽しかったです。","others":[],"why":"The ending changes."}';
     if (ask.kind === 'judge') return '{"fits":false,"why":"Not yet."}';
@@ -193,15 +216,101 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await page.locator('input').count()).toBe(0);
     expect(await page.locator('.path [aria-current=step]').textContent()).toContain('Write');
     expect(await page.getByRole('radio').count()).toBe(2);
-    await page.locator('.lead .ask').waitFor();
+    await page.locator('.trunk .ask').waitFor();
     expect(await page.locator('#page').inputValue()).toBe('');
     // the two ways share one page: nothing is lost on the way from one to the other
-    await button(/Begin with/).click();
+    await button(/I was at home/).click();
     await page.getByRole('radio', { name: /Write freely/ }).click();
-    expect(await page.locator('.lead').count()).toBe(0);
-    expect(await page.locator('#page').inputValue()).toBe('今朝、');
+    expect(await page.locator('.tree').count()).toBe(0);
+    expect(await page.locator('#page').inputValue()).toBe('家にいました。');
     await page.locator('#page').fill('');
   }, 30_000);
+
+  it('leads along a tree of choices: by touch, by key and by typing along', async () => {
+    const sheet = page.locator('#page');
+    const grey = page.locator('.ghost b');
+    const has = (text: string) => expect.poll(() => sheet.inputValue()).toBe(text);
+    const shows = (text: string) => expect.poll(() => grey.allTextContents()).toEqual([text]);
+    await page.getByRole('radio', { name: /Lead me/ }).click();
+    await shows('家にいました。');
+    expect(await page.locator('.levels .choice').count()).toBe(3);
+    expect(await page.locator('.tree img').count()).toBe(0);
+    // the sheet is the same one all the way, or a word being converted on it would be lost
+    await sheet.evaluate((e) => e.setAttribute('data-same', 'yes'));
+
+    // by key: another one, then take it; where it leads was there already
+    await sheet.focus();
+    await page.keyboard.press('ArrowDown');
+    await shows('友達と町へ行って、');
+    expect(await page.locator('.then .choice').count()).toBe(2);
+    await page.keyboard.press('ArrowRight');
+    await has('友達と町へ行って、');
+    await shows('本を買いました。');
+    await button(/had tea at the station/).waitFor();
+    await shot('06-tree');
+
+    // back, and two steps in one touch
+    await button(/Back one/).click();
+    await has('');
+    await button(/went to town/).click();
+    await has('友達と町へ行って、');
+    await button(/Back one/).click();
+    await button(/I was at home/).hover();
+    await button(/went to town/).hover();
+    await shows('友達と町へ行って、');
+    await button(/soon went home/).click();
+    await has('友達と町へ行って、すぐ帰りました。');
+    await button(/Back one/).click();
+    await has('友達と町へ行って、');
+
+    // typing along, with kana that isn't converted yet; the arrow belongs to the input method then
+    await shows('本を買いました。');
+    await sheet.evaluate((e: HTMLTextAreaElement) => {
+      e.value += 'ほん';
+      e.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }));
+      const way = { key: 'ArrowRight', isComposing: true, bubbles: true };
+      e.dispatchEvent(new KeyboardEvent('keydown', way));
+    });
+    await shows('を買いました。');
+    await has('友達と町へ行って、ほん');
+    await sheet.evaluate((e: HTMLTextAreaElement) => {
+      e.value = '友達と町へ行って、本';
+      e.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await sheet.press('End');
+    await page.keyboard.type('を買いました。');
+    await has('友達と町へ行って、本を買いました。');
+    await shows('家にいました。');
+
+    // something of one's own: the choices follow it, and a slip is offered, not changed
+    await page.keyboard.type('友達を会いました。');
+    await page.getByText(/Did you mean/).waitFor();
+    await has('友達と町へ行って、本を買いました。友達を会いました。');
+    await shot('06-mend');
+    await button(/Did you mean/).click();
+    await has('友達と町へ行って、本を買いました。友達に会いました。');
+    expect((await book()).pages.at(-1)?.mends).toMatchObject([{ point: 'ni-person' }]);
+
+    // others, and another question
+    await button(/Other choices/).click();
+    await shows('寝ました。');
+    await button(/Another question/).click();
+    await page.getByText('どこで会いましたか。').waitFor();
+    expect(asked.at(-1)).toMatchObject({ kind: 'lead', question: null });
+    await page.keyboard.press('Escape');
+    await expect.poll(() => grey.count()).toBe(0);
+
+    // nobody answers: there are still words to go on with, and the page can be written on
+    silent = true;
+    await button(/Another question/).click();
+    await page.getByText(/No answer right now/).waitFor();
+    expect(await page.locator('.levels .choice').count()).toBeGreaterThan(0);
+    silent = false;
+    expect(await sheet.getAttribute('data-same')).toBe('yes');
+    await page.getByRole('radio', { name: /Write freely/ }).click();
+    await sheet.fill('');
+    expect(errors).toEqual([]);
+  }, 60_000);
 
   it('goes through ten invented sessions, one after another', async () => {
     // 1. a slip, mended by the learner's own hand
@@ -281,17 +390,17 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await page.getByText(/Your page is safe here/).waitFor();
     expect(await page.locator('#page').inputValue()).toBe(PAGES['silent']!.text);
     await page.getByRole('radio', { name: /Lead me/ }).click();
-    await page.locator('.lead .ask').waitFor();
+    await page.locator('.trunk .ask').waitFor();
     silent = false;
     await together();
     await enough();
     await onward();
 
-    // 7. led: a step, a sentence, and the next step goes on from it
+    // 7. led: a sentence of one's own, and the next question goes on from it
     await write(PAGES['led']!.text);
-    await button(/Next step/).click();
+    await button(/Another question/).click();
     await page.getByText('どこで会いましたか。').waitFor();
-    expect(asked.at(-1)).toMatchObject({ kind: 'lead', page: PAGES['led']!.text, level: 1 });
+    expect(asked.at(-1)).toMatchObject({ kind: 'lead', page: PAGES['led']!.text });
     expect(await page.locator('#page').inputValue()).toBe(PAGES['led']!.text);
     await shot('06-asked');
     await together();
@@ -346,7 +455,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await context.clock.setSystemTime(Date.now() + 86_400_000);
     await page.reload();
     await page.getByText('A line of yours from last time').waitFor();
-    expect(await page.locator('.lead').count()).toBe(0);
+    expect(await page.locator('.tree').count()).toBe(0);
     expect(await page.locator('.drill .line').textContent()).toBe('映画はとても面白。');
     await shot('08-back');
     // wrong once: the rule and a second try; the answer isn't given away yet

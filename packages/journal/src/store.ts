@@ -21,7 +21,12 @@ const isBook = (v: unknown): v is Book =>
 /** A book from an earlier version gets what it lacks. Nothing that stands in it is changed. */
 function filled(b: Book): Book {
   const look = (l: Look): Look => ({ ...FRESH, ...l });
-  const page = (p: Page): Page => ({ ...p, looks: p.looks.map(look), more: p.more.map(look) });
+  const page = (p: Page): Page => ({
+    ...p,
+    looks: p.looks.map(look),
+    more: p.more.map(look),
+    mends: Array.isArray(p.mends) ? p.mends : [],
+  });
   return { ...emptyBook(), ...b, pages: b.pages.map(page) };
 }
 

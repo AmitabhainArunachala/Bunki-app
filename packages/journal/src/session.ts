@@ -40,6 +40,7 @@ export function open(book: Book, now: Date, id: string): { book: Book; page: Pag
     more: [],
     missing: [],
     care: false,
+    mends: [],
     tomorrow: null,
   };
   return { book: { ...book, pages: [...book.pages, page] }, page };

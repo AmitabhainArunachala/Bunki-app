@@ -41,6 +41,22 @@ export const found = (book: Book, page: Page, looks: Look[], now: When): Book =>
     })),
   );
 
+/**
+ * Slips that were put right while writing are noted when the page is done, since only then is it
+ * sure where the right words stand, and whether they still do.
+ */
+export function mendedOnTheWay(book: Book, page: Page, now: When): Book {
+  const notes = page.mends.flatMap((m): Added[] => {
+    const at = page.text.lastIndexOf(m.better);
+    if (at < 0) return [];
+    const place = { page: page.id, range: [at, at + m.better.length] as [number, number] };
+    return [
+      { ...now, on: `pattern:${m.point}`, place, kind: 'judgment', by: 'model', says: 'slip' },
+    ];
+  });
+  return page.care || notes.length === 0 ? book : add(book, notes);
+}
+
 export const standsBy = (book: Book, page: Page, l: Look, now: When): Book =>
   add(book, [{ ...now, ...about(page, l), kind: 'judgment', by: 'learner', says: 'stands' }]);
 

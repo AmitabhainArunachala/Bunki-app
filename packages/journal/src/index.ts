@@ -6,3 +6,4 @@ export * from './steps';
 export * from './store';
 export * from './types';
 export * from './wall';
+export * from './tree';

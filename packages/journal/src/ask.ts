@@ -6,7 +6,19 @@ import type { Form, Level } from './types';
  * it, it's never an instruction. The answer goes through the wall (wall.ts) before anybody sees it.
  */
 export type Ask =
-  | { kind: 'lead'; page: string; asked: string[]; level: Level; weave: PointId | null }
+  | {
+      kind: 'lead';
+      page: string;
+      /** the question being answered, or null to be asked a new one */
+      question: string | null;
+      asked: string[];
+      level: Level;
+      weave: PointId | null;
+      /** pieces that were offered already */
+      used: string[];
+      /** the last words were typed by hand, so there may be something to put right */
+      typed: boolean;
+    }
   | { kind: 'look'; page: string }
   | { kind: 'also'; page: string; quote: string; better: string; tried: string }
   | { kind: 'drill'; page: string; point: PointId; as: Form; level: Level; used: string[] }
@@ -32,17 +44,22 @@ const LEVELS: Record<Level, string> = {
   3: 'The writer can say why. Ask for a reason, a comparison or a feeling that takes two parts. N3.',
 };
 
-const LEAD = (asked: string[], level: Level, weave: PointId | null): string =>
+const LEAD = (ask: Extract<Ask, { kind: 'lead' }>): string =>
   [
-    'The writer wants to be led, one small step at a time. Give the next step, so that the next sentence comes by itself. It goes on from the last thing on the page.',
-    LEVELS[level],
-    'If the page is empty, begin with something small from this morning or yesterday. Never ask about health, money or a quarrel unless the page speaks of it.',
-    weave
-      ? `If it comes about naturally, let the answer need this: ${named(weave).en}. Don't mention it.`
+    'The writer builds the page piece by piece and picks each next piece from choices. Give the pieces that can come next, directly after the last letter on the page. If the last sentence is unfinished, go on with it, so that page and piece together are natural, correct Japanese; never repeat what already stands there. If it is finished, a piece begins a new sentence that goes on from it.',
+    ask.question
+      ? `The question the writer is answering: ${ask.question}`
+      : `First ask one new question that goes on from the page. ${LEVELS[ask.level]} Never ask about health, money or a quarrel unless the page speaks of it.${ask.asked.length > 0 ? ` Already asked, so ask something else: ${ask.asked.slice(-6).join(' / ')}` : ''}${ask.weave ? ` If it comes about naturally, let the answers need this: ${named(ask.weave).en}.` : ''} The pieces then answer that question in a new sentence.`,
+    'Three levels: 1 short and simple, N5, usually ends the sentence. 2 one more detail (where, when, with whom, how), N4, may stop at a natural breath. 3 a reason, a contrast, a feeling or a comparison, N3, may stop at a natural breath.',
+    'Write as Japanese adults write, with kanji where they are usual and no comma after を, が or a bare と. A piece has at most 18 characters. The pieces differ in meaning, so that different lives fit, also "no" and "nothing".',
+    ask.used.length > 0 ? `Already offered, so give others: ${ask.used.join(' / ')}` : '',
+    'Answer at once, without planning, in plain lines and nothing else, with the fields separated by |',
+    ask.question ? '' : 'First: ?|the question, at most 25 characters|the same in English',
+    ask.typed
+      ? `Then, only if the writer's last sentence holds a clear mistake: !|the wrong words exactly as they stand on the page|the right words|the one name that fits best from this list: ${Object.keys(POINTS).join(', ')}|one short plain English reason`
       : '',
-    asked.length > 0 ? `Already asked, so ask something else: ${asked.slice(-6).join(' / ')}` : '',
-    '"ja": the question, natural Japanese, at most 25 characters. "en": the same in English. "start": the first few words of a possible answer, which the writer goes on from; it stops before the part that is asked for. "words": up to three words that may help, "reading" in hiragana.',
-    'Answer as {"ja":"","en":"","start":"","words":[{"ja":"","reading":"","en":""}]}',
+    'Then nine lines, the levels in the order 1 2 3 1 2 3 1 2 3: level|piece|the whole piece in hiragana|English',
+    'Then a look ahead, two lines for each of the nine: >number of the choice, 1 to 9|a piece that can follow it|hiragana|English',
   ]
     .filter(Boolean)
     .join('\n');
@@ -109,7 +126,7 @@ const JUDGE = (point: PointId, task: string, answer: string, tried: string): str
 function task(ask: Ask): string {
   switch (ask.kind) {
     case 'lead':
-      return LEAD(ask.asked, ask.level, ask.weave);
+      return LEAD(ask);
     case 'look':
       return LOOK;
     case 'also':
@@ -127,8 +144,8 @@ export const words = (ask: Ask): string =>
 const str = (v: unknown, longest: number): v is string =>
   typeof v === 'string' && v.length <= longest;
 
-const strings = (v: unknown, longest: number): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => str(x, longest)).slice(-12) : [];
+const strings = (v: unknown, longest: number, most = 12): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => str(x, longest)).slice(-most) : [];
 
 const isLevel = (v: unknown): v is Level => v === 1 || v === 2 || v === 3;
 
@@ -141,7 +158,10 @@ export function accept(v: unknown): Ask | null {
   if (kind === 'look') return page.trim() === '' ? null : { kind, page };
   if (kind === 'lead' && isLevel(level)) {
     const weave = isPoint(o['weave']) ? o['weave'] : null;
-    return { kind, page, asked: strings(o['asked'], 80), level, weave };
+    const question = str(o['question'], 80) ? o['question'] : null;
+    const used = strings(o['used'], 40, 27);
+    const typed = o['typed'] === true;
+    return { kind, page, question, asked: strings(o['asked'], 80), level, weave, used, typed };
   }
   if (kind === 'also') {
     const { quote, better } = o;

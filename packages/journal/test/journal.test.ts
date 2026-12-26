@@ -238,8 +238,19 @@ describe('what the model is asked', () => {
 
   it('takes only its five questions from outside', () => {
     expect(accept({ kind: 'look', page: TEXT })).toEqual({ kind: 'look', page: TEXT });
-    const lead = { kind: 'lead', page: '', asked: ['a', 3], level: 2, weave: 'nonsense' };
-    expect(accept(lead)).toEqual({ ...lead, asked: ['a'], weave: null });
+    const lead = {
+      kind: 'lead',
+      page: '',
+      question: 'どこ？',
+      asked: ['a', 3],
+      level: 2,
+      weave: 'nonsense',
+      used: ['b', null],
+      typed: 'yes',
+    };
+    const taken = { ...lead, asked: ['a'], weave: null, used: ['b'], typed: false };
+    expect(accept(lead)).toEqual(taken);
+    expect(accept({ ...lead, question: 'x'.repeat(81) })).toEqual({ ...taken, question: null });
     const drill = { kind: 'drill', page: 'x', point: 'wa-ga', as: 'gap', level: 1, used: [] };
     expect(accept(drill)).toEqual(drill);
     const judge = { kind: 'judge', page: 'x', point: 'wa-ga', task: 't', answer: '', tried: 'y' };
