@@ -1,5 +1,28 @@
 {
   "about": "Readings the tokeniser gets wrong in these two decks (review finding F17). build.py applies them after tokenising and before ruby is built; they do not touch the app-wide lexicon in docs/content/reading-overrides.json. A rule sets `reading` (hiragana) on `surface` where the text right before it ends with a match of `after` and the text right after it starts with a match of `before` (both regexes, empty = anything). With `cards`, it applies only to the passages those card ids (from ids.json) are built from. A rule that matches nothing fails the build. tools/kotoba-deck-ruby.fixtures.json lists the readings the shipped decks must and must not show.",
+  "sharedSurfaces": [
+    ["何", "を"],
+    ["何", "が"],
+    ["何", "かしら"],
+    ["何", "より"],
+    ["日本", "語"],
+    ["仕様", "書"],
+    ["紀元", "前"],
+    ["ベル", "研究", "所"],
+    ["世界", "中"],
+    ["一晩", "中"],
+    ["八", "歳"],
+    ["二十", "四", "時間"],
+    ["七", "日間"],
+    ["1", "日", "で"],
+    ["1", "日", "後"],
+    ["3", "月"],
+    ["四", "月"],
+    ["7", "月"],
+    ["７", "月"],
+    ["9", "月"],
+    ["10", "月"]
+  ],
   "rules": [
     {
       "surface": "一",

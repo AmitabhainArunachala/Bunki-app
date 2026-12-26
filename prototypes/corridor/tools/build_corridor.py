@@ -170,9 +170,9 @@ def ruby_pairs_from_markup(text: str) -> list[dict]:
 # The reading-override lexicon (RENKAN R3-A, hunt P1): UniDic guesses name
 # readings statistically and misteaches exactly the compounds the flagship
 # texts introduce (天之御中主神 → 神(しん)). The committed lexicon carries the
-# human-curated readings; it is applied AT TOKENIZATION TIME so every consumer
-# of tokenise() — shelf mint, feed mint, archive mint, verifiers — sees the
-# same truth. Splits stay UniDic's; only r/f change, marked rs:"lexicon".
+# human-curated readings. All article producers and verifiers use the full
+# lexicon. Decks can select the entries they share with articles.
+# Splits stay UniDic's; only r/f change, marked rs:"lexicon".
 READING_OVERRIDES_PATH = REPO / "docs/content/reading-overrides.json"
 _READING_OVERRIDES: list[dict] | None = None
 
@@ -195,7 +195,7 @@ def load_reading_overrides() -> list[dict]:
     return _READING_OVERRIDES
 
 
-def apply_reading_overrides(tokens: list[dict]) -> list[dict]:
+def apply_reading_overrides(tokens: list[dict], entries: list[dict] | None = None) -> list[dict]:
     """Patch token readings in place where an override sequence matches.
 
     Matching is exact adjacent token surfaces, greedy left-to-right,
@@ -204,11 +204,16 @@ def apply_reading_overrides(tokens: list[dict]) -> list[dict]:
     prescribes — even when UniDic already agreed — is marked rs:"lexicon".
     A null reading leaves its token untouched (context guard only).
     """
-    entries = load_reading_overrides()
+    # Most surfaces start no rule. Keep the lexicon's longest-first order within each group.
+    by_first: dict[str, list[dict]] = {}
+    if entries is None:
+        entries = load_reading_overrides()
+    for entry in entries:
+        by_first.setdefault(entry["surfaces"][0], []).append(entry)
     i = 0
     while i < len(tokens):
         matched = None
-        for entry in entries:
+        for entry in by_first.get(tokens[i]["s"], ()):
             surfaces = entry["surfaces"]
             if i + len(surfaces) <= len(tokens) and all(
                 tokens[i + j]["s"] == surfaces[j] for j in range(len(surfaces))
@@ -264,12 +269,14 @@ def apply_segment_overrides(tokens: list[dict]) -> list[dict]:
     """Replace each matched run of tokens with the entry's tokens, greedy
     left to right, longest entry first; replaced tokens are marked
     rs:"segment"."""
-    entries = load_segment_overrides()
+    by_first: dict[str, list[dict]] = {}
+    for entry in load_segment_overrides():
+        by_first.setdefault(entry["match"][0]["s"], []).append(entry)
     out: list[dict] = []
     i = 0
     while i < len(tokens):
         matched = None
-        for entry in entries:
+        for entry in by_first.get(tokens[i]["s"], ()):
             want = entry["match"]
             after = entry.get("after")
             if (
@@ -299,7 +306,7 @@ def apply_segment_overrides(tokens: list[dict]) -> list[dict]:
     return out
 
 
-def tokenise(text: str, tagger) -> list[dict]:
+def tokenise(text: str, tagger, *, reading_overrides: list[dict] | None = None) -> list[dict]:
     from corpus.grading._mecab import is_content, is_punct
 
     tokens: list[dict] = []
@@ -317,7 +324,7 @@ def tokenise(text: str, tagger) -> list[dict]:
                 "c": bool(is_content(tok)) and not is_punct(tok),
             }
         )
-    return apply_reading_overrides(apply_segment_overrides(tokens))
+    return apply_reading_overrides(apply_segment_overrides(tokens), reading_overrides)
 
 
 def ruby_spans(markup: str) -> tuple[str, list[tuple[int, int, str]]]:
