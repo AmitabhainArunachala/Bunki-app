@@ -19,7 +19,8 @@ import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord, waitForJourneyStart } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
@@ -103,6 +104,7 @@ async function attestRuntime(fixture, start, label) {
 async function navigate(fixture, { protectedState = false } = {}) {
   const start = fixture.assetLoads.length;
   await fixture.page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(fixture.page, protectedState);
+  if (!protectedState) await waitForJourneyStart(fixture.page); // the start's own write, before any whole-record baseline
   await attestRuntime(fixture, start, 'front-door');
 }
 async function launch(fixture, { offline = false, protectedState = false } = {}) {
@@ -426,7 +428,7 @@ async function importUi(fixture, file) {
   const timeOrigin = await fixture.page.evaluate(() => performance.timeOrigin), start = fixture.assetLoads.length;
   await answeringRestore(fixture.page, async () => { await fixture.page.locator('#import-file').setInputFiles(file);
     await fixture.page.waitForFunction(prior => performance.timeOrigin !== prior && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
-  await ready(fixture.page); await attestRuntime(fixture, start, 'actual-ui-import-reload');
+  await ready(fixture.page); await waitForJourneyStart(fixture.page); await attestRuntime(fixture, start, 'actual-ui-import-reload');
 }
 
 define('ordinary-drafts-restart-export-restore-offline', async fixture => {
@@ -520,11 +522,14 @@ define('ordinary-drafts-restart-export-restore-offline', async fixture => {
   await importUi(fixture, exported.file);
   const restored = await snapshot(fixture, 'same-installation-local-checkpoint-restored');
   const currentKeys = new Set(recoveryBaseline.record.sentenceDrafts.entries.map(row => JSON.stringify([row.entryId, row.mode])));
-  const expectedRecord = { ...exported.before.record,
+  const committedRecord = { ...exported.before.record,
     teacherDrafts: exported.before.record.teacherDrafts,
     sentenceDrafts: { version: 1, entries: [...exported.before.record.sentenceDrafts.entries.filter(row => !currentKeys.has(JSON.stringify([row.entryId, row.mode]))),
       ...recoveryBaseline.record.sentenceDrafts.entries] } };
-  assert.deepEqual(restored.record, expectedRecord, 'Restore keeps the current exact tuple rows and imports only absent draft tuples');
+  // The restore keeps the current exact tuple rows and imports only absent draft tuples; its one journey write is rebuilt here.
+  const expectedRecord = assertRestoredJourney({ checkpoint: recoveryBaseline, after: restored, expectedRecord: committedRecord,
+    expectedArchive: exported.before.archive, manifest });
+  assert.deepEqual(restored.record, expectedRecord);
   assert.deepEqual(restored.archive, exported.before.archive);
   assert.deepEqual(restored.installation, recoveryBaseline.installation, 'Restore retains the same installation authority');
   for (const kind of ['operation', 'actor', 'outbox']) assert.deepEqual(restored.rows.filter(row => row.kind === kind),

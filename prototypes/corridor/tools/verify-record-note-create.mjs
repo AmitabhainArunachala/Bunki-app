@@ -10,7 +10,8 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecordSnapshot, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
+import { readAppRecordSnapshot, armRecordWriteFailure, clearRecordWriteFailure, waitForJourneyStart } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
 async function answeringRestore(page, run) {
@@ -452,7 +453,8 @@ try {
         errorName: error.name, message: error.message, stack: error.stack, pageUrl: page.url(), recent: [...recent] }));
       const began = Date.now();
       try {
-        if (kind === 'ui') { await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await ready(page); }
+        if (kind === 'ui') { await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await ready(page);
+          await waitForJourneyStart(page); } // the start's own write, before the baseline every later comparison uses
         else await initializeHost(page, { kind });
         const initial = await admit(page, evidence, 'initial-installed-native-state');
         assert.equal(initial.snapshot.replica.operations.length, 0); assert.equal(initial.snapshot.actor.sequence, 0);
@@ -529,14 +531,18 @@ try {
         const reopened = await admit(page, evidence, 'reopened-native-history'); assert.deepEqual(reopened.rows, exported.after.rows); await assertUiNotes(page, reopened);
         assert.equal(await page.locator('#personal-note-input').inputValue(), '');
         assert.equal(await page.locator('#note-input').inputValue(), 'Independent builder feedback draft');
+        const checkpoint = await readAppRecordSnapshot(page);
         await page.evaluate(() => { window.__ownNoteImportDocument = true; });
         await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(exported.file);
           await page.waitForFunction(() => !window.__ownNoteImportDocument && document.body.dataset.ready === '1'); });
-        await tray(page);
+        await waitForJourneyStart(page); await tray(page);
         const restored = await admit(page, evidence, 'own-journal-ui-backup-restored');
-        assert.deepEqual(restored.record, exported.backup.record, 'Explicit restore uses the actual file, whose stats precede the export timestamp');
-        assert.deepEqual(restored.archive, exported.backup.archive);
-        rootsUnchanged(next, restored);
+        // The file's record, whose stats precede the export timestamp, and the one write that retires its journey.
+        const expectedRecord = assertRestoredJourney({ checkpoint, after: await readAppRecordSnapshot(page),
+          expectedRecord: exported.backup.record, manifest });
+        assert.deepEqual(restored.record, expectedRecord, 'Explicit restore uses the actual file');
+        assert.deepEqual(exported.backup.record, next.record); assert.deepEqual(restored.archive, next.archive);
+        assert.deepEqual(restored.installation, next.installation, 'A restore cannot replace installation or scope');
         assert.deepEqual(restored.snapshot.actor, reopened.snapshot.actor, 'Restoring exact existing own history cannot allocate a new event');
         assert.deepEqual(restored.snapshot.replica, reopened.snapshot.replica);
         assert.deepEqual(restored.snapshot.outbox, reopened.snapshot.outbox, 'Own backup restore cannot replay the outbox');

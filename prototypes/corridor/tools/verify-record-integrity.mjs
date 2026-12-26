@@ -15,7 +15,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
-import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord, waitForJourneyStart } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). A page that imports answers exactly that question, with
  * record-fixture-support's selectBackupFile checks, for as long as it lives: an interrupted or refused restore asks before
@@ -38,6 +39,7 @@ const OUT = resolveCorridorEvidence();
 const ROOT = resolveCorridorSite();
 assert.equal(process.env.KAIRO_RECORD_SOURCE, undefined, 'Integrity must test the selected immutable runtime without source overrides');
 const artifact = verifyBundledArtifact(ROOT);
+const manifest = JSON.parse(readFileSync(resolve(ROOT, 'build-identity.json'), 'utf8'));
 const sourceHash = createHash('sha256').update(readFileSync(resolve(ROOT, 'corridor.js'))).digest('hex');
 const verifierSha256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
 const FILTERS = new Set(process.argv.filter((arg) => arg.startsWith('--case=')).map((arg) => arg.slice(7)));
@@ -75,7 +77,14 @@ const engineVersion = browser.version();
 
 async function boot(page, prefix = '') {
   await page.goto(`${base}/${prefix}index.html?entry=shelf&ui=bi`);
+  await started(page);
+}
+/** Ready, and for an active record also the one journey write that follows it: every row compares whole records, so none
+ * begins before that write. A refused or quarantined start has no active record and writes nothing; its row proves that. */
+async function started(page) {
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+  const { target } = await state(page);
+  if (target?.documents.find((row) => row.collection === 'kairo:migration')?.value.phase === 'active') await waitForJourneyStart(page);
 }
 async function legacyArchive(page, { version = 3, turns = [], journals = [], malformed = false, hold = false } = {}) {
   await page.evaluate(async ({ version, turns, journals, malformed, hold }) => {
@@ -200,7 +209,7 @@ async function imported(page, value, reload = true) {
   await page.locator('#import-file').setInputFiles({ name: 'synthetic-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
   if (reload) {
     await page.waitForFunction((marker) => window.__integrityDocument !== marker, marker, { timeout: 20000 });
-    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+    await started(page);
   }
 }
 async function rejectedImport(page, value) {
@@ -322,9 +331,12 @@ try {
     assert.deepEqual((await legacyDisk(reopened)).journals, []);
   }, { turns: [originalTurn] });
   await test('full-backup-restores-unreferenced-and-contextual-conversations', async ({ page }) => {
-    const before = await state(page); const value = await exported(page); await imported(page, value);
+    const before = await state(page); const value = await exported(page);
+    const checkpoint = await readAppRecordSnapshot(page); await imported(page, value);
     const after = await state(page);
-    assert.deepEqual(after.archive, before.archive); assert.deepEqual(after.record, value.record);
+    assert.deepEqual(after.archive, before.archive);
+    // Every root of the file is back; the imported journey is retired by exactly one write, which is rebuilt here.
+    assertRestoredJourney({ checkpoint, after: after.target, expectedRecord: value.record, restoreType: `host.restore/${value.version}`, manifest });
   }, { turns: Array.from({ length: 32 }, (_, i) => ({ surface: i % 2 ? 'word-tutor' : 'chat', role: i % 3 ? 'assistant' : 'tutor', content: `Synthetic retained turn ${i}.`, model: 'fixture', ts: 1700000001000 + i, xid: i % 2 ? `exchange-${i}` : 'unreferenced', contextRef: `word:学校-${i}`, future: { keep: i } })) });
   await test('durable-chat-and-readings-survive-save-export-and-reselection', async ({ page }) => {
     await submitNote(page, 'Synthetic save without truncation.'); await boot(page);
@@ -342,8 +354,11 @@ try {
     assert.equal((await reached(point)).nativeCompleted, true, 'native complete precedes app acknowledgment');
     await closePaused(point); await selecting.catch(() => {});
     const reopened = await context.newPage(); await boot(reopened); const after = await state(reopened);
-    assert.deepEqual(after.record, before.record); assert.deepEqual(after.archive, [incomingTurn]);
-    assert.equal(after.target.revision, before.target.revision + 1); assert.equal(after.legacyRaw, before.legacyRaw);
+    assert.deepEqual(after.archive, [incomingTurn]); assert.equal(after.legacyRaw, before.legacyRaw);
+    // One committed restore, finished by the next start, and that start's one journey write. Nothing else moved.
+    assertRestoredJourney({ checkpoint: before.target, after: after.target, expectedRecord: before.record,
+      expectedArchive: { version: 1, turns: [incomingTurn] }, restoreType: 'host.restore/1', manifest });
+    assert.equal(after.target.revision, before.target.revision + 2);
     assert.deepEqual((await legacyDisk(reopened)).journals, []);
   }, { turns: [originalTurn] });
   await test('unknown-record-during-import-quarantines-all-competing-bytes', async ({ context, page }) => {
