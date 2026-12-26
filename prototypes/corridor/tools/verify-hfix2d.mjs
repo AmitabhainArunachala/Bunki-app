@@ -10,12 +10,21 @@
  *       tags — JA: the school terms (名詞, 動詞（五段・他動詞）, 動詞（一段・他動詞）, する動詞（他動詞）,
  *       い形容詞, な形容詞, 副詞); EN: one plain line, no parentheses, no romaji ("godan verb, transitive").
  *       です・だ read 助動詞（断定） once (r3); ずる verbs read 動詞（サ変・ずる・他動詞） (r3).
- *   K   the word page's kanji rows: in 日本語 a keyword that exists only in English is replaced by the
- *       kanji's own reading (or left out); in EN the keyword stays. Okurigana only from the written word
- *       (r3): 時々 とき (the 々 stops it), 三つ みっ（つ）, 四つ よっ（つ）, 羽 はね, 形 かたち,
- *       試合・場合 あい, plus 暖かい あたた（かい） (the longest kun), 食べ物 た（べ） (the written part),
- *       組合 くみ (no okurigana claimed inside a compound). Label surfaces (.sense-pos, the rows'
- *       .row-main, .eyebrow) carry no Latin in 日本語 mode beyond the licence identifiers.
+ *   K   the word page's kanji rows, each compared as the exact text of its .row-main. In 日本語 a row reads
+ *       the kanji's own sound in this word (or nothing), never English. In EN the row keeps that sound
+ *       and English follows only where this word supports it (b328ae0b1 and fae5875a8, 2026-12-17;
+ *       cd4661dbf, 2026-12-26): a sense of the kanji that one of the word's own first two translations
+ *       contains (書く か（く）write; 勉強 ベン・キョウ and no English, "study, diligence" hold neither
+ *       kanji's sense; 来る none either, "come" alone is too general to stand as a sense), or, where the
+ *       dictionary entry has one plain sense and its sounds align, the labelled keyword (食べ物
+ *       た · Dictionary keyword food). A word that is one kanji leads with that kanji's own name, then the
+ *       sound, then a supported sense that differs from the name (本 Bookホン, 形 Shapeかたちform).
+ *       Okurigana only from the written word (r3): 時々 とき (the 々 stops it), 三つ みっ（つ）, 四つ
+ *       よっ（つ）, 羽 はね, 形 かたち, 試合・場合 あい, plus 暖かい あたた（かい） (the longest kun), 組合
+ *       くみ (no okurigana claimed inside a compound). A sound the entry verifies is the kanji's own
+ *       part alone (食べ物 た: the べ is the word's), and two kanji that meet at a doubled consonant
+ *       read as they sound (一生 イッ・ショウ). Label surfaces (.sense-pos, the rows' .row-main,
+ *       .eyebrow) carry no Latin in 日本語 mode beyond the licence identifiers.
  *   C   the quiet usage tags keep C1: .sense-usage reads ≥ 4.5:1 against its sheet in all 11 worlds (r3;
  *       r2's opacity 0.75 read 3.2–4.4 in 8 of them).
  *   G   Guided's start box stays seated: the begin control is inside the first viewport at 390; the field
@@ -75,48 +84,55 @@ const check = (name, pass, detail = '') => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// row.ja / row.en · the exact text of each kanji row's .row-main, in printed order; its parts stand with no space
+// between them, as textContent gives them. 日本語: the kanji's sound in this word, '' where the reading gives none.
+// EN: [the kanji's own name, only when the word is that one kanji] + the same sound + [the labelled
+// "Dictionary keyword …", or a sense of the kanji that one of the word's first two translations contains].
+// Each value was derived from the rule and the built data, then compared with the page (header, K).
 const WORDS = [
-  { q: '書く', ja: ['動詞（五段・他動詞）'], en: ['godan verb, transitive'], jaCount: 1, enCount: 1, row: { ja: ['か（く）'], en: ['Write'] } },
-  { q: '食べる', ja: ['動詞（一段・他動詞）'], en: ['ichidan verb, transitive'], jaCount: 1, enCount: 1, row: { ja: ['た（べる）'], en: ['Eat'] } },
+  { q: '書く', ja: ['動詞（五段・他動詞）'], en: ['godan verb, transitive'], jaCount: 1, enCount: 1, row: { ja: ['か（く）'], en: ['か（く）write'] } },
+  { q: '食べる', ja: ['動詞（一段・他動詞）'], en: ['ichidan verb, transitive'], jaCount: 1, enCount: 1, row: { ja: ['た（べる）'], en: ['た（べる）eat'] } },
   { q: '勉強', ja: ['名詞', '名詞 · する動詞（他動詞）', '名詞 · する動詞（自動詞）', '名詞 · する動詞（自動詞・他動詞）'],
     en: ['noun', 'noun · suru verb, transitive', 'noun · suru verb, intransitive', 'noun · suru verb, intransitive and transitive'],
-    jaCount: 4, enCount: 4, row: { ja: ['ベン', 'キョウ'], en: ['Exertion', 'Strong'] } },
-  { q: '高い', ja: ['い形容詞'], en: ['i-adjective'], jaCount: 1, enCount: 1, row: { ja: ['たか（い）'], en: ['Tall'] } },
-  { q: '静か', ja: ['な形容詞'], en: ['na-adjective'], jaCount: 1, enCount: 1, row: { ja: ['しず（か）'], en: ['Quiet'] } },
+    jaCount: 4, enCount: 4, row: { ja: ['ベン', 'キョウ'], en: ['ベン', 'キョウ'] } },
+  { q: '高い', ja: ['い形容詞'], en: ['i-adjective'], jaCount: 1, enCount: 1, row: { ja: ['たか（い）'], en: ['たか（い）high'] } },
+  { q: '静か', ja: ['な形容詞'], en: ['na-adjective'], jaCount: 1, enCount: 1, row: { ja: ['しず（か）'], en: ['しず（か）quiet'] } },
   { q: '本', ja: ['名詞', '接頭辞', '助数詞'], en: ['noun', 'prefix', 'counter'], jaCount: 3, enCount: 3,
-    usage: { ja: ['〔スポーツ〕', '〔武道〕'], en: ['sports', 'martial arts'] }, row: { ja: ['ホン'], en: ['Book'] } },
+    usage: { ja: ['〔スポーツ〕', '〔武道〕'], en: ['sports', 'martial arts'] }, row: { ja: ['ホン'], en: ['Bookホン'] } },
   { q: 'ため', ja: ['名詞 · 副詞'], en: ['noun · adverb'], jaCount: 1, enCount: 1,
-    usage: { ja: ['〔ふつうかなで書く〕'], en: ['usually written in kana'] }, entryWide: true, row: { ja: ['ため'], en: ['Do'] } },
-  { q: '来る', ja: ['動詞（カ変・自動詞）', '補助動詞（カ変）'], en: ['kuru verb, intransitive', 'kuru subsidiary verb'], row: { ja: ['く（る）'], en: ['Come'] } },
-  { q: '見る', ja: ['動詞（一段・他動詞）', '補助動詞（一段）'], en: ['ichidan verb, transitive', 'ichidan subsidiary verb'], row: { ja: ['み（る）'], en: ['See'] } },
+    usage: { ja: ['〔ふつうかなで書く〕'], en: ['usually written in kana'] }, entryWide: true, row: { ja: ['ため'], en: ['Doためgood'] } },
+  { q: '来る', ja: ['動詞（カ変・自動詞）', '補助動詞（カ変）'], en: ['kuru verb, intransitive', 'kuru subsidiary verb'], row: { ja: ['く（る）'], en: ['く（る）'] } },
+  { q: '見る', ja: ['動詞（一段・他動詞）', '補助動詞（一段）'], en: ['ichidan verb, transitive', 'ichidan subsidiary verb'], row: { ja: ['み（る）'], en: ['み（る）see'] } },
   { q: 'ゆっくり', ja: ['副詞', '副詞（と） · する動詞', '副詞 · する動詞'], en: ['adverb', 'to-adverb · suru verb', 'adverb · suru verb'],
     usage: { ja: ['〔擬音語・擬態語〕'], en: ['onomatopoeic or mimetic word'] }, row: { ja: [], en: [] } },
   // r3 · the copula reads 助動詞（断定） once (r2 printed 助動詞 twice), and a ずる verb names サ変
   { q: 'です', ja: ['助動詞（断定）'], en: ['copula'], row: { ja: [], en: [] } },
-  { q: '信ずる', ja: ['動詞（サ変・ずる・他動詞）'], en: ['zuru verb, transitive'], row: { ja: ['シン'], en: ['Faith'] } },
+  { q: '信ずる', ja: ['動詞（サ変・ずる・他動詞）'], en: ['zuru verb, transitive'], row: { ja: ['シン'], en: ['シン'] } },
   // r3 · okurigana only from the kana the word itself writes: the 々 stops it (時々), the written kana
   // decides the parens (三つ, 四つ), none is invented from the reading (羽, 形, 試合, 場合)
-  { q: '時々', row: { ja: ['とき'], en: ['Time'] } },
-  { q: '三つ', row: { ja: ['みっ（つ）'], en: ['Three'] } },
-  { q: '四つ', row: { ja: ['よっ（つ）'], en: ['Four'] } },
-  { q: '羽', row: { ja: ['はね'], en: ['Feathers'] } },
-  { q: '形', row: { ja: ['かたち'], en: ['Shape'] } },
-  { q: '試合', row: { ja: ['シ', 'あい'], en: ['Test', 'Fit'] } },
-  { q: '場合', row: { ja: ['ば', 'あい'], en: ['Location', 'Fit'] } },
-  // r3, my three: the longest kun wins (暖かい), a compound keeps the written part (食べ物), and inside a
-  // compound no okurigana is claimed (組合)
-  { q: '暖かい', row: { ja: ['あたた（かい）'], en: ['Warmth'] } },
-  { q: '食べ物', row: { ja: ['た（べ）', 'もの'], en: ['Eat', 'Thing'] } },
-  { q: '組合', row: { ja: ['くみ', 'あい'], en: ['Association', 'Fit'] } },
+  { q: '時々', row: { ja: ['とき'], en: ['とき'] } },
+  { q: '三つ', row: { ja: ['みっ（つ）'], en: ['みっ（つ）three'] } },
+  { q: '四つ', row: { ja: ['よっ（つ）'], en: ['よっ（つ）four'] } },
+  { q: '羽', row: { ja: ['はね'], en: ['Feathersはね'] } },
+  { q: '形', row: { ja: ['かたち'], en: ['Shapeかたちform'] } },
+  { q: '試合', row: { ja: ['シ', 'あい'], en: ['シ', 'あい'] } },
+  { q: '場合', row: { ja: ['ば', 'あい'], en: ['ば', 'あい'] } },
+  // r3, my three: the longest kun wins (暖かい), and inside a compound no okurigana is claimed (組合). 食べ物
+  // and 組合 are one-sense entries whose sounds align, so the entry's own sound stands: the kanji's part alone
+  // (食べ物 た, no longer た（べ）), with the labelled keyword in EN where one kanji alone owns the translation
+  { q: '暖かい', row: { ja: ['あたた（かい）'], en: ['あたた（かい）'] } },
+  { q: '食べ物', row: { ja: ['た', 'もの'], en: ['たDictionary keyword food', 'もの'] } },
+  { q: '組合', row: { ja: ['くみ', 'あい'], en: ['くみDictionary keyword association', 'あい'] } },
   // r4 · a reading may not swallow the next kanji's kana: the backtracking split leaves every kanji its own
-  { q: '一月', row: { ja: ['ひと', 'つき'], en: ['One', 'Month'] } },
-  { q: '口調', row: { ja: ['ク', 'チョウ'], en: ['Mouth', 'Tune'] } },
-  { q: '黒色', row: { ja: ['くろ', 'いろ'], en: ['Black', 'Color'] } },
+  { q: '一月', row: { ja: ['ひと', 'つき'], en: ['ひとone', 'つきmonth'] } },
+  { q: '口調', row: { ja: ['ク', 'チョウ'], en: ['ク', 'チョウtone'] } },
+  { q: '黒色', row: { ja: ['くろ', 'いろ'], en: ['くろblack', 'いろ'] } },
   // r4 fix · a path completes only at the end of the reading, stepping the word's own kana, and no kanji
-  // matches after a blank: 男の人 splits おとこ・ひと (the の is stepped), 一生 and 狩人's 人 stay honest blanks
-  { q: '男の人', row: { ja: ['おとこ', 'ひと'], en: ['Male', 'Person'] } },
-  { q: '一生', row: { ja: ['', ''], en: ['One', 'Life'] } },
-  { q: '狩人', row: { ja: ['かり', ''], en: ['Hunt', 'Person'] } },
+  // matches after a blank: 男の人 splits おとこ・ひと (the の is stepped), 狩人's 人 stays an honest blank. 一生 was
+  // blank too until two kanji that meet at a doubled consonant were read as they sound (イッ・ショウ, b328ae0b1)
+  { q: '男の人', row: { ja: ['おとこ', 'ひと'], en: ['おとこ', 'ひと'] } },
+  { q: '一生', row: { ja: ['イッ', 'ショウ'], en: ['イッ', 'ショウlife'] } },
+  { q: '狩人', row: { ja: ['かり', ''], en: ['かり', ''] } },
 ];
 const JA_PLAIN = /^[ぁ-ゖァ-ヶー一-鿯々〇〻（）・·０-９ ]+$/u; // no Latin on a JA label: kana, kanji, parens, ・/·, spaces, full-width digits
 const EN_PLAIN = /^[a-z][a-z ·,'-]*$/u; // one plain English line, no parentheses, no romaji tags
@@ -140,8 +156,9 @@ async function session(browserType, { width, height, ui, theme }) {
   if (CONTROL === 'keyword-revert') {
     await context.route('**/corridor.js', async (route) => {
       const text = await (await route.fetch()).text();
-      const anchor = "const keyword = S.lang === 'ja' ? inWord[charIndex] : D.kanji[c].m;";
-      const edited = text.replace(anchor, 'const keyword = D.kanji[c].m;');
+      // the old screen back: every row carries the kanji's isolated English keyword again, in both modes
+      const anchor = "sense: String(senses[charIndex]?.meaning || '').trim(), kin: line };";
+      const edited = text.replace(anchor, "sense: String(D.kanji[c]?.m || ''), kin: line };");
       if (edited === text) throw new Error('keyword-revert anchor missing');
       return route.fulfill({ body: edited, contentType: 'text/javascript' });
     });
@@ -221,7 +238,7 @@ async function wordRows(engine, browserType, word) {
     }
     const wantRows = word.row[lang];
     if (wantRows.length || facts.rows.length) {
-      check(`K · ${engine} · ${word.q} · ${lang} · the kanji rows read ${lang === 'ja' ? 'the kanji’s own readings (or nothing)' : 'the English keyword'}`,
+      check(`K · ${engine} · ${word.q} · ${lang} · the kanji rows read ${lang === 'ja' ? 'the kanji’s own readings (or nothing)' : 'the in-word sound, then only the English this word supports (a lone kanji: its name first)'}`,
         JSON.stringify(facts.rows.map((r) => r.main)) === JSON.stringify(wantRows), facts.rows);
       if (lang === 'ja') for (const row of facts.rows) check(`K · ${engine} · ${word.q} · ja · no Latin beside ${row.glyph}`, !/[A-Za-z]/u.test(row.main), row.main);
     }

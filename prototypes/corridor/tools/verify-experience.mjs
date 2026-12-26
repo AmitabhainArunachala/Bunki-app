@@ -77,6 +77,10 @@ async function recoverShelf(){
 }
 async function closeSheet(){await sleep(800);await click(await entryCloseSelector(page));await sleep(350);}
 async function sheetHop(name){await role(name);await sleep(850);}
+// 81480a673 (2026-11-10): the look's seal left the room's bar for the gate's menu; its Look row (#nav-look, which carries #theme-seal)
+// opens the same stones. The menu stands open under the stones, so after the choice it is closed the way any menu is, with Escape.
+async function openLook(){await click('#bar-gate');await click('#gate-menu #nav-look');await page.locator('.world-picker').waitFor();}
+async function pickLook(seal,pause){await page.locator('.world-picker .world-stone',{hasText:seal}).click();await sleep(pause);if(await visible('#gate-menu')){await page.keyboard.press('Escape');await page.locator('#gate-menu').waitFor({state:'detached'});}}
 async function noOverflow(id){await check(id,'No horizontal document overflow',async()=>{const d=await page.evaluate(()=>({w:innerWidth,sw:document.documentElement.scrollWidth}));assert.ok(d.sw<=d.w+1,JSON.stringify(d));return JSON.stringify(d);});}
 let initial,captured,afterReview,lessonBefore,mockBefore,savedMockAttempt;
 try{
@@ -99,12 +103,14 @@ try{
   await openShelfTools(page);await page.locator('#search').fill('森林');await sleep(650);await click('main .entry-row');await sleep(850);await shot('word-entry','Correct 森林 full entry, readings, kanji and semantic/provenance content');
  });
  await segment('E03-recursive',async()=>{
-  await sheetHop('森 Forest ›');await shot('kanji-mori','森 kanji detail includes readings, components and compounds');
-  await sheetHop('林 component — used in 11 kanji ›');await shot('component-hayashi','A component is a traversable node, not a dead label');
+  // fae5875a8 (2026-12-17): the word page's kanji row also says the kanji's reading in this word and its dictionary keyword
+  await sheetHop('森 シン Dictionary keyword woods forest ›');await shot('kanji-mori','森 kanji detail includes readings, components and compounds');
+  // 5a16f6f77 (2026-12-09), the canonical kanji page: a component is a tile of the page's parts row, found by the part it opens
+  await page.locator('.sheet .kj-part-tile[data-component="林"]').click();await sleep(1130);await shot('component-hayashi','A component is a traversable node, not a dead label');
   await page.getByRole('button',{name:'林 view as a kanji',exact:true}).click();await sleep(850);await shot('component-to-kanji','Containing-kanji door returns to canonical kanji detail');
   await page.locator('.sheet .compound').first().click();await sleep(850);await shot('kanji-to-compound','A compound reopens full word entry through the same sheet');
   await check('E03-browse-no-debt','Recursive browsing does not enroll or grade',async()=>{assert.equal(debt(await state()),debt(initial));});
-  await closeSheet();await openShelfTools(page);await page.locator('#search').fill('森林');await sleep(500);await click('main .entry-row');await sleep(850);await sheetHop('森 Forest ›');
+  await closeSheet();await openShelfTools(page);await page.locator('#search').fill('森林');await sleep(500);await click('main .entry-row');await sleep(850);await sheetHop('森 シン Dictionary keyword woods forest ›');
  });
  await segment('E04-writing',async()=>{
   page.setDefaultTimeout(20000);await click('#strokes-door');await page.locator('#stroke-page').waitFor();await sleep(1100);await shot('writing-dormant','Current writing room, live glyph, usable return; constitutional/control policy mismatch recorded separately');
@@ -117,30 +123,47 @@ try{
   await page.keyboard.press('Escape');await sleep(350);await page.keyboard.press('Escape');await sleep(600);
   await check('E04-return','Two Escapes return from awake room to originating 森 sheet',async()=>{assert.equal(await page.locator('.sheet .hero-glyph').innerText(),'森');assert.equal(await page.locator('#stroke-page').count(),0);});
   await shot('writing-return-context','Original kanji restored rather than generic home');page.setDefaultTimeout(6500);await closeSheet();
-  await click('#theme-seal');await page.locator('.world-picker .world-stone',{hasText:'藍'}).click();await sleep(400);await openShelfTools(page);await page.locator('#search').fill('');
+  await openLook();await pickLook('藍',400);await openShelfTools(page);await page.locator('#search').fill('');
  });
  await segment('E05-reader-capture',async()=>{
   await click('.details-toggle');await shot('shelf-source-details','Source and difficulty detail disclosure stays distinct from mastery');
   await page.locator('.shelf-item:not([data-recommendation]) .shelf-open').filter({hasText:'静かな朝'}).click();await page.locator('.reader .tok.content').first().waitFor();await sleep(900);await shot('reader-initial','Actual Japanese text, reading controls, and clear return');
   await role(/text settings/);await click('[data-dial="spacing:1"]');await click('[data-dial="furigana:2"]');await click('[data-dial="kanji:2"]');await shot('reader-settings','Independent kanji, furigana and spacing settings all accept deliberate input');await click('[data-dial="kanji:0"]');await click('[data-dial="furigana:1"]');await click('[data-dial="spacing:0"]');await role(/text settings/);
-  const token=page.locator('.reader .tok.content').first();await token.click();await page.locator('#mini .mini-gloss').waitFor();await sleep(350);await shot('reader-word-popup','One tap shows the word, its reading and its meaning in a popup, without opening the full entry');
-  await check('E05-one-tap-meaning','One tap shows reading and meaning together, with Save ▾ and the band as the door into the full entry, and writes nothing under the word',async()=>{const p=await page.evaluate(()=>({reading:document.querySelector('#mini .mini-reading')?.textContent||'',gloss:document.querySelector('#mini .mini-gloss')?.textContent||'',save:document.querySelector('#mini #mini-take')?.textContent,door:document.querySelector('#mini button.mini-word[data-action="entry.open"]')?.getAttribute('aria-label'),entryButton:!!document.querySelector('#mini .mini-entry'),under:document.querySelectorAll('.reader .tok-en').length,sheet:!!document.querySelector('#sheet')}));assert.ok(p.reading&&p.gloss&&p.save==='Save'&&p.door==='Open the full entry'&&!p.entryButton&&p.under===0&&!p.sheet,JSON.stringify(p));return p;});
+  // The tap ladder (40405d4b4 and eda6461c1, 2026-10-17; 1ba66d315, 2026-10-19): a word's first tap shows its reading, the second its
+  // English under the word, the third opens the box. The box is no longer one tap away, and the English under the word is the second
+  // rung, so each rung is read as it is reached and the box is held to what it was held to before.
+  const token=page.locator('.reader .tok.content').first();
+  const rungNow=async()=>({rung:await token.getAttribute('data-ladder-rung'),box:await page.locator('#mini').count(),under:await page.locator('.reader .tok-en').count(),sheet:await page.locator('#sheet').count()});
+  const climb=async wanted=>{await token.click();await page.waitForFunction(wanted=>wanted.includes(document.querySelector('.reader .tok.content')?.dataset.ladderRung),wanted);if(await token.getAttribute('data-ladder-rung')==='stage')await page.locator('#mini').waitFor();await sleep(350);return rungNow();};
+  const ladder=[await climb(['reading','gloss','stage'])];
+  if(ladder.at(-1).rung==='reading')ladder.push(await climb(['gloss','stage']));
+  if(ladder.at(-1).rung==='gloss')ladder.push(await climb(['stage']));
+  await page.locator('#mini .mini-gloss').waitFor();await sleep(350);await shot('reader-word-popup','The third tap shows the word, its reading and its meaning in a popup, without opening the full entry');
+  await check('E05-tap-ladder-meaning','The taps climb reading, then meaning under the word, then the box with reading and meaning together, with Save ▾ and the band as the door into the full entry; no rung opens the full entry and only the tapped word has English under it',async()=>{
+   assert.deepEqual(ladder,[{rung:'reading',box:0,under:0,sheet:0},{rung:'gloss',box:0,under:1,sheet:0},{rung:'stage',box:1,under:1,sheet:0}],JSON.stringify(ladder));
+   const p=await page.evaluate(()=>({reading:document.querySelector('#mini .mini-reading')?.textContent||'',gloss:document.querySelector('#mini .mini-gloss')?.textContent||'',save:document.querySelector('#mini #mini-take')?.textContent,door:document.querySelector('#mini button.mini-word[data-action="entry.open"]')?.getAttribute('aria-label'),entryButton:!!document.querySelector('#mini .mini-entry'),under:document.querySelectorAll('.reader .tok-en').length,underOthers:document.querySelectorAll('.reader .tok:not([data-ladder-rung]) .tok-en').length,sheet:!!document.querySelector('#sheet')}));assert.ok(p.reading&&p.gloss&&p.save==='Save'&&p.door==='Open the full entry'&&!p.entryButton&&p.under===1&&p.underOthers===0&&!p.sheet,JSON.stringify(p));return JSON.stringify({ladder,box:p});});
   await click('#mini button.mini-word');await sleep(850);
   await check('E06-pre-capture-no-debt','Passive reading/lookups create no review debt',async()=>{assert.equal(debt(await state()),debt(initial));});
   await page.locator('#sheet-take').waitFor();const label=await page.locator('#sheet-take').getAttribute('aria-label');
   await check('E06-explicit-enrollment-label','The chosen take control says Save — the one verb the slip and the menu use — with aria-pressed carrying its state',()=>{assert.equal(label,'Save');return `User explicitly chose ${label}: one verb for one act on this sheet.`;});
   // SAVE (2026-11-11): Save asks where the word goes first (a drawer under the bar); Review, the study queue, is picked
+  // 5a2e2e367 (2026-12-20) and cab9c6108 (2026-12-21): a saved word is a card at once. Picking Review on a page's Save keeps the word
+  // as a started card; the start that used to be a second step on Today is part of this Save, and E06-capture holds Save to it.
   await click('#sheet-take');await click('#vocabulary-list-popover.is-drawer #mini-review');await sleep(600);captured=await state();await shot('reader-explicit-memorize','The entry shows the saved word and offers list filing');
-  await check('E06-capture','Save retains the word and its source without starting review',()=>{assert.equal(captured.taken.length,1);assert.equal(captured.taken[0].started,undefined);assert.ok(captured.taken[0].from?.passage);assert.equal(captured.revlog.length,0);assert.equal(Object.keys(captured.srs).length,0);return `One saved item: ${captured.taken[0].id}; started=false; no FSRS grade yet`;});
-  await closeSheet();await page.mouse.wheel(0,350);await sleep(950);await shot('reader-resumed','Reader context and learner mark remain after entry close');await click('#back');await sleep(350);
+  await check('E06-capture','Save retains the word and its source and starts its review at once, before any grade',()=>{assert.equal(captured.taken.length,1);assert.ok(Number.isFinite(captured.taken[0].started),'Save starts the card');assert.ok(captured.taken[0].from?.passage);assert.equal(captured.revlog.length,0);assert.equal(Object.keys(captured.srs).length,0);return `One saved item: ${captured.taken[0].id}; started by Save; no FSRS grade yet`;});
+  await closeSheet();await page.mouse.wheel(0,350);await sleep(950);await shot('reader-resumed','Reader context and learner mark remain after entry close');
+  // 40405d4b4 (2026-10-17): the ladder is reversible. Closing the entry puts the word's box back, where the entry was opened from, and
+  // Back folds that box before it leaves the article; the second Back is the one that returns to the shelf.
+  await page.locator('#mini').waitFor();await click('#back');await page.locator('#mini').waitFor({state:'detached'});await page.locator('.reader .tok.content').first().waitFor();await click('#back');await sleep(350);
  });
  await segment('E07-study-review',async()=>{
   await click(todayControl);
-  await check('E07-study-visible','Today shows the saved word with a separate start action',async()=>{assert.ok((await text()).includes(captured.taken[0].id));assert.equal(await page.locator('#review-start').isEnabled(),false);});
-  await page.getByRole('button',{name:`start learning ${captured.taken[0].label}`,exact:true}).click();
+  // 5a2e2e367 (2026-12-20): Save started the card, so Today has no start of its own to press for it. Its row carries no start button
+  // (that button remains for rows that arrive unstarted, such as an import) and the review door is open at once.
+  await check('E07-study-visible','Today shows the saved word as a card waiting, with no separate start action left to take',async()=>{assert.ok((await text()).includes(captured.taken[0].id));assert.equal(await page.locator('main [data-srs-start]').count(),0);assert.equal(await page.getByRole('button',{name:`start learning ${captured.taken[0].label}`,exact:true}).count(),0);assert.equal(await page.locator('#review-start').isEnabled(),true);});
   await page.locator('#review-start:not([disabled])').waitFor();
-  await check('E07-promoted','Explicit start enables review while preserving provenance and leaving FSRS awaiting the first response',async()=>{
-   const current=await state();const {started,...row}=current.taken[0];assert(Number.isFinite(started));assert.deepEqual(row,captured.taken[0]);assert.deepEqual(current.srs,captured.srs);assert.deepEqual(current.revlog,captured.revlog);
+  await check('E07-promoted','The start made by Save enables review while preserving provenance and leaving FSRS awaiting the first response',async()=>{
+   const current=await state();assert(Number.isFinite(current.taken[0].started));assert.deepEqual(current.taken[0],captured.taken[0]);assert.deepEqual(current.srs,captured.srs);assert.deepEqual(current.revlog,captured.revlog);
   });
   await shot('my-study-enrolled','Today offers the one word explicitly started for review');
   await click('#list-maker-make');await check('E07-list-empty-validation','Empty list name rejected without creating a list',async()=>{assert.equal(await page.locator('#list-maker-field').getAttribute('aria-invalid'),'true');assert.deepEqual((await state()).lists,{});});
@@ -150,8 +173,16 @@ try{
   await shot('my-study-list-created','Named list created, rename canceled safely');
   await click('#review-start');await page.locator('#reveal').waitFor();await shot('review-recall','Review shows the front with one Show answer, like Anki');
   await click('#reveal');await page.locator('.grade.g-good').waitFor();await sleep(1600);await shot('review-revealed-grade','Answer and explicit grade control precede FSRS scheduling');await click('.grade.g-good');let gradeActions=1;
-  for(let i=0;i<12&&!await visible('.review-summary');i++){await page.locator('#reveal').waitFor();await click('#reveal');await click('.grade.g-good');gradeActions++;}
-  await page.locator('.review-summary').waitFor();
+  // b00e5e93d (2026-10-19): a word still in a learning step no longer comes straight back; the close pauses on it ("review it now, early,
+  // or it will wait for you") and offers the step early (#review-ahead). The walk takes that offer and grades every step, as it graded
+  // the short-learning repeats before, so the summary measured below is the session's completion and not its pause.
+  for(let i=0;i<12;i++){
+   await page.locator('#reveal, .review-summary').first().waitFor();
+   if(await visible('#review-ahead')){await click('#review-ahead');await page.locator('#reveal').waitFor();}
+   else if(await visible('.review-summary'))break;
+   await click('#reveal');await click('.grade.g-good');gradeActions++;
+  }
+  await page.locator('.review-summary').waitFor();assert.equal(await page.locator('#review-pause, #review-ahead').count(),0,'The measured close is the completed session, with no learning step left waiting');
   await check('E07-summary-surface','Completion restores matching day/night paper and readable heading',async()=>{
    const measured=await page.evaluate(async()=>{
     const rgb=value=>(value.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
@@ -278,11 +309,19 @@ try{
    await page.locator('.skip-hit').first().click();await sleep(850);await click('#sheet-search');await page.locator('#nav-search-input').fill('1-3-8');await page.locator('.skip-code').waitFor();await sleep(350);await shot('skip-code-search','Typed SKIP code gives real candidates');
    assert.equal((await page.locator('.skip-code').innerText()).trim(),'1-3-8');await page.locator('.skip-hit').first().click();await sleep(850);await click('#sheet-back');await sleep(350);await check('E13-skip-context','SKIP detail Back retains typed code and no learning side effects',async()=>{assert.equal(await page.locator('#nav-search-input').inputValue(),'1-3-8');assert.equal(debt(await state()),debt(s));});await recoverShelf();
   }else{note('E13-skip',REQUIRE_SKIP?'fail':'skipped','SKIP integrated lens when combined build is required','Reference-only branch has no SKIP lens; optional here, mandatory with --require-skip');await click('#back');}
-  await click('#kagami-link');await shot('learner-mirror','Mirror reflects honest practice/retrieval dimensions without assigning false level');await check('E14-mirror','Mirror explicitly distinguishes evidence from qualification',async()=>{assert.match(await text(),/evidence|record|記録/);return (await page.locator('main').innerText()).slice(0,1200);});await click('#back');
+  await click('#kagami-link');await shot('learner-mirror','Mirror reflects honest practice/retrieval dimensions without assigning false level');
+  // 90f6b033c (2026-12-17): the mirror's opening sentence ("What follows is the record itself. It does not name your level …") became
+  // "See how you answered questions at each level."; the line that still tells evidence from a verdict is its ledger line: the judged
+  // answers, measured against merely observed. That line, in the mirror itself, is what is required now.
+  await check('E14-mirror','Mirror explicitly distinguishes evidence from qualification',async()=>{const mirror=await page.locator('main').innerText();assert.match(mirror,/\d+ judged answers — \d+ measured · \d+ observed|記録 \d+ 件 — 測定 \d+ · 観察 \d+/);return mirror.slice(0,1200);});await click('#back');
  });
  await segment('E16-settings',async()=>{
-  await click('#theme-seal');await shot('world-picker','Exactly eleven public worlds, day row then night row');await page.locator('.world-picker .world-stone',{hasText:'金'}).click();await sleep(450);await shot('shelf-dark','Dark world changes the whole shelf with legible controls');
-  await role('日本語');await shot('shelf-japanese','Japanese-only chrome is deliberate and reversible');await role('EN');await check('E16-language-cycle','EN → 日本語 → EN preserves usable shelf',async()=>{assert.equal(await page.locator('.shelf-mast-title .view-title').innerText(),'Bookshelf');assert.equal(await page.getByRole('button',{name:'EN',exact:true}).getAttribute('aria-pressed'),'true');});
+  await openLook();await shot('world-picker','Exactly eleven public worlds, day row then night row');await pickLook('金',450);await shot('shelf-dark','Dark world changes the whole shelf with legible controls');
+  // 81480a673 (2026-11-10): the language is one button that names the language in use (data-lang, its text), and a press changes it;
+  // there is no second segment to press and no aria-pressed, so the cycle is read from that one button at each of its three states
+  const langButton=page.locator('#lang button[data-lang]');const langNow=async()=>({count:await langButton.count(),lang:await langButton.getAttribute('data-lang'),text:(await langButton.innerText()).trim(),title:await page.locator('.shelf-mast-title .view-title').innerText()});
+  const langCycle=[await langNow()];await click('#lang button[data-lang]');langCycle.push(await langNow());await shot('shelf-japanese','Japanese-only chrome is deliberate and reversible');await click('#lang button[data-lang]');langCycle.push(await langNow());
+  await check('E16-language-cycle','EN → 日本語 → EN preserves usable shelf',async()=>{assert.deepEqual(langCycle.map(({count,lang,text})=>({count,lang,text})),[{count:1,lang:'bi',text:'EN'},{count:1,lang:'ja',text:'日本語'},{count:1,lang:'bi',text:'EN'}]);assert.notEqual(langCycle[1].title,'Bookshelf');assert.equal(await page.locator('.shelf-mast-title .view-title').innerText(),'Bookshelf');assert.equal(await langButton.getAttribute('aria-label'),'EN — switch to 日本語');return JSON.stringify(langCycle);});
   await page.keyboard.press('Tab');await shot('keyboard-focus-dark','Keyboard focus remains perceivable in dark palette');await page.setViewportSize({width:1280,height:900});await shot('shelf-desktop-dark','Desktop dark shelf has coherent hierarchy');await noOverflow('E19-shelf-desktop');await page.setViewportSize({width:390,height:844});
   await page.reload({waitUntil:'load'});await sleep(1200);await check('E18-palette-reload','Chosen dark world survives reload',async()=>assert.equal(await page.locator('html').getAttribute('data-theme'),'yoru'));await recoverShelf();await click(todayControl);await shot('study-reloaded','Personal evidence and cards survive normal reload');
   await check('E18-state-reload','Review, lesson, exact submitted practice attempt and chosen card persist',async()=>{const s=await state();assert.equal(s.taken.length,1);assert.equal(s.revlog.length,afterReview.revlog.length);assert.ok(Object.keys(s.lessonsDone).length);assert.ok(savedMockAttempt);assert.deepEqual(submittedAttempts(s).find(attempt=>attempt.attemptId===savedMockAttempt.attemptId),savedMockAttempt);return `1 chosen item, ${s.revlog.length} review, ${Object.keys(s.lessonsDone).length} lesson, ${submittedAttempts(s).length} exact submitted practice attempt`;});await click('#back');
@@ -291,8 +330,10 @@ try{
   await click('#bar-gate');await click('#gate-menu .bubble-sensei');await shot('tutor-unconfigured','No key means honest setup, not a fabricated conversation');const before=await state();await click('#ai-key-save');await check('E17-empty-key','Empty tutor-key action cannot enable AI or alter learning state',async()=>{assert.equal(debt(await state()),debt(before));assert.ok(await visible('#ai-key-save'));assert.equal(await page.locator('#ai-key-input').inputValue(),'');assert.equal(await page.locator('#chat-send').isDisabled(),true);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kairo-ai-provider-v1')).credential.key),'');assert.equal(await page.evaluate(()=>localStorage.getItem('kairo-ai-key')),null);assert.equal(requests.length,0);return 'Device settings save returns to the tutor with an empty bound credential; no provider request or fabricated response';});
   await context.setOffline(true);await click('#ai-key-save');await shot('tutor-offline-no-key','Offline/unconfigured tutor stays safe; no provider reliability claim');await check('E17-offline-safe','No-key offline tutor action leaves canonical state unchanged',async()=>{assert.equal(debt(await state()),debt(before));assert.equal(await page.locator('#ai-key-input').inputValue(),'');assert.equal(await page.locator('#chat-send').isDisabled(),true);assert.equal(requests.length,0);});await click('#back');
   await click('#levels-link');await click('[data-reference-collection="jlpt:N3"]');await page.locator('#reference-search').fill('water');await shot('offline-reference-warm','Warm loaded reference remains usable while network is disabled');await check('E18-warm-offline','Reference search works offline from already loaded assets',async()=>assert.ok(await visible('#reference-results-count')));
-  await context.setOffline(false);await click('#reference-back');await click('#back');await click('#theme-seal');await page.locator('.world-picker .world-stone',{hasText:'藍'}).click();await sleep(400);
-  await page.setViewportSize({width:320,height:844});await noOverflow('E19-shelf-320');await shot('shelf-narrow-final','Narrow header retains 44px controls and unwrapped language labels');await check('E19-header-44','At 320px each language segment has a 44px touch height and a single line',async()=>{const dims=await page.locator('#lang button').evaluateAll(es=>es.map(e=>({text:e.textContent,h:e.getBoundingClientRect().height,whiteSpace:getComputedStyle(e).whiteSpace})));assert.ok(dims.length===2);for(const d of dims){assert.ok(d.h>=44);assert.equal(d.whiteSpace,'nowrap');}return JSON.stringify(dims);});await page.setViewportSize({width:390,height:844});await click('#back');await page.locator('#drift-layer.active').waitFor();await shot('home-return','Whole continuous journey closes at Drift with personal state retained');await check('E18-home','Return home succeeds after learning/reference/settings/offline work',async()=>assert.ok(await visible('#drift-layer.active')));
+  await context.setOffline(false);await click('#reference-back');await click('#back');await openLook();await pickLook('藍',400);
+  await page.setViewportSize({width:320,height:844});await noOverflow('E19-shelf-320');await shot('shelf-narrow-final','Narrow header retains 44px controls and unwrapped language labels');
+  // 81480a673 (2026-11-10): EN | 日本語 became one button that names the language in use, so there is one segment to measure
+  await check('E19-header-44','At 320px the language control has a 44px touch height and a single line',async()=>{const dims=await page.locator('#lang button').evaluateAll(es=>es.map(e=>({text:e.textContent,h:e.getBoundingClientRect().height,whiteSpace:getComputedStyle(e).whiteSpace})));assert.ok(dims.length===1);for(const d of dims){assert.ok(d.h>=44);assert.equal(d.whiteSpace,'nowrap');}return JSON.stringify(dims);});await page.setViewportSize({width:390,height:844});await click('#back');await page.locator('#drift-layer.active').waitFor();await shot('home-return','Whole continuous journey closes at Drift with personal state retained');await check('E18-home','Return home succeeds after learning/reference/settings/offline work',async()=>assert.ok(await visible('#drift-layer.active')));
  });
  await check('E20-no-page-errors','No uncaught JavaScript errors during whole journey',()=>{assert.deepEqual(errors,[]);return 'No uncaught page exceptions';});
  result.finalState=await state();result.providerRequests=requests;

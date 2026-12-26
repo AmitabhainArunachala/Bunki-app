@@ -58,9 +58,11 @@ const MUTANTS = {
     replace: '    const due = srsDueItems();\n',
     mustFail: 'cap-50 · the button reads the capped day and equals the session',
   },
+  // Since 2026-12-23 (39bd6cf57: one scheduler, built by srs-core) the learner's retention reaches the scheduler through
+  // srsSchedulePolicy; this is the line that wires it now.
   'retention-unwired': {
-    find: '    request_retention: policy ? policy.retention : pin.requestRetention,\n',
-    replace: '    request_retention: pin.requestRetention,\n',
+    find: '    retention: validRetention(prefs?.retention) ? prefs.retention : pin.requestRetention,\n',
+    replace: '    retention: pin.requestRetention,\n',
     mustFail: 'gentle · __KAIRO_SRS__.params() reports 85% retention and a step of 10m',
   },
 };
@@ -141,6 +143,13 @@ async function suite(label, base, browser, { only = null } = {}) {
   const tray = async () => {
     await visitRecord(page);
     await page.waitForSelector('#review-start');
+  };
+  // Since 2026-12-16 (7b13b0836) a page that loads while a review is under way opens on that review again. A walk that
+  // stops in the middle of a session therefore leaves it as a learner does, through the session's own way out, before
+  // it opens the first screen or loads the next seed.
+  const leaveSession = async () => {
+    await page.locator('#zen-exit').click();
+    await page.waitForFunction(() => document.body.dataset.view === 'tray');
   };
   const trayNumbers = () => page.evaluate(() => ({
     button: document.getElementById('review-start')?.textContent ?? '',
@@ -281,6 +290,7 @@ async function suite(label, base, browser, { only = null } = {}) {
     check('cap-50 · the button reads the capped day and equals the session',
       firstInt(capped.button) === 50 && session.queue === 50 && capped.today.held === 250 && session.deferred === 250,
       `"${capped.button.trim()}" · session ${JSON.stringify(session)}`);
+    await leaveSession();
     await open('?ui=bi');
     await page.waitForSelector('#home-review', { state: 'attached' });
     // the first screen's Today tab carries its count in its name (tighten pass 2026-11-10); the lone pill in its text
@@ -304,6 +314,7 @@ async function suite(label, base, browser, { only = null } = {}) {
     check('pause every 10 · the break comes after 10 grades, hides nothing, and 続ける goes on',
       accepted === 10 && rest.session.queue === 50 && rest.session.ix === 10 && firstInt(rest.left) === 40 && rest.reveal === 0,
       JSON.stringify(rest));
+    await leaveSession();
   }
   // switching presets rebuilds the scheduler and logs the policy it leaves for
   if (!only) {

@@ -48,6 +48,14 @@ const MIME = {
   '.png': 'image/png',
 };
 
+// The controls that stand in the room whether its field sleeps or wakes. The last is the prototype layer's own door: on
+// a preview address it stands on every screen (91443b7db, 2026-11-10), and the public address leaves the layer out.
+const ROOM_FIXED = ['strokes-back', 'stroke-world-seal', 'stroke-numbers', 'stroke-speed-range', 'bunki-report-bug', 'prototype-open'];
+// The kanji page writes its character with its own brush since 2026-12-16 (66a26fdb1), on an ink sheet of its own. It
+// stood there before the room opened and is no leftover of the room: only ink outside it is.
+const leftInk = () => [...document.querySelectorAll('.ink-sheet, .stroke-nums-lift')].filter((node) => !node.closest('#sheet .kj-stroke-player-mount')).length;
+const pageInk = () => document.querySelectorAll('#sheet .kj-stroke-player-mount .ink-sheet').length;
+
 const results = [];
 let failures = 0;
 
@@ -94,7 +102,7 @@ async function bootShelf(page, base, { clear = false } = {}) {
   }
 }
 
-async function openWritingRoom(page, base, kanji, { clear = false, beforeDoor = null } = {}) {
+async function openKanjiPage(page, base, kanji, { clear = false } = {}) {
   await bootShelf(page, base, { clear });
   await openShelfTools(page);
   await page.locator('#search').fill(kanji);
@@ -102,6 +110,10 @@ async function openWritingRoom(page, base, kanji, { clear = false, beforeDoor = 
   await result.waitFor({ state: 'visible', timeout: 10_000 });
   await result.click();
   await page.waitForSelector('#sheet');
+}
+
+async function openWritingRoom(page, base, kanji, { clear = false, beforeDoor = null } = {}) {
+  await openKanjiPage(page, base, kanji, { clear });
   await page.waitForSelector('#strokes-door');
   if (beforeDoor) await beforeDoor();
   await page.locator('#strokes-door').click();
@@ -332,6 +344,7 @@ async function main() {
           history.replaceState({ ...(history.state || {}), verifierKeep: 'kept' }, '', location.href);
           return { length: history.length, url: location.href };
         });
+        historyBase.pageInk = await page.evaluate(pageInk);
       },
     });
 
@@ -344,9 +357,9 @@ async function main() {
     );
     check(
       'sleeping controls are the four corners, ensō mark and permanent bug entry',
-      asleep?.interactive.length === 6 &&
+      asleep?.interactive.length === ROOM_FIXED.length + 1 &&
         asleep.interactive.some((node) => node.isTrigger) &&
-        ['strokes-back', 'stroke-world-seal', 'stroke-numbers', 'stroke-speed-range', 'bunki-report-bug'].every((id) =>
+        ROOM_FIXED.every((id) =>
           asleep.interactive.some((node) => node.id === id),
         ),
       JSON.stringify(asleep?.interactive),
@@ -419,7 +432,7 @@ async function main() {
           (node) =>
             node.inField ||
             node.isTrigger ||
-            ['strokes-back', 'stroke-world-seal', 'stroke-numbers', 'stroke-speed-range', 'bunki-report-bug'].includes(node.id),
+            ROOM_FIXED.includes(node.id),
         ),
       JSON.stringify(awake?.interactive),
     );
@@ -506,14 +519,17 @@ async function main() {
     const afterNativeBack = await page.evaluate(() => ({
       url: location.href,
       kept: history.state?.verifierKeep,
-      orphans: document.querySelectorAll('.ink-sheet, .stroke-nums-lift').length,
     }));
+    afterNativeBack.orphans = await page.evaluate(leftInk);
+    afterNativeBack.pageInk = await page.evaluate(pageInk);
     check(
       'platform Back exits directly and leaves no renderer orphan',
       afterNativeBack.url === historyBase.url &&
         afterNativeBack.kept === 'kept' &&
-        afterNativeBack.orphans === 0,
-      JSON.stringify(afterNativeBack),
+        afterNativeBack.orphans === 0 &&
+        historyBase.pageInk === 1 &&
+        afterNativeBack.pageInk === 1,
+      JSON.stringify({ ...afterNativeBack, pageInkBefore: historyBase.pageInk }),
     );
     await page.evaluate(() => history.forward());
     await page.waitForSelector('#stroke-page');
@@ -873,16 +889,17 @@ async function main() {
         slept.interactive.every(
           (node) =>
             node.isTrigger ||
-            ['strokes-back', 'stroke-world-seal', 'stroke-numbers', 'stroke-speed-range', 'bunki-report-bug'].includes(node.id),
+            ROOM_FIXED.includes(node.id),
         ),
       JSON.stringify(slept),
     );
     await page.keyboard.press('Escape');
     await page.waitForSelector('#stroke-page', { state: 'detached' });
+    const afterEscape = { rooms: await page.locator('#stroke-page').count(), left: await page.evaluate(leftInk), pageInk: await page.evaluate(pageInk) };
     check(
       'a second Escape closes cleanly with no detached ink sheet',
-      (await page.locator('#stroke-page, .ink-sheet').count()) === 0,
-      `rooms/canvases=${await page.locator('#stroke-page, .ink-sheet').count()}`,
+      afterEscape.rooms === 0 && afterEscape.left === 0 && afterEscape.pageInk === 1,
+      `rooms=${afterEscape.rooms} · ink left by the room=${afterEscape.left} · the page's own brush=${afterEscape.pageInk}`,
     );
 
     await page.evaluate(() => localStorage.setItem('kairo-theme', 'kaku'));
@@ -898,20 +915,24 @@ async function main() {
       JSON.stringify(legacy),
     );
 
-    console.log('\n— honest no-data room');
-    await openWritingRoom(page, base, '丑');
-    const noData = await roomSnapshot(page);
-    const noDataProse = await page.evaluate(() => {
-      const room = document.querySelector('#stroke-page');
+    console.log('\n— honest no-data page');
+    // Since the canonical kanji page (5a16f6f77, 2026-12-09: "ZERO broken controls") a kanji without stroke data has
+    // no door into the writing room. Its page keeps the printed character, says in one line that no drawing exists,
+    // and offers no stroke control. The room for such a kanji can no longer be opened, so its page is what is held.
+    await openKanjiPage(page, base, '丑');
+    await page.locator('#sheet [data-kanji-stroke-missing]').waitFor();
+    const noData = await page.evaluate(() => {
+      const sheet = document.querySelector('#sheet');
       const painted = (node) => {
         if (!node) return false;
         let current = node;
-        while (current && current !== room?.parentElement) {
+        while (current && current !== document.body) {
           const style = getComputedStyle(current);
           if (
             style.display === 'none' ||
             style.visibility === 'hidden' ||
-            Number.parseFloat(style.opacity || '1') <= 0.02
+            Number.parseFloat(style.opacity || '1') <= 0.02 ||
+            (current.tagName === 'DETAILS' && !current.open)
           )
             return false;
           current = current.parentElement;
@@ -919,30 +940,45 @@ async function main() {
         const rect = node.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       };
+      const missing = sheet.querySelector('[data-kanji-stroke-missing] .kj-stroke-missing-msg');
+      const english = sheet.querySelector('.kj-stroke-missing-en');
+      const glyph = sheet.querySelector('.hero-glyph');
       return {
-        glyph: document.querySelector('.stroke-missing-glyph')?.textContent || '',
-        line: painted(document.querySelector('.stroke-missing-line')),
-        note: painted(document.querySelector('.stroke-missing-note')),
-        target: Boolean(document.getElementById('stroke-awake-field')),
+        doors: sheet.querySelectorAll('#strokes-door, .kj-stroke-practice-btn').length,
+        players: sheet.querySelectorAll('.kj-stroke-player-mount').length,
+        ink: document.querySelectorAll('.ink-sheet, .stroke-nums-lift').length,
+        brush: !!sheet.querySelector('.kj-hero.has-brush'),
+        controls: [...sheet.querySelectorAll('.kj-write button, .kj-write input, .kj-write [role="button"]')].map(
+          (node) => node.id || node.className,
+        ),
+        room: document.querySelectorAll('#stroke-page').length,
+        glyph: glyph?.textContent || '',
+        glyphPainted: painted(glyph),
+        line: missing?.textContent || '',
+        linePainted: painted(missing),
+        english: english?.textContent || '',
+        englishPainted: painted(english),
       };
     });
     check(
-      'a no-stroke kanji keeps the same valid dormant trigger contract',
-      noData?.minimal === 'on' &&
-        noData.chrome === 'sleeping' &&
-        noData.interactive.length === 4 &&
-        noData.interactive.some((node) => node.isTrigger) &&
-        noData.interactive.some((node) => node.id === 'strokes-back') &&
-        noData.interactive.some((node) => node.id === 'stroke-world-seal') &&
-        noData.interactive.some((node) => node.id === 'bunki-report-bug') &&
-        noData.trigger?.controls === 'stroke-awake-field' &&
-        noDataProse.target,
-      JSON.stringify({ room: noData, noDataProse }),
+      'a no-stroke kanji offers no door into the writing room and no stroke control',
+      noData.doors === 0 &&
+        noData.players === 0 &&
+        noData.ink === 0 &&
+        !noData.brush &&
+        noData.controls.length === 0 &&
+        noData.room === 0,
+      JSON.stringify(noData),
     );
     check(
-      'a no-stroke kanji stays glyph-only instead of leaking explanatory prose',
-      noDataProse.glyph === '丑' && !noDataProse.line && !noDataProse.note,
-      JSON.stringify(noDataProse),
+      'a no-stroke kanji keeps its printed character and says that no drawing exists',
+      noData.glyph === '丑' &&
+        noData.glyphPainted &&
+        noData.line === 'この字の書き順はまだありません。' &&
+        noData.linePainted &&
+        noData.english === 'No stroke-order drawing for this kanji yet.' &&
+        noData.englishPainted,
+      JSON.stringify(noData),
     );
 
     await context.close();

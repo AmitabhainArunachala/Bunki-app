@@ -523,20 +523,41 @@ try {
       await page.locator('#app .kp').waitFor();
       await page.waitForTimeout(800);
       if (await page.locator('#app .kp-study #kp-quit').count()) { await page.locator('#kp-quit').click(); await page.waitForTimeout(500); }
-      const begin = page.locator('#app .kp-home button.kp-primary, #app .kp-home .kp-begin, #app button[data-kp="begin"]').first();
-      if (await begin.count()) await begin.click(); else await page.getByRole('button', { name: /Begin|始める|はじめる|Study|学習/u }).first().click();
+      // The deck's own Start, by its id. A search by name for "Study" chose the station "SRS Study Room", which stands
+      // before the deck in the page since 2026-12-19 (35335058e), and the walk left the deck for that room.
+      const begin = page.locator('#app .kp #kp-start');
+      await begin.waitFor();
+      assert.equal(await begin.count(), 1, 'the deck offers exactly one Start');
+      await begin.click();
+      assert.equal(await page.evaluate(() => document.body.dataset.view), 'deckplay', 'Start keeps the walk in the deck');
       await page.locator('#app .kp-study #kp-reveal').waitFor();
       await page.waitForTimeout(600);
       await page.locator('#kp-reveal').click();
       await page.waitForTimeout(700);
     };
-    const gradeFrozen = (page, grade) => page.evaluate((g) => {
+    // A grade is stored before the card turns since 2026-11-09 (0dda85b19: the deck's commit awaits its ledger), so the
+    // copy and the next card enter the page a moment after the press, not inside it. Their animations are held in the
+    // moment they enter (reading the animations lays the page out, which starts them at 0), and a card that has not
+    // turned within 5 s fails the case.
+    const gradeFrozen = (page, grade) => page.evaluate((g) => new Promise((done, fail) => {
       window.__held = [];
       window.__realSetTimeout = window.setTimeout.bind(window);
+      const real = window.__realSetTimeout;
       window.setTimeout = (fn, ms, ...args) => { window.__held.push([fn, ms, args]); return 0; };
+      const hold = () => { for (const a of document.getAnimations()) a.pause(); };
+      const answered = document.getElementById('kp-card');
+      const turned = new MutationObserver(() => {
+        // the turn: a copy of the answered card (full motion) or only the next card in its place (reduced motion)
+        if (!document.querySelector('.kp-ghost') && document.getElementById('kp-card') === answered) return;
+        turned.disconnect();
+        hold();
+        done(true);
+      });
+      turned.observe(document.body, { childList: true, subtree: true });
+      real(() => { turned.disconnect(); fail(new Error('the card did not turn within 5 s of the grade')); }, 5000);
       document.getElementById(`kp-grade-${g}`).click();
-      for (const a of document.getAnimations()) a.pause();
-    }, grade);
+      hold();
+    }), grade);
     const deckState = (page) => page.evaluate(() => {
       const ghosts = [...document.querySelectorAll('.kp-ghost')];
       const card = document.getElementById('kp-card');

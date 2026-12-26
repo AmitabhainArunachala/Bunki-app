@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "acceptedHead": "9aa2c6cf65f06d9c6150c0217434c8d8e926465c",
-  "behaviorBodySha256": "3c57ad6858821e4ed4a5b3f22ea8c25e993d21be3ee1ddd9321f419168f6cc15",
+  "behaviorBodySha256": "c4950a8c3b840a614c936bb1f4d883e8e5c4b613198dae00744546810357f212",
   "occurrenceIdentity": "zero-based array index and exact name; repeated names are intentional",
   "groups": {
     "P": 222,
@@ -61,8 +61,8 @@
       "detail": "godan verb, transitive"
     },
     {
-      "name": "K · ENGINE · 書く · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"書\",\"main\":\"Write\"}]"
+      "name": "K · ENGINE · 書く · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"書\",\"main\":\"か（く）write\"}]"
     },
     {
       "name": "P · ENGINE · 書く · en · no page error",
@@ -117,8 +117,8 @@
       "detail": "ichidan verb, transitive"
     },
     {
-      "name": "K · ENGINE · 食べる · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"食\",\"main\":\"Eat\"}]"
+      "name": "K · ENGINE · 食べる · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"食\",\"main\":\"た（べる）eat\"}]"
     },
     {
       "name": "P · ENGINE · 食べる · en · no page error",
@@ -225,8 +225,8 @@
       "detail": "noun · suru verb, intransitive and transitive"
     },
     {
-      "name": "K · ENGINE · 勉強 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"勉\",\"main\":\"Exertion\"},{\"glyph\":\"強\",\"main\":\"Strong\"}]"
+      "name": "K · ENGINE · 勉強 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"勉\",\"main\":\"ベン\"},{\"glyph\":\"強\",\"main\":\"キョウ\"}]"
     },
     {
       "name": "P · ENGINE · 勉強 · en · no page error",
@@ -281,8 +281,8 @@
       "detail": "i-adjective"
     },
     {
-      "name": "K · ENGINE · 高い · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"高\",\"main\":\"Tall\"}]"
+      "name": "K · ENGINE · 高い · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"高\",\"main\":\"たか（い）high\"}]"
     },
     {
       "name": "P · ENGINE · 高い · en · no page error",
@@ -337,8 +337,8 @@
       "detail": "na-adjective"
     },
     {
-      "name": "K · ENGINE · 静か · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"静\",\"main\":\"Quiet\"}]"
+      "name": "K · ENGINE · 静か · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"静\",\"main\":\"しず（か）quiet\"}]"
     },
     {
       "name": "P · ENGINE · 静か · en · no page error",
@@ -433,8 +433,8 @@
       "detail": "counter"
     },
     {
-      "name": "K · ENGINE · 本 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"本\",\"main\":\"Book\"}]"
+      "name": "K · ENGINE · 本 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"本\",\"main\":\"Bookホン\"}]"
     },
     {
       "name": "P · ENGINE · 本 · en · no page error",
@@ -505,8 +505,8 @@
       "detail": "noun · adverb"
     },
     {
-      "name": "K · ENGINE · ため · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"為\",\"main\":\"Do\"}]"
+      "name": "K · ENGINE · ため · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"為\",\"main\":\"Doためgood\"}]"
     },
     {
       "name": "P · ENGINE · ため · en · no page error",
@@ -585,8 +585,8 @@
       "detail": "kuru verb, intransitive"
     },
     {
-      "name": "K · ENGINE · 来る · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"来\",\"main\":\"Come\"}]"
+      "name": "K · ENGINE · 来る · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"来\",\"main\":\"く（る）\"}]"
     },
     {
       "name": "P · ENGINE · 来る · en · no page error",
@@ -649,8 +649,8 @@
       "detail": "ichidan subsidiary verb"
     },
     {
-      "name": "K · ENGINE · 見る · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"見\",\"main\":\"See\"}]"
+      "name": "K · ENGINE · 見る · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"見\",\"main\":\"み（る）see\"}]"
     },
     {
       "name": "P · ENGINE · 見る · en · no page error",
@@ -809,8 +809,8 @@
       "detail": "zuru verb, transitive"
     },
     {
-      "name": "K · ENGINE · 信ずる · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"信\",\"main\":\"Faith\"}]"
+      "name": "K · ENGINE · 信ずる · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"信\",\"main\":\"シン\"}]"
     },
     {
       "name": "P · ENGINE · 信ずる · en · no page error",
@@ -849,8 +849,8 @@
       "detail": "no-adjective · noun"
     },
     {
-      "name": "K · ENGINE · 時々 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"時\",\"main\":\"Time\"}]"
+      "name": "K · ENGINE · 時々 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"時\",\"main\":\"とき\"}]"
     },
     {
       "name": "P · ENGINE · 時々 · en · no page error",
@@ -889,8 +889,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 三つ · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"三\",\"main\":\"Three\"}]"
+      "name": "K · ENGINE · 三つ · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"三\",\"main\":\"みっ（つ）three\"}]"
     },
     {
       "name": "P · ENGINE · 三つ · en · no page error",
@@ -929,8 +929,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 四つ · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"四\",\"main\":\"Four\"}]"
+      "name": "K · ENGINE · 四つ · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"四\",\"main\":\"よっ（つ）four\"}]"
     },
     {
       "name": "P · ENGINE · 四つ · en · no page error",
@@ -961,8 +961,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 羽 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"羽\",\"main\":\"Feathers\"}]"
+      "name": "K · ENGINE · 羽 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"羽\",\"main\":\"Feathersはね\"}]"
     },
     {
       "name": "P · ENGINE · 羽 · en · no page error",
@@ -993,8 +993,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 形 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"形\",\"main\":\"Shape\"}]"
+      "name": "K · ENGINE · 形 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"形\",\"main\":\"Shapeかたちform\"}]"
     },
     {
       "name": "P · ENGINE · 形 · en · no page error",
@@ -1029,8 +1029,8 @@
       "detail": "noun · suru verb, intransitive"
     },
     {
-      "name": "K · ENGINE · 試合 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"試\",\"main\":\"Test\"},{\"glyph\":\"合\",\"main\":\"Fit\"}]"
+      "name": "K · ENGINE · 試合 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"試\",\"main\":\"シ\"},{\"glyph\":\"合\",\"main\":\"あい\"}]"
     },
     {
       "name": "P · ENGINE · 試合 · en · no page error",
@@ -1065,8 +1065,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 場合 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"場\",\"main\":\"Location\"},{\"glyph\":\"合\",\"main\":\"Fit\"}]"
+      "name": "K · ENGINE · 場合 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"場\",\"main\":\"ば\"},{\"glyph\":\"合\",\"main\":\"あい\"}]"
     },
     {
       "name": "P · ENGINE · 場合 · en · no page error",
@@ -1097,8 +1097,8 @@
       "detail": "i-adjective"
     },
     {
-      "name": "K · ENGINE · 暖かい · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"暖\",\"main\":\"Warmth\"}]"
+      "name": "K · ENGINE · 暖かい · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"暖\",\"main\":\"あたた（かい）\"}]"
     },
     {
       "name": "P · ENGINE · 暖かい · en · no page error",
@@ -1110,11 +1110,11 @@
     },
     {
       "name": "K · ENGINE · 食べ物 · ja · the kanji rows read the kanji’s own readings (or nothing)",
-      "detail": "[{\"glyph\":\"食\",\"main\":\"た（べ）\"},{\"glyph\":\"物\",\"main\":\"もの\"}]"
+      "detail": "[{\"glyph\":\"食\",\"main\":\"た\"},{\"glyph\":\"物\",\"main\":\"もの\"}]"
     },
     {
       "name": "K · ENGINE · 食べ物 · ja · no Latin beside 食",
-      "detail": "た（べ）"
+      "detail": "た"
     },
     {
       "name": "K · ENGINE · 食べ物 · ja · no Latin beside 物",
@@ -1133,8 +1133,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 食べ物 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"食\",\"main\":\"Eat\"},{\"glyph\":\"物\",\"main\":\"Thing\"}]"
+      "name": "K · ENGINE · 食べ物 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"食\",\"main\":\"たDictionary keyword food\"},{\"glyph\":\"物\",\"main\":\"もの\"}]"
     },
     {
       "name": "P · ENGINE · 食べ物 · en · no page error",
@@ -1169,8 +1169,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 組合 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"組\",\"main\":\"Association\"},{\"glyph\":\"合\",\"main\":\"Fit\"}]"
+      "name": "K · ENGINE · 組合 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"組\",\"main\":\"くみDictionary keyword association\"},{\"glyph\":\"合\",\"main\":\"あい\"}]"
     },
     {
       "name": "P · ENGINE · 組合 · en · no page error",
@@ -1205,8 +1205,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 一月 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"一\",\"main\":\"One\"},{\"glyph\":\"月\",\"main\":\"Month\"}]"
+      "name": "K · ENGINE · 一月 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"一\",\"main\":\"ひとone\"},{\"glyph\":\"月\",\"main\":\"つきmonth\"}]"
     },
     {
       "name": "P · ENGINE · 一月 · en · no page error",
@@ -1241,8 +1241,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 口調 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"口\",\"main\":\"Mouth\"},{\"glyph\":\"調\",\"main\":\"Tune\"}]"
+      "name": "K · ENGINE · 口調 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"口\",\"main\":\"ク\"},{\"glyph\":\"調\",\"main\":\"チョウtone\"}]"
     },
     {
       "name": "P · ENGINE · 口調 · en · no page error",
@@ -1277,8 +1277,8 @@
       "detail": "noun · no-adjective"
     },
     {
-      "name": "K · ENGINE · 黒色 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"黒\",\"main\":\"Black\"},{\"glyph\":\"色\",\"main\":\"Color\"}]"
+      "name": "K · ENGINE · 黒色 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"黒\",\"main\":\"くろblack\"},{\"glyph\":\"色\",\"main\":\"いろ\"}]"
     },
     {
       "name": "P · ENGINE · 黒色 · en · no page error",
@@ -1313,8 +1313,8 @@
       "detail": "expression · noun"
     },
     {
-      "name": "K · ENGINE · 男の人 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"男\",\"main\":\"Male\"},{\"glyph\":\"人\",\"main\":\"Person\"}]"
+      "name": "K · ENGINE · 男の人 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"男\",\"main\":\"おとこ\"},{\"glyph\":\"人\",\"main\":\"ひと\"}]"
     },
     {
       "name": "P · ENGINE · 男の人 · en · no page error",
@@ -1330,15 +1330,15 @@
     },
     {
       "name": "K · ENGINE · 一生 · ja · the kanji rows read the kanji’s own readings (or nothing)",
-      "detail": "[{\"glyph\":\"一\",\"main\":\"\"},{\"glyph\":\"生\",\"main\":\"\"}]"
+      "detail": "[{\"glyph\":\"一\",\"main\":\"イッ\"},{\"glyph\":\"生\",\"main\":\"ショウ\"}]"
     },
     {
       "name": "K · ENGINE · 一生 · ja · no Latin beside 一",
-      "detail": ""
+      "detail": "イッ"
     },
     {
       "name": "K · ENGINE · 一生 · ja · no Latin beside 生",
-      "detail": ""
+      "detail": "ショウ"
     },
     {
       "name": "K · ENGINE · 一生 · ja · the label surfaces carry no English",
@@ -1357,8 +1357,8 @@
       "detail": "no-adjective"
     },
     {
-      "name": "K · ENGINE · 一生 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"一\",\"main\":\"One\"},{\"glyph\":\"生\",\"main\":\"Life\"}]"
+      "name": "K · ENGINE · 一生 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"一\",\"main\":\"イッ\"},{\"glyph\":\"生\",\"main\":\"ショウlife\"}]"
     },
     {
       "name": "P · ENGINE · 一生 · en · no page error",
@@ -1393,8 +1393,8 @@
       "detail": "noun"
     },
     {
-      "name": "K · ENGINE · 狩人 · en · the kanji rows read the English keyword",
-      "detail": "[{\"glyph\":\"狩\",\"main\":\"Hunt\"},{\"glyph\":\"人\",\"main\":\"Person\"}]"
+      "name": "K · ENGINE · 狩人 · en · the kanji rows read the in-word sound, then only the English this word supports (a lone kanji: its name first)",
+      "detail": "[{\"glyph\":\"狩\",\"main\":\"かり\"},{\"glyph\":\"人\",\"main\":\"\"}]"
     },
     {
       "name": "P · ENGINE · 狩人 · en · no page error",

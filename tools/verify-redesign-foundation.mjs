@@ -12,6 +12,30 @@ import { startCorridorDev } from '../scripts/serve-corridor-dev.mjs';
 import { resolveCorridorEvidence } from '../scripts/resolve-corridor-site.mjs';
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
 import { openShelfTools } from '../prototypes/corridor/tools/shelf-tools-support.mjs';
+import { setLanguage } from '../prototypes/corridor/tools/navigation-runtime-support.mjs';
+
+/** The tap ladder (John, 2026-10-19; 1ba66d315): a word in text shows its reading, then its English under it, then
+ * its box. Each further tap is made only once the rung before it is seen, and no rung before the last opens the box. */
+async function openWordBox(page, word) {
+  const node = await word.elementHandle();
+  const rung = () => word.getAttribute('data-ladder-rung');
+  await word.click();
+  await page.waitForFunction(
+    (n) => ['reading', 'gloss', 'stage'].includes(n?.dataset.ladderRung),
+    node,
+  );
+  if ((await rung()) === 'reading') {
+    assert.equal(await page.locator('#mini').count(), 0, 'The reading rung opens no box');
+    await word.click();
+    await page.waitForFunction((n) => ['gloss', 'stage'].includes(n?.dataset.ladderRung), node);
+  }
+  if ((await rung()) === 'gloss') {
+    assert.equal(await page.locator('#mini').count(), 0, 'The English rung opens no box yet');
+    await word.click();
+  }
+  await page.locator('#mini').waitFor();
+  assert.equal(await rung(), 'stage', 'The touched word reached its box');
+}
 
 const out = resolveCorridorEvidence();
 mkdirSync(out, { recursive: true });
@@ -41,17 +65,33 @@ try {
         const page = await context.newPage();
         page.setDefaultTimeout(20_000);
         const errors = [];
-        page.on('pageerror', (error) => errors.push(error.message));
+        // Safari's engine reports a request that a change of page cut short as an error "due to access control
+        // checks", even for a file of this very address, which no access control can refuse (74fbfb845, 2026-12-26).
+        // The word pictures' record is asked for once a page is idle (6ec1891db, 2026-12-26), so this walk's own
+        // changes of page can cut it. That sentence about this address is the walk's doing; any other error fails.
+        const cutShort = (message) =>
+          /due to access control checks\.?$/u.test(message) &&
+          message.includes(new URL(host.origin).host);
+        page.on('pageerror', (error) => {
+          if (!cutShort(error.message)) errors.push(error.message);
+        });
         for (const [lang, labels] of [
-          ['bi', ['Today', 'Read', 'Learn', 'Words', 'Me']],
-          ['ja', ['今日', '読む', '学ぶ', '辞書', '私']],
+          // six stations since the SRS Study Room became a tab (John, 2026-12-19; 35335058e)
+          ['bi', ['Today', 'SRS Study Room', 'Read', 'Learn', 'Words', 'Me']],
+          ['ja', ['今日', 'SRS学習室', '読む', '学ぶ', '辞書', '私']],
         ]) {
           await page.goto(`${host.origin}/?ui=${lang}`);
           await page.locator('#ginga-symbol').waitFor();
+          // the first screen carries the tabs since the tighten pass (4fde75158, 2026-11-10), as the sky's own chrome
           assert.equal(
-            await page.locator('#primary-tabs').count(),
-            0,
+            await page.locator('body').getAttribute('data-view'),
+            'drift',
             'The front door keeps its word sky',
+          );
+          assert.equal(
+            await page.locator('#primary-tabs[data-drift-chrome]').count(),
+            1,
+            'The front door carries the tabs over its word sky',
           );
           await page.locator('#tab-read').click();
           await page.locator('#shelf-body').waitFor();
@@ -100,7 +140,8 @@ try {
             await page
               .locator('[data-learn-section]')
               .evaluateAll((nodes) => nodes.map((n) => n.dataset.learnSection)),
-            ['guided', 'decks', 'focus'],
+            // the Learn room's four sections of rows (c750e2751, 2026-11-23): guided practice is a row of Practice
+            ['decks', 'focus', 'tests', 'more'],
           );
           await page.locator('#tab-me').click();
           await page.locator('#me-settings').click();
@@ -176,8 +217,7 @@ try {
           });
           const headerBefore = await headerReady.jsonValue();
           await headerReady.dispose();
-          await page.locator('#reader .tok.content').first().click();
-          await page.locator('#mini').waitFor();
+          await openWordBox(page, page.locator('#reader .tok.content').first());
           const headerAfter = await page.evaluate(
             () => document.querySelector('.chrome').getBoundingClientRect().height,
           );
@@ -251,8 +291,11 @@ try {
             );
             await page.keyboard.press('Escape');
             await page.locator('#sheet').waitFor({ state: 'detached' });
-            // closing the full entry clears the reading and its slip (contract §1); S: the bar keeps its one keep (the one
-            // Save, it pinned "no Save") and no second one, and the header keeps its height
+            // the ladder is reversible (G3, eda6461c1, 2026-10-17; contract §1): leaving the full entry restores its box,
+            // and folding that box leaves the bare text. S: the bar keeps its one keep (the one Save, it pinned
+            // "no Save") and no second one, and the header keeps its height
+            await page.locator('#mini').waitFor();
+            await page.keyboard.press('Escape');
             await page.locator('#mini').waitFor({ state: 'detached' });
             assert.equal(
               await page
@@ -414,7 +457,8 @@ try {
           if (width === 390) {
             // An in-page locale change must survive the full-document private-deck route.
             const chosen = lang === 'ja' ? 'bi' : 'ja';
-            await page.locator(`#lang [data-lang="${chosen}"]`).click();
+            // one control since the gate frame (81480a673, 2026-11-10): it shows the language in use, a tap changes it
+            await setLanguage(page, chosen);
             await page.locator('#tab-learn').click();
             await page.locator('[data-deck="personal"]').click();
             await page.locator('.pc-file').waitFor({ state: 'attached' });
@@ -432,8 +476,9 @@ try {
               'Fresh Me route returns to Read',
             );
             assert.equal(
-              await page.locator(`#lang [data-lang="${chosen}"]`).getAttribute('aria-pressed'),
-              'true',
+              await page.locator('#lang button[data-lang]').getAttribute('data-lang'),
+              chosen,
+              'The chosen language is still the one in use',
             );
           }
           checks.push({ engine, width, lang, passed: true, targets });
