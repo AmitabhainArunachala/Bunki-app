@@ -112,12 +112,16 @@ const runtime = await build({
       export * as learning from './prototypes/corridor/assessment-learning.mjs';
       export * as received from './prototypes/corridor/assessment-received.mjs';
       export { prepareAssessmentFinalization } from './prototypes/corridor/assessment-finalization.mjs';
+      export { createLifecycle } from './prototypes/corridor/journey-lifecycle.mjs';
+      export * as studyDays from './prototypes/corridor/modules/srs-days.mjs';
     `,
     resolveDir: root,
     sourcefile: 'pr9-t2d-runtime.mjs',
   },
 });
 const {
+  createLifecycle,
+  studyDays,
   canAdopt,
   buildImportPlan,
   validStoreEnvelope,
@@ -1145,6 +1149,44 @@ capacityTest(
       true,
       'before first automatic write',
     );
+  },
+);
+
+// The journey as the app itself writes it on the first launch: its own writer, with its own study day.
+async function firstLaunch(start, migrationId) {
+  const record = {};
+  const lifecycle = createLifecycle({
+    port: {
+      binding: () => ({ epoch: 1 }),
+      snapshot: () => ({ status: 'active', migrationId, scope, commands: [], revision: 3, record }),
+      nextId: () => 'd5ef0030-1692-401b-9127-f2b2827621dd',
+      commit: (_expected, root) => {
+        record.m4Journey = root;
+        return { outcome: 'published', acknowledged: true };
+      },
+    },
+    device: { read: () => undefined, write: () => true, remove: () => true },
+    buildId: 'a'.repeat(40) + '/' + 'b'.repeat(64),
+    core: studyDays,
+    clock: () => start.getTime(),
+    enabled: true,
+    validateCapture: (entries) => entries,
+  });
+  await lifecycle.ready;
+  return record.m4Journey;
+}
+
+capacityTest(
+  'A browser that has only been opened takes a backup, at any hour it was opened',
+  async () => {
+    for (const hour of [0, 2, 3, 4, 10, 23]) {
+      const start = new Date(2026, 11, 24, hour, 30);
+      const { migration } = adoptionFixture(undefined, start);
+      const written = await firstLaunch(start, migration);
+      assert.ok(written, `the first journey is written at ${hour}:30`);
+      const { snapshot } = adoptionFixture((root) => Object.assign(root, written), start);
+      assert.equal(await canAdopt(snapshot, migration, scope, true), true, `opened at ${hour}:30`);
+    }
   },
 );
 

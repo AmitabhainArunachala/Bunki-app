@@ -19830,7 +19830,7 @@ async function personalCollectionsEmptyForAdoption() {
   });
 }
 
-/** Adoption is allowed only while this installation has no learner work.
+/** Adoption is allowed only while nothing was studied here.
  * Only the verified automatic first journey may accompany the two default
  * documents. Unknown roots, prior activity and recovery drafts block adoption. */
 async function emptyRecordForAdoption(snapshot, migrationId) {
