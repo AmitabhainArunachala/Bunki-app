@@ -1,7 +1,7 @@
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
-import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, PARTICLES, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
+import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, PARTICLES, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
 import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
@@ -80,6 +80,20 @@ function rememberSheet(invoker = document.activeElement) {
   if (!parent || !sheet) return;
   parent.sheetScroll = sheet.scrollTop;
   parent.returnFocus = sheetDoorKey(invoker, sheet);
+}
+
+/** Back sets the page to the place it was left at before what stands above that place has its height (a kanji's strokes, its
+ * parts). When it comes, the browser would hold the word on the screen and move the page: the place holds until a hand moves it. */
+function holdRestoredPlace(sheet, ms = 1500) {
+  sheet.style.overflowAnchor = 'none';
+  const hands = ['wheel', 'pointerdown', 'keydown'];
+  const release = () => {
+    clearTimeout(timer);
+    sheet.style.overflowAnchor = '';
+    for (const hand of hands) sheet.removeEventListener(hand, release);
+  };
+  const timer = setTimeout(release, ms);
+  for (const hand of hands) sheet.addEventListener(hand, release, { passive: true });
 }
 
 function wordRow(pairs, opts) {
@@ -253,6 +267,41 @@ function setSaveDrawerPush(kind, px) {
     root.style.setProperty('--save-drawer-push', `${Math.ceil(px)}px`);
   }
   if (scroller && scroller.scrollTop !== top) scroller.scrollTop = top;
+}
+
+/* S · a bar's Save hangs its menu from the bar as a drawer, and while it is open the page under that bar steps down by the
+ * drawer's height (the brief: "never covering another control"): the bar's own margin grows (editorial.css,
+ * html[data-save-drawer]) and its scroller keeps its offset, so what stood under the bar stands under the drawer. Both
+ * engines anchor scrolling, which would hold the page still and slide it beneath the drawer; the offset kept undoes that.
+ * The drawer lives on <body>, so a render under it keeps it; the margin is a rule on <html>, so a render keeps that too. */
+let endDrawerWatch = null;
+function holdPageUnderDrawer(pop, kind) {
+  if (!kind || !document.documentElement?.dataset) return;
+  pop.dataset.drawerFor = kind;
+  let last = pop.offsetHeight, frame = 0;
+  setSaveDrawerPush(kind, last);
+  endDrawerWatch?.();
+  // a new list's row, a status line: the page keeps stepping down by exactly the drawer's height
+  const step = () => {
+    if (!pop.isConnected || pop.offsetHeight === last) return;
+    last = pop.offsetHeight;
+    setSaveDrawerPush(kind, last);
+  };
+  // L · the step resizes the page, and a size changed inside a ResizeObserver's own callback raises a page error (as in
+  // keepFloatingBeside below): the drawer's own content steps the page before the frame paints, any other size in the next
+  const grow = typeof MutationObserver === 'function' ? new MutationObserver(step) : null;
+  grow?.observe(pop, { childList: true, subtree: true, characterData: true, attributes: true });
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; step(); });
+  }) : null;
+  watch?.observe(pop);
+  endDrawerWatch = () => { grow?.disconnect(); watch?.disconnect(); cancelAnimationFrame(frame); endDrawerWatch = null; };
+}
+function releasePageUnderDrawer(pop) {
+  const kind = pop?.dataset?.drawerFor;
+  if (!kind) return;
+  endDrawerWatch?.();
+  setSaveDrawerPush(kind, null);
 }
 
 function keepMenuInCard(pop, target = null) {
@@ -1333,4 +1382,4 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, setSaveDrawerPush, keepMenuInCard, placeSaveMenu, wordSaveFacts, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, travelSlip, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink };
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, travelSlip, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };

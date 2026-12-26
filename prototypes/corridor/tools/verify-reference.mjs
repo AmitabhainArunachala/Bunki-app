@@ -192,8 +192,10 @@ try {
     const entryId = await row.getAttribute('data-entry-id');
     const rowId = await row.getAttribute('id');
     await row.scrollIntoViewIfNeeded();
-    const scrollBefore = await page.evaluate(() => window.scrollY);
+    // the click itself may still bring the row out from under the tabs: the place to come back to is where it was pressed
+    await page.evaluate(() => addEventListener('pointerdown', () => { window.__pressedAt = window.scrollY; }, { capture: true, once: true }));
     await row.click();
+    const scrollBefore = await page.evaluate(() => window.__pressedAt);
     await page.waitForSelector('.sheet');
     assert.ok((await page.locator('.sheet').innerText()).includes(entryId));
     await page.waitForTimeout(850);
