@@ -484,7 +484,10 @@ function wordsMissing(): HTMLElement | null {
     el(
       'h2',
       {},
-      both('出てこなかったことば', 'Words that wouldn’t come. Ticked ones are kept with this page.'),
+      both(
+        '出てこなかったことば',
+        'Words that wouldn’t come. Ticked ones are kept with this page.',
+      ),
     ),
     ul,
   );
