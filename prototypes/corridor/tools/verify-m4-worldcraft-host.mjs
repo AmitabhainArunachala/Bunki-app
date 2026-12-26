@@ -1,24 +1,25 @@
 /** Service-level Worldcraft integration: actual App/Host/lifecycle and the pinned
- * E6 generated core, synthetic controller/records and disclosure adapter only.
+ * record core from the current clean build, synthetic controller/records and disclosure adapter only.
  * No browser, filesystem writes, network or real learner data. This does NOT
  * prove production corridor admission, real IndexedDB or native abort custody.
- * node .../verify-m4-worldcraft-host.mjs --modules=<E6 site>/modules
+ * node .../verify-m4-worldcraft-host.mjs --modules=<site>/modules
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { verifyArtifact } from '../../../scripts/verify-release-gates.mjs';
 import * as world from '../m4-worldcraft.mjs';
 import { load, memoryController, memoryDevice, baseRecord, binding, corePort, RECORD, COMMANDS, SOURCES } from './verify-journey-record.mjs';
 
 const modulesPath = process.argv.find(x => x.startsWith('--modules='))?.slice(10);
-assert(modulesPath, '--modules=<E6 site>/modules is required; no automatic build');
+assert(modulesPath, '--modules=<site>/modules is required; no automatic build');
+const site = resolve(modulesPath, '..');
+assert.equal(resolve(modulesPath), resolve(site, 'modules'));
+const verified = verifyArtifact(site, true);
 const sha = x => createHash('sha256').update(x).digest('hex');
 const coreBytes = readFileSync(resolve(modulesPath, 'record-core.mjs'));
-assert.equal(sha(coreBytes), '257065eb60b2ed0cf8c1043d1e71764b8b9dc04977db830b61025854e26d2b9e');
-const manifest = JSON.parse(readFileSync(resolve(modulesPath, '../build-identity.json'), 'utf8'));
-assert.equal(manifest.gitSha, '013fd0767d084a0f777259b90069af1fe8ae33e8');
-assert.equal(manifest.files.find(x => x.path === 'modules/record-core.mjs').sha256, sha(coreBytes));
+assert.equal(sha(coreBytes), '0664d319e8663f6eb423b6ac5b1d33fd9eba5ab3ee9d288a12f4125921b89a51');
 let m = await load();
 const good = x => { assert.equal(x.ok, true, x.reason); return x.value; };
 const kind = (x, expected) => assert.equal(x.kind, expected, JSON.stringify(x));
@@ -266,6 +267,7 @@ if (process.argv.includes('--mutants')) {
   m = await load();
 }
 console.log(JSON.stringify({ verifier: 'm4-worldcraft-host-service', passed: results.length,
+  gitSha: verified.gitSha, artifactSha256: verified.artifactSha256,
   mutantsKilled: mutants, coreSha256: sha(coreBytes), source: Object.fromEntries(Object.entries(SOURCES).map(([k, v]) => [k, sha(v)])),
   limitations: ['synthetic controller and disclosure producer', 'four existing fixture replica view-reader overrides',
     'no corridor factory, native IndexedDB, browser, activation or authenticated abort proof'] }, null, 2));
