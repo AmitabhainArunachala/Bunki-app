@@ -33,7 +33,7 @@ test('whole admitted bank, all written choices, historical examples and no stale
   assert.deepEqual(m.skip, {});
   assert.deepEqual(
     [m.dictionary.entries, m.dictionary.senses, m.dictionary.files.length, m.dictionary.bytes],
-    [70181, 89996, 17, 33281378],
+    [70890, 91024, 17, 33644141],
   );
   assert.deepEqual(
     [m.articles.stats.catalog, m.articles.stats.public, m.articles.stats.originals],

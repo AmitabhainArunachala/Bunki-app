@@ -8,10 +8,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
+import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 import { reviewCard } from './support/review-card.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
@@ -122,6 +124,55 @@ describe('M6 · speed: a grade moves straight to the next card with no second cl
   it('a grade waits on no timer before the next card', () => {
     expect(body(app, 'advanceReviewSession')).not.toMatch(/setTimeout/u);
   });
+  it('a word an article writes in katakana can be saved, though the article gives its reading in hiragana', () => {
+    const rows = new Map(
+      json('data/share_alike/dict-v2/index.json').entries.map((row) => [String(row[0]), row]),
+    );
+    const { snapshot, cue } = vm.runInNewContext(
+      [
+        corridorDeclarations('corridor.js', [
+          'KATA_TO_HIRA_OFFSET',
+          'kataToHira',
+          'KANA_VOWEL_ROWS',
+          'kanaReadingKey',
+          'entryKanaIndex',
+          'nonEmptyString',
+          'nonBlankMeanings',
+          'plainRecord',
+          'WRITTEN_GLOSS_INDEX',
+          'writtenGlosses',
+          'readerReadingFits',
+          'readerSummaryFor',
+          'dictionaryReadingSummaries',
+          'wordSelection',
+          'explicitWordSnapshot',
+        ]),
+        corridorDeclarations('modules/host.mjs', ['owns']),
+        corridorDeclarations('modules/word-entry.mjs', ['entryCueReading']),
+        ';({ snapshot: explicitWordSnapshot, cue: entryCueReading })',
+      ].join('\n'),
+      {
+        D: {},
+        wordStudied: () => false,
+        dictionaryRowBySeq: (seq) => rows.get(String(seq)),
+      },
+    );
+    const door = (id, seq, reading) => ({ t: 'word', id, seq, reading });
+    for (const [word, seq, read] of [
+      ['サル', '1177390', 'さる'],
+      ['アリ', '1225940', 'あり'],
+      ['ヒグマ', '2059770', 'ひぐま'],
+      ['トドマツ', '2197060', 'とどまつ'],
+    ]) {
+      expect(snapshot(door(word, seq, read), {}), word).toMatchObject({ seq, r: word });
+      // the full entry reads the word as it is written: both doors stand for one card
+      expect(cue(door(word, seq, read)), word).toBe(cue(door(word, seq, word)));
+    }
+    // a reading the entry does not give, or gives only to another spelling, still saves nothing
+    expect(snapshot(door('サル', '1177390', 'あり'), {})).toBeNull();
+    expect(snapshot(door('産', '2036160', 'ウブ'), {})).toBeNull();
+    expect(snapshot(door('産', '2036160', 'うぶ'), {})).toMatchObject({ r: 'うぶ' });
+  });
   it.todo(
     'the next card’s sound is ready before it is asked for: it can make a paid recording nobody plays, so the owner decides',
   );
@@ -227,6 +278,36 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     for (const card of cards)
       expect(english[card.id].length, card.id).toBeGreaterThan(card.sentences.join('').length / 2);
   });
+  it('every context card has an explanation: its own, or the one all decks share', () => {
+    const bare = json('decks/context-dense/deck.json').cards.filter(
+      (card) => !card.note && !notes.get(`${card.target}|${card.reading}`)?.[3],
+    );
+    expect(bare.map((card) => card.target)).toEqual([]);
+  });
+  it('every context card has a reading over every kanji of its paragraph, with the mended readings in it', () => {
+    const { cards } = json('decks/context-dense/deck.json');
+    const { cards: ruby } = json('decks/context-dense/ruby.json');
+    const { rules } = json('decks/context-dense/readings.json');
+    expect(Object.keys(ruby)).toEqual(cards.map((card) => card.id));
+    for (const card of cards) {
+      const text = card.sentences.join('');
+      expect(ruby[card.id].map(([part]) => part).join(''), card.id).toBe(text);
+      const bare = ruby[card.id].filter(
+        ([part, reading]) => /\p{Script=Han}/u.test(part) && !reading,
+      );
+      expect(bare, card.id).toEqual([]);
+      for (const { at, reading } of rules) {
+        const [before, part, after] = at.split(/[【】]/u);
+        const start = text.indexOf(before + part + after);
+        if (start < 0) continue;
+        let offset = 0;
+        const piece = ruby[card.id].find(([one]) => (offset += one.length) > start + before.length);
+        expect(piece[1].replaceAll('|', ''), `${card.id}: ${at}`).toContain(
+          reading.replaceAll('|', ''),
+        );
+      }
+    }
+  });
   it('a saved word’s back asks for its sentence’s English, its Japanese definition and its explanation', () => {
     const review = body(app, 'renderReview');
     expect(review).toMatch(/if \(rv\.revealed\) appendReviewEnglish\(face, cloze\);/u);
@@ -268,6 +349,50 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     card.turn();
     expect(card.find('.review-english').textContent).toBe('Help.');
     expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('English that could not be fetched is asked for again on the card, and pressing that is no answer', async () => {
+    const tokens = [
+      { s: '助け', b: '助け', r: 'たすけ', c: true },
+      { s: '。', b: '。', r: '' },
+    ];
+    let line = 'down';
+    const card = await reviewCard({
+      word: '助け',
+      reading: 'たすけ',
+      passages: [{ id: 'rain', file: 'rain.json', tokens }],
+      saved: { passage: 'rain', start: 0, tokens },
+      articleFile: async () => {
+        if (line === 'down') throw new Error('offline');
+        return { ok: true, json: async () => ({ rows: [[0, 2, 'Help.']] }) };
+      },
+    });
+    const settled = () => pause(5);
+    const again = () => card.find('.review-english').querySelector('button');
+    card.turn();
+    await settled();
+    expect(card.find('.review-english').hidden).toBe(false);
+    expect(again().textContent).toBe('Retry English');
+    card.touch(again(), 380, 60);
+    expect(again().textContent).toBe('Loading English…');
+    await settled();
+    expect(again().textContent).toBe('English didn’t load. Try again');
+    line = 'up';
+    card.touch(again(), 380, 60);
+    await settled();
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.answers).toEqual([]);
+  });
+  it('an explanation is marked with its own language, also when Japanese stands near its start', async () => {
+    for (const [word, reading, lang] of [
+      ['一向', 'いっこう', 'en'],
+      ['交渉', 'こうしょう', 'ja'],
+      ['座標', 'ざひょう', 'ja'],
+    ]) {
+      const card = await reviewCard({ word, reading });
+      card.turn();
+      await card.notes();
+      expect(card.find('.review-note').lang, word).toBe(lang);
+    }
   });
   it.todo('saved kanji, grammar and whole sentences: English and an explanation on every back');
 });

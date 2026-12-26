@@ -5,10 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const app = readFileSync(new URL('../../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
 const start = app.indexOf('let posterReady = null;');
-const end = app.indexOf(
-  "if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {",
-  start,
-);
+const end = app.indexOf("if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__", start);
 assert.ok(start >= 0 && end > start);
 const source = app.slice(start, end);
 assert.match(
@@ -28,6 +25,7 @@ function host(lang = 'bi') {
     S,
     D,
     recordEpoch: 1,
+    referenceExtraTask: null,
     window: {
       __bunkiSkyApp: { state: 'gave-back' },
       __SKY__: null,

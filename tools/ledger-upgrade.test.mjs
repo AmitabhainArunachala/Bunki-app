@@ -92,6 +92,8 @@ describe('a study record written by the released app, opened and saved once by t
         'stateKey',
         'quarantineKey',
         'writeRaw',
+        'copyKey',
+        'setAside',
         'QUARANTINED',
         'SAVE_FAILED',
         'loadState',
@@ -116,6 +118,62 @@ describe('a study record written by the released app, opened and saved once by t
     for (const name of ['suspended', 'repairs', 'repairLog', 'lookups', 'groupsOff'])
       assert.deepEqual(saved[name], ledger[name] ?? player.emptyState(deck.id)[name], name);
     assert.deepEqual([...storage.map.keys()], [key], 'nothing was set aside');
+  });
+
+  test('the deck player: a restore keeps every record it replaces, and offers back what would be lost', () => {
+    const { key, ledger, deck: deckId } = previous.playerDeck;
+    const deck = json(`prototypes/corridor/decks/${deckId}/deck.json`);
+    const box = vm.createContext({ ...player, SAVE_FAILED: 'no' });
+    vm.runInContext(
+      corridorDeclarations('decks/player/mount.js', [
+        'stateKey',
+        'beforeRestoreKey',
+        'quarantineKey',
+        'writeRaw',
+        'copyKey',
+        'setAside',
+        'answeredAt',
+        'replacedLedgers',
+        'QUARANTINED',
+        'loadState',
+      ]) + '\n;globalThis.api = { setAside, replacedLedgers, beforeRestoreKey, loadState };',
+      box,
+    );
+    const { setAside, replacedLedgers, beforeRestoreKey, loadState } = box.api;
+    const [first, second] = Object.keys(ledger.cards);
+    const only = (id) => ({ ...copy(ledger), cards: { [id]: copy(ledger.cards[id]) } });
+    const storage = new MemoryStorage({ [key]: JSON.stringify(ledger) });
+    const base = beforeRestoreKey(deck.id);
+    const offered = (state) => [...replacedLedgers(storage, deck, state)].map((was) => was.text);
+
+    // the wrong file, and then a second wrong file: the learner's own record is still there
+    assert.equal(setAside(storage, base, JSON.stringify(ledger)), true);
+    assert.equal(setAside(storage, base, JSON.stringify(only(first))), true);
+    assert.equal(setAside(storage, base, JSON.stringify(only(first))), true);
+    assert.deepEqual([...storage.map.keys()], [key, base, `${base}:2`]);
+    assert.equal(storage.getItem(base), JSON.stringify(ledger));
+    assert.deepEqual(
+      new Set(offered(only(second))),
+      new Set([JSON.stringify(ledger), JSON.stringify(only(first))]),
+    );
+    // with the whole record in place again, nothing set aside holds more
+    assert.deepEqual(offered(ledger), []);
+
+    // two records this player cannot read are two texts, not one
+    for (const broken of ['{"broken":1', '{"broken":2']) {
+      storage.setItem(key, broken);
+      loadState(storage, deck);
+    }
+    assert.equal(storage.getItem(`${key}:quarantine`), '{"broken":1');
+    assert.equal(storage.getItem(`${key}:quarantine:2`), '{"broken":2');
+
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    assert.equal(setAside(full, base, 'x'), false);
   });
 
   test('your own texts: every past answer replays to the same due dates, and a new one is added after them', async () => {

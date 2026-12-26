@@ -2,6 +2,10 @@
 
 *Every version of the plan, the newest on top. A small change raises the number behind the dot. A new order of the steps raises the one before it. Each entry says who wanted it, what changed and where.*
 
+## 2.1
+
+*25 December 2026, evening.* Asked for by the window that finishes the study app. The name of the study app's release line was put right in the private part.
+
 ## 2.0
 
 *The night from 24 to 25 December 2026.* The order of the steps is new, on the owner's word. The owner missed three things in 1.0: talk with an AI teacher as the speaking apps have it, material from outside, and any freedom from one fixed evening.What the owner found was true: the first plan of the three had a living cast, Jumpspeak as the floor and films from outside, and 1.0 had pushed them to steps 7 and 8 and named Jumpspeak nowhere.

@@ -9,8 +9,8 @@
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 # and four R2 buckets with public access turned on:
 #   bunki-candidate-a, bunki-candidate-b, bunki-candidate-c, bunki-candidate-d
-# Without the secrets the job still builds the site, which proves the candidate builds, and says
-# that the upload was skipped. See CANDIDATES.md.
+# Without the secrets the job still builds the site, which proves the candidate builds, and then ends
+# red: nothing was uploaded, so the address still shows the build before. See CANDIDATES.md.
 #
 # An upload is not yet something to show the owner. The last steps open the address itself in the browser an iPhone runs,
 # press every Go, study a card and press a speaker (scripts/prototype/preview-gate.mjs), on a first visit and three days
@@ -73,8 +73,9 @@ jobs:
           SITE: ${{ runner.temp }}/site
         run: |
           if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Upload skipped: the R2 secrets are not set yet." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Nothing was uploaded: an R2 secret is missing." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Nothing was uploaded: an R2 secret is missing"
+            exit 1
           fi
           # A secret pasted on a phone can carry spaces or line breaks, or the whole endpoint address.
           clean() { printf '%s' "$1" | tr -d '[:space:]'; }

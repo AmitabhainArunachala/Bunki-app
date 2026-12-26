@@ -8,27 +8,30 @@
  *   go:<row>   pressing the row's Go lands on the changed thing itself, with nothing missing and no error
  *   card       a card in the Study Room can be started, turned and answered, and the count goes down
  *   rooms      no main room is empty: each has words and something to press
- *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
+ *   speaker    a pressed speaker makes a sound; an address with nothing to hear shows no speaker
  *   note       a note can be sent, or copied where it cannot be sent
+ *   word-art   once: a word with a picture opens with it, and its entry is the same as without (word-art-check.mjs): a few
+ *              of each kind here, and all of them with --only word-art, or a share of them with --part 2/4
  *
  *   node scripts/prototype/preview-gate.mjs --base https://preview.example/index.html
  *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
  *   ... --engine webkit|chromium   (webkit is what an iPhone runs; it is the default)
  *   ... --shots <dir>              screenshots, results.json and summary.md, outside the checkout
- *   ... --only <check,check>       only these checks (go: for every Go)
+ *   ... --only <check,check>       only these checks (go: for every Go); a part never makes a build ready to show
  *
  * Every run uses a new browser profile that is thrown away. Nothing reaches a learner's record: the Study Room is the
- * address's own trial record in that profile. Exit 0 only when every check passes in both visits.
+ * address's own trial record in that profile. Exit 0 only when every check was run and passes in both visits.
  */
 /* global window, document, HTMLMediaElement, getComputedStyle, NodeFilter, innerWidth, URL */
 import { createReadStream, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+import { checkWordArt } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback = '') => {
@@ -38,10 +41,7 @@ const arg = (name, fallback = '') => {
 const ENGINE = arg('--engine', 'webkit');
 const ONLY = arg('--only').split(',').filter(Boolean);
 const SHOTS = resolve(
-  arg(
-    '--shots',
-    join(process.env.RUNNER_TEMP || join(homedir(), '.dharma/bunki'), 'preview-gate', ENGINE),
-  ),
+  arg('--shots', join(process.env.RUNNER_TEMP || tmpdir(), 'preview-gate', ENGINE)),
 );
 const away = relative(realpathSync(ROOT), SHOTS);
 if (!away || (away !== '..' && !away.startsWith(`..${sep}`) && !isAbsolute(away))) {
@@ -272,12 +272,13 @@ async function visit(name, context) {
       const r = await window.fetch(to, { cache: 'no-store' });
       return r.ok ? r.json() : null;
     }, new URL(path, BASE).href);
-  let voice = false;
+  // asked outside the checks, so that `--only speaker` knows it too
+  const route = await context.request.get(new URL('api/voice-route.json', BASE).href);
+  const voice = route.ok() && (await route.json().catch(() => null))?.voice === true;
 
   await check('build', name, context, '', async ({ page }) => {
     const identity = await asked(page, 'build-identity.json');
     must(identity?.gitSha, 'the address does not say which build it is');
-    voice = (await asked(page, 'api/voice-route.json'))?.voice === true;
     await openList(page);
     const says = await page.locator('.pl-build').innerText();
     must(
@@ -376,8 +377,13 @@ async function visit(name, context) {
     return 'Today, Read, Learn, Words and Me all have something on them';
   });
 
-  /** A speaker, pressed, is heard; where the address has no voice it says so on the screen, in plain words. */
+  /** A speaker that can be seen can be heard: pressed, it sounds. Where the address has nothing to hear, none is shown. */
   const pressed = async (page, speaker) => {
+    if (!voice) {
+      await page.waitForTimeout(2500); // the app has asked the address what it can say
+      must(!(await speaker.isVisible()), 'a speaker is shown where nothing can be heard');
+      return 'nothing can be heard here, and no speaker is shown';
+    }
     await page.evaluate(() => (window.__sound = []));
     await speaker.tap();
     const lines = [voiceLineOf('not-paired')[1], voiceShortOf('not-paired')[1]];
@@ -395,15 +401,13 @@ async function visit(name, context) {
         () => '',
       );
     must(heard, 'the speaker was pressed, and nothing was heard and nothing said');
-    if (heard === 'sound') return 'a voice was asked to play';
-    must(!voice, 'the address has a voice, and the speaker stayed silent');
-    must(await page.getByText(heard).first().isVisible(), 'the line is not on the screen');
-    return `it says "${heard}"`;
+    must(heard === 'sound', `the address has a voice, and the speaker said only "${heard}"`);
+    return 'a voice was asked to play';
   };
   const READING = '?read=bunki-essay-n1-city';
   await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
     const speaker = page.locator('#sheet .voice-say:visible').first();
-    await speaker.waitFor();
+    await (voice ? speaker : page.locator('#sheet')).waitFor();
     await page.waitForTimeout(1200); // the slip has landed
     return pressed(page, speaker);
   });
@@ -434,6 +438,7 @@ async function visit(name, context) {
     await page.waitForTimeout(2500);
     await page.keyboard.press('Escape'); // the demonstration box, if it opened
     const bar = page.locator('#listen-open');
+    if (!voice) return pressed(page, bar);
     await bar.scrollIntoViewIfNeeded();
     await bar.tap();
     return pressed(page, page.locator('#listen-toggle'));
@@ -469,15 +474,30 @@ try {
   await later.clock.setSystemTime(NOW);
   await visit('later', later);
   await later.close();
+
+  if (!ONLY.length || ONLY.includes('word-art')) {
+    const row = { name: 'word-art', visit: 'first', pass: false, detail: '' };
+    try {
+      // every word is a long walk: here a few of each kind, and all of them in word-art.yml when the pictures change
+      const part = ONLY.includes('word-art') ? arg('--part') || '1/1' : 'few';
+      row.detail = await checkWordArt({ browser, engine: ENGINE, base: BASE, shots: SHOTS, part });
+      row.pass = true;
+    } catch (error) {
+      row.detail = String(error.message || error).slice(0, 4000);
+    }
+    results.push(row);
+    console.log(`${row.pass ? 'PASS' : 'FAIL'}  first · word-art: ${row.detail}`);
+  }
 } finally {
   await browser.close();
   host?.close();
 }
 
 const failed = results.filter((row) => !row.pass);
-const ready = results.length > 0 && !failed.length;
+const part = ONLY.length ? ` (only ${ONLY.join(', ')} was run)` : '';
+const ready = !part && results.length > 0 && !failed.length;
 const summary = [
-  `## ${ready ? 'Ready to show' : 'NOT ready to show'}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
+  `## ${ready ? 'Ready to show' : 'NOT ready to show'}${part}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
   '',
   `${results.length - failed.length} of ${results.length} checks passed, on a first visit and on a visit three days later.`,
   ...(failed.length

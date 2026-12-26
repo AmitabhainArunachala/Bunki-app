@@ -432,7 +432,7 @@ export function senseSourceInventory(root) {
     'c.page-errors',
   ];
   assert.equal(data.length, 135);
-  assert.equal(browser.length, 1490);
+  assert.equal(browser.length, 1493);
   assert.equal(new Set(browser).size, browser.length);
   const receiptsPath = `${P}sense-sidecar-receipts.json`;
   inputs.set(receiptsPath, digest(readFileSync(resolve(root, receiptsPath))));
@@ -802,7 +802,7 @@ export function inventoryCensus(root, gates, out = '/inventory-census/no-executi
         compareInventory(row.reviewedRoster.rows, actual, sense.ordering, gate.name);
         row.sourceSchedule = { status: 'VERIFIED', rows: actual };
         row.reviewedRoster.ordering = sense.ordering;
-        row.expansion.data = { shared: 135, perEngine: 1490, inputs: sense.inputs };
+        row.expansion.data = { shared: 135, perEngine: 1493, inputs: sense.inputs };
       }
       if (gate.name === 'standalone-journey') {
         standalone ||= standaloneModuleSourceInventory(root);

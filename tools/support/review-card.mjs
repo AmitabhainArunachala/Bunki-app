@@ -26,6 +26,7 @@ const program = new vm.Script(
       'ensureArticleEnglish',
       'deckWordNotes',
       'ensureDeckWordNotes',
+      'noteLanguage',
       'appendReviewNotes',
       'enhanceJapaneseProse',
       'reviewTurnedCard',
@@ -73,7 +74,8 @@ const program = new vm.Script(
   { filename: 'review-card.js' },
 );
 
-/** `reps` odd asks the word inside a sentence; `saved` is the sentence the word was saved with; `focus` is the dojo. */
+/** `reps` odd asks the word inside a sentence; `saved` is the sentence the word was saved with; `focus` is the dojo;
+ * `articleFile` answers for an article's English file. */
 export async function reviewCard({
   word,
   reading,
@@ -82,6 +84,7 @@ export async function reviewCard({
   saved = null,
   passages = [],
   focus = null,
+  articleFile = async () => ({ ok: false, status: 404 }),
 }) {
   const { doc, el } = fakeDocument();
   const heard = { capture: {}, bubble: {} };
@@ -114,6 +117,8 @@ export async function reviewCard({
     NodeFilter: { SHOW_TEXT: 4 },
     el,
     tx: (_ja, en) => en,
+    bi: () => true,
+    fetch: (path) => articleFile(path),
     biLabel: (tag, cls, _ja, en) => el(tag, cls, en),
     srsKey: (kind, id) => `${kind}:${id}`,
     srsCore: { isLearning: () => false, servable: () => true },
