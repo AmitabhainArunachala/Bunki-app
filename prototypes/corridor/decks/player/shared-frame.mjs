@@ -495,7 +495,13 @@ try {
     ?{requestCard:async request=>port.requestCard({...request,...await passageWord(dictionary,catalog,request).catch(()=>null)}),
       intentJournal:Object.freeze({...port.intentJournal,
       appendAsync:(type,data)=>port.intentJournal.appendAsync(type,data,()=>passageWord(dictionary,catalog,data))})}:{};
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  // Bunki's Japanese definition of each grammar point stands on the back the engine draws. The room does not wait for the
+  // file: until it is here, and if it never comes, a back is the engine's own.
+  let defined=grammar;
+  if(prepared.records.length)import('../../modules/grammar-definition.mjs')
+    .then(async module=>{defined=module.withGrammarDefinitions(grammar,await module.loadGrammarDefinitions());}).catch(()=>{});
+  const shownGrammar={...grammar,renderGrammarBack:(...given)=>defined.renderGrammarBack(...given)};
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar:shownGrammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];

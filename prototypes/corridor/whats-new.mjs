@@ -234,4 +234,13 @@ export const ROWS = Object.freeze([
     go: '?room=tray',
     land: { see: '.today-hero' },
   },
+  {
+    id: 'grammar-definitions',
+    ja: '文法カードに日本語の説明',
+    en: 'Japanese definitions on grammar cards',
+    lineJa: '文法のカードを裏返すと、英語の上に、その言い方の意味が日本語で出ます。289の文型すべてにあります。文はAIが書き、別のAIが確かめました。学習室のデッキから「文法」を選んでください。',
+    lineEn: 'Turn a grammar card: above the English, its meaning now stands in Japanese too, for all 289 patterns. The lines are written by AI and checked by another AI. Choose Grammar among the decks of the Study Room.',
+    go: '?room=study-room',
+    land: { room: true, see: '.today-plan' },
+  },
 ]);
