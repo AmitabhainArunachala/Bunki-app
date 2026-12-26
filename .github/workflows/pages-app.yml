@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Admit only a synchronized stable product release
+        env:
+          BUNKI_RELEASE_BASE: ${{ github.event.before }}
         run: node scripts/release/version.mjs verify
       - name: Plan the current full policy
         run: node scripts/ci/battery.mjs plan --scope full --out "$RUNNER_TEMP/plan.json"

@@ -155,6 +155,12 @@ export function syncRelease(root = ROOT) {
   return release;
 }
 
+function journeyWrites(source) {
+  const declarations = [...source.matchAll(/^\s*const\s+JOURNEY_WRITES\s*=\s*(true|false)\s*;/gmu)];
+  assert.equal(declarations.length, 1, 'Expected one literal JOURNEY_WRITES declaration');
+  return declarations[0][1] === 'true';
+}
+
 export function verifyRelease(root = ROOT, { stable = false } = {}) {
   const release = validateRelease(json(root, 'release.json'));
   if (stable)
@@ -178,9 +184,9 @@ export function verifyRelease(root = ROOT, { stable = false } = {}) {
   );
   // The first opening with the journey on writes a receipt that 1.2.3 refuses together with the whole record, so there is
   // no way back to it (docs/migrations/journey-lifecycle-2-0-0.md). Epoch 1 is the kind of record 1.2.3 reads.
-  if (stable && /^const JOURNEY_WRITES = true;$/mu.test(source))
+  if (stable && journeyWrites(source))
     assert(
-      release.learnerDataEpoch >= 2,
+      release.learnerDataEpoch >= 2 && parseVersion(release.version).major >= 2,
       'The journey is on (JOURNEY_WRITES in corridor.js) and 1.2.3 cannot open a record it has touched. Follow docs/migrations/journey-lifecycle-2-0-0.md, or release with the journey off',
     );
   const notes = readFileSync(join(root, release.notes), 'utf8');
@@ -212,7 +218,7 @@ export function verifyRelease(root = ROOT, { stable = false } = {}) {
   };
 }
 
-export function verifyBase(base, root = ROOT) {
+export function verifyBase(base, root = ROOT, { allowUnchanged = false } = {}) {
   assert.match(base, /^[a-f0-9]{40}$/u, 'Base must be an exact commit SHA');
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   const files = git('ls-tree', '-r', '--name-only', base, '--', 'release.json', 'releases').split(
@@ -222,7 +228,19 @@ export function verifyBase(base, root = ROOT) {
     ? JSON.parse(git('show', `${base}:release.json`))
     : null;
   const next = json(root, 'release.json');
-  assertTransition(previous, next);
+  if (allowUnchanged && previous?.version === next.version) {
+    validateRelease(next);
+    assert.deepEqual(next, previous, 'Changing release metadata requires a new version');
+  } else {
+    assertTransition(previous, next);
+    // Later epoch-2 patches may roll back to each other. The first upgrade from 1.2.3 cannot.
+    if (
+      previous?.learnerDataEpoch === 1 &&
+      next.learnerDataEpoch >= 2 &&
+      journeyWrites(readFileSync(join(root, 'prototypes/corridor/corridor.js'), 'utf8'))
+    )
+      assert.equal(next.rollbackCompatible, false, 'Journey upgrades cannot roll back to epoch 1');
+  }
   // A newer release adds history; it may not silently rewrite past release notes.
   for (const file of files.filter((path) =>
     /^releases\/\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.[1-9]\d*)?\.md$/u.test(path),
@@ -233,6 +251,18 @@ export function verifyBase(base, root = ROOT) {
       `Published history changed: ${file}`,
     );
   }
+}
+
+export function verifyCandidate(root = ROOT, env = process.env) {
+  const stable = env.GITHUB_REF === 'refs/heads/main' || env.GITHUB_BASE_REF === 'main';
+  const release = verifyRelease(root, { stable });
+  if (env.GITHUB_EVENT_NAME === 'pull_request')
+    assert(env.BUNKI_RELEASE_BASE, 'Release comparison requires the pull request base SHA');
+  if (env.BUNKI_RELEASE_BASE)
+    verifyBase(env.BUNKI_RELEASE_BASE, root, {
+      allowUnchanged: !stable && env.GITHUB_BASE_REF === 'next',
+    });
+  return release;
 }
 
 export function prepare(version, root = ROOT) {
@@ -272,11 +302,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (command === 'sync' && args.length === 0) console.log(JSON.stringify(syncRelease()));
     else if (command === 'prepare' && args.length === 1) prepare(args[0]);
     else if (command === 'verify' && args.length === 0) {
-      const release = verifyRelease(ROOT, {
-        stable:
-          process.env.GITHUB_REF === 'refs/heads/main' || process.env.GITHUB_BASE_REF === 'main',
-      });
-      if (process.env.BUNKI_RELEASE_BASE) verifyBase(process.env.BUNKI_RELEASE_BASE);
+      const release = verifyCandidate();
       console.log(
         JSON.stringify({
           version: release.version,

@@ -16,6 +16,7 @@ import {
   runtimeRelease,
   syncRelease,
   validateRelease,
+  verifyCandidate,
   verifyRelease,
   verifyBase,
 } from './version.mjs';
@@ -189,10 +190,42 @@ test('real Git comparison admits a new release and refuses rewritten release his
     );
     const base = git('rev-parse', 'HEAD');
     assert.throws(() => verifyBase(base, f.root));
+    const pr = {
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_BASE_REF: 'next',
+      BUNKI_RELEASE_BASE: base,
+    };
+    writeFileSync(
+      join(f.root, 'prototypes/corridor/corridor.js'),
+      `${releaseBlock(baseline())}\nconst JOURNEY_WRITES = false;\n`,
+    );
+    verifyCandidate(f.root, pr);
+    assert.throws(() => verifyCandidate(f.root, { ...pr, BUNKI_RELEASE_BASE: '' }), /base SHA/u);
+    assert.throws(() => verifyCandidate(f.root, { ...pr, GITHUB_BASE_REF: 'main' }), /increasing/u);
+    assert.throws(
+      () => verifyCandidate(f.root, { ...pr, GITHUB_REF: 'refs/heads/main' }),
+      /increasing/u,
+    );
+    f.save('release.json', { ...baseline(), releasedOn: '2026-10-13' });
+    assert.throws(() => verifyBase(base, f.root, { allowUnchanged: true }), /metadata/u);
+    f.save('release.json', next('0.9.0'));
+    assert.throws(() => verifyBase(base, f.root, { allowUnchanged: true }), /increasing/u);
+    const migration = {
+      ...next('2.0.0'),
+      learnerDataEpoch: 2,
+      migration: 'docs/migrations/new-record.md',
+    };
+    f.save('release.json', migration);
+    writeFileSync(join(f.root, 'prototypes/corridor/corridor.js'), 'const JOURNEY_WRITES=true;\n');
+    assert.throws(() => verifyBase(base, f.root), /roll back/u);
+    f.save('release.json', { ...migration, rollbackCompatible: false });
+    verifyBase(base, f.root);
     f.save('release.json', next());
     verifyBase(base, f.root);
     writeFileSync(join(f.root, 'releases/1.0.0.md'), 'Changed historical notes');
     assert.throws(() => verifyBase(base, f.root));
+    f.save('release.json', baseline());
+    assert.throws(() => verifyBase(base, f.root, { allowUnchanged: true }), /history changed/u);
   } finally {
     f.close();
   }
@@ -227,6 +260,8 @@ test('a stable release with the journey on says that its records are of a new ki
   try {
     journey(false);
     verifyRelease(f.root, { stable: true });
+    journey('getFlag()');
+    assert.throws(() => verifyRelease(f.root, { stable: true }), /JOURNEY_WRITES/u);
     journey(true);
     verifyRelease(f.root); // a candidate on its way may carry it
     assert.throws(() => verifyRelease(f.root, { stable: true }), /journey/u);
