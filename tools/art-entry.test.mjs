@@ -102,7 +102,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   });
 
   /** Opens the app on a clean record, then `use`. `route` may change what it is served. */
-  async function visit(size, use, { look = '', query = '', route = null } = {}) {
+  async function visit(size, use, { look = '', query = '', route = null, voice = false } = {}) {
     const context = await browser.newContext({
       viewport: SIZES[size],
       hasTouch: size === 'phone',
@@ -114,6 +114,9 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         r.request().method() === 'POST' ? r.abort() : r.continue(),
       );
       if (route) await context.route('**/word-entries/**', route);
+      // the files alone say "no voice here", and the app then draws no speaker; the real address says this
+      if (voice)
+        await context.route('**/api/voice-route.json', (r) => r.fulfill({ json: { voice: true } }));
       await context.addInitScript(listen);
       await context.addInitScript((look) => {
         if (!window.location.origin.startsWith('http')) return;
@@ -484,9 +487,26 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await visit(
         'phone',
         async (page, open) => {
+          await page.evaluate(() => {
+            globalThis.__hidden = 0;
+            new globalThis.MutationObserver((list) => {
+              for (const m of list)
+                if (m.target.dataset.art === 'opening' && m.oldValue !== 'opening')
+                  globalThis.__hidden += 1;
+            }).observe(document.body, {
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['data-art'],
+              attributeOldValue: true,
+            });
+          });
           await open('犬');
           await page.locator('#sheet .dictionary-senses').first().waitFor();
           await expect.poll(() => page.locator('#sheet .art-entry').count()).toBe(0);
+          expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
+          // the page waits for its entry once; the redraws that follow never take it away again
+          await page.waitForTimeout(900);
+          expect(await page.evaluate(() => globalThis.__hidden)).toBeLessThanOrEqual(1);
           expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
         },
         { route },
@@ -494,6 +514,48 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     },
     60_000,
   );
+
+  it('says the word in the app’s own voice when its entry has no recordings, and nothing else can be pressed for sound', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page
+          .locator('#sheet > .voice-say[data-voice-say="entry-headword"]')
+          .waitFor({ state: 'attached' });
+        await page.evaluate(() => {
+          window.__own = 0;
+          document.addEventListener(
+            'click',
+            (e) => {
+              if (e.target.closest?.('[data-voice-say="entry-headword"]')) window.__own += 1;
+            },
+            true,
+          );
+        });
+        await page.locator('#sheet > .art-entry #word').click();
+        await expect.poll(() => page.evaluate(() => window.__own)).toBe(1);
+        const { asked, device } = await page.evaluate(() => window.__sounds);
+        expect(asked.filter((s) => s.includes('/word-entries/'))).toEqual([]);
+        expect(device).toBe(0);
+      },
+      {
+        voice: true,
+        route: async (r) => {
+          const url = r.request().url();
+          if (url.endsWith('/word-entries/index.json')) {
+            const own = structuredClone(index);
+            for (const e of own.entries) e.sound = null;
+            return r.fulfill({ json: own });
+          }
+          if (!url.endsWith('/inu/entry.json')) return r.continue();
+          const body = await (await r.fetch()).json();
+          return r.fulfill({ json: { ...body, voice: {} } });
+        },
+      },
+    );
+  }, 60_000);
 
   it('stays silent when a recording is not in an approved voice', async () => {
     await visit(
