@@ -198,6 +198,7 @@
         "tools/fsrs-optimize.test.mjs",
         "tools/good-rests.test.mjs",
         "tools/headline-quote-units.test.mjs",
+        "tools/journal-door.test.mjs",
         "tools/joyo-dial-note.test.mjs",
         "tools/kanji-example-words.test.mjs",
         "tools/kanji-in-word.test.mjs",

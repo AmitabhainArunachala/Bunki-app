@@ -104,6 +104,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         expect(await names(page)).not.toContain('write');
       });
     },
+    30_000,
   );
 
   it.each([
