@@ -7,9 +7,10 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertArtifactMetadata, downloadArchive, REPOSITORY } from './artifacts.mjs';
+export { assertArtifactMetadata, REPOSITORY };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-export const REPOSITORY = 'AmitabhainArunachala/Bunki-app';
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
@@ -19,20 +20,6 @@ const api = (path) =>
   JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
 const endpoint = (suffix) => `repos/${REPOSITORY}/${suffix}`;
 const sha = (value) => assert.match(value || '', /^[a-f0-9]{40}$/, 'Expected a Git object SHA');
-
-export function assertArtifactMetadata(artifact, { runId, id, name, digest } = {}) {
-  assert.equal(artifact.expired, false, 'Artifact expired');
-  assert.equal(artifact.workflow_run?.id, Number(runId), 'Artifact belongs to another run');
-  if (id !== undefined) assert.equal(artifact.id, Number(id), 'Artifact ID differs');
-  if (name !== undefined) assert.equal(artifact.name, name, 'Artifact name differs');
-  assert.match(artifact.digest || '', /^sha256:[a-f0-9]{64}$/, 'Artifact has no SHA256 digest');
-  if (digest !== undefined)
-    assert.equal(
-      artifact.digest,
-      digest.startsWith('sha256:') ? digest : `sha256:${digest}`,
-      'Artifact digest differs',
-    );
-}
 
 /** Pure admission contract, exercised with producer metadata and adversarial fixtures. */
 export function admitProof({
@@ -59,6 +46,10 @@ export function admitProof({
   assert(['pull_request', 'workflow_dispatch'].includes(run.event), 'Unexpected producer event');
   assert.equal(run.status, 'completed', 'Producer still running');
   assert.equal(run.conclusion, 'success', 'Producer run is not green');
+  assert(Number.isSafeInteger(run.id) && run.id > 0, 'Missing producer run ID');
+  assert(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0, 'Missing run attempt');
+  const started = Date.parse(run.run_started_at);
+  assert(Number.isFinite(started), 'Missing producer attempt start');
   assert.equal(String(run.id), String(identity.runId));
   assert.equal(String(run.run_attempt), String(identity.runAttempt), 'Stale run attempt');
   for (const value of [identity.sha, identity.tree, plan.identity.tree, run.head_sha]) sha(value);
@@ -103,19 +94,39 @@ export function admitProof({
   const topology = (shards) =>
     sorted(shards.map((shard) => `${shard.id}:${sorted(shard.gates).join(',')}`));
   assert.deepEqual(topology(receipt.shards), topology(plan.shards), 'Proof shard coverage differs');
-  const required = jobs.filter((job) => job.name === 'bunki / required');
-  assert.equal(required.length, 1, 'Expected one required aggregate job');
-  assert.equal(required[0].conclusion, 'success', 'Required aggregate was not green');
+  // GitHub can relabel retained jobs with the new run_attempt. Require the
+  // hosted start of every producer and bind each observation to its actual job.
+  const retries = new Set(
+    receipt.gates.filter((g) => g.status === 'flaky').map((g) => `retry / ${g.shard}`),
+  );
+  const producers = new Map();
   for (const name of [
+    'plan',
     'build',
     'native',
+    'fast-retry-plan',
+    'retry-plan',
     'bunki / fast',
+    'bunki / required',
     ...plan.shards.map((shard) => `battery / ${shard.id}`),
+    ...retries,
   ]) {
     const matches = jobs.filter((job) => job.name === name);
     assert.equal(matches.length, 1, `Missing or duplicate producer job: ${name}`);
-    assert.equal(matches[0].conclusion, 'success', `Producer job was not green: ${name}`);
-    assert.equal(String(matches[0].run_attempt), String(run.run_attempt), 'Mixed job attempts');
+    const [job] = matches;
+    assert.equal(job.conclusion, 'success', `Producer job was not green: ${name}`);
+    assert.equal(job.run_id, run.id, 'Mixed job runs');
+    assert.equal(job.run_attempt, run.run_attempt, 'Mixed job attempts');
+    assert(Date.parse(job.started_at) >= started, `Job outside producer attempt: ${name}`);
+    producers.set(name, job);
+  }
+  for (const gate of receipt.gates) {
+    assert.equal(gate.attempts.length, gate.status === 'flaky' ? 2 : 1, 'Invalid attempt count');
+    for (const [index, attempt] of gate.attempts.entries()) {
+      const job = producers.get(`${index ? 'retry' : 'battery'} / ${gate.shard}`);
+      assert(job, 'Missing gate producer');
+      assert.equal(attempt.jobId, String(job.id), 'Gate observation belongs to another job');
+    }
   }
   assert(
     jobs.every((job) => job.status === 'completed'),
@@ -127,8 +138,16 @@ export function admitProof({
     ),
     'Producer contains a red job',
   );
+  assert(
+    jobs.every(
+      (job) =>
+        job.conclusion === 'skipped' || !job.name.startsWith('retry / ') || retries.has(job.name),
+    ),
+    'Unexpected executed retry',
+  );
   assertArtifactMetadata(proofArtifact, { runId: run.id, name: `bunki-proof-${identity.tree}` });
   const artifact = receipt.artifact;
+  assert.equal(artifact.name, `bunki-site-${run.id}-${run.run_attempt}`, 'Wrong site attempt');
   assert.equal(artifact.producerSha, identity.sha);
   assert.match(artifact.artifactSha256 || '', /^[a-f0-9]{64}$/);
   assert.match(artifact.manifestSha256 || '', /^[a-f0-9]{64}$/);
@@ -145,17 +164,6 @@ export function admitProof({
     runAttempt: run.run_attempt,
     artifact,
   };
-}
-
-function downloadArchive(artifact, directory) {
-  mkdirSync(directory, { recursive: true });
-  const archive = execFileSync('gh', ['api', endpoint(`actions/artifacts/${artifact.id}/zip`)], {
-    maxBuffer: 1024 * 1024 * 1024,
-  });
-  assert.equal(`sha256:${hash(archive)}`, artifact.digest, 'Downloaded archive digest mismatch');
-  const file = join(directory, `${artifact.id}.zip`);
-  writeFileSync(file, archive);
-  return file;
 }
 
 function zipMember(archive, member, maxBuffer = 16 * 1024 * 1024) {

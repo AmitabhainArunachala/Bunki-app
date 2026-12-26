@@ -8,6 +8,7 @@ import {
   admitRun,
   appendObservations,
   assertLedgerTree,
+  infrastructureFailure,
   isDue,
   LEDGER_PATH,
   LEDGER_REF,
@@ -107,6 +108,7 @@ function fixture(caller = callers.ci) {
   const run = {
     id: 42,
     run_attempt: 1,
+    run_started_at: '2026-10-05T23:59:00Z',
     repository: { full_name: identity.repository },
     head_repository: { full_name: identity.repository },
     head_sha: identity.sha,
@@ -253,6 +255,15 @@ for (const [name, mutate] of Object.entries({
   'wrong run attempt': (f) => {
     f.run.run_attempt++;
   },
+  'missing attempt start': (f) => {
+    delete f.run.run_started_at;
+  },
+  'retained first pass with relabelled run_attempt': (f) => {
+    f.jobs[0].started_at = '2026-10-05T22:00:00Z';
+  },
+  'retained retry with relabelled run_attempt': (f) => {
+    f.jobs[1].started_at = '2026-10-05T22:00:00Z';
+  },
   'wrong job id': (f) => {
     f.jobs[1].id++;
   },
@@ -360,6 +371,73 @@ test('every fully admitted sibling pair is observed', () => {
       .map((r) => r.gate)
       .sort(),
     [s.first.gates[0].name, s.secondB.gates[0].name].sort(),
+  );
+});
+
+test('attempt 49 labels retained jobs as current but cannot turn them into newly executed gates', () => {
+  const run = { id: 45556583530, run_attempt: 49, run_started_at: '2026-12-12T08:55:32Z' };
+  const common = { run_id: run.id, run_attempt: run.run_attempt };
+  const jobs = [
+    { ...common, name: 'plan', started_at: '2026-11-25T05:53:26Z', conclusion: 'success' },
+    {
+      ...common,
+      name: 'battery / balanced-01',
+      started_at: '2026-12-12T09:07:41Z',
+      conclusion: 'failure',
+    },
+  ];
+  const name = 'bunki-plan-45556583530-49';
+  const hosted = { run, jobs, prefix: '', artifacts: [{ name }] };
+  assert.equal(infrastructureFailure(hosted), 'CI_PARTIAL_RERUN_UNSUPPORTED');
+  assert.throws(() => locate(hosted, 'plan', name), /Re-run all jobs/);
+  jobs[0].started_at = '2026-12-12T08:56:00Z';
+  assert.equal(infrastructureFailure(hosted), undefined);
+  assert.equal(locate(hosted, 'plan', name).name, name);
+});
+
+for (const [name, caller] of Object.entries(callers))
+  test(`${name} preflight failure is infrastructure and has no flake observation`, () => {
+    const f = fixture(caller);
+    const hosted = { ...f, prefix: caller.prefix, artifacts: [] };
+    assert.equal(
+      infrastructureFailure(hosted),
+      undefined,
+      'A failed gate is not a preflight failure',
+    );
+    const retry = f.jobs[1];
+    retry.steps[0].conclusion = 'skipped';
+    retry.steps.unshift({
+      name: 'Verify current attempt and artifacts',
+      conclusion: 'failure',
+      number: 2,
+    });
+    assert.equal(infrastructureFailure(hosted), 'CI_PREFLIGHT_FAILED');
+    assert.deepEqual(
+      observeShards(hosted, () => assert.fail('No evidence download expected')),
+      [],
+    );
+    assert.throws(() => observePair(f));
+    if (caller.prefix) {
+      assert.equal(infrastructureFailure({ ...hosted, prefix: '' }), undefined);
+      const onlyRelease = { ...hosted, run: { ...f.run, run_attempt: 2 } };
+      assert.equal(infrastructureFailure(onlyRelease), undefined);
+    }
+  });
+
+test('a classified preflight failure preserves another independently admitted pair', () => {
+  const s = siblingShards();
+  s.retryB.conclusion = 'failure';
+  s.retryB.steps[0].conclusion = 'skipped';
+  s.retryB.steps.unshift({
+    name: 'Verify current attempt and artifacts',
+    conclusion: 'failure',
+    number: 2,
+  });
+  delete s.receipts[`bunki-shard-${s.b}-2-42-1`];
+  assert.equal(infrastructureFailure({ ...s, prefix: 'verify / ' }), 'CI_PREFLIGHT_FAILED');
+  assert.deepEqual(
+    s.observe().map((r) => r.jobIds),
+    [['123', '456']],
   );
 });
 
@@ -544,8 +622,16 @@ test('transient failures back off, recover, and never become empty observations'
   const unavailable = () =>
     locate(
       {
-        run: { run_attempt: 1 },
-        jobs: [{ name: 'verify / plan', run_attempt: 1, conclusion: 'success' }],
+        run: run(1),
+        jobs: [
+          {
+            name: 'verify / plan',
+            run_id: 1,
+            run_attempt: 1,
+            started_at: startedAt,
+            conclusion: 'success',
+          },
+        ],
         artifacts: [],
         prefix: 'verify / ',
       },
@@ -601,8 +687,10 @@ test('deterministic rejection is stable and commit-free under one trusted policy
     assert.deepEqual(pendingAttempts(recent, state, 'p1', later), []);
   assert.equal(nextRuns(state, { '1/1': judge(state['1/1']) }, NOW + HOUR), state);
   const rerun = locate.bind(null, {
-    run: { run_attempt: 2 },
-    jobs: [{ name: 'plan', run_attempt: 1, conclusion: 'success' }],
+    run: run(1, 2),
+    jobs: [
+      { name: 'plan', run_id: 1, run_attempt: 1, started_at: startedAt, conclusion: 'success' },
+    ],
     artifacts: [],
     prefix: '',
   });

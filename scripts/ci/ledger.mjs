@@ -1,13 +1,13 @@
 /** Trusted default-branch consumer. Observations are data, never deployment authority. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { admitReceipt, createPlan, policyDigest } from './battery.mjs';
 import { validateFlake } from './import-flakes.mjs';
-import { assertArtifactMetadata, REPOSITORY } from './receipts.mjs';
+import { assertArtifactMetadata, readArtifact, REPOSITORY } from './artifacts.mjs';
+export { readArtifact };
 
 export const LEDGER_REF = 'refs/heads/ci/flake-ledger';
 export const LEDGER_PATH = 'docs/ci/flakes.jsonl';
@@ -41,7 +41,6 @@ class Unavailable extends Error {}
 const available = (condition, message) => {
   if (!condition) throw new Unavailable(message);
 };
-const hash = (data) => createHash('sha256').update(data).digest('hex');
 const sha = (value) => assert.match(value || '', /^[a-f0-9]{40}$/);
 const endpoint = (suffix) => `repos/${REPOSITORY}/${suffix}`;
 const api = (path) =>
@@ -77,8 +76,40 @@ export function admitRun(run, workflows) {
   available(run.status === 'completed', 'Producer still running');
   assert.match(String(run.id), /^\d+$/);
   assert(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
+  assert(Number.isFinite(Date.parse(run.run_started_at)), 'Missing attempt start time');
   sha(run.head_sha);
   return producer;
+}
+
+// GitHub may relabel retained jobs with the current run_attempt. A start time can
+// disqualify a job, but the plan, report and hosted gate evidence are still required.
+const currentJob = (job, run) =>
+  job.run_id === run.id &&
+  job.run_attempt === run.run_attempt &&
+  Date.parse(job.started_at) >= Date.parse(run.run_started_at);
+
+/** Scheduling metadata only. A failed preflight on one shard cannot erase a real sibling pair. */
+export function infrastructureFailure({ run, jobs, prefix }) {
+  const executed = jobs.filter(
+    (job) =>
+      job.run_id === run.id &&
+      job.name.startsWith(prefix) &&
+      /^(?:plan|build|native|(?:fast-)?retry-plan|bunki \/ (?:fast|required)|(?:battery|retry) \/ [\w-]+)$/.test(
+        job.name.slice(prefix.length),
+      ) &&
+      ['success', 'failure'].includes(job.conclusion),
+  );
+  const current = executed.filter((job) => currentJob(job, run));
+  if (!current.length) return; // e.g. only a Pages release job ran again
+  if (current.length !== executed.length) return 'CI_PARTIAL_RERUN_UNSUPPORTED';
+  if (
+    current.some((job) =>
+      job.steps?.some(
+        (s) => s.name === 'Verify current attempt and artifacts' && s.conclusion === 'failure',
+      ),
+    )
+  )
+    return 'CI_PREFLIGHT_FAILED';
 }
 
 function admitJob(record, jobs, run, prefix) {
@@ -87,8 +118,7 @@ function admitJob(record, jobs, run, prefix) {
   assert.equal(matches.length, 1, 'Missing or duplicate hosted job');
   const job = matches[0];
   assert.equal(String(job.id), record.jobId);
-  assert.equal(job.run_id, run.id);
-  assert.equal(job.run_attempt, run.run_attempt);
+  assert(currentJob(job, run), 'Hosted job outside this run attempt');
   assert.equal(job.status, 'completed');
   assert(['success', 'failure'].includes(job.conclusion), 'Interrupted hosted job');
   assert.equal(job.runner_name, record.runner);
@@ -283,9 +313,8 @@ export function nextRuns(previous, updates, now = Date.now()) {
 export function locate({ run, jobs, artifacts, prefix }, job, name) {
   const producers = jobs.filter((j) => j.name === `${prefix}${job}`);
   assert.equal(producers.length, 1, `Missing or duplicate hosted job: ${prefix}${job}`);
-  assert.equal(
-    producers[0].run_attempt,
-    run.run_attempt,
+  assert(
+    currentJob(producers[0], run),
     `${prefix}${job} did not run in this attempt; Re-run all jobs is required`,
   );
   assert(
@@ -301,7 +330,7 @@ export function locate({ run, jobs, artifacts, prefix }, job, name) {
 const ranGates = (job, run) => {
   const step = job.steps?.find((s) => s.name === stepName(2));
   return (
-    job.run_attempt === run.run_attempt &&
+    currentJob(job, run) &&
     ['success', 'failure'].includes(job.conclusion) &&
     step?.status === 'completed' &&
     ['success', 'failure'].includes(step.conclusion)
@@ -349,45 +378,7 @@ export function observeShards({ plan, artifact, run, jobs, artifacts, workflows 
   });
 }
 
-/** ZIP is digest-checked; only one bounded JSON member is read, never extracted. */
-export function readArtifact(artifact, runId, member, temp) {
-  assertArtifactMetadata(artifact, { runId });
-  assert(artifact.size_in_bytes <= 8 * 1024 * 1024, 'Oversized observation artifact');
-  const bytes = execFileSync('gh', ['api', endpoint(`actions/artifacts/${artifact.id}/zip`)], {
-    maxBuffer: 8 * 1024 * 1024,
-  });
-  assert.equal(`sha256:${hash(bytes)}`, artifact.digest, 'Observation archive digest mismatch');
-  const file = join(temp, `${artifact.id}.zip`);
-  writeFileSync(file, bytes);
-  let json;
-  try {
-    json = execFileSync(
-      'python3',
-      [
-        '-c',
-        'import sys,zipfile\ntry:\n with zipfile.ZipFile(sys.argv[1]) as z:\n  names=z.namelist(); allowed=[sys.argv[2]]+(["parity.json"] if sys.argv[2]=="plan.json" else [])\n  assert len(names)==len(set(names)) and sys.argv[2] in names and all(n in allowed for n in names), "unexpected archive members"\n  i=z.getinfo(sys.argv[2]); assert i.file_size<=4194304, "oversized JSON"\n  data=z.read(i)\nexcept Exception as e:\n sys.stderr.write(str(e)); sys.exit(3)\nsys.stdout.buffer.write(data)',
-        file,
-        member,
-      ],
-      { maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' },
-    );
-  } catch (error) {
-    if (error.status === 3) assert.fail(`Malformed observation archive: ${error.stderr}`);
-    throw error;
-  }
-  try {
-    return JSON.parse(json);
-  } catch {
-    assert.fail(`Malformed observation JSON: ${member}`);
-  }
-}
-
-function observeRun(run, workflows, temp) {
-  const { prefix } = admitRun(run, workflows);
-  const jobs = pages(
-    endpoint(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`),
-    'jobs',
-  );
+function observeRun({ run, jobs, prefix }, workflows, temp) {
   // Only an executed retry can pair a failure with a fresh-runner pass.
   if (!jobs.some((j) => j.name.startsWith(`${prefix}retry / `) && ranGates(j, run))) return [];
   const artifacts = pages(endpoint(`actions/runs/${run.id}/artifacts?per_page=100`), 'artifacts');
@@ -555,9 +546,17 @@ async function main() {
     trigger,
   )) {
     processed++;
+    let infrastructure;
     try {
       const run = api(endpoint(`actions/runs/${id}/attempts/${attempt}`));
-      observations.push(...observeRun(run, workflows, temp));
+      const { prefix } = admitRun(run, workflows);
+      const jobs = pages(
+        endpoint(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`),
+        'jobs',
+      );
+      const hosted = { run, jobs, prefix };
+      infrastructure = infrastructureFailure(hosted);
+      observations.push(...observeRun(hosted, workflows, temp));
       updates[key] = { result: 'observed', startedAt };
     } catch (error) {
       updates[key] = settle(error, initial.runs[key], { policy, startedAt, now });
@@ -565,6 +564,7 @@ async function main() {
         `::warning title=Flake evidence ${updates[key].result}::Run ${key}: ${updates[key].reason}`,
       );
     }
+    if (infrastructure) updates[key].infrastructure = infrastructure;
   }
   // Ordinary fast-forward push plus bounded reload handles any concurrent human append.
   for (let attempt = 0; attempt < 3; attempt++) {

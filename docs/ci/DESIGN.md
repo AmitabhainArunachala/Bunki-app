@@ -174,15 +174,12 @@ Retain both durations, runner identities, logs, and result details. A retry rece
 must contain exactly the planned failures. Extra retries, retried successes,
 duplicate rows, and different artifact/run/plan identities fail admission.
 
-Every job reads only its own attempt's plan, build, retry-plan and shard artifacts,
-and receipts bind the run attempt. GitHub's **Re-run failed jobs** skips the
-producers of those artifacts, so such an attempt always fails closed with missing
-artifacts; it can never turn green by mixing attempts. The automatic single
-fresh-runner gate retry happens inside every attempt. A manual rerun must use
-**Re-run all jobs**; the aggregate summary of any failed later attempt says so.
-The account-level rerun automation documented in CI_MAP will produce these
-fail-closed attempts if it reruns failed jobs only. It is left unchanged until John
-decides.
+Consumers verify the recorded producer run, attempt and candidate against
+their checkout before setup. A retained producer fails preflight with
+`CI_PARTIAL_RERUN_UNSUPPORTED` even when the artifact still exists.
+[Recover a failed battery](../operator/VERSIONING_AND_RELEASES.md#recovering-a-failed-ci-battery)
+with a fresh complete run. A failed-only rerun cannot substitute for the one
+fresh-runner gate retry within an attempt.
 
 The committed `docs/ci/flakes.jsonl` starts with observed evidence only. After this
 workflow lands on the default branch, `CI flake ledger` automatically appends new

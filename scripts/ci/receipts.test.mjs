@@ -44,10 +44,12 @@ function fixture() {
       gates: [
         {
           name: 'lint',
+          shard: 'fast-1',
           status: 'passed',
           attempts: [
             {
               name: 'lint',
+              jobId: '103',
               status: 'passed',
               ...syntheticEvidence('lint', commit, artifact.artifactSha256),
             },
@@ -55,10 +57,13 @@ function fixture() {
         },
         {
           name: 'corridor',
+          shard: 'browser-1',
           status: 'flaky',
           attempts: [
+            { name: 'corridor', jobId: '104', status: 'failed' },
             {
               name: 'corridor',
+              jobId: '109',
               status: 'passed',
               ...syntheticEvidence('corridor', commit, artifact.artifactSha256),
             },
@@ -70,6 +75,7 @@ function fixture() {
     run: {
       id: 12,
       run_attempt: 1,
+      run_started_at: '2026-11-25T05:52:37Z',
       repository: { full_name: REPOSITORY },
       head_repository: { full_name: REPOSITORY },
       path: '.github/workflows/ci.yml',
@@ -85,7 +91,19 @@ function fixture() {
       'battery / fast-1',
       'battery / browser-1',
       'bunki / fast',
-    ].map((name) => ({ name, status: 'completed', conclusion: 'success', run_attempt: 1 })),
+      'plan',
+      'fast-retry-plan',
+      'retry-plan',
+      'retry / browser-1',
+    ].map((name, index) => ({
+      id: 100 + index,
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      run_id: 12,
+      run_attempt: 1,
+      started_at: '2026-11-25T05:53:26Z',
+    })),
     proofArtifact: {
       id: 43,
       name: `bunki-proof-${tree}`,
@@ -106,6 +124,19 @@ test('admits same-tree full successful proof, preserving original producer', () 
   assert.equal(admitProof(value).producerSha, commit);
 });
 
+test('a clean first pass requires both fresh retry planners and no executed retry', () => {
+  const value = fixture();
+  const gate = value.receipt.gates[1];
+  gate.status = 'passed';
+  gate.attempts = [{ ...gate.attempts[1], jobId: gate.attempts[0].jobId }];
+  value.jobs = value.jobs.filter((job) => job.name !== 'retry / browser-1');
+  assert.equal(admitProof(value).runAttempt, 1);
+  for (const name of ['fast-retry-plan', 'retry-plan']) {
+    const jobs = value.jobs.filter((job) => job.name !== name);
+    assert.throws(() => admitProof({ ...value, jobs }), /Missing or duplicate producer job/);
+  }
+});
+
 test('admits synthetic PR merge only when its parent is the API head and trees match', () => {
   const value = fixture();
   value.run.head_sha = '2'.repeat(40);
@@ -113,6 +144,28 @@ test('admits synthetic PR merge only when its parent is the API head and trees m
   assert.equal(admitProof(value).tree, tree);
   value.producerParents = [];
   assert.throws(() => admitProof(value), /unrelated/);
+});
+
+test('admits a complete rerun but rejects retained jobs labelled with the later attempt', () => {
+  const value = fixture();
+  value.run.run_attempt = value.receipt.identity.runAttempt = 2;
+  value.run.run_started_at = '2026-11-25T11:10:35Z';
+  value.siteArtifact.name = value.receipt.artifact.name = 'bunki-site-12-2';
+  for (const job of value.jobs) {
+    job.run_attempt = 2;
+    job.started_at = '2026-11-25T11:11:00Z';
+  }
+  value.jobs.push({
+    name: 'retry / ${{ matrix.shard }}',
+    status: 'completed',
+    conclusion: 'skipped',
+  });
+  assert.equal(admitProof(value).runAttempt, 2);
+  for (const job of value.jobs.filter((job) => job.conclusion === 'success')) {
+    job.started_at = '2026-11-25T05:53:26Z';
+    assert.throws(() => admitProof(value), /outside producer attempt/, job.name);
+    job.started_at = '2026-11-25T11:11:00Z';
+  }
 });
 
 const rejections = {
@@ -143,6 +196,30 @@ const rejections = {
   'stale jobs': (v) => {
     v.jobs[4].run_attempt = 2;
   },
+  'missing run start': (v) => {
+    delete v.run.run_started_at;
+  },
+  'missing job start': (v) => {
+    delete v.jobs[0].started_at;
+  },
+  'foreign planner run': (v) => {
+    v.jobs.find((j) => j.name === 'plan').run_id = 13;
+  },
+  'retained aggregate': (v) => {
+    v.jobs[0].run_attempt = 2;
+  },
+  'missing retry producer': (v) => {
+    v.jobs = v.jobs.filter((j) => j.name !== 'retry / browser-1');
+  },
+  'retry observation bound to a different hosted job': (v) => {
+    v.receipt.gates[1].attempts[1].jobId = '999';
+  },
+  'first observation bound to a different hosted job': (v) => {
+    v.receipt.gates[1].attempts[0].jobId = '999';
+  },
+  'unexpected executed retry': (v) => {
+    v.jobs.push({ ...v.jobs[0], name: 'retry / fast-1', id: 110 });
+  },
   'stale receipt': (v) => {
     v.run.run_attempt = 2;
   },
@@ -169,6 +246,9 @@ const rejections = {
   },
   'expired site': (v) => {
     v.siteArtifact.expired = true;
+  },
+  'wrong site attempt even when metadata agrees': (v) => {
+    v.receipt.artifact.name = v.siteArtifact.name = 'bunki-site-12-2';
   },
   'wrong archive digest': (v) => {
     v.siteArtifact.digest = `sha256:${'0'.repeat(64)}`;
@@ -206,7 +286,7 @@ const rejections = {
     const proof = syntheticProof('corridor');
     proof.obligation = { type: 'checks' };
     Object.assign(
-      v.receipt.gates[1].attempts[0],
+      v.receipt.gates[1].attempts[1],
       syntheticEvidence('corridor', commit, v.receipt.artifact.artifactSha256, proof),
     );
   },

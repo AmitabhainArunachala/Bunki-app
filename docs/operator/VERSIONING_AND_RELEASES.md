@@ -106,6 +106,51 @@ These release assets outlive the short retention window of CI artifacts.
 GitHub repository backups remain a separate concern; a public release is not
 an off-site disaster-recovery backup or a licence grant for bundled content.
 
+## Recovering a failed CI battery
+
+1. Check that the candidate is still active. Record the run ID, attempt,
+   checked-out SHA and tree. A PR may test a merge commit. Leave superseded
+   and merged candidates alone. Read the first failing step and its summary.
+   When available, `infrastructure.json` in the summary artifact records the
+   preflight diagnosis. It cannot authorize promotion or establish a flake.
+2. **Stop any failed-only rerun loop.** Never use **Re-run failed jobs** or
+   rerun individual battery jobs. GitHub can label retained jobs with a later
+   attempt number. Inspect the actual start times and producer outputs.
+   A completed gate failure already gets one automatic retry on a fresh runner
+   within the same workflow attempt. A pass there is `FLAKY` with both
+   observations. Investigate repeated failures and cancellations.
+3. For missing or expired evidence, **start a fresh complete CI run** for
+   the current candidate. Use a new PR run for the current test merge, or
+   **Actions → CI → Run workflow** for a branch whose exact tip needs full
+   verification. Check the resulting SHA and tree. When GitHub offers
+   **Re-run all jobs** for the same active candidate, it is also acceptable
+   if every required producer runs again, including both retry planners
+   when in scope. Never copy evidence between attempts.
+4. Check `bunki / required` and the full receipt against the new attempt.
+   Docs-only success, `bunki / fast` and `next / core` cannot authorize release.
+   A version progression failure in `plan` requires separate release review.
+   Recovery leaves that check in force.
+
+| Preflight code                 | Operator action                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `CI_PARTIAL_RERUN_UNSUPPORTED` | Discard the mixed attempt and regenerate all evidence.                             |
+| `CI_PRODUCER_FAILED`           | Inspect the failed or skipped upstream job and its first error.                    |
+| `CI_ARTIFACT_MISSING`          | Check upload and deletion history. An empty listing alone cannot establish expiry. |
+| `CI_ARTIFACT_EXPIRED`          | Regenerate evidence in a fresh run.                                                |
+| `CI_ARTIFACT_INVALID`          | Investigate the producer, identity and digest mismatch before restarting.          |
+| `CI_ARTIFACT_UNAVAILABLE`      | Check GitHub API access and service health before restarting.                      |
+
+On the default branch, the flake ledger records a failed preflight as
+`CI_PREFLIGHT_FAILED` or mixed job history as `CI_PARTIAL_RERUN_UNSUPPORTED`
+in the `infrastructure` field of `docs/ci/flake-runs.json` on `ci/flake-ledger`.
+Only independently validated gate observations can enter `flakes.jsonl`.
+
+CI keeps artifacts for **14 days**. The site alone was about 528 MB in
+[run 45556583530](https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/45556583530).
+Longer retention would increase storage costs without making an earlier
+attempt admissible. The Pages **release-only** recovery described above
+remains separate and requires the original admitted evidence.
+
 ## Phone update and incident recovery
 
 **Me → Settings** shows the version embedded in the installed code. It does not

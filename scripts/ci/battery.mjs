@@ -1,7 +1,8 @@
 /** Deterministic scheduling and fail-closed admission around the canonical runner. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { candidateIdentity, digest } from './identity.mjs';
+export { candidateIdentity, digest, policyDigest } from './identity.mjs';
 import {
   appendFileSync,
   existsSync,
@@ -36,11 +37,6 @@ const write = (file, value) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 };
-export const digest = (value) =>
-  createHash('sha256')
-    .update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value))
-    .digest('hex');
-const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 const equal = (a, b, message) => assert.deepEqual(a, b, message);
 const names = (rows) => rows.map((row) => (typeof row === 'string' ? row : row.name));
 const unique = (rows, message) => assert.equal(new Set(names(rows)).size, rows.length, message);
@@ -93,37 +89,6 @@ const DECKS = new Set([
   'deck-export-mcd',
   'deck-segment-overrides',
 ]);
-export function policyDigest() {
-  const files = git(
-    'ls-files',
-    '--',
-    '.github/workflows',
-    'scripts/ci',
-    'scripts/release',
-    'scripts/verify-release-gates.mjs',
-    'docs/ci/gate-timings.json',
-    '.github/actions',
-  )
-    .split('\n')
-    .filter(Boolean);
-  // Include new implementation files before their first commit as well.
-  const walk = (dir) => {
-    if (!existsSync(join(ROOT, dir))) return;
-    for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
-      const file = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) walk(file);
-      else if (/\.(mjs|json|ya?ml|sh|py|txt)$/.test(file)) files.push(file);
-    }
-  };
-  for (const dir of ['scripts/ci', 'scripts/release', '.github/workflows', '.github/actions'])
-    walk(dir);
-  return digest(
-    [...new Set(files)]
-      .sort()
-      .filter((file) => existsSync(join(ROOT, file)))
-      .map((file) => [file, digest(readFileSync(join(ROOT, file)))]),
-  );
-}
 export function classifyPaths(paths) {
   if (!Array.isArray(paths) || paths.length === 0) return 'full';
   return paths.every(
@@ -136,16 +101,6 @@ export function classifyPaths(paths) {
   )
     ? 'docs'
     : 'full';
-}
-export function candidateIdentity(env = process.env) {
-  return {
-    repository: env.GITHUB_REPOSITORY || 'AmitabhainArunachala/Bunki-app',
-    sha: git('rev-parse', 'HEAD'),
-    tree: git('rev-parse', 'HEAD^{tree}'),
-    runId: String(env.GITHUB_RUN_ID || 'local'),
-    runAttempt: Number(env.GITHUB_RUN_ATTEMPT || 1),
-    policyDigest: policyDigest(),
-  };
 }
 export function createPlan({
   scope = 'full',
@@ -1167,7 +1122,7 @@ export async function main(args = process.argv.slice(2)) {
     if (process.env.GITHUB_OUTPUT)
       appendFileSync(
         process.env.GITHUB_OUTPUT,
-        `matrix=${JSON.stringify(matrix)}\nhas-retries=${retry.shards.length > 0}\n`,
+        `matrix=${JSON.stringify(matrix)}\nhas-retries=${retry.shards.length > 0}\nretry-digest=${retry.retryDigest}\n`,
       );
     return;
   }
