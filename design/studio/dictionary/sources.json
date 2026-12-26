@@ -1,0 +1,114 @@
+{
+  "jmdict": {
+    "name": "JMdict",
+    "by": "EDRDG",
+    "license": "CC BY-SA 4.0",
+    "url": "https://www.edrdg.org/jmdict/j_jmdict.html",
+    "for": "Meanings, readings, word links"
+  },
+  "kanjidic": {
+    "name": "KANJIDIC2",
+    "by": "EDRDG",
+    "license": "CC BY-SA 4.0",
+    "url": "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
+    "for": "Kanji readings, meanings and strokes"
+  },
+  "wiktionary": {
+    "name": "Wiktionary",
+    "by": "Wiktionary editors, citing 大辞林, 日本国語大辞典 and the NHK accent dictionary",
+    "license": "CC BY-SA 4.0",
+    "url": "https://en.wiktionary.org/",
+    "for": "Pitch accent, word pairs and history"
+  },
+  "unidic": {
+    "name": "UniDic",
+    "by": "The UniDic Consortium",
+    "license": "BSD, LGPL or GPL",
+    "url": "https://clrd.ninjal.ac.jp/unidic/",
+    "for": "Second check of the pitch accent, and the rule for longer words"
+  },
+  "bunkacho": {
+    "name": "「異字同訓」の漢字の使い分け例",
+    "by": "Agency for Cultural Affairs, 2014, adapted for Bunki",
+    "license": "CC BY 4.0",
+    "url": "https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/ijidokun_140221.pdf",
+    "for": "Which kanji to write"
+  },
+  "jlpt": {
+    "name": "Bunki’s JLPT word list",
+    "by": "Unofficial. The test publishes no list",
+    "license": "CC BY-SA 4.0",
+    "url": null,
+    "for": "JLPT level"
+  },
+  "tanaka": {
+    "name": "Tanaka Corpus",
+    "by": "Tatoeba Project, EDRDG edition",
+    "license": "CC BY 2.0 FR",
+    "url": "https://www.edrdg.org/wiki/index.php/Tanaka_Corpus",
+    "for": "Everyday sentences"
+  },
+  "snow": {
+    "name": "SNOW T15・T23",
+    "by": "Yamamoto Laboratory, Nagaoka University of Technology",
+    "license": "CC BY 4.0",
+    "url": "https://www.jnlp.org/GengoHouse/snow/t15",
+    "for": "Everyday sentences"
+  },
+  "wikinews": {
+    "name": "ウィキニュース",
+    "by": "ja.wikinews contributors",
+    "license": "CC BY 2.5",
+    "url": "https://ja.wikinews.org/",
+    "for": "News sentences"
+  },
+  "wikipedia": {
+    "name": "ウィキペディア",
+    "by": "ja.wikipedia contributors",
+    "license": "CC BY-SA 4.0",
+    "url": "https://ja.wikipedia.org/",
+    "for": "Business and folklore sentences"
+  },
+  "wikisource": {
+    "name": "ウィキソース",
+    "by": "ja.wikisource",
+    "license": "Public domain",
+    "url": "https://ja.wikisource.org/",
+    "for": "Literature"
+  },
+  "aozora": {
+    "name": "青空文庫",
+    "by": "Aozora Bunko",
+    "license": "Public domain",
+    "url": "https://www.aozora.gr.jp/",
+    "for": "Literature"
+  },
+  "counted": {
+    "name": "Bunki’s own count",
+    "by": "Tanaka Corpus, SNOW and ウィキニュース together",
+    "license": "Counted from texts under CC BY",
+    "url": null,
+    "for": "How often the word turns up"
+  },
+  "ninjal": {
+    "name": "NINJAL, BCCWJ word list page",
+    "by": "National Institute for Japanese Language and Linguistics",
+    "license": "Free for research and education only",
+    "url": "https://clrd.ninjal.ac.jp/bccwj/freq-list.html",
+    "for": "Why its numbers are not shown here"
+  },
+  "bunki_ai": {
+    "name": "AI draft",
+    "by": "Written for Bunki by AI",
+    "license": "Bunki",
+    "url": null,
+    "for": "Everything marked AI"
+  },
+  "elevenlabs": {
+    "name": "ElevenLabs Eleven v4",
+    "by": "An AI voice",
+    "license": "Made for Bunki",
+    "url": null,
+    "for": "The recordings"
+  }
+}
