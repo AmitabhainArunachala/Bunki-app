@@ -12,8 +12,10 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { createRadicalVisits } from '../modules/radical-room.mjs';
 
+/** The reader's line lives in modules/return.mjs: only a source that carries the modules (fixtureSource) can lift it. */
+export const READER_LINE_NAMES = ['readerLineAway', 'returnToReaderLine'];
+
 export const READER_TICKET_NAMES = [
-  'readerLineAway', 'returnToReaderLine',
   'readerTicket', 'readerTicketGeneration', 'readerTicketIntent',
   'readerTicketNotice', 'readerTicketPlacement', 'readerTicketFeedback',
   'readerTicketFeedbackNode', 'readerTicketArrival', 'readerTicketArrivalQueued',
@@ -316,6 +318,7 @@ export function readerTicketFixture(source, options) {
       'scaleTokenFingerprint', 'scaleSource', 'scalePassage', 'scaleReaderIndex',
       'startReview', 'keepNavigationReturn', 'returnFromNavigation', 'go', 'enterWord', 'recede',
       'settleScaleReturn', 'requestScaleReturn', 'retireScaleReturn',
+      ...READER_LINE_NAMES,
     ]);
     readerTicketPrograms.set(source, program);
   }
