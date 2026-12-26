@@ -131,3 +131,50 @@ test('at 36 px in 640 px the first title keeps both quotes whole and does not ov
   expect(seen.lines.some((line) => line.includes('「成熟ノード」と'))).toBe(true);
   expect(seen.lines.some((line) => line.includes('「2ナノ」'))).toBe(true);
 });
+
+// A word's card ends with one line of the word's own sentence. The card is seated beside its word in the same step it is
+// made, so that line must have its final height at once: with a break allowed at each word's edge Chromium set it in five
+// lines until the next frame, the card was measured about 80 px too tall, and the text under the tapped word moved that
+// much too far (2026-12-27). The actual row and the actual el() are lifted and set with the app's own styles.
+const row = corridorDeclarations('corridor.js', [
+  'el',
+  'JA_FLOW_SKIP',
+  'jaFlowCache',
+  'jaFlow',
+  'jaNowrapQueue',
+  'queueJaNowrap',
+  'readerSentenceRow',
+]);
+const SENTENCE =
+  '共和国の議会は、来年の春から全国の小学校と中学校で新しい時間割をためすことを、長い話し合いのあとで決めた。';
+
+const setRow = (sentence) => `(async () => {
+  document.documentElement.dataset.room = 'reader';
+  document.body.dataset.view = 'reader';
+  document.body.innerHTML = '<div id="mini"></div>';
+  const card = document.getElementById('mini');
+  Object.assign(card.style, { position: 'fixed', left: '16px', top: '100px', width: '358px', animation: 'none' });
+  await document.fonts.ready;
+  var jaRuleReady = true;
+  const tx = (ja, en) => en, queueJaFit = () => {}, S = {}, sentencePracticeModule = null, miniAnchor = null;
+  const teacherSentence = () => ({ quote: ${JSON.stringify(sentence)}, start: 0, end: 1, index: 0, p: { tokens: [{ s: ${JSON.stringify(sentence)} }] } });
+  const readerTicketOrdinary = () => false, recordWritable = () => true, aiKey = () => '', sentenceKept = () => false;
+  const saveOne = () => document.createElement('button'), readerSpeakEligible = () => false;
+  ${rule}
+  ${row}
+  const height = () => card.querySelector('.mini-sentence-wrap').getBoundingClientRect().height;
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  card.append(readerSentenceRow({}, 0));
+  const first = height();
+  for (let i = 0; i < 4; i += 1) await frame();
+  const quote = card.querySelector('.mini-sentence-quote');
+  return { first, settled: height(), text: quote.textContent, lang: quote.lang, white: getComputedStyle(quote).whiteSpace,
+    cut: quote.scrollWidth > quote.clientWidth };
+})()`;
+
+test('the sentence line of a word card has its final height in the step that makes it', async () => {
+  const seen = await host.page.evaluate(setRow(SENTENCE));
+  expect(seen).toMatchObject({ text: SENTENCE, lang: 'ja', white: 'nowrap', cut: true });
+  expect(seen.settled).toBeGreaterThan(40);
+  expect(seen.first).toBe(seen.settled);
+});
