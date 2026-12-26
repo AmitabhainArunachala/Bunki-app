@@ -3524,5 +3524,25 @@
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-26T03:03:52Z",
     "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "51024324762/13": {
+    "result": "observed",
+    "startedAt": "2026-12-26T09:03:14Z"
+  },
+  "51041152712/13": {
+    "result": "observed",
+    "startedAt": "2026-12-26T09:03:10Z"
+  },
+  "51752335100/5": {
+    "result": "observed",
+    "startedAt": "2026-12-26T09:03:06Z"
+  },
+  "51818871527/3": {
+    "result": "observed",
+    "startedAt": "2026-12-26T09:03:05Z"
+  },
+  "51885607353/2": {
+    "result": "observed",
+    "startedAt": "2026-12-26T09:02:41Z"
   }
 }
