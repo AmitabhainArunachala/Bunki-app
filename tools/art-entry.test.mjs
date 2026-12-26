@@ -357,6 +357,45 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
         await page.waitForTimeout(400);
         expect(await off()).toBeLessThan(4);
+
+        // The browser's storage fails as the page opens again: the app lays its own notice above the text ("Your learning is
+        // not being saved") and takes room for it there. Back owes the reader the line, not the old number of pixels.
+        await page.evaluate(() => {
+          window.IDBDatabase.prototype.transaction = () => {
+            throw new window.DOMException(
+              'Connection to Indexed Database server lost',
+              'UnknownError',
+            );
+          };
+        });
+        const room = () =>
+          page.evaluate(() =>
+            parseFloat(getComputedStyle(document.querySelector('#app > .chrome')).marginBottom),
+          );
+        const taller = (px) =>
+          page.addStyleTag({ content: `#app > main { padding-top: ${px}px !important; }` });
+        await door.waitFor();
+        await (await door.elementHandle()).waitForElementState('stable');
+        const again = await door.boundingBox();
+        await page.mouse.click(again.x + again.width / 2, again.y + again.height / 2);
+        await stands(page, 'susumu');
+        await page.locator('#record-band:visible').waitFor();
+        expect(await room()).toBeGreaterThan(40);
+        await page.locator('#sheet-back').click();
+        await page.waitForFunction(() => !document.getElementById('sheet'));
+        await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
+        // and it holds when something above the text gets its height only now
+        await taller(80);
+        await page.waitForTimeout(400);
+        expect(await off()).toBeLessThan(4);
+        // and it lets go at the reader's own move (WebKit takes the wheel here but does not scroll by it)
+        const before = await page.evaluate(() => window.scrollY);
+        await page.mouse.move(195, 700);
+        await page.mouse.wheel(0, 1);
+        await page.evaluate(() => window.scrollBy(0, 240));
+        await taller(160);
+        await page.waitForTimeout(400);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200);
       },
       { query: `?read=${encodeURIComponent(ARTICLE)}` },
     );

@@ -31,7 +31,7 @@ import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } fr
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
-import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
+import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
@@ -5437,9 +5437,13 @@ function restoreDialogInvoker() {
 }
 
 /** Record the page beneath before a layer or a new view covers it. A sheet is
- * fixed, so the page under it has not moved — re-recording is a no-op. */
+ * fixed, so its reader has not moved, whatever a notice above the text did since: the line first left stands. */
 function keepScroll() {
-  if (S.view === 'reader') S.readerScroll = window.scrollY;
+  if (S.view === 'reader') {
+    if (S.stack.length && S.readerLine?.scroll === S.readerScroll && S.readerLine.passageId === S.passageId) return;
+    S.readerScroll = window.scrollY;
+    S.readerLine = readerLine(S.readerScroll);
+  }
   else if (S.view === 'shelf') S.shelfScroll = window.scrollY;
   else if (S.view === 'archive') S.archiveScroll = window.scrollY;
   else if (S.view === 'publisher') S.publisherScroll = window.scrollY;
@@ -5451,7 +5455,7 @@ function keepScroll() {
 
 /** Hand the current view back the offset it walked away from. */
 function returnScroll() {
-  if (S.view === 'reader') window.scrollTo(0, S.readerScroll);
+  if (S.view === 'reader') { if (!returnToReaderLine()) window.scrollTo(0, S.readerScroll); }
   else if (S.view === 'shelf') window.scrollTo(0, S.shelfScroll);
   else if (S.view === 'archive') window.scrollTo(0, S.archiveScroll);
   else if (S.view === 'publisher') window.scrollTo(0, S.publisherScroll);
@@ -6059,7 +6063,7 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
     ...(S.view === 'source-reader' && !S.stack.length && !learningSourceVisit ? { sourceLine: sourceLineView?.frame() } : {}),
     ...(S.view === 'sentence-practice' ? { sentencePracticeView: S.sentencePracticeView } : {}),
     focus: invokerKey(invoker), scroll: window.scrollY,
-    passageId: S.passageId, readerScroll: S.readerScroll, readerTake: S.readerTake,
+    passageId: S.passageId, readerScroll: S.readerScroll, readerLine: S.readerLine, readerTake: S.readerTake,
     // reveal/gloss marks are part of the place this detour leaves (see returnFromNavigation)
     revealed: S.revealed ? new Set(S.revealed) : null, glossed: S.glossed ? new Set(S.glossed) : null,
     // This caller owns a live review session and DOM focus. Keep its identity.
@@ -6093,51 +6097,6 @@ function keepDoorReturn(view, invoker, { park = false, late = false } = {}) {
   if (late) frame.late = true;
   if (parked) { frame.parked = parked; frame.learningSourceVisit = visit; }
 }
-// A shelf, illustration, or deck summary may still be shorter than it was
-// on departure. A browser silently clamps scrollTo to the current document.
-// Restore only the missing distance and yield immediately to the next action.
-function finishClampedReturn(goal) {
-  const root = document.querySelector('#app main');
-  if (!root || !root.isConnected || !Number.isFinite(goal) || goal <= window.scrollY + 1) return;
-  const view = S.view, visit = S.stack, passage = S.passageId;
-  const epoch = recordEpoch, departures = S.navigationDepartures;
-  const events = new AbortController();
-  let resize, frame, expiry, settle, prior = window.scrollY;
-  let extent = document.documentElement.scrollHeight;
-  const cancel = () => {
-    if (events.signal.aborted) return;
-    events.abort();
-    resize?.disconnect();
-    cancelAnimationFrame(frame);
-    clearTimeout(expiry);
-    clearTimeout(settle);
-  };
-  const place = () => {
-    if (events.signal.aborted) return;
-    const height = document.documentElement.scrollHeight;
-    // Native scroll anchoring may move the viewport as a row gains height.
-    // Outside a layout change, a different position belongs to the reader.
-    if (document.hidden || !root.isConnected || S.view !== view || S.stack !== visit || visit.length ||
-        S.passageId !== passage || epoch !== recordEpoch || S.navigationDepartures !== departures ||
-        S.navOpen || (height === extent && Math.abs(window.scrollY - prior) > 1)) return cancel();
-    extent = height;
-    if (Math.abs(goal - window.scrollY) > 1) window.scrollTo(0, goal);
-    prior = window.scrollY;
-    clearTimeout(settle);
-    if (Math.abs(goal - prior) <= 1) settle = setTimeout(cancel, 240);
-  };
-  for (const type of ['pointerdown','touchstart','wheel','keydown','pagehide','visibilitychange']) {
-    window.addEventListener(type, cancel, { capture: true, passive: true, signal: events.signal });
-  }
-  expiry = setTimeout(cancel, 3000);
-  frame = requestAnimationFrame(place);
-  if (typeof ResizeObserver === 'function') {
-    resize = new ResizeObserver(place);
-    resize.observe(root);
-    resize.observe(document.body);
-  }
-}
-
 /** Back out of a room whose own layers are all closed, to where its door was pressed. A frame on top belongs to a room
  * left by a door that keeps none, and is dropped on the way, unless it is the frame of `parent`, the room under this
  * one: then that room is next. */
@@ -6214,7 +6173,7 @@ function returnFromNavigation() {
   Object.assign(S, {
     view: home.view, stack: home.stack, dialogInvoker: home.dialogInvoker,
     scaleVisit: home.scaleVisit && home.scaleVisit.recordEpoch === recordEpoch ? home.scaleVisit : null,
-    passageId: home.passageId, readerScroll: home.readerScroll, readerTake: home.readerTake,
+    passageId: home.passageId, readerScroll: home.readerScroll, readerLine: home.readerLine, readerTake: home.readerTake,
     searchFrom: home.searchFrom, navQ: home.navQ, navSourceContext: home.navSourceContext,
     trayFrom: home.trayFrom, readerReturn: home.readerReturn,
     kdx: home.kdx || undefined, searchLens: home.searchLens,
@@ -6227,7 +6186,7 @@ function returnFromNavigation() {
   window.scrollTo(0, home.scroll);
   if (!home.stack.length) {
     if (home.todayPoint && S.view === 'tray') { restoreTodayPoint(home.todayPoint); return true; }
-    const aligned = home.sourceLine && S.view === 'source-reader' && sourceLineView?.resume(home.scroll, home.sourceLine);
+    const aligned = home.sourceLine && S.view === 'source-reader' ? sourceLineView?.resume(home.scroll, home.sourceLine) : returnToReaderLine();
     if (!aligned && home.scroll > window.scrollY + 1) finishClampedReturn(home.scroll);
     S.dialogInvoker = home.focus;
     restoreDialogInvoker();
