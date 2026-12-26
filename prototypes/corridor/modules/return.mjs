@@ -415,12 +415,17 @@ function paintRoomScaleThread(root) {
   // one displaces the opener, then scroll anchoring moves it again on Back.
   // Where a room does have a path, keep repainting its inert counterpart.
   const room = scaleName(null);
-  const bareSky = room === 'sky' && !(S.driftDepth > 0);
-  const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
-  const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  // Back can carry a particular line out to the shelf and sky. Keep the
+  // inward door while that line is still valid, even on a bare landing.
+  const bare = (room === 'sky' && !(S.driftDepth > 0)) ||
+    (room === 'shelf' && gateFrame() && !placesLayout());
+  const thread = room && (!bare || (scaleSource() && !S.scaleVisit.readOn)) ? scaleThread() : null;
   slipArrives(thread, room);
   if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
+  // This copy is replaced when the sheet closes. Its hidden beads must
+  // not snap the room sideways while the sheet owns the live thread.
+  if (S.stack.length) thread.style.scrollSnapType = 'none';
   if (old) old.replaceWith(thread);
   else {
     const chrome = root.querySelector(':scope > .chrome');
