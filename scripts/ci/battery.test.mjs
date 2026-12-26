@@ -240,6 +240,11 @@ const mutations = {
   'gate still running at final verification': (f) =>
     (f.receipts[0].gates[0].completedAt = '2026-10-05T00:01:01Z'),
   'nonzero successful receipt': (f) => (f.receipts[0].exitCode = 1),
+  'failed process reported as a pass': (f) => (f.receipts[0].gates[0].processExitCode = 1),
+  'incomplete gate admission': (f) => (f.receipts[0].gates[0].admissionStatus = 'incomplete'),
+  'failed gate cleanup': (f) => (f.receipts[0].gates[0].cleanupError = 'close failed'),
+  'producer digest mismatch': (f) =>
+    (f.receipts[0].gates[0].producerEvidenceSha256 = '0'.repeat(64)),
   'wrong schema': (f) => (f.receipts[0].schemaVersion = 2),
   'wrong run': (f) => (f.receipts[0].identity = { ...identity, runId: '43' }),
   'wrong attempt': (f) => (f.receipts[0].identity = { ...identity, runAttempt: 2 }),

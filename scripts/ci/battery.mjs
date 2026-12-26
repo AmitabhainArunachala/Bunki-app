@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { batteryGates, gateTimeoutMs, runGates, verifyArtifact } from '../verify-release-gates.mjs';
 import { supplementalGates } from './supplemental.mjs';
-import { requireGateAttemptEvidence } from './verification-admission.mjs';
+import { requireGateAttemptEvidence, requirePassedGate } from './verification-admission.mjs';
 import { plannedProofContract } from './gate-evidence.mjs';
 import { timingIssues } from './gate-timings.mjs';
 import { parse as parseYaml } from 'yaml';
@@ -684,6 +684,7 @@ export function requirePlannedGateProof(name, proof) {
 const terminal = new Set(['passed', 'failed', 'missing', 'timed-out', 'incomplete']);
 export function requireCompletedAttempt(gate) {
   assert(terminal.has(gate.status), 'Gate incomplete or interrupted');
+  if (gate.status === 'passed') requirePassedGate(gate);
   assert(Number.isInteger(gate.exitCode));
   assert.equal(gate.status === 'passed', gate.exitCode === 0);
   assert(typeof gate.runId === 'string' && gate.runId.length > 0, 'Gate nonce missing');

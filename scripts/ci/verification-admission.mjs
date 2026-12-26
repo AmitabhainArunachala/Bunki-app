@@ -156,6 +156,24 @@ export function sourceSnapshot(root) {
     untrackedSha256: digest(JSON.stringify(untracked)),
   };
 }
+// Producer evidence survives cleanup failures for diagnosis. Only a finalized
+// attempt can be counted by the battery, hosted aggregation or Pages.
+export function requirePassedGate(gate) {
+  assert.equal(gate.receiptSchemaVersion, 2, 'Legacy gate lifecycle rejected');
+  assert.equal(gate.status, 'passed');
+  assert.equal(gate.producerStatus, 'passed');
+  assert.equal(gate.admissionStatus, 'passed');
+  assert.equal(gate.exitCode, 0);
+  assert.equal(gate.processExitCode, 0);
+  assert.equal(typeof gate.producerDetail, 'string');
+  assert.equal(gate.detail, gate.producerDetail, 'Producer detail differs');
+  assert(!gate.cleanupError && !gate.boundaryError, 'Gate finalization failed');
+  assert(gate.evidenceReceipt, 'Required per-gate evidence receipt missing');
+  assert(gate.proof && typeof gate.proof === 'object', 'Producer proof missing');
+  assert.deepEqual(gate.evidenceReceipt.proof, gate.proof, 'Producer proof differs');
+  assert.equal(gate.producerEvidenceSha256, gate.evidenceReceiptSha256, 'Producer digest differs');
+}
+
 export function requireGateAttemptEvidence(gate, { gitSha, artifactSha256 } = {}) {
   const r = gate.evidenceReceipt;
   assert(

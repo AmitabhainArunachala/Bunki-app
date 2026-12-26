@@ -167,6 +167,15 @@ const rejections = {
   'extra attempt after success': (v) =>
     v.receipt.gates[0].attempts.push(v.receipt.gates[0].attempts[0]),
   'wrong retry duration': (v) => (v.receipt.gates[1].retrySeconds = 1),
+  'failed retry producer': (v) => (v.receipt.gates[1].attempts[1].producerStatus = 'failed'),
+  'incomplete retry admission': (v) =>
+    (v.receipt.gates[1].attempts[1].admissionStatus = 'incomplete'),
+  'cleanup failed after producer success': (v) =>
+    (v.receipt.gates[0].attempts[0].cleanupError = 'close failed'),
+  'boundary failure on retry': (v) =>
+    (v.receipt.gates[1].attempts[1].boundaryError = 'source changed'),
+  'missing final gate status': (v) => delete v.receipt.gates[0].attempts[0].admissionStatus,
+  'substituted gate proof': (v) => (v.receipt.gates[0].attempts[0].proof = {}),
   'foreign first attempt': (v) => (v.receipt.gates[1].attempts[0].name = 'lint'),
   'missing retry job': (v) => v.jobs.pop(),
   'missing hosted retry step': (v) => (v.jobs.at(-1).steps = []),

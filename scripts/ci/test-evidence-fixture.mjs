@@ -111,7 +111,20 @@ export function syntheticEvidence(name, gitSha, artifactSha256, proof = syntheti
       receipts: [{ path: `/synthetic/${name}.json`, sha256: '1'.repeat(64), bytes: 100 }],
     },
   };
-  return { runId, evidenceReceipt, evidenceReceiptSha256: digest(JSON.stringify(evidenceReceipt)) };
+  const evidenceReceiptSha256 = digest(JSON.stringify(evidenceReceipt));
+  return {
+    receiptSchemaVersion: 2,
+    runId,
+    producerStatus: 'passed',
+    admissionStatus: 'passed',
+    processExitCode: 0,
+    producerDetail: '',
+    detail: '',
+    proof: evidenceReceipt.proof,
+    producerEvidenceSha256: evidenceReceiptSha256,
+    evidenceReceipt,
+    evidenceReceiptSha256,
+  };
 }
 
 export function isolateFixtureGit(parent) {
