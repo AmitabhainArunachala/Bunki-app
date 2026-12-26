@@ -1098,7 +1098,12 @@ async function specialCases(page) {
     await tok(page, fixture.index).scrollIntoViewIfNeeded();
     const before = await readAppRecord(page);
     const card = (await slip(page, tok(page, fixture.index))).settled;
-    const after = await readAppRecord(page);
+    // Opening the real card commits one lookup asynchronously. The controls
+    // below must compare the entire durable record after that natural write.
+    const key = `word:${card.word}`;
+    const expected = (before.saveMemory?.opened?.[key] ?? 0) + 1;
+    const after = await waitForAppRecord(page, record => record.saveMemory?.opened?.[key] === expected,
+      { description: `lookup ${expected} for ${key}` });
     const token = tokenAt(fixture);
     return { card, token, before, after, judged: specialEvidence({ article: fixture.at.id, index: fixture.index, token, card,
       proof: specialProofs.get(`${fixture.at.id}#${fixture.index}`) }) };
@@ -1137,9 +1142,8 @@ async function specialCases(page) {
     await closeMini(page);
   }
   const fixture = UNFIT[0];
-  await openArticle(page, fixture.at);
-  const candidate = (await slip(page, tok(page, fixture.index))).settled;
-  const token = tokenAt(fixture), entry = meaningEntry(candidate.word, k2h(candidate.reading || candidate.word), candidate.gloss);
+  const { card: candidate, token } = await observe(fixture);
+  const entry = meaningEntry(candidate.word, k2h(candidate.reading || candidate.word), candidate.gloss);
   const positive = classEvidence(token.p, entry);
   check('SPECIAL.class-proof.fixture', 'actual かえり card means to return with entry 1221270 v5r/vi proof',
     candidate.word === 'かえる' && candidate.gloss === 'to return' && positive.proved && positive.proofs.some(proof => proof.seq === '1221270'), { candidate, positive });
