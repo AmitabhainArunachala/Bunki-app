@@ -11,7 +11,8 @@
 # at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
 # The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
-# old main file only gets shorter (scripts/ci/old-file-wall.mjs), and the types hold.
+# old main file only gets shorter, dependencies pass audit, the test inventory and release
+# match the checkout, and the types hold.
 #
 # The whole battery (ci.yml) still runs on the same pull request. Its results are information:
 # the gates that are red there are a list to work down, not the door.
@@ -71,6 +72,8 @@ jobs:
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit
+          # The deck ID tests require fugashi and unidic-lite, whichever part they land in.
+          python: ${{ matrix.part != 'walk' && 'true' || 'false' }}
       # The unit tests that open the built site in CI ask for the site, an evidence folder and the
       # digest of the verified build, as the battery gives them. The digest is read back from the
       # same verification the battery's build job runs.
@@ -100,13 +103,14 @@ jobs:
           KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/next-core/unit-evidence
           PART: ${{ matrix.part }}
         run: |
-          if [ "$PART" = 1 ]; then
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/4 --maxWorkers=2
-          elif [ "$PART" = 4 ]; then
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --no-file-parallelism
-          else
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --maxWorkers=2
-          fi
+          command=(npx vitest run)
+          workers=--maxWorkers=2
+          if [ "$PART" = 1 ]; then command=(npm test --); fi
+          if [ "$PART" = 4 ]; then workers=--no-file-parallelism; fi
+          bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' \
+            "${command[@]}" --shard="$PART/4" "$workers" \
+            --reporter=default --reporter=./scripts/prototype/core-report.mjs
+          node scripts/prototype/core-report.mjs "$PART" "$CORE_OUT/unit.json"
       - name: Lint
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
@@ -126,6 +130,7 @@ jobs:
           name: next-core-${{ github.run_id }}-${{ github.run_attempt }}-part${{ matrix.part }}
           path: |
             ${{ runner.temp }}/next-core/*.log
+            ${{ runner.temp }}/next-core/unit.json
             ${{ runner.temp }}/next-core/build.json
             ${{ runner.temp }}/next-core/artifact.json
             ${{ runner.temp }}/next-core/walk
@@ -158,6 +163,17 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           browsers: ''
+      - name: Reject high and critical npm advisories across workspaces
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
+      - name: Verify the reviewed test files and release identity
+        if: ${{ !cancelled() }}
+        env:
+          BUNKI_RELEASE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node scripts/ci/framework-rosters.mjs
+          npm run release:verify
+          node --test scripts/release/release.test.mjs
       - name: The types of the clean packages
         if: ${{ !cancelled() }}
         run: npm run typecheck

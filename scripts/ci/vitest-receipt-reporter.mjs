@@ -1,5 +1,7 @@
 import { newFrameworkReceipt, finishFrameworkReceipt, fileEvidence } from './framework-receipt.mjs';
-export default class ReceiptReporter {
+// The full release suite and the next / core shards share Vitest's collection and
+// completion events. Only the unfiltered release runner may produce a full receipt.
+export class VitestResults {
   receipt = newFrameworkReceipt('vitest');
   onInit(ctx) {
     this.receipt.version = ctx.version;
@@ -30,7 +32,7 @@ export default class ReceiptReporter {
     const result = test.result();
     this.receipt.completed.push({
       id: test.id,
-      status: result.state,
+      status: result.state === 'skipped' && test.options.mode === 'todo' ? 'todo' : result.state,
       retry: test.diagnostic()?.retryCount || 0,
       expectedFailure: !!test.options.fails,
     });
@@ -39,6 +41,12 @@ export default class ReceiptReporter {
     this.receipt.errors.push(...errors.map((e) => String(e.message || e)));
     if (reason !== 'passed' || modules.some((m) => !m.ok()))
       this.receipt.errors.push(`Run ended ${reason}`);
+  }
+}
+
+export default class ReceiptReporter extends VitestResults {
+  onTestRunEnd(...args) {
+    super.onTestRunEnd(...args);
     finishFrameworkReceipt(this.receipt);
   }
 }
