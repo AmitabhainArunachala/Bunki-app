@@ -16,7 +16,7 @@
  *       sentinel never fill the page of 訳 read やく (Kawaguchi, token 548, opened by the keyboard before the full dictionary
  *       answers: G3's keyboard door waits up to READING_WAIT_MS for the reading, so the full dictionary is held until the
  *       page has opened), with no provider reachable; the archive rows stay exactly as seeded.
- *   --control kagami-spelling-only  the mirror's doors open the spelling alone (serveMutation of corridor.js): R.mirror red.
+ *   --control kagami-spelling-only  the mirror's doors open the spelling alone (serveMutation of drift.mjs): R.mirror red.
  *   --control tutor-spelling-key    the tutor's archive is read back by the spelling alone, as before G2: T.archive red.
  * Claim boundary: headless engines on a Mac, not his phone; the record and archive are seeded straight into the
  * installation's own store (the state a year of use leaves), never through an app reducer. */
@@ -70,13 +70,14 @@ const { startStaticHost } = require('../../bunki-desktop/lib/static-host.cjs');
 const engines = process.env.KAIRO_BROWSER && process.env.KAIRO_BROWSER !== 'all' ? [process.env.KAIRO_BROWSER] : ['chromium', 'webkit'];
 assert(engines.every((engine) => ['chromium', 'webkit'].includes(engine)));
 const CONTROLS = {
-  'kagami-spelling-only': { kills: ['R.mirror'], edits: [{ file: 'corridor.js', key: 'door',
+  'kagami-spelling-only': { kills: ['R.mirror'], edits: [{ file: 'modules/drift.mjs', key: 'door',
     from: "      row.dataset.kagamiFrontier = item.key;\n      // G2 · a kept word's door is its capture (keptItemNode): the entry and reading he saved, never the spelling alone\n      const door = keptItemNode(t, id);",
     to: "      row.dataset.kagamiFrontier = item.key;\n      const door = { t, id };" }] },
   // the tutor's archive read back by the spelling alone, as before G2
-  'tutor-spelling-key': { kills: ['T.archive'], edits: [{ file: 'corridor.js', key: 'ref',
+  'tutor-spelling-key': { kills: ['T.archive'], edits: [{ file: 'modules/teacher.mjs', key: 'ref',
     from: '  const ref = wordArchiveRef(node, rec);', to: '  const ref = `word:${node.id}`;' }] },
 };
+const runtimeFiles = ['corridor.js', ...Object.values(CONTROLS).flatMap(({ edits }) => edits.map(({ file }) => file))];
 const controlName = selection.control;
 const control = controlName ? CONTROLS[controlName] : null;
 const only = selection.only || (controlName ? [RECORD_CONTROLS[controlName].case] : null);
@@ -314,7 +315,7 @@ try {
           async (route) => { await gate; await route.continue().catch(() => {}); });
       }
       if (control) await serveMutation(context, { origin: host.origin, manifest, control: served, edits: control.edits });
-      else await serveRecorded(context, { origin: host.origin, files: ['corridor.js'], delivered });
+      else await serveRecorded(context, { origin: host.origin, files: runtimeFiles, delivered });
       const page = await context.newPage(), errors = [];
       page.setDefaultTimeout(30000);
       page.on('pageerror', (error) => errors.push(error.message));
@@ -565,7 +566,7 @@ try {
   await host?.close().catch(error=>{terminalError ||= String(error.stack || error);});
   const completion=recordCompletion(rows,engines,only || Object.keys(RECORD_ROWS));
   let deliveryError=null;
-  if (!control) try { deliveredAsBuilt({ files: ['corridor.js'], rows: delivered, manifest }); } catch (error) { deliveryError=error.message; }
+  if (!control) try { deliveredAsBuilt({ files: runtimeFiles, rows: delivered, manifest }); } catch (error) { deliveryError=error.message; }
   const report={...reportBase(),phase:control ? 'mutant' : 'candidate',...completion,rows,
     fullAcceptance:false, ...(control ? {control:{name:controlName,kills:control.kills,served:served.served,setupError:served.setupError}} : {delivered,deliveryError})};
   report.diagnosticPass &&= !terminalError && !served.setupError && !deliveryError;
