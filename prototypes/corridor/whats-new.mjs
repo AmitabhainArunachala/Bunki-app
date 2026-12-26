@@ -94,6 +94,16 @@ export const ROWS = Object.freeze([
     land: { see: '#bunki-sky' },
   },
   {
+    id: 'backup-restore',
+    ja: '新しい端末に学習記録を移す',
+    en: 'Restore your record on a new device',
+    lineJa: '初めて開いたブラウザでも、学習を始める前なら「読み込む」からバックアップを選んで記録を引き継げます。',
+    lineEn: 'In a fresh browser, choose Import a backup before you start studying to bring your saved words and study history with you.',
+    go: '?room=tray&pl=backup-restore',
+    arrive: { press: '#today-record > summary' },
+    land: { see: '#today-record[open] #import-store' },
+  },
+  {
     id: 'study-day',
     ja: '一日の始まりは午前4時',
     en: 'The day starts at 4 AM',
