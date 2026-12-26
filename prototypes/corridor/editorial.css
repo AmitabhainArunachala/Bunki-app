@@ -819,7 +819,8 @@ html[data-register='shelf'] .search-field::placeholder { color: color-mix(in srg
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s3);
-  padding: 0;
+  /* Keep the title's first line below the top bar's shadow at the start of the page. */
+  padding: 2px 0 0;
   margin: 0 0 var(--s3);
   border: 0;
 }
@@ -4210,6 +4211,7 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
 }
 /* the gate draws its hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
 :is(.bar-gate, .nav-symbol) > .seal-caption { bottom: -1px; }
+.bar-gate > .seal-caption { background: var(--color-bar); color: var(--color-bar-ink); text-shadow: none; }
 .scale-thread > [data-scale-out]:has(> .seal-caption) { padding-block: 6px 14px; }
 /* the thread clips at its own edge, so the foot of the y in "Sky" needs two pixels of its own */
 .scale-thread > [data-scale-out] > .seal-caption { bottom: 2px; }
@@ -4797,12 +4799,13 @@ body:not(.ui-bi) .primary-tabs .primary-tab[aria-current='page'] { font-weight: 
 .primary-tabs .station-node { background: var(--color-bar); }
 .primary-tabs .line-car::before { box-shadow: 0 0 0 3px var(--color-bar); }
 
-/* Hfix-2a: keep whole destination names at enlarged text sizes. The measured
-   labels decide when five stations need more than one row; no word is clipped. */
+/* Prefer equal columns, but let a long station name take the space it needs
+   before the flex container decides which stations fit on this line. */
 .primary-tabs .primary-tab-label { white-space: nowrap; }
 .primary-tabs[data-wrapped='true'] { display: flex; flex-wrap: wrap; gap: 4px 0; }
 .primary-tabs[data-wrapped='true'] .primary-tab {
   flex: 1 0 var(--station-basis, auto);
+  min-width: max-content;
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -5037,24 +5040,16 @@ html[data-room='shelf'] #shelf-body .story-lead .story-picture.is-kanji {
   --color-muted: color-mix(in srgb, var(--color-ink) 84%, var(--color-paper));
   --color-label-2: color-mix(in srgb, var(--color-ink) 86%, var(--color-paper));
 }
-/* X-19 (Hfix-2e) · the thesaurus's quiet labels (a headword's English, "to walk"; a row's relation, "opposites") stand on
-   the reference grid's ruled lines as well as on its paper, and must read at 4.5:1 on the line. Their ink is the world's
-   own ink taken a step deeper toward it, only where the quiet ramp falls under the line or within a shade of it (赤富士 3.9:1,
-   柿渋 4.3:1, 木版 4.5:1, 朱 4.55:1); every other world keeps its quiet ink, and the shared ramp (--color-quiet, --faint) is
-   unchanged. */
-:where(:root[data-theme='shu'] :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
-  --color-thes-label: color-mix(in srgb, var(--color-ink) 78%, var(--color-paper));
-}
-:where(:root[data-theme='akafuji'] :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
-  --color-thes-label: color-mix(in srgb, var(--color-ink) 84%, var(--color-paper));
-}
-:where(:root[data-theme='iwa'] :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
-  --color-thes-label: color-mix(in srgb, var(--color-ink) 88%, var(--color-paper));
-}
-:where(:root[data-theme='keyblock'] :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
-  --color-thes-label: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
+/* X-19 · WebKit can place a thesaurus relation directly over a ruled line.
+   Use the theme's full ink in the worlds where quiet print falls below 4.5:1 there. */
+:where(:root:is([data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'], [data-theme='yoru'], [data-theme='kaku']) :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
+  --color-thes-label: var(--color-ink);
 }
 :is(.thes-gloss, .thes-rel) { color: var(--color-thes-label, var(--faint)); }
+/* Search rows sit directly on the shelf's illustrated ground. */
+:root[data-theme='rokusho'] #shelf-body .entry-row .row-reading {
+  color: color-mix(in srgb, var(--color-signal) 72%, var(--color-ink));
+}
 /* the picture slot's backing (seen only while a picture loads) is the world's sunk paper, not a topic's ink */
 .story-picture { background-color: var(--tone-sunk); }
 /* the shelf's Tools door: a 藍 wash dimmed up into the raised paper (it sat 13 % under the page: muddy) */
@@ -6048,6 +6043,7 @@ body .sheet .entry-row .word-kanji-sound,
 :is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
   color: inherit;
   font-weight: 650;
+  /* bokashi: ichimonji — gold line beneath the dictionary keyword — brush */
   background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;

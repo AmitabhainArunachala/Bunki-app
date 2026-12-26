@@ -217,12 +217,16 @@ try {
         return { bar: bounds(nav), wrapped: nav.dataset.wrapped, labels: [...nav.querySelectorAll('.primary-tab')].map((button) => {
           const label = button.querySelector('.primary-tab-label'); const range = document.createRange();
           range.selectNodeContents(label || [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE));
-          const r = range.getBoundingClientRect(); return { text: label?.textContent || button.textContent, font: getComputedStyle(button).fontSize,
+          const r = range.getBoundingClientRect(); return { id: button.id, text: label?.textContent || button.textContent, font: getComputedStyle(button).fontSize,
             left: r.left, right: r.right, top: r.top, bottom: r.bottom, button: bounds(button) };
         }) };
       });
-      await shot(page, `X16-${language}-${width}`); assert.equal(facts.labels.length, 5, 'X16: all five destination words');
+      await shot(page, `X16-${language}-${width}`);
+      assert.deepEqual(facts.labels.map(label => label.id), [
+        'tab-today', 'tab-study-room', 'tab-read', 'tab-learn', 'tab-words', 'tab-me',
+      ], 'X16: each destination including the Study Room appears exactly once');
       for (const [i, label] of facts.labels.entries()) {
+        assert(label.text.trim() && label.right > label.left && label.bottom > label.top, `X16: visible label for ${label.id}`);
         assert(label.left >= -1 && label.right <= width + 1 && label.top >= facts.bar.top - 1 && label.bottom <= facts.bar.bottom + 1, `X16: unclipped ${label.text}`);
         assert(label.left >= label.button.left - 1 && label.right <= label.button.right + 1, `X16: unclipped inside button ${label.text}`);
         for (const other of facts.labels.slice(i + 1)) assert(!(label.left < other.right - 1 && label.right > other.left + 1 && label.top < other.bottom - 1 && label.bottom > other.top + 1), `X16: separate ${label.text}/${other.text}`);

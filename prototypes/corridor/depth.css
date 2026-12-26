@@ -1161,13 +1161,15 @@ html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-n
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-n-word .ww-nb { background: none; }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate :is(.ww-n-passage, .ww-n-grammar) .ww-nb { background: var(--dp-slip); border-color: transparent; box-shadow: var(--dp-shadow-slip-down); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate :is(.ww-n-passage, .ww-n-grammar) .ww-g { color: var(--ink); }
-html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend { color: var(--ww-dim); border-top-color: color-mix(in srgb, var(--dp-star) 16%, transparent); }
+html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend {
+  background: var(--ww-night);
+  color: var(--ww-lit);
+  border-top-color: color-mix(in srgb, var(--dp-star) 16%, transparent);
+}
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-k { background: var(--ww-lit); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-p { border-color: color-mix(in srgb, var(--dp-star) 70%, transparent); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-w { background: var(--ww-lit); }
-/* the legend's stroke-count sample ("10 = strokes", i.ww-lg-st) kept the page's dark quiet ink: 1.1:1 on the night plate.
-   It takes the legend's own light (engineer, 21:50, at the lead's word; nothing else in this file is touched) */
-html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-st { color: var(--ww-dim); }
+html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-st { color: inherit; }
 
 /* Learn on a wide screen: the deck keeps a card's shape on the left, under its lamp; the count and the two doors stand to its right */
 @media (min-width: 900px) {
@@ -1368,6 +1370,15 @@ html[data-live-depth='1']:not(#\#)[data-theme='kaku'] body:not(.zen):not([data-v
    ===================================================================================== */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] .shelf-masthead :is(.view-title, .shelf-dateline, .shelf-dateline span) {
   color: var(--print-white);
+}
+/* The date can cross a gold fleck or the pale edge of the ink wash. Back just the line of type. */
+html[data-live-depth='1'][data-room='shelf']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) .shelf-masthead .shelf-dateline {
+  width: fit-content;
+  background: var(--color-paper);
+}
+html[data-live-depth='1'][data-room='shelf'][data-theme='sumi'] .shelf-masthead .shelf-dateline {
+  width: fit-content;
+  background: var(--color-ink);
 }
 /* 柿渋: section headings on Read sit over the persimmon sky's warm ochre edge; full ink clears 4.5:1 (was 4.0:1 with --ink-2) */
 html[data-live-depth='1']:not(#\#)[data-theme='iwa']:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']) :is(#shelf-body, .shelf-page) .shelf-sec-title {

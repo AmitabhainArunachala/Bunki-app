@@ -140,7 +140,8 @@
     '#' + ID + '[data-on-bar]{top:env(safe-area-inset-top, 0px)}' +
     // (M13, A64) its name under the tile, in the interface's language: inside the seal's own 44 px
     '#' + ID + ' > .seal-caption{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);font:600 9px/9px var(--font-ui,system-ui,sans-serif);' +
-    'letter-spacing:.02em;white-space:nowrap;pointer-events:none;text-shadow:0 0 2px var(--ground-0,#f6f1e6),0 0 2px var(--ground-0,#f6f1e6)}' +
+    'letter-spacing:.02em;white-space:nowrap;pointer-events:none;padding-inline:2px;color:var(--ink,#1c2f42);background:var(--ground-0,#f6f1e6)}' +
+    '#' + ID + '[data-on-bar] > .seal-caption{color:var(--color-bar-ink,var(--ink));background:var(--color-bar,var(--ground-0))}' +
     '#' + ID + ':focus{outline:none}' +
     '#' + ID + ':focus-visible{outline:2px solid var(--bar-ink,var(--ai,currentColor));outline-offset:2px}' +
     '#' + ID + '[data-on-bar]:focus-visible{outline-offset:-6px}' +

@@ -1794,11 +1794,12 @@ body[data-view='drift'] main > .loading.entry-light {
     margin-inline: -12px;
     padding-bottom: 13svh;
     color: var(--ink);
-    text-shadow: 0 1px 5px var(--ground, #182549);
+    text-shadow: 0 1px 5px var(--ground);
+    /* bokashi: emitted — moonlight and lamp glow over the entry roofs — light */
     background:
-      radial-gradient(circle at 74% 20%, var(--ink) 0 9px, #dfac68 11px, #f8cb9135 12px, transparent 51px),
-      radial-gradient(ellipse at 36% 84%, #c8804466, transparent 48%),
-      linear-gradient(var(--ground, #182549), var(--ground, #182549) 55%, color-mix(in srgb, var(--ground, #182549) 66%, #54678b) 82%, var(--ground, #182549));
+      radial-gradient(circle at 74% 20%, var(--ink) 0 9px, var(--gold) 11px, color-mix(in srgb, var(--gold) 21%, transparent) 12px, transparent 51px),
+      radial-gradient(ellipse at 36% 84%, color-mix(in srgb, var(--gold) 40%, transparent), transparent 48%),
+      linear-gradient(var(--ground), var(--ground) 55%, color-mix(in srgb, var(--ground) 66%, var(--ai)) 82%, var(--ground));
     mask-image: linear-gradient(transparent, black 10% 89%, transparent);
   }
   .loading.entry-light::before, .loading.entry-light::after {
@@ -1807,14 +1808,16 @@ body[data-view='drift'] main > .loading.entry-light {
     z-index: -1;
     inset: auto 0 10% 0;
     height: 15%;
-    background: linear-gradient(166deg, #192341 45%, #0e1b33);
+    /* bokashi: ichimonji — roofline shading into the eaves — depth */
+    background: linear-gradient(166deg, var(--zen-stage-crown) 45%, var(--zen-stage-deep));
     clip-path: polygon(0% 32%, 5% 39%, 14% 20%, 18% 0%, 23% 21%, 32% 39%, 36% 32%, 32% 49%, 28% 51%, 28% 68%, 40% 68%, 48% 43%, 56% 68%, 66% 68%, 72% 55%, 79% 68%, 88% 68%, 95% 38%, 100% 57%, 100% 100%, 0 100%);
   }
   .loading.entry-light::after {
     inset: auto 18% 11% 4%;
     height: clamp(3px, .8svh, 7px);
     clip-path: none;
-    background: repeating-linear-gradient(90deg, #ffd194 0 3px, transparent 3px 6px);
+    /* drawn: windows between the roof posts */
+    background: repeating-linear-gradient(90deg, var(--gold) 0 3px, transparent 3px 6px);
     mask-image: linear-gradient(90deg, transparent, black 9% 24%, transparent 25% 45%, black 50% 86%, transparent);
   }
 }
@@ -6059,7 +6062,8 @@ body.zen .review-example {
   position: fixed;
   top: var(--store-alert-top, calc(68px + env(safe-area-inset-top)));
   left: 50%;
-  z-index: 160;
+  /* A save warning must stay readable even while .app-update covers the page. */
+  z-index: 2147483001;
   width: min(calc(100% - 24px), 760px);
   box-sizing: border-box;
   transform: translateX(-50%);

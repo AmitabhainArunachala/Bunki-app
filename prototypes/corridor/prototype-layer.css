@@ -101,11 +101,11 @@ body:has(.nav-scrim) #bunki-prototype-root .pl-rail { display: none !important; 
   bottom: -1px;
   transform: translateX(-50%);
   color: var(--pl-ink);
+  background: var(--pl-paper);
   font: 600 9px / 9px var(--sans, system-ui, sans-serif);
   letter-spacing: 0.02em;
   white-space: nowrap;
   pointer-events: none;
-  text-shadow: 0 0 2px var(--pl-paper), 0 0 2px var(--pl-paper);
 }
 
 /* A live pinned frame reserves the exact cells used by these three existing
