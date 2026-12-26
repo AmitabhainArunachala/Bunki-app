@@ -56,6 +56,8 @@ html[data-room='deckplay'] body:has(#bunki-look-seal):has(#bunki-reports-root .b
 html[data-room='deckplay'] body:has(#app .kp-study) #app .kp-top-study[data-bar='deck'] {
   padding-right: calc(152px + env(safe-area-inset-right, 0px));
 }
+/* a notice (a card taken out, Undo) keeps below that corner while the card scrolls under it */
+html[data-room='deckplay'] body:has(#bunki-look-seal) #app .kp-study > .kp-toast { top: calc(var(--deck-controls-top) + 50px); }
 html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) #bunki-look-seal {
   inset: var(--deck-controls-top) calc(var(--deck-report-inset) + 44px) auto auto;
   top: var(--deck-controls-top) !important;
@@ -93,6 +95,8 @@ html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open
     padding: 0;
     gap: .5rem;
   }
+  #app .kp-study.has-bar:has(> .kp-toast) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  #app .kp-study > .kp-toast { margin-bottom: 0; }
   #app .kp-study.has-bar > .kp-card {
     --kp-split: 1;
     min-height: 0;
