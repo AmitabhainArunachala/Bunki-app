@@ -35,3 +35,11 @@ export function dayInWords(day: string): string {
   };
   return `${number(m)}月${number(d)}日（${DAYS[new Date(y, m - 1, d).getDay()] ?? ''}）`;
 }
+
+/** The same place and day for the small line under it: Nihonbashi · Saturday 26 December */
+export function placeInEnglish(here: Station, day: string): string {
+  const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
+  const say = (part: Intl.DateTimeFormatOptions): string =>
+    new Date(y, m - 1, d).toLocaleDateString('en-GB', part);
+  return `${here.en.split(',')[0]} · ${say({ weekday: 'long' })} ${d} ${say({ month: 'long' })}`;
+}

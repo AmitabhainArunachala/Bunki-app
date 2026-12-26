@@ -15,6 +15,7 @@ import {
   reviewExitFixture,
   readerTicketFixture,
   liftCorridor,
+  READER_LINE_NAMES,
   READER_TICKET_NAMES,
 } from './srs-hooks-corridor-layer.mjs';
 
@@ -101,7 +102,7 @@ function app() {
   });
   context.scaleSource = (visit) =>
     visit?.recordEpoch === context.recordEpoch ? { token: {} } : null;
-  vm.runInContext(liftCorridor(source, READER_TICKET_NAMES), context);
+  vm.runInContext(liftCorridor(source, [...READER_TICKET_NAMES, ...READER_LINE_NAMES]), context);
   context.deviceVoice = createDeviceVoice({});
   context.readAloud = { on: false };
   context.stopRecAudio = () => {};
@@ -578,7 +579,7 @@ function readerBack({ joined = false } = {}) {
     syncWalkSentinel() {},
     sampleTransition() {},
   });
-  vm.runInContext(liftCorridor(source, READER_TICKET_NAMES), c);
+  vm.runInContext(liftCorridor(source, [...READER_TICKET_NAMES, ...READER_LINE_NAMES]), c);
   c.reviewExitUi = (work) => {
     try {
       work();
