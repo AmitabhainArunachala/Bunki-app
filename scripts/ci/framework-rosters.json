@@ -118,6 +118,7 @@
         "packages/feed/test/full-reader/full-reader.test.ts",
         "packages/feed/test/reference-integrity.test.ts",
         "packages/feed/test/registry.test.ts",
+        "packages/journal/test/app.test.ts",
         "packages/journal/test/coach.test.ts",
         "packages/journal/test/fade.test.ts",
         "packages/journal/test/journal.test.ts",
