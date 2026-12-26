@@ -2302,6 +2302,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   };
   // Without an entry, show only grammar supported by the token and its neighbours.
   const help = (t, at, surface) => {
+    if (node.guidePhrase && t.guideNote) return tx(...t.guideNote);
     if (filled(at)) return tx('満ちている', 'full');
     const part = t.r && surface === t.s && sentencePartNote(tokens, at, D.dict);
     if (part) return tx(...part);
@@ -2492,7 +2493,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
         purpose: ['目的', 'purpose'], before: ['前に', 'before'], after: ['順序・起点', 'after / since'],
         while: ['間に', 'while'], within: ['期間内に', 'within'], soon: ['もうすぐ', 'soon'],
       }[context];
-      const lead = meaning ? tx(...meaning) : role(particle, index);
+      const lead = node.guidePhrase && t.guideNote ? tx(...t.guideNote) : meaning ? tx(...meaning) : role(particle, index);
       rows.append(makeRow(lead, surface, (invoker) => {
         const page = { t: 'particle', id: particle.id };
         if (meaning) page.particleUse = context;
@@ -2527,7 +2528,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
     if (node.guidePhrase || request) {
       const readingReady = readyTokenReading(identity);
       const checkSense = () => senseChoice(identity, readingTokenEntry(identity))?.need;
-      const kana = /^[ぁ-ゖー]+$/u.test(identity.b);
+      const kana = !!identity.guideSense || /^[ぁ-ゖー]+$/u.test(identity.b);
       if (readingReady || (kana && checkSense())) {
         const pending = makeRow(requestLabel || help(t, index, surface));
         const at = rows.children.length;

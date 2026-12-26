@@ -26,7 +26,7 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, releasePageUnderDrawer, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
@@ -4627,13 +4627,12 @@ function installLibraryVisibility(articleIndex) {
 }
 
 /** PROTOTYPE library110-20261110 — remove with data/articles/library-candidates/ once John has chosen.
- * The unadmitted candidates ride their own index: the shipped catalogue is untouched and nothing here admits, installs or
- * activates a row. A candidate stands after the shelf's own readings, tagged 候補 / candidate.
- * It stays outside every other discovery surface and is never bulk-prefetched.
- * Neither the single-file build nor an app that starts offline carries it. */
+ * The candidates ride their own index: the shipped catalogue is untouched, nothing here admits or installs a row.
+ * One stands after the shelf's own, tagged 候補 / candidate, outside every other discovery surface, never
+ * bulk-prefetched. The public app, the single-file build and an offline start never show it. */
 async function installLibraryCandidates() {
   D.libraryCandidates = [];
-  if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
+  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io' || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
   try {
     const res = await firstAsked('data/articles/library-candidates/index.json');
     const set = res.ok ? await res.json() : null;
@@ -37197,14 +37196,11 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       container.append(document.createTextNode('＿＿＿'));
       return;
     }
-    if (annotations.has(index) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || '')) {
-      // 禁則処理 — a line must never open with a closing mark. WebKit
-      // breaks between an atomic token box (the inline-flex word button)
-      // and the text run after it, so a bare 、 could start a line
-      // (operator's real-phone screenshot, 2026-08-20). A mark that is
-      // nothing but clinging punctuation is glued to the box it follows
-      // inside one no-break span; ordinary text keeps native flow, where
-      // the browser's own kinsoku already holds.
+    const own = contextId === 'guide' && token.guideNote;
+    if (annotations.has(index) || !own && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || '')) {
+      // 禁則処理 · a line never opens with a closing mark. WebKit breaks between a word's
+      // box and the text after it, so a mark that only clings is glued to the box before
+      // it in one no-break span; ordinary text keeps the browser's own kinsoku.
       const textNode = document.createTextNode(calendar.label(index, token.s));
       if (calendar.has(index)) {
         const printed = calendar.put(index, textNode);
@@ -37289,6 +37285,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
         return wordSaveFacts(door, { from, reader: inReader && !(door.seq && !D.dict[door.b]) });
       },
       reopen: () => menu.quickLook('programmatic') };
+    if (own) Object.assign(menu, guidePartMenu(span, token));
     wireReaderWordMenu(span, menu);
     if (!token.c) opts.partDoors?.set(index, { span, menu });
     const printed = calendar.put(index, span, span);
