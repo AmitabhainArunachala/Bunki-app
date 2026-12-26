@@ -100,7 +100,6 @@ async function row(name, body) {
   if (only && only !== name) return;
   const session = await context(name); const before = load(); let passed = false; let error = null; let detail;
   try {
-    await session.page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`); await ready(session.page);
     detail = await body(session); assert.deepEqual(session.errors, []); passed = true;
   } catch (problem) { error = String(problem.stack || problem); await shot(session.page, `${name}-failure`).catch(() => {}); }
   finally { await session.ctx.close(); }
@@ -138,7 +137,15 @@ const exampleTexts = (page) => page.evaluate(() => [...document.querySelectorAll
   clone.querySelectorAll('rt, rp, .sent-door, .tok-en, button').forEach((part) => part.remove());
   return clone.textContent.replace(/\s+/gu, '');
 }));
+// Start each word on its own shelf. A second immediate navigation can interrupt
+// the first page's word-art fetch and raise an access-control error in WebKit.
+async function openShelf(page) {
+  page.finishedUrls.clear();
+  await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`);
+  await ready(page);
+}
 async function searchWord(page, word) {
+  await openShelf(page);
   await openShelfTools(page);
   await page.fill('#search', word);
   await page.waitForSelector(`[data-result="word:${word}"]`, { timeout: 15000 });
@@ -149,8 +156,7 @@ async function searchWord(page, word) {
 /** A core word's own page, reached the way the Words room reaches it: its word web, then "Open the full entry". */
 async function openWordPage(page, word) {
   // each word from a fresh start: no page from the word before stands over the web
-  page.finishedUrls.clear();
-  await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`); await ready(page);
+  await openShelf(page);
   assert.equal(await page.evaluate((word) => window.openWordWeb(word, { type: 'word' }), word), true, `the word web opens on ${word}`);
   await page.waitForFunction((word) => document.querySelector('.ww-plate')?.dataset.wwCentre === `word:${word}`, word, { timeout: 15000 });
   await ready(page);
@@ -169,6 +175,7 @@ async function settledExamples(page, word) {
   return exampleTexts(page);
 }
 async function openIndigo(page) {
+    await openShelf(page);
     await openShelfTools(page);
     await page.locator('#kanjidex-link').click();
     await page.locator('.kdx-lens').first().waitFor();
