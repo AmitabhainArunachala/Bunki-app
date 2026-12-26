@@ -25,7 +25,7 @@ import { begin, drillCard, offer } from './drill';
 import { beginLead, hang, leaveTree, typedOn } from './choose';
 import { ways } from './lead';
 import { fetchCopy, helper, say } from './line';
-import { dayInWords, ROAD } from './stations';
+import { dayInWords, placeInEnglish, ROAD } from './stations';
 
 const sat = Date.now();
 /** the mended words are covered, so that the sentence comes out of the learner's own head */
@@ -69,6 +69,7 @@ function drawPicture(shown: Page): void {
       { className: 'place', lang: 'ja' },
       el('b', {}, here.name),
       el('span', {}, dayInWords(shown.day)),
+      el('small', { lang: 'en' }, placeInEnglish(here, shown.day)),
     ),
     road,
   );
