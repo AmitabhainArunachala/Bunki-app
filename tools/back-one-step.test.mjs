@@ -43,7 +43,7 @@ const lifted = corridorDeclarations(
 );
 
 const IDLE =
-  'keepScroll rememberSheet invokerKey restoreDialogInvoker returnScroll finishClampedReturn readerTicketDeparture readerTicketReturned readerTicketRevoke readerTicketRoute readerTicketRouteEqual readerTicketValid retireScaleReturn scaleSource scaleOut passage foldWordLadder returnToLivingPlace speakBack endFocus clearPendingReview endLessonRun closePracticeHistory leaveMockRun saveReaderPosition stopReadAloud closeStrokePage openStrokePage closeSavePlace closeVocabularyListPopover closeSealStrip restoreTodayPoint restoreTodayReader restoreLearningSourceCaller readerSpeakCurrent validPinnedReturn worldPickerEsc worldPickerTab resumePendingReview mintReviewAttemptId readerTicketAttach persistPendingReview focusKanjiReadingReview';
+  'keepScroll rememberSheet invokerKey restoreDialogInvoker returnScroll finishClampedReturn returnToReaderLine readerTicketDeparture readerTicketReturned readerTicketRevoke readerTicketRoute readerTicketRouteEqual readerTicketValid retireScaleReturn scaleSource scaleOut passage foldWordLadder returnToLivingPlace speakBack endFocus clearPendingReview endLessonRun closePracticeHistory leaveMockRun saveReaderPosition stopReadAloud closeStrokePage openStrokePage closeSavePlace closeVocabularyListPopover closeSealStrip restoreTodayPoint restoreTodayReader restoreLearningSourceCaller readerSpeakCurrent validPinnedReturn worldPickerEsc worldPickerTab resumePendingReview mintReviewAttemptId readerTicketAttach persistPendingReview focusKanjiReadingReview';
 
 function app(view = 'drift') {
   const entries = [{ page: 'before' }, { page: 'app', state: null }];
