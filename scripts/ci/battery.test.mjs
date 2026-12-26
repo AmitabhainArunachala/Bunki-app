@@ -284,6 +284,13 @@ test('failed gate is eligible once, fresh passing retry is loud FLAKY with both 
   const row = result.gates.find((g) => g.name === 'practice-history');
   assert.equal(row.status, 'flaky');
   assert.equal(row.attempts.length, 2);
+  const shard = result.shards.find((s) => s.id === row.shard);
+  assert.deepEqual(
+    shard.verifications,
+    f.receipts
+      .filter((r) => r.shardId === row.shard)
+      .map(({ jobId, before, after }) => ({ jobId, before, after })),
+  );
   assert.equal(result.flakes.length, 1);
   assert.match(summary(result), /FLAKY/);
 });
@@ -372,6 +379,10 @@ for (const [name, mutate] of Object.entries({
   'same gate nonce': (f) => {
     const first = f.receipts.find((r) => r.shardId === 'practice-history');
     first.gates[0].runId = f.receipts.at(-1).gates[0].runId;
+  },
+  'failure using another shard’s nonce': (f) => {
+    const first = f.receipts.find((r) => r.shardId === 'practice-history');
+    first.gates[0].runId = f.receipts.find((r) => r.shardId !== first.shardId).gates[0].runId;
   },
   'retry extra passed gate': (f) => f.receipts.at(-1).gates.push(gate('lint')),
   'retry plan removes failure': (f) => {

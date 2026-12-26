@@ -31,6 +31,17 @@ function fixture() {
     { id: 'fast-1', gates: ['lint'] },
     { id: 'browser-1', gates: ['corridor'] },
   ];
+  const boundary = {
+    gitSha: commit,
+    sourceDirty: false,
+    manifestSha256: artifact.manifestSha256,
+    artifactSha256: artifact.artifactSha256,
+  };
+  const verification = (jobId) => ({
+    jobId: String(jobId),
+    before: { ...boundary, verifiedAt: '2026-10-05T00:00:00Z' },
+    after: { ...boundary, verifiedAt: '2026-10-05T00:00:03Z' },
+  });
   const attempt = (name, jobId, status) => ({
     name,
     status,
@@ -52,7 +63,10 @@ function fixture() {
       identity,
       artifact,
       requiredNames: ['lint', 'corridor'],
-      shards,
+      shards: [
+        { ...shards[0], verifications: [verification(4)] },
+        { ...shards[1], verifications: [verification(5), verification(7)] },
+      ],
       gates: [
         {
           name: 'lint',
@@ -156,6 +170,22 @@ const rejections = {
   'foreign first attempt': (v) => (v.receipt.gates[1].attempts[0].name = 'lint'),
   'missing retry job': (v) => v.jobs.pop(),
   'missing hosted retry step': (v) => (v.jobs.at(-1).steps = []),
+  'unbound artifact id': (v) => delete v.receipt.artifact.id,
+  'unbound artifact digest': (v) => delete v.receipt.artifact.digest,
+  'unbound artifact name': (v) => delete v.receipt.artifact.name,
+  'missing first verification': (v) => v.receipt.shards[1].verifications.shift(),
+  'swapped retry verifications': (v) => v.receipt.shards[1].verifications.reverse(),
+  'failed attempt on another artifact': (v) =>
+    (v.receipt.shards[1].verifications[0].before.artifactSha256 = '0'.repeat(64)),
+  'dirty source on retry': (v) => (v.receipt.shards[1].verifications[1].after.sourceDirty = true),
+  'different manifest after retry': (v) =>
+    (v.receipt.shards[1].verifications[1].after.manifestSha256 = '0'.repeat(64)),
+  'gate started before artifact verification': (v) =>
+    (v.receipt.shards[0].verifications[0].before.verifiedAt = '2026-10-05T00:00:01Z'),
+  'retry ended after final artifact check': (v) =>
+    (v.receipt.shards[1].verifications[1].after.verifiedAt = '2026-10-05T00:00:01Z'),
+  'verification after the hosted step': (v) =>
+    (v.receipt.shards[1].verifications[1].after.verifiedAt = '2026-10-05T00:02:00Z'),
   'incorrect reported runner': (v) => (v.jobs.at(-1).runner_name = 'another runner'),
   'out of window hosted attempt': (v) =>
     (v.jobs.at(-1).steps[0].started_at = '2026-10-05T00:00:10Z'),

@@ -9,6 +9,7 @@ import {
   admitReceipt,
   createPlan,
   policyDigest,
+  requireDistinctAttempts,
   requireHostedExecution,
   gateStepName,
 } from './battery.mjs';
@@ -107,6 +108,7 @@ export function observePair({ plan, artifact, first, second, jobs, run, workflow
   const failures = first.gates.filter((g) => g.status !== 'passed').map((g) => g.name);
   assert(failures.length > 0);
   admitReceipt(plan, second, shard, 2, artifact, failures);
+  requireDistinctAttempts([first, second]);
   admitJob(first, jobs, run, prefix);
   admitJob(second, jobs, run, prefix);
   assert.notEqual(first.jobId, second.jobId);
@@ -306,7 +308,8 @@ export function observeShards({ plan, artifact, run, jobs, artifacts, workflows 
   const { prefix } = admitRun(run, workflows);
   const evidence = { run, jobs, artifacts, prefix };
   const suffix = `${run.id}-${run.run_attempt}`;
-  return plan.shards.flatMap((shard) => {
+  const receipts = [];
+  const observations = plan.shards.flatMap((shard) => {
     const job = jobs.find((j) => j.name === `${prefix}retry / ${shard.id}` && ranGates(j, run));
     if (!job) return [];
     const [first, second] = [
@@ -318,8 +321,11 @@ export function observeShards({ plan, artifact, run, jobs, artifacts, workflows 
       ),
     );
     if (incompleteRetry({ plan, artifact, shard, receipt: second, job })) return [];
+    receipts.push(first, second);
     return observePair({ plan, artifact, first, second, jobs, run, workflows });
   });
+  requireDistinctAttempts(receipts);
+  return observations;
 }
 
 /** ZIP is digest-checked; only one bounded JSON member is read, never extracted. */
