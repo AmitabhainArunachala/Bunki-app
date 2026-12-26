@@ -239,6 +239,17 @@ test('a scroll that comes without a wheel or a touch ends it too', () => {
   assert.equal(r.win.scrollY, 900);
 });
 
+test('a phone turned on its side lets the line go', () => {
+  const r = article();
+  r.win.innerWidth = 390;
+  r.back();
+  r.win.innerWidth = 844;
+  r.lay(-900);
+  assert.equal(r.win.scrollY, 377);
+  r.lay(126);
+  assert.equal(r.win.scrollY, 377);
+});
+
 test('an article drawn again is found by its word', () => {
   const r = article({ above: 126 });
   r.page.redrawn = { ...r.word };

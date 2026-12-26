@@ -537,6 +537,7 @@ function holdPlace(away, { settle = 0, expiry = 0, now = true } = {}) {
   const root = document.querySelector('#app main');
   if (!root?.isConnected) return;
   const view = S.view, visit = S.stack, passageId = S.passageId, epoch = recordEpoch, departures = S.navigationDepartures;
+  const width = window.innerWidth; // a phone turned on its side has no such height any more
   const events = new AbortController();
   let resize, frame, late, settled, prior = window.scrollY, extent = document.documentElement.scrollHeight;
   const cancel = letPlaceGo = () => {
@@ -555,7 +556,7 @@ function holdPlace(away, { settle = 0, expiry = 0, now = true } = {}) {
     if (events.signal.aborted) return;
     if (document.hidden || !root.isConnected || S.view !== view || S.stack !== visit || visit.length ||
         S.passageId !== passageId || epoch !== recordEpoch || S.navigationDepartures !== departures ||
-        S.navOpen || moved()) return cancel();
+        S.navOpen || window.innerWidth !== width || moved()) return cancel();
     const missing = away();
     if (missing == null) return cancel();
     extent = document.documentElement.scrollHeight;
