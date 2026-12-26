@@ -26,13 +26,14 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
+import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -2049,6 +2050,8 @@ function publishRecordSnapshot(snapshot) {
   scheduleRecordMeasure(snapshot);
   // G2 · every word on the glass is read again against the confirmed record (the dot never runs ahead of a save)
   if (typeof scheduleDepthPaint === 'function') scheduleDepthPaint();
+  // the one signal that the record changed, wherever the change was made: the first screen's sky reads its words again
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('kairo:record'));
 }
 /** Foreground reads publish only derived views. Command callbacks keep their
  * acknowledged one-time effects; a refresh never replays those effects or
@@ -4632,7 +4635,7 @@ async function installLibraryCandidates() {
   D.libraryCandidates = [];
   if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
   try {
-    const res = await fetch('data/articles/library-candidates/index.json');
+    const res = await firstAsked('data/articles/library-candidates/index.json');
     const set = res.ok ? await res.json() : null;
     if (set?.prototype !== 'library110-20261110' || set.kind !== 'bunki-unadmitted-library-candidate' || set.installable !== false) return;
     const known = new Set(D.passages.map((p) => p.id));
@@ -4645,6 +4648,12 @@ async function installLibraryCandidates() {
   } catch { /* no candidate set here: the shelf is the shipped catalogue alone */ }
 }
 
+/** A file the page's first moment has already asked for (the whole build's opening on the sky asks for the boot's data
+ * together with the modules), else a request of its own. Handed over once; a file that failed there is asked for here. */
+async function firstAsked(path) {
+  const early = await window.__bunkiEarly?.(path)?.catch(() => null);
+  return early || fetch(path);
+}
 async function boot() {
   configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
   // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
@@ -4712,7 +4721,7 @@ async function boot() {
   await resumeSavedPractice();
   await resumeAssessmentV2();
   applyReadingSize();
-  setKairoTheme(themeId());
+  setKairoTheme(themeId(), tintId());
   // The layout under test can be chosen by link. The choice stays on this device and the word
   // leaves the address, so reloading the same page cannot undo a choice made since in Settings.
   if (params.has('layout')) {
@@ -4801,13 +4810,13 @@ async function boot() {
   const bundled = window.__CORRIDOR_BUNDLE__;
   const load = async (pool, name) => {
     if (bundled) return bundled[`${pool}/${name}`];
-    const res = await fetch(`data/${pool}/${name}.json`);
+    const res = await firstAsked(`data/${pool}/${name}.json`);
     if (!res.ok) throw new Error(`data/${pool}/${name}.json → ${res.status}`);
     return res.json();
   };
   const loadArticleIndex = async () => {
     if (bundled) return bundled['articles/index'];
-    const res = await fetch('data/articles/index.json');
+    const res = await firstAsked('data/articles/index.json');
     if (!res.ok) throw new Error(`data/articles/index.json → ${res.status}`);
     return res.json();
   };
@@ -4817,8 +4826,8 @@ async function boot() {
       ...DATA.safe.map((n) => load('proprietary_safe', n)),
       ...DATA.sa.map((n) => load('share_alike', n)),
       ...DATA.orig.map((n) => load('original', n)),
-      bundled ? bundled.manifest : fetch('data/manifest.json').then((r) => r.json()),
-      bundled ? bundled['fsrs-pin'] : fetch('data/fsrs-pin.json').then((r) => r.json()),
+      bundled ? bundled.manifest : firstAsked('data/manifest.json').then((r) => r.json()),
+      bundled ? bundled['fsrs-pin'] : firstAsked('data/fsrs-pin.json').then((r) => r.json()),
     ]);
 
   // The shelf boots from a light index; each article's text + tokens live in
@@ -4994,6 +5003,7 @@ async function boot() {
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   if (!sharedBootDeferredRefs) bootKanjiPoster();
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
+  whenIdle(() => loadWordArt(), { after: 600, timeout: 2000 }); // so that a word opens with its picture's space already kept
 }
 
 /* ----------------------------------------------- lazy article loading
@@ -5718,8 +5728,9 @@ export function skyHomeForVisit() {
   function origin() {
     let route = view, n = back.length;
     while (n > 0 && back[n - 1].destination === route) {
-      route = back[--n].view;
-      if (!browsing(route)) return -1;
+      const frame = back[--n];
+      route = frame.view;
+      if (!frame.door && !browsing(route)) return -1;
     }
     return n;
   }
@@ -6043,6 +6054,7 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
   S.navigationReturns.push({
     destination, view: S.view, stack: S.stack, dialogInvoker: S.dialogInvoker, scaleVisit: S.scaleVisit,
     ...(S.view === 'source-reader' && !S.stack.length && !learningSourceVisit ? { sourceLine: sourceLineView?.frame() } : {}),
+    ...(S.view === 'sentence-practice' ? { sentencePracticeView: S.sentencePracticeView } : {}),
     focus: invokerKey(invoker), scroll: window.scrollY,
     passageId: S.passageId, readerScroll: S.readerScroll, readerTake: S.readerTake,
     // reveal/gloss marks are part of the place this detour leaves (see returnFromNavigation)
@@ -6055,11 +6067,28 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
     // K05 · the 字引 finder and the search room's lenses share one query (S.kdx): a search opened from an entry
     // changes it, so the frame keeps the finder as it was (query, lens, show-all) for the return to put back
     kdx: S.kdx ? JSON.parse(JSON.stringify(S.kdx)) : null, searchLens: S.searchLens,
+    // the way on from there: where Today was opened from, and the room that opened the article
+    trayFrom: S.trayFrom, readerReturn: S.readerReturn,
   });
   S.stack = [];
   S.dialogInvoker = null;
   S.scaleVisit = null;
   if (ticket && readerTicket === ticket) ticket.route = { ...readerTicketRoute(), view: destination };
+}
+/** A tab, a row of the gate's menu or a door of the bar leads straight to a room, and Back from that room returns to
+ * the place the door was pressed: a detour's frame, marked `door`. It is only the way back, so whatever asks if a
+ * lesson, a test or a game still stands around the page passes over it.
+ * `park`: these rooms end the reading game a tab leaves (leavePaperQuestForTab); Back brings it back with its frames.
+ * `late`: the room has layers of its own (a lesson run, a level list); they close first, then returnThroughDoor. */
+function keepDoorReturn(view, invoker, { park = false, late = false } = {}) {
+  // the door of the room one stands in, with nothing open over it, leads nowhere new: the way back stays as it is
+  if (S.view === view && !S.stack.length) { readerTicketDeparture(view); keepScroll(); return; }
+  const visit = learningSourceVisit, parked = park ? leavePaperQuestForTab() : null;
+  keepNavigationReturn(view, invoker);
+  const frame = S.navigationReturns.at(-1);
+  frame.door = true;
+  if (late) frame.late = true;
+  if (parked) { frame.parked = parked; frame.learningSourceVisit = visit; }
 }
 // A shelf, illustration, or deck summary may still be shorter than it was
 // on departure. A browser silently clamps scrollTo to the current document.
@@ -6106,10 +6135,24 @@ function finishClampedReturn(goal) {
   }
 }
 
+/** Back out of a room whose own layers are all closed, to where its door was pressed. A frame on top belongs to a room
+ * left by a door that keeps none, and is dropped on the way, unless it is the frame of `parent`, the room under this
+ * one: then that room is next. */
+function returnThroughDoor(parent = null) {
+  const frames = S.navigationReturns;
+  if (parent && frames.at(-1)?.destination === parent) return false;
+  let at = frames.length - 1;
+  while (at >= 0 && frames[at].destination !== S.view) at -= 1;
+  if (at < 0) return false;
+  frames.splice(at + 1);
+  frames[at].late = false;
+  return returnFromNavigation();
+}
+
 function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
-  if (!home || home.destination !== S.view) return false;
+  if (!home || home.destination !== S.view || home.late) return false;
   // A direct reader preview belongs to one owner and source. Never place old marks on another text.
   if (home.readerSpeak && !readerSpeakCurrent(home.readerSpeak)) {
     S.navigationReturns.pop();
@@ -6143,11 +6186,13 @@ function returnFromNavigation() {
   const ticketReturn = readerTicket ? { ...readerTicket.route, view: home.view, passageId: home.passageId,
     stack: [...home.stack], frames: readerTicket.route.frames.slice(0, -1) } : null;
   S.navigationReturns.pop();
+  if (home.parked) S.navigationReturns.push(...home.parked);
   if (home.kanjiCourseReturn) {
     S.kanjiCourse = home.kanjiCourseReturn.priorCourse;
     Object.assign(S, home.kanjiCourseReturn.sourceState);
     S.sentencePracticeView = home.kanjiCourseReturn.sentencePracticeView;
   }
+  if (Object.hasOwn(home, 'sentencePracticeView')) S.sentencePracticeView = home.sentencePracticeView;
   if (home.referenceState && referenceLibrary) Object.assign(referenceLibrary.state, home.referenceState);
   if (S.view === 'reader' && S.passageId) {
     clearTimeout(readerPosTimer);
@@ -6168,6 +6213,7 @@ function returnFromNavigation() {
     scaleVisit: home.scaleVisit && home.scaleVisit.recordEpoch === recordEpoch ? home.scaleVisit : null,
     passageId: home.passageId, readerScroll: home.readerScroll, readerTake: home.readerTake,
     searchFrom: home.searchFrom, navQ: home.navQ, navSourceContext: home.navSourceContext,
+    trayFrom: home.trayFrom, readerReturn: home.readerReturn,
     kdx: home.kdx || undefined, searchLens: home.searchLens,
     sheetReturnFocus: home.stack.at(-1)?.returnFocus || null,
   });
@@ -6239,6 +6285,10 @@ function back({ instant = false } = {}) {
     closeStrokePage();
     return;
   }
+  // what a press laid over the page folds alone, in the order Escape folds it: the place panel, the lists, the word menu
+  if (document.getElementById('save-place-panel')) return closeSavePlace({ restoreFocus: true });
+  if (document.getElementById('vocabulary-list-popover')) return closeVocabularyListPopover({ restoreFocus: true });
+  if (sealStrip || sealPending) return closeSealStrip({ restoreFocus: true });
   if (foldWordLadder()) return;
   if (S.stack.length) {
     recede({ instant: instant === true });
@@ -6270,12 +6320,16 @@ function back({ instant = false } = {}) {
   }
   if (S.view === 'review') {
     // a focus block returns to the dojo it was started from; an ordinary
-    // session returns to the list
-    const toDojo = !!S.focus;
+    // session returns to the room its cards were started from, Today when none is known
+    const home = S.focus ? 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
+      .includes(S.reviewFrom) ? S.reviewFrom : 'tray';
     if (S.focus) endFocus();
     clearPendingReview();
     S.review = null;
-    S.view = toDojo ? 'dojo' : 'tray';
+    // the practice page stands on its sentence again; the guided session needs no way round by Today
+    if (home === 'sentence-practice') S.sentencePracticeView = S.reviewPractice || null;
+    if (home === 'guided') S.trayFrom = null;
+    S.view = home;
     render();
     return;
   }
@@ -6290,11 +6344,6 @@ function back({ instant = false } = {}) {
     S.view = 'dojo';
     render();
     window.scrollTo(0, 0);
-    return;
-  }
-  if (S.view === 'dojo' || S.view === 'tests') {
-    S.view = 'drift';
-    render();
     return;
   }
   if (S.view === 'aiquiz') {
@@ -6317,6 +6366,8 @@ function back({ instant = false } = {}) {
     leaveMockRun();
     return;
   }
+  // its front goes back to the button it was opened by, in Read, Learn or Tests
+  if (S.view === 'mock' && assessmentDoor && leaveAssessmentDoor(assessmentLeaveVisit())) return;
   if (S.view === 'archive') {
     S.view = 'shelf';
     render();
@@ -6394,6 +6445,7 @@ function back({ instant = false } = {}) {
     if (S.view === 'tray' && plainRecord(S.trayFrom) && S.trayFrom.view) {
       const home = S.trayFrom;
       S.trayFrom = null;
+      if (home.view === 'drift') return backToSky();
       S.view = home.view;
       render();
       window.scrollTo(0, home.scroll || 0);
@@ -6417,13 +6469,47 @@ function back({ instant = false } = {}) {
       window.scrollTo(0, S.archiveScroll);
       return;
     }
+    // a room with layers of its own, all closed now, goes back to where its door was pressed
+    if (S.view !== 'reader' && returnThroughDoor('shelf')) return;
+    if (S.view === 'tray') return backToSky();
     S.view = 'shelf';
     render();
     // the shelf gets its place back the way the reader always has
     window.scrollTo(0, S.shelfScroll);
     return;
   }
-  if (S.view === 'shelf') scaleOut();
+  if (S.view === 'drift' || S.view === 'entry' || personalHost) return;
+  // Learn, Tests, Me, Settings, the Study Room, the shelf: to where the door was pressed; a room nobody walked to
+  // (an address opened it) goes to the first screen. No room is a dead end, and none throws anyone out of the app.
+  if (returnThroughDoor()) return;
+  if (S.view === 'shelf' && scaleOut()) return;
+  backToSky();
+}
+/** The last step of Back: the first screen as it was left, with nothing behind it. */
+function backToSky() {
+  keepScroll();
+  S.navigationReturns = [];
+  S.trayFrom = null;
+  S.tabRoot = null;
+  S.view = 'drift';
+  render();
+  window.scrollTo(0, 0);
+}
+/** A dialog lies over the page, the sheet and the room: the device's Back closes it alone, the way Escape does, by its
+ * own `cancel` (the trip into the sky takes its own step back there). The Living World's rooms have a Back of their own.
+ * The sky's own dialogs, open over the bare sky, are counted in its depth and close by it (bunkiDriftSurface). */
+function stepOutOfDialog() {
+  const open = [...document.querySelectorAll('dialog[open]')];
+  // the report lies over everything, wherever its root stands in the page, and over any depth of the sky
+  const report = open.find((dialog) => dialog.closest('#bunki-reports-root'));
+  if (!report && S.view === 'drift' && !S.stack.length && S.driftDepth > 0) return false;
+  const dialog = report || open.at(-1);
+  if (!dialog) return false;
+  const inner = [...dialog.querySelectorAll('button.lw-back:not(.lw-home)')]
+    .find((button) => !button.disabled && button.getClientRects().length && getComputedStyle(button).visibility === 'visible');
+  if (inner) inner.click();
+  else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  return true;
 }
 
 function dismissSheet(options) {
@@ -6532,6 +6618,11 @@ function closeStrokePage({ fromHistory = false } = {}) {
  * the marker, because a same-document pop never loses the module state. */
 let walkArmed = false;
 let walkConsuming = false;
+let walkStepping = false; // the app is taking the step a platform Back asked for
+let walkAhead = false; // the entry a Back left still stands in front of this one
+let walkResuming = 0; // the timer of the step onto it
+let walkOwed = false; // the step a platform Back asked for, taken once the entry stands again
+let walkLate = false; // the step onto the entry was given up and a new entry made; it may still arrive
 
 /** Whether the app's own back() would still move — the mirror of the chrome's
  * atHome test, plus the layers back() itself handles first. */
@@ -6542,7 +6633,7 @@ function canWalkBack() {
   // armed while one is open, or Back would leave the app instead of it
   if (worldPickerEls || S.navOpen) return true;
   if (S.strokes || S.stack.length) return true;
-  if (S.view === 'drift') return S.driftDepth > 0;
+  if (S.view === 'drift') return S.driftDepth > 0 || !!document.querySelector('dialog[open]');
   if (S.view === 'entry') return false;
   if (S.view === 'shelf') return true;
   return true; // every inner room walks back somewhere
@@ -6552,14 +6643,16 @@ function canWalkBack() {
  * Called at the end of every render and on drift depth reports — both idle
  * no-ops unless the answer to canWalkBack() has actually changed. */
 function syncWalkSentinel() {
-  if (walkConsuming) return;
+  if (walkConsuming || walkStepping || walkResuming) return;
   const should = canWalkBack();
   if (should && !walkArmed) {
+    if (walkAhead && !navigator.userActivation?.isActive) return resumeWalkEntry();
     try {
       const previous = history.state && typeof history.state === 'object' ? { ...history.state } : {};
       delete previous.bunkiStrokeRoom;
       history.pushState({ ...previous, bunkiWalk: { v: 1 } }, '', location.href);
       walkArmed = true;
+      walkAhead = false;
     } catch {
       /* embedded previews without history keep the plain exit */
     }
@@ -6576,11 +6669,42 @@ function syncWalkSentinel() {
   }
 }
 
+/** Stand again on the entry a platform Back has just left. It is stepped onto, not pushed anew: an entry made without
+ * a press is one browsers pass over at the next Back (WebKit when the last press is ten seconds old), so the second
+ * Back in a row would leave the app. Where nothing stands ahead after all, the timer pushes one. */
+function resumeWalkEntry() {
+  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; walkLate = true; takeWalkStep(); syncWalkSentinel(); }, 400);
+  try { history.forward(); } catch { /* the timer answers */ }
+}
+function takeWalkStep() {
+  if (!walkOwed) return;
+  walkOwed = false;
+  walkStepping = true;
+  // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
+  try { if (canWalkBack() && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
+}
+// Another page opened from here takes the place ahead: come back from it, the next entry is made anew.
+addEventListener('pagehide', () => { walkAhead = false; });
+
 // iPhone Back and the edge-swipe are the corridor's invisible exit ramp. The
 // stroke room's own sentinel stays the topmost layer's contract; beneath it
 // the walk sentinel turns every device Back into the app's own back() until
 // the stack is empty — only then does Back actually leave.
 addEventListener('popstate', () => {
+  if (walkResuming) {
+    clearTimeout(walkResuming);
+    walkResuming = 0;
+    walkArmed = !!history.state?.bunkiWalk;
+    walkAhead = !walkArmed;
+    takeWalkStep();
+    syncWalkSentinel();
+    return;
+  }
+  // our own step onto the entry, come after it was given up, is not a press: a press lands below the entry, or leaves
+  // the writing room
+  const late = walkLate && walkArmed && !S.strokes?.historyToken && !!history.state?.bunkiWalk && !history.state.bunkiStrokeRoom;
+  walkLate = false;
+  if (late) return;
   if (S.strokes?.historyToken) {
     closeStrokePage({ fromHistory: true });
     return;
@@ -6596,13 +6720,18 @@ addEventListener('popstate', () => {
     // a reload there leaves two. That one is adopted too, or the first real Back was a dead stop.
     walkConsuming = false;
     walkArmed = !!history.state?.bunkiWalk;
+    walkAhead = true;
     syncWalkSentinel();
     return;
   }
   if (walkArmed) {
     walkArmed = false;
-    // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
-    if (canWalkBack()) back({ instant: true }); // render() re-arms while there is more to walk
+    walkAhead = true;
+    // First the entry stands again, then the room is drawn: a second Back that comes while the page is busy drawing, or
+    // after a step that changed nothing (a draft that is not saved), meets the app and not the page before it.
+    if (canWalkBack()) { walkOwed = true; resumeWalkEntry(); }
+    // a card folded by a press on the resting first screen had left its entry standing: this Back is the one that leaves
+    else history.back();
     return;
   }
   // a stale sentinel (Forward, or one left below a reload) — adopt it so the
@@ -6612,6 +6741,18 @@ addEventListener('popstate', () => {
     syncWalkSentinel();
   }
 });
+
+// A dialog over the resting first screen is a layer too: the entry stands while one is open. Some are added to the page
+// as they open, some stand in it from the start and are only shown (the report).
+if (typeof MutationObserver === 'function') {
+  const watch = new MutationObserver((changes) => {
+    if (changes.some((change) => [change.target, ...change.addedNodes, ...change.removedNodes].some((node) => node.nodeName === 'DIALOG')))
+      syncWalkSentinel();
+  });
+  watch.observe(document.body, { childList: true });
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['open'], subtree: true });
+}
+document.addEventListener('close', () => syncWalkSentinel(), true);
 
 /** A test question's source: the JLPT room, on that result, with that question open. */
 function openAssessmentSource({ attemptId, itemId }) {
@@ -7082,11 +7223,7 @@ function renderContextDeck(main) {
     // nothing removed; with no level chosen, the deck's own order)
     newOrder: (cards) => nearLevelFirst(cards, (card) => wordLevelNumber(card.target)),
     onAnswer: (room) => enhanceJapaneseProse(room),
-    onLeave() {
-      S.view = 'dojo';
-      render();
-      window.scrollTo(0, 0);
-    },
+    onLeave: () => back(),
   });
 }
 
@@ -7389,8 +7526,7 @@ function renderShelfBody(search = null) {
   decks.type = 'button';
   decks.id = 'decks-link';
   decks.addEventListener('click', () => {
-    readerTicketDeparture('dojo');
-    keepScroll();
+    keepDoorReturn('dojo', decks);
     S.deckPlay = null;
     S.view = 'dojo';
     render();
@@ -7425,7 +7561,7 @@ function renderShelfBody(search = null) {
   contextDeck.id = 'context-deck-link';
   contextDeck.append(el('span', 'l-ja', tx('文脈札', 'context deck')));
   contextDeck.addEventListener('click', () => {
-    keepScroll();
+    keepDoorReturn('contextdeck', contextDeck);
     S.view = 'contextdeck';
     render();
     window.scrollTo(0, 0);
@@ -7475,7 +7611,7 @@ function renderShelfBody(search = null) {
     ai.id = 'ai-link';
     ai.append(el('span', 'l-ja', tx('先生', 'tutor')));
     ai.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('ai', ai);
       S.view = 'ai';
       render();
       window.scrollTo(0, 0);
@@ -7492,7 +7628,7 @@ function renderShelfBody(search = null) {
     const hasReading = aiKey() || S.aiReading || S.aiReadings.length;
     aread.append(el('span', 'l-ja', tx(hasReading ? '私の読み物' : '読み物の好み', hasReading ? 'an article written for you' : 'reading preferences')));
     aread.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('airead', aread);
       S.view = 'airead';
       render();
       window.scrollTo(0, 0);
@@ -8422,19 +8558,19 @@ let paperQuestController = null;
 let pageLightController = null;
 function leavePaperQuestForTab() {
   const first = S.navigationReturns.findIndex(frame => frame.paperQuest || frame.pageLight);
-  if (first === -1) return false;
-  const [frame] = S.navigationReturns.splice(first);
-  const visit = frame.learningSourceVisit;
+  if (first === -1) return null;
+  const frames = S.navigationReturns.splice(first);
+  const visit = frames[0].learningSourceVisit;
   learningSourceVisit = visit && recordReady(visit.epoch) ? visit : null;
-  return true;
+  return frames;
 }
 
 function paperQuestWord(label, reading) {
   return ['端', '橋', '箸'].includes(label) && normalizeReadingKey(reading) === 'はし' &&
     ['search', 'shelf', 'reader'].includes(S.view) && !personalHost && !learningSourceVisit && !S.focus &&
-    !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit ||
+    !S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit ||
       frame.paperQuest || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz',
-        'guided', 'sentence-practice', 'contextdeck'].includes(frame.view));
+        'guided', 'sentence-practice', 'contextdeck'].includes(frame.view)));
 }
 
 /** One ordinary occurrence to hold to the light, or a search's deliberate dictionary word. */
@@ -8443,9 +8579,9 @@ function pageLightSource(node, shownReading) {
     !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
     S.aiQuiz || S.review?.pending || node.by === 'sensei' || node.sourceContext || node.sourceContextRef ||
     node.private || node.personal || node.imported || node.userGenerated || node.personalHost || node.libraryCandidate) return null;
-  if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
+  if (S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
     frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
-      'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view))) return null;
+      'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view)))) return null;
   const from = node.from;
   if (from == null) {
     const reading = S.view === 'search' && normalizeReadingKey(shownReading || node.reading);
@@ -8624,7 +8760,7 @@ function pageLightDoor(source, intent) {
     const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader'];
     if (!rooms.includes(S.view)) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && (frame.pageLight || frame.kanjiCourseReturn ||
+    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
   if (fresh && !permitted(false)) return null;
@@ -8761,7 +8897,7 @@ function renderPageLight(main, load = async () => Object.assign({},
     if (learningSourceVisit || S.aiQuiz || S.focus || S.review?.pending) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
     return !frames.some((frame, index) => {
-      if (!frame) return false;
+      if (!frame || frame.door) return false;
       if (frame.pageLight && index === frames.length - 1 && S.view === 'page-light') return false;
       return frame.pageLight || frame.kanjiCourseReturn || frame.learningSourceVisit ||
         frame.paperQuest || freshRoutes.includes(frame.view);
@@ -14312,7 +14448,7 @@ async function sendSentenceToTutor(node, discuss, currentSurface, say, { sayKept
     });
     if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
     if (discuss && selectionSerial === teacherContextSelectionSerial) {
-      keepScroll(); stopReadAloud(); S.stack = [];
+      keepNavigationReturn('ai'); stopReadAloud();
       S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
       render(); window.scrollTo(0, 0);
     } else if (sayKept) say(tx('先生のページに保存した。', 'Saved on the tutor page.'));
@@ -16406,8 +16542,9 @@ function buildListenRow(p) {
   mark.type = 'button';
   mark.id = 'listen-open';
   mark.append(uiIcon('speaker'), el('span', 'tool-word', tx('聞く', 'Listen')));
-  if (!clips.length && !live) {
+  if (live ? !live.available : !clips.length) {
     // F (the lead's ruling, 2026-10-18): with no recording for this article there is no mark at all — no dead control.
+    // The same at an address with no voice, where nothing would answer the press (voice-layer.mjs, articleHeard).
     // The row stays as an empty, hidden place (its passage named, so a late manifest or the voice layer can arm it in place)
     listenRow.classList.add('is-pending');
     listenRow.dataset.open = 'false';
@@ -22448,7 +22585,7 @@ function createAssessmentRoom() {
     listedReading: (form, item, response, witness) => assessmentV2Module.assessmentListedReading(form, item, response, witness),
 // BEGIN reading-facts/host
     // Host and both reading projections must agree on the same edition.
-    readingRelease: release => !!release && release.edition === "a9145b4773c6528ec862308b77b55bb73f9049d8eb01fe2d74777f7bf04b2a1b" && release.edition === assessmentV2Module.assessmentReadingEdition &&
+    readingRelease: release => !!release && release.edition === "5ea51692aa74d143d1d29d509a705db44a325b3b1c14afe1a0c0371560ee9b04" && release.edition === assessmentV2Module.assessmentReadingEdition &&
       (!assessmentCatalog || assessmentCatalog.revision === release.catalog) &&
       release.dictionary.every(([k,sha]) => D.manifest?.poolFileDigests?.share_alike?.[k]?.sha256 === sha),
     readingSource: (passage,term,reading) => {
@@ -22799,7 +22936,7 @@ async function openAssessmentSensei(attemptId, itemId) {
       assessmentContextSource(latest, context);
       return { v: 2, teacherContexts: teacherContextModule.selectTeacherContext(latest.teacherContexts, context) };
     });
-    if (saved) { S.view = 'ai'; render(); window.scrollTo(0, 0); }
+    if (saved) { keepNavigationReturn('ai'); S.view = 'ai'; render(); window.scrollTo(0, 0); }
   } catch { assessmentV2Notice = tx('この問題を開けませんでした。結果は保存されています。', 'Couldn’t open this question. Your results are saved.'); render(); }
 }
 
@@ -24302,7 +24439,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
       keptAt = selectionKey(operation.selected);
       if (discuss) {
         requireOwner(operation); classify(operation, 'opened');
-        keepScroll(); stopReadAloud(); S.stack = []; S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
+        keepNavigationReturn('ai'); stopReadAloud(); S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
         render(); window.scrollTo(0, 0);
       } else {
         classify(operation, 'saved');
@@ -29690,9 +29827,13 @@ function kanaReadingKey(reading) {
  * arrives read だますかす beside an entry whose forms are all katakana (glance pass 2026-10-01). An
  * exact form is never passed over for an alike one, so ウブ written 産 still refuses rather than
  * borrowing うぶ's restriction; two alike forms and no exact one is ambiguous and refuses; and a
- * genuinely different reading (生 read せい against なま) matches nothing. -1 when none. */
-function entryKanaIndex(row, reading) {
+ * genuinely different reading (生 read せい against なま) matches nothing. -1 when none.
+ * `written` is the word as its door writes it: a word in kana that the entry lists is its own reading, so サル, which
+ * the article reads さる, is the entry's form サル and not its form さる, which belongs to 猿 and may not be written サル. */
+function entryKanaIndex(row, reading, written = '') {
   if (!Array.isArray(row?.[5]) || !nonEmptyString(reading)) return -1;
+  const own = row[5].indexOf(written);
+  if (own >= 0 && kanaReadingKey(written) === kanaReadingKey(reading)) return own;
   const exact = row[5].indexOf(reading);
   if (exact >= 0) return exact;
   const key = kanaReadingKey(reading);
@@ -29726,7 +29867,7 @@ function explicitWordSnapshot(node, record = S) {
   const head = nonEmptyString(node.matchedHead) ? node.matchedHead : node.id;
   const row = dictionaryRowBySeq(seq);
   const indexed = Array.isArray(row) && String(row[0]) === seq ? row : null;
-  const kana = indexed ? entryKanaIndex(indexed, node.reading) : -1;
+  const kana = indexed ? entryKanaIndex(indexed, node.reading, node.id) : -1;
   if (indexed && !(kana >= 0 && readerReadingFits(indexed, kana, node.id) && readerReadingFits(indexed, kana, head))) {
     return null;
   }
@@ -30609,6 +30750,7 @@ function leaveSentencePractice() {
     document.getElementById('sentence-listening-start')?.focus(); return;
   }
   if (state?.returnCaller && restoreLearningSourceCaller(state.returnCaller)) return;
+  if (!state?.returnView && returnThroughDoor()) { S.sentencePracticeView = null; return; }
   S.view = state?.returnView || (placesLayout() ? 'tests' : 'tray'); S.sentencePracticeView = null;
   render(); window.scrollTo(0, state?.returnScroll || 0);
 }
@@ -30745,7 +30887,7 @@ function renderSentenceReadingSuggestions(main, entryId = null) {
     preferences.type = 'button'; preferences.id = 'sentence-reading-preferences';
     preferences.addEventListener('click', () => {
       if (!current() || !preserveVisibleDrafts()) return;
-      keepScroll(); S.view = 'airead'; render(); window.scrollTo(0, 0);
+      keepNavigationReturn('airead', preferences); S.view = 'airead'; render(); window.scrollTo(0, 0);
     });
     settingsActions.append(preferences); body.append(settingsActions);
     const focused = document.activeElement;
@@ -30768,6 +30910,8 @@ function renderSentenceTeacherReturn(main, context) {
   back.addEventListener('click', () => {
     if (!preserveVisibleDrafts()) return;
     if (visit && recordReady(visit.epoch)) {
+      // this button is the way back itself: the record Back would have used goes with it
+      if (S.navigationReturns.at(-1)?.destination === 'ai') S.navigationReturns.pop();
       S.sentencePracticeView = visit.state; S.view = 'sentence-practice'; S.stack = [];
       render(); window.scrollTo(0, visit.scroll);
       requestAnimationFrame(() => document.getElementById(`sentence-teacher-${visit.responseId}`)?.focus({ preventScroll: true }));
@@ -30844,7 +30988,7 @@ async function openSentenceResponseQuestion(state, entryId, responseId) {
     });
     if (!kept || !activated || !ownsSurface()) return;
     sentenceTeacherVisit = { epoch, contextRef: initial.context.id, entryId, responseId, state, scroll, note };
-    keepScroll(); stopReadAloud(); S.stack = []; S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
+    keepNavigationReturn('ai'); stopReadAloud(); S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
     render();
     requestAnimationFrame(() => {
       const input = document.getElementById('chat-input');
@@ -32053,7 +32197,8 @@ function readerTicketRouteEqual(route) {
 }
 function readerTicketOrdinary() {
   return !personalHost && !learningSourceVisit && !S.focus && !(S.navigationReturns || []).some(frame =>
-    frame.kanjiCourseReturn || frame.learningSourceVisit || ['lessons', 'guided', 'focus', 'sentence-practice'].includes(frame.view));
+    !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit ||
+      ['lessons', 'guided', 'focus', 'sentence-practice'].includes(frame.view)));
 }
 function readerTicketRoomAllowed(view) {
   return ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus', 'tray', 'dojo', 'lists', 'list', 'browse', 'levels'].includes(view);
@@ -33530,6 +33675,10 @@ window.addEventListener('pagehide', () => {
   if (S.view === 'review' && S.review && !S.focus && !S.review.pending) persistPendingReview(S.review);
 });
 function startReview(scope, { continueFrom } = {}) {
+  if (S.view !== 'review') {
+    S.reviewFrom = S.view;
+    S.reviewPractice = S.view === 'sentence-practice' ? S.sentencePracticeView : null;
+  }
   const resumed = !continueFrom ? resumePendingReview(Array.isArray(scope) ? scope : null) : null;
   if (resumed) {
     S.review = resumed;
@@ -35422,8 +35571,8 @@ function readerSpeakEligible(sentence, node, index, end, anchor) {
   if (!speakAvailable() || S.view !== 'reader' || S.stack.length || S.strokes || S.navOpen ||
       !readerTicketOrdinary() || !recordWritable() || !sentence?.quote || node?.sourceContext || node?.sourceContextRef ||
       node?.by === 'sensei' || !['word', 'particle'].includes(node?.t) ||
-      S.navigationReturns.some(frame => frame.paperQuest || frame.pageLight ||
-        ['review', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'contextdeck'].includes(frame.view))) return false;
+      S.navigationReturns.some(frame => !frame.door && (frame.paperQuest || frame.pageLight ||
+        ['review', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'contextdeck'].includes(frame.view)))) return false;
   const { p } = sentence;
   return passage() === p && readerSpeakOriginal(p) && node.from?.passage === p.id && node.from.index === index &&
     sentence.index === index && Number.isInteger(end) && end >= index && end < sentence.end &&
@@ -35586,18 +35735,18 @@ function studyHallDoors() {
     ['guided', '案内つきの練習', 'Guided test practice', tx('解説と語の意味つき', 'Explanations and word meanings as you go'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
     ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
-    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), () => {
-      keepScroll(); S.view = 'lessons'; render(); window.scrollTo(0, 0);
+    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), (event) => {
+      keepDoorReturn('lessons', event?.currentTarget, { late: true }); S.view = 'lessons'; render(); window.scrollTo(0, 0);
     }],
-    ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved'), () => {
-      keepScroll(); S.view = 'sentence-practice'; render(); window.scrollTo(0, 0);
+    ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved'), (event) => {
+      keepDoorReturn('sentence-practice', event?.currentTarget, { late: true }); S.view = 'sentence-practice'; render(); window.scrollTo(0, 0);
     }],
     ['probe', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved'), () => {
       S.focusMode = 'yomi'; render(); window.scrollTo(0, 0);
     }],
-    ['levels', ...levelsName, () => {
-      readerTicketDeparture('levels');
-      keepScroll(); pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
+    ['levels', ...levelsName, (event) => {
+      keepDoorReturn('levels', event?.currentTarget, { late: true });
+      pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
     }],
   ];
   const doors = {};
@@ -35882,7 +36031,20 @@ function renderStudyRoom(main) {
     read: () => wordVoice() === 'on',
     write: (on) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, on ? 'on' : 'off'),
   };
-  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal }); };
+  // one language for the whole app: the room reads the choice, and a change made in the room's own Settings is kept
+  // here; what stands around the room is then written again in that language, once the room's own change is through
+  const language = {
+    read: () => (bi() ? 'en' : 'ja'),
+    write: (value) => {
+      const id = value === 'ja' ? 'ja' : 'bi';
+      if (S.lang === id) return;
+      setUiLang(id);
+      setTimeout(() => { if (S.view === 'study-room') render(); }, 0);
+    },
+  };
+  const open = ({ mount }) => {
+    if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal, language, leave: () => back() });
+  };
   if (sharedDeckMount) { open(sharedDeckMount); return; }
   const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
   main.append(loading);
@@ -38188,7 +38350,7 @@ function renderAiReading(main) {
   if (!aiKey()) {
     const connect = biLabel('button', 'chip', '先生につなぐ', 'connect the tutor to write more');
     connect.type = 'button'; connect.id = 'airead-connect';
-    connect.addEventListener('click', () => { S.view = 'ai'; render(); window.scrollTo(0, 0); });
+    connect.addEventListener('click', () => { keepDoorReturn('ai', connect); S.view = 'ai'; render(); window.scrollTo(0, 0); });
     main.append(connect);
   }
   if (aiReadingJob) {
@@ -38620,6 +38782,8 @@ function refreshMountedWord(sheet, node) {
         (cls === '.sheet-bar' || sameSlip(was, next)))
       same.set(next, was);
   }
+  const art = sheet.querySelector(':scope > .word-art'), nextArt = fresh.querySelector(':scope > .word-art');
+  if (art && nextArt && art.isEqualNode(nextArt)) same.set(nextArt, art);
   const dock = sheet.querySelector(':scope > .ws-footer-frame');
   const nextDock = fresh.querySelector(':scope > .ws-footer-frame');
   const foot = dock?.querySelector('[data-word-sheet-footer]');
@@ -40143,7 +40307,7 @@ function kanjiWorldEligible(id) {
   const graded = new Set(['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided', 'sentence-practice', 'contextdeck']);
   const open = exploration.has(S.view) && !personalHost && !learningSourceVisit && !S.focus &&
     kanjiReadingsState() !== 'pending' &&
-    !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || graded.has(frame.view));
+    !S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit || graded.has(frame.view)));
   if (id === undefined) return open;
   return open && Object.hasOwn(KANJI_WORLD_DOORS, id) ? KANJI_WORLD_DOORS[id] : false;
 }
@@ -40221,6 +40385,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       deckWordReading: (cardId) => deckCardReading(cardId),
       // and its dictionary form: the control keys its voice by it, as the answer side does (one word, one clip)
       deckWordTerm: (cardId) => deckCardReading(cardId, 'term'),
+      // and the card's whole passage: a kanji card's front says it whole (modules/card-audio.mjs, deckFrontReads)
+      deckCardPassage: (cardId) => deckCardReading(cardId, 'ja'),
       // the reading the app's own list gives a written word (人気 is にんき): only such a word was listened to, and another
       // reading or a word outside the list is asked for in kana (modules/voice-readings.mjs)
       usualReading: (word) => D.words?.[word]?.r || '',
@@ -40304,7 +40470,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
 }
 /** A deck card's word's stored reading, from the deck's own file (the player's: the same address, kept in the browser's cache),
  * read once per deck. The deck player (decks/player) draws no reading on a question side, so this is where it is had.
- * `field` 'term': the word's dictionary form instead (the question side's control keys its voice by it, as the answer's does). */
+ * `field` 'term': the word's dictionary form instead (the question side's control keys its voice by it, as the answer's does);
+ * 'ja': the card's passage. */
 const deckReadings = new Map();
 function deckCardReading(cardId, field = 'reading') {
   const id = S.view === 'deckplay' ? S.deckPlay : null;
@@ -40315,7 +40482,7 @@ function deckCardReading(cardId, field = 'reading') {
       : fetch(new URL(`./decks/${id}/deck.json`, import.meta.url), { cache: 'force-cache' }).then((res) => (res.ok ? res.json() : null));
     deckReadings.set(id, loaded.then((deck) => {
       const map = new Map();
-      for (const word of deck?.words || []) for (const card of word.cards || []) if (word.reading) map.set(card.id, { reading: word.reading, term: word.term || '' });
+      for (const word of deck?.words || []) for (const card of word.cards || []) if (word.reading) map.set(card.id, { reading: word.reading, term: word.term || '', ja: card.ja || '' });
       return map;
     }).catch(() => { deckReadings.delete(id); return new Map(); }));
   }
@@ -42185,7 +42352,7 @@ function renderStrokePage(root) {
 
   // the world seal, top right — the room re-dresses AND re-inks on a world
   // change (the design's chrome-row: ← 戻る · 書の間 · seal)
-  const seal = el('button', 'theme-seal stroke-seal', THEME_UI[themeIx()].seal);
+  const seal = el('button', 'theme-seal stroke-seal', lookNow().seal);
   seal.type = 'button';
   seal.id = 'stroke-world-seal';
   // NOT part of the sleeping-inert chrome sweep: the seal is the top-right
@@ -42852,6 +43019,8 @@ function dressStage(visit, stage, { word, label, token, kind, nodeFor, reading, 
     voice.type = 'button';
     voice.id = 'mini-voice';
     voice.lang = 'ja';
+    // what it says, for the voice layer: brought near before the press, and no 音 where nothing can say the word
+    voice.dataset.voiceText = reading; voice.dataset.voiceWord = label;
     voice.title = tx(...VOICE_WORDS.listen);
     voice.setAttribute('aria-label', voice.title);
     // what the voice door said in this visit stays said: the stage drawn again (a return from the page, a redraw) shows it
@@ -42918,6 +43087,26 @@ function buildPage(node, { path = S.stack } = {}) {
   S.stack = path;
   try { return composePage(node, path); } finally { S.stack = live; }
 }
+/** A picture that says the word, over an entry already told apart. A kept answer, a reading still to be chosen and an
+ * entry the full dictionary has yet to name open as they always have. */
+function placeWordArt(sheet, node) {
+  if (Object.hasOwn(node, 'keptAnswer') || (node.readerChoice && !node.seq)) return;
+  if ((node.seq == null || node.seq === '') && D.dict[node.id] && readingAsksIndex(node.id, node.reading)) return;
+  if (!wordArtReady()) {
+    loadWordArt().then(() => { if (wordArtReady() && !sheet.scrollTop && S.stack.at(-1) === node) refreshWordSheet(node); });
+    return;
+  }
+  // until the full dictionary is in, a number with its spelling and reading already names the entry
+  const rec = lookup(node.id, node.seq, node.reading, node.matchedGloss) || { head: node.id, r: node.seq ? node.reading : '', seq: node.seq };
+  const row = wordArtFor({
+    spellings: [rec.head, node.id],
+    reading: rec.r,
+    seqs: [node.seq, rec.seq, dictionaryDetailsFor(node)[0]?.[0]],
+  });
+  const lang = tx('ja', 'en');
+  if (row && mountWordArt(sheet, row, { lang })) toSources(sheet, el('p', 'word-art-credit', wordArtCredit(row, lang)));
+}
+
 function composePage(node, path, wordOwner = null) {
   const depth = path.length;
   const sheet = el('div', 'sheet');
@@ -43092,7 +43281,10 @@ function composePage(node, path, wordOwner = null) {
 
   if (capNode) renderLearningSource(sheet, capNode);
 
-  if (node.t === 'word') renderWordNode(sheet, node, wordOwner || sheet);
+  if (node.t === 'word') {
+    renderWordNode(sheet, node, wordOwner || sheet);
+    placeWordArt(sheet, node);
+  }
   else if (node.t === 'skip') {
     const lookupHost = el('div', 'skip-sheet-lookup');
     sheet.append(lookupHost);
@@ -44294,24 +44486,126 @@ function setUiLang(id) {
   S.lang = id;
   try { localStorage.setItem(UI_LANG_STORE, id); } catch { /* no storage: the choice lasts for this visit */ }
 }
-function setKairoTheme(id) {
-  const t = THEME_UI.find((x) => x.id === id) || THEME_UI[0];
+/* ONE CHOICE OF COLOUR FOR THE WHOLE APP (2026-12-26). The sky has nine looks and the rooms eleven, and until now the
+ * two were chosen apart, so a learner stepped from a dark sky into cream paper. The rooms now follow the sky.
+ *   - Four looks of the sky have a twin among the rooms' night looks and put that twin on.
+ *   - The other five stand on the rules of the nearest night look and wear their own light over it: the tint,
+ *     html[data-tint], whose colours corridor.css holds between the two "sky tints" marks.
+ *   - A night look chosen in a room goes on the sky as well.
+ *   - A day look chosen in a room is the one thing that stays apart: the sky is night, the rooms are paper, and
+ *     both menus say so. The rooms come back under the sky by a press in either menu.
+ * All of this holds where the build carries the new sky: the whole build says so with a mark on the html element
+ * (data-new-sky, scripts/build-whole.mjs; carriesSky() in modules/learner.mjs reads it). Without the sky nothing
+ * changes for somebody who chose no look: 藍, or 金 where the device asks for dark, kept whenever it is put on, as
+ * before. Two values are kept on the device: the sky's look (written by the sky) and the rooms' look (written here;
+ * under the sky only when somebody chooses: a start keeps nothing there). With no look kept for the rooms they wear the
+ * sky's, and with nothing kept at all the look is 金. themeId() and tintId() (modules/learner.mjs), the head of
+ * index.html and look-seal.js read the mark and those two values in the same way:
+ * tools/look-before-first-paint.test.mjs fails when they differ. */
+const SKY_LOOK_STORE = 'bunki-sky-look';
+const NIGHT_LOOKS = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
+/** The sky's nine looks: the rooms' look under each, and for the five without a twin the seal and the name they
+ * carry in the rooms. g, ink and red mirror corridor.css, as THEME_UI does. */
+const SKY_LOOKS = {
+  yoru: { rooms: 'yoru' },
+  nami: { rooms: 'nami' },
+  rokusho: { rooms: 'rokusho' },
+  kaku: { rooms: 'kaku' },
+  sumi: { rooms: 'rokusho', seal: '墨', name: '墨・拓本', en: 'Ink rubbing', g: '#0e0e0e', ink: '#f1ece1', red: '#c0b398' },
+  akebono: { rooms: 'yoru', seal: '曙', name: '春はあけぼの', en: 'Spring dawn', g: '#111437', ink: '#fdead4', red: '#f4a394' },
+  akane: { rooms: 'rokusho', seal: '茜', name: '秋は夕暮れ', en: 'Autumn dusk', g: '#1b0811', ink: '#ffeac9', red: '#f28166' },
+  yuki: { rooms: 'nami', seal: '雪', name: '雪夜', en: 'Snow night', g: '#151f30', ink: '#f0ece3', red: '#e68a1a' },
+  hisui: { rooms: 'nami', seal: '翡', name: '翡翠', en: 'Kingfisher', g: '#082327', ink: '#e9f0d4', red: '#fa8b47' },
+};
+/** the look the sky takes when a night look is chosen in a room (雷 has no sky of its own: the lacquer is nearest) */
+const SKY_OF_ROOMS = { yoru: 'yoru', nami: 'nami', rokusho: 'rokusho', kaku: 'kaku', hakuu: 'rokusho' };
+const LOOK_LINKED_STORE = 'bunki-look-linked';
+const lookKept = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
+const keepLook = (key, value) => {
+  try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode: the look still goes on for this visit */ }
+};
+/** Puts a look on the rooms: the mark on <html>, the tint over it, the colour scheme, the paper. Under the new sky it
+ * keeps nothing (only a choice is kept: chooseLook). Without the sky it keeps the look, as it always did. */
+function setKairoTheme(id, tint = '') {
+  const t = THEME_UI.find((x) => x.id === id) || THEME_UI.find((x) => x.id === 'yoru');
+  if (!carriesSky()) keepLook(THEME_STORE, t.id);
   // 北斎 is the bare :root default — no attribute, so nothing overrides it
   document.documentElement.setAttribute('data-theme', t.id === 'hokusai' ? '' : t.id);
-  const night = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'].includes(t.id);
+  if (tint) document.documentElement.setAttribute('data-tint', tint);
+  else document.documentElement.removeAttribute('data-tint');
+  const night = NIGHT_LOOKS.includes(t.id);
   document.documentElement.style.colorScheme = night ? 'dark' : 'light';
   document
     .querySelector('meta[name="color-scheme"]')
     ?.setAttribute('content', night ? 'dark' : 'light');
-  try {
-    localStorage.setItem(THEME_STORE, t.id);
-  } catch {
-    /* private mode — the theme still applies for this session */
-  }
   applyPaper(t.id);
   syncDriftTheme();
   syncThemeColor();
 }
+/** The look the rooms wear now, as the seals and the menus show it: one of THEME_UI, or under a tint the same with
+ * the sky's seal, name and colours. */
+function lookNow() {
+  const base = THEME_UI[themeIx()];
+  const tint = SKY_LOOKS[tintId()];
+  return tint ? { ...base, seal: tint.seal, name: tint.name, en: tint.en, g: tint.g, ink: tint.ink, red: tint.red } : base;
+}
+/** The rooms are on paper because somebody chose a day look for them. */
+const roomsOnPaper = () => !NIGHT_LOOKS.includes(themeId());
+/** ONE choice of colour, called by both menus.
+ *   chooseLook(id)                          a look of the rooms, chosen in a room (the stones of eleven)
+ *   chooseLook(id, 'sky')                   a look of the sky, chosen there (the stones of nine): the sky has put it on
+ *   chooseLook(id, 'sky', { rooms: true })  the same, and rooms that were kept on paper come back under the sky
+ * Returns what the rooms wear afterwards (roomsLook()). */
+function chooseLook(id, from = 'rooms', { rooms = false } = {}) {
+  if (from === 'sky') {
+    if (!Object.hasOwn(SKY_LOOKS, id)) return roomsLook();
+    // rooms kept on paper by choice stay on paper until their owner says otherwise; the sky's menu says so
+    if (roomsOnPaper() && !rooms) return roomsLook();
+    keepLook(THEME_STORE, SKY_LOOKS[id].rooms);
+    setKairoTheme(SKY_LOOKS[id].rooms, SKY_LOOKS[id].seal ? id : '');
+  } else {
+    const t = THEME_UI.find((x) => x.id === id);
+    if (!t) return roomsLook();
+    keepLook(THEME_STORE, t.id);
+    // from here on what is kept for the rooms was chosen: nightSkyStands() lets go only a look nobody chose
+    keepLook(LOOK_LINKED_STORE, '1');
+    const sky = SKY_OF_ROOMS[t.id];
+    if (sky) {
+      // a night look belongs to the sky as well; where the build carries the sky and it does not stand yet, its
+      // kept look is written for its next start
+      if (typeof window.__SKY__?.wearLook === 'function') window.__SKY__.wearLook(sky);
+      else if (carriesSky()) { keepLook(SKY_LOOK_STORE, sky === 'yoru' ? '' : sky); keepLook('bunki-sky-wash', ''); }
+    }
+    setKairoTheme(t.id, '');
+  }
+  S.sealWake = true; // the 銀河 seal plays its wake on a world change
+  applyWorldSwap();
+  return roomsLook();
+}
+/** What the sky's menu needs to know of the rooms: their seal and name, and whether they are on paper by choice. */
+function roomsLook() {
+  const look = lookNow();
+  return { id: look.id, seal: look.seal, name: worldName(look), paper: roomsOnPaper() };
+}
+/** The night sky stands (sky/mount.mjs). Where the page does not carry the mark of the new sky (the sky was let in
+ * at run time) it is set here, and the rooms follow from this moment. And: a start without the sky keeps the look it
+ * began with as if it had been chosen, so a kept 藍, that start's default, says nothing about a choice. The first
+ * time the night sky stands on a device where nobody has chosen a look in a room, that one value is let go and the
+ * rooms follow the sky. Any other kept look, and a 藍 chosen in a room (chooseLook leaves the same mark), stays. */
+function nightSkyStands() {
+  const before = `${themeId()} ${tintId()}`;
+  document.documentElement.setAttribute('data-new-sky', '');
+  if (!lookKept(LOOK_LINKED_STORE)) {
+    keepLook(LOOK_LINKED_STORE, '1');
+    if (lookKept(THEME_STORE) === 'hokusai') keepLook(THEME_STORE, '');
+  }
+  if (`${themeId()} ${tintId()}` === before) return;
+  setKairoTheme(themeId(), tintId());
+  applyWorldSwap();
+}
+/** The rooms' menu says what a look does to the sky wherever the build carries one. */
+const underNightSky = () => carriesSky();
+if (typeof window !== 'undefined') window.__BUNKI_LOOK__ = { choose: chooseLook, rooms: roomsLook, nightSkyStands };
 /** Drift owns five atmospheric families. Map by identity so adding or
  * reordering paper worlds cannot send an unrelated raw index into it. */
 const DRIFT_THEME_BY_WORLD = {
@@ -44339,14 +44633,14 @@ function applyWorldSwap() {
     render();
     return;
   }
-  const glyph = THEME_UI[themeIx()].seal;
+  const glyph = lookNow().seal;
   for (const node of document.querySelectorAll('#theme-seal, .ginga-seal')) {
     const caption = node.querySelector(':scope > .seal-caption');
     node.textContent = glyph;
     if (caption) node.append(caption);
   }
   const selectedWorld = document.querySelector('#settings-world .settings-world-value');
-  if (selectedWorld) selectedWorld.textContent = worldName(THEME_UI[themeIx()]);
+  if (selectedWorld) selectedWorld.textContent = worldName(lookNow());
   const ginga = document.querySelector('.ginga-seal');
   if (ginga) {
     // play the wake exactly as a rebuild would — and only where the galaxy
@@ -44749,6 +45043,7 @@ function closeWorldPicker() {
   // hand focus back to the seal that opened the stones (keyboard walkers)
   if (worldPickerOpener && document.contains(worldPickerOpener)) worldPickerOpener.focus();
   worldPickerOpener = null;
+  syncWalkSentinel();
 }
 function openWorldPicker(anchor) {
   readerTicketIntent = null;
@@ -44762,7 +45057,7 @@ function openWorldPicker(anchor) {
   let activeStone = null;
   // the stones are seals; a plain line beneath names the world in words (the current one, or
   // the one under the pointer or keyboard focus)
-  const current = THEME_UI[themeIx()];
+  const current = lookNow();
   const caption = el('p', 'world-picker-name', worldName(current));
   caption.setAttribute('aria-hidden', 'true');
   const stone = (t) => {
@@ -44775,7 +45070,8 @@ function openWorldPicker(anchor) {
     b.setAttribute('aria-label', worldName(t));
     for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => { caption.textContent = worldName(t); });
     for (const ev of ['pointerleave', 'blur']) b.addEventListener(ev, () => { caption.textContent = worldName(current); });
-    const active = t.id === themeId();
+    // under a sky without a twin the rooms wear that sky's light: its own stone is the chosen one, not the look beneath
+    const active = t.id === current.id && t.seal === current.seal;
     b.setAttribute('aria-pressed', String(active));
     if (active) {
       b.classList.add('active');
@@ -44783,21 +45079,28 @@ function openWorldPicker(anchor) {
     }
     b.addEventListener('click', () => roomTransition(() => {
       closeWorldPicker();
-      setKairoTheme(t.id);
-      S.sealWake = true; // the 銀河 seal plays its wake on a world change
-      applyWorldSwap();
+      if (t !== current || current === THEME_UI[themeIx()]) chooseLook(t.id);
     }));
     return b;
   };
-  // two named rows, day then night: both night looks sit side by side (D2)
-  for (const [rowId, rowName, night] of [['day', tx('昼', 'Day'), false], ['night', tx('夜', 'Night'), true]]) {
+  // two named rows, day then night: both night looks sit side by side (D2). Under the night sky each row says in
+  // plain words what a look of its kind does: a day look is paper for the rooms alone, a night look goes on the sky too.
+  const rows = [
+    ['day', tx('昼', 'Day'), false, tx('部屋だけ紙の色に。空は夜のまま', 'paper for the rooms; the sky stays night')],
+    ['night', tx('夜', 'Night'), true, tx('空も部屋も同じ色に', 'the sky and the rooms together')],
+  ];
+  const underSky = underNightSky();
+  for (const [rowId, rowName, night, does] of rows) {
     const row = el('div', 'world-row');
     row.dataset.row = rowId;
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', rowName);
+    row.setAttribute('aria-label', underSky ? `${rowName}: ${does}` : rowName);
     const name = el('span', 'world-row-name', rowName);
     name.setAttribute('aria-hidden', 'true');
+    if (underSky) name.append(el('span', 'world-row-does', does));
     row.append(name);
+    // the look of a sky without a twin, while the rooms wear it: its stone leads the night row
+    if (night && current !== THEME_UI[themeIx()]) row.append(stone(current));
     for (const id of PUBLIC_THEME_IDS) {
       const t = THEME_UI.find((world) => world.id === id);
       if (t && ME_NIGHT_WORLDS.includes(id) === night) row.append(stone(t));
@@ -44817,6 +45120,7 @@ function openWorldPicker(anchor) {
   document.addEventListener('keydown', worldPickerTab, true);
   worldPickerEls = [scrim, pop];
   (activeStone || pop.querySelector('.world-stone')).focus();
+  syncWalkSentinel();
 }
 const WORLD_PICKER_HOLD_MS = 480;
 /** A seal button opens the stones on TAP; a hold opens them early. */
@@ -45294,7 +45598,7 @@ function buildGingaChrome(root) {
   // a ghost of a seal in the upper-right: barely there on the galaxy until you
   // touch it, when it comes to life and turns the world to the next nihonga
   // palette (operator 2026-08-10). The drift's own seal stays hidden here.
-  const seal = el('button', 'ginga-seal' + (S.sealWake ? ' awake' : ''), THEME_UI[themeIx()].seal);
+  const seal = el('button', 'ginga-seal' + (S.sealWake ? ' awake' : ''), lookNow().seal);
   seal.type = 'button';
   seal.id = 'ginga-theme-seal';
   seal.setAttribute('aria-label', tx('配色を選ぶ', 'Colour theme'));
@@ -45323,7 +45627,7 @@ function buildGingaChrome(root) {
     pill.setAttribute('data-drift-chrome', '');
     pill.addEventListener('click', () => roomTransition(() => {
       S.navOpen = false;
-      keepScroll();
+      keepDoorReturn(places ? 'dojo' : 'tray', pill);
       S.stack = [];
       if (places) S.view = 'dojo';
       else {
@@ -45422,10 +45726,10 @@ function buildGateMenu(root, over = false) {
   // Review with today's due count, one tap into Today; at 0 the count steps away, the door stays. Where Review is one of
   // the five places (the layout under test) it is not said twice.
   const review = navStation('nav-review', ['復習', 'Review'], ['今日待っている札', 'Cards waiting today'], () => {
-    readerTicketDeparture('tray');
     // Today's Back returns to the screen the menu stood over
-    const from = !over ? { view: 'drift', scroll: 0 }
+    const from = !over ? { view: 'drift', scroll: 0 } : S.view === 'tray' ? S.trayFrom
       : S.view === 'reader' && S.passageId ? 'reader' : { view: S.view, scroll: Math.round(window.scrollY) };
+    keepDoorReturn('tray', review);
     leave();
     S.stack = [];
     S.trayFrom = from;
@@ -45435,13 +45739,14 @@ function buildGateMenu(root, over = false) {
   }, { count: due });
   if (due) review.setAttribute('aria-label', tx(`復習 — 今日 ${due} 枚`, `Review — ${due} due today`));
   const dojo = navStation(null, ['集中道場', 'Focus'], ['時間を決めた稽古', 'A timed sitting'], () => {
-    readerTicketDeparture('dojo');
+    keepDoorReturn('dojo', dojo);
     leave();
     S.view = 'dojo';
     render();
   });
   dojo.classList.add('nav-dojo');
   const sensei = navStation(null, ['先生', 'Tutor'], ['日本語か英語で質問する', 'Ask in Japanese or English'], () => {
+    keepDoorReturn('ai', sensei);
     leave();
     S.view = 'ai';
     render();
@@ -45450,11 +45755,11 @@ function buildGateMenu(root, over = false) {
   if (!placesLayout()) more.append(review);
   more.append(dojo, sensei);
   // the look: the bar's seal is one row here, opening the same stones
-  const seal = el('span', 'theme-seal', THEME_UI[themeIx()].seal);
+  const seal = el('span', 'theme-seal', lookNow().seal);
   seal.id = 'theme-seal';
   seal.setAttribute('aria-hidden', 'true');
   const look = navStation('nav-look', ['配色', 'Look'], ['アプリの色と紙', "The app's colours and paper"], () => {}, { end: seal });
-  look.setAttribute('aria-label', `${tx('配色', 'Look')} — ${worldName(THEME_UI[themeIx()])}`);
+  look.setAttribute('aria-label', `${tx('配色', 'Look')} — ${worldName(lookNow())}`);
   attachWorldPicker(look);
   // no language row: the bar's EN switch and Settings hold it (lean pass, 2026-11-22)
   more.append(look);
@@ -45476,17 +45781,15 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   station.addEventListener('click', onClick);
   return station;
 }
-/** Into a tab's room: from the first screen a door (its room keeps Back to the sky), elsewhere a peer of the tabs. */
+/** Into a tab's room, from the first screen or from another room: Back returns to the place the tab was pressed. */
 function enterTab(tab, invoker, fromSky) {
-  if (['dojo', 'shelf', 'tests'].includes(tab.view)) leavePaperQuestForTab();
   closeWorldPicker();
   S.navOpen = false;
   S.tabRoot = fromSky ? null : tab.view;
   if (tab.view === 'search') { openSearchPage(); return; }
-  readerTicketDeparture(tab.view);
-  if (tab.view === 'me') keepNavigationReturn('me', invoker);
-  else keepScroll();
-  if (tab.view === 'tray') S.trayFrom = { view: S.view, scroll: Math.round(window.scrollY) };
+  const from = S.view === 'tray' ? S.trayFrom : { view: S.view, scroll: Math.round(window.scrollY) };
+  keepDoorReturn(tab.view, invoker, { park: ['dojo', 'shelf', 'tests'].includes(tab.view) });
+  if (tab.view === 'tray') S.trayFrom = from;
   S.stack = [];
   S.view = tab.view;
   render();
@@ -46234,7 +46537,7 @@ function renderSettings(main) {
   // the look, as the gate and the seal name it; the same chooser as the seal
   const world = biLabel('button', 'grammar-link foundation-door', '配色', 'Look');
   world.type = 'button'; world.id = 'settings-world'; attachWorldPicker(world);
-  door(world, '紙の色と夜の色', 'Paper, ink and night colours', worldName(THEME_UI[themeIx()]));
+  door(world, '紙の色と夜の色', 'Paper, ink and night colours', worldName(lookNow()));
   // Nihongo Study: a row while this device is connected (shared-study-boot.mjs hands the panel over; a build that does
   // not load it, like the single file, shows none); a connect link from Nihongo Study is the one way in
   const studyDevice = () => globalThis.bunkiStudyPairing?.settingsBlock?.({ tx, el }) || null;
@@ -46864,13 +47167,12 @@ function render() {
   chrome.dataset.bar = 'room';
   if (S.view === 'reader') chrome.addEventListener('focusin', revealFocusedChromeDoor);
   const backBtn = barBack('back', null, back);
-  // a tab root entered from the tab bar is a peer of the other tabs: no Back (its target was
-  // the previous tab, which the bar already shows). Leaving that tab's rooms forgets it, so a
-  // root reached through a door (the front door's bubbles, the chrome's Lists/Learn/search,
-  // a room link) keeps its Back to where the learner came from.
+  // a tab's room is reached from somewhere, by its tab or by any other door: its Back goes there. Only a tab root
+  // nobody walked to has none.
   const tabOfRoot = S.tabRoot ? primaryTabs().find((tab) => tab.view === S.tabRoot) : null;
   if (!tabOfRoot || !tabOfRoot.views.includes(S.view)) S.tabRoot = null;
-  const atTabRoot = S.variants.nav === 'tabs' && !!S.tabRoot && S.view === S.tabRoot;
+  const atTabRoot = S.variants.nav === 'tabs' && !!S.tabRoot && S.view === S.tabRoot &&
+    S.navigationReturns.at(-1)?.destination !== S.view;
   const atHome =
     !S.stack.length &&
     ((atTabRoot && S.view !== 'shelf') || S.view === 'entry' || S.view === 'drift');
@@ -46909,7 +47211,7 @@ function render() {
   // the world seal, then EN | 日本語 — two visible states, the active one lit. The preferences
   // stand first in the right-hand cluster, the doors (search · Learn · Lists) after them.
   if (barDoors && !gated) {
-    const seal = el('button', 'theme-seal', THEME_UI[themeIx()].seal);
+    const seal = el('button', 'theme-seal', lookNow().seal);
     seal.type = 'button';
     seal.id = 'theme-seal';
     seal.setAttribute('aria-label', tx('配色を選ぶ', 'Colour theme'));
@@ -46961,13 +47263,11 @@ function render() {
     if (inDojo) dojoDoor.setAttribute('aria-current', 'page');
     dojoDoor.addEventListener('click', () => roomTransition(() => {
       if (inDojo) return;
-      leavePaperQuestForTab();
-      readerTicketDeparture('dojo');
       if (S.view === 'reader' && S.passageId) {
         clearTimeout(readerPosTimer);
         void saveReaderPosition(S.passageId, Math.round(window.scrollY));
       }
-      keepScroll();
+      keepDoorReturn('dojo', dojoDoor, { park: true });
       S.navOpen = false;
       S.stack = [];
       S.view = 'dojo';
@@ -47001,21 +47301,21 @@ function render() {
     if (S.view === 'tray') trayBtn.dataset.here = '';
   }
   trayBtn.addEventListener('click', () => roomTransition(() => {
-    readerTicketDeparture('tray');
-    keepScroll();
-    S.stack = [];
     // the tray remembers its door — WHICHEVER door it was. It is the one
     // control present in the chrome of every surface, so returning always to
     // the shelf threw away the archive year-list, the levels room, the
     // lessons list… every room but the reader (E3 round-A, dead-ends lens).
     // The origin is the view and its offset, not a single special case.
-    S.trayFrom =
+    const from =
       S.view === 'reader' && S.passageId
         ? 'reader'
         : S.view !== 'tray'
           ? { view: S.view, scroll: Math.round(window.scrollY) }
-          : null;
-    if (S.trayFrom === 'reader') {
+          : S.trayFrom;
+    keepDoorReturn('tray', trayBtn);
+    S.stack = [];
+    S.trayFrom = from;
+    if (S.view === 'reader' && S.passageId) {
       // readerPos bookmark — UI preference, not learner evidence (P0-4
       // residual-ledger disposition, same as the reader's own two writers)
       clearTimeout(readerPosTimer);
@@ -47588,4 +47888,4 @@ function deckHost() {
   return deckHostAdapter;
 }
 
-export { articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow };
+export { articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, holdPageUnderDrawer, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow, removeKept, setUiLang };

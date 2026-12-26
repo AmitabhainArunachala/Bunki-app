@@ -65,8 +65,13 @@ function libraryCandidateProblems(row, body, sourceRow, { activate = false } = {
       row.textMetrics?.charsUnit !== 'unicode-codepoint' || row.textMetrics?.utf16Length !== body.text?.length ||
       row.textMetrics?.readingAnchorUnit !== 'utf16' || row.textMetrics?.tokenPositionUnit !== 'token-index') problems.push('text-count-domain');
   if (!isDeepStrictEqual(row.textMetrics, body.textMetrics)) problems.push('body-metrics');
+  // the source names its review evidence by full paths on the machine that made it; the shelf's record is the same one
+  // with the home folder left out, and never holds a home folder itself
+  const withoutHome = record => JSON.parse(JSON.stringify(record ?? null), (key, value) => (key === 'path' && typeof value === 'string'
+    ? value.replace(/^\/(?:Users|home)\/[^/]+\/\.dharma\/(?:bunki\/)?/u, '') : value));
   if (row.authorLevel !== sourceRow.level.authorLevel || row.originalAuthorLevel !== sourceRow.level.originalLabel ||
-      !isDeepStrictEqual(row.authorLevelProvenance, sourceRow.level)) problems.push('ear-level-provenance');
+      !isDeepStrictEqual(withoutHome(row.authorLevelProvenance), withoutHome(sourceRow.level)) ||
+      /"\/(?:Users|home)\//u.test(JSON.stringify(row.authorLevelProvenance ?? null))) problems.push('ear-level-provenance');
   for (const key of ['title', 'titleEn', 'author', 'url', 'licence', 'attribution', 'date']) {
     if (row[key] !== sourceRow.candidate[key] || body[key] !== row[key]) problems.push('metadata-' + key);
   }

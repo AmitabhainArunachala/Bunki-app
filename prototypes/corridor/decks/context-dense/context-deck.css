@@ -615,6 +615,15 @@ ruby.cd-ruby rt {
   box-shadow: 0 2px 0 color-mix(in srgb, var(--color-surface) 50%, #4a4232), 0 10px 26px rgb(0 0 0 / 40%);
   font: 700 var(--type-lead)/1.25 var(--font-ui);
 }
+/* Under a night look the surface is as dark as the lacquer, and the deck's first button stood dark on dark. There
+   it is cut from the night's own lit ink, with the lacquer for its words. */
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])
+  #app .cd-home .cd-hero button.cd-primary.cd-btn:not(#\#):not(#\#) {
+  background: var(--color-lacquer-ink);
+  color: var(--color-lacquer);
+  border-color: transparent;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-lacquer-ink) 55%, #000), 0 10px 26px rgb(0 0 0 / 40%);
+}
 #app .cd-home .cd-paper {
   padding: var(--space-1) var(--space-4);
   border-radius: var(--radius-card);

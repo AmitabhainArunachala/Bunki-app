@@ -3806,6 +3806,9 @@ body:not([data-view='drift']) { color: var(--color-ink); }
   ))) {
     --phone-page: var(--ed-paper, var(--ground-0));
   }
+  /* The context deck composes its landing only. Its cards, its contents and its close are running text, the cards
+     with small readings over every kanji: they lie on the paper too. */
+  html[data-live-depth='1'] body[data-view='contextdeck'] #app > main:has(> .cd-room:not(.cd-home)) { --phone-page: var(--ed-paper, var(--ground-0)); }
   /* The session close carries card ink in every look, including at night. */
   html[data-live-depth='1'] #app > main.review-complete { --phone-page: var(--color-card-ground); }
   body:not(.zen):not([data-view='entry']):not([data-view='drift']):not([data-view='reader']) #app > main {
