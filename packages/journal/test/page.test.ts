@@ -81,21 +81,21 @@ function branches(ask: Extract<Ask, { kind: 'lead' }>): string {
   const lines = ask.question ? [] : ['?|どこで会いましたか。|Where did you meet?'];
   if (ask.typed && ask.page.includes('友達を会い'))
     lines.push('!|友達を会い|友達に会い|ni-person|会う takes に.');
-  if (ask.used.length > 0) lines.push('1|寝ました。|ねました。|I slept.');
+  if (ask.used.length > 0) lines.push('1|寝[ね]ました。|I slept.');
   else if (ask.page.endsWith('行って、'))
     lines.push(
-      '1|本を買いました。|ほんをかいました。|I bought a book.',
-      '2|駅でお茶を飲みました。|えきでおちゃをのみました。|I had tea at the station.',
-      '3|雨だったので、|あめだったので、|It rained, so',
+      '1|本[ほん]を買[か]いました。|I bought a book.',
+      '2|駅[えき]でお茶[ちゃ]を飲[の]みました。|I had tea at the station.',
+      '3|雨[あめ]だったので、|It rained, so',
     );
   else
     lines.push(
-      '1|家にいました。|いえにいました。|I was at home.',
-      '2|友達と町へ行って、|ともだちとまちへいって、|I went to town with a friend and',
-      '3|寒かったので、|さむかったので、|It was cold, so',
-      '1|<img src=x>|x|markup',
-      '>2|本を買いました。|ほんをかいました。|I bought a book.',
-      '>2|すぐ帰りました。|すぐかえりました。|I soon went home.',
+      '1|家[いえ]にいました。|I was at home.',
+      '2|友達[ともだち]と町[まち]へ行[い]って、|I went to town with a friend and',
+      '3|寒[さむ]かったので、|It was cold, so',
+      '1|<img src=x>水|markup',
+      '>2|本[ほん]を買[か]いました。|I bought a book.',
+      '>2|すぐ帰[かえ]りました。|I soon went home.',
     );
   return `${lines.join('\n')}\n`;
 }
@@ -233,8 +233,13 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     const shows = (text: string) => expect.poll(() => grey.allTextContents()).toEqual([text]);
     await page.getByRole('radio', { name: /Lead me/ }).click();
     await shows('家にいました。');
-    expect(await page.locator('.levels .choice').count()).toBe(3);
+    expect(await page.locator('.levels .choice').count()).toBe(4);
     expect(await page.locator('.tree img').count()).toBe(0);
+    expect(
+      await button(/went to town/)
+        .locator('rt')
+        .allTextContents(),
+    ).toEqual(['ともだち', 'まち', 'い']);
     // the sheet is the same one all the way, or a word being converted on it would be lost
     await sheet.evaluate((e) => e.setAttribute('data-same', 'yes'));
 

@@ -1,11 +1,17 @@
 import { isPoint } from './points';
 import type { Level, Mend } from './types';
 
+/** A few letters with the way they are typed before they're converted. Kana is typed as it stands. */
+export interface Part {
+  ja: string;
+  kana: string;
+}
+
 /** A stretch of a sentence that can come next. */
 export interface Branch {
   ja: string;
-  /** the whole piece in kana, or empty when it didn't fit the piece */
-  reading: string;
+  /** the same words cut up, each kanji stretch with its own reading where one was given */
+  parts: Part[];
   en: string;
 }
 
@@ -22,33 +28,52 @@ export interface Branches {
 }
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
-const KANA = /^[\p{Script=Hiragana}\p{Script=Katakana}ー、。！？「」・\s]+$/u;
 const PAUSE = /[、。！？「」・\s]/u;
 const LONGEST = 40;
 
 const hira = (s: string): string =>
   s.replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
-export interface Part {
-  ja: string;
-  /** how it's typed before it's converted */
-  kana: string;
+const KANJI = '\\p{Script=Han}々〆0-9０-９';
+const RUN = new RegExp(`([${KANJI}]+)(?:\\[([ぁ-ゖー]{1,16})\\])?|[^${KANJI}]+`, 'gu');
+
+/**
+ * Reads 午後[ごご]、友達[ともだち]と. Each reading stands behind its own kanji, because it can't be
+ * told from a whole sentence's reading which part of it belongs to which. A stretch without a
+ * reading of its own stays without one: no reading is better than a wrong one.
+ */
+export function marked(text: string): Part[] | null {
+  const parts = [...text.matchAll(RUN)].map(([all, kanji, kana], i, runs): Part => {
+    if (kanji === undefined) return { ja: all, kana: all };
+    // お茶[おちゃ]: the reading takes in the お before it, so it isn't that of 茶
+    const before = runs[i - 1]?.[0].at(-1) ?? '';
+    const over = 'おご'.includes(before) && before !== '' && kana?.startsWith(before);
+    return { ja: kanji, kana: kana === undefined || over ? kanji : kana };
+  });
+  return parts.some((p) => /[[\]]/u.test(p.ja)) ? null : parts;
 }
 
-/** The piece cut where kanji and kana meet, each kanji stretch with its own reading. */
-export function parts(p: Branch): Part[] {
-  const runs = p.ja.match(/[\p{Script=Han}々〆0-9０-９]+|[^\p{Script=Han}々〆0-9０-９]+/gu) ?? [];
-  const read = hira(p.reading).replace(new RegExp(PAUSE, 'gu'), '');
-  const pattern = runs.map((run) => {
-    if (/^[\p{Script=Han}々〆0-9０-９]/u.test(run)) return '(.+?)';
-    const letters = [...hira(run)].filter((c) => !PAUSE.test(c)).join('');
-    return `(${letters.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')})`;
-  });
-  const found = read === '' ? null : new RegExp(`^${pattern.join('')}$`, 'u').exec(read);
-  return runs.map((ja, i) => ({
-    ja,
-    kana: found && /^[\p{Script=Han}々〆0-9０-９]/u.test(ja) ? (found[i + 1] ?? ja) : ja,
-  }));
+const written = (parts: Part[]): string => parts.map((p) => p.ja).join('');
+
+/** One word with its reading: the reading is that of the whole, so it's only given to a single stretch. */
+export function word(ja: string, reading: string, en: string): Branch {
+  const parts = marked(ja) ?? [{ ja, kana: ja }];
+  const [only] = parts;
+  if (parts.length === 1 && only && reading !== '')
+    return { ja, en, parts: [{ ja, kana: hira(reading) }] };
+  return { ja, en, parts };
+}
+
+/** Without its first `n` letters. A stretch that is cut through loses its reading. */
+function from(parts: Part[], n: number): Part[] {
+  const out: Part[] = [];
+  let skip = n;
+  for (const p of parts) {
+    const ja = p.ja.slice(skip);
+    if (ja !== '') out.push(skip === 0 ? p : { ja, kana: ja });
+    skip = Math.max(0, skip - p.ja.length);
+  }
+  return out;
 }
 
 /**
@@ -56,14 +81,10 @@ export function parts(p: Branch): Part[] {
  * was typed. Kana that isn't converted yet counts, and so does the letter of a half-typed kana.
  */
 export function rest(p: Branch, typed: string): string | null {
-  const all = parts(p);
-  const from = (i: number): string =>
-    all
-      .slice(i)
-      .map((x) => x.ja)
-      .join('');
+  const all = p.parts;
+  const after = (i: number): string => written(all.slice(i));
   const follow = (i: number, t: string): string | null => {
-    if (t === '') return from(i);
+    if (t === '') return after(i);
     const part = all[i];
     if (!part) return null;
     for (const form of [part.ja, part.kana]) {
@@ -71,7 +92,7 @@ export function rest(p: Branch, typed: string): string | null {
       if (t.startsWith(f)) {
         const on = follow(i + 1, t.slice(f.length));
         if (on !== null) return on;
-      } else if (f.startsWith(t)) return form.slice(t.length) + from(i + 1);
+      } else if (f.startsWith(t)) return form.slice(t.length) + after(i + 1);
     }
     return null;
   };
@@ -84,25 +105,23 @@ export function rest(p: Branch, typed: string): string | null {
 /** What stands on the page after the last full stop. */
 export const unfinished = (page: string): string => /[^。！？!?\n]*$/u.exec(page)?.[0] ?? '';
 
-function piece(page: string, ja: string, reading: string, en: string): Branch | null {
-  const p = {
-    ja: ja.trim().replace(/を、$/u, 'を'),
-    reading: KANA.test(reading) ? reading.trim() : '',
-    en: en.trim(),
-  };
+function piece(page: string, text: string, en: string): Branch | null {
+  let parts = marked(text.trim().replace(/を、$/u, 'を'));
+  if (parts === null) return null;
   // the model may begin with what already stands there
   const open = unfinished(page).trim();
-  if (open !== '' && p.ja.startsWith(open)) {
-    p.ja = p.ja.slice(open.length);
-    p.reading = '';
-  }
+  if (open !== '' && written(parts).startsWith(open)) parts = from(parts, open.length);
+  const p = { ja: written(parts), parts, en: en.trim() };
   const fits = JAPANESE.test(p.ja) && p.ja.length <= LONGEST && p.en !== '' && p.en.length <= 140;
   return fits && !page.endsWith(p.ja) ? p : null;
 }
 
+const spoken = (b: Branch): string =>
+  hira(b.parts.map((p) => p.kana).join('')).replaceAll(new RegExp(PAUSE, 'gu'), '');
+
 /** 味噌汁 and みそ汁 are one choice, not two. */
 export const sameWords = (a: Branch, b: Branch): boolean =>
-  a.ja === b.ja || (a.reading !== '' && a.reading === b.reading);
+  a.ja === b.ja || spoken(a) === spoken(b);
 
 /**
  * The model's lines, as many as have come in. What doesn't hold is left out line by line, so that
@@ -126,7 +145,7 @@ export function passBranches(raw: string, page: string, done: boolean): Branches
         why: d.trim().slice(0, 200),
       };
     if (head === '1' || head === '2' || head === '3') {
-      const p = piece(page, a, b, c);
+      const p = piece(page, a, b);
       const twice = p !== null && out.choices.some((x) => sameWords(x, p));
       const choice = p && !twice ? { ...p, level: Number(head) as Level, then: [] } : null;
       numbered.push(choice);
@@ -134,7 +153,7 @@ export function passBranches(raw: string, page: string, done: boolean): Branches
     }
     const of = /^>\s*(\d)$/u.exec(head);
     const parent = of ? numbered[Number(of[1]) - 1] : null;
-    const next = parent ? piece(page + parent.ja, a, b, c) : null;
+    const next = parent ? piece(page + parent.ja, a, b) : null;
     if (parent && next && parent.then.length < 3 && !parent.then.some((x) => x.ja === next.ja))
       parent.then.push(next);
   }

@@ -1,39 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { parts, passBranches, putRight, rest, words } from '../src/index';
+import { marked, passBranches, putRight, rest, word, words, type Part } from '../src/index';
 
-const tea = {
-  ja: '駅でお茶を飲みました。',
-  reading: 'えきでおちゃをのみました。',
-  en: 'I had tea.',
-};
+const cut = (text: string) => ({ ja: '', parts: marked(text)!, en: '' });
+const over = (parts: Part[]): string[] =>
+  parts.filter((p) => p.kana !== p.ja).map((p) => `${p.ja} ${p.kana}`);
+const tea = cut('駅[えき]でお茶[ちゃ]を飲[の]みました。');
 const LINES = [
   '?|何をしましたか。|What did you do?',
   '!|カフェに|カフェで|ni-de-place|An action happens で.',
-  '1|本を読みました。|ほんをよみました。|I read a book.',
-  '2|駅でお茶を飲みました。|えきでおちゃをのみました。|I had tea at the station.',
-  '1|映画を見ました。|eiga|I saw a film.',
-  '>2|とても楽しかったです。|とてもたのしかったです。|It was fun.',
-  '>9|帰りました。|かえりました。|I went home.',
+  '1|本[ほん]を読[よ]みました。|I read a book.',
+  '2|駅[えき]でお茶[ちゃ]を飲[の]みました。|I had tea at the station.',
+  '1|映画を見[み]ました。|I saw a film.',
+  '>2|とても楽[たの]しかったです。|It was fun.',
+  '>9|帰[かえ]りました。|I went home.',
 ].join('\n');
 const PAGE = 'カフェにコーヒーを飲みました。';
 
-describe('typing along a piece', () => {
-  it('knows how each kanji is typed', () => {
-    expect(parts(tea).map((p) => p.kana)).toEqual([
-      'えき',
-      'でお',
-      'ちゃ',
-      'を',
-      'の',
-      'みました。',
-    ]);
-    expect(
-      parts({ ...tea, reading: 'ちがう' })
-        .map((p) => p.kana)
-        .join(''),
-    ).toBe(tea.ja);
+describe('the small readings over the kanji', () => {
+  // each of these has a kana between the kanji that also stands in a reading
+  it.each([
+    [
+      '午後[ごご]、友達[ともだち]と川[かわ]まで歩[ある]きました。',
+      ['午後 ごご', '友達 ともだち', '川 かわ', '歩 ある'],
+    ],
+    ['一人[ひとり]で人気[にんき]の店[みせ]', ['一人 ひとり', '人気 にんき', '店 みせ']],
+    ['友達[ともだち]と図書館[としょかん]', ['友達 ともだち', '図書館 としょかん']],
+    ['今日[きょう]は母[はは]と花[はな]を', ['今日 きょう', '母 はは', '花 はな']],
+    ['一時間[いちじかん]話[はな]しました', ['一時間 いちじかん', '話 はな']],
+  ])('%s: each over its own', (text, readings) => {
+    expect(over(marked(text)!)).toEqual(readings);
   });
 
+  it('has none rather than a guess', () => {
+    expect(over(marked('午後、友達[ともだち]と')!)).toEqual(['友達 ともだち']);
+    expect(over(marked('お茶[おちゃ]です')!)).toEqual([]);
+    expect(over(marked('母[はは]と友[とも]')!)).toEqual(['母 はは', '友 とも']);
+    for (const bad of ['食べ[たべ]ました', '川[kawa]', '川[かわ', '川[]'])
+      expect(marked(bad), bad).toBeNull();
+    // our own words come with one reading for the whole
+    expect(over(word('駅', 'えき', '').parts)).toEqual(['駅 えき']);
+    expect(over(word('午後、友達と', 'ごご、ともだちと', '').parts)).toEqual([]);
+  });
+});
+
+describe('typing along a piece', () => {
   it.each([
     ['', '駅でお茶を飲みました。'],
     ['駅で', 'お茶を飲みました。'],
@@ -60,8 +70,8 @@ describe('the choices out of the model’s hand', () => {
       [2, '駅でお茶を飲みました。', 1],
       [1, '映画を見ました。', 0],
     ]);
-    // a reading that is none is left out, the piece stays
-    expect(b.choices[2]?.reading).toBe('');
+    // without a reading of its own a word has none
+    expect(over(b.choices[2]!.parts)).toEqual(['見 み']);
   });
 
   it('shows no line before it is whole', () => {
@@ -73,12 +83,13 @@ describe('the choices out of the model’s hand', () => {
   it('leaves out what is no choice', () => {
     const bad = [
       '!|パンに|パンで|x|not on the page',
-      '1|Hello|hello|English',
-      `1|${'長'.repeat(41)}|なが|too long`,
-      '1|味噌汁です。|みそしるです。|miso soup',
-      '2|みそ汁です。|みそしるです。|the same again',
-      '1|飲みました。|のみました。|stands there already',
-      '4|水|みず|no such level',
+      '1|Hello|English',
+      `1|${'長'.repeat(41)}|too long`,
+      '1|味噌汁[みそしる]です。|miso soup',
+      '2|みそ汁[しる]です。|the same again',
+      '1|飲[の]みました。|stands there already',
+      '1|食べ[たべ]ました。|a reading behind kana',
+      '4|水[みず]|no such level',
       '1|水',
     ].join('\n');
     const b = passBranches(bad, PAGE, true);
@@ -87,12 +98,13 @@ describe('the choices out of the model’s hand', () => {
   });
 
   it('goes on from an unfinished sentence without saying it twice', () => {
-    const b = passBranches('1|今朝、パンを食べました。|けさ、|I ate bread.', '寒い。今朝、', true);
+    const b = passBranches('1|今朝[けさ]、パンを食[た]べました。|I ate.', '寒い。今朝、', true);
     expect(b.choices[0]?.ja).toBe('パンを食べました。');
+    expect(over(b.choices[0]!.parts)).toEqual(['食 た']);
   });
 
   it('puts no comma after を', () => {
-    const [c] = passBranches('2|ご飯と卵を、|ごはんとたまごを、|rice and eggs', '', true).choices;
+    const [c] = passBranches('2|ご飯[はん]と卵[たまご]を、|rice and eggs', '', true).choices;
     expect(c && [c.ja, rest(c, 'ごはんとたまごを')]).toEqual(['ご飯と卵を', '']);
   });
 

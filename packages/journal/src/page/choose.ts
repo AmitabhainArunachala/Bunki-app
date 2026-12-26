@@ -1,7 +1,7 @@
 import type { Ask } from '../ask';
 import { waiting } from '../record';
 import { opener, ownLead } from '../steps';
-import { parts, passBranches, putRight, rest, sameWords, type Choice, type Branch } from '../tree';
+import { passBranches, putRight, rest, sameWords, word, type Choice, type Branch } from '../tree';
 import type { Level, Mend } from '../types';
 import { desk, keep, keepPage, now } from './desk';
 import { both, el } from './dom';
@@ -121,9 +121,12 @@ function listen(s: Stream, before: Choice[]): void {
 function fallBack(): void {
   const own = desk.lead;
   if (!own) return;
-  const start =
-    own.start !== '' && root === '' ? [{ ja: own.start, reading: '', en: 'begin like this' }] : [];
-  choices = [...start, ...own.words].map((p) => ({ ...p, level: 1 as const, then: [] }));
+  const start = own.start !== '' && root === '' ? [word(own.start, '', 'begin like this')] : [];
+  choices = [...start, ...own.words.map((x) => word(x.ja, x.reading, x.en))].map((p) => ({
+    ...p,
+    level: 1 as const,
+    then: [],
+  }));
 }
 
 function setQuestion(q: { ja: string; en: string }): void {
@@ -299,7 +302,7 @@ function key(e: KeyboardEvent): void {
 
 function printed(p: Branch): HTMLElement {
   const line = el('span', { className: 'piece', lang: 'ja' });
-  for (const x of parts(p))
+  for (const x of p.parts)
     line.append(
       /\p{Script=Han}/u.test(x.ja) && x.kana !== x.ja
         ? el('ruby', {}, x.ja, el('rt', {}, x.kana))

@@ -58,8 +58,9 @@ const LEAD = (ask: Extract<Ask, { kind: 'lead' }>): string =>
     ask.typed
       ? `Then, only if the writer's last sentence holds a clear mistake: !|the wrong words exactly as they stand on the page|the right words|the one name that fits best from this list: ${Object.keys(POINTS).join(', ')}|one short plain English reason`
       : '',
-    'Then nine lines, the levels in the order 1 2 3 1 2 3 1 2 3: level|piece|the whole piece in hiragana|English',
-    'Then a look ahead, two lines for each of the nine: >number of the choice, 1 to 9|a piece that can follow it|hiragana|English',
+    'Then nine lines, the levels in the order 1 2 3 1 2 3 1 2 3: level|piece|English',
+    'Then a look ahead, two lines for each of the nine: >number of the choice, 1 to 9|a piece that can follow it|English',
+    'In every piece, and only there, each word with kanji is followed at once by the reading of its kanji alone, in hiragana, in square brackets: 午後[ごご]、友達[ともだち]と川[かわ]まで歩[ある]きました。 お茶[ちゃ] 食[た]べ物[もの] 一人[ひとり] 今日[きょう]',
   ]
     .filter(Boolean)
     .join('\n');
