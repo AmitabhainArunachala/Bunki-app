@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, sealCaption, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, recordEpoch, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, sealCaption, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -505,4 +505,82 @@ function revealFocusedChromeDoor(event) {
   if (delta) bar.scrollLeft += delta;
 }
 
-export { scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, revealFocusedChromeDoor };
+/* ---------------------------------------------- the reader's place, given back
+ * Back owes the reader the line, not a number of pixels: a notice laid above the text, or a picture that gets its height
+ * late, moves the words under the same number, while a word's page covers them or after it has gone. */
+
+/** The article as the reader leaves it: one of its words, and how high that word's line stands on the glass. `scroll` is
+ * the number that goes with it: a place given to the reader since then (another number) is never overruled by this line. */
+function readerLine(scroll) {
+  const index = scaleReaderIndex(), token = index == null ? null : readerTokenAtIndex(index);
+  return token ? { passageId: S.passageId, scroll, index, token, y: scaleLineTop(token) } : null;
+}
+/** How far the page has to go for that line to stand where it stood; null when it says nothing about this place. */
+function readerLineAway(line) {
+  if (!line || S.view !== 'reader' || S.passageId !== line.passageId || S.readerScroll !== line.scroll) return null;
+  const token = line.token.isConnected ? line.token : readerTokenAtIndex(line.index);
+  return token?.getClientRects().length ? scaleLineTop(token) - line.y : null;
+}
+/** Gives the article its line back, and keeps it there until the reader's next touch, key or wheel. */
+function returnToReaderLine() {
+  const line = S.readerLine, away = () => readerLineAway(line);
+  if (away() == null) return false;
+  holdPlace(away);
+  return true;
+}
+
+let letPlaceGo = null;
+/** Moves the page by what `away` says is missing, and again each time the page changes its height, until the reader moves
+ * or the room does. `settle`, `expiry`: end it that long after it stands right, or in any case (ms). */
+function holdPlace(away, { settle = 0, expiry = 0, now = true } = {}) {
+  letPlaceGo?.();
+  const root = document.querySelector('#app main');
+  if (!root?.isConnected) return;
+  const view = S.view, visit = S.stack, passageId = S.passageId, epoch = recordEpoch, departures = S.navigationDepartures;
+  const events = new AbortController();
+  let resize, frame, late, settled, prior = window.scrollY, extent = document.documentElement.scrollHeight;
+  const cancel = letPlaceGo = () => {
+    if (events.signal.aborted) return;
+    events.abort();
+    resize?.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(late);
+    clearTimeout(settled);
+    if (letPlaceGo === cancel) letPlaceGo = null;
+  };
+  // Native scroll anchoring may move the viewport as a row gains height. Outside a layout change, a different position
+  // belongs to the reader, or to whatever else has moved the page since.
+  const moved = () => document.documentElement.scrollHeight === extent && Math.abs(window.scrollY - prior) > 1;
+  const place = () => {
+    if (events.signal.aborted) return;
+    if (document.hidden || !root.isConnected || S.view !== view || S.stack !== visit || visit.length ||
+        S.passageId !== passageId || epoch !== recordEpoch || S.navigationDepartures !== departures ||
+        S.navOpen || moved()) return cancel();
+    const missing = away();
+    if (missing == null) return cancel();
+    extent = document.documentElement.scrollHeight;
+    if (Math.abs(missing) > 1) window.scrollTo(0, Math.max(0, Math.round(window.scrollY + missing)));
+    prior = window.scrollY;
+    clearTimeout(settled);
+    if (settle && Math.abs(away()) <= 1) settled = setTimeout(cancel, settle);
+  };
+  for (const type of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'pagehide', 'visibilitychange'])
+    window.addEventListener(type, cancel, { capture: true, passive: true, signal: events.signal });
+  window.addEventListener('scroll', () => { if (moved()) cancel(); }, { passive: true, signal: events.signal });
+  if (expiry) late = setTimeout(cancel, expiry);
+  if (now) place(); else frame = requestAnimationFrame(place);
+  if (typeof ResizeObserver === 'function' && !events.signal.aborted) {
+    resize = new ResizeObserver(place);
+    resize.observe(root);
+    // The bar and its notice stand beside main, and body keeps the window's height: only #app is as tall as the page.
+    resize.observe(document.getElementById('app'));
+  }
+}
+// A shelf, illustration, or deck summary may still be shorter than it was on departure, and a browser silently clamps
+// scrollTo to the current document. Restore only the missing distance and yield immediately to the next action.
+function finishClampedReturn(goal) {
+  if (!Number.isFinite(goal) || goal <= window.scrollY + 1) return;
+  holdPlace(() => goal - window.scrollY, { settle: 240, expiry: 3000, now: false });
+}
+
+export { finishClampedReturn, readerLine, returnToReaderLine, scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, revealFocusedChromeDoor };

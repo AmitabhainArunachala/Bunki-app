@@ -130,6 +130,7 @@ function fixture(view = 'reader') {
     bi: () => true,
     tx: (_, en) => en,
     keepScroll: noop,
+    returnToReaderLine: noop,
     retireScaleReturn: noop,
     readerTicketDeparture: noop,
     readerTicketReturned: noop,
