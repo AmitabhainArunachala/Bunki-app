@@ -16,6 +16,29 @@ const LINES = [
 ].join('\n');
 const PAGE = 'カフェにコーヒーを飲みました。';
 
+describe('a reading given to a whole word with kana inside it', () => {
+  const over = (text: string) =>
+    marked(text)?.map((p) => (p.ja === p.kana ? p.ja : `${p.ja}=${p.kana}`));
+  it('is shared out among its kanji where that can be done in one way only', () => {
+    expect(over('買い物[かいもの]に行[い]く')).toEqual([
+      '買=か',
+      'い',
+      '物=もの',
+      'に',
+      '行=い',
+      'く',
+    ]);
+    expect(over('お買い物[おかいもの]')).toEqual(['お', '買=か', 'い', '物=もの']);
+    expect(over('食べ物[たべもの]')).toEqual(['食=た', 'べ', '物=もの']);
+  });
+  it('is left out where there are two ways', () => {
+    expect(over('生い火[おいいひ]')).toEqual(['生', 'い', '火']);
+  });
+  it('stays where it is when the word before it only lacks its own', () => {
+    expect(over('昨日は友達[ともだち]と')).toEqual(['昨日', 'は', '友達=ともだち', 'と']);
+  });
+});
+
 describe('the small readings over the kanji', () => {
   // each of these has a kana between the kanji that also stands in a reading
   it.each([

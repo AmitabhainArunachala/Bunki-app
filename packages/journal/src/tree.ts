@@ -36,7 +36,23 @@ export function marked(text: string): Part[] | null {
     const over = 'おご'.includes(before) && before !== '' && kana?.startsWith(before);
     return { ja: kanji, kana: kana === undefined || over ? kanji : kana };
   });
+  parts.forEach((_, i) => shareOut(parts, i));
   return parts.some((p) => /[[\]]/u.test(p.ja)) ? null : parts;
+}
+
+/** 買い物[かいもの]: the reading of the whole word, given at its end. Each kanji gets its share, or none does. */
+function shareOut(parts: Part[], i: number): void {
+  const [ahead, first, mid, last] = [parts[i - 3], parts[i - 2], parts[i - 1], parts[i]];
+  if (!first || !mid || !last || last.ja === last.kana || mid.ja !== mid.kana) return;
+  if (first.ja !== first.kana || !new RegExp(`^[${KANJI}]`, 'u').test(first.ja)) return;
+  const o = ahead?.ja.at(-1) ?? '';
+  const kana =
+    'おご'.includes(o) && last.kana.startsWith(o) ? last.kana.slice(o.length) : last.kana;
+  const at = kana.indexOf(hira(mid.ja), 1);
+  if (at < 0 || at + mid.ja.length >= kana.length) return;
+  const one = at === kana.lastIndexOf(hira(mid.ja), kana.length - mid.ja.length - 1);
+  parts[i - 2] = { ja: first.ja, kana: one ? kana.slice(0, at) : first.ja };
+  parts[i] = { ja: last.ja, kana: one ? kana.slice(at + mid.ja.length) : last.ja };
 }
 
 const written = (parts: Part[]): string => parts.map((p) => p.ja).join('');
