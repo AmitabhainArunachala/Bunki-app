@@ -1,4 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
+import { articleWordAt } from './article-words.mjs';
 import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, nearLevelFirst, wordLevelNumber, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, jlptRank, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
@@ -330,8 +331,8 @@ async function ensureDictionaryDetails(node) {
   await ensureDictionaryIndex();
   await ensureDictionaryRowsForNode(node);
   const rows = dictionaryDetailRowsFor(node);
-  const shards = [...new Set(rows.map((row) => dictionaryShardId(row[0])))];
-  await Promise.all(shards.map(ensureDictionaryShard));
+  const missing = rows.filter((row) => !D.dictionaryDetails?.has(String(row[0])));
+  await Promise.all([...new Set(missing.map((row) => dictionaryShardId(row[0])))].map(ensureDictionaryShard));
   return rows.map((row) => D.dictionaryDetails?.get(String(row[0]))).filter(Boolean);
 }
 
@@ -1482,6 +1483,18 @@ function senseMustRun(near, h) {
     ownHead: (head.p === '形容詞' && !stem) || (expression.seq === '2098160' && verb === null) };
 }
 
+// Words the tokenizer cuts in pieces and the quick dictionary does not hold, so that no piece could say what it belongs to
+// (探照|灯): the pieces, the whole word's reading and its entry.
+const CUT_WORDS = [
+  [['探照', '灯'], 'たんしょうとう', '1661310'], [['波打', '際'], 'なみうちぎわ', '1471030'], [['券売', '機'], 'けんばいき', '1665430'],
+  [['アメリカ', '合衆', '国'], 'アメリカがっしゅうこく', '1149840'], [['一神', '教'], 'いっしんきょう', '1163640'],
+  [['臨済', '宗'], 'りんざいしゅう', '2088930'], [['ジャイナ', '教'], 'ジャイナきょう', '2163240'], [['盧舎那', '仏'], 'るしゃなぶつ', '2631010'],
+  [['金殿', '玉楼'], 'きんでんぎょくろう', '1682420'], [['天上', '天下', '唯我', '独尊'], 'てんじょうてんげゆいがどくそん', '2852977'],
+  [['茶飯', '事'], 'さはんじ', '1422820'], [['飲食料', '品'], 'いんしょくりょうひん', '2601300'], [['産官', '学'], 'さんかんがく', '2449450'],
+  [['割', '増', '賃金'], 'わりましちんぎん', '1716560'], [['戦間', '期'], 'せんかんき', '2843300'], [['ウェル', 'ビーイング'], 'ウェルビーイング', '2863012'],
+  [['欠かせ', 'ない'], 'かかせない', '2666380'], [['少なから', 'ず'], 'すくなからず', '1595600'], [['に', '於い', 'て'], 'において', '1009550'],
+];
+
 function senseExpression(token, near) {
   if (!near) return null;
   const next = String(near.next?.s || ''), prev = String(near.prev?.s || ''), prev2 = String(near.prev2?.s || '');
@@ -1493,6 +1506,14 @@ function senseExpression(token, near) {
     if (!run) continue;
     if (run.verb === 0 || (h === 0 && run.ownHead)) return run.expression;
     if (run.verb === -1 && token.s === 'ん' && token.b === 'む') return { s: 'ん', b: 'ん', r: 'ん', seq: '2441300', k: 0 };
+  }
+  // a piece of a word cut in two or more is that word (CUT_WORDS). A particle or an auxiliary keeps its own card (欠かせ|ない),
+  // and so does a last piece that is a word with what follows it (ジャイナ|教徒)
+  if (!['助詞', '助動詞'].includes(token.p) && !(/^\p{Script=Han}/u.test(next) && D.dict?.[token.s + next])) {
+    for (const [pieces, r, seq] of CUT_WORDS) {
+      const at = pieces.indexOf(token.s);
+      if (at >= 0 && pieces.every((piece, k) => word(k - at) === piece)) return { s: pieces.join(''), b: pieces.join(''), r, seq };
+    }
   }
   // the explanatory ん is the particle (の); the auxiliary ん is negation (ませんでした, 知らん) and stays itself
   // (and before じゃ: いうんじゃア, the explanatory ん of んじゃ, as Grok's row has it)
@@ -1584,13 +1605,15 @@ function senseChoice(token, door) {
   // meaning; its card shows the text's own form
   const asReading = (why) => ({ door: { ...door, s: token.s, b: token.s, r: token.r, seq: undefined, senseName: true, inflected: undefined,
     unfit: undefined, several: undefined, noFit: undefined, readMiss: undefined, sense: { name: true, reading: true, why: [why] } } });
-  if (senseSpelledReading(token, near)) return asReading('reading');
-  if (door.kanjiOnly || door.noFit) return null;
+  // a piece of a word the dictionary lacks, or of a form it does not list, is that word (articleWordAt)
+  const whole = articleWordAt(token, near);
+  if (!whole && senseSpelledReading(token, near)) return asReading('reading');
+  if (!whole && (door.kanjiOnly || door.noFit)) return null;
   // the sidecar is asked for with its article; a word tapped before it came waits for it (ensureSense)
   if (near?.passage && D.senseSidecar === undefined) return { need: { forms: [], shards: [] } };
   const side = sidecarSense(near);
-  if (side?.reading) return asReading(`sidecar:${side.source}`);
-  const expression = senseExpression(token, near);
+  if (!whole && side?.reading) return asReading(`sidecar:${side.source}`);
+  const expression = whole || senseExpression(token, near) || door.inSense;
   if (expression) {
     if (!dictionaryAnsweredForm(expression.b)) return { need: { forms: [expression.b], shards: [] } };
     const row = dictionaryRowsReadAs(expression.b, expression.r).find((candidate) => String(candidate[0]) === expression.seq);
@@ -1605,7 +1628,8 @@ function senseChoice(token, door) {
       : Math.max(0, detail[3].findIndex((sense) => (sense[8] || []).some((note) => TE_FORM_NOTE.test(String(note)))));
     const sense = { seq: expression.seq, k, glosses: senseLed(senseGlosses(detail[3][k]), sided?.lead),
       why: sided ? ['expression', `sidecar:${sided.source}`] : ['expression'], left: 1, entry: true };
-    return { door: { ...door, s: expression.s, b: expression.b, r: expression.r, seq: expression.seq, sense, inflected: undefined, unfit: undefined, several: undefined } };
+    return { door: { ...door, s: expression.s, b: expression.b, r: expression.r, seq: expression.seq, sense, inflected: undefined, unfit: undefined, several: undefined,
+      ...(whole ? { kanjiOnly: undefined, noFit: undefined, readMiss: undefined } : {}) } };
   }
   if (side?.name) return { door: { ...door, senseName: true, sense: { name: true, why: [`sidecar:${side.source}`] } } };
   const form = String(door.b || ''), reading = kataToHira(String(tokenReading(door) || ''));
@@ -1849,13 +1873,46 @@ function dictionaryRowsReadAs(form, reading) {
   return wanted ? dictionaryRowsForForm(form).filter((row) => row[5].some((kana, k) => kataToHira(kana) === wanted && readerReadingFits(row, k, form))) : [];
 }
 
+// Spellings the texts print and the dictionary does not list, each read in its sentence: the text's form and reading,
+// then the dictionary's, and where its first sense is not the one the sentence uses, the entry and that sense. A list and
+// no rule: 呼子, 増 and 降 look the same and are a place, half of 割増 and a surname.
+const OTHER_SPELLINGS = {
+  '考 かんがえ': ['考え', 'かんがえ'], '借着 かりぎ': ['借り着', 'かりぎ'], '盛 さかん': ['盛ん', 'さかん', '1379750', 2], '速か すみやか': ['速やか', 'すみやか'],
+  '大津浪 おおつなみ': ['大津波', 'おおつなみ'], '漂よう ただよう': ['漂う', 'ただよう'], '支う ささう': ['支える', 'ささえる'],
+  '払い残す はらいのこす': ['払い残し', 'はらいのこし'], '深まり ふかまり': ['深まる', 'ふかまる'], '求 もと': ['求める', 'もとめる', '1229350', 2], '至 いた': ['至る', 'いたる'],
+  '嗅がす かがす': ['嗅ぐ', 'かぐ'], '覚えさす おぼえさす': ['覚える', 'おぼえる'], '来れる これる': ['来る', 'くる'],
+  'プラクチカル ぷらくちかる': ['プラクティカル', 'プラクティカル'], 'マジョリティ まじょりてぃ': ['マジョリティー', 'マジョリティー'],
+  '受売 うけうり': ['受け売り', 'うけうり', '1329680', 1], '対じ たいじ': ['対峙', 'たいじ', '1410330', 1], '閃めく ひらめく': ['閃く', 'ひらめく', '1392480', 2],
+  '備うる そなうる': ['備える', 'そなえる', '1244960', 1], 'こなせる こなせる': ['こなす', 'こなす', '1612850', 3],
+  '呼び起こせる よびおこせる': ['呼び起こす', 'よびおこす', '1266300', 1], '扱える あつかえる': ['扱う', 'あつかう', '1153440', 1],
+  'あつかえる あつかえる': ['扱う', 'あつかう', '1153440', 1],
+};
+
+/** The dictionary forms a form the dictionary does not list can lead to, as { b, r }: 解する is 解す, 感ずる is 感じる,
+ * 書ける "can write" is 書く (`verb`: only a verb's entry will do), and a listed spelling is the dictionary's, with its
+ * sense where it names one (OTHER_SPELLINGS). A verb form the word list explains itself (作れる "to be able to make") stays
+ * as it is, and so does a study card's word (`k`): its own definition is written for the form it prints. */
+function otherLemmas({ b, r, p, k }) {
+  const form = String(b || ''), reading = String(r || ''), out = [];
+  const ending = (from, to, verb = false) => {
+    if (form.length > from.length && form.endsWith(from) && reading.endsWith(from)) out.push({ b: form.slice(0, -from.length) + to, r: reading.slice(0, -from.length) + to, verb });
+  };
+  ending('する', 'す');
+  ending('ずる', 'じる');
+  if (k) return out;
+  const listed = OTHER_SPELLINGS[`${form} ${kataToHira(reading)}`];
+  if (listed) out.push({ b: listed[0], r: listed[1], ...(listed[2] ? { seq: listed[2], k: listed[3] } : {}) });
+  else if (p === '動詞' && !D.words?.[form]) for (const [last, row] of Object.entries(GODAN_ROW)) ending(`${row[2]}る`, last, true);
+  return out;
+}
+
 function alternateLemmaDoor(door) {
-  const pairs = [[/する$/u, 'す', /する$/u, 'す'], [/ずる$/u, 'じる', /ずる$/u, 'じる']];
-  for (const [spelt, written, read, reading] of pairs) {
-    if (!spelt.test(door.b) || !read.test(door.r)) continue;
-    const b = door.b.replace(spelt, written), r = door.r.replace(read, reading);
-    if (D.dict?.[b] && kataToHira(String(D.dict[b].r || '')) === kataToHira(r)) return { ...door, s: b, b, r };
-    const rows = narrowLemmaEntries(dictionaryRowsReadAs(b, r), r, b, door.p);
+  const verbal = (row) => (row[6] || []).some((gloss) => /^to /u.test(String(gloss)));
+  for (const { b, r, verb, seq, k } of otherLemmas(door)) {
+    if (seq) return { ...door, s: b, b, r, seq, inSense: { s: b, b, r, seq, k } };
+    const quick = D.dict?.[b];
+    if (quick && kataToHira(String(quick.r || '')) === kataToHira(r) && (!verb || /\bverb\b/u.test(String(quick.p || '')))) return { ...door, s: b, b, r };
+    const rows = narrowLemmaEntries(dictionaryRowsReadAs(b, r).filter((row) => !verb || verbal(row)), r, b, door.p);
     if (rows.length === 1) return { ...door, s: b, b, r, seq: String(rows[0][0]) };
   }
   return null;
@@ -1922,6 +1979,8 @@ function readyTokenReading(token) {
     forms.add(token.b);
     if (!D.dict?.[token.b]) forms.add(token.b.replace(/する$/u, 'す').replace(/ずる$/u, 'じる'));
   }
+  // and for the word a form the dictionary may not list leads to (過せる → 過す)
+  if (forms.has(door.b)) for (const other of otherLemmas(door)) if (!D.dict?.[other.b] || other.seq) forms.add(other.b);
   const asked = [...forms].filter((form) => form && !dictionaryAnsweredForm(form));
   // N2 · a te-form auxiliary asks for the rows and the senses its answer needs (teFormAnswer)
   const auxiliary = teFormAnswer(token, door)?.need ? ensureTeFormAnswer(token, door) : null;
@@ -1944,10 +2003,11 @@ function readingTokenEntry(token) {
   const own = tokenReading(door);
   if (!own || (door.seq != null && door.seq !== '') || (!readingAsksIndex(door.b, own) && !door.unfit) || !D.dictionaryIndex) return door;
   const rows = dictionaryRowsForForm(door.b);
-  // R2 · once the full dictionary has answered for the spelling, a word no entry is read so for may still be named: a
-  // dictionary form's other spelling (解する → 解す), a sound change of an entry's reading (いっ → いち), a lone kanji (寺 じ)
+  // R2 · once the full dictionary has answered for the spelling, a word no entry is read so for may still be named: the
+  // dictionary form it leads to (解する → 解す, 書ける → 書く), a sound change of an entry's reading (いっ → いち), a lone
+  // kanji (寺 じ)
   const unnamed = () => (!dictionaryAnsweredForm(door.b) ? door
-    : door.inflected ? alternateLemmaDoor(door) || door : soundChangeDoor(door) || door);
+    : alternateLemmaDoor(door) || (door.inflected ? door : soundChangeDoor(door) || door));
   if (!rows.length) return unnamed();
   // N · an entry read otherwise counts as missing: the door names the full dictionary's entry read the token's way, or
   // none — never the form's first row, whose meaning belongs to another reading (訳 read やく is not わけ · reason)

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import CoreSequencer from './scripts/prototype/core-sequencer.mjs';
 
 /**
  * Root test runner for every workspace (WP-01).
@@ -19,5 +20,7 @@ export default defineConfig({
     reporters: ['default'],
     // every test runs on the same day, whatever today is
     setupFiles: ['./tools/one-clock.mjs'],
+    // next / core runs the files in parts (--shard=i/n) split by measured time, longest first
+    sequence: { sequencer: CoreSequencer },
   },
 });

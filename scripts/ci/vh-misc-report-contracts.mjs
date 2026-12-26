@@ -69,9 +69,9 @@ export const REFERENCE_DATA_PINS = Object.freeze({
   // was the pre-FIXR bytes, 8a5c953e…)
   // R2 E3: adds full Jōyō on/kun projections; E2 words audit and KANJI-NEXT facts remain exact.
   // Full typed Japanese dictionary readings from this same pinned edition.
-  // M12 (2026-12-25): rebuilt over the dictionary's 684 new article entries; its word links and source hashes follow them.
+  // M12 (2026-12-25, 12-26): rebuilt over the dictionary's 684 and 25 new article entries; its word links and source hashes follow them.
   'data/share_alike/reference-extra.json':
-    '987ef7e588f994dcd574a313035a35b953545bbf3a1acdd929c99ddea561b9ec',
+    'e180334f611d322b74bc70fbc7f3146104ab495b188086fef412f20c589ab8dc',
 });
 export const SKIP_BROWSER_NAMES = Object.freeze([
   'dictionary tool includes its label in the accessible name',

@@ -72,6 +72,7 @@ const SHELL = [
   'rooms/page-light.css',
   'tighten.css',
   'depth.css',
+  'word-art.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
@@ -136,8 +137,13 @@ const SHELL = [
   'modules/pinned-word-study.mjs',
   'modules/cloze-annotation-guard.mjs',
   'modules/kanji-in-word.mjs',
+  'modules/study-doors.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  'modules/article-words.mjs',
+  // the pictures' record only: a picture is fetched, and then kept, when its word is opened
+  'modules/word-art.mjs',
+  'word-art/index.json',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -240,6 +246,7 @@ const SHELL = [
   // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
+  'modules/grammar-definition.mjs',
   'shared-study-content.mjs',
   // index.html loads the study pairing's page-start module before corridor.js: a paired device must find it offline
   // too, or its Learn routes would fall back to the old player unseen. The parent-window shared-study mount, host,
@@ -495,6 +502,7 @@ const preservedLazyAsset = (path) =>
 // the server stops — while keeping install/activate lazy and fonts on-demand (R5-19).
 const sharedStudyRuntimeAsset = (path) =>
   path === 'data/shared-study-content.json' ||
+  path === 'data/grammar-definitions-ja.json' ||
   (path.startsWith('vendor/shared-study-engine/') && !fontAsset(path) && !path.endsWith('.md')) ||
   /^data\/shared-study\/[^/]+\.json$/.test(path);
 const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
@@ -2111,9 +2119,11 @@ self.addEventListener('fetch', (event) => {
   if (/^(?:api|v1\/audio)\//.test(relativePath)) return;
   const isContent = /^(data|vendor|print|modules|fonts|audio)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
-  // The canonical study UI is an actual document inside Bunki, not an app route.
-  // Preserve its own document under control; other navigations keep the shell.
-  const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
+  // The canonical study UI and the journal are actual documents inside Bunki, not app routes.
+  // Preserve each its own document under control; other navigations keep the shell.
+  const ownPage = !navigation ? null
+    : relativePath.split(/[?#]/u)[0] === 'decks/player/shared-frame.html' ? 'decks/player/shared-frame.html'
+      : /^journal\/(?:index\.html)?(?:[?#]|$)/u.test(relativePath) ? 'journal/index.html' : null;
   const task = (async () => {
     const canonicalPath = `${url.origin}${url.pathname}`;
     const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
@@ -2133,7 +2143,9 @@ self.addEventListener('fetch', (event) => {
       if (!cache) return { response: updateNeeded() };
       try {
         const release = await readInstalledRelease(cache);
-        const canonical = navigation ? assetUrl(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html') : `${url.origin}${url.pathname}`;
+        // a release without a journal answers its address with the app
+        const page = ownPage && release.entries.has(assetUrl(ownPage)) ? ownPage : 'index.html';
+        const canonical = navigation ? assetUrl(page) : `${url.origin}${url.pathname}`;
         if (canonical === IDENTITY_URL) return { response: release.identity.clone() };
         const entry = release.entries.get(canonical);
         if (!entry) return { response: updateNeeded() };
@@ -2170,7 +2182,7 @@ self.addEventListener('fetch', (event) => {
     const audioUrl = isAudio ? `${url.origin}${url.pathname}${url.search}` : null;
     const audioRequest = isAudio ? fullBodyRequest(request, audioUrl) : null;
     const cachedRequest = navigation
-      ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href
+      ? new URL(ownPage ?? 'index.html', SCOPE).href
       : isAudio
         ? audioRequest
         : request;

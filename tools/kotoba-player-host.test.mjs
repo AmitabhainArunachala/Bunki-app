@@ -176,6 +176,8 @@ describe('the reading in a deck passage', () => {
       'kanjiReadingsOf',
       'soundChangeReadings',
       'soundChangeDoor',
+      'OTHER_SPELLINGS',
+      'otherLemmas',
       'alternateLemmaDoor',
     ]),
     corridorDeclarations('decks/player/mount.js', [

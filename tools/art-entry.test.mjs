@@ -1,0 +1,513 @@
+/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone */
+// A word's art entry inside the app: it opens in the word's own page, from an article and from its address, speaks through
+// the app's own voice, writes nothing itself, gives way to the old page on one touch, and when anything about it is missing
+// the page is as it always was. The entry's content is invented (design/studio/dictionary/sample.mjs).
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pack, parts } from '../design/studio/dictionary/build.mjs';
+import { serve } from '../design/studio/dictionary/check.mjs';
+import { DISC, TONE, indexOf, packing, sample } from '../design/studio/dictionary/sample.mjs';
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const SHOTS = process.env.ART_ENTRY_SHOTS;
+// an article on the shelf, and a verb that stands in it in another form than the dictionary's
+const ARTICLE = 'adapt-n3:jawiki:5238864-s63';
+const VERB = { word: '進む', reading: 'すすむ', seq: '1365980' };
+const SIZES = { phone: { width: 390, height: 844 }, mac: { width: 1728, height: 1040 } };
+
+let folder;
+let site;
+let index;
+beforeAll(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'art-entry-'));
+  const put = (path, body) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), body);
+  };
+  for (const file of buildCorridorModules(REPO)) put(file.path.replace(/^\/+/, ''), file.bytes);
+  put('build-identity.json', '{"schemaVersion":1,"product":"KAIRO","files":[]}');
+  const shared = await parts();
+  put('word-entries/shared/mount.mjs', shared.mount);
+  put('word-entries/shared/entry.css', shared.css);
+  put('word-entries/shared/fonts.css', '');
+  put('word-entries/works/made-1.webp', DISC);
+  const entry = sample();
+  const { word } = pack(entry, packing(Object.keys(pack(entry, packing()).says)));
+  index = indexOf(entry);
+  index.entries.push({ ...index.entries[0], ...VERB, slug: 'susumu' });
+  const verb = structuredClone(word);
+  Object.assign(verb.data, { word: VERB.word, reading: VERB.reading, slug: 'susumu' });
+  for (const [slug, body] of [
+    ['inu', word],
+    ['susumu', verb],
+  ]) {
+    put(`word-entries/${slug}/entry.json`, JSON.stringify(body));
+    put(`word-entries/${slug}/art/open.webp`, DISC);
+    for (const id of Object.values(body.voice)) put(`word-entries/${slug}/voice/${id}.mp3`, TONE);
+  }
+  put('word-entries/index.json', JSON.stringify(index));
+  site = await serve(folder, join(REPO, 'prototypes/corridor'));
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+}, 120_000);
+afterAll(async () => {
+  await site?.close();
+  if (folder && existsSync(folder)) rmSync(folder, { recursive: true, force: true });
+});
+
+/** Runs in the page before the app: keeps the room silent and writes down every sound that was asked for and that ran. */
+function listen() {
+  window.__sounds = { asked: [], ran: [], device: 0 };
+  const media = HTMLMediaElement.prototype;
+  const play = media.play;
+  media.play = function () {
+    const src = this.currentSrc || this.src;
+    window.__sounds.asked.push(src);
+    this.addEventListener('playing', () => window.__sounds.ran.push(src), { once: true });
+    return play.call(this);
+  };
+  if (window.speechSynthesis)
+    Object.getPrototypeOf(window.speechSynthesis).speak = () => (window.__sounds.device += 1);
+}
+
+const art = () => document.querySelector('#sheet > .art-entry')?.shadowRoot;
+const stands = (page, slug = 'inu') =>
+  page.waitForFunction(
+    (slug) =>
+      document
+        .querySelector(`#sheet[data-art="on"] > .art-entry[data-slug="${slug}"]`)
+        ?.shadowRoot?.querySelector('.hall'),
+    slug,
+  );
+const box = (page, selector) =>
+  page.evaluate((selector) => {
+    const r = document.querySelector(selector)?.getBoundingClientRect();
+    return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+  }, selector);
+
+describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
+  ['chromium', chromium, ['--mute-audio', '--autoplay-policy=no-user-gesture-required']],
+  ['webkit', webkit, []],
+])('a word’s art entry in the app, %s', (name, engine, args) => {
+  let browser;
+  beforeAll(async () => {
+    browser = await engine.launch({ headless: true, args });
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  /** Opens the app on a clean record, then `use`. `route` may change what it is served. */
+  async function visit(size, use, { look = '', query = '', route = null } = {}) {
+    const context = await browser.newContext({
+      viewport: SIZES[size],
+      hasTouch: size === 'phone',
+      serviceWorkers: 'block',
+    });
+    const errors = [];
+    try {
+      await context.route('**/v1/audio/**', (r) =>
+        r.request().method() === 'POST' ? r.abort() : r.continue(),
+      );
+      if (route) await context.route('**/word-entries/**', route);
+      await context.addInitScript(listen);
+      await context.addInitScript((look) => {
+        if (!window.location.origin.startsWith('http')) return;
+        window.localStorage.setItem('kairo-ui-lang', 'bi');
+        if (look) window.localStorage.setItem('kairo-theme', look);
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      }, look);
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${site.origin}/index.html${query}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.__BUNKI_OPEN_ENTRY);
+      const open = async (word) => {
+        await page.waitForFunction((w) => window.__BUNKI_OPEN_ENTRY.has('word', w), word);
+        await page.evaluate((w) => window.__BUNKI_OPEN_ENTRY.open('word', w), word);
+        await page.waitForSelector('#sheet:has(> h2.headword) [data-word-sheet-footer="true"]', {
+          state: 'attached',
+        });
+      };
+      await use(page, open);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+  const shot = (page, title) =>
+    SHOTS && page.screenshot({ path: join(SHOTS, `${name}-${title}.png`) });
+
+  it.each(['phone', 'mac'])(
+    'fills the word page under the bar, with the one Save and no other study button, on a %s',
+    async (size) => {
+      await visit(size, async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.waitForTimeout(600);
+        await shot(page, `${size}-1`);
+        if (size === 'phone')
+          expect(await page.locator('#sheet > .art-entry #gist').textContent()).toBe(
+            'いぬan invented dog',
+          );
+        const host = await box(page, '#sheet > .art-entry');
+        const bar = await box(page, '#sheet > .sheet-bar');
+        expect(host.left).toBeLessThan(1);
+        expect(host.width).toBeGreaterThan(SIZES[size].width - 2);
+        // on a phone the thread of rooms stands between the bar and the entry
+        const thread = size === 'phone' ? await box(page, '#sheet > .scale-thread') : null;
+        expect(Math.abs(host.top - (thread ?? bar).bottom)).toBeLessThan(2);
+        expect(Math.abs(host.bottom - SIZES[size].height)).toBeLessThan(2);
+        expect(await page.locator('#sheet > .ws-footer-frame').isVisible()).toBe(false);
+        expect(await page.locator('#sheet-take').isVisible()).toBe(true);
+        // on a phone the pictures end where the strip begins: it covers nothing
+        if (size === 'phone') {
+          const [wall, strip] = await page.evaluate(() => {
+            const r = document.querySelector('#sheet > .art-entry').shadowRoot;
+            return ['.wall', '#gist'].map((s) => r.querySelector(s).getBoundingClientRect());
+          });
+          expect(Math.abs(wall.bottom - strip.top)).toBeLessThan(1.5);
+        }
+        // a screen reader still finds the app's own headword
+        expect(await page.locator('#sheet > h2.headword').textContent()).toContain('犬');
+        // the entry's own study buttons stay away: the app's are there
+        expect(await page.locator('#sheet > .art-entry .study').first().isVisible()).toBe(false);
+        const wall = await page.evaluate(
+          ([art]) => {
+            const at = new Function(`return (${art})()`)().querySelector('.wall');
+            at.scrollTo({ top: 120, behavior: 'instant' });
+            return { room: at.scrollHeight - at.clientHeight, top: at.scrollTop };
+          },
+          [art.toString()],
+        );
+        if (wall.room > 120) expect(wall.top).toBe(120);
+      });
+    },
+    90_000,
+  );
+
+  it('speaks through the app, in the word’s own recording, and the record of study is untouched', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.waitForTimeout(800);
+      const record = () => page.evaluate(() => window.localStorage.getItem('kairo-corridor-v1'));
+      const before = await record();
+      await page.locator('#sheet > .art-entry #word').click();
+      await page
+        .waitForFunction(() => window.__sounds.ran.some((s) => s.includes('/inu/voice/')))
+        .catch(async (e) => {
+          throw new Error(
+            `no sound: ${JSON.stringify(await page.evaluate(() => window.__sounds))}`,
+            { cause: e },
+          );
+        });
+      await page.locator('#sheet > .art-entry #full').click();
+      await page.locator('#sheet > .art-entry [data-trust="verified"]').first().click();
+      expect(await page.evaluate(() => window.__sounds.device)).toBe(0);
+      expect(await record()).toBe(before);
+    });
+  }, 90_000);
+
+  it('reads the whole entry through the app’s own reader until its button is pressed', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.locator('#sheet > .art-entry #full').click();
+      const hear = page.locator('#sheet > .art-entry #hear');
+      await hear.click();
+      const heard = () => page.evaluate(() => new Set(window.__sounds.ran).size);
+      await expect.poll(heard, { timeout: 15_000 }).toBeGreaterThan(2);
+      await page.locator('#sheet > .art-entry .sents .ja').first().click();
+      expect(await hear.getAttribute('aria-pressed')).toBe('true');
+      await hear.click();
+      await expect.poll(() => hear.getAttribute('aria-pressed')).toBe('false');
+      const then = await heard();
+      await page.waitForTimeout(900);
+      expect(await heard()).toBe(then);
+    });
+  }, 90_000);
+
+  it('stands through a redraw, gives way to the old page and comes back', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.evaluate(() => (document.querySelector('#sheet > .art-entry').__same = true));
+      // a mark on the page that waits behind the entry draws the page again
+      await page.evaluate(() =>
+        document.querySelector('#sheet [data-familiarity-tap="unsure"]').click(),
+      );
+      await page.waitForTimeout(900);
+      expect(
+        await page.evaluate(() => [
+          document.querySelectorAll('.art-entry').length,
+          document.querySelector('#sheet > .art-entry').__same,
+          document.querySelectorAll('.sheet-art-toggle').length,
+        ]),
+      ).toEqual([1, true, 1]);
+      await page.locator('#sheet > .art-entry #full').click();
+      await page.locator('#sheet > .art-entry #old').click();
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(false);
+      await shot(page, 'phone-old');
+      await page.locator('#sheet .sheet-art-toggle').click();
+      await stands(page);
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
+    });
+  }, 90_000);
+
+  it('Save puts the word in a list, on the art page itself', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.locator('#sheet-take').click();
+      const menu = page.locator('#vocabulary-list-popover');
+      await menu.getByText('New list…').click();
+      await menu.locator('input[type="text"]').fill('Dogs');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() =>
+        document.querySelector('#sheet-take')?.textContent.includes('Dogs'),
+      );
+      await stands(page);
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
+      await shot(page, 'phone-saved');
+    });
+  }, 90_000);
+
+  it('Back from another word finds the pictures where they were left', async () => {
+    await visit('phone', async (page, open) => {
+      await page.setViewportSize({ width: 390, height: 460 });
+      await open('犬');
+      await stands(page);
+      await page.waitForTimeout(500);
+      const top = (to = null) =>
+        page.evaluate((to) => {
+          const wall = document
+            .querySelector('#sheet > .art-entry')
+            .shadowRoot.querySelector('.wall');
+          if (to !== null) wall.scrollTo({ top: to, behavior: 'instant' });
+          return Math.round(wall.scrollTop);
+        }, to);
+      const left = await top(180);
+      expect(left).toBeGreaterThan(60);
+      await page.waitForTimeout(300);
+      await open('猫');
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      await page.locator('#sheet-back').click();
+      await stands(page);
+      await expect.poll(() => top()).toBe(left);
+    });
+  }, 90_000);
+
+  it('opens from a verb as an article writes it, and Back returns to the same line', async () => {
+    await visit(
+      'phone',
+      async (page) => {
+        const token = page.locator(`#reader .tok.content[data-word="${VERB.word}"]`).first();
+        await token.waitFor();
+        // it stands there in another form than the entry's own
+        expect(await token.evaluate((t) => t.dataset.word === t.textContent)).toBe(false);
+        await token.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        // presses climb: the reading, the meaning, then the small card, whose word is the door to the page
+        const door = page.locator('button.mini-word');
+        for (let i = 0; i < 4 && !(await door.isVisible()); i += 1) {
+          await token.click();
+          await door.waitFor({ timeout: 1500 }).catch(() => {});
+        }
+        // the app flies the pressed word to the old page's headline: it has no business over the pictures
+        await token.evaluate((token) => {
+          // where the line stands as the door is pressed: that is the line Back owes the reader
+          window.addEventListener(
+            'pointerdown',
+            () => (window.__left = { y: token.getBoundingClientRect().y, scroll: window.scrollY }),
+            { capture: true, once: true },
+          );
+          window.__flown = 0;
+          const look = () => {
+            const word = document.querySelector('.cut-word');
+            // its flight to the small card, before the page opens, is right
+            if (document.getElementById('sheet') && word?.getClientRects().length)
+              window.__flown += 1;
+            window.requestAnimationFrame(look);
+          };
+          look();
+        });
+        // Pressed as a finger does. While the card is still arriving, door.click() finds its door "not stable", and from the
+        // fourth try on it scrolls the article to reach it, up to its first line on a slow machine.
+        await (await door.elementHandle()).waitForElementState('stable');
+        const seat = await door.boundingBox();
+        await page.mouse.click(seat.x + seat.width / 2, seat.y + seat.height / 2);
+        await stands(page, 'susumu');
+        const at = await page.evaluate(() => window.__left);
+        expect(at.scroll, 'the article is scrolled, so there is a line to lose').toBeGreaterThan(
+          100,
+        );
+        await shot(page, 'phone-from-article');
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__flown)).toBe(0);
+        await page.locator('#sheet-back').click();
+        await page.waitForFunction(() => !document.getElementById('sheet'));
+        // on a slow machine the page takes a moment to go, and then the line must hold
+        const off = async () => Math.abs((await token.boundingBox()).y - at.y);
+        await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
+        await page.waitForTimeout(400);
+        expect(await off()).toBeLessThan(4);
+
+        // The browser's storage fails as the page opens again: the app lays its own notice above the text ("Your learning is
+        // not being saved") and takes room for it there. Back owes the reader the line, not the old number of pixels.
+        await page.evaluate(() => {
+          window.IDBDatabase.prototype.transaction = () => {
+            throw new window.DOMException(
+              'Connection to Indexed Database server lost',
+              'UnknownError',
+            );
+          };
+        });
+        const room = () =>
+          page.evaluate(() =>
+            parseFloat(getComputedStyle(document.querySelector('#app > .chrome')).marginBottom),
+          );
+        const taller = (px) =>
+          page.addStyleTag({ content: `#app > main { padding-top: ${px}px !important; }` });
+        await door.waitFor();
+        await (await door.elementHandle()).waitForElementState('stable');
+        const again = await door.boundingBox();
+        await page.mouse.click(again.x + again.width / 2, again.y + again.height / 2);
+        await stands(page, 'susumu');
+        await page.locator('#record-band:visible').waitFor();
+        expect(await room()).toBeGreaterThan(40);
+        await page.locator('#sheet-back').click();
+        await page.waitForFunction(() => !document.getElementById('sheet'));
+        await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
+        // and it holds when something above the text gets its height only now
+        await taller(80);
+        await page.waitForTimeout(400);
+        expect(await off()).toBeLessThan(4);
+        // and it lets go at the reader's own move (WebKit takes the wheel here but does not scroll by it)
+        const before = await page.evaluate(() => window.scrollY);
+        await page.mouse.move(195, 700);
+        await page.mouse.wheel(0, 1);
+        await page.evaluate(() => window.scrollBy(0, 240));
+        await taller(160);
+        await page.waitForTimeout(400);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200);
+      },
+      { query: `?read=${encodeURIComponent(ARTICLE)}` },
+    );
+  }, 90_000);
+
+  it.each(['yoru', 'sumi', 'shu'])(
+    'stands in the look %s, and the way back from the old page is readable',
+    async (look) => {
+      await visit(
+        'mac',
+        async (page, open) => {
+          await open('犬');
+          await stands(page);
+          await page.waitForTimeout(600);
+          await shot(page, `mac-${look}`);
+          await page.locator('#sheet > .art-entry #old').click();
+          await page.waitForSelector('#sheet .sheet-art-toggle');
+          const pale = await page.evaluate(() => {
+            const b = document.querySelector('.sheet-art-toggle');
+            const dot = document
+              .createElement('canvas')
+              .getContext('2d', { willReadFrequently: true });
+            // whatever way the browser writes a colour, read it as red, green, blue and how solid it is
+            const n = (c) => {
+              dot.clearRect(0, 0, 1, 1);
+              dot.fillStyle = c;
+              dot.fillRect(0, 0, 1, 1);
+              const d = dot.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
+            const lum = (c) =>
+              c
+                .slice(0, 3)
+                .map((v) => v / 255)
+                .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+            let q = b;
+            let back = [255, 255, 255];
+            while (q) {
+              const c = n(getComputedStyle(q).backgroundColor);
+              if (c[3] > 0.9) {
+                back = c;
+                break;
+              }
+              q = q.parentElement;
+            }
+            const [x, y] = [lum(n(getComputedStyle(b).color)), lum(back)].sort((p, r) => r - p);
+            return (x + 0.05) / (y + 0.05);
+          });
+          expect(pale).toBeGreaterThan(4.5);
+        },
+        { look },
+      );
+    },
+    90_000,
+  );
+
+  it('leaves a word without an entry as it was', async () => {
+    await visit('phone', async (page, open) => {
+      await open('猫');
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      expect(await page.locator('#sheet .art-entry, #sheet .sheet-art-toggle').count()).toBe(0);
+      expect(
+        await page.evaluate(() => document.querySelector('#sheet').dataset.art ?? null),
+      ).toBeNull();
+    });
+  }, 60_000);
+
+  const other = (change) => (route) => {
+    if (!route.request().url().endsWith('/index.json')) return route.continue();
+    const q = structuredClone(index);
+    change(q);
+    return route.fulfill({ json: q });
+  };
+  const broken = (end) => (route) =>
+    route.request().url().endsWith(end) ? route.fulfill({ status: 404 }) : route.continue();
+  it.each([
+    ['there is no list', broken('/index.json')],
+    ['the entry will not load', broken('/entry.json')],
+    ['the shared code will not load', broken('/mount.mjs')],
+    ['the list names another dictionary entry', other((q) => (q.entries[0].seq = '9999999'))],
+    ['the list names another reading', other((q) => (q.entries[0].reading = 'けん'))],
+  ])(
+    'shows the page as it was when %s',
+    async (_, route) => {
+      await visit(
+        'phone',
+        async (page, open) => {
+          await open('犬');
+          await page.locator('#sheet .dictionary-senses').first().waitFor();
+          await expect.poll(() => page.locator('#sheet .art-entry').count()).toBe(0);
+          expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
+        },
+        { route },
+      );
+    },
+    60_000,
+  );
+
+  it('stays silent when a recording is not in an approved voice', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.locator('#sheet > .art-entry #word').click();
+        await page.waitForTimeout(1200);
+        const { asked, device } = await page.evaluate(() => window.__sounds);
+        expect(asked.filter((s) => s.includes('/word-entries/'))).toEqual([]);
+        expect(device).toBe(0);
+      },
+      { route: other((q) => (q.entries[0].sound.model = 'some other machine')) },
+    );
+  }, 60_000);
+});

@@ -115,7 +115,7 @@ scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
 
 # Word cards and their library: hand-set pages, one record a line, a catalogue table and measured tables. Agents write
-# many cards at once, and reformatting would hide what changed.
+# many cards at once, and reformatting would hide what changed. The word entries' code is here too, set by hand beside its markup.
 design/studio/
 .agents/skills/make-word-card/
 .claude/skills/

@@ -63,12 +63,17 @@ async function passageWord(dictionary,catalog,{surface='',reading='',contextTask
   return first?.lemma&&told.every(word=>word.lemma===first.lemma&&word.reading===first.reading)?{lemma:first.lemma,reading:first.reading}:null;
 }
 const root=document.querySelector('#app');
-let roomLanguage=null;
+// One language for the whole app: the room is in the language Bunki is in. Japanese there is Japanese here; English there
+// is English here, or both side by side where that is what the learner last chose in this room (the room's own third way).
+const roomFollows=(bunki,own)=>bunki==='ja'?'ja':own==='both'?'both':'en';
+// roomKept is what the learner chose in this room by hand; the room following Bunki never writes over it
+let roomLanguage=null,roomKept=null;
 if(room){
-  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens;
-  // with none saved the first lines are in the language Bunki is in.
-  roomLanguage=params.get('bunki')==='en'?'en':'ja';
-  try{const stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');if(['ja','en','both'].includes(stored))roomLanguage=stored;}catch{/* storage unavailable */}
+  // Nihongo Study's own first lines (client/app/main.mjs) are in that language from the first moment.
+  let stored=null;
+  try{stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');}catch{/* storage unavailable */}
+  roomKept=stored;
+  roomLanguage=roomFollows(params.get('bunki')==='en'?'en':'ja',stored);
   const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
   document.documentElement.lang=roomLanguage==='en'?'en':'ja';
   bootstrapUI(document.querySelector('.skip-link'),'本文へ');
@@ -347,6 +352,8 @@ try {
   // The room's "say answers aloud when shown" is Bunki's one voice switch, read and written through the port (his must
   // M16), never a store of its own. heardVoice is the value Study took at its start or set itself since.
   const hostVoice=room&&typeof port.voiceOnReveal?.read==='function'?port.voiceOnReveal:null;
+  // Bunki's language choice, read and written through the room's port: the one choice for the whole app
+  const hostLanguage=room&&typeof port.language?.read==='function'?port.language:null;
   let heardVoice=null;
   // One switch, in Bunki's Settings (M16): the room's own row for it is put out of sight. Study's control stays on its
   // screen, because the room takes a change of Bunki's switch through it (followHostVoice).
@@ -356,13 +363,25 @@ try {
     oneSwitch.textContent='label:has(> input[data-speak-on-reveal]){display:none!important}';
     document.head.append(oneSwitch);
   }
+  let following=false;
   const preferences=room?{
     getItem:key=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){const on=hostVoice.read()===true;heardVoice??=on;return String(on);}
+      if(key==='nihongo.interface-language.v1')return roomLanguage;
       return localStorage.getItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key);
     },
     setItem:(key,value)=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){heardVoice=value==='true';hostVoice.write(heardVoice);return;}
+      if(key==='nihongo.interface-language.v1'&&['ja','en','both'].includes(value)){
+        roomLanguage=value;
+        // the room following Bunki goes through Study's own control, which writes like a learner: that is no choice
+        // of the learner's, and what was kept here stays as it is
+        if(following)return;
+        // a change made in the room is the same one choice: Bunki takes it and keeps it
+        roomKept=value;
+        const mine=value==='ja'?'ja':'en';
+        try{if(hostLanguage&&hostLanguage.read()!==mine)hostLanguage.write(mine);}catch{/* Bunki keeps the language it has */}
+      }
       localStorage.setItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key,value);
     },
   }:{
@@ -411,6 +430,23 @@ try {
       }
       return reply;
     };
+    // The word box prints how its word is read: with that the voice finds the host's own recording of exactly this word.
+    const printedReading=(input)=>{
+      const term=window.document?.querySelector('aside.word-popover .term-block'),text=input?.segments?.length===1?input.segments[0].text:null;
+      return text&&term?.querySelector('h1')?.textContent===text?term.querySelector('.reading')?.textContent??'':'';
+    };
+    /** While the host can make nothing new and a card's passage has no recording, its word is said where the passage
+     * begins, on the answer side only: { key, text, reading } or null. The word box asks for its word in the same way. */
+    const wordInstead=(target,input)=>{
+      const text=input?.segments?.length===1?input.segments[0].text:null;
+      if(!text||!window.document?.querySelector('section.study[data-study="back"]'))return null;
+      const plain=value=>String(value??'').replace(/[〜～…\s]+/gu,''),letters=value=>plain(value).replace(/[^\p{L}\p{N}ー]+/gu,'');
+      // the engine names a card by its GUID, or by its voice key (card:<GUID>) where it reads it sentence by sentence
+      const guid=String(target).replace(/^card:/u,'');
+      const card=catalog.find(entry=>(entry.guid??entry.noteGuid)===guid&&entry.term&&
+        (plain(entry.ja).startsWith(plain(text))||letters(entry.term)===letters(text)));
+      return card?{key:'word:'+card.term.replace(/\s+/gu,''),text:plain(card.term),reading:card.reading??''}:null;
+    };
     Object.defineProperty(window,'nihongoSpeak',{
       value:Object.freeze({
         web:true,
@@ -420,9 +456,16 @@ try {
         speak:(target,speechInput,options)=>{
           const input=structuredClone(speechInput);
           // Clone only the immutable speech data. A cross-frame abort signal must stay live.
-          const reply=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true&&options?.signal
-            ?voicePort.speak(target,input,{signal:options.signal}):voicePort.speak(target,input);
-          return Promise.resolve(reply).then(attachRaw);
+          const queued=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true;
+          const ask=(to,what,reading)=>{
+            const asked={...(queued&&options?.signal?{signal:options.signal}:{}),...(reading?{reading}:{})};
+            return Promise.resolve(Object.keys(asked).length?voicePort.speak(to,what,asked):voicePort.speak(to,what)).then(attachRaw);
+          };
+          return ask(target,input,printedReading(input)).then(reply=>{
+            const word=reply?.ok===false&&reply.error==='recording-missing'?wordInstead(target,input):null;
+            if(!word)return reply;
+            return ask(word.key,{...input,segments:[{...input.segments[0],text:word.text}]},word.reading).then(said=>said?.ok===true?said:reply);
+          });
         },
         ...(typeof voicePort.local==='function'?{
           local:(target,speechInput)=>Promise.resolve(voicePort.local(target,structuredClone(speechInput))).then(attachRaw),
@@ -445,6 +488,12 @@ try {
   // Bunki's origin serves none of Nihongo Study's trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
+  // Bunki's Japanese definition of each grammar point stands on the back the engine draws. The room does not wait for the
+  // file: until it is here, and if it never comes, a back is the engine's own.
+  let defined=grammar;
+  if(prepared.records.length)import('../../modules/grammar-definition.mjs')
+    .then(async module=>{defined=module.withGrammarDefinitions(grammar,await module.loadGrammarDefinitions());}).catch(()=>{});
+  const shownGrammar={...grammar,renderGrammarBack:(...given)=>defined.renderGrammarBack(...given)};
   // M6 · the room's card requests become Bunki cards: Unknown asks requestCard, Make a card writes to this journal
   // (shared-mount roomCardRequest, roomCardJournal). Both are told which word of the passage was tapped (passageWord):
   // Make a card names no word, and Unknown inside a longer phrase names the phrase (読んで)
@@ -452,7 +501,7 @@ try {
     ?{requestCard:async request=>port.requestCard({...request,...await passageWord(dictionary,catalog,request).catch(()=>null)}),
       intentJournal:Object.freeze({...port.intentJournal,
       appendAsync:(type,data)=>port.intentJournal.appendAsync(type,data,()=>passageWord(dictionary,catalog,data))})}:{};
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar:shownGrammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];
@@ -515,6 +564,16 @@ try {
     if(prev&&prev!=='settings')app.navigate?.(prev);
   };
   const unfollowHostVoice=hostVoice&&typeof hostVoice.subscribe==='function'?hostVoice.subscribe(followHostVoice):()=>{};
+  // A room left standing while Bunki's language changed takes it when it is shown again, through Study's own control
+  // (applyHostAppearance); a card in hand keeps its language until the room is next shown at rest.
+  const followHostLanguage=()=>{
+    const want=roomFollows(hostLanguage.read()==='en'?'en':'ja',roomKept);
+    if(want===roomLanguage)return;
+    sessionLanguage=roomLanguage;
+    following=true;
+    try{applyHostAppearance({language:want},{syncLanguage:true});}finally{following=false;}
+  };
+  const unfollowHostLanguage=hostLanguage&&typeof hostLanguage.subscribe==='function'?hostLanguage.subscribe(followHostLanguage):()=>{};
   // Rotating changes the parent header and the trial copy's line wrapping. Seat
   // the same card below the new header without remounting its reading surface.
   let frameWidth = window.innerWidth;
@@ -535,7 +594,7 @@ try {
     } catch { /* An unreadable record cannot be replaced. */ }
     if(!started){
       window.removeEventListener('resize',onResize);
-      unfollowHostVoice();disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
+      unfollowHostVoice();unfollowHostLanguage();disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
   } else if(['1','due','resume'].includes(params.get('start'))){
@@ -623,6 +682,7 @@ try {
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);
     unfollowHostVoice();
+    unfollowHostLanguage();
     disposeViewport();
     disposeStart();
     app.dispose();

@@ -3806,6 +3806,9 @@ body:not([data-view='drift']) { color: var(--color-ink); }
   ))) {
     --phone-page: var(--ed-paper, var(--ground-0));
   }
+  /* The context deck composes its landing only. Its cards, its contents and its close are running text, the cards
+     with small readings over every kanji: they lie on the paper too. */
+  html[data-live-depth='1'] body[data-view='contextdeck'] #app > main:has(> .cd-room:not(.cd-home)) { --phone-page: var(--ed-paper, var(--ground-0)); }
   /* The session close carries card ink in every look, including at night. */
   html[data-live-depth='1'] #app > main.review-complete { --phone-page: var(--color-card-ground); }
   body:not(.zen):not([data-view='entry']):not([data-view='drift']):not([data-view='reader']) #app > main {
@@ -4208,6 +4211,8 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
 /* the gate draws its hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
 :is(.bar-gate, .nav-symbol) > .seal-caption { bottom: -1px; }
 .scale-thread > [data-scale-out]:has(> .seal-caption) { padding-block: 6px 14px; }
+/* the thread clips at its own edge, so the foot of the y in "Sky" needs two pixels of its own */
+.scale-thread > [data-scale-out] > .seal-caption { bottom: 2px; }
 html[data-room='door'] body.ginga #ginga-search.ginga-search {
   width: 44px;
   height: 44px;

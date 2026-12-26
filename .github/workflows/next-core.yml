@@ -1,8 +1,17 @@
 # The entry gate for `next`, the prototype line: what a change must pass before it joins.
 #
-# One job, named exactly `next / core`, so branch protection can require that one name. It builds
-# the site with the production builder, runs every unit test with CI set, the lint and the format
-# check, and walks the built site as a learner does (scripts/prototype/learner-walk.mjs, 27 checks).
+# Branch protection requires one name, `next / core`. Since 2026-12-21 that is a last job which
+# passes only when every part passes. Each part builds the site with the production builder. Four
+# parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
+# verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
+# 27 checks), the lint and the format check on its own runner, so no second browser competes with the
+# shared-study browser verifier. The unit test files are split by their measured time
+# (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
+# not the sum, sets the time. Part 4 holds the few files that measure real seconds and runs them one
+# at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
+#
+# The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
+# old main file only gets shorter (scripts/ci/old-file-wall.mjs), and the types hold.
 #
 # The whole battery (ci.yml) still runs on the same pull request. Its results are information:
 # the gates that are red there are a list to work down, not the door.
@@ -21,9 +30,23 @@ concurrency:
   group: next-core-2-${{ github.ref }}
   cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
-  core:
-    name: next / core
+  part:
+    name: next / core · ${{ matrix.label }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            label: unit tests 1 of 4
+          - part: 2
+            label: unit tests 2 of 4
+          - part: 3
+            label: unit tests 3 of 4
+          - part: 4
+            label: unit tests 4 of 4, the timed ones
+          - part: walk
+            label: learner walk, lint and format
     # First run (42767964278): 17 minutes, of which 6 were the runner's package download; the
     # setup step took 15 to 148 seconds on twelve other runners at the same commit. With a usual
     # setup the job is about 13 minutes. The cap leaves room for a slow one.
@@ -32,8 +55,10 @@ jobs:
     # alone 396 s). Four minutes under a cap of 25 is a false red waiting to happen, so the cap is 35.
     # 2026-12-20: the unit step alone took 26 to 27 min when passing and 31 min or more on slow runners;
     # seven runs that day were cut off at 35 minutes, one after all 315 unit files had passed. The owner
-    # chose 50 minutes. Splitting the unit tests over two jobs is the later fix.
-    timeout-minutes: 50
+    # chose 50 minutes. 2026-12-21: the unit tests are split over parts (about 15 minutes each).
+    # 2026-12-26: run 51808879720, before the split, was cut off at 50 minutes after all 343 unit files, the lint,
+    # the format check and the walk had passed (unit step 47 min on a slow runner). The cap is 75, for each part.
+    timeout-minutes: 75
     steps:
       - name: Name the build and report folders outside the checkout
         run: |
@@ -57,38 +82,48 @@ jobs:
           test -n "$digest"
           echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
           echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
-      # The walk, the lint and the format check only read the tree, so they start here and run
-      # beside the first, single-process part of `npm test` (the two shared-study verifiers, about
-      # 160 seconds on this runner; the walk took 166). The many-worker part that follows, with its
-      # short timeouts, then has the runner to itself. Each part is reported by its own step below.
+      # The walk, the lint and the format check have this runner to themselves.
       - name: Start the learner walk, the lint and the format check
+        if: ${{ matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh start walk node scripts/prototype/learner-walk.mjs --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk"
           bash scripts/prototype/core-step.sh start lint npm run lint
           bash scripts/prototype/core-step.sh start format npm run format:check
-      - name: Unit tests, every file, with CI set
+      # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
+      # Two files at a time, not three: the longest files come first, so three browsers drawing at once on
+      # four cores made waits of 5 seconds run out though nothing was wrong (runs 51882825240, 51886407043
+      # and 51889343652 on 2026-12-26, two different tests).
+      - name: Unit tests, part ${{ matrix.part }} of 4, with CI set
+        if: ${{ matrix.part != 'walk' }}
         env:
           KAIRO_BROWSER: chromium
           KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/next-core/unit-evidence
+          PART: ${{ matrix.part }}
         run: |
-          bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test
+          if [ "$PART" = 1 ]; then
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/4 --maxWorkers=2
+          elif [ "$PART" = 4 ]; then
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --no-file-parallelism
+          else
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --maxWorkers=2
+          fi
       - name: Lint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report lint 'Lint' ' error |^✖'
       - name: Format check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
       - name: Learner walk, 27 checks against the built site
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report walk 'Learner walk' '^FAIL'
       - name: Keep the logs, the walk's results and its screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: next-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: next-core-${{ github.run_id }}-${{ github.run_attempt }}-part${{ matrix.part }}
           path: |
             ${{ runner.temp }}/next-core/*.log
             ${{ runner.temp }}/next-core/build.json
@@ -96,3 +131,55 @@ jobs:
             ${{ runner.temp }}/next-core/walk
           retention-days: 14
           if-no-files-found: warn
+  walls:
+    name: next / core · walls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No key in what this change adds
+        env:
+          GITLEAKS: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          FROM: origin/${{ github.base_ref || 'next' }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" "$GITLEAKS"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          bash scripts/ci/keys-wall.sh "$RUNNER_TEMP/gitleaks" "$FROM"
+      - name: The old main file may only get shorter
+        if: ${{ !cancelled() }}
+        env:
+          FROM: origin/${{ github.base_ref || 'next' }}
+        run: node scripts/ci/old-file-wall.mjs "$FROM"
+      - uses: ./.github/actions/ci-setup
+        if: ${{ !cancelled() }}
+        with:
+          browsers: ''
+      - name: The types of the clean packages
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+  core:
+    name: next / core
+    needs: [part, walls]
+    # always(), so a failed, timed-out or cancelled part makes this job fail rather than be skipped
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.part.result }}
+          WALLS: ${{ needs.walls.result }}
+        run: |
+          if [ "$WALLS" != success ]; then
+            echo "::error title=next / core::a wall did not hold (result: $WALLS)"
+            exit 1
+          fi
+          if [ "$PARTS" != success ]; then
+            echo "::error title=next / core::a part did not pass (result: $PARTS)"
+            exit 1
+          fi
+          echo "Every part passed."

@@ -1,7 +1,7 @@
 /* global URL, performance, TextEncoder */
 /**
  * "Did you mean" for a search that found nothing (port of origin/agent/bunki-pillars-dict-srs, 82d04591d, near-miss.ts
- * and romaji.ts, rebuilt for today's search). The served app keeps the 70,865-entry index inside dictionary-worker.js,
+ * and romaji.ts, rebuilt for today's search). The served app keeps the 70,890-entry index inside dictionary-worker.js,
  * so the near misses are found there: bounded Damerau–Levenshtein, a romaji query against romanised readings, a kana
  * query against readings, a kanji query against spellings; at most five; none for a query of one or two characters,
  * none when no word is close, none when the search found anything. The shipped worker runs here on the real index.
@@ -11,6 +11,17 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 import { beforeAll, describe, expect, it } from 'vitest';
+
+import { corridorDeclarations } from './corridor-declarations.mjs';
+import {
+  addArticleWordDetails,
+  articleWordAt,
+  articleWordRows,
+  entryCredit,
+  isArticleWord,
+} from '../prototypes/corridor/modules/article-words.mjs';
+import { READER_SENSE_OFFSETS } from '../prototypes/corridor/modules/reader-sense-boundaries.mjs';
+import * as wordGuide from '../prototypes/corridor/modules/word-guide.mjs';
 
 const corridor = new URL('../prototypes/corridor/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, corridor), 'utf8');
@@ -46,6 +57,7 @@ beforeAll(async () => {
   await worker.ask('init', {
     indexUrl: new URL('data/share_alike/dict-v2/index.json', corridor).href,
     coreUrl: new URL('data/share_alike/dict.json', corridor).href,
+    articleWords: articleWordRows(),
   });
   const source = read('corridor.js');
   const start = source.indexOf('const ROMAJI = (() => {');
@@ -167,7 +179,7 @@ describe('a conjugated or compound form reaches the entries it is built from', (
 
 describe('near misses for a search that found nothing', () => {
   it('the index is the full one', () => {
-    expect(JSON.parse(read('data/share_alike/dict-v2/index.json')).entries.length).toBe(70865);
+    expect(JSON.parse(read('data/share_alike/dict-v2/index.json')).entries.length).toBe(70890);
   });
 
   it('jikna (jikan, two letters swapped) offers 時間 first, at most five, each a full result row', async () => {
@@ -222,7 +234,7 @@ describe('near misses for a search that found nothing', () => {
   });
 });
 
-/** M12 (2026-12-25): the words the shelf's articles print that the pinned JMdict holds, but the base selection
+/** M12 (2026-12-25, 12-26): the words the shelf's articles print that the pinned JMdict holds, but the base selection
  * (common, kana-only, top-151 kanji) leaves out, ship by the article-entries path as full entries: in the index under
  * the spelling and reading the receipt reads, in the shard with every sense, and found by the shipped search. */
 describe('every article entry ships as a full entry', () => {
@@ -251,10 +263,10 @@ describe('every article entry ships as a full entry', () => {
     return shards.get(name);
   };
 
-  it('869 listed entries, the 684 of M12 among them, each once', () => {
-    expect(listed.length).toBe(869);
-    expect(new Set(listed.map((entry) => entry.seq)).size).toBe(869);
-    expect(index.counts.selectedAdditionalArticleEntries).toBe(869);
+  it('894 listed entries, the 709 of M12 among them, each once', () => {
+    expect(listed.length).toBe(894);
+    expect(new Set(listed.map((entry) => entry.seq)).size).toBe(894);
+    expect(index.counts.selectedAdditionalArticleEntries).toBe(894);
   });
   it('each is in the index under its own spelling and reading', () => {
     const missing = listed.filter(({ seq, spelling, reading }) => {
@@ -282,4 +294,258 @@ describe('every article entry ships as a full entry', () => {
     }
     expect(lost).toEqual([]);
   }, 30000);
+});
+
+/** A form the dictionary does not list opens the word it belongs to: a verb's potential form (書ける), a spelling only the
+ * text uses (受売), a word the tokenizer cut in pieces (探照|灯). The reader's own functions run over the real articles. */
+describe('a form the dictionary does not list opens the word it belongs to', () => {
+  const S = 'data/share_alike/';
+  const json = (path) => JSON.parse(read(path));
+  const ownRows = articleWordRows();
+  const entries = [...json(`${S}dict-v2/index.json`).entries, ...ownRows];
+  const byForm = new Map();
+  for (const row of entries)
+    for (const form of new Set([row[1], ...row[4], ...row[5]])) {
+      if (!byForm.has(form)) byForm.set(form, []);
+      byForm.get(form).push(row);
+    }
+  const details = new Map();
+  for (let shard = 0; shard < 16; shard += 1)
+    for (const entry of json(`${S}dict-v2/${shard.toString(16).padStart(2, '0')}.json`).entries)
+      details.set(String(entry[0]), entry);
+  addArticleWordDetails(details);
+  const answered = { has: () => true, add: () => {} };
+  const env = {
+    D: {
+      dict: json(`${S}dict.json`).words,
+      words: json(`${S}words.json`).words,
+      kanji: {},
+      passages: [],
+      dictionaryMode: 'worker',
+      dictionaryIndex: { entries, shardCount: 16 },
+      dictionaryBySeq: new Map(entries.map((row) => [String(row[0]), row])),
+      dictionaryByForm: { has: () => true, get: (form) => byForm.get(form) || [] },
+      dictionaryCompleteForms: answered,
+      dictionaryDetails: details,
+      senseSidecar: json('data/articles/senses.json').articles,
+    },
+    TOKEN_CONTEXT: new WeakMap(),
+    READER_SENSE_OFFSETS,
+    readerStudyNote: () => null,
+    articleWordAt,
+    ...wordGuide,
+  };
+  const words = (text) => text.trim().split(/\s+/u);
+  const source = [
+    corridorDeclarations(
+      'corridor.js',
+      words(`kataToHira KATA_TO_HIRA_OFFSET READER_KANA GODAN_ROW LEMMA_ONBIN LEMMA_NIDAN readerReadingFits
+        WRITTEN_GLOSS_INDEX writtenGlosses dictionaryReadingSummaries dictionaryRowBySeq TE_FORM_AUXILIARY TE_FORM_NOTE
+        SOUND_PLAIN SOUND_VOICED markSenseContext markTeFormAuxiliaries senseLed senseGlosses senseWeekdayBracket
+        SENSE_CLASS LOOKUP_HELPER_POS SENSE_LATE SENSE_WEEKDAY SENSE_NUMBER SENSE_NUMBER_WORD SENSE_MUST_NOT
+        SENSE_MUST_END senseNumberBefore`),
+    ),
+    corridorDeclarations(
+      'modules/dictionary.mjs',
+      words(`lookup dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
+        readyTokenReading readingForm kanaIru teFormAnswer teFormSenseGlosses teFormRecord dictionaryAnsweredForm
+        readingTokenEntry tokenReading lemmaReading lemmaTakesForm dictionaryRowsReadAs narrowLemmaEntries kanjiReadingsOf
+        soundChangeReadings soundChangeDoor OTHER_SPELLINGS otherLemmas alternateLemmaDoor READER_COMPOUND_POS
+        readerCompoundEnd readerJoinedToken readerRenderedTokens glossaryCrossRefPlan senseNeighbours readerDoorLead
+        senseRecord sidecarSense senseNegation senseChoice senseDoor senseIsQuick CUT_WORDS senseExpression senseMustRun
+        senseSpelledReading dictionaryShardId dictionaryShardNumber`),
+    ),
+    `return { markSenseContext, readerRenderedTokens, glossaryCrossRefPlan, readingTokenEntry, senseDoor, senseRecord,
+      lookup, OTHER_SPELLINGS, CUT_WORDS, otherLemmas };`,
+  ].join('\n');
+  const reader = new Function(...Object.keys(env), source)(...Object.values(env));
+  const files = new Map(json('data/articles/index.json').articles.map((row) => [row.id, row.file]));
+  const pressed = new Map();
+  /** What a tap on token `at` of an article opens: the word's label, its reading and its first meaning. */
+  const press = (id, at) => open(id, at).slice(0, 4);
+  const open = (id, at) => {
+    if (!pressed.has(id)) {
+      const passage = { ...json(`data/articles/${files.get(id)}`), id };
+      reader.markSenseContext(passage.tokens, id);
+      pressed.set(id, reader.readerRenderedTokens(passage, reader.glossaryCrossRefPlan(passage)));
+    }
+    const token = pressed
+      .get(id)
+      .find((row) => row.index <= at && at <= (row.token.readerSourceEnd ?? row.index)).token;
+    const door = reader.senseDoor(token, reader.readingTokenEntry(token));
+    const record = reader.lookup(door.b, door.seq ?? null, door.r);
+    return [
+      token.s,
+      door.b,
+      door.r,
+      reader.senseRecord(record, door.sense)?.m?.[0] || '',
+      door.seq,
+    ];
+  };
+
+  it('a potential form opens its verb, in the sense the sentence uses', () => {
+    expect(press('bunki-essay-n2-handwriting', 144)).toEqual([
+      '書ける',
+      '書く',
+      'かく',
+      'to write',
+    ]);
+    expect(press('wikinews:42478', 86)).toEqual(['打て', '打つ', 'うつ', 'to hit']);
+    expect(press('aozora:049966-1', 837)).toEqual(['過せる', '過す', 'すごす', 'to spend (time)']);
+    expect(press('bunki-read-n1-optogenetics-nobel', 699)).toEqual([
+      '呼び起こせる',
+      '呼び起こす',
+      'よびおこす',
+      'to call (to mind)',
+    ]);
+    expect(press('bunki-read-n2-kokugo-survey', 504).slice(0, 3)).toEqual(['来れ', '来る', 'くる']);
+  });
+
+  it('a spelling only the text uses opens the dictionary’s, and a word cut in pieces opens whole from every piece', () => {
+    expect(press('wikinews:45089', 305)).toEqual(['対じ', '対峙', 'たいじ', 'confrontation']);
+    expect(press('aozora:000772-1', 983).slice(0, 3)).toEqual(['受売', '受け売り', 'うけうり']);
+    expect(press('aozora:000772-1', 77)).toEqual([
+      '探照',
+      '探照灯',
+      'たんしょうとう',
+      'searchlight',
+    ]);
+    for (const at of [181, 182, 183])
+      expect(press('mhlw:stf-newpage_76095', at).slice(1)).toEqual([
+        '割増賃金',
+        'わりましちんぎん',
+        'extra pay',
+      ]);
+    // 庶民ニ至ル: 至る "to reach", never the 至り "utmost" the word list has for 至
+    expect(press('real-gokajo', 66).slice(1, 3)).toEqual(['至る', 'いたる']);
+    // ジャイナ|教|徒: the first piece names the faith, and 教徒 stays the word it is
+    expect(press('bunki-read-n2-kobe-jain', 465).slice(0, 2)).toEqual(['ジャイナ', 'ジャイナ教']);
+    expect(press('bunki-read-n2-kobe-jain', 466).slice(0, 2)).toEqual(['教徒', '教徒']);
+  });
+
+  it('every listed spelling and every cut word names an entry with that spelling and reading, in a sense it has', () => {
+    const wrong = [];
+    const named = (form, reading, seq, k = 0) => {
+      const rows = (byForm.get(form) || []).filter(
+        (row) => (!seq || String(row[0]) === seq) && row[5].includes(reading),
+      );
+      const core = env.D.dict[form];
+      if (
+        seq ? rows.length !== 1 || !details.get(seq)?.[3][k] : !rows.length && core?.r !== reading
+      )
+        wrong.push(`${form} ${reading}`);
+    };
+    for (const [form, reading, seq, k] of Object.values(reader.OTHER_SPELLINGS))
+      named(form, reading, seq, k);
+    for (const [pieces, reading, seq] of reader.CUT_WORDS) named(pieces.join(''), reading, seq);
+    expect(wrong).toEqual([]);
+  });
+
+  it('leaves alone a form the word list explains, a study card’s word, and a piece of a name', () => {
+    expect(reader.otherLemmas({ b: '作れる', r: 'つくれる', p: '動詞' })).toEqual([]);
+    expect(reader.otherLemmas({ b: '欠かせる', r: 'かかせる', k: '語' })).toEqual([]);
+    expect(reader.otherLemmas({ b: '呼子', r: 'よぶこ', p: '名詞' })).toEqual([]);
+  });
+
+  /** The entry behind a tap: one the tap names, or one listed under its word. */
+  const entryBehind = ([, form, , , seq]) => Boolean(seq || env.D.dict[form] || byForm.has(form));
+
+  // M12: "Any tapped word, conjugated forms included, opens a full dictionary entry"
+  it('every content word of every article opens an entry', () => {
+    const content = /^(?:名詞|動詞|形容詞|副詞|形状詞|連体詞)/u;
+    const known = (form) =>
+      env.D.dict[form] || (byForm.get(form) || []).some((row) => !isArticleWord(row[0]));
+    let asked = 0;
+    const nothing = [];
+    for (const [id, file] of files) {
+      json(`data/articles/${file}`).tokens.forEach((token, at) => {
+        if (!content.test(token.p || '') || token.c === false || !token.b || known(token.b)) return;
+        if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s)) return;
+        asked += 1;
+        if (!entryBehind(open(id, at))) nothing.push(`${id} ${at} ${token.s}`);
+      });
+    }
+    expect(asked).toBeGreaterThan(200);
+    expect(nothing).toEqual([]);
+  }, 60000);
+
+  it('a name or a new word in pieces opens whole from every piece, and a form with two readings by its reading', () => {
+    const at = (id, run) => {
+      const { tokens } = json(`data/articles/${files.get(id)}`);
+      return tokens.findIndex((_, i) => run.every((piece, k) => tokens[i + k]?.s === piece));
+    };
+    const dome = at('wikinews:1403', ['フレー', 'デ', 'フォート', '・', 'ドーム']);
+    for (const piece of [0, 2, 4])
+      expect(press('wikinews:1403', dome + piece)[1]).toBe('フレーデフォート・ドーム');
+    // 行って is 行く or 行う: ごん狐 has the one, a ministry's page the other
+    expect(press('aozora:000628', at('aozora:000628', ['行っ', 'て']))[1]).toBe('行く');
+    expect(articleWordAt({ s: '行っ', r: 'おこなっ' }, { at: () => null })?.b).toBe('行う');
+    expect(articleWordAt({ s: '行っ', r: 'いっ' }, { at: () => null })).toBe(null);
+    // a particle inside the name keeps its own card
+    expect(articleWordAt({ s: 'デ', p: '助詞' }, { at: () => null })).toBe(null);
+  });
+
+  it('the added entries are whole, numbered above JMdict’s, and repeat none of its words', () => {
+    const wrong = [];
+    let last = 90000000;
+    for (const row of ownRows) {
+      const detail = details.get(row[0]);
+      const glosses = detail[3].flatMap((sense) => sense[10].map(([text]) => text));
+      const twin = (byForm.get(row[1]) || []).find(
+        (other) => !isArticleWord(other[0]) && other[5].includes(row[2]),
+      );
+      if (!isArticleWord(row[0]) || Number(row[0]) <= last) wrong.push(`${row[0]} number`);
+      if (
+        JSON.stringify(glosses) !== JSON.stringify(row[6]) ||
+        !glosses.every((text) => /\S/u.test(text))
+      )
+        wrong.push(`${row[1]} meanings`);
+      if (glosses.some((text) => text.split('(').length !== text.split(')').length))
+        wrong.push(`${row[1]} a meaning cut in two`);
+      if (!detail[3].every((sense) => sense[0].length && sense[0].every(Boolean)))
+        wrong.push(`${row[1]} part of speech`);
+      if (!row[5].every((kana) => /^[\p{Script=Hiragana}\p{Script=Katakana}ー・＝]+$/u.test(kana)))
+        wrong.push(`${row[1]} reading`);
+      if (twin && row[1] !== 'ごん') wrong.push(`${row[1]} is JMdict ${twin[0]}`);
+      for (const [see] of detail[3].flatMap((sense) => sense[3]))
+        if (!env.D.dict[see] && !byForm.has(see))
+          wrong.push(`${row[1]} points at ${see}, which opens nothing`);
+      last = Number(row[0]);
+    }
+    expect(wrong).toEqual([]);
+    expect(ownRows.length).toBeGreaterThan(200);
+  });
+
+  it('the shipped search finds an added entry by its spelling and by its reading', async () => {
+    for (const query of ['フレーデフォート・ドーム', '習近平', 'しゅうきんぺい']) {
+      const { results } = await search(query);
+      expect(
+        results.some((item) => isArticleWord(item.result.seq)),
+        query,
+      ).toBe(true);
+    }
+  }, 30000);
+
+  it('says once who wrote an added entry, and credits JMdict only for JMdict’s', () => {
+    const el = (tag, className, text = '') => ({
+      tag,
+      className,
+      textContent: text,
+      append(...parts) {
+        for (const part of parts) this.textContent += part.textContent ?? part;
+      },
+    });
+    const tx = (_ja, en) => en;
+    globalThis.document = { createTextNode: (text) => ({ textContent: text }) };
+    try {
+      expect(entryCredit([details.get(ownRows[0][0])], { el, tx }).textContent).toBe(
+        'This entry was written by AI and checked by other AI models.',
+      );
+      expect(entryCredit([details.get('1589060')], { el, tx }).textContent).toBe(
+        'JMdict · EDRDG · CC BY-SA 4.0',
+      );
+    } finally {
+      delete globalThis.document;
+    }
+  });
 });

@@ -1670,8 +1670,9 @@ export const SENSE_CASE_IDS = Object.freeze([
 // Recomputed after eight of those plates went back to the quieter pictures they had replaced (the owner, 2026-12-22); every other entry unchanged
 // M12 (2026-12-25): the 17 dictionary files follow their 684 new article entries, and the article files changed since then follow their
 // corrected readings; no file was added or taken out
+// Recomputed (2026-12-26) after 25 more article entries in the 17 dictionary files; every other entry unchanged
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '19be555b605240ecaf7f2680d98eb8dd919834765b21e270428e81082fe2743f';
+  '3d5be6ad0cda04070bd2952c7c58f72b2931ecfa5bc2d1d86002b98a03bd948c';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -6674,70 +6675,70 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/share_alike/dict-v2/00.json',
-    'd135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b',
+    '64b42ad40d7f41218eeab17e79bc17aa9448e2543238f18b753df252eb737bac',
   ],
   [
     'data/share_alike/dict-v2/01.json',
-    'ab601ca82d3a408c11f57e3f93b8a3841be91e1d9806c0385df27173328b468e',
+    '3a86a63014bf5bd75d22b34fdca938f70999aa369b2d99d49b2f5cb052335273',
   ],
   [
     'data/share_alike/dict-v2/02.json',
-    'a84d63f385f46d8e1cec700644872b99ad4f07cce9a5507dc2ccef099a2d7c91',
+    '7bba59711ba764cbb3c2f7faf79b99f8ed280313fd29fcfbed5d6269556310db',
   ],
   [
     'data/share_alike/dict-v2/03.json',
-    'f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa',
+    '5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730',
   ],
   [
     'data/share_alike/dict-v2/04.json',
-    '1d0782c407059745eeae1af7f2c7f8d98dc1d917ef49f693f48422408f72a086',
+    '7f6fec1b2b6cc5590702e4c4faf656cdb77305deb5db8ea997f3062d70377f6b',
   ],
   [
     'data/share_alike/dict-v2/05.json',
-    '3f9cf5d16d3cc167e0cc1f6532658778beaea4d600aee634488cf9541c8d0341',
+    'd242add1e6a42be588b4647171c791cceb9937942f4d60adcca3df440fa1e331',
   ],
   [
     'data/share_alike/dict-v2/06.json',
-    '583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44',
+    '4c1440d5f93e3027689d54b96b9af9e4607ab28c27b575988d1eacc7019c105f',
   ],
   [
     'data/share_alike/dict-v2/07.json',
-    'e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c',
+    'b5ecdc3fbc4cb229f0048df0bb55ca58d9f1df6e8993425aebd30777304e66d0',
   ],
   [
     'data/share_alike/dict-v2/08.json',
-    'ecfa2eeca204b829d7862cd643d4987ee132a2ea3ba3d829d70e5a0598629f55',
+    '704fa6b2536c0768b5d005968a32241e746dc39ef871b7ce109c058819ff5217',
   ],
   [
     'data/share_alike/dict-v2/09.json',
-    'a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea',
+    '172c6852255d63236addc71b87f5472bc2b7b97b29bfd036345dce9db7308b87',
   ],
   [
     'data/share_alike/dict-v2/0a.json',
-    'c1fc22eb5ef5d68a15d15bdfe24548acec16cf56e681ca873b3099cd0cededc2',
+    '7bc5666b57191ac7b923bc60a9d1ec7610d361f387cff94aff99697c2a3e9038',
   ],
   [
     'data/share_alike/dict-v2/0b.json',
-    'e009ce2d26317d632eaabae8a7024a08e14beb9f92c3e65d77473de9ffe40c18',
+    'a30c7292f857bbdd36a3addad9d3cf35f9ae318e2e0551d85e8213341b0b4de8',
   ],
   [
     'data/share_alike/dict-v2/0c.json',
-    '47472784e54dde2af6767be63d3658e65cbadd6b8db81aee9040200503dc01c1',
+    'e1dd79202cbaec05c12f42c4a734f04de07985a86f7eb7ff76b40223263f6fbe',
   ],
   [
     'data/share_alike/dict-v2/0d.json',
-    '2c842b8520ab7a99fa942362929ff71aaa8d8261486059ca5cbb27581591ec52',
+    '91ad9de164f5249d9781fdee8cf6836e423057053edf60e4833e59c3f0cccf41',
   ],
   [
     'data/share_alike/dict-v2/0e.json',
-    '73d842132b51fcdd84b6ffe69619a13373335c326deffe14ebaf06752c5f188f',
+    'e2f00824700963a0e85381bb934e9169adf620eefea637c4fcace6e34670be89',
   ],
   [
     'data/share_alike/dict-v2/0f.json',
-    '166139b2e2c6a269732bdeb03b6f7154f92e9fb81bba3970db50ecb10251c9d0',
+    '897f8d6673b72b1e07206900513349ad2a949971d0ca934b8dddaa61a7a75d19',
   ],
   [
     'data/share_alike/dict-v2/index.json',
-    '82e46be307d920d115333004088a93554468e813c9e9714c8b21c1e2450c4181',
+    '12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f',
   ],
 ]);

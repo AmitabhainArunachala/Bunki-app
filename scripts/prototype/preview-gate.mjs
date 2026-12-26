@@ -8,8 +8,10 @@
  *   go:<row>   pressing the row's Go lands on the changed thing itself, with nothing missing and no error
  *   card       a card in the Study Room can be started, turned and answered, and the count goes down
  *   rooms      no main room is empty: each has words and something to press
- *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
+ *   speaker    a pressed speaker makes a sound; an address with nothing to hear shows no speaker
  *   note       a note can be sent, or copied where it cannot be sent
+ *   word-art   once: a word with a picture opens with it, and its entry is the same as without (word-art-check.mjs): a few
+ *              of each kind here, and all of them with --only word-art, or a share of them with --part 2/4
  *
  *   node scripts/prototype/preview-gate.mjs --base https://preview.example/index.html
  *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
@@ -29,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+import { checkWordArt } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback = '') => {
@@ -187,9 +190,22 @@ const up = async (page) => {
 };
 const room = (page) => page.frameLocator('iframe[data-study-room-frame]');
 const place = (page, land) => (land.room ? room(page) : page).locator(land.see).first();
+/** Safari's engine reports a request that leaving the page cut off as an error of "access control checks". Access control
+ * is only ever asked between two origins, so on a file of this very address the sentence means the cut and nothing else; a
+ * file that is missing or refused still answers with its number and is caught by that. */
+const HOST = new URL(BASE).host;
+const cutOff = (line) => {
+  const file = /^uncaught: (.*) due to access control checks\.?$/.exec(line)?.[1];
+  return !!file && (file.includes(`/${HOST}/`) || file.startsWith(`${HOST}/`));
+};
 /** the notes are asked for at /__feedback, and an address without them answers 404: that is not a fault of a screen */
 const faults = (log) =>
-  log.filter((line) => !/__feedback/.test(line) && !/^console: Failed to load resource/.test(line));
+  log.filter(
+    (line) =>
+      !/__feedback/.test(line) &&
+      !/^console: Failed to load resource/.test(line) &&
+      !(ENGINE === 'webkit' && cutOff(line)),
+  );
 
 /** How far the page, and the Study Room in it, runs past the side of the screen, in pixels. */
 const pastTheSide = (page) =>
@@ -374,8 +390,13 @@ async function visit(name, context) {
     return 'Today, Read, Learn, Words and Me all have something on them';
   });
 
-  /** A speaker, pressed, is heard; where the address has no voice it says so on the screen, in plain words. */
+  /** A speaker that can be seen can be heard: pressed, it sounds. Where the address has nothing to hear, none is shown. */
   const pressed = async (page, speaker) => {
+    if (!voice) {
+      await page.waitForTimeout(2500); // the app has asked the address what it can say
+      must(!(await speaker.isVisible()), 'a speaker is shown where nothing can be heard');
+      return 'nothing can be heard here, and no speaker is shown';
+    }
     await page.evaluate(() => (window.__sound = []));
     await speaker.tap();
     const lines = [voiceLineOf('not-paired')[1], voiceShortOf('not-paired')[1]];
@@ -393,15 +414,13 @@ async function visit(name, context) {
         () => '',
       );
     must(heard, 'the speaker was pressed, and nothing was heard and nothing said');
-    if (heard === 'sound') return 'a voice was asked to play';
-    must(!voice, 'the address has a voice, and the speaker stayed silent');
-    must(await page.getByText(heard).first().isVisible(), 'the line is not on the screen');
-    return `it says "${heard}"`;
+    must(heard === 'sound', `the address has a voice, and the speaker said only "${heard}"`);
+    return 'a voice was asked to play';
   };
   const READING = '?read=bunki-essay-n1-city';
   await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
     const speaker = page.locator('#sheet .voice-say:visible').first();
-    await speaker.waitFor();
+    await (voice ? speaker : page.locator('#sheet')).waitFor();
     await page.waitForTimeout(1200); // the slip has landed
     return pressed(page, speaker);
   });
@@ -432,6 +451,7 @@ async function visit(name, context) {
     await page.waitForTimeout(2500);
     await page.keyboard.press('Escape'); // the demonstration box, if it opened
     const bar = page.locator('#listen-open');
+    if (!voice) return pressed(page, bar);
     await bar.scrollIntoViewIfNeeded();
     await bar.tap();
     return pressed(page, page.locator('#listen-toggle'));
@@ -467,6 +487,20 @@ try {
   await later.clock.setSystemTime(NOW);
   await visit('later', later);
   await later.close();
+
+  if (!ONLY.length || ONLY.includes('word-art')) {
+    const row = { name: 'word-art', visit: 'first', pass: false, detail: '' };
+    try {
+      // every word is a long walk: here a few of each kind, and all of them in word-art.yml when the pictures change
+      const part = ONLY.includes('word-art') ? arg('--part') || '1/1' : 'few';
+      row.detail = await checkWordArt({ browser, engine: ENGINE, base: BASE, shots: SHOTS, part });
+      row.pass = true;
+    } catch (error) {
+      row.detail = String(error.message || error).slice(0, 4000);
+    }
+    results.push(row);
+    console.log(`${row.pass ? 'PASS' : 'FAIL'}  first · word-art: ${row.detail}`);
+  }
 } finally {
   await browser.close();
   host?.close();

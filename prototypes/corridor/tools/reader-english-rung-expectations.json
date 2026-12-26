@@ -8,7 +8,7 @@
   },
   "dictionaryIndex": {
     "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
-    "sha256": "82e46be307d920d115333004088a93554468e813c9e9714c8b21c1e2450c4181"
+    "sha256": "12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f"
   },
   "entries": [
     {
@@ -49,7 +49,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/08.json",
-        "sha256": "ecfa2eeca204b829d7862cd643d4987ee132a2ea3ba3d829d70e5a0598629f55",
+        "sha256": "704fa6b2536c0768b5d005968a32241e746dc39ef871b7ce109c058819ff5217",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1482/3/0",
         "seq": "1428280",
@@ -143,7 +143,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/09.json",
-        "sha256": "a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea",
+        "sha256": "172c6852255d63236addc71b87f5472bc2b7b97b29bfd036345dce9db7308b87",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/2238/3/0",
         "seq": "2020680",
@@ -241,9 +241,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/07.json",
-        "sha256": "e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c",
+        "sha256": "b5ecdc3fbc4cb229f0048df0bb55ca58d9f1df6e8993425aebd30777304e66d0",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1631/3/0",
+        "pointer": "/entries/1632/3/0",
         "seq": "1502480",
         "senseIndex": 0,
         "kanjiForms": [
@@ -366,7 +366,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0a.json",
-        "sha256": "c1fc22eb5ef5d68a15d15bdfe24548acec16cf56e681ca873b3099cd0cededc2",
+        "sha256": "7bc5666b57191ac7b923bc60a9d1ec7610d361f387cff94aff99697c2a3e9038",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1313/3/1",
         "seq": "1387990",
@@ -467,7 +467,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0a.json",
-        "sha256": "c1fc22eb5ef5d68a15d15bdfe24548acec16cf56e681ca873b3099cd0cededc2",
+        "sha256": "7bc5666b57191ac7b923bc60a9d1ec7610d361f387cff94aff99697c2a3e9038",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/956/3/0",
         "seq": "1237150",
@@ -566,7 +566,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0d.json",
-        "sha256": "2c842b8520ab7a99fa942362929ff71aaa8d8261486059ca5cbb27581591ec52",
+        "sha256": "91ad9de164f5249d9781fdee8cf6836e423057053edf60e4833e59c3f0cccf41",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1060/3/1",
         "seq": "1270910",
@@ -660,7 +660,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/02.json",
-        "sha256": "a84d63f385f46d8e1cec700644872b99ad4f07cce9a5507dc2ccef099a2d7c91",
+        "sha256": "7bba59711ba764cbb3c2f7faf79b99f8ed280313fd29fcfbed5d6269556310db",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/894/3/0",
         "seq": "1197610",
@@ -756,7 +756,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0b.json",
-        "sha256": "e009ce2d26317d632eaabae8a7024a08e14beb9f92c3e65d77473de9ffe40c18",
+        "sha256": "a30c7292f857bbdd36a3addad9d3cf35f9ae318e2e0551d85e8213341b0b4de8",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1097/3/0",
         "seq": "1283190",
@@ -900,9 +900,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/00.json",
-        "sha256": "d135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b",
+        "sha256": "64b42ad40d7f41218eeab17e79bc17aa9448e2543238f18b753df252eb737bac",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1919/3/0",
+        "pointer": "/entries/1920/3/0",
         "seq": "1628530",
         "senseIndex": 0,
         "kanjiForms": [
@@ -1063,7 +1063,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0e.json",
-        "sha256": "73d842132b51fcdd84b6ffe69619a13373335c326deffe14ebaf06752c5f188f",
+        "sha256": "e2f00824700963a0e85381bb934e9169adf620eefea637c4fcace6e34670be89",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1770/3/1",
         "seq": "1527110",
@@ -1168,7 +1168,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/09.json",
-        "sha256": "a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea",
+        "sha256": "172c6852255d63236addc71b87f5472bc2b7b97b29bfd036345dce9db7308b87",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1698/3/0",
         "seq": "1519860",
@@ -1276,7 +1276,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/01.json",
-        "sha256": "ab601ca82d3a408c11f57e3f93b8a3841be91e1d9806c0385df27173328b468e",
+        "sha256": "3a86a63014bf5bd75d22b34fdca938f70999aa369b2d99d49b2f5cb052335273",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1799/3/0",
         "seq": "1579260",
@@ -1380,7 +1380,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1309/3/0",
         "seq": "1373860",
@@ -1483,9 +1483,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/07.json",
-        "sha256": "e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c",
+        "sha256": "b5ecdc3fbc4cb229f0048df0bb55ca58d9f1df6e8993425aebd30777304e66d0",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1631/3/0",
+        "pointer": "/entries/1632/3/0",
         "seq": "1502480",
         "senseIndex": 0,
         "kanjiForms": [
@@ -1605,7 +1605,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/00.json",
-        "sha256": "d135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b",
+        "sha256": "64b42ad40d7f41218eeab17e79bc17aa9448e2543238f18b753df252eb737bac",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/41/3/0",
         "seq": "1009780",
@@ -1721,7 +1721,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/06.json",
-        "sha256": "583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44",
+        "sha256": "4c1440d5f93e3027689d54b96b9af9e4607ab28c27b575988d1eacc7019c105f",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/47/3/0",
         "seq": "1012500",
@@ -1830,7 +1830,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0e.json",
-        "sha256": "73d842132b51fcdd84b6ffe69619a13373335c326deffe14ebaf06752c5f188f",
+        "sha256": "e2f00824700963a0e85381bb934e9169adf620eefea637c4fcace6e34670be89",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1355/3/1",
         "seq": "1364500",
@@ -1930,7 +1930,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/05.json",
-        "sha256": "3f9cf5d16d3cc167e0cc1f6532658778beaea4d600aee634488cf9541c8d0341",
+        "sha256": "d242add1e6a42be588b4647171c791cceb9937942f4d60adcca3df440fa1e331",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/928/3/0",
         "seq": "1222760",
@@ -2038,7 +2038,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/09.json",
-        "sha256": "a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea",
+        "sha256": "172c6852255d63236addc71b87f5472bc2b7b97b29bfd036345dce9db7308b87",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/946/3/1",
         "seq": "1217900",
@@ -2150,7 +2150,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1829/3/0",
         "seq": "1586840",
@@ -2255,9 +2255,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/06.json",
-        "sha256": "583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44",
+        "sha256": "4c1440d5f93e3027689d54b96b9af9e4607ab28c27b575988d1eacc7019c105f",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1296/3/0",
+        "pointer": "/entries/1298/3/0",
         "seq": "1364940",
         "senseIndex": 0,
         "kanjiForms": [
@@ -2353,7 +2353,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0b.json",
-        "sha256": "e009ce2d26317d632eaabae8a7024a08e14beb9f92c3e65d77473de9ffe40c18",
+        "sha256": "a30c7292f857bbdd36a3addad9d3cf35f9ae318e2e0551d85e8213341b0b4de8",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1118/3/0",
         "seq": "1288850",
@@ -2468,9 +2468,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/07.json",
-        "sha256": "e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c",
+        "sha256": "b5ecdc3fbc4cb229f0048df0bb55ca58d9f1df6e8993425aebd30777304e66d0",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1631/3/0",
+        "pointer": "/entries/1632/3/0",
         "seq": "1502480",
         "senseIndex": 0,
         "kanjiForms": [
@@ -2590,7 +2590,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1829/3/0",
         "seq": "1586840",
@@ -2695,7 +2695,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/0f.json",
-        "sha256": "166139b2e2c6a269732bdeb03b6f7154f92e9fb81bba3970db50ecb10251c9d0",
+        "sha256": "897f8d6673b72b1e07206900513349ad2a949971d0ca934b8dddaa61a7a75d19",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1035/3/0",
         "seq": "1265860",
@@ -2793,9 +2793,9 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/06.json",
-        "sha256": "583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44",
+        "sha256": "4c1440d5f93e3027689d54b96b9af9e4607ab28c27b575988d1eacc7019c105f",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1296/3/0",
+        "pointer": "/entries/1298/3/0",
         "seq": "1364940",
         "senseIndex": 0,
         "kanjiForms": [
@@ -2891,7 +2891,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1283/3/0",
         "seq": "1364730",
@@ -3000,7 +3000,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1300/3/0",
         "seq": "1371260",
@@ -3096,7 +3096,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/03.json",
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa",
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1829/3/0",
         "seq": "1586840",
@@ -3201,7 +3201,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/05.json",
-        "sha256": "3f9cf5d16d3cc167e0cc1f6532658778beaea4d600aee634488cf9541c8d0341",
+        "sha256": "d242add1e6a42be588b4647171c791cceb9937942f4d60adcca3df440fa1e331",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/779/3/2",
         "seq": "1155060",
@@ -3325,7 +3325,7 @@
       },
       "dictionary": {
         "path": "prototypes/corridor/data/share_alike/dict-v2/00.json",
-        "sha256": "d135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b",
+        "sha256": "64b42ad40d7f41218eeab17e79bc17aa9448e2543238f18b753df252eb737bac",
         "sourcePin": "3.6.2+20260803141815",
         "pointer": "/entries/1104/3/0",
         "seq": "1289070",

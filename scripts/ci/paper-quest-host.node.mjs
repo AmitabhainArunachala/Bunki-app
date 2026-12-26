@@ -132,6 +132,7 @@ function fixture(view = 'search') {
     bi: () => true,
     tx: (_, en) => en,
     keepScroll: noop,
+    returnToReaderLine: noop,
     retireScaleReturn: noop,
     readerTicketDeparture: noop,
     readerTicketReturned: noop,
@@ -170,6 +171,7 @@ function fixture(view = 'search') {
   const block = [
     'paperQuestReady',
     'leavePaperQuestForTab',
+    'keepDoorReturn',
     'enterTab',
     'paperQuestDoor',
     'paperQuestWord',
@@ -297,11 +299,25 @@ test('switching straight to the shelf retires only the abandoned game and leaves
         find('source').click();
         assert.equal(S.view, 'reader');
       }
+      const left = S.view;
       api.enterTab({ view: departure }, null, false);
       assert.equal(S.view, departure);
+      // the game stands aside: the room holds only the way back to it
+      assert.equal(S.navigationReturns.length, 2);
+      assert.equal(S.navigationReturns[0], before);
+      assert.ok(!S.navigationReturns.some((frame) => frame.paperQuest));
+      if (departure === 'shelf') assert.ok(api.paperQuestWord('端', 'はし'));
+      assert.equal(api.returnFromNavigation(), true);
+      await turn();
+      assert.equal(S.view, left);
+      if (source) assert.equal(api.resumeLearningSource(), true);
+      await turn();
+      assert.equal(S.view, 'paper-quest');
+      assert.ok(find(source ? 'source' : 'pick-0'));
+      find('close').click();
+      assert.equal(S.view, 'dojo');
       assert.equal(S.navigationReturns.length, 1);
       assert.equal(S.navigationReturns[0], before);
-      if (departure === 'shelf') assert.ok(api.paperQuestWord('端', 'はし'));
     }
 });
 

@@ -1824,10 +1824,10 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
         });
         void held;
       });
-    const fetchPath = async (path, headers) => {
+    const fetchPath = async (path, headers, mode = 'no-cors') => {
       let answered;
       const holds = [];
-      const req = { method: 'GET', url: SCOPE + path, mode: 'no-cors' };
+      const req = { method: 'GET', url: SCOPE + path, mode };
       if (headers) req.headers = new Headers(headers);
       handlers.fetch({
         request: req,
@@ -1839,7 +1839,8 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
       await Promise.all(holds);
       return res;
     };
-    return { run, send, fetchPath, stores, record };
+    const openPage = (path) => fetchPath(path, undefined, 'navigate');
+    return { run, send, fetchPath, openPage, stores, record };
   }
 
   it('keeps open returning tabs coherent during install and completes verified controlled update handoff without multi-tab corruption', async () => {
@@ -2213,6 +2214,47 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect(await worker.fetchPath('v1/audio/budget')).toBeUndefined();
     expect(await worker.fetchPath('v1/audio/speak')).toBeUndefined();
     expect(await worker.fetchPath('api/report')).toBeUndefined();
+  });
+
+  it('gives the journal its own page, and the app’s page where a release carries no journal', async () => {
+    const pages = {
+      'index.html': '<title>app</title>',
+      'journal/index.html': '<title>日記</title>',
+    };
+    const serving = async (extra, rest = {}) => {
+      const release = buildCustomRelease(
+        extra,
+        extra.length ? pages : { 'index.html': pages['index.html'] },
+      );
+      let online = true;
+      const worker = loadHandoffWorker({
+        source: release.source,
+        network: (path) => {
+          if (!online) throw new TypeError('server stopped');
+          return release.bodies.has(path)
+            ? new Response(release.bodies.get(path))
+            : new Response('', { status: 404 });
+        },
+        ...rest,
+      });
+      await worker.run('install');
+      await worker.run('activate');
+      return { worker, stop: () => (online = false) };
+    };
+    const text = async (answer) => (await answer).text();
+
+    const { worker, stop } = await serving(['journal/index.html']);
+    for (const path of ['journal/index.html', 'journal/', 'journal/index.html?from=learn'])
+      expect(await text(worker.openPage(path)), path).toBe(pages['journal/index.html']);
+    for (const path of ['', 'index.html?room=dojo', 'journal-notes', 'anything/else'])
+      expect(await text(worker.openPage(path)), path).toBe(pages['index.html']);
+    stop();
+    expect(await text(worker.openPage('journal/index.html'))).toBe(pages['journal/index.html']);
+    // what the page asks of its helper is live and never the worker's
+    expect(await worker.fetchPath('api/journal/book')).toBeUndefined();
+
+    const without = await serving([]);
+    expect(await text(without.worker.openPage('journal/index.html'))).toBe(pages['index.html']);
   });
 
   it('precaches the parent shared-mount.mjs closure on install so server-stopped reload never 503s shared-mount.mjs while iframe app.mjs & shared data remain lazy (M28)', async () => {

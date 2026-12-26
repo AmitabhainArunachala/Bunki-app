@@ -121,6 +121,7 @@ export const WORD_CONTROLS = Object.freeze({
       "    if (nonEmptyString(row?.cueReading) && typeof snap.r === 'string' && snap.r !== row.cueReading) {"]] },
   // K2 then fails too: the quick look's door is refused before there is one card to agree on
   C18: { note: 'the reading match made byte-exact again, as on 7ef0e985: ダマスカス read だますかす is refused', witnesses: ['K1'], collateral: ['K2'], edits: [
+    ['  if (own >= 0 && kanaReadingKey(written) === kanaReadingKey(reading)) return own;\n', ''],
     ['  return alike.length === 1 ? alike[0] : -1;', '  return -1;']] },
   C19: { note: 'the cue keeps the door’s own script again (8dea3c2e): the quick look saves だますかす, the full entry reads ダマスカス, and each calls the other’s card another reading',
     witnesses: ['K2'], collateral: ['K1'], edits: [
