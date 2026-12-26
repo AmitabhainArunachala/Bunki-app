@@ -5,24 +5,27 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const app = readFileSync('prototypes/corridor/corridor.js', 'utf8');
-function source(name) {
-  const i = app.indexOf('function ' + name + '(');
+const module = readFileSync('prototypes/corridor/modules/return.mjs', 'utf8');
+function source(name, text = app) {
+  const i = text.indexOf('function ' + name + '(');
   assert.ok(i > 0, name);
-  return app.slice(i, app.indexOf('\n}', i) + 2);
+  return text.slice(i, text.indexOf('\n}', i) + 2);
 }
+const held = `let letPlaceGo = null;\n${source('holdPlace', module)}\n`;
 
 test('a return can finish after render, only outside a stacked sheet', () => {
   const body = source('returnFromNavigation');
   assert.match(
     body,
-    /render\(\);\s+window.scrollTo\(0, home.scroll\);\s+if \(!home.stack.length\) \{\s+if \(home.scroll > window.scrollY \+ 1\) finishClampedReturn\(home.scroll\);/,
+    /render\(\);\s+window.scrollTo\(0, home.scroll\);\s+if \(!home.stack.length\) \{[^}]+\}?[^}]+const aligned = [^;]+;\s+if \(!aligned && home.scroll > window.scrollY \+ 1\) finishClampedReturn\(home.scroll\);/,
   );
 });
 
 function mounted(y = 610) {
   const root = { isConnected: true };
   const document = {
-    body: {},
+    app: {},
+    getElementById: (id) => (id === 'app' ? document.app : null),
     documentElement: { scrollHeight: 1210 },
     querySelector: (q) => (q === '#app main' ? root : null),
   };
@@ -74,7 +77,10 @@ function mounted(y = 610) {
       }
     },
   };
-  runInNewContext(source('finishClampedReturn') + '\nfinishClampedReturn(1000)', model);
+  runInNewContext(
+    held + source('finishClampedReturn', module) + '\nfinishClampedReturn(1000)',
+    model,
+  );
   return {
     S,
     win,
@@ -104,7 +110,7 @@ function mounted(y = 610) {
 
 test('delayed content first clamps, then seats, then gains another row through native anchoring', () => {
   const r = mounted();
-  assert.deepEqual(r.seen, [r.root, r.document.body]);
+  assert.deepEqual(r.seen, [r.root, r.document.app]);
   r.first();
   assert.equal(r.win.scrollY, 610);
   r.win.scrollY += 44;
@@ -169,3 +175,99 @@ test('an already seated document is never watched', () => {
   assert.equal(r.pending.size, 0);
   assert.deepEqual(r.seen, []);
 });
+
+/** The article: its marked word stands `under` px below the top of the text, whatever is laid above the text. */
+function article({ above = 0, height = 3000, left = { scroll: 377, y: 400 } } = {}) {
+  const r = mounted(0);
+  const { model, S, win, document } = r;
+  const under = left.scroll + left.y;
+  const page = { above };
+  const word = {
+    isConnected: true,
+    getClientRects: () => [{}],
+    top: () => under + page.above - win.scrollY,
+  };
+  Object.assign(S, { view: 'reader', stack: [], readerScroll: left.scroll });
+  S.readerLine = { passageId: 'sea', scroll: left.scroll, index: 46, token: word, y: left.y };
+  document.documentElement.scrollHeight = height + above;
+  win.scrollY = left.scroll;
+  r.actions.length = 0;
+  model.scaleLineTop = (token) => token.top();
+  model.readerTokenAtIndex = (index) => (index === 46 ? page.redrawn || null : null);
+  // mounted() has put holdPlace into this model already
+  const back = () =>
+    runInNewContext(
+      source('readerLineAway', module) +
+        source('returnToReaderLine', module) +
+        '\nreturnToReaderLine()',
+      model,
+    );
+  const lay = (px) => {
+    page.above += px;
+    r.grow(document.documentElement.scrollHeight - 600 + px);
+  };
+  return { ...r, S, win, page, word, back, lay, actions: r.actions, y: () => word.top() };
+}
+
+test('Back gives the article its line, not its number, when a notice was laid above the text', () => {
+  const r = article({ above: 126 });
+  assert.equal(r.y(), 526);
+  assert.equal(r.back(), true);
+  assert.equal(r.y(), 400);
+  assert.equal(r.win.scrollY, 503);
+});
+
+test('the line holds while the page grows after Back, until the reader moves', () => {
+  const r = article();
+  assert.equal(r.back(), true);
+  assert.deepEqual(r.actions, [], 'a line that stands where it stood is not touched');
+  r.lay(126);
+  assert.equal(r.y(), 400);
+  r.lay(-23);
+  assert.equal(r.y(), 400);
+  r.win.dispatchEvent(new Event('wheel'));
+  r.lay(80);
+  assert.equal(r.y(), 480);
+});
+
+test('a scroll that comes without a wheel or a touch ends it too', () => {
+  const r = article();
+  r.back();
+  r.win.scrollY = 900;
+  r.win.dispatchEvent(new Event('scroll'));
+  r.lay(126);
+  assert.equal(r.win.scrollY, 900);
+});
+
+test('a phone turned on its side lets the line go', () => {
+  const r = article();
+  r.win.innerWidth = 390;
+  r.back();
+  r.win.innerWidth = 844;
+  r.lay(-900);
+  assert.equal(r.win.scrollY, 377);
+  r.lay(126);
+  assert.equal(r.win.scrollY, 377);
+});
+
+test('an article drawn again is found by its word', () => {
+  const r = article({ above: 126 });
+  r.page.redrawn = { ...r.word };
+  r.word.isConnected = false;
+  assert.equal(r.back(), true);
+  assert.equal(r.win.scrollY, 503);
+});
+
+for (const [name, change] of Object.entries({
+  'another article': (r) => (r.S.passageId = 'new'),
+  'a place given since': (r) => (r.S.readerScroll = 0),
+  'a word that is gone': (r) => (r.word.isConnected = false),
+  'no line': (r) => (r.S.readerLine = null),
+})) {
+  test('the line says nothing about ' + name, () => {
+    const r = article({ above: 126 });
+    change(r);
+    assert.equal(r.back(), false);
+    assert.deepEqual(r.actions, []);
+  });
+}
