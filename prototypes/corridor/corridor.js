@@ -37134,9 +37134,7 @@ function sentenceReaderGroups(ex, source, target, annotations, calendarPlan) {
 }
 
 function renderSentenceTokens(container, tokens, opts = {}) {
-  // Sentence rendering owns every word here, including protected text,
-  // hidden answers and punctuation. A later prose pass must not add a
-  // second lookup route to a target without a door.
+  // No later prose pass may add lookups to protected text, hidden answers or punctuation.
   if (container?.dataset) container.dataset.sentenceTokens = '';
   // N2 · a sentence's te-form auxiliaries answer as they do in the reader (markTeFormAuxiliaries); R3 · its words' places
   markTeFormAuxiliaries(tokens);
@@ -37277,9 +37275,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
     const from = source ? { passage: source.passage, index: source.index + index } : null;
-    // R · the entry is the one this token's own reading names, as its slip showed it (readingToken); before the
-    // full dictionary answers, a core spelling carries the reading and its sheet resolves it
-    // R2 · the page is the door's (an inflected word's dictionary form, a sound change's entry, a lone kanji)
+    // Match the slip's reading, including inflections and sound changes. A cold lookup keeps the reading.
     const entryNodeFor = (door) => {
       if (inReader) return readerEntryNode(token, from.index, article);
       if (door.kanjiOnly) return { t: 'kanji', id: door.b, ...(from ? { from } : {}) };
@@ -37317,16 +37313,18 @@ function renderSentenceTokens(container, tokens, opts = {}) {
       ev.stopPropagation();
       if (ev.detail !== 0 && Date.now() < swallowClickUntil) return;
       if (diveFromMini(span, ev)) return;
-      void quickLook(ev.detail === 0 ? 'keyboard' : 'pointer');
+      void menu.quickLook(ev.detail === 0 ? 'keyboard' : 'pointer');
     });
-    wireReaderWordMenu(span, { target: { kind: 'word', id: token.b || token.s }, label: token.b || token.s,
+    const menu = { target: { kind: 'word', id: token.b || token.s }, label: token.b || token.s,
       copyText: token.s, entryAvailable: !!token.c,
       quickLook, openEntry: mode => openEntry(readingToken(token), mode),
       save: () => {
         const door = readingToken(token);
         return wordSaveFacts(door, { from, reader: inReader && !(door.seq && !D.dict[door.b]) });
       },
-      reopen: () => quickLook('programmatic') });
+      reopen: () => menu.quickLook('programmatic') };
+    wireReaderWordMenu(span, menu);
+    if (!token.c) opts.partDoors?.set(index, { span, menu });
     const printed = calendar.put(index, span, span);
     if (printed) container.append(printed);
   });
