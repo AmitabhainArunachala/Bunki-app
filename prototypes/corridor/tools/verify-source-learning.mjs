@@ -359,7 +359,7 @@ for (const engine of engines) for (const width of sizes) {
       await clearRecordWriteFailure(page);
       const faultTimeOrigin = await page.evaluate(() => performance.timeOrigin);
       await page.locator('#record-reload').click();
-      await page.waitForFunction((old) => performance.timeOrigin !== old && document.body.dataset.ready === '1', faultTimeOrigin, { timeout: 30000 });
+      await page.waitForFunction((old) => performance.timeOrigin !== old && document.body?.dataset.ready === '1', faultTimeOrigin, { timeout: 30000 });
       await frontDoor(page);
       await page.locator(`[data-source-capture="${stopped.record.sourceInbox.entries.at(-1).id}"]`).click();
       await selectWord(page); await page.locator('#source-selection-lookup').click();

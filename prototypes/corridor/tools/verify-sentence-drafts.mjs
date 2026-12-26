@@ -425,7 +425,7 @@ async function importUi(fixture, file) {
   await tray(fixture);
   const timeOrigin = await fixture.page.evaluate(() => performance.timeOrigin), start = fixture.assetLoads.length;
   await answeringRestore(fixture.page, async () => { await fixture.page.locator('#import-file').setInputFiles(file);
-    await fixture.page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+    await fixture.page.waitForFunction(prior => performance.timeOrigin !== prior && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
   await ready(fixture.page); await attestRuntime(fixture, start, 'actual-ui-import-reload');
 }
 

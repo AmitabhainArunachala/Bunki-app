@@ -412,7 +412,7 @@ for (const engine of engines) for (const width of sizes) {
       await close(); profileName = 'restored-profile'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
       await openLists(page); const oldTime = await page.evaluate(() => performance.timeOrigin);
       await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupFile);
-        await page.waitForFunction((old) => performance.timeOrigin !== old && document.body.dataset.ready === '1', oldTime, { timeout: 30000 }); });
+        await page.waitForFunction((old) => performance.timeOrigin !== old && document.body?.dataset.ready === '1', oldTime, { timeout: 30000 }); });
       await tutor(page); await configure(page, `${FAKE_MODEL}-changed`);
       assert.deepEqual(await deviceApprovals(page), {}); assert.equal(await page.locator('#chat-send').isDisabled(), true);
       assert.equal(await page.locator('#chat-input').inputValue(), laterQuestion);

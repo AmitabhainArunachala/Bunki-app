@@ -296,7 +296,7 @@ async function importUi(fixture, file) {
   fixture.page.on('dialog', confirm);
   try {
     await fixture.page.locator('#import-file').setInputFiles(file);
-    await fixture.page.waitForFunction((prior) => performance.timeOrigin !== prior && document.body.dataset.ready === '1', timeOrigin, { timeout: 20000 });
+    await fixture.page.waitForFunction((prior) => performance.timeOrigin !== prior && document.body?.dataset.ready === '1', timeOrigin, { timeout: 20000 });
     if (problem) throw problem;
   } finally { fixture.page.off('dialog', confirm); }
   await tutor(fixture);
