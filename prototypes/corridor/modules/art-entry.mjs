@@ -196,19 +196,21 @@ export function createArtEntries({
     const at = was?.dataset.slug === hit.slug ? was : host;
     const sheets = new Set([sheet, owner]);
     const now = (value) => { for (const s of sheets) show(s, node, value); };
+    // an entry that arrives late stands only where its place still is: the page may have gone back to its own text since
+    const stand = () => { for (const s of sheets) if (s.querySelector(':scope > .art-entry')?.shadowRoot) show(s, node, 'on'); };
     for (const s of sheets) toggle(s, node);
     if (at.shadowRoot) { now('on'); return; }
     now('opening');
     const word0 = here.get(hit.slug);
     if (sure && word0 && parts) {
       // the page's bar and paper first, the entry in the next frame: together they would hold one frame up
-      requestAnimationFrame(() => { draw(at, hit, node, word0); now('on'); });
+      requestAnimationFrame(() => { draw(at, hit, node, word0); stand(); });
       return;
     }
     load(hit).then((w) => {
       if (!sure) return; // the redraw that brings the number draws it
       draw(at, hit, node, w);
-      now('on');
+      stand();
     }).catch((e) => {
       console.warn('art entry', hit.slug, e);
       failed.set(hit.slug, performance.now());
