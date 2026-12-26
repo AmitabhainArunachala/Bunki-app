@@ -797,7 +797,9 @@ function arrive() {
   const show = () => {
     const thing = row.land.room ? null : document.querySelector(row.land.see);
     const at = thing?.getBoundingClientRect();
-    if (at?.height && (at.top < 60 || at.bottom > innerHeight - 90)) thing.scrollIntoView({ block: 'center' });
+    if (!at?.height) return false;
+    if (at.top < 60 || at.bottom > innerHeight - 90) thing.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return true;
   };
   let tries = 0;
   const timer = setInterval(() => {
@@ -807,6 +809,9 @@ function arrive() {
     if (up && step.open === 'wall') { clearInterval(timer); Promise.resolve(host.openWall?.()).catch(() => {}); }
     // A first visit has no previous lookup to centre the web on.
     else if (up && step.open === 'word-web' && window.openWordWeb?.(step.word, { type: 'word' })) clearInterval(timer);
+    // A saved bookmark can be far beyond the word the learner came to try.
+    // Place that occurrence in view without activating it.
+    else if (up && step.scroll && document.fonts.status === 'loaded' && show()) clearInterval(timer);
     else if (up && door && !door.disabled) { clearInterval(timer); door.click(); setTimeout(show, 300); }
     else if (tries > 160) clearInterval(timer);
   }, 250);

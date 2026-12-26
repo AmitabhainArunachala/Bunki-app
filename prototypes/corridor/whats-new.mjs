@@ -215,8 +215,9 @@ export const ROWS = Object.freeze([
     en: 'Back to your line',
     lineJa: '「表彰」を押してみてください。ふりがなが出ても、行は動きません。ことばを調べて本棚まで戻っても、上の道すじから同じ行に戻れます。',
     lineEn: 'Tap 表彰 to see the reading. The line stays still. Look up the word and go back to the Bookshelf. The path at the top takes you back to the same line.',
-    go: '?read=kantei%3Ajp-105-actions-202609-25startup',
-    land: { see: '#reader .tok[data-prose-label="表彰"]' },
+    go: '?read=kantei%3Ajp-105-actions-202609-25startup&pl=reader-line',
+    arrive: { scroll: true },
+    land: { see: '#reader .tok[data-index="20"][data-prose-label="表彰"]' },
   },
   {
     id: 'article-tabs',
