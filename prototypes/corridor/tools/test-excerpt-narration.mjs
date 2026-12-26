@@ -165,6 +165,7 @@ function fixture({
     // the voice layer (corridor.js `let voiceLayer`, set once it installs) is not installed in these fixtures: the
     // lifted functions take their recorded-clip paths, as before the voice seam (4f324b65e) began to name it
     voiceLayer: null,
+    artEntries: null,
     S: { view: 'reader' },
     sessionVoicePref: null,
     articleNarration: { v: 2, lock: lockBlock, articles: library },
@@ -391,6 +392,7 @@ test('Replaying a card word leaves no false failure; a real failure still says s
     // the voice layer (corridor.js `let voiceLayer`, set once it installs) is not installed in these fixtures: the
     // lifted functions take their recorded-clip paths, as before the voice seam (4f324b65e) began to name it
     voiceLayer: null,
+    artEntries: null,
     S: { view: 'review' },
     readAloud: { on: false },
     Audio: media.Audio,

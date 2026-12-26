@@ -1,4 +1,5 @@
 import { openShelfTools } from './shelf-tools-support.mjs';
+import { setLanguage } from './navigation-runtime-support.mjs';
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -84,9 +85,7 @@ try {
   await page.goto(documentURL.href,{waitUntil:'domcontentloaded'});
   await page.locator('#shelf-reading-results .shelf-item').first().waitFor();
   // The English chrome no longer supplies incidental Japanese lookup words.
-  await page.locator('#lang [data-lang="bi"]').click();
-  assert.equal(await page.locator('#lang [data-lang="bi"]').getAttribute('aria-pressed'), 'true',
-    'The remaining standalone journey uses English chrome');
+  await setLanguage(page, 'bi');
   checks.push('english-chrome');
   // the study tools sit behind the shelf's one 学習ツール button (glance pass 2026-10-01): the door
   // is closed away until that button opens the panel, and then it is visible and reachable

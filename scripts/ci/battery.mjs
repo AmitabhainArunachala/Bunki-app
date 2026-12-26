@@ -184,7 +184,7 @@ export function createPlan({
         .map((g) => g.name),
       budget: scheduledBudget(budgetsFor(items, id)),
       browsers:
-        kind === 'fast' && !items.some((g) => g.name === 'vitest')
+        kind === 'fast' && !items.some((g) => ['vitest', 'ci-contracts'].includes(g.name))
           ? []
           : id === 'practice-history'
             ? ['chromium']

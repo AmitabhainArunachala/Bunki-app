@@ -749,11 +749,16 @@ test('measured healthy canonical gate durations stay below half their selected t
   }
 });
 
-test('CI contracts provision pytest for actual framework admission regressions', () => {
-  const shard = createPlan({ identity }).shards.find((s) => s.gates.includes('ci-contracts'));
-  assert(shard, 'Required CI contracts shard');
-  assert.equal(shard.python, true);
-  assert.equal(shard.corpus, true);
+test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {
+  for (const scope of ['full', 'docs']) {
+    const shard = createPlan({ scope, identity }).shards.find((s) =>
+      s.gates.includes('ci-contracts'),
+    );
+    assert(shard, 'Required CI contracts shard');
+    assert.equal(shard.python, true);
+    assert.equal(shard.corpus, true);
+    assert.equal(shardMatrix([shard]).include[0].browsers, 'chromium webkit');
+  }
 });
 
 test('Vitest shared-browser guard receives the composed artifact and evidence environment in a real npm child', async (t) => {
