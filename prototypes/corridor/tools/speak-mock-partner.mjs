@@ -105,8 +105,9 @@ function decodeClips(corridorDir) {
 
 // Record the paired server's own profile, assigned voice and charge. It never takes a
 // Gemini key, chooses a Gemini role or reports Gemini token usage.
-export function speakVoiceFixture(state, origin, clipFor) {
+export function speakVoiceFixture(state, origin, clipFor, { open = false } = {}) {
   const fixture = createFakeVoiceHandler({
+    open,
     origins: [origin],
     clipFor(row) {
       row.usage = { chargedCents: row.chargedCents ?? 0 };
@@ -115,7 +116,7 @@ export function speakVoiceFixture(state, origin, clipFor) {
     },
     holdMs: () => state.voiceDelayMs,
     onSpeak(row, body) {
-      Object.assign(row, { kind: 'voice', model: body?.profile?.model, transport: 'paired' });
+      Object.assign(row, { kind: 'voice', model: body?.profile?.model, transport: open ? 'same-origin' : 'paired' });
       state.requests.push(row);
       if (state.fault === 'voice-gone') fixture.failNext({ status: 404, error: 'not-in-release' });
       if (state.fault === 'voice-fail') fixture.failNext({ status: 500, error: 'server-failed' });
@@ -227,13 +228,14 @@ export async function startMockPartner({ port = 0, corridorDir = CORRIDOR, siteO
     return null;
   }
 
-  const makeVoice = () => speakVoiceFixture(state, siteOrigin, (row) => {
+  const makeVoice = (open = false) => speakVoiceFixture(state, siteOrigin, (row) => {
     const source = pcm[CLIPS[state.voiceN++ % CLIPS.length]];
     const seconds = Math.max(0.6, Math.min(2.4, [...row.text].length * 0.11));
     const samples = Math.min(source.length / 2, Math.round(seconds * 24000));
     return Buffer.from(core.wavFromInt16(new Int16Array(source.buffer, source.byteOffset, samples), 24000));
-  });
+  }, { open });
   let paired = makeVoice();
+  let local = makeVoice(true);
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (url.pathname.startsWith('/v1/')) {
@@ -271,6 +273,16 @@ export async function startMockPartner({ port = 0, corridorDir = CORRIDOR, siteO
   return {
     origin,
     endpoint: `${origin}/v1beta`,
+    // The app discovers its own voice service. Never accept a provider key on that route.
+    voice: {
+      handles: (req) => req.url === '/api/voice-route.json' || req.url === '/v1/audio/speak',
+      serve(req, res) {
+        if (req.headers['x-goog-api-key'] || req.headers.authorization || req.headers.cookie) {
+          res.writeHead(403); res.end(); return;
+        }
+        return local.handle(req, res);
+      },
+    },
     voiceCode: () => paired.issue({ learner: 'speak-fixture' }),
     state,
     get requests() { return state.requests; },
@@ -282,6 +294,7 @@ export async function startMockPartner({ port = 0, corridorDir = CORRIDOR, siteO
     reset() {
       state.requests.length = 0;
       paired = makeVoice();
+      local = makeVoice(true);
       for (const res of state.hung.splice(0)) { try { res.destroy(); } catch { /* gone */ } }
       Object.assign(state, { clip: '003', fault: null, sayit: 'match', voiceDelayMs: 0, brainDelayMs: 0, usageBoost: 1, englishLeft: 0, voiceN: 0 });
     },
