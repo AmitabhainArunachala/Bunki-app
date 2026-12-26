@@ -16561,7 +16561,6 @@ function buildListenRow(p) {
     ? tx(...voiceShortOf('decode'))
     : narrationVoiceName());
   listenNote.id = 'listen-note';
-  if (live?.line) listenNote.title = live.line;
   if (live?.silent) listenRow.dataset.voiceSilent = live.silent;
   const rate = el('button', 'play-rate', `${readAloud.rate}×`);
   rate.type = 'button';
@@ -16600,7 +16599,7 @@ function buildListenRow(p) {
     refreshListenRow();
   });
   listenRow.append(mark, listen, track, listenNote, rate);
-  if (live) bindListenRow(listenRow, { p, owner: voiceLayer.reader, mark, listen, track, listenNote, rate });
+  if (live) bindListenRow(listenRow, { p, owner: voiceLayer.reader, mark, listen, track, listenNote, rate, line: live.line });
   return listenRow;
 }
 /* G5 · LAYERS, only from their 層 mark (John, 2026-10-15: "layers is kinda cool too… as long as we don:t get stuck
