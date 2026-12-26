@@ -29,9 +29,10 @@ test('offline boot dependency contracts execute every case without skips', () =>
 test('source kanji transition contracts execute every case without skips', () => {
   requireContracts('prototypes/corridor/tools/source-kanji-baseline.test.mjs', 4);
 }, 120000);
+// 223 seconds in a passing run on GitHub (26 December 2026, #252), past 240 in two others the same hour (#249, #251)
 test('pending save held-request contract executes without skips', () => {
-  requireContracts('prototypes/corridor/tools/pending-save-held-request.test.mjs', 1, 240000);
-}, 270000);
+  requireContracts('prototypes/corridor/tools/pending-save-held-request.test.mjs', 1, 420000);
+}, 450000);
 test('gate on every bar contracts execute every case without skips', () => {
   requireContracts('prototypes/corridor/tools/gate-everywhere.test.mjs', 12, 420000);
 }, 450000);
