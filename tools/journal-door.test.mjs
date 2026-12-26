@@ -136,7 +136,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         await door.scrollIntoViewIfNeeded();
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
         await door.click();
-        await page.waitForURL(/\/journal\/index\.html$/u);
+        await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
         expect(await page.locator('h1').textContent()).toBe('日記');
         await page.goBack();
         await settled(page);

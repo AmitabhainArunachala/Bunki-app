@@ -5,7 +5,7 @@ import type { Book, Page } from '../types';
 import type { Lead } from '../wall';
 import type { Going } from './drill';
 import { el } from './dom';
-import { send } from './line';
+import { helper, send } from './line';
 
 /** What lies on the desk right now. Only the book is kept; the rest is gone when the page closes. */
 interface Desk {
@@ -35,6 +35,9 @@ export const desk = {
   coming: false,
 } as unknown as Desk;
 
+/** Led only where somebody answers. The wish itself stays in the book for a place where that works. */
+export const isLed = (): boolean => desk.book.led && helper.here;
+
 export const shelf: Shelf = {
   get: (k) => localStorage.getItem(k),
   set: (k, v) => localStorage.setItem(k, v),
@@ -58,7 +61,7 @@ export function keep(book: Book): void {
   desk.book = book;
   try {
     lay(shelf, book);
-    saved.textContent = '残しました · kept on this computer';
+    saved.textContent = '残しました · kept on this device';
   } catch {
     saved.textContent =
       '残せませんでした · the browser is full; copy your page before you close it';

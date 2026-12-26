@@ -10,6 +10,7 @@ import {
   clock,
   desk,
   draw,
+  isLed,
   keep,
   keepPage,
   moveOn,
@@ -23,7 +24,7 @@ import { both, el } from './dom';
 import { begin, drillCard, offer } from './drill';
 import { beginLead, hang, leaveTree, typedOn } from './choose';
 import { ways } from './lead';
-import { fetchCopy, say } from './line';
+import { fetchCopy, helper, say } from './line';
 import { dayInWords, ROAD } from './stations';
 
 const sat = Date.now();
@@ -94,31 +95,39 @@ function path(step: Page['step']): HTMLElement {
           'まず、ひとつだけ。それから書きます。',
           'First, one thing that has come back. Then you write.',
         )
-      : desk.book.led
+      : !helper.here
         ? both(
-            'うすい字をなぞるか、下からひとつ選びます。',
-            'Pick what comes next. Each choice opens the ones after it, and you can write something else at any time.',
+            'ここでは、書いて残すところまで。',
+            'You write, and your page stays here on this device. The choices, looking together and tomorrow’s question need the journal’s helper on the Mac, and it isn’t answering here.',
           )
-        : both(
-            '書いているあいだは、何も直しません。',
-            'Nothing is corrected while you write. A word that won’t come can stay in English.',
-          ),
+        : isLed()
+          ? both(
+              'うすい字をなぞるか、下からひとつ選びます。',
+              'Pick what comes next. Each choice opens the ones after it, and you can write something else at any time.',
+            )
+          : both(
+              '書いているあいだは、何も直しません。',
+              'Nothing is corrected while you write. A word that won’t come can stay in English.',
+            ),
     p.care || n === 0
       ? both('読みました。', 'Read.')
       : both(
           `${count(n)}だけ見ます。まず、自分で。`,
           `${things(n)} to look at. Try each one yourself first.`,
         ),
-    both(
-      '今日の点は、形を変えて、また来ます。',
-      'What you looked at comes back another day, each time in another form.',
-    ),
+    n === 0
+      ? both('今日のページは、ここにあります。', 'Today’s page is written and kept.')
+      : both(
+          '今日の点は、形を変えて、また来ます。',
+          'What you looked at comes back another day, each time in another form.',
+        ),
   ][at];
   const names: [string, string][] = [
     ['書く', 'Write'],
     ['いっしょに見る', 'Look together'],
     ['また会う', 'Meet it again'],
   ];
+  const skipped = (i: number): boolean => i === 1 && !helper.here && step !== 'looking';
   return el(
     'nav',
     { className: 'path', attr: { 'aria-label': 'Three steps' } },
@@ -129,7 +138,7 @@ function path(step: Page['step']): HTMLElement {
         el(
           'li',
           {
-            className: i < at ? 'past' : i === at ? 'here' : '',
+            className: skipped(i) ? 'skipped' : i < at ? 'past' : i === at ? 'here' : '',
             attr: i === at ? { 'aria-current': 'step' } : {},
           },
           both(ja, en),
@@ -219,7 +228,7 @@ function drawWriting(): (Node | null)[] {
     set: { value: page.text, maxLength: 6000 },
   });
   const back = drillCard();
-  const led = desk.book.led && !back && busy !== 'look';
+  const led = isLed() && !back && busy !== 'look';
   if (!led) area.placeholder = '今日は……';
   const grow = (): void => {
     if (led) return; // the grey words behind the sheet give it its height
@@ -238,7 +247,7 @@ function drawWriting(): (Node | null)[] {
   const stop = el(
     'button',
     {
-      className: 'quiet',
+      className: helper.here ? 'quiet' : 'seal',
       on: {
         click: () => {
           leaveTree();
@@ -286,7 +295,7 @@ function drawWriting(): (Node | null)[] {
         : area,
     tree?.box ?? null,
     desk.silent ? noAnswer() : null,
-    el('div', { className: 'foot end' }, stop, go),
+    el('div', { className: 'foot end' }, stop, helper.here ? go : null),
     saved,
   ];
 }
@@ -411,7 +420,7 @@ function onward(l: Look): HTMLElement {
 function close(): void {
   // a page that was never looked at still has what was put right on the way
   if (desk.page.step === 'writing') keep(r.mendedOnTheWay(desk.book, desk.page, now()));
-  keepPage(leaveHalf(desk.page, desk.book.led ? 'led' : 'alone'));
+  keepPage(leaveHalf(desk.page, isLed() ? 'led' : 'alone'));
   keep(noteWritten(desk.book, desk.page, now()));
   keepPage(s.finish(desk.page));
   desk.chosen = null;
@@ -440,7 +449,7 @@ function drawMorrow(p: Page): HTMLElement {
 
 async function lookAhead(): Promise<void> {
   const { page } = desk;
-  if (page.care || page.ahead || page.text.trim() === '') return;
+  if (page.care || page.ahead || page.text.trim() === '' || !helper.here) return;
   const sent = closing(desk.book, page);
   desk.coming = true;
   drawMorrow(page);
@@ -980,26 +989,46 @@ function turnPage(): void {
 function settleIn(): void {
   draw();
   offer();
-  if (desk.page.step === 'writing' && desk.book.led && desk.lead === null) beginLead();
+  if (desk.page.step === 'writing' && isLed() && desk.lead === null) beginLead();
 }
 
 painted(() => {
   const shownPage = desk.reading ?? desk.page;
   const step = desk.reading ? 'done' : desk.page.step;
   document.body.dataset['step'] = step;
-  document.body.dataset['half'] = desk.book.led ? 'led' : 'alone';
+  document.body.dataset['half'] = isLed() ? 'led' : 'alone';
   drawPicture(shownPage);
   const held = document.activeElement?.id === 'page';
   const cursor = document.querySelector<HTMLTextAreaElement>('#page')?.selectionStart ?? 0;
   const parts =
     step === 'writing' ? drawWriting() : step === 'looking' ? drawLooking() : drawDone(shownPage);
-  sheet.replaceChildren(path(step), ...parts.filter((n) => n !== null));
+  sheet.replaceChildren(...[wayBack(), path(step), ...parts].filter((n) => n !== null));
   const area = document.querySelector<HTMLTextAreaElement>('#page');
   if (held && area) {
     area.focus({ preventScroll: true });
     area.setSelectionRange(cursor, cursor);
   }
 });
+
+/** Inside the app the page was opened from a room, and that's where it leads back to. */
+function wayBack(): HTMLElement | null {
+  const app = document.documentElement.dataset['app'];
+  if (app === undefined) return null;
+  const tests = new URLSearchParams(location.search).get('from') === 'tests';
+  return el(
+    'a',
+    { className: 'home', set: { href: `${app}?room=${tests ? 'tests' : 'dojo'}#write` } },
+    both('← 戻る', tests ? 'Back to Tests' : 'Back to Learn'),
+  );
+}
+
+/** Somebody comes back to the page, and by now the helper may be there. Every letter is kept already. */
+function lookAgain(): void {
+  if (document.visibilityState !== 'visible' || helper.here) return;
+  void fetchCopy().then(() => {
+    if (helper.here) location.reload();
+  });
+}
 
 /** A second window would write over the first. It says so and lets go. */
 async function alone(): Promise<boolean> {
@@ -1040,6 +1069,7 @@ async function start(): Promise<void> {
   settleIn();
   if (desk.page.step === 'done') void lookAhead();
   window.addEventListener('pagehide', () => lay(shelf, desk.book));
+  document.addEventListener('visibilitychange', lookAgain);
   window.setInterval(() => {
     const m = desk.book.habit?.minutes;
     if (!m || desk.page.step !== 'writing' || document.querySelector('.enough')) return;

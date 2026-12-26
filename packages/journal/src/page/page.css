@@ -539,7 +539,12 @@ summary .both {
   color: #fdf7e8;
   background: var(--ai);
 }
-.ways button:not(.on):hover {
+.ways button:disabled {
+  color: var(--soft);
+  background: none;
+  cursor: default;
+}
+.ways button:not(.on, :disabled):hover {
   background: rgb(29 78 126 / 0.1);
 }
 .turns {
@@ -912,4 +917,24 @@ summary {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* inside the app */
+.home {
+  align-self: start;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.home:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.home .both {
+  align-items: flex-start;
+}
+.path .skipped {
+  opacity: 0.45;
 }

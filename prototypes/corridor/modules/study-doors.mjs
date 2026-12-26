@@ -32,7 +32,7 @@ function toJournal(room) {
   back.searchParams.set('room', room);
   back.hash = LEFT;
   try { history.replaceState(history.state, '', back); } catch { /* the way back then opens the app's first page */ }
-  location.assign(at('index.html'));
+  location.assign(at(`index.html?from=${room}`));
 }
 /** Back from the journal: the door comes into view, and the address forgets it, so a later reload is as ever. */
 function welcome(door) {

@@ -1,7 +1,8 @@
 import { leaveHalf } from '../came';
 import { beginLead, leaveTree } from './choose';
-import { desk, draw, keep, keepPage } from './desk';
+import { desk, draw, isLed, keep, keepPage } from './desk';
 import { both, el } from './dom';
+import { helper } from './line';
 
 /**
  * Two halves, always side by side: led, with the choices to lean on, and alone, where nothing
@@ -12,12 +13,13 @@ export function ways(): HTMLElement {
     el(
       'button',
       {
-        className: desk.book.led === led ? 'on' : '',
-        attr: { role: 'radio', 'aria-checked': String(desk.book.led === led) },
+        className: isLed() === led ? 'on' : '',
+        set: { disabled: led && !helper.here },
+        attr: { role: 'radio', 'aria-checked': String(isLed() === led) },
         on: {
           click: () => {
-            if (desk.book.led === led) return;
-            keepPage(leaveHalf(desk.page, desk.book.led ? 'led' : 'alone'));
+            if (isLed() === led) return;
+            keepPage(leaveHalf(desk.page, isLed() ? 'led' : 'alone'));
             if (!led) leaveTree();
             keep({ ...desk.book, led });
             draw();
@@ -31,7 +33,7 @@ export function ways(): HTMLElement {
   return el(
     'div',
     { className: 'ways', attr: { role: 'radiogroup', 'aria-label': 'How to write' } },
-    way(true, 'いっしょに書く', 'Lead me, step by step'),
-    way(false, '修行', 'On my own. Help comes after'),
+    way(true, 'いっしょに書く', helper.here ? 'Lead me, step by step' : 'Lead me: needs the Mac'),
+    way(false, '修行', helper.here ? 'On my own. Help comes after' : 'On my own'),
   );
 }
