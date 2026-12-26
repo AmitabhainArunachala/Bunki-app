@@ -888,7 +888,8 @@ function renderKagami(main, shared = null) {
   }
   if (line) main.append(line);
   if (model.totals.rows) main.append(el('p', 'gloss', tx(
-    '級ごとに、解いた問題の記録を振り返る。', 'See how you answered questions at each level.',
+    '級ごとに、解いた問題の記録を振り返る。合格するかどうかは、ここでは分かりません。',
+    "See how you answered questions at each level. Whether you would pass can't be known from here.",
   )));
   const sheet = el('div', 'stats-sheet kagami-sheet');
   main.append(sheet);
