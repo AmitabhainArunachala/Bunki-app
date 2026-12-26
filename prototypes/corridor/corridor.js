@@ -3509,15 +3509,11 @@ export function wordKanjiContext(word, reading, {
   return context;
 }
 
-// extra(char, nth) may give a row what the verified context lacks: the sound this word gives it (shown only where no
-// sound was verified), its sense in this word, and a line of kin words placed after the row.
+// Add a word's sound and sense only where they differ from the labels already shown.
 function appendWordKanjiRows(sheet, node, rows, word, reading, extra = null) {
   const box = el('div', 'entry-rows');
-  const nthOf = new Map();
   for (const { char: ch, start, sound, keyword, isolated } of rows) {
-    const nth = nthOf.get(ch) || 0;
-    nthOf.set(ch, nth + 1);
-    const more = extra ? extra(ch, nth) : null;
+    const more = extra?.(ch);
     const glyph = el('span', 'row-glyph', ch);
     glyph.lang = 'ja'; glyph.dataset.uiContent = 'learning';
     const main = el('span', 'row-main word-kanji-detail', isolated || '');
@@ -3525,7 +3521,7 @@ function appendWordKanjiRows(sheet, node, rows, word, reading, extra = null) {
       const line = el('span', 'word-kanji-sound', sound.label);
       line.lang = 'ja'; line.dataset.uiContent = 'learning';
       main.append(line);
-    } else if (more?.sound) {
+    } else if (more?.sound && more.sound !== isolated) {
       const line = el('span', 'row-sound', more.sound);
       line.lang = 'ja';
       main.append(line);
@@ -3536,7 +3532,8 @@ function appendWordKanjiRows(sheet, node, rows, word, reading, extra = null) {
       key.append(el('span', 'word-kanji-label', 'Dictionary keyword '), el('strong', '', keyword.text));
       main.append(key);
     }
-    if (more?.sense && more.sense !== isolated && more.sense !== keyword?.text) main.append(el('span', 'row-sense', more.sense));
+    const sense = more?.sense?.toLowerCase();
+    if (sense && sense !== isolated?.toLowerCase() && sense !== keyword?.text.toLowerCase()) main.append(el('span', 'row-sense', more.sense));
     if (D.kanji[ch] || D.wallChars?.has?.(ch)) {
       const row = entryRow('entry-row', invoker => go({ t: 'kanji', id: ch, from: node.from }, { invoker, from: glyph }),
         glyph, main);
@@ -39119,12 +39116,11 @@ function renderWordNode(sheet, node, owner = sheet) {
       kanjiWords: D.kanjiWords,
       meanings: (c) => kanjiReferenceView(c)?.meanings,
     });
-    // The verified rows stand as they are; each also takes the sound this word gives it where none was verified, its
-    // sense in this word, and the words that share that sound.
-    appendWordKanjiRows(sheet, node, wordRows, label, shownReading, (c, nth) => {
-      let charIndex = -1;
-      for (let i = 0, seen = 0; i < rowChars.length; i += 1) if (rowChars[i] === c && seen++ === nth) { charIndex = i; break; }
-      if (charIndex < 0) return null;
+    // The dictionary can omit a repeated or unlisted glyph. Consume only matching occurrences in printed order.
+    let nextChar = 0;
+    appendWordKanjiRows(sheet, node, wordRows, label, shownReading, c => {
+      if (c !== rowChars[nextChar]) return null;
+      const charIndex = nextChar++;
       // the same kanji with the same sound in words the learner meets anyway: 会 カイ → 会社, 会議
       const kin = wordsWithKanjiAs(c, inWord[charIndex], label);
       let line = null;

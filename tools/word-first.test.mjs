@@ -316,6 +316,19 @@ test('no translation borrowed from the other reading or unsolved match', () => {
   assert.deepEqual(show('参拝', { lang: 'ja' }).find('word-lead'), []);
   assert.deepEqual(show('参拝', { lang: 'ja' }).find('row-sense'), []);
 });
+test('an isolated kanji keeps each reading and meaning once in the word list', () => {
+  const japanese = show('本', { lang: 'ja' });
+  assert.deepEqual(japanese.find('row-main word-kanji-detail'), ['ホン']);
+  assert.deepEqual(japanese.find('row-sound'), []);
+  const bilingual = show('本');
+  assert.deepEqual(bilingual.find('row-main word-kanji-detail'), ['Book']);
+  assert.deepEqual(bilingual.find('row-sound'), ['ホン']);
+  assert.deepEqual(bilingual.find('row-sense'), []);
+  assert.deepEqual(show('悪').find('row-sense'), ['evil']);
+  const stale = show('本', { rec: { ...dict.本, k: ['山', '本'] } });
+  assert.deepEqual(stale.find('row-sound'), []);
+});
+
 test('the user sees the senses for the selected word, never unrelated isolated labels', () => {
   for (const [w, expect] of [
     ['参拝', ['visit', 'worship']],

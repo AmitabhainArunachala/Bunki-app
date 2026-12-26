@@ -94,6 +94,15 @@ export const ROWS = Object.freeze([
     land: { see: '#bunki-sky' },
   },
   {
+    id: 'single-reading',
+    ja: '同じ読みは一度だけ',
+    en: 'One reading per kanji',
+    lineJa: '「本」のページで「この語の漢字」を見てください。同じ読みや意味は一度だけ出ます。',
+    lineEn: 'Open 本 and look under Kanji in this word. Each reading and meaning appears once.',
+    go: '?read=bunki-graded-n4-letter&word=%E6%9C%AC',
+    land: { see: '#sheet [data-kanjirow="本"] .row-main' },
+  },
+  {
     id: 'backup-restore',
     ja: '新しい端末に学習記録を移す',
     en: 'Restore your record on a new device',
