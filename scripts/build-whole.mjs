@@ -2,7 +2,7 @@
 // One whole build: this repository's site, the private new sky and the new Kyoto street, as ONE static folder.
 //
 //   node scripts/build-whole.mjs --site <site build> --sky <private sky folder> [--street <folder>] [--entries <folder>]
-//                                --out <new folder> [--link] [--limit-gib 6]
+//                                [--journal <folder>] --out <new folder> [--link] [--limit-gib 6]
 //
 // --site    a build made by scripts/build-corridor-site.mjs (it carries sky/night-door.mjs, the one switch)
 // --sky     the private sky's folder: owners/, recordings/ (map.json and the clips) and voice-route.json
@@ -10,6 +10,9 @@
 //           where the app and the new sky load it from (left out: the app's own street stands)
 // --entries the finished word entries (index.json, shared/, works/, one folder a word), laid at /word-entries/ over the
 //           empty list that stands there, where modules/art-entry.mjs looks (left out: every word opens its page as before)
+// --journal the journal's page (scripts/build-journal.mjs), laid at /journal/ in place of the shut door that stands there,
+//           where modules/study-doors.mjs looks (left out: the app shows no way to it). The page and nothing else: a book
+//           somebody wrote in never goes into a build
 // --link    hard links in place of copies where the disk allows (for a proof; a packed app wants copies)
 //
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
@@ -117,6 +120,8 @@ const IMPORTS =
   /(?:^|[;}\s*/])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?(['"])((?:\.{1,2}\/|\/)[^'"\s]+)\1/gu;
 const VOICE_ROUTE = 'api/voice-route.json';
 const ENTRIES = 'word-entries/';
+const JOURNAL = 'journal/';
+const JOURNAL_PAGE = ['door.json', 'index.html', 'page.css', 'page.js'];
 /** The parts fetched one by one when they are asked for: no visit without a network keeps them, so they are only counted. */
 export const APART = { recordings: 'api/recordings/', entries: ENTRIES };
 const digest = (body) => createHash('sha256').update(body).digest('hex');
@@ -265,6 +270,19 @@ function entryWords(folder, need) {
   });
 }
 
+/** The files of the journal's page. Anything beside them stops the build: the folder may be the wrong one. */
+function journalPage(folder, need) {
+  for (const name of JOURNAL_PAGE) need(join(folder, name), `the journal’s ${name}`);
+  if (JSON.parse(readFileSync(join(folder, 'door.json'), 'utf8')).open !== true)
+    refuse('the journal’s door.json does not open its door');
+  // (what the Finder leaves behind is nobody's page and nobody's book)
+  return filesUnder(folder, (rel) => !/(?:^|\/)\.DS_Store$/u.test(rel)).map((rel) =>
+    JOURNAL_PAGE.includes(rel) || /^img\/[a-z0-9-]+\.webp$/u.test(rel)
+      ? rel
+      : refuse(`the journal’s folder holds more than its page: ${rel}`),
+  );
+}
+
 const AT_ONCE = 40; // files laid at the same time: there are tens of thousands of small ones
 
 /** Whether a folder that need not stand yet would lie inside a git work tree. */
@@ -287,6 +305,7 @@ export async function buildWhole({
   street = null,
   streetSource = street,
   entries = null,
+  journal = null,
   out,
   link = false,
   limitGiB = 6,
@@ -298,6 +317,7 @@ export async function buildWhole({
     out,
     ...(street && { street }),
     ...(entries && { entries }),
+    ...(journal && { journal }),
   }))
     if (typeof path !== 'string' || !isAbsolute(path)) refuse(`--${name} wants an absolute folder`);
   if (existsSync(out)) refuse('the output folder already stands; choose a new one');
@@ -363,8 +383,11 @@ export async function buildWhole({
   const words = entries ? entryWords(entries, need) : [];
   if (entries && !existsSync(join(site, `${ENTRIES}index.json`)))
     refuse('the site build is older than its place for word entries');
+  const journalFiles = journal ? journalPage(journal, need) : [];
+  if (journal && !existsSync(join(site, `${JOURNAL}door.json`)))
+    refuse('the site build is older than its door to the journal');
   // what the whole build brings itself takes the place of the site's own: its street, its empty list of word entries,
-  // and its answer "no voice here"
+  // its shut door to the journal and its answer "no voice here"
   const retired = retiredClips(site);
   let leftOut = 0;
   for (const rel of filesUnder(site))
@@ -372,7 +395,8 @@ export async function buildWhole({
     else if (
       rel !== VOICE_ROUTE &&
       !(street && rel.startsWith(STREET)) &&
-      !(entries && rel.startsWith(ENTRIES))
+      !(entries && rel.startsWith(ENTRIES)) &&
+      !(journal && rel.startsWith(JOURNAL))
     )
       put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
@@ -392,6 +416,7 @@ export async function buildWhole({
   if (entries)
     for (const rel of filesUnder(entries, (r) => /^(?:index\.json$|[a-z0-9-]+\/)/u.test(r)))
       if (!rel.includes('/.')) put(`${ENTRIES}${rel}`, join(entries, rel), 'entries');
+  for (const rel of journalFiles) put(`${JOURNAL}${rel}`, join(journal, rel), 'journal');
   for (const to of plan.keys()) if (!CONTENT_TYPES[kindOf(to)]) refuse(`no content type for ${to}`);
   for (const reserved of ['whole-identity.json', 'whole-offline.json'])
     if (plan.has(reserved)) refuse(`the address ${reserved} is taken`);
@@ -549,6 +574,7 @@ export async function buildWhole({
       recordings: { clips: clips.length - 1, mapSha256: hashOf('api/recordings/map.json') },
       voiceRouteSha256: hashOf(VOICE_ROUTE),
       entries: entries && { words, listSha256: hashOf(`${ENTRIES}index.json`) },
+      journal: journal && { files: journalFiles.length, pageSha256: hashOf(`${JOURNAL}page.js`) },
       door,
       first: first && {
         files: Object.values(first.wave).flat().length,
@@ -582,13 +608,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
     if (name === '--link') opt.link = true;
-    else if (/^--(?:site|sky|street|entries|out|limit-gib)$/u.test(name) && args[i + 1])
+    else if (/^--(?:site|sky|street|entries|journal|out|limit-gib)$/u.test(name) && args[i + 1])
       opt[name.slice(2)] = args[++i];
     else opt.bad = name;
   }
   if (opt.bad || !opt.site || !opt.sky || !opt.out) {
     console.error(
-      'Usage: node scripts/build-whole.mjs --site <site build> --sky <private sky folder> [--street <folder>] [--entries <folder>] --out <new folder> [--link] [--limit-gib 6]',
+      'Usage: node scripts/build-whole.mjs --site <site build> --sky <private sky folder> [--street <folder>] [--entries <folder>] [--journal <folder>] --out <new folder> [--link] [--limit-gib 6]',
     );
     process.exit(2);
   }
@@ -598,12 +624,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       sky: opt.sky,
       street: opt.street ?? null,
       entries: opt.entries ?? null,
+      journal: opt.journal ?? null,
       out: opt.out,
       link: !!opt.link,
       limitGiB: Number(opt['limit-gib'] ?? 6),
     });
     console.log(
-      `whole build: ${id.files.length} files, ${(id.bytes / 1024 ** 2).toFixed(0)} MiB, site ${id.site.gitSha}, sky ${id.sky.commit}, ${id.entries?.words.length ?? 0} word entries, root ${id.rootSha256}`,
+      `whole build: ${id.files.length} files, ${(id.bytes / 1024 ** 2).toFixed(0)} MiB, site ${id.site.gitSha}, sky ${id.sky.commit}, ${id.entries?.words.length ?? 0} word entries, ${id.journal ? 'with' : 'without'} the journal, root ${id.rootSha256}`,
     );
     if (id.first?.missing.length)
       console.log(
