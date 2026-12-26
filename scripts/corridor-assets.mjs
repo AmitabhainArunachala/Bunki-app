@@ -61,6 +61,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   // the print look, folded from the design layer by scripts/fold-print-look.mjs: its plates and its page reader
   'print',
   'print-look.mjs',
+  // the words that have an art entry (modules/art-entry.mjs), and those entries
+  'word-entries',
   'look-seal.js',
   'corridor.js',
   'device-voice.mjs',

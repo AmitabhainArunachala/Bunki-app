@@ -68,6 +68,7 @@ test('unbound legacy speech and recording entry points fail closed', async () =>
     // the clip player asks the lock and the admitted narration manifest; none is loaded here
     VOICE_LOCK: runtimeLock(),
     articleNarration: null,
+    artEntries: null,
     recManifest: undefined,
     recManifestWait: null,
     recAudioEl: null,
@@ -295,6 +296,7 @@ test('a clip of the narration provider the lock lists plays; an unlisted voice, 
     VOICE_LOCK: lock,
     NARRATION_VOICES: lock.voices,
     articleNarration: null,
+    artEntries: null,
     recAudioEl: null,
     deviceVoice: { cancel() {} },
     Audio: class {
