@@ -211,8 +211,11 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         );
         expect(write.height).toBeGreaterThanOrEqual(44);
         expect(Math.abs(write.width - speak.width)).toBeLessThan(1.5);
-        await door.scrollIntoViewIfNeeded();
-        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
+        if (SHOTS) {
+          await door.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
+        }
+        // the press scrolls by itself, and finds the new door when the room draws itself again
         await door.click();
         await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
         expect(await page.locator('h1').textContent()).toBe('日記');
