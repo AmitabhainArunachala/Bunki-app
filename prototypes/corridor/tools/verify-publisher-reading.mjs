@@ -734,8 +734,7 @@ async function ui() {
   async function modeIs(page, value) {
     await page.evaluate((value) => sessionStorage.setItem('publisher-ui-mode', value), value);
   }
-  async function selectedContextRoundTrip(page, suffix = 'desktop') {
-    const before = await record(page);
+  async function selectLateWord(page) {
     // A real pointer double-click chooses the browser's word boundary. Reads
     // below observe that selection; no DOM selection or record is injected.
     const point = await page.locator('#publisher-body').evaluate((node) => {
@@ -752,6 +751,50 @@ async function ui() {
     const text = await page.evaluate(() => window.getSelection()?.toString());
     assert(text && prepared.data.expectedText.includes(text), 'Pointer selects actual article text');
     await page.waitForFunction(() => document.getElementById('publisher-context-save')?.disabled === false);
+    return text;
+  }
+  // A slow device: the first tap waits for the full dictionary, so the word's reading and English land while the pressed
+  // Save or Open is under way. Both are held here by hand, never by a clock: the dictionary until the press has begun its
+  // work, and that work (at its text digest) until the help stands in the article.
+  async function pressBeforeTheReading({ page, context }, action) {
+    let letDictionaryCome;
+    const pressed = new Promise((done) => { letDictionaryCome = done; });
+    await context.route(/\/dict-v2\/index\.json/u, async (route) => { await pressed; await route.continue(); });
+    await shelf(page);
+    await readArticle(page);
+    const text = await selectLateWord(page);
+    await page.evaluate(() => {
+      const digest = SubtleCrypto.prototype.digest;
+      const gate = new Promise((done) => { window.letPressGoOn = done; });
+      SubtleCrypto.prototype.digest = async function (...args) { window.pressAtWork = true; await gate; return digest.apply(this, args); };
+    });
+    if (action === 'open') await page.locator('#publisher-context-open').click();
+    else {
+      await page.locator('#publisher-context-save').click();
+      await page.locator('#save-chooser-home').click();
+    }
+    await page.waitForFunction(() => window.pressAtWork === true);
+    assert.equal(await page.locator('#publisher-body').textContent(), prepared.data.expectedText, 'The help has not come yet');
+    letDictionaryCome();
+    await page.waitForFunction(() => !!document.querySelector('#publisher-body rt') &&
+      !!document.querySelector('#publisher-body .tok-en-text')?.textContent);
+    await page.evaluate(() => window.letPressGoOn());
+    const kept = await waitForAppRecord(page, (value) => (value.teacherContexts?.entries || []).some((entry) =>
+      entry.sourceKind === 'publisher-reading' && entry.quote === text), { description: `the text of an early ${action}` });
+    if (action === 'open') {
+      await page.waitForSelector('#teacher-source-return');
+      assert.equal(await page.locator('.teacher-context .teacher-source-quote').textContent(), text);
+    } else {
+      await page.waitForFunction(() => document.getElementById('publisher-context-open')?.disabled === false);
+      assert.doesNotMatch(await page.locator('.publisher-context-selection').innerText(), /Could not save/u);
+      assert.equal(await page.locator('#publisher-body rt').count(), 1, 'The reading that was tapped for stays');
+    }
+    noDebt(kept);
+    return { action, text };
+  }
+  async function selectedContextRoundTrip(page, suffix = 'desktop') {
+    const before = await record(page);
+    const text = await selectLateWord(page);
     await page.screenshot({ path: resolve(out, `publisher-selected-preview-${suffix}.png`), fullPage: true });
     await page.locator('#publisher-context-save').click();
     // SAVE (2026-11-11): the selection's Save asks for its one place, the tutor page, and keeps it only on that pick
@@ -960,6 +1003,8 @@ async function ui() {
       },
       { viewport: { width: 1280, height: 800 } },
     );
+    for (const action of ['save', 'open'])
+      await checkUi(`${action}-pressed-before-the-reading-lands-is-still-done`, (at) => pressBeforeTheReading(at, action));
     await checkUi(
       'bad-foreign-and-link-native-results-never-publish-a-new-saved-body',
       async ({ page }) => {

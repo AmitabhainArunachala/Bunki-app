@@ -14,7 +14,10 @@ function extract(start, end) {
   assert(a >= 0 && b > a && source.indexOf(start, a + 1) < 0, `unique boundary ${start}`);
   return source.slice(a, b);
 }
-const renderer = extract('function renderTextSourceContextSelection(', '\n/** Whether this sentence already stands');
+const captureSource = readFileSync(new URL('../modules/capture.mjs', import.meta.url), 'utf8');
+const savedText = captureSource.slice(captureSource.indexOf('function textWithoutHelp('), captureSource.indexOf('function touchReading('));
+assert.match(savedText, /function selectedOriginal\(/, 'The rules for the saved text come from their module');
+const renderer = savedText + extract('function renderTextSourceContextSelection(', '\n/** Whether this sentence already stands');
 const fold = extract('let menuFoldPending = null;', '\n/** The press or keyboard activation on the word whose popup is open:');
 const copy = {
   O1: 'Choose text in this reading before opening it.',
@@ -607,8 +610,8 @@ function actualListener(needle) {
 const ghostListener = actualListener('Date.now() < swallowClickUntil');
 const escapeListener = actualListener("if (event.key !== 'Escape') return;");
 
-function moverHarness({ personal = false, gloss = true, code = fold, program = moverProgram } = {}) {
-  const h = harness({ personal }), { context: c, Node } = h;
+function moverHarness({ personal = false, gloss = true, code = fold, program = moverProgram, renderSource = renderer } = {}) {
+  const h = harness({ personal, code: renderSource }), { context: c, Node } = h;
   h.body.replaceChildren(new Node('#text', '', '町で'));
   const anchor = new Node('span', 'japanese-lookup-word'); anchor.append(new Node('#text', '', '雨'));
   h.body.append(anchor, new Node('#text', '', 'を見る。')); h.select(0, 3);
@@ -831,6 +834,34 @@ test('mover fresh keyboard rejects stale original source and a still-connected f
   // Actual renderer replacement without detaching the old section; global current surface alone is insufficient.
   h.c.draw(h.root, clone(h.live), h.body, false);
   h.click(old, { detail: 0 }); await drain(); assert.equal(h.m.visit, oldVisit); assert.equal(h.counts().writes, 0);
+});
+
+// A slow device: the tapped word's reading and English land while Save or Open is under way (GitHub's publisher-reading,
+// 2026-12-26: "Could not save", an Open that never opened, an Open left switched off).
+async function lateAssist({ personal = false, action = 'open', at = 'digest', renderSource = renderer } = {}) {
+  const h = moverHarness({ personal, renderSource }); h.m.clear(); assert.equal(h.body.textContent, h.original);
+  const held = h.pause(at), run = action === 'open' ? h.open() : h.save();
+  await held.entered.promise;
+  assert.equal(h.m.activate(h.anchor, h.options), 'reading'); assert.equal(h.m.activate(h.anchor, h.options), 'gloss');
+  assert.notEqual(h.body.textContent, h.original, 'The reading and the English stand in the article');
+  held.release.resolve(); await drain();
+  assert.equal(h.counts().writes, 1, 'The pressed action is done'); assert.equal(h.created[0].quote, '町で雨');
+  if (action === 'open') { assert.equal(h.counts().navigation, 1, 'Open opens'); return; }
+  assert.equal(await run, true); assert.equal(h.status.textContent, savedCopy);
+  assert.equal(h.find('context-open').disabled, false, 'The buttons are switched on again');
+  assert.equal(h.m.visit?.rung, 'gloss', 'The help he asked for stays');
+}
+for (const personal of [false, true]) for (const action of ['open', 'save']) for (const at of ['module', 'digest', 'resolve', 'commit-queued'])
+  test(`late help under the word: ${personal ? 'personal' : 'publisher'} ${action} held at ${at} is still done`, () => lateAssist({ personal, action, at }));
+test('late help under the word: the exact-text guard that counts it as a changed article is killed', async () => {
+  const strict = renderer.replace('(starting ? body.textContent : textWithoutHelp(body)) === source.text', 'body.textContent === source.text');
+  assert.notEqual(strict, renderer);
+  for (const action of ['open', 'save']) await moverKilled(`late assist ${action}`, () => lateAssist({ action, renderSource: strict }), /The pressed action is done/);
+});
+test('late help under the word: a really changed article still turns the action down', async () => {
+  const h = moverHarness(); h.m.clear(); const held = h.pause('digest'); h.open(); await held.entered.promise;
+  h.body.append(new h.Node('#text', '', '別の文。')); held.release.resolve(); await drain();
+  assert.equal(h.counts().commits, 0); assert.equal(h.counts().navigation, 0);
 });
 
 test('mover exclusions and one-level Escape/Back remain the actual ladder grammar', () => {
