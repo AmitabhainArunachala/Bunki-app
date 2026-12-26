@@ -83,10 +83,17 @@ describe('the results of each part', () => {
   });
 
   it('allows fewer hardware skips but never a whole skipped file or a larger count', () => {
-    expect(verifyCoreReport(report(sky, 'passed', 'skipped'), [sky]).skipped).toBe(1);
+    const { skipped } = JSON.parse(read('scripts/prototype/core-exceptions.json'))[sky];
+    expect(skipped).toHaveLength(5);
+    const one = report(sky, 'passed', 'skipped');
+    one.collected[1].name = skipped[0];
+    expect(verifyCoreReport(one, [sky]).skipped).toBe(1);
     expect(() => verifyCoreReport(report(sky, 'skipped'), [sky])).toThrow(/No completed passing/u);
     const extra = report(sky, 'passed', ...Array(6).fill('skipped'));
-    expect(() => verifyCoreReport(extra, [sky])).toThrow(/limit 5/u);
+    extra.collected.slice(1).forEach((row, i) => (row.name = skipped[i % skipped.length]));
+    expect(() => verifyCoreReport(extra, [sky])).toThrow(/unique exception/u);
+    one.collected[1].name = 'unreviewed replacement';
+    expect(() => verifyCoreReport(one, [sky])).toThrow(/unreviewed replacement/u);
   });
 
   it('refuses filters, missing or repeated tests, changed files and runner errors', () => {

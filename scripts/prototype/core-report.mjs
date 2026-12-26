@@ -1,9 +1,9 @@
 // Each part of next / core must account for its own share of the reviewed Vitest files.
-// These limits are specific to the hosted runners. Full release receipts still require zero skips.
+// These exceptions are specific to the hosted runners. Full release receipts still require zero skips.
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import {
   frameworkGateRoster,
   requireFrameworkFiles,
@@ -13,13 +13,9 @@ import { digest, exactIds } from '../ci/verification-admission.mjs';
 import { VitestResults } from '../ci/vitest-receipt-reporter.mjs';
 import { parts } from './core-sequencer.mjs';
 
-const limits = {
-  'tools/aged-grade.test.mjs': { skipped: 1 }, // optional year of command receipts
-  'tools/shared-study-paired-host-controls.test.mjs': { skipped: 1 }, // paired browser controls
-  'tools/sky-first-screen.test.mjs': { skipped: 10 }, // hardware graphics
-  'tools/sky-search-enter.test.mjs': { skipped: 5 }, // hardware graphics
-  'tools/musts.test.mjs': { todo: 9 },
-};
+const exceptions = JSON.parse(
+  readFileSync(new URL('./core-exceptions.json', import.meta.url), 'utf8'),
+);
 
 export default class CoreReporter extends VitestResults {
   onInit({ version, config }) {
@@ -57,10 +53,12 @@ export function verifyCoreReport(report, expected, root = process.cwd()) {
     report.completed.map((t) => t.id),
     'Vitest tests in this part',
   );
-  const counts = new Map();
+  // A passing test cannot free up its exception for another test in the same file.
+  const allowed = new Map();
   for (const { path, sha256 } of report.files) {
     assert.equal(sha256, digest(readFileSync(path)), `Test file changed during run: ${path}`);
-    counts.set(path, { passed: 0, skipped: 0, todo: 0 });
+    const cases = exceptions[rootRelativePath(root, path)];
+    allowed.set(path, { skipped: new Set(cases?.skipped), todo: new Set(cases?.todo) });
   }
   const totals = { passed: 0, skipped: 0, todo: 0 };
   for (const { id, status, retry, expectedFailure } of report.completed) {
@@ -70,10 +68,11 @@ export function verifyCoreReport(report, expected, root = process.cwd()) {
     assert.equal(expectedFailure, false, `Expected failure: ${label}`);
     assert(Object.hasOwn(totals, status), `${label} is ${status}`);
     totals[status]++;
-    counts.get(file)[status]++;
     if (status === 'passed') continue;
-    const limit = limits[rootRelativePath(root, file)]?.[status] ?? 0;
-    assert(counts.get(file)[status] <= limit, `${label} is ${status}, limit ${limit}`);
+    assert(
+      allowed.get(file)[status].delete(name),
+      `${label} is ${status} without a unique exception`,
+    );
   }
   return totals;
 }
