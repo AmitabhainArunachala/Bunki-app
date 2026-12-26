@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
-import { assertStudySuccessor } from './support/shared-study-successor.mjs';
+import { assertReleaseSuccessor, assertStudySuccessor } from './support/shared-study-successor.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
@@ -589,4 +589,68 @@ test('the mended study cards change the content and its pin alone, and the speak
     });
   assert.throws(() => check(raw(mended.changes), raw(mended.changes)), /unexpected byte read/);
   assert.throws(() => check(raw(speaker.changes), raw(speaker.changes)), /index differs/);
+});
+
+const candidate = {
+  schemaVersion: 1,
+  product: 'KAIRO',
+  version: '1.3.0-rc.5',
+  channel: 'rc',
+  releasedOn: '2026-11-25',
+  learnerDataEpoch: 1,
+  migration: 'none',
+  rollbackCompatible: true,
+  notes: 'releases/1.3.0-rc.5.md',
+};
+const major = {
+  ...candidate,
+  version: '2.0.0',
+  channel: 'stable',
+  releasedOn: '2026-12-27',
+  learnerDataEpoch: 2,
+  migration: 'docs/migrations/journey-lifecycle-2-0-0.md',
+  rollbackCompatible: false,
+  notes: 'releases/2.0.0.md',
+};
+const written = (value, space = 2) => bytes(JSON.stringify(value, null, space) + '\n');
+const released = (now, { index = now, before = written(candidate) } = {}) =>
+  assertReleaseSuccessor({ before, index, work: now });
+
+test('the release number may stand as it was or be raised by a whole release', () => {
+  assert.equal(released(written(candidate)), 'unchanged');
+  assert.equal(released(written(major)), 'released');
+});
+for (const [name, now, reason] of [
+  [
+    'another epoch under the same number',
+    { ...candidate, learnerDataEpoch: 2 },
+    /increasing release version/,
+  ],
+  [
+    'a lower number',
+    { ...candidate, version: '1.3.0-rc.4', notes: 'releases/1.3.0-rc.4.md' },
+    /increasing/,
+  ],
+  ['a new epoch without a migration paper', { ...major, migration: 'none' }, /migration/],
+  [
+    'no way back without a major number',
+    { ...major, version: '1.3.0', notes: 'releases/1.3.0.md' },
+    /major release/,
+  ],
+  ['a field of its own', { ...major, engine: 'other' }, /release fields/],
+]) {
+  test('refuses in release.json: ' + name, () =>
+    assert.throws(() => released(written(now)), reason),
+  );
+}
+test('refuses release.json when only its writing changed, or Git and the disk disagree', () => {
+  assert.throws(() => released(written(candidate, 4)), /increasing release version/);
+  assert.throws(
+    () => released(written(major), { index: written(candidate) }),
+    /differs between Git/,
+  );
+  assert.throws(
+    () => assertReleaseSuccessor({ before: written(candidate), index: '{}', work: '{}' }),
+    /raw bytes/,
+  );
 });

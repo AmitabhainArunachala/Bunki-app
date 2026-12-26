@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody } from './modules/article-source.mjs';
+import { bindArticleBody } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -30,7 +30,7 @@ import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSh
 import { askForJournal, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
-import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
+import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
@@ -4188,7 +4188,7 @@ function ensureDictionaryIndex() {
         installDictionaryIndex(index, { mode: 'main' });
         return index;
       })
-    : startDictionaryWorker()
+    : Promise.all([startDictionaryWorker(), dayArticles()])
         .then(() =>
           dictionaryWorkerRequest('init', {
             indexUrl: new URL(DICTIONARY_INDEX_PATH, document.baseURI).href,
@@ -4627,11 +4627,10 @@ function installLibraryVisibility(articleIndex) {
 }
 
 /** PROTOTYPE library110-20261110 — remove with data/articles/library-candidates/ once John has chosen.
- * The unadmitted library candidates ride their own index: the shipped catalogue (data/articles/index.json) is untouched
- * and nothing here admits, installs or activates a row. A candidate stands on the bookshelf after the shelf's own
- * readings and opens in the reader, tagged 候補 / candidate in both. It stays outside every other discovery surface
- * (the gate below) and is never bulk-prefetched. Neither the single-file build nor an installed app that starts
- * offline carries it: the candidate set is not part of the worker's offline install, so it is not asked for there. */
+ * The unadmitted candidates ride their own index: the shipped catalogue is untouched and nothing here admits, installs or
+ * activates a row. A candidate stands after the shelf's own readings, tagged 候補 / candidate.
+ * It stays outside every other discovery surface and is never bulk-prefetched.
+ * Neither the single-file build nor an app that starts offline carries it. */
 async function installLibraryCandidates() {
   D.libraryCandidates = [];
   if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
@@ -4656,7 +4655,7 @@ async function firstAsked(path) {
   return early || fetch(path);
 }
 async function boot() {
-  configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
+  void dayArticles(); configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
   // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
   { const level = learnerLevel(); if (level) window.__DRIFT__?.setLevel?.(level); }
   const params = new URLSearchParams(location.search);
@@ -4844,7 +4843,7 @@ async function boot() {
     return { ...p, titleEn };
   });
   registerEnglishEditions(D.passages);
-  await installLibraryCandidates(); // PROTOTYPE library110-20261110
+  await installLibraryCandidates(); await installDayArticles(D);
   D.passageSources = articleIndex.sources.proprietary_safe;
   D.articleSources = articleIndex.sources;
   D.kanken = kanken.levels;
@@ -5017,7 +5016,7 @@ async function boot() {
  * tokens, paragraph starts) arrives from its own file on first open; a quiet
  * background queue warms the rest so search, examples, and the entry field
  * reach full strength without blocking the first paint. */
-const bundledArticle = (p) => window.__CORRIDOR_BUNDLE__?.[`articles/${p.file.replace(/\.json$/, '')}`];
+const bundledArticle = (p) => p.dayBody?.() ?? window.__CORRIDOR_BUNDLE__?.[`articles/${p.file.replace(/\.json$/, '')}`];
 
 async function ensureArticle(p) {
   if (!p || p.tokens) return p;
@@ -5077,7 +5076,7 @@ async function ensureArticleEnglish(p) {
   if (p._english) return p._english;
   if (!p.file || window.__CORRIDOR_STANDALONE__ === true) { p.english = []; return p.english; }
   const file = p.file;
-  p._english = fetch(`data/articles/en/${file}`)
+  p._english = (p.dayEnglish?.() ?? fetch(`data/articles/en/${file}`))
     .then((res) => { if (!res.ok) throw Object.assign(new Error(String(res.status)), { status: res.status }); return res.json(); })
     .then((body) => {
       if (p.file !== file) return [];
@@ -17287,14 +17286,14 @@ function renderReader(main) {
   };
   fact('出典', 'source', learnerSourceLabel(p) || p.source);
   if (readingTitle(p) !== p.title) fact('原題', 'original title', p.title);
-  if (hasEnglishEdition(p)) fact('英訳', 'English', tx('Bunki の試訳', 'Draft translation by Bunki'));
+  if (hasEnglishEdition(p)) fact('英訳', 'English', englishCredit(p, tx));
   if (shelfDay(p)) fact('日付', 'date', dateStamp(shelfDay(p), 'shelf-date'));
   const lv = levelPhrase(p.grading);
   fact('レベル', 'level', levelChip(p), el('span', 'level-note', bi() ? ` ${lv.level}${lv.note}` : ` ${lv.ja}${lv.noteJa}`));
   const licence = p.licenceUrl ? el('a', 'inline-link', p.licence) : el('span', null, p.licence);
   if (p.licenceUrl) { licence.href = p.licenceUrl; licence.rel = 'noreferrer'; licence.target = '_blank'; }
   fact('利用条件', 'licence', licence);
-  about.append(facts);
+  about.append(facts, ...dayArticleFoot(p, { el, tx }));
 
   if (p.truncated) {
     const note = el('div', 'note');
@@ -24227,10 +24226,10 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     controls.forEach((button) => { button.disabled = !!state.pending || !state.selection || !allowed || !recordWritable(); });
   };
   const selectionKey = (selected) => selected ? JSON.stringify([selected.start, selected.end, selected.quote]) : null;
-  const currentSurface = (root = S) => {
+  const currentSurface = (root = S, starting = false) => {
     try {
       const live = !state.sourceRevoked && publisherSelectionSurface === surface && pageEpoch === page && recordEpoch === epoch &&
-        section.isConnected && status.isConnected && body.isConnected && body.textContent === source.text &&
+        section.isConnected && status.isConnected && body.isConnected && (starting ? body.textContent : textWithoutHelp(body)) === source.text &&
         S.view === (personal ? 'source-reader' : 'publisher') &&
         (personal ? S.sourceCaptureId : S.publisherReceipt) === sourceId;
       if (!live) return false;
@@ -24281,7 +24280,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     if (ownsNotice(operation)) status.textContent = openMessage(code);
   };
   const begin = (kind, control) => {
-    if (!currentSurface()) { state.lastOutcome = { kind, code: recordEpoch === epoch ? 'O7' : 'O4' }; return null; }
+    if (!currentSurface(S, true)) { state.lastOutcome = { kind, code: recordEpoch === epoch ? 'O7' : 'O4' }; return null; }
     if (!control.isConnected) { state.lastOutcome = { kind, code: 'O7' }; return null; }
     // Re-entry belongs to the existing operation, including practice/lookup. No takeover or serial bump.
     if (state.pending) {
@@ -24330,11 +24329,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     if (!selected?.rangeCount || selected.isCollapsed) return;
     const range = selected.getRangeAt(0);
     if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) return;
-    const prefix = range.cloneRange(); prefix.selectNodeContents(body); prefix.setEnd(range.startContainer, range.startOffset);
-    const text = range.toString(), start = prefix.toString().length;
-    const selection = text.length > 0 && text.length <= 4000 &&
-      body.textContent === saved.candidate.article.body.text &&
-      body.textContent.slice(start, start + text.length) === text ? { start, end: start + text.length, quote: text } : null;
+    const selection = selectedOriginal(range, body, saved.candidate.article.body.text);
     if (selectionKey(selection) === selectionKey(state.selection)) return;
     const previous = state.pending;
     state.selection = selection; state.generation++;

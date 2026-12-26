@@ -339,6 +339,18 @@ async function visit(name, context) {
             must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
       await thing.waitFor({ state: 'visible', timeout: 60000 });
+      // the thing stands on the page already: Go owes it a place on the glass, not below its edge
+      if (row.arrive?.show)
+        await page
+          .waitForFunction(
+            (see) => {
+              const box = document.querySelector(see)?.getBoundingClientRect();
+              return box?.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+            },
+            row.land.see,
+            { timeout: 15000 },
+          )
+          .catch(() => must(false, `${row.land.see} stays off the screen`));
       const words = row.land.room
         ? await room(page).locator('body').innerText()
         : await seenWords(page);
