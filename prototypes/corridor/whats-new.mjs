@@ -224,7 +224,7 @@ export const ROWS = Object.freeze([
     en: 'Steady tabs when you open a story',
     lineJa: '本棚で絵のある記事を開いてみてください。画面の下のタブが二段になるときも、記事が開く途中で位置がずれません。',
     lineEn: 'Open a story with a picture on the Bookshelf. When the tabs at the bottom need two rows, they stay in place as the story opens.',
-    go: '?entry=shelf',
+    go: '?entry=shelf&pl=article-tabs',
     land: { see: '#shelf-body .shelf-item' },
   },
   {
