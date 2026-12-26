@@ -30,6 +30,16 @@ export const ROWS = Object.freeze([
     land: { see: 'main [data-glevel][aria-pressed="true"]' },
   },
   {
+    id: 'guide-examples',
+    ja: '短い例文を、ことばごとに',
+    en: 'Short examples, word by word',
+    lineJa: 'ことばのページにある短い例文の下で、「語ごとに見る」を押してみてください。新しく1,013の例文が開くようになりました。「凝らす」のような部分も、その例文で何を表すかを教えてくれます。',
+    lineEn: 'On a word’s page, press Word by word under one of its short examples. 1,013 more of them open now, and a part such as 凝らす tells you what it means in that phrase.',
+    go: '?read=bunki-read-n2-forgetting-curve&word=%E5%B7%A5%E5%A4%AB&pl=guide-examples',
+    arrive: { press: '#sheet .guide-phrase-open[data-ui-content-value="工夫を凝らす"]' },
+    land: { see: '#sheet .sent-words > [data-word="工夫"] ~ .sent-word-info' },
+  },
+  {
     id: 'sentence-parts',
     ja: '例文の中の「大」と「に対して」',
     en: 'Small parts of a sentence',

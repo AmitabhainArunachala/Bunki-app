@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readAppRecord, readAppRecordSnapshot } from './record-test-support.mjs';
+import { readAppRecord, readAppRecordSnapshot, recordCommands, waitForJourneyStart } from './record-test-support.mjs';
 
 function fixtureOrigin(page) {
   const url = new URL(page.url());
@@ -102,8 +102,12 @@ export async function restoreAppFixture(page, value, { archive, journal } = {}) 
   await page.evaluate((marker) => { window.__fixtureImportDocument = marker; }, marker);
   await selectBackupFile(page, { name: 'synthetic-fixture-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await page.waitForFunction((marker) => window.__fixtureImportDocument !== marker && document.body?.dataset.ready === '1', marker, { timeout: 20000 });
-  const after = await readAppRecordSnapshot(page);
-  assert.deepEqual(after.record, record, 'The actual importer must commit the supplied synthetic record');
+  // The restored generation starts its own journey right after ready. The importer's own bytes are proved by its receipt; the
+  // record then differs from the file by that one journey and nothing else.
+  const after = await waitForJourneyStart(page);
+  const restored = recordCommands(after).findLast((row) => row.type.startsWith('host.restore/'));
+  assert.equal(restored.recordSha256, digest(record), 'The actual importer must commit the supplied synthetic record');
+  assert.deepEqual(after.record, { ...record, m4Journey: after.record.m4Journey }, 'Only the journey starts after the import');
   assert.deepEqual(after.archive, portableArchive);
   assert.deepEqual(after.installation, before.installation, 'Fixture restore cannot change installation authority');
   return after;
