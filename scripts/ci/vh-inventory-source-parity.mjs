@@ -54,10 +54,10 @@ const PRODUCER_PINS = Object.freeze({
   // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
   // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
   [`${P}build-standalone.mjs`]: '6ba0c4ac302a13ed489d8435e3823ddcb68d68e56e12fd6478e8b3b34188bf48',
-  // The quoted いちちゅう card now requires the article's full correction (90000025:0).
+  // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   [`${P}verify-sense-truth.mjs`]:
-    'c6028be02ddd744c82a8dc59f49e547537568039cf9cde487cb3ab0e7346c0e5',
-  [`${P}sense-grok-case.mjs`]: '0b3d012ee0086fd77a1008b24c216986825475a990a60fc9f12105d9ba61c430',
+    'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
+  [`${P}sense-grok-case.mjs`]: 'c9e641ce44634e2bf003d2c6a3a84c6539b0f5e25235e38e15596454d5fcbc67',
   [`${P}vh-voice-contracts.mjs`]:
     '9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e',
 });

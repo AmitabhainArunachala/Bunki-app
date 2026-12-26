@@ -125,6 +125,17 @@ for (const [file, variable, args, bad] of [
   }
 });
 
+test('a reviewed name requires the full article card, even when the sidecar correctly says name', async () => {
+  const articleCard = { word: '五台山', reading: 'ごだいさん', sense: '90000103:0', gloss: 'Mount Wutai (a sacred Buddhist mountain in Shanxi, China)' };
+  const fixture = { name: 'mountain', at: 'bunki-read-n2-bodhisena', index: 232, s: '台', kind: 'name', never: 'stand', articleCard };
+  const expected = { word: articleCard.word, reading: articleCard.reading, sense: articleCard.sense, lines: [articleCard.gloss], more: '' };
+  for (const change of [{}, { word: '台' }, { reading: 'だい' }, { sense: '' }, { lines: ['a name in this text'] }, { more: 'stand' }]) {
+    const rows = [];
+    await grokCase({}, fixture, (row) => rows.push(row), grokDeps({ card: async () => ({ ...expected, ...change }) }));
+    assert.deepEqual(rows.map((row) => row.ok), [Object.keys(change).length === 0]);
+  }
+});
+
 test('product-selects-annotation-oracle: actual grokCase refuses a quoted reading mislabeled by the DOM', async () => {
   const rows = [];
   const target = { evaluate: async () => ({ annotation: true, interactive: false }), tap: async () => {} };

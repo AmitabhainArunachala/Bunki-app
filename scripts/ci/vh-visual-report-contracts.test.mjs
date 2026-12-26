@@ -77,7 +77,7 @@ function candidate(name) {
     report.versions = report.browserVersions;
     report.rowRoster = { fullAcceptance: true };
     report.failed = 0;
-    for (const fixture of ['aozora:000628#76', 'bunki-graded-n3-hashira-counter#242'])
+    for (const fixture of ['mext:b_menu-houdou-mext_01683#257', 'bunki-graded-n3-hashira-counter#246'])
       for (const id of ['special-label-save-enabled', 'special-label-save-reason-empty'])
         report.controls.push({
           engine,

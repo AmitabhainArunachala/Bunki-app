@@ -1088,8 +1088,10 @@ async function r2Cases(page) {
  * new natural activation; no shipped source or dictionary is modified. */
 async function specialCases(page) {
   const fixtures = [
-    { at: GONGITSUNE, index: 76 },
-    { at: art('bunki-graded-n3-hashira-counter', 'bunki-graded-n3-hashira-counter.json', '柱'), index: 242 },
+    // ごん狐 and いちちゅう now open complete dictionary entries. Use reviewed
+    // occurrences that still show the name and reading labels with Save held.
+    { at: art('mext:b_menu-houdou-mext_01683', 'mext-b_menu-houdou-mext_01683.json', '全国産業教育フェア'), index: 257 },
+    { at: art('bunki-graded-n3-hashira-counter', 'bunki-graded-n3-hashira-counter.json', '柱'), index: 246 },
   ];
   const observe = async fixture => {
     await openArticle(page, fixture.at);

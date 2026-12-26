@@ -367,7 +367,7 @@ function controls(report, kind, requiredEngines, require) {
         ), 'S09 four-day order or its day-two drift control not reconstructed from the actual collection');
   } else if (kind === 'reading-truth') {
     const expected = requiredEngines.flatMap((e) =>
-      ['aozora:000628#76', 'bunki-graded-n3-hashira-counter#242']
+      ['mext:b_menu-houdou-mext_01683#257', 'bunki-graded-n3-hashira-counter#246']
         .flatMap((f) =>
           ['special-label-save-enabled', 'special-label-save-reason-empty'].map(
             (id) => `${e}/${f}/${id}`,
