@@ -787,8 +787,7 @@ function stopPointing(picked) {
 }
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
-/** A Go whose changed thing stands behind one more door: the row's `arrive` presses that door, or opens the Wall, once
- * the page is up. It acts only on an address that names the row, and once. */
+/** Open the row's destination once the page is up, only on an address that names the row. */
 function arrive() {
   const wanted = new URLSearchParams(location.search).get('pl');
   const step = ROWS.find((row) => row.id === wanted)?.arrive;
@@ -799,6 +798,8 @@ function arrive() {
     const up = document.body.dataset.ready === '1';
     const door = step.press ? document.querySelector(step.press) : null;
     if (up && step.open === 'wall') { clearInterval(timer); Promise.resolve(host.openWall?.()).catch(() => {}); }
+    // A first visit has no previous lookup to centre the web on.
+    else if (up && step.open === 'word-web' && window.openWordWeb?.(step.word, { type: 'word' })) clearInterval(timer);
     else if (up && door && !door.disabled) { clearInterval(timer); door.click(); }
     else if (tries > 160) clearInterval(timer);
   }, 250);

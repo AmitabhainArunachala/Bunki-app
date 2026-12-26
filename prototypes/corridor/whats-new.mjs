@@ -97,10 +97,10 @@ export const ROWS = Object.freeze([
     id: 'word-web-hold',
     ja: 'ことばを長押しする',
     en: 'Hold a word in the word web',
-    lineJa: '「言葉のつながり」でことばを長押しすると、例文が届いても指の下のことばが動かず、メニューが開きます。',
-    lineEn: 'Hold a word to open its menu. The word stays under your finger even when a new example arrives.',
+    lineJa: '「元気」とつながることばを長押しすると、例文が届いても指の下のことばが動かず、メニューが開きます。',
+    lineEn: 'Hold a word linked to 元気 to open its menu. The word stays under your finger even when a new example arrives.',
     go: '?room=search&pl=word-web-hold',
-    arrive: { press: '#words-web' },
+    arrive: { open: 'word-web', word: '元気' },
     land: { see: '.ww-plate .ww-node' },
   },
   {
