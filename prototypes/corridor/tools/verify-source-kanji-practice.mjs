@@ -320,7 +320,10 @@ async function atSource(fixture, { focus = false } = {}) {
     'The actual current source file matches the frozen full bytes, including token b/r/c and rubySource');
 }
 async function openSource(fixture) {
-  await shelf(fixture); await fixture.page.locator(`[data-passage="${fixture.source.id}"] .shelf-open`).click(); await atSource(fixture);
+  await shelf(fixture);
+  // Saving a place can also put this article in Continue. Reopen its original shelf row.
+  await fixture.page.locator(`#shelf-reading-results [data-passage="${fixture.source.id}"]:not(.shelf-continue *) .shelf-open`).click();
+  await atSource(fixture);
 }
 async function focusSourceWord(page, token) {
   const offset = await token.evaluate(word => {
