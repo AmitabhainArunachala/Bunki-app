@@ -1,5 +1,5 @@
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
-import { exactReaderStage } from './reader-stage-support.mjs';
+import { exactReaderStage, renderedPassageSurfaces } from './reader-stage-support.mjs';
 /** Bundled reading and explicit text practice through normal controls, and the sentence
  * listening lock: the voice is Kore (Charon second), and the shipped catalog names no cue until the
  * locked clips are rendered, so the listening mode explains the absence with Kore/Charon in its
@@ -229,10 +229,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-practice-confirm').waitFor();
     unchanged(initial, await snapshot('reader-choice-neutral')); await page.locator('#sentence-practice-back').click();
     await page.waitForFunction(() => document.body.dataset.view === 'reader' && document.activeElement?.id === 'reader-sentence-practice');
-    const surfaces = await page.locator('#reader .tok[data-index]').evaluateAll(nodes => nodes.map(node => {
-      const copy = (node.querySelector('.tok-word') || node).cloneNode(true); copy.querySelectorAll('rt,rp,.tok-en').forEach(node => node.remove());
-      return copy.textContent;
-    }));
+    const surfaces = await renderedPassageSurfaces(page, SITE, result.passageId);
     // back from practice, the word's popup is open again with Practice focused; its band (the word) opens the entry
     assert.equal(await page.locator('#mini .mini-word').textContent(), WORD);
     await page.locator('#mini button.mini-word').click(); await page.locator('#sheet[data-node="word:窓"] .dictionary-entry').waitFor();

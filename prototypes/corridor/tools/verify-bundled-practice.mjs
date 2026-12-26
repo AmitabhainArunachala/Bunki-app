@@ -1,5 +1,5 @@
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
-import { exactReaderStage } from './reader-stage-support.mjs';
+import { exactReaderStage, renderedPassageSurfaces } from './reader-stage-support.mjs';
 /** Bundled reading, recursive exploration and explicit practice through normal
  * controls. Persistent profiles, real record output, no injected learner state
  * or provider responses. This is a scoped technical subjourney. */
@@ -162,10 +162,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-practice-confirm').waitFor();
     unchanged(initial, await snapshot('reader-choice-neutral')); await page.locator('#sentence-practice-back').click();
     await page.waitForFunction(() => document.body.dataset.view === 'reader' && document.activeElement?.id === 'reader-sentence-practice');
-    const surfaces = await page.locator('#reader .tok[data-index]').evaluateAll(nodes => nodes.map(node => {
-      const copy = (node.querySelector('.tok-word') || node).cloneNode(true); copy.querySelectorAll('rt,rp,.tok-en').forEach(node => node.remove());
-      return copy.textContent;
-    }));
+    const surfaces = await renderedPassageSurfaces(page, SITE, result.passageId);
     // back from practice, the word's popup is open again with Practice focused; its band (the word) opens the entry
     assert.equal(await page.locator('#mini .mini-word').textContent(), WORD);
     await page.locator('#mini button.mini-word').click(); await page.locator('#sheet[data-node="word:窓"] .dictionary-entry').waitFor();
