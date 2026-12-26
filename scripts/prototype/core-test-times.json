@@ -1,5 +1,5 @@
 {
-  "about": "Seconds each unit test file took in next / core: the median of five passing runs on 26 December 2026 (51826407485, 51830016843, 51831690582, 51839342022, 51844583793). scripts/prototype/core-sequencer.mjs reads it to split the files between the parts and to run the longest first. A stale or missing entry only changes the balance, never which files run. quiet: files that measure real seconds, and files with a test on the default limit of 5 seconds that usually needs more than 2 or has needed more than 3, and corridor-verifier-contracts, whose browser contract ran into its own limit of 240 seconds beside other heavy files (runs 51882825240 and 51886407043); they run one at a time on the last part, away from the heavy ones.",
+  "about": "Seconds each unit test file took in next / core: the median of five passing runs on 26 December 2026 (51826407485, 51830016843, 51831690582, 51839342022, 51844583793). scripts/prototype/core-sequencer.mjs reads it to split the files between the parts and to run the longest first. A stale or missing entry only changes the balance, never which files run. quiet: files that measure real seconds, and files with a test on the default limit of 5 seconds that usually needs more than 2 or has needed more than 3, and corridor-verifier-contracts, whose browser contract ran into its own limit of 240 seconds beside other heavy files (runs 51882825240 and 51886407043), and living-world-recall, which draws a whole world in software and in both runs where it stood beside verify-canonical-sheets made a wait of 5 seconds there run out (51889343652 and 51892241760); they run one at a time on the last part, away from the heavy ones.",
   "firstPartHeadStart": 320,
   "quiet": [
     "tools/card-and-level.test.mjs",
@@ -8,6 +8,7 @@
     "tools/fsrs-optimize.test.mjs",
     "tools/kodansha-map.test.mjs",
     "tools/kotoba-player-host.test.mjs",
+    "tools/living-world-recall.test.mjs",
     "tools/pending-review-restore.test.mjs",
     "tools/poster-atlas.test.mjs",
     "tools/poster-detail-language.test.mjs",
