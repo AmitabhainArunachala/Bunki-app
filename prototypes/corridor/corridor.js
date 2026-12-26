@@ -34,7 +34,7 @@ import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWo
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -8912,7 +8912,8 @@ function renderPageLight(main, load = async () => Object.assign({},
   const close = () => {
     actionSerial += 1;
     if (!host.isConnected || S.view !== 'page-light') return;
-    visit ? back() : (S.view = 'shelf', render());
+    if (visit) back();
+    else { S.view = 'shelf'; render(); }
   };
   host.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || S.navOpen || S.stack.length || worldPickerEls) return;
@@ -33213,7 +33214,7 @@ function pendingReviewFingerprint(value) {
 function pendingReviewText(value) {
   if (typeof value !== 'string' || value.length > 300) return null;
   const text = value.trim();
-  return text && text === value && !/[\u0000-\u001f\u007f]/.test(text) ? text : null;
+  return text && text === value && [...text].every(ch => ch >= ' ' && ch !== '\u007f') ? text : null;
 }
 function pendingReviewKey(value) {
   const key = pendingReviewText(value);
@@ -33320,11 +33321,10 @@ function pendingReviewClozeCandidates(item, matches, record) {
 function derivePendingCloze(item, promptMode, record) {
   if (!item || item.t !== 'word' || promptMode !== 'cloze' || !record) return null;
   if (typeof savedAnswerFor !== 'function' || typeof reviewTokenMatcher !== 'function') return null;
-  let answer = null;
-  try { answer = savedAnswerFor(item); } catch { answer = null; }
+  let answer, matches;
+  try { answer = savedAnswerFor(item); } catch { return null; }
   if (answer?.status !== 'available') return null;
-  let matches = null;
-  try { matches = reviewTokenMatcher(item.id, answer); } catch { matches = null; }
+  try { matches = reviewTokenMatcher(item.id, answer); } catch { return null; }
   if (typeof matches !== 'function') return null;
   for (const candidate of pendingReviewClozeCandidates(item, matches, record)) {
     if (!pendingReviewClozeMatches(candidate, record, matches)) continue;
@@ -33485,7 +33485,7 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     if (!saved.answerSig || typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function') {
       clearPendingReview(); return null;
     }
-    let answer = null;
+    let answer;
     try { answer = savedAnswerFor(item); } catch { answer = null; }
     if (answer?.status !== 'available' || pendingReviewFingerprint(wordPresentationKey(item, answer)) !== saved.answerSig) {
       clearPendingReview(); return null;
@@ -33553,7 +33553,7 @@ async function preparePendingReviewOnBoot() {
   if (scope === undefined) return false;
   const now = new Date();
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) return false;
-  let today = null;
+  let today;
   try { today = todayQueue(now, Array.isArray(scope) ? scope : null, saved.early || saved.revealed ? saved.itemKey : null); } catch { return false; }
   const item = today ? [...today.order, ...today.ahead].find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
   if (!item || item.t !== 'word') return false;
