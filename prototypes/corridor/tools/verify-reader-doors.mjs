@@ -622,7 +622,10 @@ async function d5Detour(page, rec) {
     step = 'Ctrl+Enter';
     await page.keyboard.press('Control+Enter');
     step = `the ${D5.word.token.b} sheet`;
-    await page.locator(`#sheet[data-node="word:${D5.word.token.b}"]`).waitFor({ timeout: 10_000 });
+    // The article's own line renders before the dictionary and its other
+    // examples. Wait for this word's completed list before reading its order.
+    await page.locator(`#sheet[data-node="word:${D5.word.token.b}"] .headword[data-examples="ready"]`)
+      .waitFor({ timeout: 20_000 });
     detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent || line.dataset.exampleSource || ''));
     detour.sourcesText = await page.evaluate(() => document.querySelector('#sheet > .entry-sources')?.textContent ?? '');
     // G1 (Codex gap 17): the tapped word's own sentence from its article leads the examples; the rest wait, folded,
