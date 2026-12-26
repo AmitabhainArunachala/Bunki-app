@@ -71,6 +71,36 @@ export async function waitForAppRecord(page, predicate, { timeout = 10000, descr
   assert.fail(`Timed out waiting for ${description}`);
 }
 
+/** The commands of a snapshot in commit order, and those since its latest restore: the journey's current generation. */
+export function recordCommands(snapshot) {
+  return snapshot.documents.filter((row) => row.collection === 'kairo:record-host-commands').map((row) => row.value)
+    .sort((a, b) => a.committedRevision - b.committedRevision);
+}
+const sinceRestore = (snapshot) => {
+  const commands = recordCommands(snapshot);
+  return commands.slice(commands.findLastIndex((row) => /^host\.restore\/[12]$/u.test(row.type)) + 1);
+};
+
+/** The app reports ready first and starts the learner's journey beside it (adoptJourney in corridor.js): exactly one
+ * `journey.lifecycle/1` command follows the first start of a record, and one more follows each restore. A check that compares
+ * whole records takes its baseline after that write. The wait accepts only the durable receipt and its root, returns the
+ * snapshot they stand in, and fails when the write never comes. */
+export async function waitForJourneyStart(page, { timeout = 15000 } = {}) {
+  const deadline = Date.now() + timeout;
+  do {
+    const snapshot = await readAppRecordSnapshot(page);
+    const started = sinceRestore(snapshot).find((row) => row.type === 'journey.lifecycle/1');
+    if (started) {
+      assert.ok(['bootstrap', 'retire-generation'].includes(started.journey.action), 'A generation starts by bootstrap or by retiring the imported journey');
+      assert.equal(snapshot.record.m4Journey?.id, started.journey.journeyId, 'The started journey is the one in the record');
+      assert.equal(snapshot.record.m4Journey.generation, started.journey.generation);
+      return snapshot;
+    }
+    await delay(25);
+  } while (Date.now() < deadline);
+  assert.fail('Timed out waiting for the journey start of this record generation');
+}
+
 /** Fail an ordinary host transaction after real native puts have been queued.
  * Optional roots restrict the fault to transactions changing those roots. The
  * hook remains armed until cleared, and exposes fired so a no-op cannot pass.

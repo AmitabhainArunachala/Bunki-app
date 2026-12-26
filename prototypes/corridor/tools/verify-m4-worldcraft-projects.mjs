@@ -42,7 +42,7 @@ function encodeLocalJson(raw) {
 const dataURL = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const consumerSource = readFileSync(new URL('m4-worldcraft.mjs', base), 'utf8'), consumerHash = sha(consumerSource);
 const lifecycleSource = readFileSync(new URL('journey-lifecycle.mjs', base), 'utf8');
-const lifecycleHash = '123d1a698cf1aa68c5d2d3d5146195e449a930f36e9705229d52560106e57455';
+const lifecycleHash = '8687843e13883cc645811775717ff39ea65ae093307f9787cbb274a5045aaa94';
 assert.equal(sha(lifecycleSource), lifecycleHash);
 const shimURL = dataURL("import {createHash} from 'node:crypto'; export " + encodeLocalJson.toString());
 const loadLifecycle = source => import(dataURL(source.replace("'./modules/record-core.mjs'", JSON.stringify(shimURL))));
