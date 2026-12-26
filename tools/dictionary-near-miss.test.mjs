@@ -13,6 +13,13 @@ import { runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import {
+  addArticleWordDetails,
+  articleWordAt,
+  articleWordRows,
+  entryCredit,
+  isArticleWord,
+} from '../prototypes/corridor/modules/article-words.mjs';
 import { READER_SENSE_OFFSETS } from '../prototypes/corridor/modules/reader-sense-boundaries.mjs';
 import * as wordGuide from '../prototypes/corridor/modules/word-guide.mjs';
 
@@ -50,6 +57,7 @@ beforeAll(async () => {
   await worker.ask('init', {
     indexUrl: new URL('data/share_alike/dict-v2/index.json', corridor).href,
     coreUrl: new URL('data/share_alike/dict.json', corridor).href,
+    articleWords: articleWordRows(),
   });
   const source = read('corridor.js');
   const start = source.indexOf('const ROMAJI = (() => {');
@@ -293,7 +301,8 @@ describe('every article entry ships as a full entry', () => {
 describe('a form the dictionary does not list opens the word it belongs to', () => {
   const S = 'data/share_alike/';
   const json = (path) => JSON.parse(read(path));
-  const entries = json(`${S}dict-v2/index.json`).entries;
+  const ownRows = articleWordRows();
+  const entries = [...json(`${S}dict-v2/index.json`).entries, ...ownRows];
   const byForm = new Map();
   for (const row of entries)
     for (const form of new Set([row[1], ...row[4], ...row[5]])) {
@@ -304,6 +313,7 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
   for (let shard = 0; shard < 16; shard += 1)
     for (const entry of json(`${S}dict-v2/${shard.toString(16).padStart(2, '0')}.json`).entries)
       details.set(String(entry[0]), entry);
+  addArticleWordDetails(details);
   const answered = { has: () => true, add: () => {} };
   const env = {
     D: {
@@ -322,6 +332,7 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
     TOKEN_CONTEXT: new WeakMap(),
     READER_SENSE_OFFSETS,
     readerStudyNote: () => null,
+    articleWordAt,
     ...wordGuide,
   };
   const words = (text) => text.trim().split(/\s+/u);
@@ -351,7 +362,8 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
   const files = new Map(json('data/articles/index.json').articles.map((row) => [row.id, row.file]));
   const pressed = new Map();
   /** What a tap on token `at` of an article opens: the word's label, its reading and its first meaning. */
-  const press = (id, at) => {
+  const press = (id, at) => open(id, at).slice(0, 4);
+  const open = (id, at) => {
     if (!pressed.has(id)) {
       const passage = { ...json(`data/articles/${files.get(id)}`), id };
       reader.markSenseContext(passage.tokens, id);
@@ -362,7 +374,13 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
       .find((row) => row.index <= at && at <= (row.token.readerSourceEnd ?? row.index)).token;
     const door = reader.senseDoor(token, reader.readingTokenEntry(token));
     const record = reader.lookup(door.b, door.seq ?? null, door.r);
-    return [token.s, door.b, door.r, reader.senseRecord(record, door.sense)?.m?.[0] || ''];
+    return [
+      token.s,
+      door.b,
+      door.r,
+      reader.senseRecord(record, door.sense)?.m?.[0] || '',
+      door.seq,
+    ];
   };
 
   it('a potential form opens its verb, in the sense the sentence uses', () => {
@@ -427,5 +445,107 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
     expect(reader.otherLemmas({ b: '作れる', r: 'つくれる', p: '動詞' })).toEqual([]);
     expect(reader.otherLemmas({ b: '欠かせる', r: 'かかせる', k: '語' })).toEqual([]);
     expect(reader.otherLemmas({ b: '呼子', r: 'よぶこ', p: '名詞' })).toEqual([]);
+  });
+
+  /** The entry behind a tap: one the tap names, or one listed under its word. */
+  const entryBehind = ([, form, , , seq]) => Boolean(seq || env.D.dict[form] || byForm.has(form));
+
+  // M12: "Any tapped word, conjugated forms included, opens a full dictionary entry"
+  it('every content word of every article opens an entry', () => {
+    const content = /^(?:名詞|動詞|形容詞|副詞|形状詞|連体詞)/u;
+    const known = (form) =>
+      env.D.dict[form] || (byForm.get(form) || []).some((row) => !isArticleWord(row[0]));
+    let asked = 0;
+    const nothing = [];
+    for (const [id, file] of files) {
+      json(`data/articles/${file}`).tokens.forEach((token, at) => {
+        if (!content.test(token.p || '') || token.c === false || !token.b || known(token.b)) return;
+        if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s)) return;
+        asked += 1;
+        if (!entryBehind(open(id, at))) nothing.push(`${id} ${at} ${token.s}`);
+      });
+    }
+    expect(asked).toBeGreaterThan(200);
+    expect(nothing).toEqual([]);
+  }, 60000);
+
+  it('a name or a new word in pieces opens whole from every piece, and a form with two readings by its reading', () => {
+    const at = (id, run) => {
+      const { tokens } = json(`data/articles/${files.get(id)}`);
+      return tokens.findIndex((_, i) => run.every((piece, k) => tokens[i + k]?.s === piece));
+    };
+    const dome = at('wikinews:1403', ['フレー', 'デ', 'フォート', '・', 'ドーム']);
+    for (const piece of [0, 2, 4])
+      expect(press('wikinews:1403', dome + piece)[1]).toBe('フレーデフォート・ドーム');
+    // 行って is 行く or 行う: ごん狐 has the one, a ministry's page the other
+    expect(press('aozora:000628', at('aozora:000628', ['行っ', 'て']))[1]).toBe('行く');
+    expect(articleWordAt({ s: '行っ', r: 'おこなっ' }, { at: () => null })?.b).toBe('行う');
+    expect(articleWordAt({ s: '行っ', r: 'いっ' }, { at: () => null })).toBe(null);
+    // a particle inside the name keeps its own card
+    expect(articleWordAt({ s: 'デ', p: '助詞' }, { at: () => null })).toBe(null);
+  });
+
+  it('the added entries are whole, numbered above JMdict’s, and repeat none of its words', () => {
+    const wrong = [];
+    let last = 90000000;
+    for (const row of ownRows) {
+      const detail = details.get(row[0]);
+      const glosses = detail[3].flatMap((sense) => sense[10].map(([text]) => text));
+      const twin = (byForm.get(row[1]) || []).find(
+        (other) => !isArticleWord(other[0]) && other[5].includes(row[2]),
+      );
+      if (!isArticleWord(row[0]) || Number(row[0]) <= last) wrong.push(`${row[0]} number`);
+      if (
+        JSON.stringify(glosses) !== JSON.stringify(row[6]) ||
+        !glosses.every((text) => /\S/u.test(text))
+      )
+        wrong.push(`${row[1]} meanings`);
+      if (glosses.some((text) => text.split('(').length !== text.split(')').length))
+        wrong.push(`${row[1]} a meaning cut in two`);
+      if (!detail[3].every((sense) => sense[0].length && sense[0].every(Boolean)))
+        wrong.push(`${row[1]} part of speech`);
+      if (!row[5].every((kana) => /^[\p{Script=Hiragana}\p{Script=Katakana}ー・＝]+$/u.test(kana)))
+        wrong.push(`${row[1]} reading`);
+      if (twin && row[1] !== 'ごん') wrong.push(`${row[1]} is JMdict ${twin[0]}`);
+      for (const [see] of detail[3].flatMap((sense) => sense[3]))
+        if (!env.D.dict[see] && !byForm.has(see))
+          wrong.push(`${row[1]} points at ${see}, which opens nothing`);
+      last = Number(row[0]);
+    }
+    expect(wrong).toEqual([]);
+    expect(ownRows.length).toBeGreaterThan(200);
+  });
+
+  it('the shipped search finds an added entry by its spelling and by its reading', async () => {
+    for (const query of ['フレーデフォート・ドーム', '習近平', 'しゅうきんぺい']) {
+      const { results } = await search(query);
+      expect(
+        results.some((item) => isArticleWord(item.result.seq)),
+        query,
+      ).toBe(true);
+    }
+  }, 30000);
+
+  it('says once who wrote an added entry, and credits JMdict only for JMdict’s', () => {
+    const el = (tag, className, text = '') => ({
+      tag,
+      className,
+      textContent: text,
+      append(...parts) {
+        for (const part of parts) this.textContent += part.textContent ?? part;
+      },
+    });
+    const tx = (_ja, en) => en;
+    globalThis.document = { createTextNode: (text) => ({ textContent: text }) };
+    try {
+      expect(entryCredit([details.get(ownRows[0][0])], { el, tx }).textContent).toBe(
+        'This entry was written by AI and checked by other AI models.',
+      );
+      expect(entryCredit([details.get('1589060')], { el, tx }).textContent).toBe(
+        'JMdict · EDRDG · CC BY-SA 4.0',
+      );
+    } finally {
+      delete globalThis.document;
+    }
   });
 });

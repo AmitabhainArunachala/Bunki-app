@@ -139,6 +139,7 @@ const SHELL = [
   'modules/kanji-in-word.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  'modules/article-words.mjs',
   // the pictures' record only: a picture is fetched, and then kept, when its word is opened
   'modules/word-art.mjs',
   'word-art/index.json',

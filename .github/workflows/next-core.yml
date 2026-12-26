@@ -90,6 +90,9 @@ jobs:
           bash scripts/prototype/core-step.sh start lint npm run lint
           bash scripts/prototype/core-step.sh start format npm run format:check
       # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
+      # Two files at a time, not three: the longest files come first, so three browsers drawing at once on
+      # four cores made waits of 5 seconds run out though nothing was wrong (runs 51882825240, 51886407043
+      # and 51889343652 on 2026-12-26, two different tests).
       - name: Unit tests, part ${{ matrix.part }} of 4, with CI set
         if: ${{ matrix.part != 'walk' }}
         env:
@@ -98,11 +101,11 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           if [ "$PART" = 1 ]; then
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/4
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/4 --maxWorkers=2
           elif [ "$PART" = 4 ]; then
             bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --no-file-parallelism
           else
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4"
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --maxWorkers=2
           fi
       - name: Lint
         if: ${{ !cancelled() && matrix.part == 'walk' }}

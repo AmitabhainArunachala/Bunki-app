@@ -1,0 +1,33 @@
+/* GME comes before GM: GM would build Ō from an O and a loose macron, which slides. */
+/* What every card shares: the unit, the two voices of type, hard full-width sections. Looks belong to the card. */
+@font-face { font-family: JP; font-weight: 400 700; src: url(FONTS/shippori-600.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: JP; font-weight: 800 900; src: url(FONTS/shippori-800.woff2) format('woff2'); font-display: block; }
+/* The same face without the soft corners that imitate ink spread. Past 60u those corners read as buttons. */
+@font-face { font-family: JPC; font-weight: 800; src: url(FONTS/shippori-crisp-800.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: GM; font-weight: 400 800; src: url(FONTS/garamond-latin-wght-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: GM; font-weight: 400 800; font-style: italic; src: url(FONTS/garamond-latin-wght-italic.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: GME; font-weight: 400 800; src: url(FONTS/garamond-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+100-2FF, U+1E00-1EFF; font-display: block; }
+:root { --u: calc(min(100vw, 430px) / 390); --red: #a81503; --red-on-dark: #f0401c; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font-family: GME, GM, JP, 'Hiragino Mincho ProN', serif; font-weight: 520; overflow-x: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #ff5a30; outline-offset: 3px; }
+#w { position: relative; width: 390u; margin: 0 auto; overflow: hidden; }
+.sc { position: relative; width: 390u; overflow: hidden; }
+.sc > img { position: absolute; left: 0; top: 0; width: 390u; display: block; }
+.p { position: absolute; display: block; white-space: nowrap; }
+.jp { font-family: JP, 'Hiragino Mincho ProN', serif; font-weight: 600; }
+.gm { font-family: GME, GM, JP, Garamond, serif; font-weight: 520; }
+.kana { font-family: JP, 'Hiragino Mincho ProN', serif; letter-spacing: -.09em; font-size: .94em; margin-right: .07em; }
+.v { position: absolute; font-family: JP, 'Hiragino Mincho ProN', serif; cursor: pointer; }
+.v i { position: absolute; font-style: normal; text-align: center; white-space: nowrap; }
+.crisp, .v.crisp i { font-family: JPC, JP, 'Hiragino Mincho ProN', serif; }
+.v .rb, .v.crisp .rb { font-family: JP, 'Hiragino Mincho ProN', serif; font-weight: 600; }
+.v .h { color: var(--red); }
+.on i { opacity: .55; }
+#credits { width: 390u; margin: 0 auto; padding: 48u 20u 64u; }
+#credits h2 { font-weight: 560; font-size: 24u; line-height: 30u; margin-bottom: 12u; }
+#credits li { list-style: none; font-size: 18u; line-height: 25u; margin-bottom: 9u; }
+#credits p { font-size: 18u; line-height: 25u; margin-top: 12u; }
+[hidden] { display: none !important; }
