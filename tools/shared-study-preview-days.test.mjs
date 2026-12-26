@@ -1,10 +1,11 @@
-/* global URL, structuredClone */
+/* global URL, structuredClone, queueMicrotask */
 // The Study Room on a device that is not connected (the candidate previews): its trial record has new cards on every
 // study day, not only on the day it was first opened. Runs the real engine on a made-up record held in memory.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHARED_DECKS, decodeSharedContent } from '../prototypes/corridor/shared-study-content.mjs';
+import { createSharedStudyStorage } from '../prototypes/corridor/shared-study-storage.mjs';
 import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
 import {
   givesOwnDay,
@@ -57,6 +58,7 @@ async function open({
   timezone = 'Asia/Tokyo',
   online = true,
   getIntentProjection = null,
+  installation = 'test-bunki-day-check',
 }) {
   const clock = { at };
   const now = () => clock.at;
@@ -75,7 +77,7 @@ async function open({
     identity: {
       learner: SCOPE,
       environment: SCOPE,
-      installation: 'test-bunki-day-check',
+      installation,
       mode: fresh ? 'fresh' : 'open',
       timezone,
     },
@@ -425,8 +427,8 @@ describe('the opening of the trial room itself', () => {
     vi.resetModules();
   });
   /** the page's own runtime on this storage; installed: the device already has the record */
-  async function runtime(storage, { installed = true } = {}) {
-    const kept = new Map(
+  async function runtime(storage, { installed = true, databases = undefined, kept } = {}) {
+    kept ??= new Map(
       installed ? [['bunki-shared-study:preview-install:v1', 'test-bunki-day-check']] : [],
     );
     vi.resetModules();
@@ -440,9 +442,11 @@ describe('the opening of the trial room itself', () => {
       ...(await original()),
       loadSharedContent: async () => ({ content: structuredClone(content), binding: {} }),
     }));
-    vi.doMock('../prototypes/corridor/shared-study-storage.mjs', () => ({
-      createSharedStudyStorage: () => storage,
-    }));
+    vi.stubGlobal('indexedDB', databases);
+    if (storage)
+      vi.doMock('../prototypes/corridor/shared-study-storage.mjs', () => ({
+        createSharedStudyStorage: () => storage,
+      }));
     const { sharedStudyRuntime } = await import('../prototypes/corridor/shared-study-runtime.mjs');
     return { adapter: await sharedStudyRuntime({ local: true }) };
   }
@@ -482,6 +486,163 @@ describe('the opening of the trial room itself', () => {
     const room = await runtime(storage);
     expect(learned(room)).toEqual(before);
     room.adapter.backend.dispose();
+  });
+
+  const NAME = 'bunki-shared-study:preview-install:v1';
+  const BEGUN = 'bunki-shared-study:preview-install:begun';
+  const TRIAL = 'bunki-shared-study-preview-v1';
+  /** As much of a browser's database as the engine's own adapter and the search for a name use. */
+  function browserDatabases() {
+    const all = new Map();
+    const opened = [];
+    const soon = (request, result) =>
+      queueMicrotask(() => {
+        request.result = result;
+        request.onsuccess?.();
+      });
+    const connection = (stores) => ({
+      objectStoreNames: { contains: (name) => stores.has(name) },
+      createObjectStore: (name) => stores.set(name, new Map()),
+      close() {},
+      transaction(name) {
+        const work = {};
+        let open = 0;
+        const ask = (answer) => {
+          const request = {};
+          open += 1;
+          queueMicrotask(() => {
+            request.result = answer();
+            request.onsuccess?.();
+            open -= 1;
+            if (!open) queueMicrotask(() => work.oncomplete?.());
+          });
+          return request;
+        };
+        const rows = stores.get(name);
+        if (!rows) throw Error('NotFoundError');
+        work.objectStore = () => ({
+          get: (key) => ask(() => structuredClone(rows.get(key))),
+          getAllKeys: () => ask(() => [...rows.keys()]),
+          put: (value, key) => ask(() => void rows.set(key, structuredClone(value))),
+        });
+        return work;
+      },
+    });
+    return {
+      opened,
+      names: (database) =>
+        [...(all.get(database)?.get('replicas')?.keys() ?? [])].map((key) => JSON.parse(key)[2]),
+      databases: async () => [...all.keys()].map((name) => ({ name, version: 1 })),
+      open(name) {
+        opened.push(name);
+        const request = {};
+        const isNew = !all.has(name);
+        if (isNew) all.set(name, new Map());
+        const database = connection(all.get(name));
+        request.result = database;
+        if (isNew) queueMicrotask(() => request.onupgradeneeded?.());
+        soon(request, database);
+        return request;
+      },
+    };
+  }
+  const visit = async (databases, kept) => {
+    const room = await runtime(null, { databases, kept });
+    const { installation } = room.adapter.store.scope;
+    return { ...room, installation, answers: () => learned(room) };
+  };
+
+  it('finds its record again when the first visit ended before the browser had kept the name', async () => {
+    const databases = browserDatabases();
+    const first = await visit(databases, new Map());
+    await answer({ ...first, clock: { at: 0 } }, 3);
+    const answers = first.answers();
+    expect(answers.answers).toHaveLength(3);
+    first.adapter.backend.dispose();
+    // the record is on the disk, the name is not: what a browser killed within seconds leaves behind
+    const kept = new Map();
+    const second = await visit(databases, kept);
+    expect(second.installation).toBe(first.installation);
+    expect(second.answers()).toEqual(answers);
+    expect([...kept]).toEqual([[NAME, first.installation]]);
+    expect(databases.names(TRIAL)).toEqual([first.installation]);
+    second.adapter.backend.dispose();
+  });
+
+  it('goes on under the name it had begun, whether the record was made or not', async () => {
+    const databases = browserDatabases();
+    const kept = new Map([[BEGUN, 'test-bunki-begun']]);
+    const first = await visit(databases, kept);
+    expect(first.installation).toBe('test-bunki-begun');
+    expect([...kept]).toEqual([[NAME, 'test-bunki-begun']]);
+    first.adapter.backend.dispose();
+    // another record beside it: the name that was begun is known, so nothing is guessed
+    const other = await visit(databases, new Map([[BEGUN, 'test-bunki-other']]));
+    // exactly one record was there, so that one came back instead of a second one
+    expect(other.installation).toBe('test-bunki-begun');
+    other.adapter.backend.dispose();
+  });
+
+  it('takes none of several records by guess, and keeps them all', async () => {
+    const databases = browserDatabases();
+    const names = ['test-bunki-one', 'test-bunki-two'];
+    for (const name of names) {
+      const storage = createSharedStudyStorage({ databaseName: TRIAL, indexedDB: databases });
+      const room = await open({ storage, at: Date.now(), fresh: true, installation: name });
+      room.adapter.backend.dispose();
+    }
+    expect(databases.names(TRIAL)).toEqual(names);
+    const kept = new Map();
+    const third = await visit(databases, kept);
+    expect(names).not.toContain(third.installation);
+    expect(databases.names(TRIAL)).toEqual([...names, third.installation]);
+    third.adapter.backend.dispose();
+    // begun and made, but not yet kept: of the three it is the one that was named last
+    const again = await visit(databases, new Map([[BEGUN, 'test-bunki-two']]));
+    expect(again.installation).toBe('test-bunki-two');
+    again.adapter.backend.dispose();
+  });
+
+  it('looks only into the trial database, and makes none by looking', async () => {
+    const storage = createMemoryAdapter();
+    const databases = browserDatabases();
+    const kept = new Map();
+    const { ownInstallation } = await import('../prototypes/corridor/shared-study-preview-day.mjs');
+    const ask = () =>
+      ownInstallation({
+        ...{ storage, databaseName: TRIAL, databases },
+        names: {
+          getItem: (key) => kept.get(key) ?? null,
+          setItem: (key, value) => kept.set(key, value),
+          removeItem: (key) => kept.delete(key),
+        },
+      });
+    const named = await ask();
+    expect(named.existing).toBe(false);
+    expect([...kept]).toEqual([[BEGUN, named.installation]]);
+    expect(databases.opened).toEqual([]);
+    // a paired record, and another learner's row in the trial's own database, are nobody's to take
+    const paired = createSharedStudyStorage({
+      databaseName: 'bunki-shared-study-paired-1',
+      indexedDB: databases,
+    });
+    await paired.read({ environment: 'production', learner: 'learner-1', installation: 'phone-1' });
+    const trial = createSharedStudyStorage({ databaseName: TRIAL, indexedDB: databases });
+    await trial.compareAndSwap(
+      { environment: 'production', learner: 'learner-1', installation: 'phone-1' },
+      null,
+      { storageRevision: 1 },
+    );
+    databases.opened.length = 0;
+    kept.clear();
+    const again = await ask();
+    expect(again.existing).toBe(false);
+    expect(again.installation).not.toBe('phone-1');
+    expect(databases.opened).toEqual([TRIAL]);
+    // a browser that cannot list its databases gives a new name, as before
+    kept.clear();
+    delete databases.databases;
+    expect((await ask()).existing).toBe(false);
   });
 });
 
