@@ -495,6 +495,31 @@ function scalePathData(d, frac, centre = 512) {
   );
 }
 
+function sizePrimaryTabs(nav) {
+  if (!nav?.getBoundingClientRect().width) return;
+  const style = getComputedStyle(nav);
+  const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  // One row gives every station an equal column, so the widest name decides whether the row fits: the sum
+  // alone let 「SRS学習室」 run into 「今日」 and 「読む」 at phone width.
+  const stations = [...nav.querySelectorAll('.primary-tab')];
+  let widest = 0;
+  const required = stations.reduce((sum, button) => {
+    const label = button.querySelector('.primary-tab-label');
+    const counts = [...button.querySelectorAll('.station-due, .station-kept')]
+      .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
+    const need = Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
+    widest = Math.max(widest, need);
+    return sum + need;
+  }, 0);
+  const wrapped = String(Math.max(required, widest * stations.length) > available);
+  if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
+  // A sheet temporarily hides the bar; keep its last measured clearance
+  // so opening the sheet does not move the room beneath it.
+  const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
+  if (document.body.style.getPropertyValue('--primary-tabs-height') !== height)
+    document.body.style.setProperty('--primary-tabs-height', height);
+}
+
 function revealFocusedChromeDoor(event) {
   const bar = event.currentTarget, door = event.target;
   if (!(door instanceof Element) || !door.matches(':focus-visible') || bar.scrollWidth <= bar.clientWidth) return;
@@ -584,4 +609,4 @@ function finishClampedReturn(goal) {
   holdPlace(() => goal - window.scrollY, { settle: 240, expiry: 3000, now: false });
 }
 
-export { finishClampedReturn, readerLine, returnToReaderLine, scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, revealFocusedChromeDoor };
+export { finishClampedReturn, readerLine, returnToReaderLine, scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, sizePrimaryTabs, revealFocusedChromeDoor };
