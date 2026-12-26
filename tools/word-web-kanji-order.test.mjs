@@ -59,6 +59,7 @@ const LEVEL_NAMES = [
   'KANKEN_BAND',
   'kankenLevelNumber',
   'kanjiLevelNumber',
+  'listedLevelNumber',
   'wordLevelNumber',
   'aboveLearnerLevel',
   'levelDistance',
@@ -92,6 +93,57 @@ test('a word’s level: its own JLPT, else the dictionary’s, else its hardest 
   // 流氷 has no JLPT level: 氷 is Kanken 7級 (N4), 流 8級 (N4)
   expect(at('wordLevelNumber("流氷")')).toBe(4);
   expect(at('wordLevelNumber("ある")')).toBeNull();
+});
+
+test('the context cards begin at the level: at N1 with a word an N1 list names, not with one no list names', () => {
+  const order = /newOrder: \(cards\) => (.+),$/mu.exec(
+    readFileSync(new URL('corridor.js', CORRIDOR), 'utf8'),
+  )[1];
+  const targets = json('decks/context-dense/deck.json').cards.map(({ target }) => ({ target }));
+  const levels = (level) =>
+    JSON.parse(
+      levelWorld({ level })(
+        `JSON.stringify(((cards) => ${order})(${JSON.stringify(targets)}).map((card) => listedLevelNumber(card.target)))`,
+      ),
+    );
+  expect(levels('N5')[0]).toBe(5);
+  expect(levels('N3').slice(0, 10)).toEqual(Array(10).fill(3));
+  const n1 = levels('N1');
+  const named = n1.filter((level) => level === 1).length;
+  expect(named).toBeGreaterThan(20);
+  expect(n1.slice(0, named)).toEqual(Array(named).fill(1));
+  // nothing is left out: the words no list names follow the N1 words
+  expect(n1[named]).toBeNull();
+  expect(n1).toHaveLength(targets.length);
+});
+
+test('the last choice of a level counts, on the slider or as a test under Me', () => {
+  const kept = new Map();
+  const moved = [];
+  const me = vm.createContext({
+    localStorage: {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => kept.set(key, String(value)),
+    },
+    window: { __DRIFT__: { setLevel: (level) => moved.push(level) } },
+  });
+  const names = ['ME_GOAL_KEY', 'ME_LEVELS', 'LEVEL_KEY', 'levelHere'];
+  const parts = ['meGoal', 'meSetGoal', 'learnerLevel', 'setLearnerLevel'];
+  vm.runInContext(corridorDeclarations('modules/learner.mjs', [...names, ...parts], parts), me);
+  const run = (code) => vm.runInContext(code, me);
+  run('setLearnerLevel("N3")');
+  run('meSetGoal({ level: "N2", year: 2027, month: 6 })');
+  expect(run('learnerLevel()')).toBe('N2');
+  expect(moved).toEqual(['N2']);
+  // the slider again: its choice stands, also when only the sitting changes under Me
+  run('setLearnerLevel("N4")');
+  run('meSetGoal({ level: "N2", year: 2027, month: 11 })');
+  expect(run('learnerLevel()')).toBe('N4');
+  run('meSetGoal({ none: true })');
+  expect(run('learnerLevel()')).toBe('N4');
+  run('meSetGoal({ level: "N1", year: 2027, month: 6 })');
+  expect(run('learnerLevel()')).toBe('N1');
+  expect(moved).toEqual(['N2', 'N1']);
 });
 
 test('above the level: at N5 an N3 word is, an N5 word is not; at N1 none is; with no level none is', () => {
@@ -195,7 +247,7 @@ test('a kanji’s level is its Kanken band; nearest the level first, nothing rem
 const KMETA = json('data/share_alike/strokes.json').meta;
 const SEM = json('data/proprietary_safe/sem.json').edges;
 /** The next batch's helpers (build plan items 15 and 16): optional, so a base without them fails on behaviour. */
-const BATCH3 = ['yojiInOrder', 'kanjiCourseEasier', 'kdxLevelGrade'];
+const BATCH3 = ['yojiInOrder', 'kdxLevelGrade'];
 let levelSource = null; // the lifted declarations: read and cut once, run in a fresh context per call
 function levelApp(level, extra = {}) {
   const context = vm.createContext({
@@ -214,10 +266,38 @@ function levelApp(level, extra = {}) {
     corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
     corridorDeclarations(
       'corridor.js',
-      ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost', 'THES_RELS', ...BATCH3],
+      [
+        'JLPT_RANK',
+        'jlptRank',
+        'drawYomiBatch',
+        'speakHost',
+        'THES_RELS',
+        'JLPT_LANES',
+        'KANKEN_LANES',
+        'LANE_CACHE',
+        'laneMembers',
+        'LESSON_SIZE',
+        'TODAY_JA_WORD',
+        'TODAY_SKY_WORD',
+        'TODAY_SKY_CAP',
+        'TODAY_SKY_MISS_DAYS',
+        'todaySkyPicks',
+        ...BATCH3,
+      ],
       BATCH3,
     ),
-    corridorDeclarations('modules/study-host.mjs', ['focusPool']),
+    corridorDeclarations('modules/study-host.mjs', [
+      'focusPool',
+      'kanjiCourseEasier',
+      'nextCourseUnit',
+      'lessonLaneIds',
+      'lessonOrder',
+      'decksInOrder',
+      'guidedDoorLine',
+      'lessonsDeckRow',
+    ]),
+    corridorDeclarations('modules/library.mjs', ['shelfDailySix']),
+    corridorDeclarations('modules/drift.mjs', ['todayKanji', 'todaySkyWord']),
     corridorDeclarations(
       'modules/dictionary.mjs',
       ['exampleOrder', 'exampleLevelFirst', 'thesClusters'],
@@ -421,3 +501,161 @@ test('the line from another story comes from a story at the level (N5 to N1); no
   // no level chosen: the opening it had (the station story's line in a nearby N4 story)
   expect(await shown(undefined)).toBe('bunki-graded-n4-bicycle');
 }, 30000);
+
+/** The rooms that came after: the lessons page, the deck list, the shelf's six and Today's stars. */
+const KANKEN = json('data/proprietary_safe/kanken.json').levels;
+const room = (level, extra = {}) => {
+  const run = levelApp(level, extra);
+  run(`D.kanken = ${JSON.stringify(KANKEN)}`);
+  run(`window = { BunkiKanjiCourse: {
+    listUnits: () => ${units()}, lessonId: (unit, kind) => unit + ':' + kind,
+  } }`);
+  return run;
+};
+
+test('the lessons page leads with the group and the lanes nearest the level; every lane stays; no level, as before', () => {
+  const order = (level) => room(level)('lessonOrder()');
+  const words = ['N5', 'N4', 'N3', 'N2']; // the word lessons hold no N1 lane
+  const none = order(null);
+  expect([...none.groups]).toEqual(['course', 'word', 'kanji']);
+  expect([...none.word]).toEqual(words);
+  expect(none.kanji[0]).toBe('10級');
+  expect(order('N5')).toEqual(none);
+  const n1 = order('N1');
+  expect([...n1.groups]).toEqual(['kanji', 'word', 'course']);
+  expect(n1.kanji[0]).toBe('準2級');
+  expect(n1.word[0]).toBe('N2');
+  expect(n1.title[1]).toContain('N1');
+  // a heading that promises the entrance's order stands only over lanes nobody moved
+  expect(none.title[1]).toBe('From the entrance, in order');
+  expect(order('N3').word[0]).toBe('N3');
+  expect(order('N3').title[1]).toBe('Nearest N3 first');
+  expect(order('N4').title[1]).toBe('Nearest N4 first');
+  const n2 = order('N2');
+  expect([...n2.groups]).toEqual(['word', 'kanji', 'course']);
+  expect([n2.word[0], n2.kanji[0]]).toEqual(['N2', '4級']);
+  for (const lanes of [n1, n2, order('N3'), order('N4')]) {
+    expect([...lanes.groups].sort()).toEqual(['course', 'kanji', 'word']);
+    expect([...lanes.word].sort()).toEqual([...words].sort());
+    expect([...lanes.kanji].sort()).toEqual([...none.kanji].sort());
+  }
+});
+
+test('the course’s next unit: at N3 one with a kanji at N3, else the first not done', () => {
+  const next = (level) => room(level)('nextCourseUnit().id');
+  expect(next(null)).toBe('shapes');
+  expect(next('N5')).toBe('shapes');
+  expect(next('N3')).toBe('sound-clues');
+});
+
+test('the deck list: the deck at the level first; below N2, where no deck lies, that level’s words in short lessons', () => {
+  const decks = `[{ id: 'n2' }, { id: 'n1' }, { id: 'senmon' }, { id: 'kotoba-mine' }]`;
+  const ids = (level) => {
+    const run = room(level);
+    run(`DOJO_DECKS = ${decks}; tx = (ja, en) => en`);
+    return run(`(() => { const out = []; lessonsDeckRow((id, title, sub) => out.push(title, sub));
+      return [...out, ...decksInOrder().map((deck) => deck.id)]; })()`);
+  };
+  const rest = ['senmon', 'kotoba-mine'];
+  expect([...ids(null)]).toEqual(['n2', 'n1', ...rest]);
+  expect([...ids('N1')]).toEqual(['n1', 'n2', ...rest]);
+  expect([...ids('N2')]).toEqual(['n2', 'n1', ...rest]);
+  expect([...ids('N5')]).toEqual(['N5 words · in short lessons', '706 words', 'n2', 'n1', ...rest]);
+  expect(ids('N3')[0]).toBe('N3 words · in short lessons');
+});
+
+test('the context cards: words a JLPT list names at the level first, the unlisted ones as N1; none lost', () => {
+  const deck = json('decks/context-dense/deck.json');
+  const [, order] = /newOrder: (\(cards\) => .*?),\n\s+onAnswer/su.exec(
+    readFileSync(new URL('corridor.js', CORRIDOR), 'utf8'),
+  );
+  const first = (level) => {
+    const cards = (deck.cards || deck).map(({ target }) => ({ target }));
+    const run = room(level);
+    const out = [...run(`(${order})(${JSON.stringify(cards)})`)].map((card) => card.target);
+    expect([...out].sort()).toEqual(cards.map((card) => card.target).sort());
+    return {
+      out,
+      listed: out.slice(0, 19).map((w) => run(`listedLevelNumber(${JSON.stringify(w)})`)),
+    };
+  };
+  const plain = (deck.cards || deck).map((card) => card.target);
+  expect(first(null).out).toEqual(plain);
+  // the deck holds one N5 word, no N4 one and eighteen at N3
+  expect(first('N5').listed).toEqual([5, ...Array(18).fill(3)]);
+  expect(first('N1').listed.every((n) => n === 1 || n === null)).toBe(true);
+});
+
+test('the guided practice says it has N2 only when another level is chosen', () => {
+  const line = (level) => {
+    const run = room(level);
+    run('tx = (ja, en) => en');
+    return run('guidedDoorLine()');
+  };
+  expect(line('N5')).toContain('N2 only for now');
+  expect(line('N1')).toContain('N2 only for now');
+  expect(line('N2')).toBe(line(null));
+  expect(line(null)).not.toContain('N2');
+});
+
+test('the shelf’s six: nearest the level, no reading with a review open, none twice; no level, reviewed readings only', () => {
+  const index = json('data/articles/index.json').articles.filter(
+    (p) => !String(p.file || '').startsWith('archive/'),
+  );
+  const step = (p) => String(p.authorLevel || p.readingFacets?.jlpt || '').replace(/\+$/u, '');
+  const at = (level, day = '2026-12-26') => {
+    const lead = level ? index.find((p) => step(p) === level) : null;
+    const run = room(level);
+    run('storyLevel = (p) => ({ step: p.step })');
+    const stories = JSON.stringify(index.map((p) => ({ ...p, step: step(p) })));
+    const picks = run(`shelfDailySix(${stories}, ${JSON.stringify({ day, lead, level })})`);
+    expect(new Set(picks.map((p) => p.id)).size).toBe(6);
+    expect(picks.some((p) => p.id === lead?.id || p.pendingVerification)).toBe(false);
+    return picks;
+  };
+  expect(at('N5').map((p) => p.step)).toEqual(['N5', 'N5', 'N5', 'N4', 'N4', 'N4']);
+  expect(at('N1').map((p) => p.step)).toEqual(Array(6).fill('N1'));
+  for (const p of [...at(null), ...at('N1'), ...at('N2')]) expect(p.review).toBe('approved');
+  for (const p of at('N5')) expect(p.review).toBeUndefined();
+  const ids = (picks) => picks.map((p) => p.id);
+  expect(ids(at('N1'))).toEqual(ids(at('N1')));
+  expect(ids(at('N1', '2026-12-27'))).not.toEqual(ids(at('N1')));
+});
+
+test('the shelf’s list: the preview’s candidate readings take their level’s place too; no level, they close the list', () => {
+  const source = readFileSync(new URL('corridor.js', CORRIDOR), 'utf8');
+  const [lines] =
+    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(
+      source,
+    );
+  const list = (lean) => {
+    const context = vm.createContext({ lean, storyLevel: (p) => ({ step: p.step }) });
+    vm.runInContext(
+      `const matches = ['N1','N5','N3'].map((step) => ({ step }));
+       const candidateMatches = ['N3','N5','N1'].map((step) => ({ step, new: 1 }));
+       ${lines}
+       globalThis.out = matches.map((p) => p.step + (p.new ? 'c' : ''));`,
+      context,
+    );
+    return [...context.out];
+  };
+  expect(list('N5')).toEqual(['N5', 'N5c', 'N3', 'N3c', 'N1', 'N1c']);
+  expect(list('N1')).toEqual(['N1', 'N1c', 'N3', 'N3c', 'N5', 'N5c']);
+  expect(list(null)).toEqual(['N1', 'N5', 'N3', 'N3c', 'N5c', 'N1c']);
+});
+
+test('Today’s stars: his misses first whatever the level, then the story’s words and the day word’s family nearest it', () => {
+  const stars = (level, revlog = []) => {
+    const run = room(level, { S: { taken: [], revlog, obslog: [] } });
+    run(`D.kanjiWords = { 飲: ['飲む', '飲酒', '飲み物'] }; assessmentLearningModule = null;
+      srsKey = (t, id) => t + ':' + id; todaySkyDeckMisses = () => []; notYetMarks = () => [];
+      todaySkyWhy = () => ''; todayStoryWords = () => ['開催', '形式', '自然', '学校', '先生', '会社'];`);
+    return [...run(`todaySkyPicks('飲む', null, {}).map((pick) => pick.word)`)];
+  };
+  expect(stars(null).slice(0, 4)).toEqual(['開催', '形式', '自然', '学校']);
+  expect(stars('N5').slice(0, 4)).toEqual(['学校', '先生', '会社', '自然']);
+  expect(stars('N1').slice(0, 4)).toEqual(['開催', '形式', '自然', '学校']);
+  expect(stars(null).slice(-2)).toEqual(['飲酒', '飲み物']);
+  expect(stars('N5').slice(-2)).toEqual(['飲み物', '飲酒']);
+  expect(stars('N5', [[Date.now(), 'word:換算', 1]])[0]).toBe('換算');
+});

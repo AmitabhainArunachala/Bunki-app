@@ -1,6 +1,6 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { kanjiLevelNumber, learnerLevel, levelDistance, meReviewPanel } from './learner.mjs';
+import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
+import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
@@ -745,7 +745,7 @@ function guidedDoorInJlptRoom(main) {
   door.type = 'button';
   door.dataset.guidedDoor = 'mock';
   door.append(withEn(el('span', 'study-door-t', '案内つきの練習'), 'Guided test practice', 'en-inline'));
-  door.append(el('span', 'study-door-sub', tx('解説と語の意味つき', 'Explanations and word meanings as you go')));
+  door.append(el('span', 'study-door-sub', guidedDoorLine()));
   door.addEventListener('click', () => openGuidedRoom('mock'));
   row.append(door);
   lengths.after(row);
@@ -995,11 +995,78 @@ function renderLearnStage(main, doors) {
   main.append(stage);
 }
 
-/** The first unit of the kanji course that still has a lesson not done, or null (no course here, or all of it done). */
+/** M10 · the ids of the kanji course's units whose kanji are all easier than the learner's level, at N3 and up; none
+ * below N3, with no level chosen, or when that would be every unit (the pilot course reaches N3 at most). */
+function kanjiCourseEasier(units, level = learnerLevel()) {
+  const want = Number(String(level || '').slice(1));
+  if (!want || want > 3) return new Set();
+  const easier = units.filter((unit) => unit.targets.every((target) => {
+    const n = kanjiLevelNumber(target.kanji);
+    return n != null && n > want;
+  }));
+  return easier.length < units.length ? new Set(easier.map((unit) => unit.id)) : new Set();
+}
+
+/** M10 · the order of the lessons page: each group's lanes nearest the learner's level first, and the group that comes
+ * nearest the level first (the kanji course reaches N3, the word lessons N2, the kanji lessons N1). Lanes with no lesson
+ * count for nothing. With no level chosen: the course, the words from N5, the kanji from 10級. */
+function lessonOrder(level = learnerLevel()) {
+  const jlpt = (lane) => Number(lane.slice(1));
+  const { jlpt: words, kanken } = laneMembers();
+  const filled = (lanes) => Object.keys(lanes).filter((lane) => lanes[lane].length);
+  const word = nearLevelFirst(filled(words), jlpt, level);
+  const kanji = nearLevelFirst(filled(kanken), kankenLevelNumber, level);
+  const course = (window.BunkiKanjiCourse?.listUnits() || []).flatMap((unit) => unit.targets.map((t) => kanjiLevelNumber(t.kanji)));
+  const near = {
+    course: Math.min(9, ...course.map((n) => levelDistance(n, level))),
+    word: levelDistance(word.length ? jlpt(word[0]) : null, level),
+    kanji: levelDistance(kanji.length ? kankenLevelNumber(kanji[0]) : null, level),
+  };
+  const groups = ['course', 'word', 'kanji'].sort((a, b) => near[a] - near[b]);
+  // the old heading stands only where every lane is where it was; a page whose lanes were moved says so
+  const moved = groups[0] !== 'course' || word.join() !== filled(words).join() || kanji.join() !== filled(kanken).join();
+  const title = moved ? [`${level}に近い順に`, `Nearest ${level} first`] : ['入り口から、順に', 'From the entrance, in order'];
+  return { groups, word, kanji, title };
+}
+
+/** The line under Guided test practice. Its one set is N2: with another level chosen (M10) the line says so. */
+function guidedDoorLine() {
+  const level = learnerLevel();
+  return level && level !== 'N2'
+    ? tx('今はN2だけ・解説と語の意味つき', 'N2 only for now · explanations as you go')
+    : tx('解説と語の意味つき', 'Explanations and word meanings as you go');
+}
+
+/** M10 · the study decks with the one nearest the learner's level first (they reach N2 and N1); those with no level keep
+ * their places after them. */
+function decksInOrder() {
+  return nearLevelFirst(DOJO_DECKS, (deck) => Number(/^n([1-5])$/u.exec(deck.id)?.[1]) || null);
+}
+
+/** M10 · no study deck lies below N2: at N5, N4 and N3 the deck list leads with that level's words as the app has them,
+ * in short lessons. `row` is the list's own. */
+function lessonsDeckRow(row) {
+  const level = learnerLevel();
+  const words = ['N5', 'N4', 'N3'].includes(level) ? lessonLaneIds('word', level).length : 0;
+  if (!words) return;
+  row('lessons', tx(`${level}の語・短いレッスンで`, `${level} words · in short lessons`), tx(`${words.toLocaleString('ja-JP')} 語`, `${words.toLocaleString('en-US')} words`), (event) => {
+    keepDoorReturn('lessons', event?.currentTarget, { late: true });
+    S.view = 'lessons';
+    render();
+    // the level's own lane, its head clear of the bar above
+    const lane = document.querySelector(`[data-lesson-section="word:${level}"]`);
+    const bar = document.querySelector('#app > .chrome')?.getBoundingClientRect().bottom || 0;
+    window.scrollTo(0, lane ? lane.getBoundingClientRect().top + window.scrollY - bar - 12 : 0);
+  });
+}
+
+/** The first unit of the kanji course that still has a lesson not done, or null (no course here, or all of it done).
+ * At N3 (M10) the units with a kanji at the level come before the easier ones. */
 function nextCourseUnit() {
   const course = window.BunkiKanjiCourse;
   if (!course) return null;
-  return course.listUnits().find((unit) => ['meaning', 'reading'].some((kind) => !S.lessonsDone?.[course.lessonId(unit.id, kind)])) || null;
+  const units = course.listUnits(), easier = kanjiCourseEasier(units);
+  return [...units].sort((a, b) => easier.has(a.id) - easier.has(b.id)).find((unit) => ['meaning', 'reading'].some((kind) => !S.lessonsDone?.[course.lessonId(unit.id, kind)])) || null;
 }
 
 function deckSittingButton([id, short, sum]) {
@@ -1068,4 +1135,4 @@ function cardDepth(node, now = Date.now()) {
   return stability >= INK_DEPTH.owned ? 'owned' : stability >= INK_DEPTH.recalled ? 'recalled' : 'again';
 }
 
-export { todayDeckDoor, sharedStudyActive, sharedStudyFence, learnerSourceLabel, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { todayDeckDoor, sharedStudyActive, sharedStudyFence, learnerSourceLabel, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
