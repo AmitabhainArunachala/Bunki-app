@@ -47549,10 +47549,10 @@ if (typeof window !== 'undefined' && Object.isExtensible(window)) {
 
 /* ---- a newer version of the app (modules/app-update.mjs) ---- */
 let appUpdates = null;
-/** Nothing is open, typed or playing that loading the page again would lose: the sky at its first view, or a room's
- * own first screen, at its top. */
+/** Nothing is open, typed, playing or just refused by the store that loading the page again would lose: the sky at its
+ * first view, or a room's own first screen, at its top. */
 const nothingBegun = () => (S.view === 'drift' ? !(S.driftDepth > 0) : ['tray', 'shelf', 'dojo', 'me'].includes(S.view)) &&
-  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() &&
+  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() && !(S.storeError && S.storeError === S.lastRecordFailure?.message) &&
   !document.querySelector('dialog[open], #mini, #vocabulary-list-popover, html[data-poster-open], html[data-lens-open], input:focus, textarea:focus');
 function coverForNewVersion() {
   const cover = el('p', 'app-update', (storedUiLang() || S.lang) === 'bi' ? 'Changing to the new version…' : '新しい版にしています…');
