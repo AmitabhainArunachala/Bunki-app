@@ -7,7 +7,9 @@
  *   J  the journey: arrival → six questions → explanation, word and grammar branches that
  *      return to the same place → results and Learn → a fresh context → a sentence of
  *      one's own → the return field; progress survives a reload
- *   S  Session follow-ups are saved in the deck. A separate learner action starts review.
+ *   S  Session follow-ups are saved in the deck. A separate learner action starts review; a word saved from its own
+ *      page is a card in Review at once.
+ *   P  promotion: a word kept earlier and never started is started by the slip's Save, as the same one row
  *   M  moments: the samurai cut, the rematch (block and bow), the crane, quiet · playful ·
  *      dramatic, the off switch, reduced motion, Escape/Skip, no stacking, report reachable
  *   R  restart and restore keep sessions exact and leave other storage alone
@@ -52,7 +54,7 @@ const MOMENTS = process.env.GUIDED_MOMENTS !== '0';
 const ONLY_VIEWPORTS = process.env.GUIDED_VIEWPORTS
   ? process.env.GUIDED_VIEWPORTS.split(',')
   : null;
-const PARTS = new Set((process.env.GUIDED_PARTS || 'journey,moments,restart,held').split(','));
+const PARTS = new Set((process.env.GUIDED_PARTS || 'journey,promotion,moments,restart,held').split(','));
 /* Negative controls: GUIDED_FAULT serves one deliberately broken file, so a run can show that
  * the checks catch the fault. The anchor must exist, or the control would prove nothing. */
 const FAULTS = {
@@ -61,6 +63,18 @@ const FAULTS = {
     file: 'corridor.js',
     from: "if (status.state !== 'take') return 'held';",
     to: "if (status.state !== 'take') return 'held'; return 'added';",
+  },
+  // the page's Save keeps the word and leaves it out of Review
+  'page-save-waits': {
+    file: 'corridor.js',
+    from: 'const start = !personalHost && !completes;',
+    to: 'const start = false;',
+  },
+  // a word kept earlier is called saved and never started
+  'no-promotion': {
+    file: 'corridor.js',
+    from: 'if (shouldPromote && savedItemNeedsStart(existing)) {',
+    to: 'if (false) {',
   },
   // progress is never written: a reload must lose it
   'no-save': {
@@ -633,39 +647,42 @@ async function journey(browser, browserName, viewport) {
         (await page.locator('#sheet').getAttribute('data-node')) === covered.sheet,
       JSON.stringify({ coveredNext, sheet: covered.sheet }),
     );
+    const beforePageSave = await readAppRecord(page);
     await page.locator('#sheet #sheet-take').click();
     // SAVE (2026-11-11): Save asks where the word goes first (a drawer under the bar); Review, the study queue, is picked
     await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
     await page.waitForFunction(
       () => document.querySelector('#sheet #sheet-take')?.getAttribute('aria-pressed') === 'true',
     );
+    // M6: a saved word is a card at once. One row, started and due, with no answer recorded for it
     const savedOutside = await readAppRecord(page);
-    const savedWord = savedOutside.taken.find((row) => row.id === '支障');
+    const savedRows = savedOutside.taken.filter((row) => row.id === '支障');
     check(
-      'S0 entry sheet Save keeps 支障 without starting its review',
-      !!savedWord && savedWord.started === undefined && !(await dueKeys(page)).includes('word:支障'),
+      'S0 entry sheet Save makes 支障 one started card, due and without a grade',
+      !beforePageSave.taken.some((row) => row.id === '支障') &&
+        savedRows.length === 1 && Number.isFinite(savedRows[0].started) &&
+        (await dueKeys(page)).filter((key) => key === 'word:支障').length === 1 &&
+        isDeepStrictEqual(savedOutside.srs, beforePageSave.srs) &&
+        isDeepStrictEqual(savedOutside.revlog, beforePageSave.revlog),
+      JSON.stringify(savedRows),
     );
     await page.locator('#sheet-back').click();
     await page.locator('#sheet').waitFor({ state: 'detached', timeout: 5_000 });
-    await page.locator('#mini[data-from="guided"] #mini-take').waitFor({ timeout: 5_000 });
+    // back in the room, the slip's Save knows that card: it offers to move the word and never starts it a second time
+    await page.locator('#mini[data-from="guided"] #mini-take[aria-pressed="true"]').waitFor({ timeout: 5_000 });
+    await page.waitForTimeout(650);
     await page.locator('#mini #mini-take').click();
-    await page.locator('#mini #mini-review').click();
-    await page.waitForFunction(() => document.getElementById('guided-announcement')?.textContent.includes('支障'));
-    const promoted = await waitForAppRecord(page, (record) =>
-      record.taken.some((row) => row.id === '支障' && Number.isFinite(row.started)),
-    );
-    const startedWord = promoted.taken.find((row) => row.id === '支障');
+    await page.locator('#mini #vocabulary-list-popover.is-chooser[data-chooser="move"]').waitFor({ timeout: 5_000 });
+    const heldSlip = await readAppRecord(page);
     check(
-      'S0a Guided Learn starts that exact row and announces the change without a grade',
-      (await page.locator('#guided-announcement').textContent()) === '支障 · review started' &&
-        (await dueKeys(page)).includes('word:支障') &&
-        !!savedWord &&
-        promoted.taken.filter((row) => row.id === '支障').length === 1 &&
-        isDeepStrictEqual(startedWord, { ...savedWord, started: startedWord.started }) &&
-        isDeepStrictEqual(promoted.srs, savedOutside.srs) &&
-        isDeepStrictEqual(promoted.revlog, savedOutside.revlog) &&
-        (await stored(page)).savedWords.find((row) => row.wordId === 'word_58')?.status === 'existing',
+      'S0a the slip’s Save offers to move that card and starts nothing a second time',
+      isDeepStrictEqual(heldSlip.taken, savedOutside.taken) &&
+        isDeepStrictEqual(heldSlip.srs, savedOutside.srs) &&
+        isDeepStrictEqual(heldSlip.revlog, savedOutside.revlog) &&
+        !((await page.locator('#guided-announcement').textContent()) || '').includes('支障'),
     );
+    await page.keyboard.press('Escape');
+    await page.locator('#vocabulary-list-popover').waitFor({ state: 'detached', timeout: 5_000 });
     check(
       'S0b the word’s slip reads that card as already saved: Saved ✓, live, its lists menu one press away',
       !(await page.locator('#mini #mini-take').isDisabled()) &&
@@ -977,6 +994,11 @@ async function journey(browser, browserName, viewport) {
       JSON.stringify(afterReload) === JSON.stringify(beforeReload),
     );
     check(
+      'S0d the word saved from its page is the same one started card after a reload',
+      savedRows.length === 1 &&
+        isDeepStrictEqual((await readAppRecord(page)).taken.filter((row) => row.id === '支障'), savedRows),
+    );
+    check(
       'J23 reload returns to the same place in the room',
       (await room(page).getAttribute('data-stage')) === 'home' &&
         (await page.locator('.guided-room .gs-duecard').count()) === 1,
@@ -1113,6 +1135,74 @@ async function journey(browser, browserName, viewport) {
     );
   } catch (error) {
     check('journey completed without an exception', false, error.message);
+    await page.screenshot({ path: join(dir, 'zz-failure.png') }).catch(() => {});
+  } finally {
+    check('X3 no page errors', errors.length === 0, errors.join(' | '));
+    problems.push(...errors.map((error) => `${current}: ${error}`));
+    await context.close();
+  }
+}
+
+/* ------------------------------------------------------------- P (promotion) */
+/** A word kept before saving meant starting has a row with no start and no answers. The slip's Save starts that very row;
+ * the session then links it as a word the deck already held. */
+async function promotion(browser, browserName) {
+  current = `${browserName}-promotion`;
+  const dir = join(SHOTS, current);
+  mkdirSync(dir, { recursive: true });
+  const context = await newContext(browser, {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  watchErrors(page, errors);
+  try {
+    await page.route('**/__guided-seed.html', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><title>seed</title>' }));
+    await page.goto(`${origin}/__guided-seed.html`);
+    await page.evaluate(() => localStorage.setItem('kairo-corridor-v1', JSON.stringify({
+      v: 1, taken: [{ t: 'word', id: '支障', label: '支障', ts: 1700000000000 }], srs: {}, revlog: [], obslog: [], readDone: {},
+    })));
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
+    await ready(page);
+    const kept = await readAppRecord(page);
+    check(
+      'P0 the word kept earlier is one row, not started and not due',
+      kept.taken.length === 1 && kept.taken[0].id === '支障' && kept.taken[0].started === undefined &&
+        !(await dueKeys(page)).includes('word:支障'),
+      JSON.stringify(kept.taken),
+    );
+    await openRoomFromHall(page);
+    await act(page, 'setup').click();
+    await act(page, 'start').click();
+    await page.locator('.guided-room .gs-progress [data-index="1"]').click();
+    await act(page, 'explain').click();
+    const door = page.locator('.guided-room .gs-word[data-word="word_58"]').first();
+    await door.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await teachingStage(page, door);
+    await page.locator('#mini #mini-take[aria-pressed="false"]').click();
+    await page.locator('#mini #mini-review').click();
+    const promoted = await waitForAppRecord(page, (record) =>
+      record.taken.some((row) => row.id === '支障' && Number.isFinite(row.started)),
+    );
+    await page.waitForFunction(() => document.getElementById('guided-announcement')?.textContent.includes('支障'));
+    check(
+      'P1 Guided Save starts that exact row and announces the change without a grade',
+      (await page.locator('#guided-announcement').textContent()) === '支障 · review started' &&
+        (await dueKeys(page)).filter((key) => key === 'word:支障').length === 1 &&
+        isDeepStrictEqual(promoted.taken, [{ ...kept.taken[0], started: promoted.taken[0].started }]) &&
+        isDeepStrictEqual(promoted.srs, kept.srs) &&
+        isDeepStrictEqual(promoted.revlog, kept.revlog),
+      JSON.stringify(promoted.taken),
+    );
+    check(
+      'P2 the session links it as a word the deck already held',
+      (await stored(page)).savedWords.find((row) => row.wordId === 'word_58')?.status === 'existing',
+    );
+    await shot(page, dir, '50-promoted');
+  } catch (error) {
+    check('promotion walk completed without an exception', false, error.message);
     await page.screenshot({ path: join(dir, 'zz-failure.png') }).catch(() => {});
   } finally {
     check('X3 no page errors', errors.length === 0, errors.join(' | '));
@@ -1843,6 +1933,7 @@ try {
           await journey(browser, name, viewport);
         }
       }
+      if (PARTS.has('promotion')) await promotion(browser, name);
       if (MOMENTS && PARTS.has('moments')) await switches(browser, name);
       if (PARTS.has('restart')) await restart(browser, name);
       if (PARTS.has('held')) await held(browser, name);

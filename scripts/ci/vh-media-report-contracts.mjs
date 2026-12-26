@@ -227,8 +227,8 @@ export const MEDIA_CASES = Object.freeze({
     'M12 a correct answer never cuts',
     'J9 a correct answer puts Next first',
     'S0c a word page over the retained room holds it: a synthetic Next, 1 and ArrowRight change neither the session nor the page',
-    'S0 entry sheet Save keeps 支障 without starting its review',
-    'S0a Guided Learn starts that exact row and announces the change without a grade',
+    'S0 entry sheet Save makes 支障 one started card, due and without a grade',
+    'S0a the slip’s Save offers to move that card and starts nothing a second time',
     'S0b the word’s slip reads that card as already saved: Saved ✓, live, its lists menu one press away',
     'J10 an explanation before answering marks the answer assisted',
     'J11 a branch opens as its own sheet',
@@ -259,6 +259,7 @@ export const MEDIA_CASES = Object.freeze({
     'J20 the sentence is kept as the learner’s own words',
     'J21 returning, the front door carries what is ready in the deck',
     'J22 reload keeps the whole session',
+    'S0d the word saved from its page is the same one started card after a reload',
     'J23 reload returns to the same place in the room',
     'J24 reload keeps the saved word in Learn',
     'S12 #deck-table counts the two cards explicitly started',
@@ -274,6 +275,12 @@ export const MEDIA_CASES = Object.freeze({
     'A11y results: axe finds no violation in the room',
     'A11y learn: axe finds no violation in the room',
     'A11y return field: axe finds no violation in the room',
+  ],
+  'guided-promotion': [
+    'P0 the word kept earlier is one row, not started and not due',
+    'P1 Guided Save starts that exact row and announces the change without a grade',
+    'P2 the session links it as a word the deck already held',
+    'X3 no page errors',
   ],
   'guided-moments': [
     // INT-VH (2026-10-19): Hfix-1B — the switches walk opens in 日本語 first (its run is the moments run)
@@ -786,7 +793,7 @@ const definitions = {
         ...['390', '1280'].flatMap((width) =>
           MEDIA_CASES['guided-journey'].map((name) => `${e}-${width}/${name}`),
         ),
-        ...['moments', 'reduced', 'restart', 'held'].flatMap((part) =>
+        ...['promotion', 'moments', 'reduced', 'restart', 'held'].flatMap((part) =>
           MEDIA_CASES[`guided-${part}`].map((name) => `${e}-${part}/${name}`),
         ),
       ]),
