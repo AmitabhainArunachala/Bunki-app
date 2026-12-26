@@ -603,6 +603,15 @@ const IN_PAGE = () => {
       // line is read where it stands in the open area and its own element is the topmost thing along it; a line outside
       // the open area waits for a pass that scrolls it clear; a line covered inside it by something else is occluded
       const family = (hit) => !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+      // A native select can be the transparent hit target over its label. Probe the
+      // element immediately below that control so the visible label is measured too.
+      const control = el.closest('label')?.control;
+      const paintedHit = (x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        if (hit === control && hit instanceof HTMLSelectElement && getComputedStyle(hit).opacity === '0')
+          return document.elementsFromPoint(x, y)[1];
+        return hit;
+      };
       // VC-1 (spec item 2) · a line is seen (required) where Hfix-1A saw it: in the open area with its own element topmost
       // somewhere along its midline; a line outside the open area waits for a position that brings it in; a line in it but
       // covered along its whole midline is occluded, as before. A seen line is read where it stands only when no overlay's
@@ -615,7 +624,7 @@ const IN_PAGE = () => {
         const open = own || (q.top >= openTop - 0.5 && q.bottom <= openBottom + 0.5);
         if (!open) { lines.push({ ...entry, state: 'wait', why: 'outside the open area', need: q.top < openTop ? q.top - openTop - 12 : q.bottom - openBottom + 12 }); continue; }
         const ys = (q.top + q.bottom) / 2;
-        const mids = [q.left + 2, (q.left + q.right) / 2, q.right - 2].map((x) => document.elementFromPoint(x, ys));
+        const mids = [q.left + 2, (q.left + q.right) / 2, q.right - 2].map((x) => paintedHit(x, ys));
         if (!mids.some(family)) { lines.push({ ...entry, state: 'occluded' }); continue; }
         const h = q.bottom - q.top, band = { left: q.left + 0.5, right: q.right - 0.5, top: q.top + h * 0.2, bottom: q.bottom - h * 0.2 };
         // obscured: an overlay's box (its fill and border, what the glass hits) meets the band. A band only under an
@@ -626,7 +635,7 @@ const IN_PAGE = () => {
         const shaded = foreignLayers.filter((o) => !meets(o.rect, band) && meets(o.extent, band)).map((o) => o.sel);
         const cols = Math.max(3, Math.min(24, Math.ceil((band.right - band.left) / 6))), foreign = [];
         for (const y of [band.top + 0.25, (band.top + band.bottom) / 2, band.bottom - 0.25]) for (let i = 0; i < cols; i++) {
-          const x = band.left + ((i + 0.5) * (band.right - band.left)) / cols, hit = document.elementFromPoint(x, y);
+          const x = band.left + ((i + 0.5) * (band.right - band.left)) / cols, hit = paintedHit(x, y);
           if (family(hit)) continue;
           const layer = hit && layerOf(hit);
           foreign.push({ x, y, by: layer && layer !== mine ? 'overlay' : hit && !own && inBar(hit) ? 'bar' : 'other', layer: layer?.id ?? null, sel: hit ? path(hit) : null });

@@ -65,13 +65,19 @@ replaceOnce('/* ----------------------------------------------------------------
 STEPS.words = async (page) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await page.evaluate(() => window.openWordWeb('橋', { type: 'word' })); await ready(page);
+  // The passage for 橋 redraws the plate and moves the controls below it. Read the same
+  // native text nodes in the geometry census, the background shot and the scroll passes.
+  await page.locator('.ww[data-ww-centre="word:橋"] .ww-node[data-ww-type="passage"]').first().waitFor();
   await page.locator('.thes-gloss').filter({ hasText: 'to walk' }).first().scrollIntoViewIfNeeded(); await settle(page, 600);
 };
 STEPS.learn = async (page) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await openShelfTools(page); await page.locator('#search').fill('歩く');
-  await page.locator('.search-syn .thes-rel').first().waitFor();
-  await page.locator('.search-syn .thes-rel').first().scrollIntoViewIfNeeded(); await settle(page, 600);
+  // The dictionary can replace the initial result list while WebKit is scrolling it.
+  const relation = page.locator('.search-syn .thes-rel').first();
+  await relation.waitFor(); await settle(page);
+  await relation.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await settle(page, 600);
 };
 /* ------------------------------------------------------------------ run */`);
 if (mode === 'control') replaceOnce("writeFileSync(join(evidence, 'contrast-sweep.json'), JSON.stringify(report, null, 1));",

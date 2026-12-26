@@ -212,7 +212,8 @@ html:is([data-room='search'], [data-room='word-web']) .ww-marks > div { min-widt
 html:is([data-room='search'], [data-room='word-web']) .ww-marks > div:nth-child(3n + 1) { border-left: 0; }
 html:is([data-room='search'], [data-room='word-web']) .ww-marks > div:nth-child(-n + 3) { border-top: 0; }
 html:is([data-room='search'], [data-room='word-web']) .ww-marks dt {
-  overflow: hidden; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; font: 600 var(--type-caption)/1.2 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-ink); text-overflow: ellipsis; white-space: nowrap;
+  background: var(--color-paper);
 }
 body:not(.ui-bi) .ww-marks dt { font-size: var(--type-caption); letter-spacing: 0.04em; text-transform: none; }
 html:is([data-room='search'], [data-room='word-web']) .ww-marks dd {

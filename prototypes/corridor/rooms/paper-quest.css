@@ -81,6 +81,7 @@
   inset: auto 0 0 auto;
   width: 18px;
   height: 18px;
+  /* drawn: the diagonal fold at the bottom corner of the sheet */
   background: linear-gradient(135deg, var(--pq-rule) 48%, var(--pq-ground) 51%);
   pointer-events: none;
 }
