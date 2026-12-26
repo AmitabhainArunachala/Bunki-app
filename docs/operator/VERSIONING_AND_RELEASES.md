@@ -78,6 +78,10 @@ must check these declarations against code; metadata alone cannot prove safety.
    full proof for the exact source tree and transfers the same artifact, or
    runs the complete battery. It checks an existing version's identity before
    deployment and refuses replacement with different source or build bytes.
+   A manual Pages run compares the candidate to the nearest earlier stable
+   version tag on the first-parent history of `main`. This covers a rebase
+   merge whose version bump precedes its final commit. Before the first
+   version tag, the comparison uses the parent commit.
 5. The release job verifies the public manifest and core assets, retrieves the
    admitted package, re-verifies the original producer and full evidence, and
    creates a draft GitHub Release. It uploads all assets before publication.

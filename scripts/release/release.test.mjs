@@ -191,6 +191,7 @@ test('real Git comparison admits a new release and refuses rewritten release his
       );
     commit('First release');
     const base = git('rev-parse', 'HEAD');
+    git('tag', 'v1.0.0');
     assert.throws(() => verifyBase(base, f.root));
     const pr = {
       GITHUB_EVENT_NAME: 'pull_request',
@@ -240,6 +241,34 @@ test('real Git comparison admits a new release and refuses rewritten release his
     assert.throws(() => verifyBase(base, f.root));
     f.save('release.json', baseline());
     assert.throws(() => verifyBase(base, f.root, { allowUnchanged: true }), /history changed/u);
+
+    // A rebase merge can put a commit after the version bump on main.
+    writeFileSync(join(f.root, 'releases/1.0.0.md'), git('show', 'HEAD:releases/1.0.0.md') + '\n');
+    f.save('release.json', next());
+    writeFileSync(
+      join(f.root, 'prototypes/corridor/corridor.js'),
+      `${releaseBlock(next())}\nconst JOURNEY_WRITES = false;\n`,
+    );
+    syncRelease(f.root);
+    const notes = join(f.root, next().notes);
+    writeFileSync(
+      notes,
+      '# Bunki / KAIRO 1.0.1\n\n## Changes\nPatch.\n## Data and compatibility\nSame.\n## Verification\nFull battery.\n',
+    );
+    git('add', '.');
+    commit('Bump to 1.0.1');
+    const manual = { ...push, GITHUB_EVENT_NAME: 'workflow_dispatch' };
+    verifyCandidate(f.root, manual);
+    writeFileSync(notes, readFileSync(notes, 'utf8') + 'Verified on phone.\n');
+    git('add', '.');
+    commit('Complete release notes');
+    verifyCandidate(f.root, manual);
+    git('tag', 'v1.0.1');
+    verifyCandidate(f.root, manual);
+    writeFileSync(join(f.root, 'new.txt'), 'Another change');
+    git('add', '.');
+    commit('Reusing a published version must fail');
+    assert.throws(() => verifyCandidate(f.root, manual), /increasing/u);
   } finally {
     f.close();
   }

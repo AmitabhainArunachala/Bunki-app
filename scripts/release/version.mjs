@@ -253,6 +253,30 @@ export function verifyBase(base, root = ROOT, { allowUnchanged = false } = {}) {
   }
 }
 
+function manualReleaseBase(root) {
+  // A rebase merge can leave the bump several commits behind HEAD. Look back
+  // from its parent so rerunning the tagged release itself remains possible.
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const previous = git(
+    'describe',
+    '--first-parent',
+    '--tags',
+    '--abbrev=0',
+    '--always',
+    '--match',
+    'v[0-9]*.[0-9]*.[0-9]*',
+    '--exclude',
+    '*-*',
+    'HEAD^1',
+  );
+  // Before the first version tag, --always returns the parent commit.
+  if (!previous.startsWith('v')) return git('rev-parse', '--verify', 'HEAD^1');
+  const base = git('rev-parse', '--verify', `refs/tags/${previous}^{commit}`);
+  const manifest = JSON.parse(git('show', `${base}:release.json`));
+  assert.equal(previous, `v${manifest.version}`, 'Previous release tag and manifest disagree');
+  return base;
+}
+
 export function verifyCandidate(root = ROOT, env = process.env) {
   const stable = env.GITHUB_REF === 'refs/heads/main' || env.GITHUB_BASE_REF === 'main';
   const release = verifyRelease(root, { stable });
@@ -260,12 +284,8 @@ export function verifyCandidate(root = ROOT, env = process.env) {
   let base = env.BUNKI_RELEASE_BASE;
   if (pullRequest || (stable && env.GITHUB_EVENT_NAME === 'push'))
     assert(base, 'Release comparison requires the base SHA');
-  // A manual Pages run has no push payload. Compare the release to its first parent on main.
   if (stable && env.GITHUB_EVENT_NAME === 'workflow_dispatch' && !base)
-    base = execFileSync('git', ['rev-parse', '--verify', 'HEAD^1'], {
-      cwd: root,
-      encoding: 'utf8',
-    }).trim();
+    base = manualReleaseBase(root);
   if (base)
     verifyBase(base, root, {
       allowUnchanged: pullRequest && !stable && env.GITHUB_BASE_REF === 'next',
