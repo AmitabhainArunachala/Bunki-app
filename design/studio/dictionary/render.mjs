@@ -343,7 +343,7 @@ ${entry.alsoLine ? text(entry.alsoLine, 'p', 'also') : entry.also?.length ? `<p 
     ['sents', 'Sentences', 'Sentences', sents()],
   ].filter(([, , , inner]) => inner);
   const icon = (w) => `<svg viewBox="0 0 24 18" width="24" height="18" aria-hidden="true"><rect x=".75" y=".75" width="22.5" height="16.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="${23 - w}" y="1" width="${w}" height="16" fill="currentColor"/></svg>`;
-  const none = '<p class="nothing">Nothing in this part has been checked yet. <button type="button" class="go" data-trust="all">Show the AI drafts</button></p>';
+  const none = '<p class="nothing">Nothing in this part has been checked yet. <button type="button" class="go" data-trust="all">Show everything</button></p>';
   const hist = history();
   const html = `<aside id="entry" aria-label="Full entry"><nav aria-label="In this entry"><div class="m"><div class="jump">${bands.map(([id, name]) => `<a href="#e-${id}">${name}</a>`).join('')}<a href="#e-src">Sources</a></div><div id="pane" role="group" aria-label="Width of the entry"><button type="button" data-pane="side" title="Beside the pictures" aria-label="Side: beside the pictures">${icon(8)}</button><button type="button" data-pane="half" title="Half the window" aria-label="Half the window">${icon(12)}</button><button type="button" data-pane="full" title="The whole window" aria-label="Full: the whole window">${icon(22)}</button></div></div></nav>
 <section class="band b-head"><div class="m">${head()}</div></section>
