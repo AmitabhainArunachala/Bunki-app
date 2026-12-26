@@ -9669,13 +9669,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
-          "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+          "head": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
+          "artifactSha256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
           "sourceDirty": false,
-          "runId": "b9b6d592-b767-47a3-ad22-82f48cdcb697",
-          "startedAt": "2026-12-26T12:00:49.211Z",
-          "completedAt": "2026-12-26T12:08:59.729Z",
-          "seconds": 490.518,
+          "runId": "f39cdd90-9a44-4c7c-a7b6-ed4046dfbe4d",
+          "startedAt": "2026-12-26T12:32:13.328Z",
+          "completedAt": "2026-12-26T12:39:35.843Z",
+          "seconds": 442.515,
           "status": "passed",
           "producer": {
             "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
@@ -9700,50 +9700,50 @@
             "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/teacher-drafts-integration/teacher-drafts-integration"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-a02f1b1af",
             "env": {
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration",
-              "KAIRO_GATE_RUN_ID": "b9b6d592-b767-47a3-ad22-82f48cdcb697"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/teacher-drafts-integration/teacher-drafts-integration",
+              "KAIRO_GATE_RUN_ID": "f39cdd90-9a44-4c7c-a7b6-ed4046dfbe4d"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "c5ef937b4a36e34f66224cef5862acb577018b56c209be006f2838f3d8b43611",
+          "evidenceReceiptSha256": "8a6cf75982485b35ec6f468bd31f4f4337afb941a08f9d0e647cb9187fdb16e0",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration.attempt.json",
-            "sha256": "bebebb034255dcf7bb9b4f5738a304bcabc869964acddd302c5dbf662fa2102f"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/teacher-drafts-integration/teacher-drafts-integration.attempt.json",
+            "sha256": "9c8e3eaba893c5a84a41bab0abe47fc5cfced2c1369ce58397b4cd0e0250652d"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/battery.json",
-            "sha256": "5c4355b174f1b110d14a23235f71c228f311f58b9bba75d24d654400ff7d9c43"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/teacher-drafts-integration/battery.json",
+            "sha256": "61003e56c9a9875f4e247dd7a32d6cf5edf4a903d28884def40a9dfeb773872c"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration/receipt.json",
-              "sha256": "261f8d79b977f17edecc73b4d3710587239ca16fe7f4937bb29ad885682ee3d5",
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/teacher-drafts-integration/teacher-drafts-integration/receipt.json",
+              "sha256": "e51a4997878977abc8d1134296566b5dfda7c9fdf6681539dd2474ce2ecc6160",
               "bytes": 131356
             }
           ],
@@ -10009,11 +10009,135 @@
           "meanSeconds": 340.501,
           "medianSeconds": 340.501,
           "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
+        },
+        {
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+              "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "sourceDirty": false,
+              "runId": "b9b6d592-b767-47a3-ad22-82f48cdcb697",
+              "startedAt": "2026-12-26T12:00:49.211Z",
+              "completedAt": "2026-12-26T12:08:59.729Z",
+              "seconds": 490.518,
+              "status": "passed",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+                "sha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+                  "sha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7"
+                },
+                {
+                  "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                  "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration",
+                  "KAIRO_GATE_RUN_ID": "b9b6d592-b767-47a3-ad22-82f48cdcb697"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "c5ef937b4a36e34f66224cef5862acb577018b56c209be006f2838f3d8b43611",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration.attempt.json",
+                "sha256": "bebebb034255dcf7bb9b4f5738a304bcabc869964acddd302c5dbf662fa2102f"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/battery.json",
+                "sha256": "5c4355b174f1b110d14a23235f71c228f311f58b9bba75d24d654400ff7d9c43"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/teacher-drafts-integration/teacher-drafts-integration/receipt.json",
+                  "sha256": "261f8d79b977f17edecc73b4d3710587239ca16fe7f4937bb29ad885682ee3d5",
+                  "bytes": 131356
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+            "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+            "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
+            "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/teacher-drafts-integration"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+                "sha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7"
+              },
+              {
+                "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+              }
+            ]
+          },
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 490.518,
+          "minSeconds": 490.518,
+          "meanSeconds": 490.518,
+          "medianSeconds": 490.518,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+        "sourceHeadAtAudit": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
         "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
         "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
         "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
@@ -10061,10 +10185,10 @@
         ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 490.518,
-      "minSeconds": 490.518,
-      "meanSeconds": 490.518,
-      "medianSeconds": 490.518
+      "maxSeconds": 442.515,
+      "minSeconds": 442.515,
+      "meanSeconds": 442.515,
+      "medianSeconds": 442.515
     },
     {
       "name": "teaching-context",
@@ -13985,16 +14109,15 @@
       "name": "word-saved-answer-mutation-controls",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
         "producer": "prototypes/corridor/tools/test-word-saved-answer.mjs",
-        "producerSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
+        "producerSha256": "94e7b5bb8148806faa60cee228707aceaf588d3e3aceeb75774bf2c3643af5f4",
         "command": ["node", "prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/word-saved-answer-mutation-controls"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/assessment-cloze.mjs",
@@ -14002,39 +14125,39 @@
           },
           {
             "path": "prototypes/corridor/assessment-finalization.mjs",
-            "sha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd"
+            "sha256": "465b0468154940e3c321c6975339465bd3ba0f163360f03f5ebcf761bdfa8408"
           },
           {
             "path": "prototypes/corridor/assessment-learning.mjs",
-            "sha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79"
+            "sha256": "de7a05cfed5389d726d2859b1032f624f575ad580e5a2a652020c772d4bb7bb1"
           },
           {
             "path": "prototypes/corridor/assessment-question-practice.mjs",
-            "sha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4"
+            "sha256": "4c92d9a6df921326929bf980ac5c64bac5136e9e645aa1dfdc0c13404b06e0a2"
           },
           {
             "path": "prototypes/corridor/assessment-v2-controller.mjs",
-            "sha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92"
+            "sha256": "97458865983ac6f3ab11d99848499e03dc441ffa2dd72be7894534cf858b0e7f"
           },
           {
             "path": "prototypes/corridor/corridor.js",
-            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+            "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
           },
           {
             "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
-            "sha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84"
+            "sha256": "12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f"
           },
           {
             "path": "prototypes/corridor/data/share_alike/dict.json",
-            "sha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd"
+            "sha256": "9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d"
           },
           {
             "path": "prototypes/corridor/data/share_alike/words.json",
-            "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+            "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
           },
           {
             "path": "prototypes/corridor/dictionary-worker.js",
-            "sha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7"
+            "sha256": "86c0d9f4198b1803cb426234de8d8067ee75af596e3672173bf2f3c6869e01c5"
           },
           {
             "path": "prototypes/corridor/sentence-drafts.mjs",
@@ -14042,7 +14165,7 @@
           },
           {
             "path": "prototypes/corridor/sentence-practice.mjs",
-            "sha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325"
+            "sha256": "976618e50486dd98f8c3db9860460bf604f1dd1e67dfd2cc3cbc1200eb16a151"
           },
           {
             "path": "prototypes/corridor/teacher-context.mjs",
@@ -14054,267 +14177,46 @@
           },
           {
             "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
-            "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+            "sha256": "94e7b5bb8148806faa60cee228707aceaf588d3e3aceeb75774bf2c3643af5f4"
           },
           {
             "path": "prototypes/corridor/tools/verify-learning-record.mjs",
-            "sha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04"
+            "sha256": "d05e42fd3c43191e7d00e4c8c843187002777bc706ac5b3480de362cdc383b34"
           },
           {
             "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
-            "sha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8"
+            "sha256": "8f551fb494257aa9137ceaece85bc058716c9f08632e1fa6b91e0d45f94f5c11"
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/corridor-learning-entry.ts",
-            "sha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128"
+            "sha256": "b8a5239b8e1e15e8c07dba266e3823e6ececeb82b735937531e935205d5ff3c6"
           },
           {
             "path": "scripts/corridor-record-entry.ts",
             "sha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "word-saved-answer-mutation-controls"
-        }
+        ]
       },
       "sampleCount": 1,
       "samples": [
         {
-          "source": "FULL4",
-          "seconds": 177.94,
+          "source": "local-linux-canonical",
+          "head": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
+          "artifactSha256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+          "sourceDirty": false,
+          "runId": "3d99c1a4-42c3-4892-8689-eeb13258245a",
+          "startedAt": "2026-12-26T12:39:56.635Z",
+          "completedAt": "2026-12-26T12:53:32.229Z",
+          "seconds": 815.594,
           "status": "passed",
-          "startedAt": "2026-10-25T05:26:47.287Z",
-          "completedAt": "2026-10-25T05:29:45.227Z",
-          "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-          "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-          "runId": "aa19a526-d0a0-444c-a604-84c70622b472",
-          "attempt": 1,
-          "attemptReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls.attempt.json",
-            "sha256": "88cb92b7e4436311a13272cd92a9cc4471d2ba6d51cb7c218a61fb9c899a5c8e"
-          },
-          "batteryReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/battery.json",
-            "sha256": "2cf08277160f67dc8be8bb3c8f77b46a800802efee415a61e2e75b5693c981d1"
-          },
-          "proofReceipts": [
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/controls-report.json",
-              "sha256": "449da2078eac29ca792f03996bf2e7976e29844bbf7aaf3edcf8f8d0a9c04f33"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-baseline.json",
-              "sha256": "bbf58d4263525365c9df93c7eed0de62f6a1227c76c75f608c0fdf8c3d8162fc"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C1.json",
-              "sha256": "cc4ef5fbc9b996faba8b65297d393845ba5457373ae7c9760afe62634d4d90ed"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C2.json",
-              "sha256": "0bcadb8af0b6bda1a7498ca2b1586af2d0dd5083a8c2d6873f47f312933e2638"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C3.json",
-              "sha256": "e8da8d2734144e4b75e3a1cc379bc91de3e2f1731724470151eab043c15bac6d"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C4.json",
-              "sha256": "9e01aab29a414b07230e8859c587701dbf31f29d2ddc0a65285fe444e6f4d175"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C5.json",
-              "sha256": "e77c40c461750105bf9ac8c1684937110d8a4a28e2fbc67e07c3a0898750b84c"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C6a.json",
-              "sha256": "96403f4142315b263ab2b8f3eaa40d35c78df7523187d74d680687b8347a2129"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C7.json",
-              "sha256": "2dd19902062f7463062dd280db6734ce3a4887f1f93a7c639b68af4a8273a1c8"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C8.json",
-              "sha256": "be649348fa81db74e66ecf89657898cf91ee8ba96013c1f6e129f550c53b11be"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C9r.json",
-              "sha256": "ecebf382448e226bd5103d6e7f73c52428813890a9af0a7719f60708298bd33f"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C9s.json",
-              "sha256": "9c5d11f85d7d97034e32670c1f15eb707675c56941a9ab4bc76442dbff25d835"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C10.json",
-              "sha256": "9925d96081a95a5f5511024cb774dc87854cfe0d1d2e496c65778b351f7004a7"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C11.json",
-              "sha256": "9f5e57a23bf8a7a300aa809cc8569242cd3aeeb5349267cba3ce312177456fe2"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C12.json",
-              "sha256": "9f98b327deb1f208efe502671cc6f9c96d99ffeaf86ca607149e5ad4366dd50c"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C13.json",
-              "sha256": "1f6a96e28bb14776005373ba61c97da899d0786c1f3a91d0c2c7def6f7adf8c4"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C14.json",
-              "sha256": "f60dea806ee0f90503b9c466ff5981ef87ba7ff2a7a78c4823bda7c99d16ae89"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C15.json",
-              "sha256": "fff1d9eda60bf4c50d2d8e6af0ad53da22fff9f29c0e1c3b98ba6da5eb93f292"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C16.json",
-              "sha256": "0c1c010663bdc14264376fccc0ce8e0e36959a3f395508caf6add625583ec6ac"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C18.json",
-              "sha256": "a7a9d532fc19eca9762349746faf79ec7665e7ff140fe898a4138518e22b6bcd"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C19.json",
-              "sha256": "048a3bcbfec5eac2f8efaad11723f6c29b039c608e392f629d1cdad200c77f36"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C17.json",
-              "sha256": "7e3df3561c97964e0bfb63f5b057c298faf7054c9280ddd9cc9a311ca1e787c1"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS1.json",
-              "sha256": "013a73120cc7024a95dd318f2dfbe9e3d01101cf27af8d5c5f6a1cff8711de0d"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS2.json",
-              "sha256": "a78098cd5cf5de1519c960fb5ccb2724c8efd983d270fadc0160ea8046f2b9ec"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS3.json",
-              "sha256": "fe771c4146f515bc7b6c33361f93f2cca44562982d69f473c010d6cfc82e6d44"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS4.json",
-              "sha256": "7a2360d6706acacaa9dd25d81fd9401f491a547e79c40ebd911755d0a55fbbd5"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS4b.json",
-              "sha256": "f9d8e065fcd105ee1614fead32ffa3dd790ef8aa21b3e2ee6e1cc02204169fe9"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS5.json",
-              "sha256": "ec1fcba2feb43887165dc5df37b4e7162013d206ae5ba3d2fa80d1aafe359341"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KC1.json",
-              "sha256": "6929ba3cbfbbac51772b0afe005dc73e0824832bfb7ee96f7d02ad4266288ed6"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR1.json",
-              "sha256": "733f14de6acda92b894aa9c9813fcb7d72160d32c7f032833c95174d641feff2"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KP3.json",
-              "sha256": "7f6c54d4862204c4b144e74baca752e22082c55de6fcc9b2f76969355059e78a"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KP3b.json",
-              "sha256": "769bb5fd9cd3ecabdd42835640c0512bc516a11fc723768b9fd8d0f6c9cb22c4"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KB1.json",
-              "sha256": "819c61402c8e1390653c97618da57f168dc2c3c44828e9730ac7a0e1a3b6e2b8"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR3.json",
-              "sha256": "b147ceda8195ecf173edca02056f0c7dfbc38a9a42e9fa574e66256d3d0e7c75"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR3t.json",
-              "sha256": "902ea07f0ceff187cc2cace4e149c3bb9898f3dd12d64d44eb7aae3a9c184686"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KX5.json",
-              "sha256": "1460497bee59763c3948fd19c72419476d5df3fab420e0f25b2ac244eae3d3f6"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-baseline.json",
-              "sha256": "6c20348ffa6af3e6a9f77a267ed917b84291a78a72aef938101ad7194bb4b478"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-baseline-APHIuE/learning-record.json",
-              "sha256": "3b157853bf72b22a8ecdbafd9386e8ed500e1c0ebad409c52ac07ccf274ef715"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-RB.json",
-              "sha256": "a23f9f0ae7cd30876b6992c4a9d6169e6f8f381affbedc887944b2b79b40bcaa"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-RB-Or4J7y/learning-record.json",
-              "sha256": "0a72fab1bf32f7a7c31c190fc40da44faee4d5824248dd51ddd109c7d844ec2f"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-C6b.json",
-              "sha256": "3f09306eed930da9f6ca6e2331bcf45e17de6df6aaa523c2150d40005f093808"
-            },
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-C6b-ZrWThf/learning-record.json",
-              "sha256": "76476397d05fb1c3d95a7c703001058cc34396419fccefc6d75edd3c92396c3e"
-            }
-          ],
-          "declaredInvocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
-            "cwd": ".",
-            "env": {
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls"
-            }
-          },
-          "invocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
-            "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
-            "env": {
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls",
-              "KAIRO_GATE_RUN_ID": "aa19a526-d0a0-444c-a604-84c70622b472"
-            },
-            "instrumentation": "none"
-          },
-          "evidenceReceiptSha256": "09ad29fe5fdb67912b82862e1a26ea1e98e503f68505ee26cee403812985ad61",
           "producer": {
             "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
-            "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+            "sha256": "94e7b5bb8148806faa60cee228707aceaf588d3e3aceeb75774bf2c3643af5f4"
           },
-          "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
           "commandInputs": [
             {
               "path": "prototypes/corridor/assessment-cloze.mjs",
@@ -14322,39 +14224,39 @@
             },
             {
               "path": "prototypes/corridor/assessment-finalization.mjs",
-              "sha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd"
+              "sha256": "465b0468154940e3c321c6975339465bd3ba0f163360f03f5ebcf761bdfa8408"
             },
             {
               "path": "prototypes/corridor/assessment-learning.mjs",
-              "sha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79"
+              "sha256": "de7a05cfed5389d726d2859b1032f624f575ad580e5a2a652020c772d4bb7bb1"
             },
             {
               "path": "prototypes/corridor/assessment-question-practice.mjs",
-              "sha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4"
+              "sha256": "4c92d9a6df921326929bf980ac5c64bac5136e9e645aa1dfdc0c13404b06e0a2"
             },
             {
               "path": "prototypes/corridor/assessment-v2-controller.mjs",
-              "sha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92"
+              "sha256": "97458865983ac6f3ab11d99848499e03dc441ffa2dd72be7894534cf858b0e7f"
             },
             {
               "path": "prototypes/corridor/corridor.js",
-              "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+              "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
             },
             {
               "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
-              "sha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84"
+              "sha256": "12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f"
             },
             {
               "path": "prototypes/corridor/data/share_alike/dict.json",
-              "sha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd"
+              "sha256": "9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d"
             },
             {
               "path": "prototypes/corridor/data/share_alike/words.json",
-              "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+              "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
             },
             {
               "path": "prototypes/corridor/dictionary-worker.js",
-              "sha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7"
+              "sha256": "86c0d9f4198b1803cb426234de8d8067ee75af596e3672173bf2f3c6869e01c5"
             },
             {
               "path": "prototypes/corridor/sentence-drafts.mjs",
@@ -14362,7 +14264,7 @@
             },
             {
               "path": "prototypes/corridor/sentence-practice.mjs",
-              "sha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325"
+              "sha256": "976618e50486dd98f8c3db9860460bf604f1dd1e67dfd2cc3cbc1200eb16a151"
             },
             {
               "path": "prototypes/corridor/teacher-context.mjs",
@@ -14374,169 +14276,294 @@
             },
             {
               "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
-              "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+              "sha256": "94e7b5bb8148806faa60cee228707aceaf588d3e3aceeb75774bf2c3643af5f4"
             },
             {
               "path": "prototypes/corridor/tools/verify-learning-record.mjs",
-              "sha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04"
+              "sha256": "d05e42fd3c43191e7d00e4c8c843187002777bc706ac5b3480de362cdc383b34"
             },
             {
               "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
-              "sha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8"
+              "sha256": "8f551fb494257aa9137ceaece85bc058716c9f08632e1fa6b91e0d45f94f5c11"
             },
             {
               "path": "scripts/build-reading-module.mjs",
-              "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
             },
             {
               "path": "scripts/corridor-learning-entry.ts",
-              "sha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128"
+              "sha256": "b8a5239b8e1e15e8c07dba266e3823e6ececeb82b735937531e935205d5ff3c6"
             },
             {
               "path": "scripts/corridor-record-entry.ts",
               "sha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0"
             }
-          ]
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-a02f1b1af",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls",
+              "KAIRO_GATE_RUN_ID": "3d99c1a4-42c3-4892-8689-eeb13258245a"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "1088c53b644ae20ae48e0c77f61281c22726d795b25de3280548fe771b278e5e",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls.attempt.json",
+            "sha256": "7a58c1d619035b6be01f5415335704c478e1693c1ae2311c3d08c556c0be6a30"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/battery.json",
+            "sha256": "ae5106621c47b4a3cd7d2ebb36e2ae6d87485ca27ae465306c3b6c014e52ff12"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/controls-report.json",
+              "sha256": "81bfeafec79eddc05288c27c3b36bb62a50014c81c92d9c508a439dcfb2bc8de",
+              "bytes": 51536
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-baseline.json",
+              "sha256": "0588d8de56ac6e8273b07de45370c501bb1308294d419ac7f57e051fd8f987bd",
+              "bytes": 15704
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C1.json",
+              "sha256": "44a86a8ad52895462fd3f0a1730f7ceb4a419773471762131e71afb68f123063",
+              "bytes": 16056
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C2.json",
+              "sha256": "8fe19c82cf76ec94d59348009a0f54b359d1630b51d547e23804c8141cc931ae",
+              "bytes": 16571
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C3.json",
+              "sha256": "a8a99342bfcfb91ffec2ecc8f297231a834ce7b6451a23d8d1e5da07c2e2994f",
+              "bytes": 16311
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C4.json",
+              "sha256": "e8b9297590d3dcf4bc08a0896c9406c7f8f4618ea8876d61c796ef41990586c0",
+              "bytes": 16262
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C5.json",
+              "sha256": "bb77bc19357b561af198c62756ad32281a10d301bb7f9c4e47376e4ebb911ca7",
+              "bytes": 16325
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C6a.json",
+              "sha256": "94d39a189cd3a82bfe046b99e96bf252fe4627b4c1fd0046ce95e7c0b04235f8",
+              "bytes": 16257
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C7.json",
+              "sha256": "e29fd5c041cd03d0970a727b5fb79fa60441ae3a1c574ad8db0eb70559f8664d",
+              "bytes": 16172
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C8.json",
+              "sha256": "d9a33e58456ba178e3915d28ec6bae8cf1dcbe193d22945a10e6c77c5db3f369",
+              "bytes": 16124
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C9r.json",
+              "sha256": "e95f385ca4534c3816265a8285901fc8d2c656bcf4e83140265f969bb0fd8213",
+              "bytes": 16217
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C9s.json",
+              "sha256": "727d8506fc34ea7332414cb155ca8a71d8911b592ad0c9c93d2531dcba119e0a",
+              "bytes": 16149
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C10.json",
+              "sha256": "a2214849141da04b52b0b9b6babb9aec7dc92c4d8e72de1307639c54eca3fb2d",
+              "bytes": 16094
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C11.json",
+              "sha256": "d01fb5e5ea4a944821ef5bcec8bdef82d7844d0dcc03f0fca750763eaf8e2502",
+              "bytes": 16197
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C12.json",
+              "sha256": "2f685d28a7f079e96d81fb907e6119cb367c41c03ea0742939d03f71f5463a85",
+              "bytes": 16107
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C13.json",
+              "sha256": "a53561b79ecbd3287526b236529e0b2bf4728d3bb9fc11ea66449f3ee3dc18ea",
+              "bytes": 16099
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C14.json",
+              "sha256": "8098e96dfc5b140c5b072c4c7df8741c5c64705c72eeb224cddd773b157f5507",
+              "bytes": 16117
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C15.json",
+              "sha256": "de1bca846c24f1c9a5161918682d0eeca1f6670d7e99ed967956792ef9febbfc",
+              "bytes": 16050
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C16.json",
+              "sha256": "1e7e63f324ec95a19c5b79863373aedbea0517f91200fd6f2e4fa674658f9ffa",
+              "bytes": 16162
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C18.json",
+              "sha256": "8654920b735e8bfc25e601d1317b1b478a814c9c209e0390488b6ba8c2c46c2d",
+              "bytes": 16199
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C19.json",
+              "sha256": "7979d0435d515d5c3f272c826196a1b3718886fe10518337417cf0db99daa009",
+              "bytes": 16304
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-C17.json",
+              "sha256": "ffd370fbbd1929edbed0ab9e2d23d021277ca7d6ab2e830638edeadf41a2919e",
+              "bytes": 16228
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS1.json",
+              "sha256": "51198073a263e779cc5cc85deaffc7f6625f34290dcc8a9a546ac06ead65ab7d",
+              "bytes": 16202
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS2.json",
+              "sha256": "0b0b972536609831f01388e3c80b2cb6b987580132fe68edc800bec8e202b6e4",
+              "bytes": 16350
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS3.json",
+              "sha256": "dd574f35cf654337adc70689dc574c5ba3a3f12e9e51a88e78c955244671a82f",
+              "bytes": 16482
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS4.json",
+              "sha256": "6940f3ce98246796c4a6d4f1b4206ff6076b3c1cbec685e2c8194a359aae662d",
+              "bytes": 16229
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS4b.json",
+              "sha256": "7bc31db1cfa3e44013b944282e1944d41d23152acaf61ca9e97109794adcacd0",
+              "bytes": 16267
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KS5.json",
+              "sha256": "959d3c3daf4c4d14fa0562bc5e461d7da2d3059c92c4cc4e3ffd4930d1113176",
+              "bytes": 16236
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KC1.json",
+              "sha256": "6062fcc1e751f2f7902ddc19b7ad5e961139c5ff981f5170eca32c0f8b0409e9",
+              "bytes": 16182
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KR1.json",
+              "sha256": "af67b1acef5655894639dcf9cfc0648dc5f13948946bc4fed5b476850a934fc4",
+              "bytes": 16135
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KP3.json",
+              "sha256": "27327961cbd9b231e80de5a2eb16357016a7302e54f85fa0201f0b17f23002aa",
+              "bytes": 16276
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KP3b.json",
+              "sha256": "be9754ab33af9a9d7ea59dc80b16be25b01bd589d514b4d79ffba35f69097114",
+              "bytes": 16238
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KB1.json",
+              "sha256": "2eb8f81d685cbe7930b5086d4fbdf19b9fdfb5fe04736e2b17ebefb66e7a7786",
+              "bytes": 16163
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KR3.json",
+              "sha256": "dfc1a51428172336e94f1fc4939071414b39355a196108604c9b28d7de2c0142",
+              "bytes": 16239
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KR3t.json",
+              "sha256": "bc7a395d6384cb0e7f7aca0c2b5e74e6a08d97cc920746897c5a9a25fb2039d7",
+              "bytes": 16217
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/tap-KX5.json",
+              "sha256": "f0f6111759f06fe2bc189596016d036190239a4da51546d0b52ca06ca28eb6cb",
+              "bytes": 16227
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/learning-baseline.json",
+              "sha256": "fffaefeb0e884c5a96d1480636ca643603e9e4b73a0d225e899553adbb9dd68a",
+              "bytes": 15383
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/learning-baseline-h07ORQ/learning-record.json",
+              "sha256": "9d9340dcef68e04902005f5515158a2019fddf8b3d6f0d64db189783fbb9220f",
+              "bytes": 10702
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/learning-RB.json",
+              "sha256": "5312cdf5a67ad573ca544a08b8bb9c792ae6c1b4b7a6733ce6baa8cc556392b8",
+              "bytes": 16022
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/learning-RB-23A9bH/learning-record.json",
+              "sha256": "4fde4c2e3b1ea567d25e7668564dae28abcb7504d2395e388833f09d168f321d",
+              "bytes": 13309
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/children/learning-C6b.json",
+              "sha256": "7004d275ba014edfd26e07f72c7521d56323ed11499cfcb9c50892fa0ca6417c",
+              "bytes": 15834
+            },
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/word-saved-answer-mutation-controls/word-saved-answer-mutation-controls/learning-C6b-Dk13ip/learning-record.json",
+              "sha256": "02fedfdfdc8b54eff4bca78d2629fa9a338d061ca46f5075dd7be63387fb0a5b",
+              "bytes": 11397
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
         }
       ],
       "wrapperWallTimeMeasured": true,
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
-      "currentInputComparison": {
-        "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ],
-        "focusedConsumedPathComparison": [
-          {
-            "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
-            "candidateSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
-            "currentCommittedSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
-            "candidateSha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8",
-            "currentCommittedSha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/tools/verify-learning-record.mjs",
-            "candidateSha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04",
-            "currentCommittedSha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "candidateSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
-            "candidateSha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84",
-            "currentCommittedSha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/data/share_alike/dict.json",
-            "candidateSha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd",
-            "currentCommittedSha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/data/share_alike/words.json",
-            "candidateSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
-            "currentCommittedSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/dictionary-worker.js",
-            "candidateSha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7",
-            "currentCommittedSha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7",
-            "materialized": true
-          },
-          {
-            "path": "scripts/build-reading-module.mjs",
-            "candidateSha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898",
-            "currentCommittedSha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898",
-            "materialized": true
-          },
-          {
-            "path": "scripts/corridor-record-entry.ts",
-            "candidateSha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0",
-            "currentCommittedSha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0",
-            "materialized": true
-          },
-          {
-            "path": "scripts/corridor-learning-entry.ts",
-            "candidateSha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128",
-            "currentCommittedSha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/assessment-learning.mjs",
-            "candidateSha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79",
-            "currentCommittedSha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/assessment-cloze.mjs",
-            "candidateSha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560",
-            "currentCommittedSha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/assessment-question-practice.mjs",
-            "candidateSha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4",
-            "currentCommittedSha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/assessment-v2-controller.mjs",
-            "candidateSha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92",
-            "currentCommittedSha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/teacher-context.mjs",
-            "candidateSha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687",
-            "currentCommittedSha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/sentence-practice.mjs",
-            "candidateSha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325",
-            "currentCommittedSha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/teacher-drafts.mjs",
-            "candidateSha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585",
-            "currentCommittedSha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/sentence-drafts.mjs",
-            "candidateSha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d",
-            "currentCommittedSha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/assessment-finalization.mjs",
-            "candidateSha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd",
-            "currentCommittedSha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd",
-            "materialized": true
-          }
-        ]
-      },
       "previousContract": {
         "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
@@ -14556,10 +14583,10 @@
         ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 177.94,
-      "minSeconds": 177.94,
-      "medianSeconds": 177.94,
-      "meanSeconds": 177.94,
+      "maxSeconds": 815.594,
+      "minSeconds": 815.594,
+      "medianSeconds": 815.594,
+      "meanSeconds": 815.594,
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -14816,6 +14843,572 @@
               ]
             }
           ]
+        },
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+            "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+            "producer": "prototypes/corridor/tools/test-word-saved-answer.mjs",
+            "producerSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
+            "command": [
+              "node",
+              "prototypes/corridor/tools/test-word-saved-answer.mjs",
+              "--controls"
+            ],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/word-saved-answer-mutation-controls"
+            },
+            "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/assessment-cloze.mjs",
+                "sha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560"
+              },
+              {
+                "path": "prototypes/corridor/assessment-finalization.mjs",
+                "sha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd"
+              },
+              {
+                "path": "prototypes/corridor/assessment-learning.mjs",
+                "sha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79"
+              },
+              {
+                "path": "prototypes/corridor/assessment-question-practice.mjs",
+                "sha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4"
+              },
+              {
+                "path": "prototypes/corridor/assessment-v2-controller.mjs",
+                "sha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92"
+              },
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
+                "sha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84"
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/dict.json",
+                "sha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd"
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/words.json",
+                "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+              },
+              {
+                "path": "prototypes/corridor/dictionary-worker.js",
+                "sha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7"
+              },
+              {
+                "path": "prototypes/corridor/sentence-drafts.mjs",
+                "sha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d"
+              },
+              {
+                "path": "prototypes/corridor/sentence-practice.mjs",
+                "sha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325"
+              },
+              {
+                "path": "prototypes/corridor/teacher-context.mjs",
+                "sha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687"
+              },
+              {
+                "path": "prototypes/corridor/teacher-drafts.mjs",
+                "sha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585"
+              },
+              {
+                "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-learning-record.mjs",
+                "sha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04"
+              },
+              {
+                "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
+                "sha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8"
+              },
+              {
+                "path": "scripts/build-reading-module.mjs",
+                "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+              },
+              {
+                "path": "scripts/corridor-learning-entry.ts",
+                "sha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128"
+              },
+              {
+                "path": "scripts/corridor-record-entry.ts",
+                "sha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0"
+              }
+            ],
+            "sourceAudit": {
+              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
+              "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
+              "gate": "word-saved-answer-mutation-controls"
+            }
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "FULL4",
+              "seconds": 177.94,
+              "status": "passed",
+              "startedAt": "2026-10-25T05:26:47.287Z",
+              "completedAt": "2026-10-25T05:29:45.227Z",
+              "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+              "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+              "runId": "aa19a526-d0a0-444c-a604-84c70622b472",
+              "attempt": 1,
+              "attemptReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls.attempt.json",
+                "sha256": "88cb92b7e4436311a13272cd92a9cc4471d2ba6d51cb7c218a61fb9c899a5c8e"
+              },
+              "batteryReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/battery.json",
+                "sha256": "2cf08277160f67dc8be8bb3c8f77b46a800802efee415a61e2e75b5693c981d1"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/controls-report.json",
+                  "sha256": "449da2078eac29ca792f03996bf2e7976e29844bbf7aaf3edcf8f8d0a9c04f33"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-baseline.json",
+                  "sha256": "bbf58d4263525365c9df93c7eed0de62f6a1227c76c75f608c0fdf8c3d8162fc"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C1.json",
+                  "sha256": "cc4ef5fbc9b996faba8b65297d393845ba5457373ae7c9760afe62634d4d90ed"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C2.json",
+                  "sha256": "0bcadb8af0b6bda1a7498ca2b1586af2d0dd5083a8c2d6873f47f312933e2638"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C3.json",
+                  "sha256": "e8da8d2734144e4b75e3a1cc379bc91de3e2f1731724470151eab043c15bac6d"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C4.json",
+                  "sha256": "9e01aab29a414b07230e8859c587701dbf31f29d2ddc0a65285fe444e6f4d175"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C5.json",
+                  "sha256": "e77c40c461750105bf9ac8c1684937110d8a4a28e2fbc67e07c3a0898750b84c"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C6a.json",
+                  "sha256": "96403f4142315b263ab2b8f3eaa40d35c78df7523187d74d680687b8347a2129"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C7.json",
+                  "sha256": "2dd19902062f7463062dd280db6734ce3a4887f1f93a7c639b68af4a8273a1c8"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C8.json",
+                  "sha256": "be649348fa81db74e66ecf89657898cf91ee8ba96013c1f6e129f550c53b11be"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C9r.json",
+                  "sha256": "ecebf382448e226bd5103d6e7f73c52428813890a9af0a7719f60708298bd33f"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C9s.json",
+                  "sha256": "9c5d11f85d7d97034e32670c1f15eb707675c56941a9ab4bc76442dbff25d835"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C10.json",
+                  "sha256": "9925d96081a95a5f5511024cb774dc87854cfe0d1d2e496c65778b351f7004a7"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C11.json",
+                  "sha256": "9f5e57a23bf8a7a300aa809cc8569242cd3aeeb5349267cba3ce312177456fe2"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C12.json",
+                  "sha256": "9f98b327deb1f208efe502671cc6f9c96d99ffeaf86ca607149e5ad4366dd50c"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C13.json",
+                  "sha256": "1f6a96e28bb14776005373ba61c97da899d0786c1f3a91d0c2c7def6f7adf8c4"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C14.json",
+                  "sha256": "f60dea806ee0f90503b9c466ff5981ef87ba7ff2a7a78c4823bda7c99d16ae89"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C15.json",
+                  "sha256": "fff1d9eda60bf4c50d2d8e6af0ad53da22fff9f29c0e1c3b98ba6da5eb93f292"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C16.json",
+                  "sha256": "0c1c010663bdc14264376fccc0ce8e0e36959a3f395508caf6add625583ec6ac"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C18.json",
+                  "sha256": "a7a9d532fc19eca9762349746faf79ec7665e7ff140fe898a4138518e22b6bcd"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C19.json",
+                  "sha256": "048a3bcbfec5eac2f8efaad11723f6c29b039c608e392f629d1cdad200c77f36"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-C17.json",
+                  "sha256": "7e3df3561c97964e0bfb63f5b057c298faf7054c9280ddd9cc9a311ca1e787c1"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS1.json",
+                  "sha256": "013a73120cc7024a95dd318f2dfbe9e3d01101cf27af8d5c5f6a1cff8711de0d"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS2.json",
+                  "sha256": "a78098cd5cf5de1519c960fb5ccb2724c8efd983d270fadc0160ea8046f2b9ec"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS3.json",
+                  "sha256": "fe771c4146f515bc7b6c33361f93f2cca44562982d69f473c010d6cfc82e6d44"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS4.json",
+                  "sha256": "7a2360d6706acacaa9dd25d81fd9401f491a547e79c40ebd911755d0a55fbbd5"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS4b.json",
+                  "sha256": "f9d8e065fcd105ee1614fead32ffa3dd790ef8aa21b3e2ee6e1cc02204169fe9"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KS5.json",
+                  "sha256": "ec1fcba2feb43887165dc5df37b4e7162013d206ae5ba3d2fa80d1aafe359341"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KC1.json",
+                  "sha256": "6929ba3cbfbbac51772b0afe005dc73e0824832bfb7ee96f7d02ad4266288ed6"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR1.json",
+                  "sha256": "733f14de6acda92b894aa9c9813fcb7d72160d32c7f032833c95174d641feff2"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KP3.json",
+                  "sha256": "7f6c54d4862204c4b144e74baca752e22082c55de6fcc9b2f76969355059e78a"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KP3b.json",
+                  "sha256": "769bb5fd9cd3ecabdd42835640c0512bc516a11fc723768b9fd8d0f6c9cb22c4"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KB1.json",
+                  "sha256": "819c61402c8e1390653c97618da57f168dc2c3c44828e9730ac7a0e1a3b6e2b8"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR3.json",
+                  "sha256": "b147ceda8195ecf173edca02056f0c7dfbc38a9a42e9fa574e66256d3d0e7c75"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KR3t.json",
+                  "sha256": "902ea07f0ceff187cc2cace4e149c3bb9898f3dd12d64d44eb7aae3a9c184686"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/tap-KX5.json",
+                  "sha256": "1460497bee59763c3948fd19c72419476d5df3fab420e0f25b2ac244eae3d3f6"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-baseline.json",
+                  "sha256": "6c20348ffa6af3e6a9f77a267ed917b84291a78a72aef938101ad7194bb4b478"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-baseline-APHIuE/learning-record.json",
+                  "sha256": "3b157853bf72b22a8ecdbafd9386e8ed500e1c0ebad409c52ac07ccf274ef715"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-RB.json",
+                  "sha256": "a23f9f0ae7cd30876b6992c4a9d6169e6f8f381affbedc887944b2b79b40bcaa"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-RB-Or4J7y/learning-record.json",
+                  "sha256": "0a72fab1bf32f7a7c31c190fc40da44faee4d5824248dd51ddd109c7d844ec2f"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/children/learning-C6b.json",
+                  "sha256": "3f09306eed930da9f6ca6e2331bcf45e17de6df6aaa523c2150d40005f093808"
+                },
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls/learning-C6b-ZrWThf/learning-record.json",
+                  "sha256": "76476397d05fb1c3d95a7c703001058cc34396419fccefc6d75edd3c92396c3e"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls"
+                }
+              },
+              "invocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+                "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/word-saved-answer-mutation-controls/attempt-1/word-saved-answer-mutation-controls",
+                  "KAIRO_GATE_RUN_ID": "aa19a526-d0a0-444c-a604-84c70622b472"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "09ad29fe5fdb67912b82862e1a26ea1e98e503f68505ee26cee403812985ad61",
+              "producer": {
+                "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+              },
+              "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/assessment-cloze.mjs",
+                  "sha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560"
+                },
+                {
+                  "path": "prototypes/corridor/assessment-finalization.mjs",
+                  "sha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd"
+                },
+                {
+                  "path": "prototypes/corridor/assessment-learning.mjs",
+                  "sha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79"
+                },
+                {
+                  "path": "prototypes/corridor/assessment-question-practice.mjs",
+                  "sha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4"
+                },
+                {
+                  "path": "prototypes/corridor/assessment-v2-controller.mjs",
+                  "sha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92"
+                },
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+                },
+                {
+                  "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
+                  "sha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84"
+                },
+                {
+                  "path": "prototypes/corridor/data/share_alike/dict.json",
+                  "sha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd"
+                },
+                {
+                  "path": "prototypes/corridor/data/share_alike/words.json",
+                  "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+                },
+                {
+                  "path": "prototypes/corridor/dictionary-worker.js",
+                  "sha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7"
+                },
+                {
+                  "path": "prototypes/corridor/sentence-drafts.mjs",
+                  "sha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d"
+                },
+                {
+                  "path": "prototypes/corridor/sentence-practice.mjs",
+                  "sha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325"
+                },
+                {
+                  "path": "prototypes/corridor/teacher-context.mjs",
+                  "sha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687"
+                },
+                {
+                  "path": "prototypes/corridor/teacher-drafts.mjs",
+                  "sha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585"
+                },
+                {
+                  "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                  "sha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-learning-record.mjs",
+                  "sha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04"
+                },
+                {
+                  "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
+                  "sha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8"
+                },
+                {
+                  "path": "scripts/build-reading-module.mjs",
+                  "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+                },
+                {
+                  "path": "scripts/corridor-learning-entry.ts",
+                  "sha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128"
+                },
+                {
+                  "path": "scripts/corridor-record-entry.ts",
+                  "sha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0"
+                }
+              ]
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
+            "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
+            "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+          ],
+          "currentInputComparison": {
+            "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
+            "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+            "changedInputs": [],
+            "limits": [
+              "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
+              "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
+            ],
+            "focusedConsumedPathComparison": [
+              {
+                "path": "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                "candidateSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
+                "currentCommittedSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/tools/word-saved-answer-controls.mjs",
+                "candidateSha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8",
+                "currentCommittedSha256": "2dcf418e970150e7369a6d7c637cd78a342771cbc530c58862fb5428c99cc3e8",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-learning-record.mjs",
+                "candidateSha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04",
+                "currentCommittedSha256": "a237b3c8b0d202eeb4ae1b29052444a8c701da3b7e07f30e0f659e2ea80c9b04",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "candidateSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
+                "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/dict-v2/index.json",
+                "candidateSha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84",
+                "currentCommittedSha256": "d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/dict.json",
+                "candidateSha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd",
+                "currentCommittedSha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/words.json",
+                "candidateSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
+                "currentCommittedSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/dictionary-worker.js",
+                "candidateSha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7",
+                "currentCommittedSha256": "316ff6fd53b555c38be093634c251c6ea0e8eb5a36b31d6eef0e5797a91dcaf7",
+                "materialized": true
+              },
+              {
+                "path": "scripts/build-reading-module.mjs",
+                "candidateSha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898",
+                "currentCommittedSha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898",
+                "materialized": true
+              },
+              {
+                "path": "scripts/corridor-record-entry.ts",
+                "candidateSha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0",
+                "currentCommittedSha256": "63111bc6c1401494eb2aa342017ae0412e39377e580ca4951937a2cb96f3bae0",
+                "materialized": true
+              },
+              {
+                "path": "scripts/corridor-learning-entry.ts",
+                "candidateSha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128",
+                "currentCommittedSha256": "3003964de6f04ed414babf233cc6a791a0728094aeee496df2ebf230cb299128",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/assessment-learning.mjs",
+                "candidateSha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79",
+                "currentCommittedSha256": "5e6c00bbcac12f34d95d5cffb42ce37f44abc37bb2d93fe8a85bd415fd330a79",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/assessment-cloze.mjs",
+                "candidateSha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560",
+                "currentCommittedSha256": "8f1dfa5b767e98a2dad665d10e44f43df311e65e3e7fbf1a1631acabbeebb560",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/assessment-question-practice.mjs",
+                "candidateSha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4",
+                "currentCommittedSha256": "5c6183cc90d81210b9bb3e61b9fb2460a589f49eda437d2f7379e293bcf61fd4",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/assessment-v2-controller.mjs",
+                "candidateSha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92",
+                "currentCommittedSha256": "756ee605835abcae739d58cbf06369d32e72ddc02920f693c1b5d61757fc5c92",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/teacher-context.mjs",
+                "candidateSha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687",
+                "currentCommittedSha256": "2ceec15abda510d83ff02ecd7f697d50cc25ea37d8db3bdf43907926920dc687",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/sentence-practice.mjs",
+                "candidateSha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325",
+                "currentCommittedSha256": "e1d6c2bd03b6245821c7e37abd71cd4f8a817a7acb8cbbd62f71728358dfa325",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/teacher-drafts.mjs",
+                "candidateSha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585",
+                "currentCommittedSha256": "18fd060901c5a1780e011f8877420899d42668562f6b45be190de62e230da585",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/sentence-drafts.mjs",
+                "candidateSha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d",
+                "currentCommittedSha256": "9e126ccc0a5e02faa8ee856003fc06a3fa33df0e340bf7237c4a73322254534d",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/assessment-finalization.mjs",
+                "candidateSha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd",
+                "currentCommittedSha256": "e52563b11c327ff8e506344594245f4b06531ead482fa5aae909470fc2de78dd",
+                "materialized": true
+              }
+            ]
+          },
+          "currentContractMeasured": false,
+          "maxSeconds": 177.94,
+          "minSeconds": 177.94,
+          "medianSeconds": 177.94,
+          "meanSeconds": 177.94,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ]
     },
