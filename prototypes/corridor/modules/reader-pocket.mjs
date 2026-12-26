@@ -130,7 +130,17 @@ export function createPocketPlayer({ player, audio, silence, refusalIsPause = ()
     if (intent !== 'still' || audio.paused || !heldPaused()) return;
     try { audio.pause(); } catch { /* already still */ }
   });
-  const settled = (mine) => () => { if (serial === mine && intent === 'play') intent = 'still'; };
+  // WebKit can report ended on the last timeupdate without pausing or dispatching
+  // the ended event the underlying player awaits. Release that clip through its
+  // normal stop path, but let the queue advance only for this exact play.
+  let endedOnTick = 0;
+  audio?.addEventListener?.('timeupdate', () => {
+    if (intent !== 'play' || audio.paused || !audio.ended || audio.error || audio.seeking) return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.currentTime !== audio.duration) return;
+    endedOnTick = serial;
+    intent = 'still';
+    player.stop();
+  });
   return {
     player: {
       live: player.live === true,
@@ -151,8 +161,10 @@ export function createPocketPlayer({ player, audio, silence, refusalIsPause = ()
           tell();
           return 'stopped';
         });
-        pending.then(settled(mine), settled(mine));
-        return pending;
+        return pending.then((outcome) => {
+          if (serial === mine && intent === 'play') intent = 'still';
+          return outcome === 'stopped' && endedOnTick === mine ? 'ended' : outcome;
+        });
       },
       pause() { intent = 'still'; unkeep(); player.pause?.(); },
       // as the speech team's resume, and a refusal is told: the read must not say "playing" with nothing to hear
