@@ -42,7 +42,15 @@ export function verifyCoreReport(report, expected, root = process.cwd()) {
   assert.equal(report.kind, 'bunki-core-shard');
   assert.equal(report.filtered, false, 'Filtered Vitest run');
   assert.deepEqual(report.errors, [], 'Vitest did not finish successfully');
-  requireFrameworkFiles(report, { root, ...frameworkGateRoster('vitest'), files: expected });
+  // Vitest 4 calls onTestRunStart before the sequencer selects this shard. Verify
+  // the full schedule there and the shard alone for file, collection and result events.
+  const roster = frameworkGateRoster('vitest');
+  requireFrameworkFiles(report, {
+    root,
+    universe: roster.universe,
+    scheduledFiles: roster.files,
+    files: expected,
+  });
   const tests = new Map(report.collected.map((t) => [t.id, t]));
   exactIds(
     [...tests.keys()],

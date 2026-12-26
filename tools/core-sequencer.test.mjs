@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { fileEvidence } from '../scripts/ci/framework-receipt.mjs';
+import { frameworkGateRoster } from '../scripts/ci/framework-rosters.mjs';
 import { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
 import { parts, ranked } from '../scripts/prototype/core-sequencer.mjs';
 
@@ -59,7 +60,9 @@ describe('the results of each part', () => {
       kind: 'bunki-core-shard',
       filtered: false,
       errors: [],
-      scheduledFiles: [file],
+      scheduledFiles: frameworkGateRoster('vitest').files.map((path) =>
+        fileURLToPath(new URL(`../${path}`, import.meta.url)),
+      ),
       files: [fileEvidence(file)],
       collected: statuses.map((_, id) => ({ file, id, name: `case ${id}` })),
       completed: statuses.map((status, id) => ({ id, status, retry: 0, expectedFailure: false })),
@@ -89,6 +92,7 @@ describe('the results of each part', () => {
   it('refuses filters, missing or repeated tests, changed files and runner errors', () => {
     const result = report(name, 'passed', 'passed');
     const check = (fields) => () => verifyCoreReport({ ...result, ...fields }, [name]);
+    expect(check({ scheduledFiles: [result.files[0].path] })).toThrow(/scheduled files/u);
     expect(check({ filtered: true })).toThrow(/Filtered/u);
     expect(check({ errors: ['interrupted'] })).toThrow(/finish/u);
     expect(check({ completed: result.completed.slice(1) })).toThrow(/missing or extra/u);

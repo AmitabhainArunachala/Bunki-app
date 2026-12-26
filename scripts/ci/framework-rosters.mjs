@@ -145,7 +145,10 @@ export function rootRelativePath(root, path, label = 'Framework path') {
   return posix(lexical);
 }
 
-export function requireFrameworkFiles(receipt, { root, files, universe, excludedWholeFiles = [] }) {
+export function requireFrameworkFiles(
+  receipt,
+  { root, files, universe, scheduledFiles = files, excludedWholeFiles = [] },
+) {
   assert(Array.isArray(files) && files.length > 0, 'Empty independent framework file roster');
   requireUniverse(root, universe);
   for (const file of files)
@@ -158,7 +161,7 @@ export function requireFrameworkFiles(receipt, { root, files, universe, excluded
     );
   const local = (label) => (path) => rootRelativePath(root, path, label);
   exactIds(
-    files,
+    scheduledFiles,
     receipt.scheduledFiles.map(local('Scheduled framework file')),
     'Independent framework scheduled files',
   );
