@@ -46,6 +46,7 @@ import {
   PREVIEW_SCOPE,
   grantOnOpening,
   grantPreviewDay,
+  ownInstallation,
 } from '../prototypes/corridor/shared-study-preview-day.mjs';
 import { buildSharedStudyBinding } from '../scripts/shared-study-binding.mjs';
 const root = new URL('../prototypes/corridor/', import.meta.url),
@@ -352,7 +353,12 @@ describe('Bunki canonical shared study consumer', () => {
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
         './shared-study-content-history.mjs': { createContentHistory },
-        './shared-study-preview-day.mjs': { PREVIEW_SCOPE, grantOnOpening, grantPreviewDay },
+        './shared-study-preview-day.mjs': {
+          PREVIEW_SCOPE,
+          grantOnOpening,
+          grantPreviewDay,
+          ownInstallation,
+        },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {
         bunkiSharedStudyHost: host,
@@ -366,6 +372,7 @@ describe('Bunki canonical shared study consumer', () => {
         localStorage: {
           getItem: (key) => values.get(key) || null,
           setItem: (key, value) => values.set(key, value),
+          removeItem: (key) => values.delete(key),
         },
       });
       const result = await context.sharedStudyRuntime();
