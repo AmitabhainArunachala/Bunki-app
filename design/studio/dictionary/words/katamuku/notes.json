@@ -63,7 +63,7 @@
   "IMF自身": "In the Japanese edition’s summary, the IMF itself writes that “risks are tilted to the downside.”",
   "中道改革連合": "The Centrist Reform Alliance has swallowed LDP and Komeito politics whole; at this rate politics will tilt further and further to the right.",
   "日が傾いて": "The sun was getting low. Little by little we felt how deep into the valley we had come.",
-  "松竹は": "Shochiku put its effort into kabuki, but at Nikkatsu and Daiei the business went under.",
+  "松竹は": "Shochiku put its effort into kabuki, but at Nikkatsu and Daiei the business faltered.",
   "座敷童子を": "The story goes that when a child shot the zashiki-warashi with a bow and arrow, the spirit left the house and the family’s fortunes declined.",
   "太陽が西に": "The sun sank toward the west."
  },
@@ -206,8 +206,7 @@
    "domain": "buildings, ships, things"
   },
   "2": {
-   "domain": "sun, moon",
-   "register": "literary"
+   "domain": "sun, moon"
   },
   "3": {
    "domain": "business, family"
@@ -314,7 +313,7 @@
    "list": [
     [
      "無理な拡大で、会社が傾いた。",
-     "Forced expansion put the company in serious trouble."
+     "Reckless expansion put the company in serious trouble."
     ],
     [
      "先代の借金で、店が傾きかけている。",
