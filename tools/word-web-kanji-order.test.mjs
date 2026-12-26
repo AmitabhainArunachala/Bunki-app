@@ -569,7 +569,9 @@ test('the shelf’s six: nearest the level, no reading with a review open, none 
 test('the shelf’s list: the preview’s candidate readings take their level’s place too; no level, they close the list', () => {
   const source = readFileSync(new URL('corridor.js', CORRIDOR), 'utf8');
   const [lines] =
-    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(source);
+    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(
+      source,
+    );
   const list = (lean) => {
     const context = vm.createContext({ lean, storyLevel: (p) => ({ step: p.step }) });
     vm.runInContext(
