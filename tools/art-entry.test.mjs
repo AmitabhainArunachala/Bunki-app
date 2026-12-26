@@ -143,12 +143,11 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     SHOTS && page.screenshot({ path: join(SHOTS, `${name}-${title}.png`) });
 
   it.each(['phone', 'mac'])(
-    'fills the word page between the bar and the foot, on a %s',
+    'fills the word page under the bar, with the one Save and no other study button, on a %s',
     async (size) => {
       await visit(size, async (page, open) => {
         await open('犬');
         await stands(page);
-        await page.waitForSelector('#sheet .ws-actions-row > .sheet-art-toggle');
         await page.waitForTimeout(600);
         await shot(page, `${size}-1`);
         if (size === 'phone')
@@ -156,16 +155,23 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
             'いぬan invented dog',
           );
         const host = await box(page, '#sheet > .art-entry');
-        const foot = await box(page, '#sheet > .ws-footer-frame');
         const bar = await box(page, '#sheet > .sheet-bar');
         expect(host.left).toBeLessThan(1);
         expect(host.width).toBeGreaterThan(SIZES[size].width - 2);
         // on a phone the thread of rooms stands between the bar and the entry
         const thread = size === 'phone' ? await box(page, '#sheet > .scale-thread') : null;
         expect(Math.abs(host.top - (thread ?? bar).bottom)).toBeLessThan(2);
-        if (size === 'phone') expect(Math.abs(host.bottom - foot.top)).toBeLessThan(2);
-        else expect(foot.left).toBeGreaterThan(SIZES.mac.width / 2);
-        expect(foot.bottom).toBeLessThanOrEqual(SIZES[size].height + 1);
+        expect(Math.abs(host.bottom - SIZES[size].height)).toBeLessThan(2);
+        expect(await page.locator('#sheet > .ws-footer-frame').isVisible()).toBe(false);
+        expect(await page.locator('#sheet-take').isVisible()).toBe(true);
+        // on a phone the pictures end where the strip begins: it covers nothing
+        if (size === 'phone') {
+          const [wall, strip] = await page.evaluate(() => {
+            const r = document.querySelector('#sheet > .art-entry').shadowRoot;
+            return ['.wall', '#gist'].map((s) => r.querySelector(s).getBoundingClientRect());
+          });
+          expect(Math.abs(wall.bottom - strip.top)).toBeLessThan(1.5);
+        }
         // a screen reader still finds the app's own headword
         expect(await page.locator('#sheet > h2.headword').textContent()).toContain('犬');
         // the entry's own study buttons stay away: the app's are there
@@ -230,9 +236,11 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     await visit('phone', async (page, open) => {
       await open('犬');
       await stands(page);
-      await page.waitForSelector('#sheet .sheet-art-toggle');
       await page.evaluate(() => (document.querySelector('#sheet > .art-entry').__same = true));
-      await page.locator('#sheet [data-familiarity-tap="unsure"]').click();
+      // a mark on the page that waits behind the entry draws the page again
+      await page.evaluate(() =>
+        document.querySelector('#sheet [data-familiarity-tap="unsure"]').click(),
+      );
       await page.waitForTimeout(900);
       expect(
         await page.evaluate(() => [
@@ -241,13 +249,32 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           document.querySelectorAll('.sheet-art-toggle').length,
         ]),
       ).toEqual([1, true, 1]);
-      await page.locator('#sheet .sheet-art-toggle').click();
+      await page.locator('#sheet > .art-entry #full').click();
+      await page.locator('#sheet > .art-entry #old').click();
       await page.locator('#sheet .dictionary-senses').first().waitFor();
       expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(false);
       await shot(page, 'phone-old');
       await page.locator('#sheet .sheet-art-toggle').click();
       await stands(page);
       expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
+    });
+  }, 90_000);
+
+  it('Save puts the word in a list, on the art page itself', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.locator('#sheet-take').click();
+      const menu = page.locator('#vocabulary-list-popover');
+      await menu.getByText('New list…').click();
+      await menu.locator('input[type="text"]').fill('Dogs');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() =>
+        document.querySelector('#sheet-take')?.textContent.includes('Dogs'),
+      );
+      await stands(page);
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
+      await shot(page, 'phone-saved');
     });
   }, 90_000);
 
@@ -293,9 +320,21 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await door.waitFor({ timeout: 1500 }).catch(() => {});
         }
         const at = await token.boundingBox();
+        // the app flies the pressed word to the old page's headline: it has no business over the pictures
+        await page.evaluate(() => {
+          window.__flown = 0;
+          const look = () => {
+            const word = document.querySelector('.cut-word');
+            if (word?.getClientRects().length) window.__flown += 1;
+            window.requestAnimationFrame(look);
+          };
+          look();
+        });
         await door.click();
         await stands(page, 'susumu');
         await shot(page, 'phone-from-article');
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__flown)).toBe(0);
         await page.locator('#sheet-back').click();
         await page.waitForFunction(() => !document.getElementById('sheet'));
         await page.waitForTimeout(400);
@@ -307,16 +346,17 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 90_000);
 
   it.each(['yoru', 'sumi', 'shu'])(
-    'stands in the look %s with its foot readable',
+    'stands in the look %s, and the way back from the old page is readable',
     async (look) => {
       await visit(
         'mac',
         async (page, open) => {
           await open('犬');
           await stands(page);
-          await page.waitForSelector('#sheet .sheet-art-toggle');
           await page.waitForTimeout(600);
           await shot(page, `mac-${look}`);
+          await page.locator('#sheet > .art-entry #old').click();
+          await page.waitForSelector('#sheet .sheet-art-toggle');
           const pale = await page.evaluate(() => {
             const b = document.querySelector('.sheet-art-toggle');
             const dot = document

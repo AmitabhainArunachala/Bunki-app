@@ -1,10 +1,11 @@
 /* global document, fetch, requestIdleCallback, setTimeout */
 /**
- * The art entry of a word, standing in the word's own page between the page's bar and its foot.
+ * The art entry of a word, standing in the word's own page under the page's bar.
  *
  * The page stays the app's: its headword, reading and first meaning are drawn as ever (hidden from the eye, since the
- * entry shows them itself), and so are its bar and the foot with his marks, his card and Practice once. The entry only
- * shows and speaks. It writes nothing to the study record.
+ * entry shows them itself), and so is its bar with the one Save. The page's foot (the three marks, Make a card, Practice
+ * once) stays back while the entry stands: Save already keeps the word, makes its card and offers the lists. The entry
+ * only shows and speaks. It writes nothing to the study record.
  *
  * A word has an entry only when `word-entries/index.json` names its dictionary number and its reading. Anything missing
  * (no index, a file that will not load, another entry of the same spelling) leaves the page as it was.
@@ -15,22 +16,18 @@
  */
 const STYLE = `
 #sheet .art-entry { display: none; }
-#sheet:is([data-art='on'], [data-art='opening']) { overflow: hidden; }
+#sheet:is([data-art='on'], [data-art='opening']) { overflow: hidden; border-block-end-width: 0 !important; }
 #sheet:is([data-art='on'], [data-art='opening']) > .art-entry {
   display: block; position: absolute; grid-area: auto !important; inset: 0; z-index: 2;
   width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none;
 }
-#sheet:is([data-art='on'], [data-art='opening']) > :not(.sheet-bar, .scale-thread, .ws-footer-frame, .art-entry, h2.headword, p.reading, p.word-lead) { display: none !important; }
+#sheet:is([data-art='on'], [data-art='opening']) > :not(.sheet-bar, .scale-thread, .art-entry, h2.headword, p.reading, p.word-lead) { display: none !important; }
 #sheet[data-sheet-side]:is([data-art='on'], [data-art='opening']) > .scale-thread { display: none !important; }
 #sheet:is([data-art='on'], [data-art='opening']) > :is(h2.headword, p.reading, p.word-lead) {
   position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
   overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important;
 }
-#sheet[data-art='on'][data-art-wide] { border-block-end-width: 0 !important; }
-#sheet[data-art='on'][data-art-wide] > .art-entry { --app-foot: var(--sheet-foot-size, 0px); }
-html:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#) #sheet[data-art='on'][data-art-wide] > .ws-footer-frame {
-  inset-inline: auto 0; width: var(--art-sheet); margin: 0; border-radius: 0; box-shadow: none;
-}
+html:has(#sheet:is([data-art='on'], [data-art='opening'])) > body > .cut-word { display: none; } /* the app's travelling word has no headline to land on here */
 .ws-actions-row > .sheet-art-toggle { margin-inline-start: auto; min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--color-muted, currentColor); text-decoration: underline; text-underline-offset: 4px; }
 .ws-actions-row > .sheet-art-toggle:is(:hover, :focus-visible) { color: var(--color-ink, currentColor); }
 `;
@@ -100,30 +97,28 @@ export function createArtEntries({
     return states.get(node);
   };
 
-  const label = (b, off) => { b.textContent = off ? tx('絵のページ', 'Art page') : tx('前のページ', 'Old page'); };
   const show = (sheet, node, value) => {
     const s = stateOf(node);
     sheet.dataset.art = s.off ? 'off' : value;
-    const b = sheet.querySelector('.ws-actions-row > .sheet-art-toggle');
-    if (b) label(b, s.off);
   };
-  /** One touch between the entry and the page as it was, in the foot beside his other buttons. Both stand in the document,
-   * so nothing is drawn again. */
+  /** Between the entry and the page as it was: "Old page" is the entry's last line, "Art page" stands in the old page's
+   * foot. Both pages stand in the document, so nothing is drawn again. */
+  const turn = (at, node, off) => {
+    if (!at) return;
+    stateOf(node).off = off;
+    show(at, node, at.querySelector(':scope > .art-entry')?.shadowRoot ? 'on' : 'opening');
+    at.scrollTop = 0;
+  };
   const toggle = (sheet, node) => {
     const row = sheet.querySelector('[data-word-sheet-footer] > .ws-actions-row');
     if (!row || row.querySelector('.sheet-art-toggle')) return;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'sheet-art-toggle';
-    label(b, stateOf(node).off);
+    b.textContent = tx('絵のページ', 'Art page');
     b.addEventListener('click', (e) => {
       e.stopPropagation();
-      const s = stateOf(node);
-      s.off = !s.off;
-      const at = b.closest('#sheet');
-      if (!at) return;
-      show(at, node, at.querySelector(':scope > .art-entry')?.shadowRoot ? 'on' : 'opening');
-      at.scrollTop = 0;
+      turn(b.closest('#sheet'), node, false);
     });
     row.append(b);
   };
@@ -158,13 +153,7 @@ export function createArtEntries({
       } : null,
       open: (w, r) => openWord(w, r, host),
       kanji: (c) => openKanji(c, host),
-      sized({ sheet, whole, wide }) {
-        const at = host.closest('#sheet');
-        if (!at) return;
-        at.style.setProperty('--art-sheet', `${sheet}px`);
-        at.toggleAttribute('data-art-wide', !!wide);
-        at.toggleAttribute('data-art-whole', !!whole);
-      },
+      old: () => turn(host.closest('#sheet'), node, true),
     });
     // a press inside the entry is the entry's own: the page under it takes none of them for a touch on empty paper
     host.addEventListener('click', (e) => e.stopPropagation());
