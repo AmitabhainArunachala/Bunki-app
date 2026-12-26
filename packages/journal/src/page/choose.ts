@@ -99,7 +99,11 @@ function only(...keep: (Stream | null)[]): void {
     }
 }
 
-const sameLevel = (level: Level): Choice | undefined => choices.find((c) => c.level === level);
+/** The one that stands on the sheet first: of the writer's depth, and with as much to see as there is. */
+const first = (): Choice | null => {
+  const most = [...choices].sort((a, b) => lessOf(a) - lessOf(b));
+  return most.find((c) => c.level === desk.book.level && lessOf(c) < 3) ?? most[0] ?? null;
+};
 
 /** A piece of an earlier day is that very piece again, or its open places would be somewhere else. */
 function asBefore(c: Choice): Choice {
@@ -127,8 +131,9 @@ function listen(s: Stream, there: Choice[]): void {
     if (s.done) asking = false;
     if (s.done && choices.length === 0) fallBack();
     const was = shown;
-    shown =
-      choices.find((c) => c.ja === was?.ja) ?? sameLevel(desk.book.level) ?? choices[0] ?? null;
+    const stays = choices.find((c) => c.ja === was?.ja);
+    // an empty line gives way to the first one that can be read
+    shown = stays && lessOf(stays) < 3 ? stays : first();
     match();
     drawTree();
   };
@@ -157,7 +162,7 @@ function grow(page: string, there: Choice[], used: string[] = []): void {
   asking = false;
   root = page;
   choices = there;
-  shown = there[0] ?? null;
+  shown = first();
   silent = false;
   hidden = false;
   const key = keyOf(page);

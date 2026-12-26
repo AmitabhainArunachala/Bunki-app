@@ -265,17 +265,12 @@ function drawWriting(): (Node | null)[] {
   requestAnimationFrame(grow);
   const tree = led ? hang(area, ready) : null;
   const from = back || desk.offered ? null : s.fromLastTime(desk.book, page);
-  const asks = aheadFor(desk.book, page);
+  // alone there's no help, but there is something to write about
+  const asks = page.asked.at(-1) ?? aheadFor(desk.book, page)?.ja;
   return [
     back,
     from
-      ? el(
-          'blockquote',
-          { lang: 'ja' },
-          el('small', { lang: 'en' }, 'From last time'),
-          from,
-          asks && !led ? el('p', { className: 'morrow' }, asks.ja) : null,
-        )
+      ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
       : null,
     ways(),
     tree
@@ -286,7 +281,9 @@ function drawWriting(): (Node | null)[] {
           el('div', { className: 'sheet' }, tree.ghost, area),
           along(),
         )
-      : area,
+      : asks && !back
+        ? el('div', {}, el('p', { className: 'quiet-ask', attr: { lang: 'ja' } }, asks), area)
+        : area,
     tree?.box ?? null,
     desk.silent ? noAnswer() : null,
     el('div', { className: 'foot end' }, stop, go),

@@ -299,8 +299,8 @@ describe('the three depths', () => {
   } as Ask;
   it('hear of a borrowed word that was never written alone', () => {
     const close = { kind: 'close', page: 'x', ...{ fits: [], open: [], own: [], asked: [] } };
-    expect(words(accept({ ...close, wants: 'ので' })!)).toContain('best answered with 〜ので');
-    expect(words(accept({ ...close, wants: null })!)).not.toContain('best answered');
+    expect(words(accept({ ...close, wants: 'ので' })!)).toContain('answered with 〜ので');
+    expect(words(accept({ ...close, wants: null })!)).not.toContain('answered with');
   });
 
   it('are asked for by name, with the weak point and the pieces that come back, at every step', () => {

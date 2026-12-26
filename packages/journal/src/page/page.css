@@ -288,6 +288,18 @@ blockquote small {
   margin-top: 0.6rem;
   color: var(--soft);
 }
+.how .both,
+.morrow .both {
+  align-items: flex-start;
+}
+/* alone: ink instead of indigo, and the question stands small and grey over the empty sheet */
+[data-half='alone'] .ways .on {
+  background: var(--ink);
+}
+.quiet-ask {
+  font-size: 1.12rem;
+  color: var(--soft);
+}
 .morrow {
   min-height: 3.2rem;
   font-size: 1.12rem;

@@ -125,7 +125,7 @@ export function closing(book: Book, page: Page): Closing {
     fits: comeAgain(tomorrow, { ...page, text: '' }),
     open: [...new Set(put.map((p) => p.ja))].slice(-12),
     own: ownOn(book, page).map((n) => n.text),
-    asked: page.asked.slice(-6),
+    asked: [aheadFor(book, page)?.ja ?? '', ...page.asked].filter(Boolean).slice(-6),
     wants: wants(book),
   };
 }
