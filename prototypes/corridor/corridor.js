@@ -10436,8 +10436,7 @@ function shelfCard(p, rank = 'grid') {
   item.style.setProperty('--kicker', storyBlock(p));
   const open = el('button', 'shelf-open');
   open.type = 'button';
-  // every article wears a picture slot. A spine (今日の６本) keeps its level badge on the picture; the
-  // lead and the index rows carry it in their instrument line, beside the facts it belongs with
+  // every article wears a picture slot. A spine (今日の６本) keeps its level badge on the picture, the others in their line
   if (!glossary) {
     const picture = storyPicture(p, { eager: rank === 'lead' || rank === 'second' });
     if (picture && rank === 'teaser') picture.append(levelChip(p, 'level-badge'));
@@ -10466,7 +10465,7 @@ function shelfCard(p, rank = 'grid') {
     const lede = storyLede(p);
     if (lede) {
       const line = setJaWords(el('p', 'story-lede'), lede);
-      line.lang = 'ja';
+      line.lang = 'ja'; line.dataset.uiContent = 'learning';
       head.append(line);
     }
   }
