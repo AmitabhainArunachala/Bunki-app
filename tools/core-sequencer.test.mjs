@@ -49,6 +49,22 @@ describe('the parts of next / core', () => {
     expect(jobs.core.needs).toEqual(['part', 'walls']);
     expect(jobs.core.if).toBe('${{ always() }}');
   });
+
+  it('checks the release plan and runs the proof contracts on next without allowing skipped tests', () => {
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const required = jobs.walls.steps.filter((step) => !step['continue-on-error']);
+    expect(required.some((step) => step.run?.includes('battery.mjs plan --scope full'))).toBe(true);
+    const suite = required.find((step) => step.run?.includes('run-node-suite.mjs'));
+    expect(suite.run.split(' -- ')[1].trim().split(/\s+/u)).toEqual(
+      expect.arrayContaining([
+        'scripts/release/release.test.mjs',
+        'scripts/ci/receipts.test.mjs',
+        'scripts/ci/ledger.test.mjs',
+        'scripts/ci/verification-admission.test.mjs',
+        'scripts/ci/gate-evidence.test.mjs',
+      ]),
+    );
+  });
 });
 
 describe('the results of each part', () => {
