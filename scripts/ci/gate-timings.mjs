@@ -1,0 +1,136 @@
+/** Scheduling weights can outlive a producer. Only matching observations certify its current contract. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { batteryGates } from '../verify-release-gates.mjs';
+import { digest } from './verification-admission.mjs';
+
+const root = fileURLToPath(new globalThis.URL('../../', import.meta.url));
+const sha256 = /^[a-f0-9]{64}$/u;
+
+function requireCurrentSample(gate, contract, sample) {
+  assert.equal(sample.status, 'passed', 'incomplete sample');
+  assert.equal(sample.sourceDirty, false, 'clean source unverified');
+  assert.match(sample.head, /^[a-f0-9]{40}$/u, 'missing source revision');
+  assert.equal(sample.head, contract.sourceHeadAtAudit, 'sample source differs');
+  assert.match(sample.artifactSha256, sha256, 'missing artifact digest');
+  assert.deepEqual(
+    sample.producer,
+    { path: contract.producer, sha256: contract.producerSha256 },
+    'sample producer differs',
+  );
+  assert.deepEqual(sample.commandInputs, contract.declaredFileInputs, 'sample inputs differ');
+  assert.equal(
+    (Date.parse(sample.completedAt) - Date.parse(sample.startedAt)) / 1000,
+    sample.seconds,
+    'sample interval differs',
+  );
+  assert(
+    typeof sample.runId === 'string' && sample.runId && sample.seconds > 0,
+    'invalid run or duration',
+  );
+  assert.match(sample.evidenceReceiptSha256, sha256, 'missing evidence digest');
+  for (const receipt of [sample.attemptReceipt, sample.batteryReceipt]) {
+    assert(receipt?.path, 'missing receipt path');
+    assert.match(receipt.sha256, sha256, 'missing receipt digest');
+  }
+  assert(
+    sample.proofReceipts?.length &&
+      sample.proofReceipts.every((r) => r.path && r.bytes > 0 && sha256.test(r.sha256)),
+    'missing proof receipts',
+  );
+
+  const declared = sample.declaredInvocation;
+  const env = declared.env;
+  assert(
+    env.KAIRO_SITE_DIR && basename(env.KAIRO_EVIDENCE_DIR) === gate.name,
+    'wrong evidence location',
+  );
+  const actual = batteryGates(dirname(env.KAIRO_EVIDENCE_DIR), {
+    KAIRO_SITE_DIR: env.KAIRO_SITE_DIR,
+    KAIRO_VERIFIED_ARTIFACT_SHA256: sample.artifactSha256,
+  }).find((g) => g.name === gate.name);
+  assert.equal(basename(declared.command), basename(actual.command), 'wrong runtime');
+  assert.deepEqual(declared.args, actual.args, 'sample arguments differ');
+  assert.deepEqual(env, actual.env, 'sample environment differs');
+  assert.equal(declared.cwd, actual.cwd || '.', 'sample working directory differs');
+  assert.equal(sample.invocation.command, declared.command, 'executed runtime differs');
+  assert.deepEqual(sample.invocation.args, declared.args, 'executed arguments differ');
+  assert(sample.invocation.cwd?.startsWith('/'), 'missing execution directory');
+  assert.deepEqual(
+    sample.invocation.env,
+    { KAIRO_BROWSER: 'chromium', ...env, KAIRO_GATE_RUN_ID: sample.runId },
+    'executed environment differs',
+  );
+}
+
+export function requireTiming(gate, row, timeoutMs) {
+  assert(row, 'missing timing row');
+  assert.notEqual(row.measurementStatus, 'unmeasured', 'unmeasured current contract');
+  assert(Number.isFinite(row.maxSeconds) && row.maxSeconds > 0, 'missing observed duration');
+  assert(row.maxSeconds * 1000 < timeoutMs / 2, 'healthy duration approaches timeout');
+  assert(row.samples?.length && row.samples.length === row.sampleCount, 'sample count differs');
+  assert.equal(
+    row.maxSeconds,
+    Math.max(...row.samples.map((s) => s.seconds)),
+    'maximum differs from samples',
+  );
+  // The original CI observations predate source pins and serve only as scheduling weights.
+  if (!row.currentContract && !row.measurementStatus) {
+    assert(
+      row.samples.every(
+        (s) =>
+          !s.producer && (Number.isInteger(s.runId) || (s.source === 'local' && row.provenance)),
+      ),
+      'missing contract for pinned measurement',
+    );
+    return;
+  }
+  const contract = row.currentContract;
+  assert(
+    contract &&
+      row.measurementStatus === 'measured' &&
+      row.currentContractMeasured === true &&
+      row.wrapperWallTimeMeasured === true,
+    'missing canonical measurement',
+  );
+  assert.equal(contract.producer, gate.requiredPath, 'producer changed');
+  assert.equal(
+    new Set(row.samples.map((s) => s.runId)).size,
+    row.samples.length,
+    'duplicate sample',
+  );
+  assert.deepEqual(contract.command, [basename(gate.command), ...gate.args], 'command changed');
+  assert.deepEqual(contract.environment, gate.env, 'environment changed');
+  assert(
+    contract.declaredFileInputs?.some(
+      (f) => f.path === gate.requiredPath && f.sha256 === contract.producerSha256,
+    ),
+    'producer pin missing',
+  );
+  for (const input of contract.declaredFileInputs) {
+    const path = resolve(root, input.path);
+    assert(path.startsWith(root), 'input outside repository');
+    assert.equal(digest(readFileSync(path)), input.sha256, `changed input ${input.path}`);
+  }
+  for (const sample of row.samples) requireCurrentSample(gate, contract, sample);
+}
+
+export function timingIssues(plan, timings) {
+  const issues = [];
+  const budgets = new Map(
+    plan.shards.flatMap((s) => s.budget.gateTimeouts).map((g) => [g.name, g.timeoutMs]),
+  );
+  for (const gate of batteryGates('/unused', {})) {
+    const rows = timings.gates.filter((row) => row.name === gate.name);
+    try {
+      assert(rows.length <= 1, 'duplicate timing row');
+      assert(budgets.has(gate.name), 'missing timeout');
+      requireTiming(gate, rows[0], budgets.get(gate.name));
+    } catch (error) {
+      issues.push(`${gate.name} — ${error.message.split('\n')[0]}`);
+    }
+  }
+  return issues;
+}

@@ -11,6 +11,7 @@ import { CANONICAL_FIXTURE_FILES, frozenFixtureDeck } from './frozen-deck-fixtur
 import { EventEmitter } from 'node:events';
 import { parse as parseYaml } from 'yaml';
 import { scheduledBudget, SCHEDULING_POLICY } from './scheduling-budgets.mjs';
+import { requireTiming, timingIssues } from './gate-timings.mjs';
 import { importFlakes, validateFlake } from './import-flakes.mjs';
 import {
   aggregate,
@@ -783,28 +784,39 @@ test('measured healthy canonical gate durations stay below half their selected t
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
   );
-  for (const original of batteryGates('/unused', {})) {
-    const measured = timings.gates.find((g) => g.name === original.name);
-    assert(measured, `Missing scheduling measurement for ${original.name}`);
-    assert.notEqual(
-      measured.measurementStatus,
-      'unmeasured',
-      `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
-    );
-    assert(
-      Number.isFinite(measured.maxSeconds) && measured.maxSeconds > 0,
-      `Missing observed duration for ${original.name}`,
-    );
-    const selected = gateForShard(
-      original,
-      plan.shards.find((s) => s.gates.includes(original.name)),
-      {},
-    );
-    assert(
-      measured.maxSeconds * 1000 < selected.timeoutMs / 2,
-      `${original.name} healthy duration approaches timeout`,
-    );
+  const issues = timingIssues(plan, timings);
+  assert.equal(issues.length, 0, issues.join('\n'));
+});
+
+test('scheduling evidence binds the measured interval, producer, inputs and invocation', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'srs-conformance');
+  const measured = timings.gates.find((g) => g.name === gate.name);
+  const check = (row) => requireTiming(gate, row, gate.timeoutMs);
+  check(measured);
+  for (const mutate of [
+    (row) => (row.measurementStatus = 'unmeasured'),
+    (row) => (row.currentContract.declaredFileInputs[0].sha256 = '0'.repeat(64)),
+    (row) => (row.currentContract.producer = 'another.mjs'),
+    (row) => (row.currentContract.environment.KAIRO_BROWSER = 'webkit'),
+    (row) => (row.samples[0].sourceDirty = true),
+    (row) => (row.samples[0].head = '0'.repeat(40)),
+    (row) => (row.samples[0].completedAt = row.samples[0].startedAt),
+    (row) => (row.samples[0].commandInputs = []),
+    (row) => row.samples[0].invocation.args.push('--only'),
+    (row) => (row.samples[0].artifactSha256 = '0'.repeat(64)),
+    (row) => (row.samples[0].proofReceipts = []),
+    (row) => (row.samples[0].attemptReceipt = null),
+    (row) => (row.samples[0].batteryReceipt.path = ''),
+    (row) => (row.maxSeconds = 1),
+  ]) {
+    const row = clone(measured);
+    mutate(row);
+    assert.throws(() => check(row));
   }
+  assert.throws(() => requireTiming(gate, measured, measured.maxSeconds * 2000), /timeout/);
 });
 
 test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {

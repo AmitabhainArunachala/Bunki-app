@@ -20,6 +20,7 @@ import { batteryGates, gateTimeoutMs, runGates, verifyArtifact } from '../verify
 import { supplementalGates } from './supplemental.mjs';
 import { requireGateAttemptEvidence } from './verification-admission.mjs';
 import { plannedProofContract } from './gate-evidence.mjs';
+import { timingIssues } from './gate-timings.mjs';
 import { parse as parseYaml } from 'yaml';
 import {
   budgetFits,
@@ -1175,8 +1176,24 @@ export async function main(args = process.argv.slice(2)) {
     o = options(args);
   if (command === 'plan') {
     const scope = o.paths ? classifyPaths(read(o.paths)) : o.scope || 'full';
-    const plan = createPlan({ scope });
+    const timings = read(join(ROOT, 'docs/ci/gate-timings.json'));
+    const plan = createPlan({ scope, timings });
     write(o.out, plan);
+    // Keep the battery runnable so it can supply missing measurements.
+    // The ci-contracts test enforces every issue at full admission.
+    if (scope === 'full' && process.env.GITHUB_STEP_SUMMARY) {
+      const issues = timingIssues(plan, timings);
+      if (issues.length)
+        appendFileSync(
+          process.env.GITHUB_STEP_SUMMARY,
+          [
+            `## ${issues.length} scheduling measurements block full admission`,
+            '',
+            ...issues.map((issue) => `- ${issue}`),
+            '',
+          ].join('\n'),
+        );
+    }
     const matrix = shardMatrix(phaseShards(plan, 'battery'));
     const fastMatrix = shardMatrix(phaseShards(plan, 'fast'));
     validateWorkflowSchedule(
