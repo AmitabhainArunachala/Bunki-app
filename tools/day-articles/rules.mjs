@@ -3,6 +3,7 @@
  * The tests that decide in the making of a day's articles: plain functions over plain files, so that any model can be
  * exchanged for another. Each returns the faults it found, in words a writer can act on; an empty list passes.
  */
+import { createHash } from 'node:crypto';
 
 /** Programs that sites name when they tell AI to stay out. A site that shuts out one of them is left alone. */
 const AI_NAMES =
@@ -96,10 +97,11 @@ const numbers = (text) =>
       .matchAll(/\d+(?:\.\d+)?/gu),
   ].map((one) => one[0]);
 
-/** "日本語の文。|Its English." line by line, an empty line between paragraphs: { text, english, faults }. */
+/** "日本語の文。|Its English." line by line, an empty line between paragraphs: { text, lines, english, faults }. */
 export function readLines(lines) {
   const faults = [];
   const english = [];
+  const printed = [];
   const paragraphs = String(lines || '')
     .trim()
     .split(/\n\s*\n/u)
@@ -111,11 +113,12 @@ export function readLines(lines) {
           if (cut.length !== 2 || !cut[0].trim() || !cut[1].trim())
             faults.push(`a line without its English: ${line}`);
           english.push((cut[1] || '').trim());
+          printed.push(cut[0].trim());
           return cut[0].trim();
         })
         .join(''),
     );
-  return { text: paragraphs.join('\n\n'), english, faults };
+  return { text: paragraphs.join('\n\n'), lines: printed, english, faults };
 }
 
 /** Runs of a text that a source has too, word for word. `names`: titles and names that may stand in both. */
@@ -176,10 +179,14 @@ export function draftFaults(draft, facts, pages) {
   return faults;
 }
 
+/** The mark of one text: a check names the text it read by it. */
+export const digestOf = (draft) => createHash('sha256').update(JSON.stringify(draft)).digest('hex');
+
 /** The reading by another model family: it is another one, and nothing it found is still open. */
 export function reviewFaults(review, draft) {
   if (!review?.by || !draft?.by) return ['it is not written down who wrote and who checked'];
   if (review.by === draft.by) return ['the checker is of the writer’s own family'];
+  if (review.of && review.of !== digestOf(draft)) return ['the check was of another text'];
   if (!Array.isArray(review.findings)) return ['the check left no list of findings'];
   return review.findings
     .filter((one) => one.open !== false)

@@ -2,7 +2,9 @@
 
     python tools/day-articles/mint.py <texts.json> <out>
 
-texts.json: {"readings": [...], "segments": [...], "articles": [{"row": {...}, "text": "...", "english": ["...", ...]}]}
+texts.json: {"readings": [...], "segments": [...],
+             "articles": [{"row": {...}, "text": "...", "lines": ["one printed line", ...], "english": ["its English", ...]}]}
+"lines" may be missing: then the English goes by the sentence, or by the paragraph.
 Writes <out>/<file> and <out>/en/<file>, and prints the rows with their level and facets. Nothing of the shelf is changed.
 """
 import json
@@ -23,6 +25,22 @@ def sentence_ends(tokens, paras):
     for i, t in enumerate(tokens):
         depth += sum(t['s'].count(c) for c in '「（') - sum(t['s'].count(c) for c in '」）')
         if (t['s'] == '。' and depth <= 0) or i + 1 in paras or i + 1 == len(tokens):
+            ends.append(i + 1)
+    return ends
+
+
+def line_ends(tokens, lines):
+    """Where each given line ends, counted by its printed signs; a line that ends inside a piece has no end."""
+    def signs(s):
+        return len(''.join(s.split()))
+    marks, total = [], 0
+    for line in lines:
+        total += signs(line)
+        marks.append(total)
+    ends, have = [], 0
+    for i, t in enumerate(tokens):
+        have += signs(t['s'])
+        if len(ends) < len(marks) and have == marks[len(ends)] and signs(t['s']):
             ends.append(i + 1)
     return ends
 
@@ -61,12 +79,12 @@ def main(source, out):
         grading = ba.grade_article(text, tokens, tagger, lexicon)
         tokens, paras = with_spaces(text, tokens, paras)
         body = {**row, 'text': text, 'tokens': tokens, 'paras': paras, 'grading': grading, 'truncated': False}
-        # English by the sentence, or by the paragraph where the publisher's own is given that way
-        ends = sentence_ends(tokens, paras)
-        if len(ends) != len(english):
+        # English by the line it was written for; else by the sentence, or by the paragraph as a publisher's own may be
+        ends = line_ends(tokens, article['lines']) if article.get('lines') else sentence_ends(tokens, paras)
+        if len(ends) != len(english) and not article.get('lines'):
             ends = [end for end in sorted({*paras, len(tokens)}) if end]
         if len(ends) != len(english):
-            raise SystemExit(f"{row['id']}: {len(english)} English lines fit neither its sentences nor its paragraphs")
+            raise SystemExit(f"{row['id']}: {len(english)} English lines do not fit its {len(ends)} lines, sentences or paragraphs")
         lines = [[start, end, line] for start, end, line in zip([0, *ends], ends, english)]
         (out / row['file']).write_text(json.dumps(body, ensure_ascii=False, separators=(',', ':')), 'utf-8')
         (out / 'en' / row['file']).write_text(json.dumps({'id': row['id'], 'titleEn': row['titleEn'], 'rows': lines}, ensure_ascii=False), 'utf-8')

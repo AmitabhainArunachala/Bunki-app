@@ -1,20 +1,28 @@
 /* global fetch */
 /**
  * The making of a day's articles (tools/day-articles/). Every article, source and site here is made up; no model, no
- * voice and no site is asked. The whole run needs python3 with the corpus's own tools and is skipped, saying why, where
- * they are missing (CI has them).
+ * voice and no site is asked. The cutter is Python (mint.py) and has its own test, corpus/tests/test_day_mint.py; here a
+ * small one stands in for it, so that the whole run is tested wherever these tests run.
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import process from 'node:process';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readDays } from '../../services/day-articles/node.mjs';
 import { makeDay } from './day.mjs';
+import { publishDay } from './publish.mjs';
 import {
+  digestOf,
   draftFaults,
   factsFaults,
   readLines,
@@ -102,6 +110,7 @@ describe('the tests that decide', () => {
     expect(sharedWording(PAGE, [PAGE], { names: [PAGE] })).toEqual([]);
     expect(readLines('一。|One.\n二。|Two.\n\n三。|Three.')).toEqual({
       text: '一。二。\n\n三。',
+      lines: ['一。', '二。', '三。'],
       english: ['One.', 'Two.', 'Three.'],
       faults: [],
     });
@@ -124,6 +133,11 @@ describe('the tests that decide', () => {
     expect(reviewFaults({ by: 'writer-one', findings: [] }, draft)).toHaveLength(1);
     expect(reviewFaults({ by: 'reader-two' }, draft)).toHaveLength(1);
     expect(reviewFaults(null, draft)).toHaveLength(1);
+    const read = { by: 'reader-two', findings: [], of: digestOf(draft) };
+    expect(reviewFaults(read, draft)).toEqual([]);
+    expect(reviewFaults(read, { ...draft, title: '別の橋' })).toEqual([
+      'the check was of another text',
+    ]);
   });
 
   it('lets the reader’s last answer to an article change the order of the topics', () => {
@@ -142,16 +156,26 @@ describe('the tests that decide', () => {
   });
 });
 
-const python = process.env.BUNKI_PYTHON || 'python3';
-const probe = spawnSync(python, ['-c', 'import fugashi, unidic_lite, jreadability'], {
-  encoding: 'utf8',
-});
-const missing =
-  probe.status === 0
-    ? ''
-    : ` (skipped: ${(probe.error?.message ?? probe.stderr.trim().split('\n').pop()).slice(0, 90)})`;
+/** Stands in for mint.py, which corpus/tests/test_day_mint.py tests: every sign is a piece, and none is a word. */
+const cut = (texts, out) => {
+  mkdirSync(join(out, 'en'), { recursive: true });
+  return JSON.parse(readFileSync(texts, 'utf8')).articles.map(({ row, text, lines, english }) => {
+    const paras = [];
+    const tokens = [];
+    for (const part of text.split('\n\n')) {
+      paras.push(tokens.length);
+      tokens.push(...[...part].map((s) => ({ s, b: s, p: '', r: '', f: [{ t: s }], c: false })));
+    }
+    expect(lines).toHaveLength(english.length);
+    const file = `${row.id.replaceAll(':', '-')}.json`;
+    writeFileSync(join(out, file), JSON.stringify({ ...row, file, text, tokens, paras }));
+    writeFileSync(join(out, 'en', file), JSON.stringify({ id: row.id, rows: [] }));
+    const grading = { signals: { jreadability: { score: row.adaptation ? 2 : 1 } } };
+    return { ...row, file, chars: text.length, grading, readingFacets: {} };
+  });
+};
 
-describe.skipIf(missing)(`a day from folder to shelf${missing}`, () => {
+describe('a day from folder to shelf', () => {
   let work;
   let days;
   const put = (path, value) => {
@@ -203,7 +227,7 @@ describe.skipIf(missing)(`a day from folder to shelf${missing}`, () => {
     return { bytes: new Uint8Array([1, 2, 3]), contentType: 'audio/mpeg' };
   };
   const run = (options = {}) =>
-    makeDay(work, { days, python, most: 1, falKey: 'made-up', synthesize, ...options });
+    makeDay(work, { days, cut, most: 1, falKey: 'made-up', synthesize, ...options });
 
   it('makes a whole day that the host takes, spends nothing it may not, and names the silent line', async () => {
     await expect(run({ most: 0 })).rejects.toThrow('voices: 1 to mend');
@@ -229,9 +253,6 @@ describe.skipIf(missing)(`a day from folder to shelf${missing}`, () => {
     expect(articles[0].attribution).toBe(
       'Bunki original text. 参考：Made-up Gazette、Made-up Archive',
     );
-    // the page prints the pieces: the space between two Latin words is one of them
-    const body = JSON.parse(readFileSync(join(days, '2026-01-05', articles[0].file), 'utf8'));
-    expect(body.tokens.map(({ s }) => s).join('')).toContain('Old Bridge');
     expect(articles[0].day.sources[0]).toEqual([
       '橋の記録',
       'Made-up Gazette',
@@ -277,7 +298,7 @@ describe.skipIf(missing)(`a day from folder to shelf${missing}`, () => {
     const { by, ...answer } = draft;
     expect(by).toBe('writer-one');
     const writer = model('writer', answer);
-    const checker = `cat > /dev/null; echo '{"findings":[]}'`;
+    const checker = `env ${model('checker', { findings: [] })}`;
     const made = await run({ writer, checker });
     expect(made.dropped).toEqual([]);
     expect(readFileSync(join(work, 'writer.asked'), 'utf8')).toContain('橋は1903年に作られた');
@@ -286,14 +307,70 @@ describe.skipIf(missing)(`a day from folder to shelf${missing}`, () => {
       ...draft,
       lines: '橋は1999年に作られた。|It was built in 1999.',
     });
+    // a clean check of the text before is no check of the new one
+    rmSync(join(work, 'checker.asked'));
+    await expect(run({ writer, again: true })).rejects.toThrow('no --checker to ask');
     await run({ writer, checker, again: true });
     expect(readFileSync(join(work, 'writer.asked'), 'utf8')).toContain(
       'the number 1999 stands in no claim',
     );
+    expect(readFileSync(join(work, 'checker.asked'), 'utf8')).toContain('1903年に作られ');
 
     put('robots/archive.example.net.txt', 'User-agent: ClaudeBot\nDisallow: /');
     await expect(run({ again: true })).rejects.toThrow('no article is left');
     expect(existsSync(join(days, '2026-01-05', 'day.json'))).toBe(true);
     expect(() => fetch()).toThrow();
+  });
+
+  it('leaves the standing day whole when its replacement breaks off', async () => {
+    await run();
+    const before = await readDays(days);
+    const { articles } = before.days[0].sheet;
+    const file = join(work, 'new.json');
+    writeFileSync(file, '{"text":"新しい"}');
+    const files = { [articles[0].file]: file, 'pictures/lost.webp': join(work, 'lost.webp') };
+    const again = { to: days, day: '2026-01-05', articles, files, again: true };
+    await expect(publishDay(again)).rejects.toThrow('ENOENT');
+    await expect(publishDay({ ...again, files: { [articles[0].file]: file } })).rejects.toThrow(
+      'is not among its files',
+    );
+    expect(await readDays(days)).toEqual(before);
+    expect(readdirSync(days)).toEqual(['2026-01-05']);
+  });
+
+  it('takes a republished article only with all its page needs', async () => {
+    const plan = JSON.parse(readFileSync(join(work, 'plan.json'), 'utf8'));
+    const real = { id: 'made-up:real', kind: 'real', topic: 'rivers', lane: 'news' };
+    put('plan.json', { ...plan, articles: [...plan.articles, real] });
+    put('made-up:real/facts.json', { sources: [facts.sources[0]], claims: [] });
+    const whole = {
+      title: '川の話',
+      titleEn: 'About a river',
+      text: '川がある。',
+      english: ['There is a river.'],
+      lines: ['川がある。'],
+      source: 'gazette.example.org',
+      sourceLabel: 'Made-up Gazette',
+      pool: 'proprietary_safe',
+      licence: 'CC BY 4.0',
+      licenceUrl: 'https://licence.example.org/by',
+      attribution: 'Made-up Gazette, Made-up Author',
+      url: 'https://gazette.example.org/river',
+      englishUrl: 'https://gazette.example.org/river-en',
+      englishBy: 'Made-up Gazette',
+      date: '2026-01-04',
+    };
+    const { source, ...short } = whole;
+    expect(source).toBeTruthy();
+    put('made-up:real/draft.json', short);
+    const made = await run();
+    expect(made.dropped).toEqual([
+      { id: 'made-up:real', step: 'real article', faults: ['its source is missing'] },
+    ]);
+    put('made-up:real/draft.json', whole);
+    expect((await run({ again: true })).dropped).toEqual([]);
+    expect((await readDays(days)).days[0].sheet.articles.at(-1).day.englishBy).toBe(
+      'Made-up Gazette',
+    );
   });
 });

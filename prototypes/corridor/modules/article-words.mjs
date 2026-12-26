@@ -356,11 +356,15 @@ function cutArticleWords(words, ways) {
 cutArticleWords(ARTICLE_WORDS, ARTICLE_WAYS);
 
 /** The words and ways of a day's articles (day-articles.mjs), in the shape of the lists above. Their numbers begin at
- * 91000000, so the lists above can grow; a number already here keeps its word. Called before the dictionary worker
- * starts, which wants the rows in rising order. All of it is read before any of it is taken. */
+ * 91000000, so the lists above can grow. Called before the dictionary worker starts, which wants the rows in rising order
+ * and each number once: a number that would stand for two words is refused. All of it is read before any is taken. */
 export function addDayWords(words = [], ways = []) {
-  const here = new Set(articleEntries.map(({ row }) => row[0]));
-  const fresh = words.filter(([id]) => !here.has(id));
+  const here = new Map(articleEntries.map(({ row }) => [row[0], row[1]]));
+  const fresh = words.filter(([id, word]) => {
+    if (!here.has(id)) { here.set(id, word); return true; }
+    if (here.get(id) !== word) throw new Error(`The number ${id} stands for two words`);
+    return false;
+  });
   if (fresh.some(([id, word, reading, , , meanings]) => !/^9[1-9]\d{6}$/u.test(id) || !word || !meanings || (!reading && !ARTICLE_KANA.test(word))) ||
       ways.some((way) => way.length !== 4 || !way.every(Boolean))) throw new Error('A word of the day is not whole');
   articleEntries.push(...fresh.map(articleEntry));

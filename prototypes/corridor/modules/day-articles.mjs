@@ -24,7 +24,7 @@ const dayText = (value) => typeof value === 'string' && value.trim() !== '';
 const dayWeb = (value) => typeof value === 'string' && /^https?:\/\/\S+$/u.test(value);
 const dayPicture = (pic) => !!pic && DAY_PICTURE_NAME.test(pic.src) && dayText(pic.alt) && pic.w > 0 && pic.h > 0;
 
-/** Whether a row can stand on the shelf and in the reader as it is. */
+/** Whether a row can stand on the shelf and in the reader as it is. A field of another kind than it should be throws. */
 function wholeDayRow(row) {
   const { day } = row || {};
   return !!row && dayText(row.id) && dayText(row.title) && dayText(row.titleEn) && DAY_FILE_NAME.test(row.file) && dayText(row.source) &&
@@ -38,8 +38,12 @@ function wholeDayRow(row) {
 /** The days of a list that are whole: [{ day, articles, words, ways }]. Anything else in it is left out. */
 export function wholeDays(list) {
   if (list?.schemaVersion !== 1 || list.kind !== DAY_KIND || !Array.isArray(list.days)) return [];
-  return list.days.filter((one) => one && DAY_DATE.test(one.day) && Array.isArray(one.articles) && one.articles.length > 0 &&
-    one.articles.every(wholeDayRow) && (one.words || []).every(Array.isArray) && (one.ways || []).every(Array.isArray));
+  return list.days.filter((one) => {
+    try {
+      return !!one && DAY_DATE.test(one.day) && Array.isArray(one.articles) && one.articles.length > 0 &&
+        one.articles.every(wholeDayRow) && (one.words || []).every(Array.isArray) && (one.ways || []).every(Array.isArray);
+    } catch { return false; } // it hides itself, never the days beside it
+  });
 }
 
 const dayCache = () => globalThis.caches?.open(DAY_CACHE).catch(() => null) ?? Promise.resolve(null);
@@ -147,7 +151,7 @@ const DAY_LOOKS = { print: ['静かな版画', 'Quiet print'], bold: ['大胆', 
 /** The foot of a day's article: what it rests on, and an answer that reaches its makers. Nothing for any other article. */
 export function dayArticleFoot(p, { el, tx }) {
   if (!p?.day) return [];
-  const { note, sources, pictures } = p.day;
+  const { note, sources, pictures, silent = [] } = p.day;
   const foot = el('section', 'day-foot');
   foot.dataset.dayFoot = p.id;
   foot.setAttribute('aria-label', tx('出典と感想', 'Sources and your answer'));
@@ -183,6 +187,8 @@ export function dayArticleFoot(p, { el, tx }) {
   });
   const buttons = new Map();
   if (note) foot.append(el('p', 'day-note', note));
+  if (silent.length) foot.append(el('p', 'day-note', tx(`声のサービスが読まない文が${silent.length}つあります。朗読ではとばします。`,
+    `The voice service will not say ${silent.length} line${silent.length === 1 ? '' : 's'} of this article. Listen passes over them.`)));
   if (pictures.length > 1) {
     const looks = choice(pictures.map((pic) => [tx(...(DAY_LOOKS[pic.kind] || [pic.kind, pic.kind])), 'picture', pic.kind]));
     buttons.set('picture', looks);

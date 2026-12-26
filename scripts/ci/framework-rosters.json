@@ -406,6 +406,7 @@
       "files": [
         "corpus/tests/test_aozora.py",
         "corpus/tests/test_aozora_realdata.py",
+        "corpus/tests/test_day_mint.py",
         "corpus/tests/test_grading_grade.py",
         "corpus/tests/test_grading_jread.py",
         "corpus/tests/test_grading_lexical.py",
@@ -858,6 +859,7 @@
       ],
       "files": [
         "corpus/tests/test_aozora.py",
+        "corpus/tests/test_day_mint.py",
         "corpus/tests/test_grading_grade.py",
         "corpus/tests/test_grading_jread.py",
         "corpus/tests/test_grading_lexical.py",

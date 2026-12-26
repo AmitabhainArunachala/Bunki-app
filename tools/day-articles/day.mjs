@@ -20,14 +20,24 @@
  * missing. An article that fails twice is dropped and the day goes on with the others.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 
+import { wholeDays } from '../../prototypes/corridor/modules/day-articles.mjs';
+import { DAY_KIND, readDays } from '../../services/day-articles/node.mjs';
 import { checkPrompt, writePrompt } from './prompts.mjs';
 import { publishDay } from './publish.mjs';
 import {
+  digestOf,
   draftFaults,
   factsFaults,
   readLines,
@@ -36,7 +46,7 @@ import {
   sourceHosts,
   topicOrder,
 } from './rules.mjs';
-import { recordLines } from './voices.mjs';
+import { recordLines, spokenLines } from './voices.mjs';
 import { readingFaults, wordFaults } from './words.mjs';
 
 const readJson = (path, otherwise) => {
@@ -125,6 +135,18 @@ const realRow = (article, draft, day) => ({
   topic: article.topic,
 });
 
+/** The app's own cutter: takes texts.json and a folder, writes the bodies there and returns their rows. */
+const pythonCut = (python) => (texts, out) => {
+  const mint = spawnSync(
+    python || 'python3',
+    [fileURLToPath(new URL('./mint.py', import.meta.url)), texts, out],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (mint.status !== 0)
+    throw new Error((mint.stderr || String(mint.error)).trim().split('\n').pop());
+  return JSON.parse(mint.stdout);
+};
+
 /** Runs the steps; `say` gets one line for each. Returns { day, dropped, steps, dollars, spent }. */
 export async function makeDay(work, options, say = () => {}) {
   const plan = readJson(join(work, 'plan.json'));
@@ -205,6 +227,10 @@ export async function makeDay(work, options, say = () => {}) {
         'title',
         'titleEn',
         'text',
+        'english',
+        'source',
+        'pool',
+        'date',
         'attribution',
         'url',
         'licence',
@@ -230,6 +256,9 @@ export async function makeDay(work, options, say = () => {}) {
       : [];
     const write = (extra = {}) => {
       if (!options.writer) throw new Error(`${article.id}: no draft.json, and no --writer to ask`);
+      // what was found in an earlier text says nothing about the new one
+      if (existsSync(at('review.json')))
+        renameSync(at('review.json'), at(`review.${Date.now()}.old.json`));
       writeJson(
         at('draft.json'),
         askModel(options.writer, writePrompt({ article, facts, ...extra })),
@@ -238,10 +267,11 @@ export async function makeDay(work, options, say = () => {}) {
     const check = () => {
       if (!options.checker)
         throw new Error(`${article.id}: no review.json, and no --checker to ask`);
-      writeJson(
-        at('review.json'),
-        askModel(options.checker, checkPrompt({ facts, draft: readJson(at('draft.json')) })),
-      );
+      const draft = readJson(at('draft.json'));
+      writeJson(at('review.json'), {
+        ...askModel(options.checker, checkPrompt({ facts, draft })),
+        of: digestOf(draft),
+      });
     };
     if (!existsSync(at('draft.json'))) write();
     let wrong = draftFaults(readJson(at('draft.json')), facts, pages);
@@ -259,7 +289,9 @@ export async function makeDay(work, options, say = () => {}) {
       write({ faults: open, draft: readJson(at('draft.json')) });
       wrong = draftFaults(readJson(at('draft.json')), facts, pages);
       if (!wrong.length) check();
-      open = [...wrong, ...reviewFaults(readJson(at('review.json')), readJson(at('draft.json')))];
+      open = wrong.length
+        ? wrong
+        : reviewFaults(readJson(at('review.json')), readJson(at('draft.json')));
     }
     if (open.length) {
       drop(article, 'check', open);
@@ -278,7 +310,14 @@ export async function makeDay(work, options, say = () => {}) {
   const own = readJson(join(work, 'readings.json'), {});
   const texts = articles.flatMap(({ draft, facts, ...article }) => {
     if (article.kind === 'real')
-      return [{ row: realRow(article, draft, plan.day), text: draft.text, english: draft.english }];
+      return [
+        {
+          row: realRow(article, draft, plan.day),
+          text: draft.text,
+          lines: draft.lines,
+          english: draft.english,
+        },
+      ];
     return [false, true].map((easy) => ({
       row: ownRow(article, draft, facts, plan.day, easy),
       ...readLines(easy ? draft.easyLines : draft.lines),
@@ -291,20 +330,25 @@ export async function makeDay(work, options, say = () => {}) {
     segments: own.segments,
     articles: texts,
   });
-  const mint = spawnSync(
-    options.python || 'python3',
-    [fileURLToPath(new URL('./mint.py', import.meta.url)), join(work, 'texts.json'), out],
-    {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
-  if (mint.status !== 0)
-    stop('readings', [(mint.stderr || String(mint.error)).trim().split('\n').pop()]);
-  const rows = JSON.parse(mint.stdout);
+  const cut = options.cut || pythonCut(options.python);
+  let rows;
+  try {
+    rows = cut(join(work, 'texts.json'), out);
+  } catch (error) {
+    stop('readings', [error.message]);
+  }
   const bodies = rows.map((row) => readJson(join(out, row.file)));
   const { words = [], ways = [], settled = [] } = readJson(join(work, 'words.json'), {});
-  const wrong = [...readingFaults(bodies, settled), ...wordFaults(bodies, { own: words, ways })];
+  // the page keeps the words of all its days in one list
+  const others = (await readDays(options.days)).days.filter(({ sheet }) => sheet.day !== plan.day);
+  const taken = new Map(others.flatMap(({ sheet }) => sheet.words.map(([id, word]) => [id, word])));
+  const wrong = [
+    ...words
+      .filter(([id, word]) => taken.has(id) && taken.get(id) !== word)
+      .map(([id, word]) => `${word}: the number ${id} is ${taken.get(id)} on another day`),
+    ...readingFaults(bodies, settled),
+    ...wordFaults(bodies, { own: words, ways }),
+  ];
   if (wrong.length) stop('readings and words', wrong);
   const ease = (row) => row.grading.signals.jreadability.score;
   for (const row of rows.filter((one) => one.adaptation))
@@ -329,6 +373,15 @@ export async function makeDay(work, options, say = () => {}) {
       `${voice.missing.length} of ${voice.lines.length} lines have no recording; about ${voice.dollars.toFixed(3)} dollars, allowed ${options.most || 0}`,
     ]);
   const silent = voice.lines.filter((line) => voice.quiet.includes(line.say));
+  // by the article: a line that stands in two of them is silent in both
+  const hushed = new Map();
+  for (const body of bodies)
+    hushed.set(
+      body.id,
+      (await spokenLines([body]))
+        .map(({ say: line }) => line)
+        .filter((l) => voice.quiet.includes(l)),
+    );
   tell(
     'voices',
     true,
@@ -362,7 +415,7 @@ export async function makeDay(work, options, say = () => {}) {
         ...(draft.englishBy ? { englishBy: draft.englishBy } : {}),
         sources: facts.sources.map((one) => [one.title, one.who, one.url]),
         pictures,
-        silent: silent.filter((line) => line.id === row.id).map((line) => line.say),
+        silent: hushed.get(row.id),
       },
     };
   });
@@ -375,7 +428,15 @@ export async function makeDay(work, options, say = () => {}) {
     `${drawn.length} for ${new Set(drawn.map((one) => one.id)).size} articles`,
   );
 
-  // 10 · onto the shelf
+  // 10 · onto the shelf, if the page's own rule would take it
+  if (
+    !wholeDays({
+      schemaVersion: 1,
+      kind: DAY_KIND,
+      days: [{ day: plan.day, articles: sheet, words, ways }],
+    }).length
+  )
+    stop('shelf', ['the page would leave this day out: a row or a word of it is not whole']);
   await publishDay({
     to: options.days,
     day: plan.day,

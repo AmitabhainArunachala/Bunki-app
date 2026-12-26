@@ -281,6 +281,11 @@ describe('a day that is unreadable or half finished', () => {
         words: [['90000001', '橋', 'はし', 'n', '', 'bridge']],
         ways: [['a']],
       },
+      // fields of another kind than they should be hide their own day only
+      { ...good, articles: [row('g', { day: { ...row('g').day, silent: QUIET } })] },
+      { ...good, articles: [row('h', { day: { ...row('h').day, pictures: {} } })] },
+      { ...good, articles: [row('i')], words: {} },
+      { ...good, articles: [row('j')], ways: 'none' },
     ];
     const lists = [...spoiled.map((one) => [one, good]), 'no list', null];
     for (const days of lists) {
@@ -345,12 +350,16 @@ describe('a whole day', () => {
         'utf8',
       );
       expect(layer).toContain('plan.sentences.some((one) => neverHeard(one.text, spokenText))');
+      expect(layer).toContain(
+        'articleSentences(p).filter((one) => !neverHeard(one.text, spokenText));',
+      );
+      expect(layer.match(/\barticleSentences\(p\)/gu)).toHaveLength(2);
     } finally {
       await host.close();
     }
   });
 
-  it('brings its words into the dictionary’s own list, in rising order, and keeps a number’s word', async () => {
+  it('brings its words into the dictionary’s own list, in rising order, and refuses a number with two words', async () => {
     vi.resetModules();
     const words = await import('../prototypes/corridor/modules/article-words.mjs');
     const before = words.articleWordRows().length;
@@ -361,7 +370,7 @@ describe('a whole day', () => {
     words.addDayWords(
       [
         ['91000001', '紙橋', 'かみばし', 'n', '', 'paper bridge', '', '', ['紙|橋']],
-        ['91000002', '別物', 'べつもの', 'n', '', 'something else', '', ''],
+        ['91000002', '紙船', 'かみぶね', 'n', '', 'paper boat', '', '', ['紙|船']],
       ],
       [['小橋=おばし', '小橋', 'こばし', '1000000']],
     );
@@ -374,6 +383,12 @@ describe('a whole day', () => {
     expect(() =>
       words.addDayWords([['90000001', '橋', 'はし', 'n', '', 'bridge']], [['a']]),
     ).toThrow();
+    const other = (id, word) => [id, word, 'べつ', 'n', '', 'something else', '', ''];
+    expect(() => words.addDayWords([other('91000002', '別物')])).toThrow('two words');
+    expect(() => words.addDayWords([other('91000003', '別物'), other('91000003', '別人')])).toThrow(
+      'two words',
+    );
+    expect(words.articleWordRows()).toHaveLength(before + 2);
   });
 
   it('keeps an answer, and nothing else can be read or written there', async () => {
