@@ -28205,14 +28205,8 @@ function wwDetail(model, section) {
   return box;
 }
 
-/** The dictionary node a web node's slip stands for: a word, a kanji, or a part that is itself a kanji; null
- * for a radical that is not (it has an entry, not a slip). */
-/** A peripheral word is still a word. Keep the plate intact through its
- * reading, stage and page; re-centring is an explicit action on that stage. */
-/** Hfix-2e · the Words room's hold is the reader's hold (John, 10-19 17:19, on the Mac: "HOLDING A WORD does nothing at
- * all"; checklist S1): a finger, a pen, or a mouse or trackpad press held still on a web node's word or kanji fills the
- * ring from RING_MS and seals it at MENU_MS (sealWord: the 印 presses on, the word is kept, the strip opens; a second hold
- * opens the same strip and keeps nothing twice). A mouse holds with its primary button only, never with Control (the
+/** Hold a word, kanji or centre to open the chooser. Only choosing Review keeps the word.
+ * A mouse holds with its primary button only, never with Control (the
  * Mac's secondary click); it has no implicit capture, so its move, release and cancel are heard on the window, and past
  * MOVE_PX it is a drag, never a seal. A finger that moves is a scroll. The hold's release never counts as the walking tap
  * (swallowClickUntil). A radical that is not a kanji has nothing to keep: its hold opens it in place, as before.
@@ -28262,6 +28256,7 @@ function wireWordWebHold(button, nodeOf, activate = null) {
     clearTimeout(h.ringTimer);
     window.removeEventListener('pointerdown', h.other, true);
     h.unwatch?.();
+    delete button.dataset.wwHolding;
     if (!h.committed) h.ring?.cancel();
   };
   const commit = (h) => {
@@ -28317,6 +28312,7 @@ function wireWordWebHold(button, nodeOf, activate = null) {
         window.removeEventListener('blur', lost);
       };
     }
+    button.dataset.wwHolding = '1';
     if (nodeOf()) h.ringTimer = setTimeout(() => { if (hold === h && !h.committed) h.ring = holdRing(start.x, start.y); }, GESTURE.RING_MS);
     h.timer = setTimeout(() => commit(h), GESTURE.MENU_MS);
     hold = h;
@@ -28350,7 +28346,8 @@ function wwWatchPassages(section, tries) {
     if (!now || section.dataset.wwCentre !== `${now.type}:${now.key}`) return;
     // Hfix-2e · a held word's strip (or a word's slip) standing on this plate keeps it: drawing the plate again would take
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
-    if ((sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
+    // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
+    if (section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
         (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor))) {
       wwWatchPassages(section, tries + 1);
       return;

@@ -94,6 +94,16 @@ export const ROWS = Object.freeze([
     land: { see: '#bunki-sky' },
   },
   {
+    id: 'word-web-hold',
+    ja: 'ことばを長押しする',
+    en: 'Hold a word in the word web',
+    lineJa: '「言葉のつながり」でことばを長押しすると、例文が届いても指の下のことばが動かず、メニューが開きます。',
+    lineEn: 'Hold a word to open its menu. The word stays under your finger even when a new example arrives.',
+    go: '?room=search&pl=word-web-hold',
+    arrive: { press: '#words-web' },
+    land: { see: '.ww-plate .ww-node' },
+  },
+  {
     id: 'practice-return',
     ja: '練習を開いたところに戻る',
     en: 'Back to the reading practice button',
