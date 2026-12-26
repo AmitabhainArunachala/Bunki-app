@@ -691,8 +691,15 @@ for (const engine of engines) {
         const slip = page.locator('#mini');
         for (const word of [words.first(), words.last()]) {
           await page.waitForTimeout(500);
+          const answer = async () =>
+            `${await slip.isVisible()} ${await word.getAttribute('data-ladder-rung')}`;
           for (let tap = 0; tap < 3 && !(await slip.isVisible()); tap += 1) {
+            const before = await answer();
             await word.click();
+            // the first press waits for the dictionary, and a busy machine takes seconds over it: the next press comes
+            // after the answer to this one, as a reader's does. A press without any answer shows below
+            for (let wait = 0; wait < 60 && (await answer()) === before; wait += 1)
+              await page.waitForTimeout(250);
             await page.waitForTimeout(400);
             expect(await page.locator('.kp-count').first().innerText(), 'the tap answered').toBe(
               count,

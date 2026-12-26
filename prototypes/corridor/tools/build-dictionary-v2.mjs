@@ -61,12 +61,13 @@ const EXPECTED = Object.freeze({
   // together, named in its commit. Reading-truth 2026-10-22 adds 1305130 仕上がる and 1158890 違える. M12 (2026-12-20, made
   // again on the corrected readings of 2026-12-25) adds 684: the words the shelf's articles print that the pinned JMdict has
   // and the base rule leaves out, place names among them, one entry per sequence, each with a receipt. Left out where the
-  // entry would say something else than the article: a person's name, a piece of a longer word, a namesake.
-  selectedEntries: 70_865,
+  // entry would say something else than the article: a person's name, a piece of a longer word, a namesake. 2026-12-26 adds
+  // 25: 14 words the tokenizer cuts in pieces (探照|灯, 一神|教) and 11 the articles print in another spelling (受売, 昼ごろ).
+  selectedEntries: 70_890,
   selectedCommon: 22_626,
   selectedKanaOnly: 36_683,
   selectedTop151: 10_687,
-  selectedArticleEntries: 869,
+  selectedArticleEntries: 894,
 });
 
 const SHARD_COUNT = 16;
@@ -736,13 +737,24 @@ function validateSourceShape(jmdict, kanjidic2) {
 
 /** A word written in kana is its own reading. The tokenizer writes that reading in hiragana (ベルリン: べるりん) or leaves it
  * empty. */
-const ownReading = ({ s, r }) =>
-  /^[ぁ-ゖァ-ヶー]+$/.test(s) &&
-  (!r || r === s.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60)));
+const hiragana = (text) => text.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+const ownReading = ({ s, r }) => /^[ぁ-ゖァ-ヶー]+$/.test(s) && (!r || r === hiragana(s));
+
+/** The same word in a spelling its entry does not list (受売 for 受け売り, 昼ごろ for 昼頃, いい残す for 言い残す): only for a
+ * receipt marked `variant`, whose sentence was read by hand. The token's dictionary form is read the reading, and a kanji
+ * stands in both spellings. */
+const otherSpelling = ({ s, b, r }, spelling, reading) => {
+  let same = 0;
+  while (same < s.length && s[same] === b[same]) same += 1;
+  const tail = s.slice(same);
+  const read = r.endsWith(tail) ? r.slice(0, r.length - tail.length) + b.slice(same) : '';
+  return read === reading && [...b].some((ch) => /\p{Script=Han}/u.test(ch) && spelling.includes(ch));
+};
 
 /** The article entries (dictionary-v2-article-entries.json): entries a reviewed article reads that the base rule leaves
  * out. Each receipt must be a token of a shipped article exactly as recorded: an uninflected token is the spelling read
- * the reading; an inflected token's base is the spelling or its する form (解する for 解す). The entry itself is proved
+ * the reading; an inflected token's base is the spelling or its する form (解する for 解す), or the token itself is the entry
+ * (払い残し, the noun). The entry itself is proved
  * against the pinned JMdict in buildOutputs; nothing in it is typed by hand. */
 function readArticleEntries() {
   let file;
@@ -795,7 +807,9 @@ function readArticleEntries() {
         if (s !== receipt.s || b !== receipt.b || r !== receipt.r) {
           die(`article entry ${seq}: receipt ${receipt.article} #${from}-${to} is not that article's words as recorded`);
         }
-        const fits = (s === spelling && r === reading) || (!!last.b && last.b !== last.s && b === spelling);
+        // katakana in the word (ジャイナ教) is read in hiragana by the tokenizer, in katakana by the entry
+        const sounds = r === reading || (/[ァ-ヶ]/.test(spelling) && r === hiragana(reading));
+        const fits = (s === spelling && sounds) || (!!last.b && last.b !== last.s && b === spelling);
         if (!fits) die(`article entry ${seq}: receipt ${receipt.article} #${from}-${to} does not read ${spelling} ${reading}`);
         continue;
       }
@@ -806,8 +820,9 @@ function readArticleEntries() {
       const inflected = !!token.b && token.b !== token.s;
       const fits = inflected
         ? token.b === spelling || (spelling.endsWith('す') && token.b === `${spelling.slice(0, -1)}する`)
+          || (token.s === spelling && token.r === reading)
         : token.s === spelling && (token.r === reading || (spelling === reading && ownReading(token)));
-      if (!fits) die(`article entry ${seq}: receipt ${receipt.article} #${receipt.token} does not read ${spelling} ${reading}`);
+      if (!fits && !(receipt.variant === true && otherSpelling(token, spelling, reading))) die(`article entry ${seq}: receipt ${receipt.article} #${receipt.token} does not read ${spelling} ${reading}`);
     }
   }
   return file.entries;

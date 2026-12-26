@@ -12,7 +12,7 @@
  * pointing BUNKI_VOICE_CACHE at its cache folder plays every clip it already made at no cost.
  */
 /* global Request, Headers, Buffer, process */
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -47,7 +47,20 @@ export function diskClipStore(dir) {
       await writeFile(tmp, clip.bytes);
       await rename(tmp, path);
     },
+    async names() {
+      const files = await readdir(dir).catch(() => []);
+      return files
+        .filter((file) => file.endsWith('.mp3') && KEY.test(file.slice(0, -4)))
+        .map((file) => file.slice(0, -4));
+    },
   };
+}
+
+/** The recordings a host serves as files are clips of the same making under the same names: one asked for by its very words
+ * and in its voice is found there too. Read only: a new clip is kept with the others. */
+export function withRecordings(store, dir) {
+  const files = diskClipStore(dir);
+  return { ...store, get: async (key) => (await store.get(key)) || files.get(key) };
 }
 
 /** One JSON line per new clip asked of fal: what it cost, never its text or the key. */
@@ -93,7 +106,8 @@ async function sendWeb(response, req, res) {
 /**
  * The voice route for a Node server. `handles(req)` says whether a request is the route's;
  * `serve(req, res)` answers it (the speak route and /api/voice-route.json). `hosts`, when given, is the set of Host values the route answers
- * (the static host checks Host itself). `synthesize` stands in for fal in tests.
+ * (the static host checks Host itself). `synthesize` stands in for fal in tests. `recordings`: the address of the list of
+ * recordings the host serves as files, passed on in the route's answer; `recordingsDir`: the folder they lie in.
  */
 export function createNodeVoice({
   falKey = null,
@@ -103,10 +117,14 @@ export function createNodeVoice({
   synthesize,
   fetch,
   guard = createLoopGuard(),
+  recordings = null,
+  recordingsDir = null,
 } = {}) {
+  const kept = cacheDir ? diskClipStore(cacheDir) : memoryClipStore();
   const route = createSpeakRoute({
     falKey: () => falKey,
-    store: cacheDir ? diskClipStore(cacheDir) : memoryClipStore(),
+    recordings,
+    store: recordingsDir ? withRecordings(kept, recordingsDir) : kept,
     record: ledgerPath ? fileLedger(ledgerPath) : () => {},
     guard,
     ...(synthesize ? { synthesize } : {}),

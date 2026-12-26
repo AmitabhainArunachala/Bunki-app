@@ -72,6 +72,7 @@ const SHELL = [
   'rooms/page-light.css',
   'tighten.css',
   'depth.css',
+  'word-art.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
@@ -138,6 +139,9 @@ const SHELL = [
   'modules/kanji-in-word.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  // the pictures' record only: a picture is fetched, and then kept, when its word is opened
+  'modules/word-art.mjs',
+  'word-art/index.json',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',

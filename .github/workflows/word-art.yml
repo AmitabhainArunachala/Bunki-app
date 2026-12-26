@@ -1,0 +1,55 @@
+# Every word that opens on a picture, in both engines, when the pictures or their page change. preview-gate.yml looks at a
+# few of them on every pull request; the whole walk is long, so it is cut into shares that run side by side.
+name: word art
+on:
+  pull_request:
+    branches: [next]
+    paths:
+      - 'prototypes/corridor/word-art/**'
+      - 'prototypes/corridor/word-art.css'
+      - 'prototypes/corridor/modules/word-art.mjs'
+      - 'scripts/prototype/word-art-check.mjs'
+      - '.github/workflows/word-art.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: word-art-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  words:
+    name: word art (${{ matrix.engine }} ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: webkit, part: 1/2, share: 1 }
+          - { engine: webkit, part: 2/2, share: 2 }
+          - { engine: chromium, part: 1/4, share: 1 }
+          - { engine: chromium, part: 2/4, share: 2 }
+          - { engine: chromium, part: 3/4, share: 3 }
+          - { engine: chromium, part: 4/4, share: 4 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: ${{ matrix.engine }}
+      - name: Build the site with the production builder
+        run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
+      - name: Open every word of this share, with its picture and without
+        run: |
+          # the gate calls a build ready only when every check ran, so a share is judged by its own result
+          node scripts/prototype/preview-gate.mjs --site "$RUNNER_TEMP/site" --engine "${{ matrix.engine }}" --shots "$RUNNER_TEMP/gate" --only word-art --part "${{ matrix.part }}" || true
+          node -e 'const { results } = require(process.argv[1]); process.exit(results.length && results.every((row) => row.pass) ? 0 : 1)' "$RUNNER_TEMP/gate/results.json"
+      - name: Keep the photographs and the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: word-art-${{ matrix.engine }}-${{ matrix.share }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate
+          retention-days: 14
+          if-no-files-found: warn

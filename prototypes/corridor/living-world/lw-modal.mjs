@@ -15,7 +15,8 @@ import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana
 
 const HERE = new URL('.', import.meta.url);
 const EFFECT_INDEX = { water: 0, sun: 1, heart: 2, grain: 3, still: 4 };
-const NIGHT_THEMES = new Set(['yoru', 'rokusho', 'nami', 'hakuu']);
+// every night look of the app (corridor.js NIGHT_LOOKS): under 殻 the dialog opened on day paper
+const NIGHT_THEMES = new Set(['yoru', 'rokusho', 'nami', 'hakuu', 'kaku']);
 
 const SPK_SVG = `<svg class="lw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></svg>`;
 

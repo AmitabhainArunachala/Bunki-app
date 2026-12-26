@@ -55,6 +55,9 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'rooms/page-light.css',
   'tighten.css',
   'depth.css',
+  // the pictures that say a word: their styles, their record and the pictures (modules/word-art.mjs)
+  'word-art.css',
+  'word-art',
   // the print look, folded from the design layer by scripts/fold-print-look.mjs: its plates and its page reader
   'print',
   'print-look.mjs',
@@ -165,6 +168,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/context-dense/standalone.html',
   'decks/context-dense/basic.tsv',
   'decks/context-dense/english.json',
+  'decks/context-dense/ruby.json',
   'decks/player/engine.js',
   'decks/player/quick-answer.js',
   'decks/player/mount.js',

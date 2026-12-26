@@ -1,0 +1,22 @@
+title = "Service keys and private keys, before anything reaches a public branch"
+
+# The scanner's own rules stay on, except the one that guesses at any long word.
+[extend]
+useDefault = true
+disabledRules = ["generic-api-key"]
+
+[[rules]]
+id = "fal-key"
+description = "fal key: a uuid, a colon and 32 hex digits"
+regex = '''[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{32}'''
+
+[[rules]]
+id = "private-field"
+description = "a field named private, secret or signing key or seed, with a long value"
+regex = '''(?i)["']?[a-z0-9_-]*(?:private|secret|signing)[_-]?(?:key|seed)(?:[_-]?(?:hex|b64|pem|raw))?["']?\s*[:=]\s*["']([A-Za-z0-9+/_=-]{32,})["']'''
+secretGroup = 1
+
+[[rules]]
+id = "voice-key"
+description = "a voice service key"
+regex = '''\bsk_[a-f0-9]{40,}\b'''

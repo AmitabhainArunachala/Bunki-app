@@ -31,9 +31,10 @@ export function reviewFrontVoice({ kind, printed, blanked, label, reading, readi
  * what the front's control says in the private preview. `kind` is the player's kind key ('go' a word, 'ji' one kanji,
  * 'bun' a grammar point); `printed` is whether the card's word stands marked in its passage, `blanked` whether any gap
  * stands where it was, `choices` whether the face offers choices (which print other words); `reading` is the word's
- * stored reading. */
+ * stored reading. A 'ji' card asks how one kanji of the word is written and prints how it is read, so its word may be
+ * said with its kanji blanked out. */
 export function deckFrontVoice({ kind, printed, blanked, choices, reading }) {
-  if (kind !== 'go' || !printed || blanked || choices) return null;
+  if (kind !== 'ji' && (kind !== 'go' || !printed || blanked || choices)) return null;
   const text = CLEAN(reading);
   return text ? { text } : null;
 }
@@ -42,13 +43,13 @@ export function deckFrontVoice({ kind, printed, blanked, choices, reading }) {
  * front"; 2026-12-16: "not the whole passage!!!"): the whole front as that face prints it, sentence after sentence.
  * `pieces` are the face's printed runs in order, cut where a gap stands, so the hidden answer is never among them and
  * the read pauses at the gap (each run is read as its own sentences, with the read's pause between). `sentencesOf`
- * turns a run into the sentences the voice says (voice-seam.mjs, spokenSentences). A character card (kind 'ji': one
- * kanji whose reading is the answer) keeps no control: that ruling is the owner's and still open. Returns the sentences
- * to read in order, or null for no control. */
-export function deckFrontReads({ kind, pieces = [] }, sentencesOf) {
-  if (kind === 'ji') return null;
+ * turns a run into the sentences the voice says (voice-seam.mjs, spokenSentences). A kanji card (kind 'ji') hides one
+ * kanji of a word and prints its reading in the gap: the rest of the word read alone would be read wrongly, so its
+ * passage is said `whole`, as the back says it; every sound of it is what the front already prints or does not ask.
+ * Returns the sentences to read in order, or null for no control. */
+export function deckFrontReads({ kind, pieces = [], whole = '' }, sentencesOf) {
   const reads = [];
-  for (const piece of pieces) for (const one of sentencesOf(piece) || []) if (CLEAN(one?.text)) reads.push({ text: CLEAN(one.text) });
+  for (const piece of kind === 'ji' ? [CLEAN(whole)] : pieces) for (const one of sentencesOf(piece) || []) if (CLEAN(one?.text)) reads.push({ text: CLEAN(one.text) });
   return reads.length ? reads : null;
 }
 

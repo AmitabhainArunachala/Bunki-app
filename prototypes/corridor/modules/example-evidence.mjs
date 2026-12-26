@@ -323,7 +323,7 @@ export function exampleSourceCredited(source) {
 
 // Pin the compact, UTF-8 manifest in the installed code. A new reviewed index
 // requires a new trusted value; never obtain it from the same fetch as the data.
-export const EXAMPLE_MANIFEST_SHA256 = '68a0ba968fbc2bdc8ee530709d39d133d5ebc699ad6603a5c89bc48525f2b0ed';
+export const EXAMPLE_MANIFEST_SHA256 = '0bf62e6df13ea08174d0f88be61b37f57c33f29c7bff5ad87bf78a786304aa4e';
 const verifiedExampleManifests = new WeakSet();
 
 function immutableJSON(value) {

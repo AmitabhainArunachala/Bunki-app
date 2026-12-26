@@ -347,12 +347,12 @@ test('the grammar renderer binds the complete example to the printed headword', 
   ancillary(p);
   verify(p, line, 'word:〜まで');
 });
-test('the particle renderer binds the complete example without reading UI', () => {
+test('the particle renderer binds the complete example to the printed particle, without reading UI', () => {
   const panel = sheet('particle:to');
   model.renderParticleNode(panel, particle);
   const p = panel.querySelector('p.example-ja');
   ancillary(p);
-  verify(p);
+  verify(p, line, 'word:へ');
 });
 test('the mini sentence pane reads the marked consecutive tokens once and keeps the active article key', () => {
   const pane = el('div');
