@@ -1,4 +1,4 @@
-import { syntheticEvidence, syntheticProof } from './test-evidence-fixture.mjs';
+import { syntheticEvidence, syntheticProof, syntheticExecution } from './test-evidence-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -71,12 +71,12 @@ function fixture() {
       attempt: 1,
       artifact,
       jobId,
-      runner: `runner-${i}`,
+      runner: `runner-${jobId}`,
       startedAt: '2026-10-05T00:00:00Z',
       completedAt: '2026-10-05T00:01:00Z',
       exitCode: 0,
       before: proof(),
-      after: proof(),
+      after: { ...proof(), verifiedAt: '2026-10-05T00:01:00Z' },
       gates: shard.gates.map((name) => gate(name)),
     };
   });
@@ -125,8 +125,7 @@ function job(name, id) {
     conclusion: 'success',
     run_id: 42,
     run_attempt: 1,
-    started_at: '2026-10-05T00:00:00Z',
-    completed_at: '2026-10-05T00:01:00Z',
+    ...syntheticExecution(name, id),
   };
 }
 function failedFixture() {
@@ -135,6 +134,7 @@ function failedFixture() {
   first.status = 'failed';
   first.exitCode = 1;
   first.gates[0].status = 'failed';
+  first.gates[0].runId = 'failed-practice-history';
   first.gates[0].exitCode = 1;
   f.jobs.find((j) => String(j.id) === first.jobId).conclusion = 'success';
   refreshRetryPlans(f);
@@ -149,7 +149,7 @@ function withRetry() {
     status: 'passed',
     exitCode: 0,
     jobId: '999',
-    runner: 'fresh-retry',
+    runner: 'runner-999',
     gates: first.gates.map((g) => gate(g.name)),
   };
   f.receipts.push(retry);
@@ -233,6 +233,11 @@ const mutations = {
   'interrupted gate': (f) => (f.receipts[0].gates[0].status = 'interrupted'),
   'pending gate': (f) => (f.receipts[0].gates[0].status = 'pending'),
   'absent completion': (f) => (f.receipts[0].completedAt = null),
+  'stale before proof': (f) => (f.receipts[0].before.verifiedAt = '2026-10-04T23:59:59Z'),
+  'gate started before verification': (f) =>
+    (f.receipts[0].gates[0].startedAt = '2026-10-04T23:59:59Z'),
+  'gate still running at final verification': (f) =>
+    (f.receipts[0].gates[0].completedAt = '2026-10-05T00:01:01Z'),
   'nonzero successful receipt': (f) => (f.receipts[0].exitCode = 1),
   'wrong schema': (f) => (f.receipts[0].schemaVersion = 2),
   'wrong run': (f) => (f.receipts[0].identity = { ...identity, runId: '43' }),
@@ -255,6 +260,9 @@ const mutations = {
   'wrong job run': (f) => (f.jobs.at(-1).run_id = 43),
   'stale job attempt': (f) => (f.jobs.at(-1).run_attempt = 2),
   'wrong job id': (f) => (f.jobs.at(-1).id = '987'),
+  'wrong runner identity': (f) => (f.jobs.at(-1).runner_name = 'another runner'),
+  'missing gate execution': (f) => (f.jobs.at(-1).steps = []),
+  'stale gate execution': (f) => (f.jobs.at(-1).steps[0].started_at = '2026-10-05T00:00:10Z'),
   'red build': (f) => (f.jobs.find((j) => j.name === 'build').conclusion = 'failure'),
   'red native': (f) => (f.jobs.find((j) => j.name === 'native').conclusion = 'failure'),
   'no native': (f) => (f.jobs = f.jobs.filter((j) => j.name !== 'native')),
@@ -360,6 +368,10 @@ for (const [name, mutate] of Object.entries({
     (f.receipts.at(-1).jobId = f.receipts.find((r) => r.shardId === 'practice-history').jobId),
   'same runner': (f) =>
     (f.receipts.at(-1).runner = f.receipts.find((r) => r.shardId === 'practice-history').runner),
+  'same gate nonce': (f) => {
+    const first = f.receipts.find((r) => r.shardId === 'practice-history');
+    first.gates[0].runId = f.receipts.at(-1).gates[0].runId;
+  },
   'retry extra passed gate': (f) => f.receipts.at(-1).gates.push(gate('lint')),
   'retry plan removes failure': (f) => {
     f.retryPlan.shards = [];
@@ -526,6 +538,7 @@ test('retry failed e2e consumes prior passed export identity; changed export dep
   const one = f.receipts.find((r) => r.gates.some((g) => g.name === 'e2e'));
   const item = one.gates.find((g) => g.name === 'e2e');
   item.status = 'failed';
+  item.runId = 'failed-e2e';
   item.exitCode = 1;
   one.status = 'failed';
   one.exitCode = 1;
@@ -539,7 +552,7 @@ test('retry failed e2e consumes prior passed export identity; changed export dep
     status: 'passed',
     exitCode: 0,
     jobId: '9999',
-    runner: 'fresh-e2e-runner',
+    runner: 'runner-9999',
     gates: [gate('e2e')],
   };
   f.receipts.push(retry);
@@ -622,6 +635,7 @@ test('fast first failure is red until exactly one fresh fast retry passes and re
   one.exitCode = 1;
   const g = one.gates.find((g) => g.name === 'lint');
   g.status = 'failed';
+  g.runId = 'failed-lint';
   g.exitCode = 1;
   refreshRetryPlans(f);
   const fastIds = f.plan.shards.filter((s) => s.kind === 'fast').map((s) => s.id);
@@ -640,7 +654,7 @@ test('fast first failure is red until exactly one fresh fast retry passes and re
     status: 'passed',
     exitCode: 0,
     jobId: '7777',
-    runner: 'fresh-fast-retry',
+    runner: 'runner-7777',
     gates: [gate('lint')],
   });
   input.jobs.push(job(`retry / ${shard.id}`, '7777'));

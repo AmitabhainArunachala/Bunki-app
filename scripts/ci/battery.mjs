@@ -681,6 +681,16 @@ export function requirePlannedGateProof(name, proof) {
   return plannedContracts.get(name).require(proof);
 }
 const terminal = new Set(['passed', 'failed', 'missing', 'timed-out', 'incomplete']);
+export function requireCompletedAttempt(gate) {
+  assert(terminal.has(gate.status), 'Gate incomplete or interrupted');
+  assert(Number.isInteger(gate.exitCode));
+  assert.equal(gate.status === 'passed', gate.exitCode === 0);
+  assert(typeof gate.runId === 'string' && gate.runId.length > 0, 'Gate nonce missing');
+  const elapsed = Date.parse(gate.completedAt) - Date.parse(gate.startedAt);
+  assert(elapsed >= 0, 'Invalid gate interval');
+  return elapsed / 1000;
+}
+
 export function admitReceipt(plan, receipt, shard, attempt, artifact, expected = shard.gates) {
   assert.equal(receipt.schemaVersion, 1);
   assert.equal(receipt.kind, 'bunki-ci-shard');
@@ -701,14 +711,20 @@ export function admitReceipt(plan, receipt, shard, attempt, artifact, expected =
     assert.equal(proof.manifestSha256, artifact.manifestSha256);
     assert.equal(proof.gitSha, plan.identity.sha);
     assert.equal(proof.sourceDirty, false);
-    assert(proof.verifiedAt);
+    assert(
+      Date.parse(receipt.startedAt) <= Date.parse(proof.verifiedAt) &&
+        Date.parse(proof.verifiedAt) <= Date.parse(receipt.completedAt),
+      'Artifact verification outside shard interval',
+    );
   }
   exact(receipt.gates, expected, 'Shard gate membership mismatch');
   for (const gate of receipt.gates) {
-    assert(terminal.has(gate.status), 'Gate incomplete or interrupted');
-    assert(Number.isInteger(gate.exitCode));
-    assert.equal(gate.status === 'passed', gate.exitCode === 0);
-    assert(gate.completedAt && Date.parse(gate.completedAt) >= Date.parse(gate.startedAt));
+    requireCompletedAttempt(gate);
+    assert(
+      Date.parse(receipt.before.verifiedAt) <= Date.parse(gate.startedAt) &&
+        Date.parse(gate.completedAt) <= Date.parse(receipt.after.verifiedAt),
+      'Gate ran outside artifact verification boundaries',
+    );
     assert(gate.log, 'Gate log missing');
     if (gate.status === 'passed') {
       requireGateAttemptEvidence(gate, {
@@ -821,19 +837,57 @@ export function validateRetryPlan(plan, retry) {
   }
   return retry;
 }
-function requireJob(jobs, name, identity, receipt, allowFailure = false) {
+export const gateStepName = (attempt) =>
+  attempt === 1
+    ? 'Run the exact planned gates and retain first failures'
+    : 'Run the exact planned gates and record the second and final attempt';
+
+export function requireHostedExecution(job, record) {
+  assert.equal(job.runner_name, record.runner);
+  const steps = job.steps.filter((s) => s.name === gateStepName(record.attempt));
+  assert.equal(steps.length, 1, 'Missing gate execution step');
+  const step = steps[0];
+  assert.equal(step.status, 'completed');
+  if (record.attempt === 1 && record.status === 'failed')
+    assert(
+      ['success', 'failure'].includes(step.conclusion),
+      'First step did not complete (continue-on-error)',
+    );
+  else assert.equal(step.conclusion, record.status === 'passed' ? 'success' : 'failure');
+  assert(
+    job.steps
+      .filter((s) => s.number < step.number)
+      .every((s) => ['success', 'skipped'].includes(s.conclusion)),
+    'Setup failed before gate execution',
+  );
+  for (const gate of record.gates) {
+    const start = Date.parse(gate.startedAt),
+      end = Date.parse(gate.completedAt);
+    // Server timestamps have second precision; reports retain milliseconds.
+    assert(
+      start >= Date.parse(step.started_at) - 1000 && end <= Date.parse(step.completed_at) + 1000,
+      'Gate outside hosted execution interval',
+    );
+    assert(
+      start >= Date.parse(job.started_at) - 1000 && end <= Date.parse(job.completed_at) + 1000,
+      'Gate outside hosted job',
+    );
+  }
+}
+
+export function requireJob(jobs, name, identity, receipt) {
   const matches = jobs.filter((job) => job.name === name);
   assert.equal(matches.length, 1, `Missing/duplicate job: ${name}`);
   const job = matches[0];
   assert.equal(job.status, 'completed', `Job unfinished: ${name}`);
-  assert(
-    allowFailure ? ['success', 'failure'].includes(job.conclusion) : job.conclusion === 'success',
-    `Job failed/cancelled/skipped: ${name}`,
-  );
-  assert(job.started_at && job.completed_at);
+  assert.equal(job.conclusion, 'success', `Job failed/cancelled/skipped: ${name}`);
+  assert(Date.parse(job.started_at) <= Date.parse(job.completed_at), 'Invalid hosted job interval');
   assert.equal(String(job.run_id), identity.runId, 'Wrong job run');
   assert.equal(Number(job.run_attempt), identity.runAttempt, 'Wrong job attempt');
-  if (receipt) assert.equal(String(job.id), receipt.jobId, `Wrong job identity: ${name}`);
+  if (receipt) {
+    assert.equal(String(job.id), receipt.jobId, `Wrong job identity: ${name}`);
+    requireHostedExecution(job, receipt);
+  }
   return job;
 }
 export function normalizeJobs(jobs) {
@@ -922,6 +976,7 @@ export function aggregate({
     }
     for (const original of one.gates) {
       const retry = two?.gates.find((g) => g.name === original.name);
+      if (retry) assert.notEqual(retry.runId, original.runId, 'Retry reused gate nonce');
       const status =
         original.status === 'passed' ? 'passed' : retry?.status === 'passed' ? 'flaky' : 'failed';
       const row = {

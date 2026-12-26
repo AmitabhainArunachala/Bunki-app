@@ -72,6 +72,7 @@ function fixture(caller = callers.ci) {
   const gate = (name, status) => ({
     name,
     status,
+    runId: `failed-${name}`,
     exitCode: status === 'passed' ? 0 : 1,
     log: '/evidence/gate.log',
     startedAt: '2026-10-06T00:00:01Z',
@@ -91,7 +92,7 @@ function fixture(caller = callers.ci) {
     status: 'failed',
     exitCode: 1,
     before: boundary,
-    after: boundary,
+    after: { ...boundary, verifiedAt: '2026-10-06T00:00:06Z' },
     startedAt: '2026-10-06T00:00:00Z',
     completedAt: '2026-10-06T00:00:08Z',
     gates: shard.gates.map((n, i) => gate(n, i < 2 ? 'failed' : 'passed')),
