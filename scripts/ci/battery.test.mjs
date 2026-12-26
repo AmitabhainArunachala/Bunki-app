@@ -758,6 +758,8 @@ test('CI contracts provision pytest and both engines for the practice and layout
     assert.equal(shard.python, true);
     assert.equal(shard.corpus, true);
     assert.equal(shardMatrix([shard]).include[0].browsers, 'chromium webkit');
+    const budget = shard.budget.gateTimeouts.find((g) => g.name === 'ci-contracts');
+    assert(budget.timeoutMs > 2 * 20 * 60 * 1000);
   }
 });
 
