@@ -317,12 +317,17 @@ async function tapCentre(page, index) {
   const node = page.locator(`#reader .tok[data-index="${index}"]`);
   const count = await node.count();
   if (count !== 1) return { done: false, own: false, count };
-  await node.scrollIntoViewIfNeeded();
-  const probe = await node.evaluate((target) => {
+  const probe = await node.evaluate(async (target) => {
+    // The fixed tabs can cover a word that is inside the viewport. Put it
+    // in the reading area and verify the actual hit before sending a tap.
+    await document.fonts.ready;
+    target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     const box = target.getBoundingClientRect();
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     return { x, y, own: target.contains(document.elementFromPoint(x, y)) };
   });
+  if (!probe.own) return { done: false, ...probe };
   await page.mouse.click(probe.x, probe.y);
   return { done: true, own: probe.own };
 }
