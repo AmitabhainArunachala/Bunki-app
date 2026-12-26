@@ -2302,7 +2302,10 @@
         "sourceHeadAtAudit": "a18a6353b631a710e385d2fed5ef44b641e03742",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
         "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
-        "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-kanji-trust.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
@@ -2355,7 +2358,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-trust.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
@@ -2372,7 +2377,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-trust.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-a18a6353b",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -2440,7 +2447,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-kanji-trust.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -2457,7 +2466,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-kanji-trust.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -2496,7 +2507,10 @@
             "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
             "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
             "producerSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
-            "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "command": [
+              "node",
+              "prototypes/corridor/tools/verify-kanji-trust.mjs"
+            ],
             "environment": {
               "KAIRO_BROWSER": "chromium",
               "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
@@ -2550,7 +2564,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-kanji-trust.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -2567,7 +2583,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-kanji-trust.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -2660,7 +2678,10 @@
         "producerBytesBasis": "Kanji-trust merged onto the Ink integration; producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
         "producerSha256": "765b72e36bdd404a912953b83a7fa978b8bbe91be22b2aad950f268ba6080587",
-        "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-kanji-trust.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
@@ -2686,7 +2707,10 @@
         "sourceHeadAtAudit": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
         "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
-        "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-kanji-trust.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust-webkit"
@@ -2739,7 +2763,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-trust.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
@@ -2756,7 +2782,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-trust.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-a0647d8b5",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -2831,7 +2859,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
@@ -2848,7 +2878,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-3ab2cb6df",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -2888,7 +2920,10 @@
         "sourceHeadAtAudit": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
         "producer": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
         "producerSha256": "7b77f8d8b50f94d70d49ab587ee9b4ca54a1a290906d33eb64c3eb2ad64dfd91",
-        "command": ["node", "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-world-encounter"
@@ -2929,7 +2964,9 @@
               },
               "declaredInvocation": {
                 "command": "node",
-                "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"
+                ],
                 "env": {
                   "KAIRO_BROWSER": "chromium"
                 }
@@ -2940,7 +2977,10 @@
           "currentContract": {
             "producer": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
             "producerSha256": "14f202776456648f770d6c504e89ef3806b2ebdd4d158a9b4d83682a283151a4",
-            "command": ["node", "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "command": [
+              "node",
+              "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"
+            ],
             "environment": {
               "KAIRO_BROWSER": "chromium",
               "KAIRO_EVIDENCE_DIR": "/unused/kanji-world-encounter"
@@ -2967,7 +3007,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-hfix2d.mjs",
         "producerSha256": "6ed37b2d8d64b9096b67f9773c9477b3a1d8fe55af68c8b8583eedc084243f79",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2d.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2d.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EXPECT_GITSHA": "<bound-source-head>",
@@ -3041,7 +3084,9 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2d.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2d.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -3059,7 +3104,9 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2d.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2d.mjs"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -3147,7 +3194,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2d.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2d.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -3165,7 +3214,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2d.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2d.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -3264,7 +3315,10 @@
         "producerBytesBasis": "Accepted Hfix-2d r5 behavioral body with WEAVE receipt-only hardening; exact bytes are pinned below. No wrapper timing is claimed.",
         "producer": "prototypes/corridor/tools/verify-hfix2d.mjs",
         "producerSha256": "6ed37b2d8d64b9096b67f9773c9477b3a1d8fe55af68c8b8583eedc084243f79",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2d.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2d.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EXPECT_GITSHA": "",
@@ -3292,7 +3346,10 @@
         "producerBytesBasis": "Accepted Hfix-2d r5 behavioral body with WEAVE receipt-only hardening; exact bytes are pinned below. No wrapper timing is claimed.",
         "producer": "prototypes/corridor/tools/verify-hfix2d.mjs",
         "producerSha256": "6ed37b2d8d64b9096b67f9773c9477b3a1d8fe55af68c8b8583eedc084243f79",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2d.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2d.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EXPECT_GITSHA": "",
@@ -3312,7 +3369,9 @@
       "wrapperWallTimeMeasured": false,
       "measurementObligation": "FULL measures this exact 368-occurrence native-engine gate on the final combined artifact. Expected git SHA is bound from the selected site; the runner supplies the fresh attempt nonce.",
       "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "limitations": [
+        "No numeric timing is claimed for this unmeasured contract."
+      ]
     },
     {
       "name": "hfix2c",
@@ -3321,7 +3380,10 @@
         "sourceHeadAtAudit": "40fcad820194f48900df0283ddb2a39a65a325b2",
         "producer": "prototypes/corridor/tools/verify-hfix2c.mjs",
         "producerSha256": "e909938fc96b7ce52c02622a017c2929c8175d8173631f71bcb2fb4023e5ce5d",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2c.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2c.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2C_MODE": "branch",
@@ -3377,7 +3439,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2c.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-40fcad820/site",
@@ -3397,7 +3461,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2c.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-rc-proof",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -3468,7 +3534,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2c.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -3488,7 +3556,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2c.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -3562,7 +3632,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2c.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -3582,7 +3654,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2c.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -3636,7 +3710,10 @@
         "producerBytesBasis": "WEAVE integration consumer/producer bytes pinned by SHA-256; no timing is attributed to the parent.",
         "producer": "prototypes/corridor/tools/verify-hfix2c.mjs",
         "producerSha256": "7e73e56c0c0ddfdc4b548452ec195a60952f0cdad0a199305e017eb3ba48897a",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2c.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2c.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2C_MODE": "branch",
@@ -3665,7 +3742,10 @@
         "sourceHeadAtAudit": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
         "producer": "prototypes/corridor/tools/verify-hfix2c.mjs",
         "producerSha256": "23ff684a2bf9d9895367796874baea194a535abd49f7b97cc7e60843fa514df1",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2c.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2c.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "HFIX2C_MODE": "branch",
@@ -3721,7 +3801,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2c.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
@@ -3741,7 +3823,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2c.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2c.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-a0647d8b5",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -3800,7 +3884,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/run-hfix2c-contrast-gate.mjs",
         "producerSha256": "5d08a33b3f0a8003ef8d12810bf521a4876b6ee79fedb569d917bf688704cc95",
-        "command": ["node", "scripts/ci/run-hfix2c-contrast-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2c-contrast-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2c-contrast"
@@ -3890,7 +3977,9 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["scripts/ci/run-hfix2c-contrast-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2c-contrast-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -3907,7 +3996,9 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["scripts/ci/run-hfix2c-contrast-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2c-contrast-gate.mjs"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -4014,7 +4105,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2c-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2c-contrast-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -4031,7 +4124,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2c-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2c-contrast-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -4201,7 +4296,10 @@
         "producerBytesBasis": "WEAVE integration consumer/producer bytes pinned by SHA-256; no timing is attributed to the parent.",
         "producer": "scripts/ci/run-hfix2c-contrast-gate.mjs",
         "producerSha256": "db692ca56e01ff3b058d10e8936736bb35e114370cb940246ee75f6d63685d11",
-        "command": ["node", "scripts/ci/run-hfix2c-contrast-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2c-contrast-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2c-contrast"
@@ -4228,7 +4326,10 @@
         "producerBytesBasis": "WEAVE integration consumer/producer bytes pinned by SHA-256; no timing is attributed to the parent.",
         "producer": "scripts/ci/run-hfix2c-contrast-gate.mjs",
         "producerSha256": "db692ca56e01ff3b058d10e8936736bb35e114370cb940246ee75f6d63685d11",
-        "command": ["node", "scripts/ci/run-hfix2c-contrast-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2c-contrast-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2c-contrast-webkit"
@@ -4247,7 +4348,9 @@
       "wrapperWallTimeMeasured": false,
       "measurementObligation": "FULL measures this exact complete lane command on the final combined artifact; targeted contrast retains its explicit three-state scope.",
       "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "limitations": [
+        "No numeric timing is claimed for this unmeasured contract."
+      ]
     },
     {
       "name": "hfix2a",
@@ -4257,7 +4360,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-hfix2a.mjs",
         "producerSha256": "0b97e37ecf91dd95bffed8651f6e342a269dafe77fc4004d1ef9d4734e26f1f4",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2A_MODE": "branch",
@@ -4325,7 +4431,9 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2a.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2a.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -4344,7 +4452,9 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2a.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2a.mjs"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -4429,7 +4539,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2a.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2a.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -4448,7 +4560,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2a.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2a.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -4542,7 +4656,10 @@
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a.mjs",
         "producerSha256": "0b97e37ecf91dd95bffed8651f6e342a269dafe77fc4004d1ef9d4734e26f1f4",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2A_MODE": "branch",
@@ -4571,7 +4688,10 @@
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a.mjs",
         "producerSha256": "0b97e37ecf91dd95bffed8651f6e342a269dafe77fc4004d1ef9d4734e26f1f4",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "HFIX2A_MODE": "branch",
@@ -4592,7 +4712,9 @@
       "wrapperWallTimeMeasured": false,
       "measurementObligation": "FULL measures this complete canonical branch-mode gate on the pinned combined artifact.",
       "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "limitations": [
+        "No numeric timing is claimed for this unmeasured contract."
+      ]
     },
     {
       "name": "hfix2a-item-a",
@@ -4602,7 +4724,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
         "producerSha256": "35e6849ec28bb7f0ea9c9d37f6a57166acbcbe6accb3256a95955c820d85ab76",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2A_MODE": "branch",
@@ -4686,7 +4811,9 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -4705,7 +4832,9 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -4806,7 +4935,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -4825,7 +4956,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -4943,7 +5076,10 @@
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
         "producerSha256": "ab41711b357c67d46757d564982d49067a5575e239effb3a65f8055208a9bd97",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "HFIX2A_MODE": "branch",
@@ -4972,7 +5108,10 @@
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
         "producerSha256": "ab41711b357c67d46757d564982d49067a5575e239effb3a65f8055208a9bd97",
-        "command": ["node", "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "HFIX2A_MODE": "branch",
@@ -4993,7 +5132,9 @@
       "wrapperWallTimeMeasured": false,
       "measurementObligation": "FULL measures this complete canonical branch-mode gate on the pinned combined artifact.",
       "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "limitations": [
+        "No numeric timing is claimed for this unmeasured contract."
+      ]
     },
     {
       "name": "later-encounters-contracts",
@@ -8452,7 +8593,10 @@
         "sourceHeadAtAudit": "be82f20da068e3960007456b47019e28d862586d",
         "producer": "prototypes/corridor/tools/verify-srs-conformance.mjs",
         "producerSha256": "bcbe94e9b26446623bc42e81e85908f99c20d78c918febc190c05a75bafbf7d0",
-        "command": ["node", "prototypes/corridor/tools/verify-srs-conformance.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-srs-conformance.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/srs-conformance"
@@ -8489,7 +8633,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-srs-conformance.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-srs-conformance.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-be82f20da/site",
@@ -8506,7 +8652,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-srs-conformance.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-srs-conformance.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-latest-proof",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -8581,7 +8729,10 @@
         "sourceHeadAtAudit": "be82f20da068e3960007456b47019e28d862586d",
         "producer": "prototypes/corridor/tools/verify-srs-conformance.mjs",
         "producerSha256": "bcbe94e9b26446623bc42e81e85908f99c20d78c918febc190c05a75bafbf7d0",
-        "command": ["node", "prototypes/corridor/tools/verify-srs-conformance.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-srs-conformance.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/srs-conformance-webkit"
@@ -8618,7 +8769,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-srs-conformance.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-srs-conformance.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-be82f20da/site",
@@ -8635,7 +8788,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-srs-conformance.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-srs-conformance.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-latest-proof",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -8973,7 +9128,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-9c0cc81af/site",
@@ -8990,7 +9147,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-9c0cc81af",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -9105,7 +9264,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -9122,7 +9283,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -9168,7 +9331,10 @@
         "sourceHeadAtAudit": "9c0cc81af8394c2f17308582f1468246a9e952cf",
         "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
         "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
-        "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/teacher-drafts-integration"
@@ -9199,7 +9365,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
         "producerSha256": "425200dba444995d1c78426920792816a854ea40c350670c9ad893aa8607cba6",
-        "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-teacher-drafts.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/teacher-drafts-integration"
@@ -9686,7 +9855,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
         "producerSha256": "2c8ea0cd53a9021e78f44ab6965d15575dd638ca6c33f781b0ade251c107e5ec",
-        "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-record-depth.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/record-depth"
@@ -9736,7 +9909,11 @@
             "registrySha": "cad5a167964d611d70fe6c1ccf9d0e270f40c5cb",
             "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
             "producerSha256": "4029a13ac2b9742fcd917d3a26e19640975bc9c393679352b1625787364b5b6f",
-            "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+            "command": [
+              "node",
+              "prototypes/corridor/tools/verify-record-depth.mjs",
+              "--controls"
+            ],
             "environment": {
               "KAIRO_BROWSER": "chromium"
             }
@@ -9848,7 +10025,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "args": [
+                  "prototypes/corridor/tools/verify-record-depth.mjs",
+                  "--controls"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -9865,7 +10045,10 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "args": [
+                  "prototypes/corridor/tools/verify-record-depth.mjs",
+                  "--controls"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -9949,7 +10132,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
         "producerSha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4",
-        "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-record-depth.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/record-depth"
@@ -9972,7 +10159,10 @@
         "sourceHeadAtAudit": "9c0cc81af8394c2f17308582f1468246a9e952cf",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/speak"
@@ -10049,7 +10239,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-speak.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-speak.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-9c0cc81af/site",
@@ -10066,7 +10258,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/verify-speak.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-speak.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-9c0cc81af",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -10112,7 +10306,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/speak"
@@ -10158,7 +10355,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-speak.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-speak.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -10175,7 +10374,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-speak.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-speak.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -10241,7 +10442,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs",
+          "--negatives"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives"
@@ -10311,7 +10516,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs",
+          "--negatives"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives"
@@ -10609,7 +10818,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+                "args": [
+                  "prototypes/corridor/tools/verify-speak.mjs",
+                  "--negatives"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -10626,7 +10838,10 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+                "args": [
+                  "prototypes/corridor/tools/verify-speak.mjs",
+                  "--negatives"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -10688,7 +10903,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
         "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-vh-sense-controls.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/vh-sense-controls"
@@ -10750,7 +10968,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
         "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-vh-sense-controls.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/vh-sense-controls"
@@ -10844,7 +11065,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-vh-sense-controls.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -10861,7 +11084,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-vh-sense-controls.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -10915,7 +11140,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
         "producerSha256": "87ff55a16785b1e12ed0fe90d5c9bcb7900c4684826fc3584fe534a1827363d7",
-        "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-reader-doors.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/reader-doors"
@@ -10993,7 +11221,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
         "producerSha256": "ecc9623b42270b0ce02411495503e94c2cedf8ed5e8a94b93a3d5149db999c5a",
-        "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-reader-doors.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/reader-doors"
@@ -11039,7 +11270,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-reader-doors.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-reader-doors.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -11056,7 +11289,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-reader-doors.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-reader-doors.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -11115,7 +11350,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-reading-truth.mjs",
         "producerSha256": "450b2f053679bc338b238b2e5a0579d7fc8debe3a60feffc169ed5cb7b51b384",
-        "command": ["node", "prototypes/corridor/tools/verify-reading-truth.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-reading-truth.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/reading-truth"
@@ -11146,7 +11384,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
         "producerSha256": "e1ed5e35946e18be7791e26eff866e681688a70fc4b9d346a8570a5a6796d661",
-        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-comb-0.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/comb-0"
@@ -11208,7 +11449,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
         "producerSha256": "7a41f868b552c5c88673eed8b8a364b608b4ca16034c70e86265b935092b1dd7",
-        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-comb-0.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/comb-0"
@@ -11254,7 +11498,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-comb-0.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-comb-0.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -11271,7 +11517,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-comb-0.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-comb-0.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -11325,7 +11573,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-sweep.mjs",
         "producerSha256": "375f4693a03251448a54cccff1dd30d168bcfe951d1f2b8fc7ca7fa773249e45",
-        "command": ["node", "prototypes/corridor/tools/verify-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/sweep"
@@ -11387,7 +11638,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-sweep.mjs",
         "producerSha256": "425274d1c80e2bd5dabdd7f815e225e277cb114fe0c6c8ca1dfcac3757f24414",
-        "command": ["node", "prototypes/corridor/tools/verify-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/sweep"
@@ -11433,7 +11687,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-sweep.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-sweep.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -11450,7 +11706,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-sweep.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-sweep.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -11504,7 +11762,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-contrast-sweep.mjs",
         "producerSha256": "5983c829831398a902c65dc86fe55fce14d79f84e28b2eecee0d937a623a3dd3",
-        "command": ["node", "prototypes/corridor/tools/verify-contrast-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-contrast-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/contrast-sweep"
@@ -11578,7 +11839,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-contrast-sweep.mjs",
         "producerSha256": "348b87a21aa67f83444d870edf3166efe7fec53bdbd8743d2ea419780f1b06b5",
-        "command": ["node", "prototypes/corridor/tools/verify-contrast-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-contrast-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/contrast-sweep"
@@ -11624,7 +11888,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-contrast-sweep.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-contrast-sweep.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -11641,7 +11907,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-contrast-sweep.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-contrast-sweep.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -11696,7 +11964,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-design-reader-shelf.mjs",
         "producerSha256": "153d0196617dc5fa4b81cd7c524962eee8283ca6b5fc524ca5ee42b1cd72701d",
-        "command": ["node", "prototypes/corridor/tools/verify-design-reader-shelf.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-design-reader-shelf.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/design-reader-shelf"
@@ -11727,7 +11998,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
         "producerSha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4",
-        "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-record-depth.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/record-depth-webkit"
@@ -11755,7 +12030,11 @@
             "registrySha": "cad5a167964d611d70fe6c1ccf9d0e270f40c5cb",
             "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
             "producerSha256": "4029a13ac2b9742fcd917d3a26e19640975bc9c393679352b1625787364b5b6f",
-            "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+            "command": [
+              "node",
+              "prototypes/corridor/tools/verify-record-depth.mjs",
+              "--controls"
+            ],
             "environment": {
               "KAIRO_BROWSER": "webkit"
             }
@@ -11823,7 +12102,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/speak-webkit"
@@ -11854,7 +12136,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-speak.mjs",
+          "--negatives"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives-webkit"
@@ -11885,7 +12171,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
         "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-vh-sense-controls.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/vh-sense-controls-webkit"
@@ -11916,7 +12205,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
         "producerSha256": "ecc9623b42270b0ce02411495503e94c2cedf8ed5e8a94b93a3d5149db999c5a",
-        "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-reader-doors.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/reader-doors-webkit"
@@ -11947,7 +12239,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-reading-truth.mjs",
         "producerSha256": "450b2f053679bc338b238b2e5a0579d7fc8debe3a60feffc169ed5cb7b51b384",
-        "command": ["node", "prototypes/corridor/tools/verify-reading-truth.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-reading-truth.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/reading-truth-webkit"
@@ -11978,7 +12273,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
         "producerSha256": "7a41f868b552c5c88673eed8b8a364b608b4ca16034c70e86265b935092b1dd7",
-        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-comb-0.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/comb-0-webkit"
@@ -12009,7 +12307,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-sweep.mjs",
         "producerSha256": "425274d1c80e2bd5dabdd7f815e225e277cb114fe0c6c8ca1dfcac3757f24414",
-        "command": ["node", "prototypes/corridor/tools/verify-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/sweep-webkit"
@@ -12040,7 +12341,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-contrast-sweep.mjs",
         "producerSha256": "348b87a21aa67f83444d870edf3166efe7fec53bdbd8743d2ea419780f1b06b5",
-        "command": ["node", "prototypes/corridor/tools/verify-contrast-sweep.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-contrast-sweep.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/contrast-sweep-webkit"
@@ -12071,7 +12375,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-design-reader-shelf.mjs",
         "producerSha256": "153d0196617dc5fa4b81cd7c524962eee8283ca6b5fc524ca5ee42b1cd72701d",
-        "command": ["node", "prototypes/corridor/tools/verify-design-reader-shelf.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-design-reader-shelf.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/design-reader-shelf-webkit"
@@ -12102,7 +12409,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-vh-voice-controls.mjs",
         "producerSha256": "13b2123bfac7d301fbc131a10707c5e4558bb0019e4d59baec0709a8e7ee7303",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/vh-voice-controls"
@@ -12160,7 +12470,9 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -12177,7 +12489,9 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+            "args": [
+              "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -12277,7 +12591,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-vh-voice-controls.mjs",
         "producerSha256": "13b2123bfac7d301fbc131a10707c5e4558bb0019e4d59baec0709a8e7ee7303",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/vh-voice-controls"
@@ -12327,7 +12644,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -12344,7 +12663,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-vh-voice-controls.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-vh-voice-controls.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -12390,7 +12711,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-type-ruby.mjs",
         "producerSha256": "d829279e24f3e7da7c49c875b0591ec6fa852e940524cef9a12c51cd2e46f8bc",
-        "command": ["node", "prototypes/corridor/tools/verify-type-ruby.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-type-ruby.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "all",
           "KAIRO_EVIDENCE_DIR": "/unused/type-ruby"
@@ -12455,8 +12779,14 @@
           "scope": {
             "scope": "F type and ruby: one ladder (sheets and rendered), one ruby rule, readings at half their word and 10 px or more on touch and always at 320/390/430/1368, never touching, never crossing a line, never meeting a glyph, over their word, moving no line; the deck back the same; glosses 13 px or more; the reader at 200 % text"
           },
-          "engines": ["chromium", "webkit"],
-          "command": ["node", "prototypes/corridor/tools/verify-type-ruby.mjs"],
+          "engines": [
+            "chromium",
+            "webkit"
+          ],
+          "command": [
+            "node",
+            "prototypes/corridor/tools/verify-type-ruby.mjs"
+          ],
           "environment": {
             "KAIRO_BROWSER": "all"
           },
@@ -12508,7 +12838,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/test-word-saved-answer.mjs",
         "producerSha256": "1431c26c99a0174303b073a299d2f6548b05dc3cc126297b73984d6bd552df28",
-        "command": ["node", "prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test-word-saved-answer.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/word-saved-answer-mutation-controls"
@@ -12794,7 +13128,10 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+            "args": [
+              "prototypes/corridor/tools/test-word-saved-answer.mjs",
+              "--controls"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -12811,7 +13148,10 @@
           },
           "invocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+            "args": [
+              "prototypes/corridor/tools/test-word-saved-answer.mjs",
+              "--controls"
+            ],
             "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -13061,7 +13401,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/test-word-saved-answer.mjs",
         "producerSha256": "a74a301f9557ab2586ad052e390e429d5f7b6a72d073b7ac1043672762032768",
-        "command": ["node", "prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test-word-saved-answer.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/word-saved-answer-mutation-controls"
@@ -13275,7 +13619,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+                "args": [
+                  "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                  "--controls"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -13292,7 +13639,10 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-word-saved-answer.mjs", "--controls"],
+                "args": [
+                  "prototypes/corridor/tools/test-word-saved-answer.mjs",
+                  "--controls"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -13346,7 +13696,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-continuity.mjs",
         "producerSha256": "69f587fb9edf3af6c8b44f9d7a9cde914217c375871b03aa01df7c8abcceb3f4",
-        "command": ["node", "prototypes/corridor/tools/verify-continuity.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-continuity.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "all",
           "KAIRO_EVIDENCE_DIR": "/unused/continuity"
@@ -13404,7 +13757,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-sense-truth.mjs",
         "producerSha256": "315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6",
-        "command": ["node", "prototypes/corridor/tools/verify-sense-truth.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sense-truth.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/sense-truth"
@@ -13495,7 +13851,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-sense-truth.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-sense-truth.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -13512,7 +13870,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/verify-sense-truth.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/verify-sense-truth.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -13583,7 +13943,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-sense-truth.mjs",
         "producerSha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd",
-        "command": ["node", "prototypes/corridor/tools/verify-sense-truth.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sense-truth.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/sense-truth"
@@ -13606,7 +13969,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-sense-truth.mjs",
         "producerSha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd",
-        "command": ["node", "prototypes/corridor/tools/verify-sense-truth.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-sense-truth.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/sense-truth-webkit"
@@ -13664,7 +14030,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-word-grammar.mjs",
         "producerSha256": "4dda5d29919c9e01375a0c2396e9b946621fab0895fbf083458f63525e449748",
-        "command": ["node", "prototypes/corridor/tools/verify-word-grammar.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-word-grammar.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/word-grammar"
@@ -13728,7 +14098,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-word-grammar.mjs",
         "producerSha256": "4dda5d29919c9e01375a0c2396e9b946621fab0895fbf083458f63525e449748",
-        "command": ["node", "prototypes/corridor/tools/verify-word-grammar.mjs", "--controls"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-word-grammar.mjs",
+          "--controls"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/word-grammar-webkit"
@@ -13946,7 +14320,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/deck-frozen.mjs",
         "producerSha256": "dbd9b1b6144369f08ae0525641533569cec6baf4a05e4e54dcf374d1f22acee6",
-        "command": ["node", "scripts/ci/deck-frozen.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/deck-frozen.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-frozen-build"
         },
@@ -14047,7 +14424,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "scripts/ci/deck-frozen.mjs",
         "producerSha256": "dbd9b1b6144369f08ae0525641533569cec6baf4a05e4e54dcf374d1f22acee6",
-        "command": ["node", "scripts/ci/deck-frozen.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/deck-frozen.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-frozen-build"
         },
@@ -14087,7 +14467,9 @@
               "proofReceipts": [],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/deck-frozen.mjs"],
+                "args": [
+                  "scripts/ci/deck-frozen.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/deck-frozen-build/attempt-1/deck-frozen-build",
@@ -14098,7 +14480,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/deck-frozen.mjs"],
+                "args": [
+                  "scripts/ci/deck-frozen.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -14159,7 +14543,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/python-deck.mjs",
         "producerSha256": "2f2e1b9b288bf66bbde0bd4f1281699875170d86addc27d6810deefff81e521a",
-        "command": ["node", "scripts/ci/python-deck.mjs", "test_gloss_ja.py"],
+        "command": [
+          "node",
+          "scripts/ci/python-deck.mjs",
+          "test_gloss_ja.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-gloss-ja"
         },
@@ -14235,7 +14623,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "scripts/ci/python-deck.mjs",
         "producerSha256": "2f2e1b9b288bf66bbde0bd4f1281699875170d86addc27d6810deefff81e521a",
-        "command": ["node", "scripts/ci/python-deck.mjs", "test_gloss_ja.py"],
+        "command": [
+          "node",
+          "scripts/ci/python-deck.mjs",
+          "test_gloss_ja.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-gloss-ja"
         },
@@ -14280,7 +14672,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/python-deck.mjs", "test_gloss_ja.py"],
+                "args": [
+                  "scripts/ci/python-deck.mjs",
+                  "test_gloss_ja.py"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/deck-gloss-ja/attempt-1/deck-gloss-ja",
@@ -14291,7 +14686,10 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/python-deck.mjs", "test_gloss_ja.py"],
+                "args": [
+                  "scripts/ci/python-deck.mjs",
+                  "test_gloss_ja.py"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -14348,7 +14746,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/python-deck.mjs",
         "producerSha256": "2f2e1b9b288bf66bbde0bd4f1281699875170d86addc27d6810deefff81e521a",
-        "command": ["node", "scripts/ci/python-deck.mjs", "test_export_mcd.py"],
+        "command": [
+          "node",
+          "scripts/ci/python-deck.mjs",
+          "test_export_mcd.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-export-mcd"
         },
@@ -14428,7 +14830,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "scripts/ci/python-deck.mjs",
         "producerSha256": "2f2e1b9b288bf66bbde0bd4f1281699875170d86addc27d6810deefff81e521a",
-        "command": ["node", "scripts/ci/python-deck.mjs", "test_export_mcd.py"],
+        "command": [
+          "node",
+          "scripts/ci/python-deck.mjs",
+          "test_export_mcd.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-export-mcd"
         },
@@ -14473,7 +14879,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/python-deck.mjs", "test_export_mcd.py"],
+                "args": [
+                  "scripts/ci/python-deck.mjs",
+                  "test_export_mcd.py"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/deck-export-mcd/attempt-1/deck-export-mcd",
@@ -14484,7 +14893,10 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/python-deck.mjs", "test_export_mcd.py"],
+                "args": [
+                  "scripts/ci/python-deck.mjs",
+                  "test_export_mcd.py"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -14545,7 +14957,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-kotoba-mine.mjs",
         "producerSha256": "13b5b3b7dec0e967326f3226d5ee39100fc8bce240c762d251a782d3f1b17edb",
-        "command": ["node", "prototypes/corridor/tools/verify-kotoba-mine.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-kotoba-mine.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-player-browser"
         },
@@ -14575,7 +14990,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/test_segment_overrides.py",
         "producerSha256": "f6cdbdb8b08f687f61e6ba2063d9f552e0825fac659ed5c3ae4d2084261e494e",
-        "command": ["node", "prototypes/corridor/tools/test_segment_overrides.py"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test_segment_overrides.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-segment-overrides"
         },
@@ -14643,7 +15061,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/test_segment_overrides.py",
         "producerSha256": "87200e9811ee378a3dd3b866fb25f01c445bf0d9f464c320e8bc461c7e0f2322",
-        "command": ["python3", "prototypes/corridor/tools/test_segment_overrides.py"],
+        "command": [
+          "python3",
+          "prototypes/corridor/tools/test_segment_overrides.py"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/deck-segment-overrides"
         },
@@ -14688,7 +15109,9 @@
               ],
               "declaredInvocation": {
                 "command": "python3",
-                "args": ["prototypes/corridor/tools/test_segment_overrides.py"],
+                "args": [
+                  "prototypes/corridor/tools/test_segment_overrides.py"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/deck-segment-overrides/attempt-1/deck-segment-overrides",
@@ -14699,7 +15122,9 @@
               },
               "invocation": {
                 "command": "python3",
-                "args": ["prototypes/corridor/tools/test_segment_overrides.py"],
+                "args": [
+                  "prototypes/corridor/tools/test_segment_overrides.py"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -14748,7 +15173,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-n2n1-decks.mjs",
         "producerSha256": "792433334601df6c284db3c65ca83ee549fdf70854bfc2c59302f785ca7baf8c",
-        "command": ["node", "prototypes/corridor/tools/verify-n2n1-decks.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-n2n1-decks.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/n2n1-decks-browser"
         },
@@ -14778,7 +15206,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-places-layout.mjs",
         "producerSha256": "fa76845aa0e74506e2837845327859b1fb9e292115c5dfa0e71075c1f87fa7ba",
-        "command": ["node", "prototypes/corridor/tools/verify-places-layout.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-places-layout.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/places-layout"
         },
@@ -14808,7 +15239,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-report-delivery.mjs",
         "producerSha256": "c812846ceb214792b18d0be79a0661c76c48570423bd9b044430d8f3dbd5643c",
-        "command": ["node", "prototypes/corridor/tools/verify-report-delivery.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-report-delivery.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/report-delivery",
           "KAIRO_BROWSER": "all"
@@ -14839,7 +15273,11 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "services/report-relay/test/worker.test.mjs",
         "producerSha256": "758104ec20a05afcf8fc9aaca65d7f97397c48e5cd3907ddde76196b00d59ae8",
-        "command": ["node", "--test", "services/report-relay/test/worker.test.mjs"],
+        "command": [
+          "node",
+          "--test",
+          "services/report-relay/test/worker.test.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/report-relay"
         },
@@ -14901,7 +15339,10 @@
           ],
           "declaredInvocation": {
             "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["--test", "services/report-relay/test/worker.test.mjs"],
+            "args": [
+              "--test",
+              "services/report-relay/test/worker.test.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/report-relay/attempt-1/report-relay",
@@ -15055,7 +15496,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "services/report-relay/test/worker.test.mjs",
         "producerSha256": "758104ec20a05afcf8fc9aaca65d7f97397c48e5cd3907ddde76196b00d59ae8",
-        "command": ["node", "--test", "services/report-relay/test/worker.test.mjs"],
+        "command": [
+          "node",
+          "--test",
+          "services/report-relay/test/worker.test.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/report-relay"
         },
@@ -15081,7 +15526,12 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "tools/lint-ui-language.mjs",
         "producerSha256": "78820dd43ce16ee9cc40cb1f22747a6001b80ede473f09962180e038dabc9c93",
-        "command": ["node", "tools/lint-ui-language.mjs", "--screenshots", "--both-languages"],
+        "command": [
+          "node",
+          "tools/lint-ui-language.mjs",
+          "--screenshots",
+          "--both-languages"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/redesign-language"
         },
@@ -15111,7 +15561,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "tools/verify-redesign-foundation.mjs",
         "producerSha256": "c6de4e775ed92380b79c835c4104b40dc94627b1b8e3ae084b0aba678c42ba04",
-        "command": ["node", "tools/verify-redesign-foundation.mjs"],
+        "command": [
+          "node",
+          "tools/verify-redesign-foundation.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/redesign-foundation",
           "KAIRO_BROWSER": "all"
@@ -15142,7 +15595,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "tools/verify-redesign-docks.mjs",
         "producerSha256": "dc2e1ee837d4316697f2128c322733317b73c206d8f6bfa4a0ebd6c7be9e72a8",
-        "command": ["node", "tools/verify-redesign-docks.mjs"],
+        "command": [
+          "node",
+          "tools/verify-redesign-docks.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/redesign-docks",
           "KAIRO_BROWSER": "all"
@@ -15173,7 +15629,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/test-personal-collections.mjs",
         "producerSha256": "b60ebec0dc3c32f240fadf71dd16e6c9c92833cff521d3c424599cfa97ef46b6",
-        "command": ["node", "prototypes/corridor/tools/test-personal-collections.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test-personal-collections.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/personal-collections-contract"
         },
@@ -15252,7 +15711,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/test-personal-collections.mjs",
         "producerSha256": "aaeac8a50f45af4c6033b4d616c71bbc73d35c5a40e19d87a514ce65b236a2d1",
-        "command": ["node", "prototypes/corridor/tools/test-personal-collections.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test-personal-collections.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/personal-collections-contract"
         },
@@ -15297,7 +15759,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-personal-collections.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/test-personal-collections.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/personal-collections-contract/attempt-1/personal-collections-contract",
@@ -15308,7 +15772,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-personal-collections.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/test-personal-collections.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -15478,7 +15944,10 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["--test", "prototypes/corridor/decks/personal/tests/host-bridge.test.mjs"],
+                "args": [
+                  "--test",
+                  "prototypes/corridor/decks/personal/tests/host-bridge.test.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/personal-host-bridge/attempt-1/personal-host-bridge",
@@ -15540,7 +16009,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-personal-collections.mjs",
         "producerSha256": "ec386c9646c2d126c95f0abe163c56cb505bd3e0d0c1c9d9b0b5ea116386126f",
-        "command": ["node", "prototypes/corridor/tools/verify-personal-collections.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-personal-collections.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/personal-collections-browser",
           "PERSONAL_QA_OUT": "/unused/personal-collections-browser",
@@ -15572,7 +16044,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-personal-host.mjs",
         "producerSha256": "23d92fdce1a0bff59cee552f8f3b3a1099655dcc05635e1d14a7997d9f4b269d",
-        "command": ["node", "prototypes/corridor/tools/verify-personal-host.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-personal-host.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/personal-host-chromium"
         },
@@ -15602,7 +16077,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-personal-host.mjs",
         "producerSha256": "23d92fdce1a0bff59cee552f8f3b3a1099655dcc05635e1d14a7997d9f4b269d",
-        "command": ["node", "prototypes/corridor/tools/verify-personal-host.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-personal-host.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/personal-host-webkit",
           "PERSONAL_HOST_BROWSER": "webkit"
@@ -15633,7 +16111,11 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-experience.mjs",
         "producerSha256": "f873b1bf816878e36f98dfd4d04e26985d3ca34acbe3e9e211af148d4f8b2625",
-        "command": ["node", "prototypes/corridor/tools/verify-experience.mjs", "--require-skip"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/verify-experience.mjs",
+          "--require-skip"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/experience-require-skip"
         },
@@ -15698,7 +16180,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/runtime-syntax.mjs",
         "producerSha256": "f319257f124477cf594dc44bdc73fdff8bf9197c10a4f33dbc79c7c8ef5870bb",
-        "command": ["node", "scripts/ci/runtime-syntax.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/runtime-syntax.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/runtime-syntax"
         },
@@ -15781,7 +16266,10 @@
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "scripts/ci/runtime-syntax.mjs",
         "producerSha256": "f319257f124477cf594dc44bdc73fdff8bf9197c10a4f33dbc79c7c8ef5870bb",
-        "command": ["node", "scripts/ci/runtime-syntax.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/runtime-syntax.mjs"
+        ],
         "environment": {
           "KAIRO_EVIDENCE_DIR": "/unused/runtime-syntax"
         },
@@ -15821,7 +16309,9 @@
               "proofReceipts": [],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/runtime-syntax.mjs"],
+                "args": [
+                  "scripts/ci/runtime-syntax.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-M1-f0e4891d-20261022-0038-keepall-03-native/C/runtime-syntax/attempt-1/runtime-syntax",
@@ -15832,7 +16322,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/runtime-syntax.mjs"],
+                "args": [
+                  "scripts/ci/runtime-syntax.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -16075,7 +16567,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
+            "args": [
+              "prototypes/corridor/tools/test-gloss-text.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
@@ -16138,7 +16632,10 @@
         "sourceHeadAtAudit": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
         "producer": "prototypes/corridor/tools/test-gloss-text.mjs",
         "producerSha256": "c48077ebde55700866b2a402bcddcd1f025836b23627a2272e1b5048576b187a",
-        "command": ["node", "prototypes/corridor/tools/test-gloss-text.mjs"],
+        "command": [
+          "node",
+          "prototypes/corridor/tools/test-gloss-text.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/gloss-text"
@@ -16209,7 +16706,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/test-gloss-text.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -16310,7 +16809,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
+                "args": [
+                  "prototypes/corridor/tools/test-gloss-text.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -16385,7 +16886,10 @@
             "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
             "producer": "prototypes/corridor/tools/test-gloss-text.mjs",
             "producerSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
-            "command": ["node", "prototypes/corridor/tools/test-gloss-text.mjs"],
+            "command": [
+              "node",
+              "prototypes/corridor/tools/test-gloss-text.mjs"
+            ],
             "environment": {
               "KAIRO_BROWSER": "chromium",
               "KAIRO_EVIDENCE_DIR": "/unused/gloss-text"
@@ -16486,7 +16990,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/run-hfix2e-contrast-gate.mjs",
         "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
-        "command": ["node", "scripts/ci/run-hfix2e-contrast-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-contrast-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-contrast"
@@ -16730,7 +17237,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-contrast-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -16747,7 +17256,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-contrast-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -16971,7 +17482,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-contrast-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -16988,7 +17501,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-contrast-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-contrast-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -17192,20 +17707,253 @@
     },
     {
       "name": "hfix2e-examples",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "9d367d50-8d60-4cff-b074-297df2e2ecfb",
+          "startedAt": "2026-12-26T11:18:17.419Z",
+          "completedAt": "2026-12-26T11:21:01.542Z",
+          "seconds": 164.123,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
+              "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2e-examples.mjs",
+              "sha256": "96e66116e9413940d462ec3405c2254e83eb3b14e809f27fd0b965a59450684c"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+              "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": [
+              "scripts/ci/run-hfix2e-examples-gate.mjs"
+            ],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples/hfix2e-examples"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": [
+              "scripts/ci/run-hfix2e-examples-gate.mjs"
+            ],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples/hfix2e-examples",
+              "KAIRO_GATE_RUN_ID": "9d367d50-8d60-4cff-b074-297df2e2ecfb"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "ef8e265becf7e30fbe77a7660b84eb733063c765999df584f146b2b20c5548ca",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples/hfix2e-examples.attempt.json",
+            "sha256": "50d60c8ec82b2f733c95522b12d3e3eff49bb424b8d190baa1620075d582e35f"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples/battery.json",
+            "sha256": "a0619cfe98597bd3ae0cde72d98f234cf52c153c4ae32b34ed4fcb3576d9bcc6"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples/hfix2e-examples/lane-admission.json",
+              "sha256": "b647b60ccff140a24e4a83f9661fafad7cf7f4babcda96c7ad784be2ccac8364",
+              "bytes": 4529763
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-examples-gate.mjs",
         "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
-        "command": ["node", "scripts/ci/run-hfix2e-examples-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-examples-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-examples"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
@@ -17213,15 +17961,15 @@
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
-            "sha256": "9121705d0b29ac0b9f81bb0335fd071a19aebfd57abcaa94085c0e0a6e597570"
+            "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2e-examples.mjs",
-            "sha256": "fc8668eb88f2fc9f00b6894d85c6280af5cc0e99ede9ab4bd419b597a3bce2d9"
+            "sha256": "96e66116e9413940d462ec3405c2254e83eb3b14e809f27fd0b965a59450684c"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -17233,11 +17981,11 @@
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -17245,7 +17993,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -17261,15 +18009,15 @@
           },
           {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -17277,7 +18025,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -17301,19 +18049,19 @@
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -17321,15 +18069,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -17341,61 +18089,36 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2e-examples"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
+      "currentContractMeasured": true,
+      "wrapperWallTimeMeasured": true,
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -17428,7 +18151,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-examples-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-examples-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -17445,7 +18170,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-examples-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-examples-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -17653,7 +18380,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-examples-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-examples-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -17670,7 +18399,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-examples-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-examples-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -17854,6 +18585,429 @@
             }
           ]
         }
+      ],
+      "maxSeconds": 164.123,
+      "minSeconds": 164.123,
+      "meanSeconds": 164.123,
+      "medianSeconds": 164.123
+    },
+    {
+      "name": "hfix2e-examples-webkit",
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "bfb363b4-c17a-4d46-8acd-d12e20d47178",
+          "startedAt": "2026-12-26T11:21:19.368Z",
+          "completedAt": "2026-12-26T11:26:00.918Z",
+          "seconds": 281.55,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
+              "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2e-examples.mjs",
+              "sha256": "96e66116e9413940d462ec3405c2254e83eb3b14e809f27fd0b965a59450684c"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+              "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": [
+              "scripts/ci/run-hfix2e-examples-gate.mjs"
+            ],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples-webkit/hfix2e-examples-webkit"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": [
+              "scripts/ci/run-hfix2e-examples-gate.mjs"
+            ],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples-webkit/hfix2e-examples-webkit",
+              "KAIRO_GATE_RUN_ID": "bfb363b4-c17a-4d46-8acd-d12e20d47178"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "5f76ea5964dd31693643f775f6e9404b2e77e5703c5758472daff626f14b8d7a",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples-webkit/hfix2e-examples-webkit.attempt.json",
+            "sha256": "170b8c6796475da6383e1be1b3ab88d557e009e6140e507452565cf0fd0892e1"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples-webkit/battery.json",
+            "sha256": "1b5ec4fa16eb52fea1bbbd453cee7cce82020139de484662b51087e1f1c199cf"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-examples-webkit/hfix2e-examples-webkit/lane-admission.json",
+              "sha256": "5ba69c6d1d41fc363a0c9fc616ba3066eb50dff1405495b29ac4293bf29fa4e9",
+              "bytes": 4529761
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
+      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+      "currentContract": {
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+        "producer": "scripts/ci/run-hfix2e-examples-gate.mjs",
+        "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-examples-gate.mjs"
+        ],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-examples-webkit"
+        },
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+            "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+          },
+          {
+            "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+          },
+          {
+            "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
+            "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2e-examples.mjs",
+            "sha256": "96e66116e9413940d462ec3405c2254e83eb3b14e809f27fd0b965a59450684c"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+            "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+            "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+          },
+          {
+            "path": "scripts/build-reading-module.mjs",
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+          },
+          {
+            "path": "scripts/ci/command-check-contracts.mjs",
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+          },
+          {
+            "path": "scripts/ci/framework-receipt.mjs",
+            "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+          },
+          {
+            "path": "scripts/ci/framework-rosters.mjs",
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+          },
+          {
+            "path": "scripts/ci/gate-evidence.mjs",
+            "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+          },
+          {
+            "path": "scripts/ci/run-batch3-gate.mjs",
+            "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+          },
+          {
+            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+          },
+          {
+            "path": "scripts/ci/verification-admission.mjs",
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+          },
+          {
+            "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+          },
+          {
+            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+          },
+          {
+            "path": "scripts/ci/vh-batch3-rosters.json",
+            "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+          },
+          {
+            "path": "scripts/ci/vh-deck-report-contracts.mjs",
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+          },
+          {
+            "path": "scripts/ci/vh-existing-report-contracts.mjs",
+            "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+            "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-rosters.json",
+            "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+            "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-roster.json",
+            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+          },
+          {
+            "path": "scripts/ci/vh-media-report-contracts.mjs",
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+          },
+          {
+            "path": "scripts/ci/vh-misc-report-contracts.mjs",
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+          },
+          {
+            "path": "scripts/ci/vh-python-report-contracts.mjs",
+            "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+          },
+          {
+            "path": "scripts/ci/vh-retained-report-contracts.mjs",
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+          },
+          {
+            "path": "scripts/ci/vh-visual-reading-row-roster.json",
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+          },
+          {
+            "path": "scripts/ci/vh-visual-report-contracts.mjs",
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+          },
+          {
+            "path": "scripts/ci/vh-visual-rosters.mjs",
+            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+          },
+          {
+            "path": "scripts/ci/vh-voice-report-contracts.mjs",
+            "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+          },
+          {
+            "path": "scripts/ci/vh-voice-rosters.mjs",
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+          },
+          {
+            "path": "scripts/corridor-assets.mjs",
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+          },
+          {
+            "path": "scripts/release/version.mjs",
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+          },
+          {
+            "path": "scripts/resolve-corridor-site.mjs",
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+          },
+          {
+            "path": "scripts/serve-corridor-dev.mjs",
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+          },
+          {
+            "path": "scripts/verify-release-gates.mjs",
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+          }
+        ]
+      },
+      "wrapperWallTimeMeasured": true,
+      "currentContractMeasured": true,
+      "maxSeconds": 281.55,
+      "minSeconds": 281.55,
+      "meanSeconds": 281.55,
+      "medianSeconds": 281.55,
+      "limitations": [
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ]
     },
     {
@@ -18031,7 +19185,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -18048,7 +19204,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -18088,7 +19246,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
         "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
-        "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-hold-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold"
@@ -18287,7 +19448,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -18304,7 +19467,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -18508,7 +19673,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -18525,7 +19692,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -18879,7 +20048,9 @@
               ],
               "declaredInvocation": {
                 "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
@@ -18896,7 +20067,9 @@
               },
               "invocation": {
                 "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -18936,7 +20109,10 @@
             "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
             "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
             "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
-            "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "command": [
+              "node",
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "environment": {
               "KAIRO_BROWSER": "chromium",
               "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold"
@@ -19290,7 +20466,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -19307,7 +20485,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -19348,7 +20528,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
         "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
-        "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-hold-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold-webkit"
@@ -19693,7 +20876,9 @@
               ],
               "declaredInvocation": {
                 "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
@@ -19710,7 +20895,9 @@
               },
               "invocation": {
                 "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-hold-gate.mjs"
+                ],
                 "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
                 "env": {
                   "KAIRO_BROWSER": "webkit",
@@ -19751,7 +20938,10 @@
             "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
             "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
             "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
-            "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "command": [
+              "node",
+              "scripts/ci/run-hfix2e-hold-gate.mjs"
+            ],
             "environment": {
               "KAIRO_BROWSER": "webkit",
               "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold-webkit"
@@ -20104,7 +21294,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -20121,7 +21313,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -20161,7 +21355,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
         "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
-        "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3"
@@ -20364,7 +21561,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -20381,7 +21580,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -20750,7 +21951,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -20767,7 +21970,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -20808,7 +22013,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
         "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
-        "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3-webkit"
@@ -21186,7 +22394,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2b-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -21203,7 +22413,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2b-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "chromium",
@@ -21243,7 +22455,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2b-gate.mjs",
         "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
-        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2b-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2b"
@@ -21470,7 +22685,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2b-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
@@ -21487,7 +22704,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2b-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -21719,7 +22938,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2b-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -21736,7 +22957,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2b-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
@@ -22153,7 +23376,9 @@
           ],
           "declaredInvocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2b-gate.mjs"
+            ],
             "cwd": ".",
             "env": {
               "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
@@ -22170,7 +23395,9 @@
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
-            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "args": [
+              "scripts/ci/run-hfix2b-gate.mjs"
+            ],
             "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "webkit",
@@ -22211,7 +23438,10 @@
         "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2b-gate.mjs",
         "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
-        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2b-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "webkit",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2b-webkit"
@@ -22420,7 +23650,10 @@
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "scripts/ci/run-hfix2e2-gate.mjs",
         "producerSha256": "041047d71b893342717e11df1a9cbf37c17593cf5ecaa4306a0ff15b5e36772a",
-        "command": ["node", "scripts/ci/run-hfix2e2-gate.mjs"],
+        "command": [
+          "node",
+          "scripts/ci/run-hfix2e2-gate.mjs"
+        ],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e2"
@@ -22725,7 +23958,9 @@
               ],
               "declaredInvocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e2-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e2-gate.mjs"
+                ],
                 "cwd": ".",
                 "env": {
                   "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-M1-f0e4891d-20261021",
@@ -22742,7 +23977,9 @@
               },
               "invocation": {
                 "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-                "args": ["scripts/ci/run-hfix2e2-gate.mjs"],
+                "args": [
+                  "scripts/ci/run-hfix2e2-gate.mjs"
+                ],
                 "cwd": "/Users/dhyana/worktrees/Bunki-app/fullr1-integration_20261021",
                 "env": {
                   "KAIRO_BROWSER": "chromium",
