@@ -114,6 +114,15 @@ export const ROWS = Object.freeze([
     land: { see: '#source-kanji-practice' },
   },
   {
+    id: 'saved-auxiliary',
+    ja: '「いる」を例文と一緒に',
+    en: 'Keep the sentence with いる',
+    lineJa: '「済んでいます」の「い」を押して「いる」を保存してみてください。あとで、読んでいた文と一緒に復習できます。',
+    lineEn: 'Tap い in 済んでいます and save いる. The card keeps the sentence you were reading for review.',
+    go: '?read=bunki-read-n2-forgetting-curve',
+    land: { see: '.reader' },
+  },
+  {
     id: 'film-examples',
     ja: '映像をめぐる文章からの用例',
     en: 'Examples from the film essays',

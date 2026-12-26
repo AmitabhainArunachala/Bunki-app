@@ -668,7 +668,8 @@ async function captureCase(browser, contextOptions) {
       const yearKeys = Object.keys(three.taken.find((r) => r.t === 'word' && r.id === '年') || {}).sort();
       check('R2.capture.stem', `Save keeps entry ${stem.seq} and cueReading いる, with its validated selection, in the same row shape as 年's — never the quick dictionary's いる`,
         iruRow?.entrySeq === stem.seq && iruRow.cueReading === 'いる' && iruSnap?.seq === stem.seq && iruSnap.r === 'いる' && iruSnap.selection?.r === 'いる'
-          && iruSnap.selection?.seq === stem.seq && JSON.stringify(Object.keys(iruRow).sort()) === JSON.stringify(yearKeys), { iruRow, iruSnap, yearKeys });
+          && iruSnap.selection?.seq === stem.seq && iruRow.ctx?.p === stem.at.id && iruRow.ctx.i === stem.index
+          && JSON.stringify(Object.keys(iruRow).sort()) === JSON.stringify(yearKeys), { iruRow, iruSnap, yearKeys });
       await page.keyboard.press('Escape');
       await closeMini(page);
     }

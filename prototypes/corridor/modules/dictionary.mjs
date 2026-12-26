@@ -2877,8 +2877,16 @@ function exampleTokenIsWord(token, identity) {
     if (token.s !== token.b && kanji.length === 1 && identity.foreign.stems.has(kataToHira(String(kanji[0].r)))) return false;
   }
   if (identity.seq && tagged && identity.seq !== String(tagged)) return false;
-  if (identity.ambiguous && READER_KANA.test(String(token.b || '')) &&
-      (!identity.seq || !tagged)) return false;
+  if (identity.ambiguous && READER_KANA.test(String(token.b || ''))) {
+    if (!identity.seq) return false;
+    // The reader resolves e.g. 済んでいます to 居る from the preceding で and
+    // JMdict's auxiliary sense. The raw token alone also fits 要る.
+    if (!tagged) {
+      if (!TE_FORM_AUXILIARY.has(token)) return false;
+      const auxiliary = teFormAnswer(token)?.door;
+      if (auxiliary?.seq !== identity.seq || auxiliary.b !== token.b) return false;
+    }
+  }
   if (!identity.readings) return true;
   const sound = kataToHira(String(token.r || (READER_KANA.test(token.s || '') ? token.s : '')));
   if (!sound) return false;
