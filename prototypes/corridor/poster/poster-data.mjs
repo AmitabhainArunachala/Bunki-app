@@ -1209,7 +1209,7 @@ export function buildPosterData(host) {
         let detail = reps > 0
           ? `Enrolled · Learning (${reps} rep${reps === 1 ? '' : 's'})`
           : 'Enrolled in Review (0 reps yet)';
-        let detailJa = reps > 0 ? `復習中・学習の初め（${reps}回）` : '復習に入っています（まだ0回）';
+        let detailJa = reps > 0 ? `復習中・覚え始め（${reps}回）` : '復習に入っています（まだ0回）';
 
         if (suspended) {
           status = 'paused';
