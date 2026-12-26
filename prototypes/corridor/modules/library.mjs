@@ -1,5 +1,5 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
@@ -94,6 +94,38 @@ function shelfCurrentDay() {
   try { override = localStorage.getItem('kairo-shelf-day'); } catch { /* existing verifier seam */ }
   return /^\d{4}-\d{2}-\d{2}$/.test(override || '') && Number.isFinite(Date.parse(`${override}T00:00:00Z`))
     ? override : dayKey();
+}
+
+/** The six readings of a day, drawn from the shelf by the date alone, so they are the same on every device and others
+ * tomorrow: only reviewed readings, nothing awaiting verification, no news older than three years, never the lead, at most
+ * three from one difficulty band. With a level chosen (M10) the draw leans to it, nearest first, the day's own order among
+ * the equally near; no N5 or N4 reading is marked reviewed, so those with no review open are drawn too. Drawn from the
+ * folded stories: an easier rewrite never stands apart from its original. */
+function shelfDailySix(stories, { day, lead = null, level = null }) {
+  const step = (p) => Number(storyLevel(p).step.slice(1)) || null;
+  const year = Number(day.slice(0, 4));
+  const stale = (p) => /wikinews/u.test(p.source || '') && Number(String(p.date || '').slice(0, 4)) < year - 3;
+  const reviewed = (p) => p.review === 'approved' || (level && !p.review && !p.libraryCandidate && step(p) >= 4);
+  const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && reviewed(p) && !p.pendingVerification && !stale(p) && p.id !== lead?.id);
+  let seed = 0;
+  for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  // a seeded permutation of the whole pool, then the band cap: every candidate is considered once
+  let x = seed || 1;
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    x = (x * 1103515245 + 12345) >>> 0;
+    const j = x % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picks = [];
+  const perBand = new Map();
+  for (const p of nearLevelFirst(pool, step, level)) {
+    if (picks.length >= 6) break;
+    const band = p.grading?.signals?.jreadability?.band || 'unbanded';
+    if ((perBand.get(band) || 0) >= 3) continue;
+    perBand.set(band, (perBand.get(band) || 0) + 1);
+    picks.push(p);
+  }
+  return picks;
 }
 
 function shelfDailyOrder(stories, day) {
@@ -1006,4 +1038,4 @@ function jinguFilm(id) {
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
