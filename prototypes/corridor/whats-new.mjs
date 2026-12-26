@@ -305,6 +305,15 @@ export const ROWS = Object.freeze([
     needs: 'voice',
   },
   {
+    id: 'word-card-room',
+    ja: 'カードを開いても、文章が大きく動かない',
+    en: 'The text moves less when a word’s card opens',
+    lineJa: '画面の中ほどの言葉を三度押すとカードが開きます。これまでは、カードの場所を空けるために文章が必要以上に動くことがありました。今は、カードが収まる分だけ動きます。スマートフォンで、記事の中ほどの言葉を押してみてください。',
+    lineEn: 'Tap a word in the middle of the screen three times and its card opens. The text used to move further than the card needed. Now it moves only as far as the card needs to fit. Try it on a phone, with a word halfway down the screen.',
+    go: '?read=bunki-essay-n1-city',
+    land: { see: '.reader' },
+  },
+  {
     id: 'one-step-back',
     ja: '「戻る」は、どの部屋からも一つずつ',
     en: 'Back goes one step, from every room',

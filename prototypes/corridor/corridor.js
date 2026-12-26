@@ -14210,8 +14210,8 @@ function readerSentenceRow(node, index, sourceEnd = index) {
   const doorText = el('span', 'mini-sentence-open-text');
   doorText.append(el('span', 'mini-sentence-label', tx('この文を学ぶ', 'Study this sentence')));
   if (sentence?.quote) {
-    const quote = el('span', 'mini-sentence-quote', sentence.quote);
-    quote.lang = 'ja';
+    // one line, so plain text: Chromium breaks even that line at el()'s <wbr>, and the card was seated for five
+    const quote = Object.assign(el('span', 'mini-sentence-quote'), { lang: 'ja', textContent: sentence.quote });
     doorText.append(quote);
   }
   const doorChevron = el('span', 'mini-sentence-chevron', '›');
@@ -14290,9 +14290,8 @@ function readerSentenceRow(node, index, sourceEnd = index) {
     choices.append(practice);
   }
   pane.append(choices);
-  // keeping the sentence for later (the glossary: the sentence's own actions live inside its pane): the word
-  // menu's "Save the sentence", one guarded write, set quieter than the two choices
-  // S · keeping the sentence is the one Save (saveOne), in a row of its own under the two choices
+  // S · keeping the sentence for later is the one Save (saveOne), one guarded write, in a row of its own under the
+  // two choices and quieter than they are
   const keepRow = el('div', 'mini-sentence-keep-row');
   keepRow.dataset.saveRow = '';
   const keep = saveOne({
