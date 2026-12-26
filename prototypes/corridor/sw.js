@@ -137,6 +137,7 @@ const SHELL = [
   'modules/pinned-word-study.mjs',
   'modules/cloze-annotation-guard.mjs',
   'modules/kanji-in-word.mjs',
+  'modules/study-doors.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
   'modules/article-words.mjs',
@@ -2118,9 +2119,11 @@ self.addEventListener('fetch', (event) => {
   if (/^(?:api|v1\/audio)\//.test(relativePath)) return;
   const isContent = /^(data|vendor|print|modules|fonts|audio)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
-  // The canonical study UI is an actual document inside Bunki, not an app route.
-  // Preserve its own document under control; other navigations keep the shell.
-  const sharedFrame = url.pathname === new URL('decks/player/shared-frame.html', SCOPE).pathname;
+  // The canonical study UI and the journal are actual documents inside Bunki, not app routes.
+  // Preserve each its own document under control; other navigations keep the shell.
+  const ownPage = !navigation ? null
+    : relativePath.split(/[?#]/u)[0] === 'decks/player/shared-frame.html' ? 'decks/player/shared-frame.html'
+      : /^journal\/(?:index\.html)?(?:[?#]|$)/u.test(relativePath) ? 'journal/index.html' : null;
   const task = (async () => {
     const canonicalPath = `${url.origin}${url.pathname}`;
     const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
@@ -2140,7 +2143,9 @@ self.addEventListener('fetch', (event) => {
       if (!cache) return { response: updateNeeded() };
       try {
         const release = await readInstalledRelease(cache);
-        const canonical = navigation ? assetUrl(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html') : `${url.origin}${url.pathname}`;
+        // a release without a journal answers its address with the app
+        const page = ownPage && release.entries.has(assetUrl(ownPage)) ? ownPage : 'index.html';
+        const canonical = navigation ? assetUrl(page) : `${url.origin}${url.pathname}`;
         if (canonical === IDENTITY_URL) return { response: release.identity.clone() };
         const entry = release.entries.get(canonical);
         if (!entry) return { response: updateNeeded() };
@@ -2177,7 +2182,7 @@ self.addEventListener('fetch', (event) => {
     const audioUrl = isAudio ? `${url.origin}${url.pathname}${url.search}` : null;
     const audioRequest = isAudio ? fullBodyRequest(request, audioUrl) : null;
     const cachedRequest = navigation
-      ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href
+      ? new URL(ownPage ?? 'index.html', SCOPE).href
       : isAudio
         ? audioRequest
         : request;

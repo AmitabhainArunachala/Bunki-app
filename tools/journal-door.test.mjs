@@ -1,0 +1,156 @@
+/* global document, window, URL, process */
+// The journal's door: 書く stands right beside 話す in the row of rooms, in both layouts, but only in a build that
+// carries the journal. A press goes to the journal's own page, and the way back leads to the row it was pressed in.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { serve } from '../design/studio/dictionary/check.mjs';
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const APP = join(REPO, 'prototypes/corridor');
+const SHOTS = process.env.JOURNAL_DOOR_SHOTS;
+const SIZES = { phone: { width: 390, height: 844 }, mac: { width: 1728, height: 1040 } };
+
+let folder;
+const sites = {};
+beforeAll(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'journal-door-'));
+  const put = (path, body) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), body);
+  };
+  for (const file of buildCorridorModules(REPO))
+    put(`site/${file.path.replace(/^\/+/, '')}`, file.bytes);
+  put('site/build-identity.json', '{"schemaVersion":1,"product":"KAIRO","files":[]}');
+  put('with/journal/door.json', '{"v":1,"open":true}');
+  put(
+    'with/journal/index.html',
+    '<!doctype html><meta charset="utf-8"><title>日記</title><h1>日記</h1>',
+  );
+  sites.without = await serve(join(folder, 'site'), APP);
+  sites.with = await serve(join(folder, 'with'), join(folder, 'site'), APP);
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+}, 120_000);
+afterAll(async () => {
+  await Promise.all(Object.values(sites).map((s) => s.close()));
+  if (folder && existsSync(folder)) rmSync(folder, { recursive: true, force: true });
+});
+
+describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
+  ['chromium', chromium, ['--mute-audio']],
+  ['webkit', webkit, []],
+])('the door to the journal, %s', (name, engine, args) => {
+  let browser;
+  beforeAll(async () => {
+    browser = await engine.launch({ headless: true, args });
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  /** Opens the app on a clean record and goes to the room that holds the row. */
+  async function row(site, size, layout, use) {
+    const context = await browser.newContext({
+      viewport: SIZES[size],
+      hasTouch: size === 'phone',
+      serviceWorkers: 'block',
+    });
+    const errors = [];
+    try {
+      await context.addInitScript((layout) => {
+        window.localStorage.setItem('kairo-ui-lang', layout === 'places' ? 'ja' : 'bi');
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        if (layout === 'places') window.localStorage.setItem('kairo-layout', 'places');
+      }, layout);
+      const page = await context.newPage();
+      page.setDefaultTimeout(20_000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${sites[site].origin}/index.html?entry=shelf`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const tab = layout === 'places' ? 'tests' : 'learn';
+      await page.locator(`#primary-tabs #tab-${tab}`).click();
+      await page.locator('[data-study-door="speak"]').waitFor();
+      await use(page);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+  /** The room draws itself again while the decks' counts arrive; this waits for the last time. */
+  const settled = (page) =>
+    page.waitForFunction(() => {
+      const now = document.querySelector('[data-study-door="write"]');
+      if (!now || window.__door !== now) {
+        window.__door = now;
+        window.__since = Date.now();
+      }
+      return !!now && Date.now() - window.__since > 700;
+    });
+  const names = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-study-door]')].map((d) => d.dataset.studyDoor),
+    );
+
+  it.each(['current', 'places'])(
+    'isn’t there in a build without the journal, %s',
+    async (layout) => {
+      await row('without', 'mac', layout, async (page) => {
+        await page.waitForTimeout(1200);
+        expect(await names(page)).not.toContain('write');
+      });
+    },
+  );
+
+  it.each([
+    ['current', 'mac'],
+    ['current', 'phone'],
+    ['places', 'mac'],
+    ['places', 'phone'],
+  ])(
+    'stands beside 話す and leads there and back, %s on a %s',
+    async (layout, size) => {
+      await row('with', size, layout, async (page) => {
+        const door = page.locator('[data-study-door="write"]');
+        await settled(page);
+        const all = await names(page);
+        expect(all[all.indexOf('speak') + 1]).toBe('write');
+        expect(all.filter((n) => n === 'write')).toHaveLength(1);
+        expect(await door.innerText()).toMatch(
+          layout === 'places' ? /^書く\s+今日の一枚/u : /^Write\s+Today’s page/u,
+        );
+        const [speak, write] = await page.evaluate(() =>
+          ['speak', 'write'].map((n) => {
+            const { width, height } = document
+              .querySelector(`[data-study-door="${n}"]`)
+              .getBoundingClientRect();
+            return { width, height };
+          }),
+        );
+        expect(write.height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(write.width - speak.width)).toBeLessThan(1.5);
+        await door.scrollIntoViewIfNeeded();
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
+        await door.click();
+        await page.waitForURL(/\/journal\/index\.html$/u);
+        expect(await page.locator('h1').textContent()).toBe('日記');
+        await page.goBack();
+        await settled(page);
+        const seen = await door.evaluate((d) => {
+          const r = d.getBoundingClientRect();
+          return {
+            inView: r.top >= 0 && r.bottom <= window.innerHeight,
+            focused: document.activeElement === d,
+            address: window.location.search + window.location.hash,
+          };
+        });
+        expect(seen).toEqual({ inView: true, focused: true, address: '' });
+      });
+    },
+    60_000,
+  );
+});
