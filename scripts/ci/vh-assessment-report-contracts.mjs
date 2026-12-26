@@ -456,6 +456,8 @@ const questionSources = [
   'assessment-learning.mjs',
   'assessment-cloze.mjs',
   'sentence-practice.mjs',
+  'modules/article-source.mjs',
+  'modules/word-examples.mjs',
   'teacher-context.mjs',
   'teacher-drafts.mjs',
   'sentence-drafts.mjs',
@@ -896,15 +898,13 @@ defs['assessment-question-source'] = make('assessment-question-source', {
   pure: true,
   extra(r, c, q) {
     q(r.format === 'kairo-assessment-question-source-verification', 'Wrong question-source format');
-    q(
-      exact(
-        questionSources,
-        (r.sources || []).map((row) => row.path?.split('/').at(-1)),
-      ),
-      'Question-source module roster incomplete',
-    );
+    // Preserve subdirectories so a basename from outside the reviewed modules
+    // cannot stand in for a sentence-practice dependency.
+    const paths = [];
     for (const row of r.sources || []) {
-      const file = `prototypes/corridor/${row.path?.split('/').at(-1)}`;
+      const name = row.path?.split('/prototypes/corridor/').at(-1);
+      paths.push(name);
+      const file = `prototypes/corridor/${name}`;
       const want = inputAt(c, file);
       q(
         digest(row.sha256) && nonempty(row.path) && row.path.endsWith(`/${file}`),
@@ -912,6 +912,7 @@ defs['assessment-question-source'] = make('assessment-question-source', {
       );
       q(digest(want) && want === row.sha256, 'Question-source bytes changed or unpinned');
     }
+    q(exact(questionSources, paths), 'Question-source module roster incomplete');
   },
 });
 const questionView = make('assessment-question-view', {

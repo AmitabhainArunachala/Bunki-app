@@ -109,6 +109,8 @@ function fixture(name) {
         'assessment-learning.mjs',
         'assessment-cloze.mjs',
         'sentence-practice.mjs',
+        'modules/article-source.mjs',
+        'modules/word-examples.mjs',
         'teacher-context.mjs',
         'teacher-drafts.mjs',
         'sentence-drafts.mjs',
