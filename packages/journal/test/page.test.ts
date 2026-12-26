@@ -24,10 +24,17 @@ const engines: readonly [string, BrowserType][] = [
   ['webkit', webkit],
 ];
 
-const slip = (quote: string, better: string, hint = 'もう一度読んでみてください。'): object => ({
+const slip = (
+  quote: string,
+  better: string,
+  hint = 'もう一度読んでみてください。',
+  point = 'other',
+): object => ({
   quote,
   better,
   hint,
+  hintEn: 'Read it once more.',
+  point,
   why: 'The form changes here.',
 });
 
@@ -36,9 +43,15 @@ const PAGES: Record<
   string,
   { text: string; slips?: object[]; missing?: object[]; care?: boolean }
 > = {
-  right: { text: '映画はとても面白いでした。', slips: [slip('面白いでした', '面白かったです')] },
+  right: {
+    text: '映画はとても面白いでした。',
+    slips: [slip('面白いでした', '面白かったです', undefined, 'i-adjective')],
+  },
   nothing: { text: '今朝は早く起きて、散歩をしました。' },
-  show: { text: 'カフェにコーヒーを飲みました。', slips: [slip('カフェに', 'カフェで')] },
+  show: {
+    text: 'カフェにコーヒーを飲みました。',
+    slips: [slip('カフェに', 'カフェで', undefined, 'ni-de-place')],
+  },
   many: {
     text: '赤いだ。青いだ。白いだ。黒いだ。丸いだ。',
     slips: ['赤い', '青い', '白い', '黒い', '丸い'].map((w) => slip(`${w}だ`, `${w}です`)),
@@ -51,7 +64,7 @@ const PAGES: Record<
     ],
   },
   silent: { text: 'つながらない日です。' },
-  stuck: { text: '昨日、友達に会いました。' },
+  led: { text: '昨日、友達に会いました。' },
   hostile: {
     text: '犬が走るました。',
     slips: [
@@ -76,7 +89,11 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
   const answer = (ask: Ask): string | null => {
     asked.push(ask);
     if (silent) return null;
-    if (ask.kind === 'question') return '{"question":"どこで会いましたか。"}';
+    if (ask.kind === 'lead')
+      return '{"ja":"どこで会いましたか。","en":"Where did you meet?","start":"駅の","words":[{"ja":"前","reading":"まえ","en":"in front"}]}';
+    if (ask.kind === 'drill')
+      return '{"line":"旅行は楽しいでした。","en":"The trip was fun.","answer":"旅行は楽しかったです。","others":[],"why":"The ending changes."}';
+    if (ask.kind === 'judge') return '{"fits":false,"why":"Not yet."}';
     if (ask.kind === 'also') return '{"fits":true,"why":"It says the same thing."}';
     const known = Object.values(PAGES).find((p) => p.text === ask.page);
     const { slips = [], missing = [], care = false } = known ?? {};
@@ -100,7 +117,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     return b;
   };
   async function write(text: string): Promise<void> {
-    await page.locator('textarea').pressSequentially(text);
+    await page.locator('#page').pressSequentially(text);
   }
   async function shot(name: string): Promise<void> {
     if (!PICTURES) return;
@@ -120,7 +137,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     }
     await page.setViewportSize({ width: 1728, height: 1000 });
   }
-  const together = () => button(/Go through it together/).click();
+  const together = () => button(/Look together/).click();
   const enough = () => button(/That’s it for today/).click();
   const onward = () => button(/a new page/).click();
 
@@ -171,10 +188,19 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await new Promise((done) => server?.close(done));
   });
 
-  it('opens on an empty sheet, with nothing to fill in first', async () => {
+  it('opens with where you are, two ways in and a first step, and nothing to fill in', async () => {
     await shot('01-first');
     expect(await page.locator('input').count()).toBe(0);
-    expect(await page.locator('#sheet > *').first().getAttribute('aria-label')).toBe('Your page');
+    expect(await page.locator('.path [aria-current=step]').textContent()).toContain('Write');
+    expect(await page.getByRole('radio').count()).toBe(2);
+    await page.locator('.lead .ask').waitFor();
+    expect(await page.locator('#page').inputValue()).toBe('');
+    // the two ways share one page: nothing is lost on the way from one to the other
+    await button(/Begin with/).click();
+    await page.getByRole('radio', { name: /Write freely/ }).click();
+    expect(await page.locator('.lead').count()).toBe(0);
+    expect(await page.locator('#page').inputValue()).toBe('今朝、');
+    await page.locator('#page').fill('');
   }, 30_000);
 
   it('goes through ten invented sessions, one after another', async () => {
@@ -183,9 +209,15 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await together();
     await shot('02-looking');
     await page.getByLabel('Your own version').fill('面白かったです');
-    await button(/Try mine/).click();
+    await button(/Check mine/).click();
     await page.getByText('You had it.').waitFor();
-    await enough();
+    // and once more as a whole, with the mended words covered
+    await button(/without looking/).click();
+    expect(await page.locator('.slip').textContent()).not.toContain('面白かったです');
+    await page.getByLabel('The whole line once more').fill('映画はとても面白かったです');
+    await button(/Check mine/).click();
+    await page.getByText('Every letter right.').waitFor();
+    await button(/That was all/).click();
     await shot('03-done');
     expect(await page.locator('mark').allTextContents()).toEqual(['面白かったです']);
     // the time and the place are asked for once, at the end of the first page
@@ -211,7 +243,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await write(PAGES['show']!.text);
     await together();
     await button(/Show me/).click();
-    expect(await page.locator('.now').textContent()).toBe('カフェで');
+    expect(await page.locator('.now').textContent()).toBe('カフェでコーヒーを飲みました。');
     await enough();
     await onward();
 
@@ -222,7 +254,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await page.locator('.mark').count()).toBe(3);
     for (let n = 0; n < 3; n += 1) {
       await button(/Show me/).click();
-      if (n < 2) await button(/The next one/).click();
+      if (n < 2) await button(/On to the next one/).click();
     }
     await button(/2 more, if you want them/).click();
     expect(await page.locator('.mark').count()).toBe(5);
@@ -237,7 +269,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await enough();
     expect(await page.getByLabel(/umbrella/).isChecked()).toBe(false);
     expect(await page.getByLabel(/receipt/).isChecked()).toBe(true);
-    expect(await page.locator('.printed').last().textContent()).toBe(
+    expect(await page.locator('.printed').first().textContent()).toBe(
       '駅でレシートと傘をなくしました。',
     );
     await onward();
@@ -247,18 +279,20 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await write(PAGES['silent']!.text);
     await together();
     await page.getByText(/Your page is safe here/).waitFor();
-    expect(await page.locator('textarea').inputValue()).toBe(PAGES['silent']!.text);
-    await button(/I’m stuck/).click();
-    await page.locator('.asked').waitFor();
+    expect(await page.locator('#page').inputValue()).toBe(PAGES['silent']!.text);
+    await page.getByRole('radio', { name: /Lead me/ }).click();
+    await page.locator('.lead .ask').waitFor();
     silent = false;
     await together();
     await enough();
     await onward();
 
-    // 7. stuck: one question, and the writing goes on
-    await button(/I’m stuck/).click();
+    // 7. led: a step, a sentence, and the next step goes on from it
+    await write(PAGES['led']!.text);
+    await button(/Next step/).click();
     await page.getByText('どこで会いましたか。').waitFor();
-    await write(PAGES['stuck']!.text);
+    expect(asked.at(-1)).toMatchObject({ kind: 'lead', page: PAGES['led']!.text, level: 1 });
+    expect(await page.locator('#page').inputValue()).toBe(PAGES['led']!.text);
     await shot('06-asked');
     await together();
     await enough();
@@ -287,7 +321,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await write(PAGES['own']!.text);
     await together();
     await page.getByLabel('Your own version').fill('母とは');
-    await button(/Try mine/).click();
+    await button(/Check mine/).click();
     await page.getByText(/Works too/).waitFor();
     await shot('07-also');
     await enough();
@@ -301,12 +335,39 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
 
   it('opens an older page to be read, and comes back', async () => {
     await page.getByRole('button', { name: 'Hiratsuka' }).click();
-    await page.getByText('Mended').waitFor();
-    expect(await page.locator('mark').allTextContents()).toEqual(['カフェで']);
+    await page.getByText('Your page, put right').waitFor();
+    expect(await page.locator('.printed mark').allTextContents()).toEqual(['カフェで']);
     await button(/Back to today/).click();
     await onward();
-    expect(await page.locator('textarea').inputValue()).toBe('');
+    expect(await page.locator('#page').inputValue()).toBe('');
   }, 30_000);
+
+  it('brings a point back the next day, first in the learner’s own line, then in another', async () => {
+    await context.clock.setSystemTime(Date.now() + 86_400_000);
+    await page.reload();
+    await page.getByText('A line of yours from last time').waitFor();
+    expect(await page.locator('.drill .line').textContent()).toBe('映画はとても面白。');
+    await shot('08-back');
+    // wrong once: the rule and a second try; the answer isn't given away yet
+    await page.locator('.hole').fill('いでした');
+    await button(/Check mine/).click();
+    await page.getByText(/Not quite/).waitFor();
+    await page.locator('.hole').fill('かったです');
+    await button(/Check mine/).click();
+    await page.getByText('That’s it.').waitFor();
+    await button(/Another one/).click();
+    await page.getByText(/One thing is off/).waitFor();
+    await page.locator('.drill textarea').fill('旅行は楽しかったです。');
+    await button(/Check mine/).click();
+    await page.getByText('That’s it.').waitFor();
+    await button(/On to today’s page/).click();
+    expect(await page.locator('.drill').count()).toBe(0);
+    const met = (await book()).notes.filter((n) => n.kind === 'encounter').slice(-2);
+    expect(met).toMatchObject([
+      { on: 'pattern:i-adjective', as: 'gap', help: 'hint', right: true },
+      { on: 'pattern:i-adjective', as: 'mend', help: 'none', right: true },
+    ]);
+  }, 60_000);
 
   it('keeps the page when the browser closes in the middle of a word', async () => {
     await write('今日は');
@@ -318,14 +379,14 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
         selectionEnd: 3,
       });
     } else
-      await page.locator('textarea').evaluate((a: HTMLTextAreaElement) => {
+      await page.locator('#page').evaluate((a: HTMLTextAreaElement) => {
         a.dispatchEvent(new CompositionEvent('compositionstart'));
         a.value += 'さんぽ';
         a.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }));
       });
     await context.close();
     await launch();
-    expect(await page.locator('textarea').inputValue()).toBe('今日はさんぽ');
+    expect(await page.locator('#page').inputValue()).toBe('今日はさんぽ');
   }, 60_000);
 
   it('lets only one window write', async () => {

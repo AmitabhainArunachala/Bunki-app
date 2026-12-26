@@ -462,6 +462,212 @@ mark.word {
   color: var(--ai);
 }
 
+/* where you are */
+.path {
+  display: grid;
+  gap: 0.7rem;
+}
+.path ol {
+  list-style: none;
+  display: flex;
+  gap: 0;
+}
+.path li {
+  flex: 1 1 0;
+  padding: 0.35rem 0.4rem 0.5rem 0;
+  border-top: 4px solid var(--rule);
+  color: var(--soft);
+}
+.path li .both,
+.path p .both,
+.hint .both,
+.ask .both,
+.about .both,
+.soft .both,
+.slip header .both,
+.back li .both,
+summary .both {
+  align-items: flex-start;
+}
+.path .past {
+  border-top-color: var(--ai);
+}
+.path .here {
+  border-top-color: var(--shu);
+  color: var(--ink);
+  font-weight: 600;
+}
+.path p small,
+.hint small,
+.ask small {
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+/* two ways in */
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 2px solid var(--ink);
+}
+.ways button {
+  min-height: 56px;
+  padding: 0.4rem 0.6rem;
+}
+.ways .on {
+  color: #fdf7e8;
+  background: var(--ai);
+}
+.ways button:not(.on):hover {
+  background: rgb(29 78 126 / 0.1);
+}
+.lead {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.3rem 0.7rem;
+  background: rgb(255 252 242 / 0.85);
+  border-left: 5px solid var(--ai);
+  animation: laid 0.3s ease-out;
+}
+.ways + .lead {
+  margin-top: -1.1rem;
+}
+.ask {
+  font-size: 1.3rem;
+}
+.help,
+.turns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  align-items: stretch;
+}
+.help button {
+  display: grid;
+  align-content: end;
+  min-height: 52px;
+  padding: 0.3rem 0.9rem 0.4rem;
+  border: 1px solid var(--soft);
+  background: var(--sheet);
+}
+.help button:hover {
+  border-color: var(--ai);
+}
+.help b,
+.help ruby {
+  font-size: 1.12rem;
+  font-weight: 400;
+}
+.help small {
+  font-family: var(--small);
+  color: var(--soft);
+}
+.turns button {
+  min-height: 46px;
+  padding: 0.2rem 0.6rem;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+.turns button:disabled {
+  opacity: 0.35;
+}
+.turns .go {
+  margin-left: auto;
+}
+
+/* what comes back */
+.quiet {
+  min-height: 46px;
+  padding: 0.2rem 0;
+  color: var(--soft);
+  justify-self: center;
+}
+.quiet:hover {
+  color: var(--ink);
+}
+.soft,
+.about {
+  color: var(--soft);
+}
+.slip > .soft {
+  font-family: var(--small);
+  font-size: 0.82rem;
+}
+.about {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--rule);
+}
+.drill {
+  border-top: 5px solid var(--ai);
+}
+.drill header {
+  color: var(--ai);
+  font-weight: 600;
+}
+.drill form {
+  display: grid;
+  gap: 0.9rem;
+}
+.line {
+  font-size: 1.4rem;
+  line-height: 2;
+}
+.line .hole {
+  width: 4.5em;
+  font-size: 1em;
+  text-align: center;
+  border-bottom-color: var(--shu);
+}
+.line.faint {
+  color: var(--soft);
+  opacity: 0.75;
+}
+.line.faint i {
+  border-bottom: 2px solid var(--shu);
+}
+.whole {
+  min-height: calc(var(--line) * 2);
+}
+.mark.stands {
+  background-image: linear-gradient(var(--soft), var(--soft));
+}
+.back {
+  display: grid;
+  gap: 1rem;
+}
+.back h2 {
+  margin: 0;
+}
+.back ul {
+  list-style: none;
+  display: grid;
+}
+.back li {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr auto;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--rule);
+}
+.back li > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.then .soft {
+  font-family: var(--small);
+  font-size: 0.8rem;
+}
+summary {
+  min-height: 46px;
+  cursor: pointer;
+  color: var(--soft);
+}
+.trial {
+  border-style: dashed;
+}
+
 @media (max-width: 900px) {
   :root {
     --line: 2.35rem;
@@ -507,6 +713,23 @@ mark.word {
   }
   .foot button {
     flex: 1 1 auto;
+  }
+  .back li {
+    grid-template-columns: 1fr auto;
+  }
+  .back li > button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .path li {
+    font-size: 0.9rem;
+  }
+  .line {
+    font-size: 1.2rem;
+  }
+  .ways button {
+    padding-inline: 0.3rem;
+    font-size: 0.95rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,6 @@
-import type { Missing, Reply, Slip } from './types';
+import { isPoint, named, type PointId } from './points';
+import { HOLE, type Drill } from './record';
+import type { Form, Missing, Reply, Slip, Verdict } from './types';
 
 /**
  * The wall between the model and the page. What the model sends is a proposal. A quotation that
@@ -8,6 +10,7 @@ const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const LONGEST = { quote: 120, better: 160, hint: 200, why: 300, word: 60 };
 /** Stands in for a hint that gives the answer away. The correction itself is not lost. */
 export const PLAIN_HINT = 'ここをもう一度読んでみてください。どこを変えますか。';
+export const PLAIN_HINT_EN = 'Read this bit once more. What would you change?';
 const MOST_SLIPS = 10;
 const MOST_WORDS = 12;
 
@@ -76,8 +79,17 @@ function slip(page: string, v: unknown): Slip | null {
   const why = text(v, 'why', LONGEST.why);
   if (!quote || !better || !hint || !why) return null;
   if (!page.includes(quote) || quote === better || !JAPANESE.test(better)) return null;
-  const told = tells(hint, better) || tells(hint, changed(quote, better));
-  return { quote, better, hint: told ? PLAIN_HINT : hint, why };
+  const answer = changed(quote, better);
+  const told = (h: string): boolean => tells(h, better) || tells(h, answer);
+  const en = text(v, 'hintEn', LONGEST.hint);
+  return {
+    quote,
+    better,
+    hint: told(hint) ? PLAIN_HINT : hint,
+    hintEn: en === null || told(en) ? PLAIN_HINT_EN : en,
+    why,
+    point: isPoint(v['point']) ? v['point'] : 'other',
+  };
 }
 
 function missing(page: string, v: unknown): Missing | null {
@@ -113,4 +125,61 @@ export function pass(page: string, raw: string): Passed | null {
   }
   const care = v['care'] === true;
   return { reply: { slips: care ? [] : slips, missing: care ? [] : words, care }, struck };
+}
+
+/** One step for somebody who wants to be led: a question, a start to write on from, and a few words. */
+export interface Lead {
+  ja: string;
+  en: string;
+  start: string;
+  words: Missing[];
+}
+
+export function passLead(raw: string): Lead | null {
+  const v = read(raw);
+  const ja = v && text(v, 'ja', 60);
+  const en = v && text(v, 'en', 140);
+  if (!v || !ja || !en || !JAPANESE.test(ja)) return null;
+  const start = text(v, 'start', 40) ?? '';
+  const words: Missing[] = [];
+  for (const w of list(v, 'words').slice(0, 3)) {
+    if (!isObject(w)) continue;
+    const [jw, reading, ew] = [text(w, 'ja', 20), text(w, 'reading', 30), text(w, 'en', 40)];
+    if (jw && reading && ew && JAPANESE.test(jw)) words.push({ ja: jw, reading, en: ew });
+  }
+  return { ja, en, start: JAPANESE.test(start) ? start : '', words };
+}
+
+/** An exercise out of the model's hand. What can't be solved or gives itself away never reaches the page. */
+export function passDrill(raw: string, as: Form, point: PointId): Drill | null {
+  const v = read(raw);
+  if (!v) return null;
+  const en = text(v, 'en', 200);
+  const why = text(v, 'why', LONGEST.why) ?? named(point).rule;
+  if (!en) return null;
+  const base = { as, en, why, mine: false };
+  if (as === 'own') {
+    const line = text(v, 'line', 60);
+    return line && JAPANESE.test(line) ? { ...base, line, answer: '', others: [] } : null;
+  }
+  const answer = text(v, 'answer', LONGEST.better);
+  if (!answer || !JAPANESE.test(answer)) return null;
+  const others = list(v, 'others')
+    .filter((o): o is string => typeof o === 'string' && o.length <= LONGEST.better)
+    .slice(0, 5);
+  if (as === 'turn') return { ...base, line: '', answer, others };
+  const line = text(v, 'line', LONGEST.better)?.replace(/[＿_]+/gu, HOLE) ?? '';
+  if (!JAPANESE.test(line)) return null;
+  const holes = line.split(HOLE).length - 1;
+  if (as === 'gap')
+    return holes === 1 && answer.length <= 12 ? { ...base, line, answer, others } : null;
+  if (as === 'mend')
+    return holes === 0 && line !== answer ? { ...base, line, answer, others } : null;
+  return null;
+}
+
+export function passVerdict(raw: string): Verdict | null {
+  const v = read(raw);
+  if (typeof v?.['fits'] !== 'boolean' || typeof v['why'] !== 'string') return null;
+  return { fits: v['fits'], why: v['why'].trim().slice(0, LONGEST.why) };
 }
