@@ -1,4 +1,4 @@
-/* global document, fetch, requestIdleCallback, setTimeout */
+/* global document, fetch, requestAnimationFrame, requestIdleCallback, setTimeout */
 /**
  * The art entry of a word, standing in the word's own page under the page's bar.
  *
@@ -28,6 +28,12 @@ const STYLE = `
   overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important;
 }
 html:has(#sheet:is([data-art='on'], [data-art='opening'])) > body > .cut-word { display: none; } /* the app's travelling word has no headline to land on here */
+/* From 768 px the entry brings one bar of its own under the app's. The app's stands to the window's edges like the entry
+   under it, and the path of rooms stays back: Back and Home are in the bar, the word is on the page. */
+@media (min-width: 768px) {
+  #sheet:is([data-art='on'], [data-art='opening']) > .scale-thread { display: none !important; }
+  html:not(#\\#):not(#\\#) #sheet:is([data-art='on'], [data-art='opening']) > .sheet-bar { padding-inline: 24px !important; }
+}
 .ws-actions-row > .sheet-art-toggle { margin-inline-start: auto; min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--color-muted, currentColor); text-decoration: underline; text-underline-offset: 4px; }
 .ws-actions-row > .sheet-art-toggle:is(:hover, :focus-visible) { color: var(--color-ink, currentColor); }
 `;
@@ -142,10 +148,15 @@ export function createArtEntries({
       openWide: true,
       keep,
       known,
+      can: (reading) => Boolean(voice[reading]) || reading === hit.reading, // the word itself always sounds (say)
       say(reading, by) {
         const id = voice[reading];
         if (id) say({ lines: [clip(reading)], word: hit.word, button: by });
-        return !!id;
+        if (id || reading !== hit.reading) return !!id;
+        // no recording of its own: the word's sound is the one the app has for every word (voice-layer.mjs)
+        const own = host.closest('#sheet')?.querySelector(':scope > .voice-say[data-voice-say="entry-headword"]');
+        own?.click();
+        return !!own;
       },
       // all of it: the same button pressed again is the app's own stop
       hearAll: Object.keys(voice).length ? (lines, by, onLine, onEnd) => {
@@ -164,11 +175,14 @@ export function createArtEntries({
    * `seq` is the dictionary number the page has settled on. Until it has one, only a word whose spelling and reading name a
    * single entry (`sole`) is drawn; any other waits for the number, and `settled` ends the wait.
    */
+  const failed = new Map(); // slug -> when it did not load
+  const RETRY = 15_000;
   function place(sheet, owner, node, { word, reading, seq = null, settled = false }) {
     const hits = find(word, reading);
     const numbered = seq != null && seq !== '';
     const hit = numbered ? hits.find((e) => String(e.seq) === String(seq)) : hits.length === 1 && !settled ? hits[0] : null;
-    if (!hit) {
+    // a page that has just come back because its entry did not load is not hidden again by the redraw that follows
+    if (!hit || performance.now() - (failed.get(hit.slug) ?? -RETRY) < RETRY) {
       if (owner !== sheet && owner.dataset.art) leave(owner);
       return;
     }
@@ -186,13 +200,18 @@ export function createArtEntries({
     if (at.shadowRoot) { now('on'); return; }
     now('opening');
     const word0 = here.get(hit.slug);
-    if (sure && word0 && parts) { draw(at, hit, node, word0); now('on'); return; }
+    if (sure && word0 && parts) {
+      // the page's bar and paper first, the entry in the next frame: together they would hold one frame up
+      requestAnimationFrame(() => { draw(at, hit, node, word0); now('on'); });
+      return;
+    }
     load(hit).then((w) => {
       if (!sure) return; // the redraw that brings the number draws it
       draw(at, hit, node, w);
       now('on');
     }).catch((e) => {
       console.warn('art entry', hit.slug, e);
+      failed.set(hit.slug, performance.now());
       for (const s of sheets) leave(s);
     });
   }

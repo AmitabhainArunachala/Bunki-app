@@ -20,6 +20,16 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'words-grammar',
+    ja: '文法から戻ったときの位置',
+    en: 'Back from Grammar',
+    lineJa: '「戻る」で単語のページに戻ると、「文法」は開いたときと同じ位置にあります。上に例文が加わっても、もう一度同じところを押せます。',
+    lineEn: 'Go back to Words and tap Grammar again in the same spot, even if examples have appeared above it.',
+    go: '?room=search&pl=words-grammar',
+    arrive: { press: '#words-grammar' },
+    land: { see: 'main [data-glevel][aria-pressed="true"]' },
+  },
+  {
     id: 'guide-examples',
     ja: '短い例文を、ことばごとに',
     en: 'Short examples, word by word',
