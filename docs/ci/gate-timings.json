@@ -10654,7 +10654,7 @@
       "name": "record-depth",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+        "sourceHeadAtAudit": "b6a26e73108da54784f112624150c47d5b574f64",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
         "producerSha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a",
         "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
@@ -10671,6 +10671,10 @@
           {
             "path": "prototypes/corridor/editorial.css",
             "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+          },
+          {
+            "path": "prototypes/corridor/modules/capture.mjs",
+            "sha256": "53ae8236a484bd24e866b68971e9e5918f9f35c6c9b317465076084b56bff2dd"
           },
           {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -10690,13 +10694,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
-          "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+          "head": "b6a26e73108da54784f112624150c47d5b574f64",
+          "artifactSha256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
           "sourceDirty": false,
-          "runId": "23ea1cbd-b35f-47b1-a9f6-1fa5916d9603",
-          "startedAt": "2026-12-26T11:44:19.566Z",
-          "completedAt": "2026-12-26T11:51:36.053Z",
-          "seconds": 436.487,
+          "runId": "2e442caf-d3aa-417b-9232-80f68292d95f",
+          "startedAt": "2026-12-26T13:19:41.020Z",
+          "completedAt": "2026-12-26T13:25:26.849Z",
+          "seconds": 345.829,
           "status": "passed",
           "producer": {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -10710,6 +10714,10 @@
             {
               "path": "prototypes/corridor/editorial.css",
               "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+            },
+            {
+              "path": "prototypes/corridor/modules/capture.mjs",
+              "sha256": "53ae8236a484bd24e866b68971e9e5918f9f35c6c9b317465076084b56bff2dd"
             },
             {
               "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -10729,75 +10737,75 @@
             "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_BINDING_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PRACTICE_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PUBLISHER_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-b6a26e731",
             "env": {
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth",
-              "KAIRO_GATE_RUN_ID": "23ea1cbd-b35f-47b1-a9f6-1fa5916d9603"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_BINDING_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PRACTICE_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PUBLISHER_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth",
+              "KAIRO_GATE_RUN_ID": "2e442caf-d3aa-417b-9232-80f68292d95f"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "bc12166e46cde6aa6016c5b2c2783174018d90bfde63c59d5960247d6b17b6b4",
+          "evidenceReceiptSha256": "4538c697dd662efca225ac3087800bc9a5c10381ab41c16eb8114a7b6f40877d",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth.attempt.json",
-            "sha256": "935a3adb752f0c0dd834094ef39f75394a87cdb2d8ceaa00e670a943988aa715"
+            "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth.attempt.json",
+            "sha256": "980bd4b35df64d2d6085b88c239ad113fbf817b114da56e96cde87a7f4c8a9be"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/battery.json",
-            "sha256": "7bb84f7f54c9d4cc2c0d444c40b3d99e08278f8d560032ea555191ffc84d5786"
+            "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/battery.json",
+            "sha256": "c2e157adbffa979aec004eadb781c0701f8fcf4d8b194b288339e12cee87b3c0"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/verify-record-depth.json",
-              "sha256": "69313f48e3022c0bc2d557058288def597f84d7cb5a4037e35e1a92a2e21d51b",
-              "bytes": 74913
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/verify-record-depth.json",
+              "sha256": "9d9793c6165bef4b4b12e605969534c4637266d0e695d87a6499ab5d70ea678c",
+              "bytes": 75061
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-candidate-g2ry0G/verify-record-depth.json",
-              "sha256": "ffc8c51fd65269d3e86fec1f291db1b5bc1fb0c3c1a361f513cc89d123c31580",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/chromium-candidate-ttxICN/verify-record-depth.json",
+              "sha256": "3c170b07001c2b6c7dc58b66166682a038a0a008836bed243e6a2e0f9246c924",
               "bytes": 15965
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-kagami-spelling-only-giQDtO/verify-record-depth.json",
-              "sha256": "c7eeb82f7ed675bf0499e38562ad4368e4ebb3af1da88f8dbe34936e43166331",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/chromium-kagami-spelling-only-cDZLrQ/verify-record-depth.json",
+              "sha256": "c2f4446f46ea306a262ddc7c1b79788831778f7ec12a9b410afc11144bb412a8",
               "bytes": 4425
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-kagami-spelling-only-restore-01laE7/verify-record-depth.json",
-              "sha256": "ff857c305770ddef341944271c20edf5e8a7029620e0ff6a62ec6115c9c57897",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/chromium-kagami-spelling-only-restore-FII6C0/verify-record-depth.json",
+              "sha256": "5aa797dc1cbf1008eca6b1797c3997df60ddc7001a8aad00a34d3eb79f07fc43",
               "bytes": 4596
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-tutor-spelling-key-WkH5PM/verify-record-depth.json",
-              "sha256": "6ea8ce4df539cc274c856c8053db018bb592a8b7c5038ffa38def94e459ddb18",
-              "bytes": 3973
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/chromium-tutor-spelling-key-xR1R2F/verify-record-depth.json",
+              "sha256": "9c642aeffc157aaa0922e11e14442779fde544d6bae49ec63744eef81a7be8fa",
+              "bytes": 4047
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-tutor-spelling-key-restore-xAzDdi/verify-record-depth.json",
-              "sha256": "69080f2aab7aa47f4a5c9dbbed7ace2fe090e044cb3cdf45cb52879608690423",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth/record-depth/chromium-tutor-spelling-key-restore-bEgWyx/verify-record-depth.json",
+              "sha256": "71e8f4a9d69901f69150193119b37520d5539d4218ce5ce87bbfcd981e3fa45b",
               "bytes": 4128
             }
           ],
@@ -10992,6 +11000,171 @@
               ]
             }
           ]
+        },
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+            "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
+            "producerSha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a",
+            "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/record-depth"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+              },
+              {
+                "path": "prototypes/corridor/editorial.css",
+                "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+              },
+              {
+                "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+              },
+              {
+                "path": "scripts/ci/vh-learning-rosters.mjs",
+                "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+              }
+            ]
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+              "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "sourceDirty": false,
+              "runId": "23ea1cbd-b35f-47b1-a9f6-1fa5916d9603",
+              "startedAt": "2026-12-26T11:44:19.566Z",
+              "completedAt": "2026-12-26T11:51:36.053Z",
+              "seconds": 436.487,
+              "status": "passed",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+                },
+                {
+                  "path": "prototypes/corridor/editorial.css",
+                  "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                  "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                  "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-rosters.mjs",
+                  "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth",
+                  "KAIRO_GATE_RUN_ID": "23ea1cbd-b35f-47b1-a9f6-1fa5916d9603"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "bc12166e46cde6aa6016c5b2c2783174018d90bfde63c59d5960247d6b17b6b4",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth.attempt.json",
+                "sha256": "935a3adb752f0c0dd834094ef39f75394a87cdb2d8ceaa00e670a943988aa715"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/battery.json",
+                "sha256": "7bb84f7f54c9d4cc2c0d444c40b3d99e08278f8d560032ea555191ffc84d5786"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/verify-record-depth.json",
+                  "sha256": "69313f48e3022c0bc2d557058288def597f84d7cb5a4037e35e1a92a2e21d51b",
+                  "bytes": 74913
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-candidate-g2ry0G/verify-record-depth.json",
+                  "sha256": "ffc8c51fd65269d3e86fec1f291db1b5bc1fb0c3c1a361f513cc89d123c31580",
+                  "bytes": 15965
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-kagami-spelling-only-giQDtO/verify-record-depth.json",
+                  "sha256": "c7eeb82f7ed675bf0499e38562ad4368e4ebb3af1da88f8dbe34936e43166331",
+                  "bytes": 4425
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-kagami-spelling-only-restore-01laE7/verify-record-depth.json",
+                  "sha256": "ff857c305770ddef341944271c20edf5e8a7029620e0ff6a62ec6115c9c57897",
+                  "bytes": 4596
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-tutor-spelling-key-WkH5PM/verify-record-depth.json",
+                  "sha256": "6ea8ce4df539cc274c856c8053db018bb592a8b7c5038ffa38def94e459ddb18",
+                  "bytes": 3973
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth/record-depth/chromium-tutor-spelling-key-restore-xAzDdi/verify-record-depth.json",
+                  "sha256": "69080f2aab7aa47f4a5c9dbbed7ace2fe090e044cb3cdf45cb52879608690423",
+                  "bytes": 4128
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 436.487,
+          "minSeconds": 436.487,
+          "meanSeconds": 436.487,
+          "medianSeconds": 436.487,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
       "previousContract": {
@@ -11013,10 +11186,10 @@
         ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 436.487,
-      "minSeconds": 436.487,
-      "meanSeconds": 436.487,
-      "medianSeconds": 436.487
+      "maxSeconds": 345.829,
+      "minSeconds": 345.829,
+      "meanSeconds": 345.829,
+      "medianSeconds": 345.829
     },
     {
       "name": "speak",
@@ -12901,7 +13074,7 @@
       "name": "record-depth-webkit",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+        "sourceHeadAtAudit": "b6a26e73108da54784f112624150c47d5b574f64",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
         "producerSha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a",
         "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
@@ -12918,6 +13091,10 @@
           {
             "path": "prototypes/corridor/editorial.css",
             "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+          },
+          {
+            "path": "prototypes/corridor/modules/capture.mjs",
+            "sha256": "53ae8236a484bd24e866b68971e9e5918f9f35c6c9b317465076084b56bff2dd"
           },
           {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -12937,13 +13114,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
-          "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+          "head": "b6a26e73108da54784f112624150c47d5b574f64",
+          "artifactSha256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
           "sourceDirty": false,
-          "runId": "02f851bb-0378-4701-aece-faafa09468f7",
-          "startedAt": "2026-12-26T11:51:59.488Z",
-          "completedAt": "2026-12-26T11:57:35.559Z",
-          "seconds": 336.071,
+          "runId": "a271f8d0-f88c-4dab-9af9-302d90db497d",
+          "startedAt": "2026-12-26T13:25:38.831Z",
+          "completedAt": "2026-12-26T13:28:48.032Z",
+          "seconds": 189.201,
           "status": "passed",
           "producer": {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -12957,6 +13134,10 @@
             {
               "path": "prototypes/corridor/editorial.css",
               "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+            },
+            {
+              "path": "prototypes/corridor/modules/capture.mjs",
+              "sha256": "53ae8236a484bd24e866b68971e9e5918f9f35c6c9b317465076084b56bff2dd"
             },
             {
               "path": "prototypes/corridor/tools/verify-record-depth.mjs",
@@ -12976,75 +13157,75 @@
             "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_BINDING_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PRACTICE_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PUBLISHER_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-b6a26e731",
             "env": {
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit",
-              "KAIRO_GATE_RUN_ID": "02f851bb-0378-4701-aece-faafa09468f7"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ARTIFACT_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_BINDING_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PRACTICE_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_PUBLISHER_SITE_SHA256": "91ffbcb55cc82284f0cd334138485d03f6eaaef4f7d4b8c632d6cbe203a4e5e8",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit",
+              "KAIRO_GATE_RUN_ID": "a271f8d0-f88c-4dab-9af9-302d90db497d"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "bdb868f444f9f72dbadf7192a4c14c98869cf281c5492af5a104fba1dc262713",
+          "evidenceReceiptSha256": "eb9fce8d2c5d3743b6bca3ea9f42b70059db39037e12ea70a5ebf26d48fd0427",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit.attempt.json",
-            "sha256": "a4f08b41c038202dc69c5f933d080f90d6cb72bb35018686872832ad15594a95"
+            "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit.attempt.json",
+            "sha256": "552e798928c8a295070039789cd41c0adc17504548ad808387f7738ad24681cf"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/battery.json",
-            "sha256": "270df71d10f0f2172eded630e27552e6f999e7c0a38802718588e521beca85a2"
+            "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/battery.json",
+            "sha256": "0bb98c95325f0d3863e1af1f54bb9863f4d231014d302e7f2f571ac7d7b31167"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/verify-record-depth.json",
-              "sha256": "c70e417984f0341d443ecd1885e75ad11ce9b0296666d24fb1b7e9ae7c6c2e6e",
-              "bytes": 74662
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/verify-record-depth.json",
+              "sha256": "154bc2dc894929effcb5abb2d82aa9b420db69981707eb9807a20f1a78b55d40",
+              "bytes": 74644
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-candidate-zlWnYB/verify-record-depth.json",
-              "sha256": "3959ffeefcb1b7a4f7f9d577ecfb8cd8403e2e5508cac3cfae60b86db335af5d",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/webkit-candidate-jYVM2O/verify-record-depth.json",
+              "sha256": "3a6973100bee343bff86698a170aa1203d9cb18df2e15b7213cf7cb5f49ed966",
               "bytes": 15850
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-K6oEmx/verify-record-depth.json",
-              "sha256": "9a7b5a3efeeca82db9c5bc7be94d589d6d2f7033d1eb36c592f287d8a6dbd85e",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-QCIPhW/verify-record-depth.json",
+              "sha256": "fd7828fde2f568bc2b6f61a5fce8bc2b5382b1d339363586e5fb593e41f752b8",
               "bytes": 4382
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-restore-nttO4g/verify-record-depth.json",
-              "sha256": "9b80207ab2e3f41a3aded432e6660f3771ec4920a26134a78fcfe3b39abfae69",
-              "bytes": 4571
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-restore-3h5eBm/verify-record-depth.json",
+              "sha256": "caffdfb8c75ee6ef4e4122d2e0e79bfaeb419ee38db53ab2648d5dee0cd75c96",
+              "bytes": 4553
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-T4MBEY/verify-record-depth.json",
-              "sha256": "26dc46d13f37be2fe3b2e9e0d5df501436b5a505b9043713cb97245c62c4d336",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-6C80hf/verify-record-depth.json",
+              "sha256": "030ff272410707f9301ce33d286e25063592f27bbaa48731e3da66efc836d71f",
               "bytes": 4022
             },
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-restore-uIhtOM/verify-record-depth.json",
-              "sha256": "605f9ec3e4392cba441efd3aac52cee7c6398d69f72d73ccb05a9ffd7c4572c8",
+              "path": "/home/ubuntu/.dharma/bunki-ci-b6a26e731/accepted/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-restore-7cbjQT/verify-record-depth.json",
+              "sha256": "e0fd168b732559925db93321a0640b945828132c5c2645a62c4cd21bbe63b9b5",
               "bytes": 4103
             }
           ],
@@ -13119,13 +13300,178 @@
           ],
           "currentContractMeasured": false,
           "historicalReason": "Retained real observations predate the current producer and admission contract; never a current-command timing."
+        },
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+            "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
+            "producerSha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a",
+            "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+            "environment": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/unused/record-depth-webkit"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+              },
+              {
+                "path": "prototypes/corridor/editorial.css",
+                "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+              },
+              {
+                "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+              },
+              {
+                "path": "scripts/ci/vh-learning-rosters.mjs",
+                "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+              }
+            ]
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "3435b9761e9bcc382ba27e553c0a482017d7f44f",
+              "artifactSha256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+              "sourceDirty": false,
+              "runId": "02f851bb-0378-4701-aece-faafa09468f7",
+              "startedAt": "2026-12-26T11:51:59.488Z",
+              "completedAt": "2026-12-26T11:57:35.559Z",
+              "seconds": 336.071,
+              "status": "passed",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
+                },
+                {
+                  "path": "prototypes/corridor/editorial.css",
+                  "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+                  "sha256": "2120dbf1d03adb3d13ecd45681739d2c6d41453c68dbe565731f17f533f07b5a"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                  "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-rosters.mjs",
+                  "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-3435b9761",
+                "env": {
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ARTIFACT_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_BINDING_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PRACTICE_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "0b38811b5d190d0964300e84576743a2fbf92ecb6fa71148ba72182e722f51d6",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit",
+                  "KAIRO_GATE_RUN_ID": "02f851bb-0378-4701-aece-faafa09468f7"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "bdb868f444f9f72dbadf7192a4c14c98869cf281c5492af5a104fba1dc262713",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit.attempt.json",
+                "sha256": "a4f08b41c038202dc69c5f933d080f90d6cb72bb35018686872832ad15594a95"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/battery.json",
+                "sha256": "270df71d10f0f2172eded630e27552e6f999e7c0a38802718588e521beca85a2"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/verify-record-depth.json",
+                  "sha256": "c70e417984f0341d443ecd1885e75ad11ce9b0296666d24fb1b7e9ae7c6c2e6e",
+                  "bytes": 74662
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-candidate-zlWnYB/verify-record-depth.json",
+                  "sha256": "3959ffeefcb1b7a4f7f9d577ecfb8cd8403e2e5508cac3cfae60b86db335af5d",
+                  "bytes": 15850
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-K6oEmx/verify-record-depth.json",
+                  "sha256": "9a7b5a3efeeca82db9c5bc7be94d589d6d2f7033d1eb36c592f287d8a6dbd85e",
+                  "bytes": 4382
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-kagami-spelling-only-restore-nttO4g/verify-record-depth.json",
+                  "sha256": "9b80207ab2e3f41a3aded432e6660f3771ec4920a26134a78fcfe3b39abfae69",
+                  "bytes": 4571
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-T4MBEY/verify-record-depth.json",
+                  "sha256": "26dc46d13f37be2fe3b2e9e0d5df501436b5a505b9043713cb97245c62c4d336",
+                  "bytes": 4022
+                },
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-3435b9761/evidence/record-depth-webkit/record-depth-webkit/webkit-tutor-spelling-key-restore-uIhtOM/verify-record-depth.json",
+                  "sha256": "605f9ec3e4392cba441efd3aac52cee7c6398d69f72d73ccb05a9ffd7c4572c8",
+                  "bytes": 4103
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 336.071,
+          "minSeconds": 336.071,
+          "meanSeconds": 336.071,
+          "medianSeconds": 336.071,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
       "currentContractMeasured": true,
-      "maxSeconds": 336.071,
-      "minSeconds": 336.071,
-      "meanSeconds": 336.071,
-      "medianSeconds": 336.071
+      "maxSeconds": 189.201,
+      "minSeconds": 189.201,
+      "meanSeconds": 189.201,
+      "medianSeconds": 189.201
     },
     {
       "name": "speak-webkit",
