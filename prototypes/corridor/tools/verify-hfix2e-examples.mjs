@@ -30,6 +30,7 @@ import { chromium, webkit } from 'playwright-core';
 import { startCorridorDev } from '../../../scripts/serve-corridor-dev.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { openShelfTools } from './shelf-tools-support.mjs';
+import { exampleIndexFile } from '../modules/example-evidence.mjs';
 
 const engine = process.env.KAIRO_BROWSER;
 assert(['webkit', 'chromium'].includes(engine), 'Choose exactly one engine');
@@ -73,7 +74,13 @@ async function context(row) {
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   const errors = []; page.on('pageerror', (error) => errors.push(String(error)));
   // the bank's fetches, heard from outside the page (the page's own resource timing buffer fills long before them)
-  const finished = []; page.on('requestfinished', (request) => finished.push(request.url()));
+  const finished = new Set();
+  page.on('requestfinished', async (request) => {
+    const path = new URL(request.url()).pathname;
+    if (!/\/(examples|example-links)\//u.test(path)) return;
+    const response = await request.response();
+    if (response?.ok()) finished.add(path);
+  });
   page.finishedUrls = finished;
   if (mode === 'control') await page.route('**/corridor.js', async (route) => {
     const response = await route.fetch(); const original = await response.text();
@@ -101,16 +108,28 @@ async function row(name, body) {
   console.log(`${name}: ${passed ? 'PASS' : 'FAIL'}${error ? ` ${error.split('\n')[0]}` : ''}`);
   if (detail) console.log(`  ${JSON.stringify(detail)}`);
 }
-/** The page has its full detail and the bank has answered for the word (its index and sentence shards fetched), and the
- * page has drawn again since: what it shows now is what the word's examples are. */
-async function settled(page, shards) {
+/** The current bank selects sentences by entry before fetching packs. A negative
+ * result (notably あい) needs a verified index and a completed render too. */
+async function settled(page, word) {
   await page.waitForFunction(() => !document.querySelector('#sheet .dictionary-opening') &&
     !/Opening complete senses|詳しい意味を開いています/u.test(document.querySelector('#sheet')?.textContent || ''), null, { timeout: 20000 });
-  const fetched = () => shards.every((name) => page.finishedUrls.some((url) => url.includes(`/examples/${name}`)));
+  const packs = { 'えっと': ['00', '06', '08', '17'], '歩く': ['00', '01', '02', '22'] };
+  const shards = mode === 'base'
+    ? (word === 'あい' ? ['examples/ex-03.json', 'examples/s-00.json', 'examples/s-01.json'] : ['examples/ex-'])
+    : ['example-links/lex-manifest.json', 'example-links/' + exampleIndexFile(word),
+       ...(packs[word] || []).map(n => 'examples/s-' + n + '.json')];
+  const fetched = () => shards.every(name => mode === 'base'
+    ? [...page.finishedUrls].some(path => path.includes('/' + name))
+    : [...page.finishedUrls].some(path => path.endsWith('/' + name)));
   for (const until = Date.now() + 20000; !fetched(); await page.waitForTimeout(100)) {
-    assert(Date.now() < until, `the bank never answered (${shards.join(', ')}; heard ${page.finishedUrls.filter((url) => url.includes('/examples/')).join(', ') || 'none'})`);
+    assert(Date.now() < until, `the bank never answered for ${word} (${shards.join(', ')}; heard ${[...page.finishedUrls].join(', ') || 'none'})`);
   }
-  await page.waitForTimeout(900);
+  if (mode === 'base') await page.waitForTimeout(900);
+  else await page.waitForFunction(word => {
+    const sheet = document.querySelector('#sheet');
+    return sheet?.dataset.node === 'word:' + word && sheet.querySelector('.headword')?.dataset.examples === 'ready'
+      && !sheet.querySelector('.dictionary-opening, .example-retry');
+  }, word, { timeout: 20000 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 // the sentence as printed: its readings (ruby, shown or hidden), its door and any English row left out
@@ -130,6 +149,7 @@ async function searchWord(page, word) {
 /** A core word's own page, reached the way the Words room reaches it: its word web, then "Open the full entry". */
 async function openWordPage(page, word) {
   // each word from a fresh start: no page from the word before stands over the web
+  page.finishedUrls.clear();
   await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`); await ready(page);
   assert.equal(await page.evaluate((word) => window.openWordWeb(word, { type: 'word' }), word), true, `the word web opens on ${word}`);
   await page.waitForFunction((word) => document.querySelector('.ww-plate')?.dataset.wwCentre === `word:${word}`, word, { timeout: 15000 });
@@ -138,9 +158,8 @@ async function openWordPage(page, word) {
   await page.waitForFunction((word) => document.querySelector('#sheet')?.dataset.node === `word:${word}`, word, { timeout: 15000 });
 }
 /** A word page's examples once its detail, its bank and its own entries have answered: what it shows when it settles. */
-async function settledExamples(page) {
-  await page.waitForFunction(() => document.querySelectorAll('#sheet .example').length >= 1, null, { timeout: 12000 }).catch(() => {});
-  await settled(page, ['ex-']);
+async function settledExamples(page, word) {
+  await settled(page, word);
   let last = '';
   for (const until = Date.now() + 6000; Date.now() < until; await page.waitForTimeout(400)) {
     const now = JSON.stringify(await exampleTexts(page));
@@ -166,8 +185,7 @@ async function openIndigo(page) {
     await door.scrollIntoViewIfNeeded();
     await door.click();
     await page.waitForFunction(() => /indigo/u.test(document.querySelector('#sheet')?.textContent || ''), null, { timeout: 20000 });
-    // あい's index shard (fnv1a32 & 15 = 3) and the two sentence shards its six bank lines live in
-    await settled(page, ['ex-03.json', 's-00.json', 's-01.json']);
+    await settled(page, 'あい');
 }
 try {
   await row('KT6-A', async ({ page }) => {
@@ -192,7 +210,7 @@ try {
     await searchWord(page, 'えっと');
     // えっと's index shard and the sentence shards its lines live in are fetched once the page asks
     await page.waitForFunction(() => document.querySelectorAll('#sheet .example').length >= 1, null, { timeout: 20000 }).catch(() => {});
-    await settled(page, ['ex-']);
+    await settled(page, 'えっと');
     const examples = await exampleTexts(page);
     await shot(page, 'KT6-B-examples');
     assert(examples.length >= 4, `KT6-B: a kana-only word keeps its examples (${examples.length}: ${examples.join(' | ')})`);
@@ -203,7 +221,7 @@ try {
   await row('KT6-C', async ({ page }) => {
     await searchWord(page, '歩く');
     await page.waitForFunction(() => document.querySelectorAll('#sheet .example').length >= 1, null, { timeout: 20000 }).catch(() => {});
-    await settled(page, ['ex-']);
+    await settled(page, '歩く');
     const examples = await exampleTexts(page);
     await shot(page, 'KT6-C-examples');
     assert(examples.length >= 4, `KT6-C: an inflected verb keeps its examples (${examples.length}: ${examples.join(' | ')})`);
@@ -216,7 +234,7 @@ try {
     const seen = {};
     for (const [word, own, least] of words) {
       await openWordPage(page, word);
-      const examples = await settledExamples(page);
+      const examples = await settledExamples(page, word);
       seen[word] = { count: examples.length, least, own: examples.filter((text) => own.test(text)).length, first: examples[0] || null };
     }
     await shot(page, 'KT6-D-last');
@@ -232,7 +250,7 @@ try {
     const seen = {};
     for (const [word, stranger, own] of pairs) {
       await openWordPage(page, word);
-      const examples = await settledExamples(page);
+      const examples = await settledExamples(page, word);
       const lent = examples.filter((text) => text.includes(stranger) && (!own || !text.includes(own)));
       seen[word] = { count: examples.length, lent };
     }
@@ -244,7 +262,7 @@ try {
 
   await row('KT6-H', async ({ page }) => {
     await openWordPage(page, '因る');
-    const examples = await settledExamples(page);
+    const examples = await settledExamples(page, '因る');
     await shot(page, 'KT6-H-examples');
     const other = examples.filter((text) => /[依拠由]/u.test(text) && !text.includes('因'));
     assert.deepEqual(other, [], `KT6-H: 因る shows no 依る/拠る/由る sentence (${other.join(' | ')})`);
@@ -253,7 +271,7 @@ try {
 
   await row('KT6-E', async ({ page }) => {
     await openWordPage(page, '貼る');
-    const examples = await settledExamples(page);
+    const examples = await settledExamples(page, '貼る');
     await shot(page, 'KT6-E-examples');
     const stretched = examples.filter((text) => text.includes('張') && !text.includes('貼'));
     assert.deepEqual(stretched, [], `KT6-E: 張る never stands under 貼る (${stretched.join(' | ')})`);

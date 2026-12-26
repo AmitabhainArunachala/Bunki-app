@@ -39318,7 +39318,8 @@ function renderWordNode(sheet, node, owner = sheet) {
       sheet.append(fold);
     }
   }
-  if (!personalHost && D.exampleDesk?.status(node.id, node) === 'partial') {
+  if (!personalHost && D.exampleDesk) head.dataset.examples = D.exampleDesk.status(node.id, node);
+  if (head.dataset.examples === 'partial') {
     const again = el('button', 'chip example-retry', tx('用例をもう一度読み込む', 'Reload examples'));
     again.type = 'button';
     again.addEventListener('click', async () => {
