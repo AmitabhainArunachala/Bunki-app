@@ -14,6 +14,7 @@ import {
   ownQuestion,
   OWN_QUESTIONS,
   pass,
+  pieces,
   PLAIN_HINT,
   put,
   receive,
@@ -153,6 +154,39 @@ describe('a session', () => {
     expect([p.looks.length, p.more.length]).toEqual([3, 2]);
     expect(mended(p)).toBe('う1い。う2い。う3い。あ4い。あ5い。');
     expect(mended(more(p))).toBe('う1い。う2い。う3い。う4い。う5い。');
+  });
+
+  it('puts the Japanese in for words left in English, and only where they stand by themselves', () => {
+    const text = '駅で receipt を2枚。receiptsは receipt、a big receipt box。';
+    const page = {
+      ...open(emptyBook(), new Date('2026-12-25T12:00:00'), 'w').page,
+      text,
+      missing: [{ en: 'receipt', ja: 'レシート', reading: 'れしーと', kept: false }],
+    };
+    expect(mended(page)).toBe('駅でレシートを2枚。receiptsはレシート、a big レシート box。');
+    expect(pieces(page).filter((p) => p.by === 'word')).toHaveLength(3);
+    expect(pieces({ ...page, text: '' })).toEqual([]);
+  });
+
+  it('leaves a word alone that already stands in a stretch put right', () => {
+    const page = {
+      ...open(emptyBook(), new Date('2026-12-25T12:00:00'), 'w').page,
+      text: 'receipt にもらいました。',
+      looks: [
+        {
+          quote: 'receipt に',
+          better: 'receipt を',
+          hint: '',
+          why: '',
+          at: 0,
+          tries: [],
+          shown: true,
+          also: null,
+        },
+      ],
+      missing: [{ en: 'receipt', ja: 'レシート', reading: 'れしーと', kept: true }],
+    };
+    expect(mended(page)).toBe('receipt をもらいました。');
   });
 
   it('begins the next page with a line of the last, one station on, and owes nothing after a gap', () => {

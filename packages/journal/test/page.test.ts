@@ -171,12 +171,10 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await new Promise((done) => server?.close(done));
   });
 
-  it('sets a time and a place, once', async () => {
-    await page.getByLabel(/Where/).fill('台所');
+  it('opens on an empty sheet, with nothing to fill in first', async () => {
     await shot('01-first');
-    await button(/That’s my time/).click();
-    await expect.poll(() => page.locator('.habit').textContent()).toContain('台所で、10分');
-    expect((await book()).habit).toMatchObject({ where: '台所', minutes: 10 });
+    expect(await page.locator('input').count()).toBe(0);
+    expect(await page.locator('#sheet > *').first().getAttribute('aria-label')).toBe('Your page');
   }, 30_000);
 
   it('goes through ten invented sessions, one after another', async () => {
@@ -190,7 +188,13 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await enough();
     await shot('03-done');
     expect(await page.locator('mark').allTextContents()).toEqual(['面白かったです']);
+    // the time and the place are asked for once, at the end of the first page
+    await page.getByLabel(/Where/).fill('台所');
+    await button(/That’s my time/).click();
+    await expect.poll(() => page.locator('.habit').textContent()).toContain('台所で、10分');
+    expect((await book()).habit).toMatchObject({ where: '台所', minutes: 10 });
     await onward();
+    expect(await page.locator('.when').count()).toBe(0);
 
     // 2. nothing to mend, and the page says so
     expect(await page.locator('blockquote').textContent()).toContain(
@@ -233,6 +237,9 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await enough();
     expect(await page.getByLabel(/umbrella/).isChecked()).toBe(false);
     expect(await page.getByLabel(/receipt/).isChecked()).toBe(true);
+    expect(await page.locator('.printed').last().textContent()).toBe(
+      '駅でレシートと傘をなくしました。',
+    );
     await onward();
 
     // 6. nobody answers: the page stays as it is and can be sent again
@@ -261,7 +268,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await write(PAGES['hostile']!.text);
     await together();
     await page.locator('.hint').waitFor();
-    expect(await page.locator('.mark').allTextContents()).toEqual(['一走るました']);
+    expect(await page.locator('.mark').allTextContents()).toEqual(['走るました']);
     expect(await page.locator('.hint').textContent()).toContain('<img src=x');
     expect(await page.locator('.hint img').count()).toBe(0);
     await enough();

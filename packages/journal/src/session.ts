@@ -103,13 +103,54 @@ export function more(page: Page): Page {
   };
 }
 
-/** The page with what was looked at put right. The page as written stays beside it. */
-export function mended(page: Page): string {
-  let out = page.text;
-  for (const l of [...page.looks].sort((a, b) => b.at - a.at))
-    out = out.slice(0, l.at) + l.better + out.slice(l.at + l.quote.length);
+export interface Piece {
+  text: string;
+  /** the writer's own, a stretch put right, or the Japanese for a word left in English */
+  by: 'writer' | 'mended' | 'word';
+}
+
+const LATIN = /[\p{Script=Latin}\d]/u;
+
+/** Where a word left in English stands by itself, with the spaces that belonged to it. */
+function standing(text: string, word: string): { at: number; end: number }[] {
+  const out: { at: number; end: number }[] = [];
+  const latin = (i: number): boolean => LATIN.test(text[i] ?? '');
+  for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + word.length)) {
+    let [at, end] = [i, i + word.length];
+    if (latin(at - 1) || latin(end)) continue;
+    if (text[at - 1] === ' ' && !latin(at - 2)) at -= 1;
+    if (text[end] === ' ' && !latin(end + 1)) end += 1;
+    out.push({ at, end });
+  }
   return out;
 }
+
+/** The page put right, piece by piece. The page as written stays beside it. */
+export function pieces(page: Page): Piece[] {
+  const cuts = page.looks.map((l) => ({
+    at: l.at,
+    end: l.at + l.quote.length,
+    text: l.better,
+    by: 'mended' as Piece['by'],
+  }));
+  for (const m of page.missing)
+    for (const s of standing(page.text, m.en))
+      if (cuts.every((c) => s.end <= c.at || c.end <= s.at))
+        cuts.push({ ...s, text: m.ja, by: 'word' });
+  const out: Piece[] = [];
+  let from = 0;
+  for (const { at, end, text, by } of cuts.sort((a, b) => a.at - b.at)) {
+    out.push({ text: page.text.slice(from, at), by: 'writer' }, { text, by });
+    from = end;
+  }
+  out.push({ text: page.text.slice(from), by: 'writer' });
+  return out.filter((p) => p.text !== '');
+}
+
+export const mended = (page: Page): string =>
+  pieces(page)
+    .map((p) => p.text)
+    .join('');
 
 export function sentences(text: string): string[] {
   return (text.match(/[^。！？!?\n]+[。！？!?]?/gu) ?? []).map((s) => s.trim()).filter(Boolean);

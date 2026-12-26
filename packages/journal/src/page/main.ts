@@ -7,7 +7,6 @@ import { both, el } from './dom';
 import { fetchCopy, say, send } from './line';
 import { dayInWords, ROAD } from './stations';
 
-const MARKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 const shelf: Shelf = {
   get: (k) => localStorage.getItem(k),
   set: (k, v) => localStorage.setItem(k, v),
@@ -92,11 +91,12 @@ function turnTo(p: Page): void {
 function habitLine(): HTMLElement {
   const h = book.habit;
   if (!h) return habitForm();
-  return el(
+  const line = el(
     'button',
-    { className: 'habit', on: { click: () => sheet.firstElementChild?.replaceWith(habitForm()) } },
+    { className: 'habit', on: { click: () => line.replaceWith(habitForm()) } },
     both(`${h.when}、${h.where}で、${h.minutes}分`, 'Your time and place. Touch to change it.'),
   );
+  return line;
 }
 
 function habitForm(): HTMLElement {
@@ -145,6 +145,11 @@ function habitForm(): HTMLElement {
         },
       },
     },
+    el(
+      'h2',
+      {},
+      both('次は、いつ、どこで。', 'The same time and place make it easier to come back.'),
+    ),
     el('label', {}, both('いつ', 'When, after what?'), when),
     el('label', {}, both('どこで', 'Where?'), where),
     minutes,
@@ -161,12 +166,12 @@ function drawWriting(): Node[] {
       value: page.text,
       maxLength: 6000,
       placeholder:
-        '今日は……　（ことばが出てこなかったら、英語のままで。 If a word won’t come, leave it in English.）',
+        '今日は……\nことばが出てこなかったら、英語のままで。\nIf a word won’t come, leave it in English.',
     },
   });
   const grow = (): void => {
     area.style.height = 'auto';
-    area.style.height = `${Math.max(area.scrollHeight, 380)}px`;
+    area.style.height = `${area.scrollHeight}px`;
   };
   const go = el(
     'button',
@@ -191,7 +196,7 @@ function drawWriting(): Node[] {
   requestAnimationFrame(grow);
   const asked = page.asked[page.asked.length - 1];
   return [
-    habitLine(),
+    book.habit ? habitLine() : null,
     from
       ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
       : null,
@@ -258,23 +263,28 @@ async function lookTogether(): Promise<void> {
 function printed(p: Page): HTMLElement {
   const out = el('div', { className: 'printed', lang: 'ja' });
   let from = 0;
-  const looks = p.looks.map((l, i) => ({ l, i })).sort((a, b) => a.l.at - b.l.at);
-  for (const { l, i } of looks) {
+  for (const l of [...p.looks].sort((a, b) => a.at - b.at)) {
+    const choose = (): void => {
+      chosen = l.at;
+      draw();
+    };
     out.append(p.text.slice(from, l.at));
+    // a span and not a button: a button never breaks over two lines and pushes the full stop to the next one
     out.append(
       el(
-        'button',
+        'span',
         {
           className: `mark ${l.shown ? 'seen' : ''} ${l.at === chosen ? 'chosen' : ''}`,
-          attr: { 'aria-pressed': String(l.at === chosen) },
+          attr: { role: 'button', tabindex: '0', 'aria-pressed': String(l.at === chosen) },
           on: {
-            click: () => {
-              chosen = l.at;
-              draw();
+            click: choose,
+            keydown: (e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              choose();
             },
           },
         },
-        el('sup', {}, MARKS[i] ?? String(i + 1)),
         l.quote,
       ),
     );
@@ -390,7 +400,7 @@ function drawLooking(): Node[] {
       el(
         'button',
         {
-          className: 'next',
+          className: 'small next',
           on: {
             click: () => {
               chosen = next.at;
@@ -426,7 +436,7 @@ function drawLooking(): Node[] {
       el(
         'button',
         {
-          className: 'seal',
+          className: next ? 'plain' : 'seal',
           on: {
             click: () => {
               keep(s.finish(page));
@@ -461,7 +471,9 @@ function wordsMissing(): HTMLElement | null {
               change: (e) => keep(s.keepWord(page, m.en, (e.target as HTMLInputElement).checked)),
             },
           }),
-          el('ruby', { lang: 'ja' }, m.ja, el('rt', {}, m.reading === m.ja ? '' : m.reading)),
+          /\p{Script=Han}/u.test(m.ja)
+            ? el('ruby', { lang: 'ja' }, m.ja, el('rt', {}, m.reading))
+            : el('b', { lang: 'ja' }, m.ja),
           el('span', {}, m.en),
         ),
       ),
@@ -472,7 +484,7 @@ function wordsMissing(): HTMLElement | null {
     el(
       'h2',
       {},
-      both('出てこなかったことば', 'Words that wouldn’t come. Ticked ones are kept to learn.'),
+      both('出てこなかったことば', 'Words that wouldn’t come. Ticked ones are kept with this page.'),
     ),
     ul,
   );
@@ -480,13 +492,10 @@ function wordsMissing(): HTMLElement | null {
 
 function drawDone(p: Page): Node[] {
   const right = el('div', { className: 'printed', lang: 'ja' });
-  let from = 0;
-  for (const l of [...p.looks].sort((a, b) => a.at - b.at)) {
-    right.append(p.text.slice(from, l.at), el('mark', {}, l.better));
-    from = l.at + l.quote.length;
-  }
-  right.append(p.text.slice(from));
-  const twice = p.looks.length > 0;
+  const all = s.pieces(p);
+  for (const { text, by } of all)
+    right.append(by === 'writer' ? text : el('mark', { className: by }, text));
+  const twice = all.some((x) => x.by !== 'writer');
   return [
     el(
       'div',
@@ -515,6 +524,7 @@ function drawDone(p: Page): Node[] {
           p.tomorrow,
         )
       : null,
+    reading === null && !p.care ? habitLine() : null,
     el(
       'div',
       { className: 'foot end' },

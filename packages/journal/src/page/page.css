@@ -17,6 +17,7 @@
 }
 html {
   background: var(--paper) url('img/washi-soft.webp') center / 900px;
+  background-blend-mode: multiply;
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
 }
@@ -203,8 +204,12 @@ textarea,
 }
 textarea {
   min-height: calc(var(--line) * 9);
-  outline: 0;
+  min-height: max(calc(var(--line) * 7), round(down, calc(100dvh - 26rem), var(--line)));
   caret-color: var(--shu);
+}
+textarea:focus-visible {
+  outline: 0;
+  --rule: #bfa983;
 }
 textarea::placeholder {
   color: var(--soft);
@@ -221,8 +226,13 @@ textarea::placeholder {
   color: var(--soft);
 }
 .habit .both,
+.when label .both,
 h2 .both {
   align-items: flex-start;
+}
+.when h2 {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 .when {
   display: grid;
@@ -300,8 +310,7 @@ blockquote small {
 }
 .seal,
 .small,
-.plain,
-.next {
+.plain {
   min-height: 52px;
   padding: 0.5rem 1.4rem;
 }
@@ -313,15 +322,13 @@ blockquote small {
 }
 .seal:active,
 .small:active,
-.plain:active,
-.next:active {
+.plain:active {
   transform: translateY(2px);
 }
 .seal:disabled {
   background: #a99a83;
 }
-.plain,
-.next {
+.plain {
   border: 2px solid var(--ink);
 }
 .next {
@@ -357,23 +364,17 @@ blockquote small {
 
 /* going through it */
 .mark {
-  padding: 0 0.1em;
-  line-height: inherit;
-  background: linear-gradient(var(--shu), var(--shu)) 0 calc(100% - 0.42rem) / 100% 3px no-repeat;
-}
-.mark sup {
-  margin-right: 0.15em;
-  font-size: 0.6em;
-  color: var(--shu);
+  cursor: pointer;
+  padding-block: 0.28em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background: linear-gradient(var(--shu), var(--shu)) 0 100% / 100% 3px no-repeat;
 }
 .mark.chosen {
   background-color: rgb(184 53 31 / 0.13);
 }
 .mark.seen {
   background-image: linear-gradient(var(--ai), var(--ai));
-}
-.mark.seen sup {
-  color: var(--ai);
 }
 .slip {
   display: grid;
@@ -435,8 +436,10 @@ h2 {
   gap: 0.6rem;
   min-height: 48px;
 }
-.words ruby {
+.words ruby,
+.words b {
   font-size: 1.25rem;
+  font-weight: 400;
 }
 .words span {
   font-family: var(--small);
@@ -454,6 +457,9 @@ mark {
   color: var(--shu);
   font-weight: 600;
   background: none;
+}
+mark.word {
+  color: var(--ai);
 }
 
 @media (max-width: 900px) {
@@ -498,6 +504,9 @@ mark {
   }
   .when {
     grid-template-columns: 1fr;
+  }
+  .foot button {
+    flex: 1 1 auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
