@@ -11,6 +11,7 @@ import {
   mended,
   more,
   open,
+  opener,
   ownLead,
   pass,
   pieces,
@@ -262,6 +263,7 @@ describe('what the model is asked', () => {
       for (let n = 0; n < 5; n += 1) asked.push(ownLead(asked, level).ja);
       expect(new Set(asked).size).toBe(5);
       expect(ownLead(asked, level).ja).not.toBe('');
+      for (let n = 1; n < 9; n += 1) expect(opener(n, level).ja).not.toBe(opener(n + 1, level).ja);
     }
   });
 });

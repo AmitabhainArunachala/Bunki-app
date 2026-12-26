@@ -346,6 +346,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await context.clock.setSystemTime(Date.now() + 86_400_000);
     await page.reload();
     await page.getByText('A line of yours from last time').waitFor();
+    expect(await page.locator('.lead').count()).toBe(0);
     expect(await page.locator('.drill .line').textContent()).toBe('映画はとても面白。');
     await shot('08-back');
     // wrong once: the rule and a second try; the answer isn't given away yet

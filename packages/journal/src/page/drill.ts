@@ -198,7 +198,7 @@ export function drillCard(): HTMLElement | null {
               el('small', {}, 'Yours'),
               el('span', { lang: 'ja' }, mine),
             ),
-      el('p', { className: 'why' }, g.verdict?.why && !g.verdict.fits ? g.verdict.why : d.why),
+      el('p', { className: 'why' }, g.verdict?.why || d.why),
       el('p', { className: 'about' }, both(name.ja, name.en)),
     );
     foot.append(

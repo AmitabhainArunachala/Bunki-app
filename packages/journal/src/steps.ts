@@ -111,3 +111,59 @@ export function ownLead(asked: string[], level: Level): Lead {
   const fresh = all.find((s) => !asked.includes(s.ja));
   return fresh ?? all[asked.length % all.length] ?? all[0]!;
 }
+
+/** Ways into a page, so that no two days running begin with the same question. */
+const OPENERS: Record<Level, readonly Lead[]> = {
+  1: [
+    STEPS[1][0]!,
+    {
+      ja: '昨日の夜、何をしましたか。',
+      en: 'What did you do last night?',
+      start: '昨日の夜、',
+      words: [w('見る', 'みる', 'to watch'), w('寝る', 'ねる', 'to sleep')],
+    },
+    {
+      ja: '今日は、どんな天気ですか。',
+      en: 'What is the weather like today?',
+      start: '今日は、',
+      words: [w('晴れ', 'はれ', 'sunny'), w('寒い', 'さむい', 'cold')],
+    },
+    STEPS[1][1]!,
+  ],
+  2: [
+    STEPS[2][0]!,
+    {
+      ja: '最近、何を買いましたか。',
+      en: 'What have you bought lately?',
+      start: '先週、',
+      words: [w('店', 'みせ', 'shop'), w('選ぶ', 'えらぶ', 'to choose')],
+    },
+    {
+      ja: '昨日、いちばん楽しかったことは何ですか。',
+      en: 'What was the best part of yesterday?',
+      start: '昨日、',
+      words: [w('時間', 'じかん', 'time'), w('一緒に', 'いっしょに', 'together')],
+    },
+  ],
+  3: [
+    STEPS[3][0]!,
+    {
+      ja: 'もう一度行きたい所は、どこですか。',
+      en: 'Where would you like to go again, and why?',
+      start: 'もう一度',
+      words: [w('景色', 'けしき', 'view'), w('思い出', 'おもいで', 'memory')],
+    },
+    {
+      ja: '子どものころ、何が好きでしたか。',
+      en: 'What did you love as a child?',
+      start: '子どものころ、',
+      words: [w('遊ぶ', 'あそぶ', 'to play'), w('夢中', 'むちゅう', 'absorbed in')],
+    },
+  ],
+};
+
+/** `n` counts the pages, so the first page begins with the first. */
+export function opener(n: number, level: Level): Lead {
+  const all = OPENERS[level];
+  return all[(Math.max(n, 1) - 1) % all.length] ?? STEPS[level][0]!;
+}

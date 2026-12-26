@@ -1,5 +1,5 @@
 import { waiting } from '../record';
-import { ownLead } from '../steps';
+import { opener, ownLead } from '../steps';
 import type { Level } from '../types';
 import { passLead } from '../wall';
 import { desk, draw, keep, keepPage, now } from './desk';
@@ -9,7 +9,8 @@ import { say } from './line';
 /** The next step. The first one is our own, so that it's there at once. */
 export async function nextStep(): Promise<void> {
   const { page, book } = desk;
-  if (page.text.trim() === '' && page.asked.length === 0) desk.lead = ownLead([], book.level);
+  if (page.text.trim() === '' && page.asked.length === 0)
+    desk.lead = opener(book.pages.length, book.level);
   else {
     desk.busy = 'lead';
     draw();
@@ -65,7 +66,8 @@ export function ways(): HTMLElement {
 
 export function leadCard(area: HTMLTextAreaElement): HTMLElement | null {
   const l = desk.lead;
-  if (!desk.book.led || (!l && desk.busy !== 'lead')) return null;
+  // one thing at a time: what has come back goes first
+  if (!desk.book.led || desk.drill || (!l && desk.busy !== 'lead')) return null;
   if (!l || desk.busy === 'lead')
     return el(
       'section',
