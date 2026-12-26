@@ -151,6 +151,29 @@ function primaryTabs() {
   return placesLayout() ? PLACES_TABS : PRIMARY_TABS;
 }
 
+/** Each place's plain line of what is inside, for the layout in use (Review's carries today's count in the layout under
+ * test, where the interface language and the colour theme also live in Progress → Settings). The SRS Study Room is a
+ * place in either layout and says the same in both. */
+function placeLines(due) {
+  const studyRoom = ['復習と新しいカード', 'Your reviews and new cards'];
+  if (!placesLayout()) return {
+    today: ['次の一歩と今日の読み物', "Your next step and today's reading"],
+    'study-room': studyRoom,
+    read: ['記事 · 今日のものから', "Articles, today's first"],
+    learn: ['カードとデッキ · 試験', 'Your cards and decks, tests'],
+    words: ['語と漢字を調べる · 言葉のつながり', 'Look up words and kanji, the word web'],
+    me: ['一年の記録 · 設定', 'Your year, settings'],
+  };
+  return {
+    review: due ? [`今日 ${due} 枚`, `${due} card${due === 1 ? '' : 's'} for today`] : ['カードとデッキ', 'Your cards and decks'],
+    'study-room': studyRoom,
+    bookshelf: ['記事 · 今日の読み物から', "Articles, today's reading first"],
+    dictionary: ['語・漢字・文法を調べる', 'Look up words, kanji, grammar'],
+    tests: ['JLPT の模擬試験と練習', 'JLPT practice tests'],
+    progress: ['一年の記録 · 統計 · 設定', 'Your year, statistics, settings'],
+  };
+}
+
 /* ---- the learner's own test goal: asked once, kept on this device, outside the study record ---- */
 const ME_GOAL_KEY = 'bunki-goal-v1';
 const ME_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -1380,4 +1403,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, carriesSky, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, listedLevelNumber, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, placeLines, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, carriesSky, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, listedLevelNumber, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
