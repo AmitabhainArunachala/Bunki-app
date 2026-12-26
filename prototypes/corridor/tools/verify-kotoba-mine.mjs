@@ -138,7 +138,7 @@ import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
 
-import { contrastByWorld, contrastTable, KIND_JI_FLOOR, kindJiTable } from './contrast-kotoba.mjs';
+import { contrastByWorld, contrastTable, KIND_JI_FLOOR, kindJiTable, lch } from './contrast-kotoba.mjs';
 
 const requestedEngine = process.env.KAIRO_BROWSER || 'chromium';
 if (!['chromium', 'webkit', 'all'].includes(requestedEngine)) throw new Error('KAIRO_BROWSER must be chromium, webkit or all');
@@ -2799,13 +2799,14 @@ async function verifyVisual(browser, base) {
       JSON.stringify({ kind: front.kind, edge: front.edge, edgeTop: front.edgeTop, edgeWidth: front.edgeWidth, target: back.target, line: back.targetLine, level: front.level, levelColor: front.levelColor, chips: front.chips, drawn: front.drawn }),
     );
     // the focus room's pads sit on the stage, so each grade word takes its hue (D1, 2026-10-08: "color
-    // coded") at a lightness drawn from the dock's own ink: OKLCH hue 28 red, 75 amber, 150 green, 255
-    // blue, chroma 0.14 (places-layout measures each at 4.5:1 or more on its pad, by day and night)
-    const hue = (c) => /^oklch\(([\d.]+) 0\.14 (\d+)\)$/.exec(c || '');
-    const hues = [back.again, back.hard, back.good, back.easy].map((c) => +hue(c)?.[2]);
+    // coded"): OKLCH hue 28 red, 75 amber, 150 green, 255 blue, at one lightness (places-layout measures each at 4.5:1 or
+    // more on its pad, by day and night). The worlds with depth write the same four as fixed colours (depth.css, --kx-*-lit)
+    const grades = [back.again, back.hard, back.good, back.easy].map(lch);
+    const near = grades.every((g, i) => g && Math.abs(g[2] - [28, 75, 150, 255][i]) <= 2 && g[1] >= 0.085);
+    const light = grades.map((g) => g?.[0] ?? 0);
     check(
       `K133/${world}`, `b) ${look}: English is never coloured (gloss, 英訳 and the note in ink-2, no amber bar on the note); the four grades are red, amber, green and blue`,
-      back.gloss === t['ink-2'] && back.en === t['ink-2'] && back.tip === t['ink-2'] && back.tipBar === '0px' && hues.join() === '28,75,150,255' && new Set([back.again, back.hard, back.good, back.easy].map((c) => hue(c)?.[1])).size === 1,
+      back.gloss === t['ink-2'] && back.en === t['ink-2'] && back.tip === t['ink-2'] && back.tipBar === '0px' && near && Math.max(...light) - Math.min(...light) <= 0.05,
       JSON.stringify({ gloss: back.gloss, en: back.en, tip: back.tip, tipBar: back.tipBar, again: back.again, hard: back.hard, good: back.good, easy: back.easy }),
     );
     await close(o);
@@ -2847,9 +2848,10 @@ async function verifyVisual(browser, base) {
     }
     // one hue on the asked word: in the app's focus room the target is bold ink (no part-of-speech colour),
     // and the reading drawn over it is the target's own ink, never the accent
+    // (柿渋's working colour is the ink itself since the colour round of 2026-11-14: only ベロ藍 can tell the two apart)
     check(
       "K135", 'b) ベロ藍 and 柿渋, verb card km-200-m01 (追い上げる): the reading over the target is the target\'s own colour (in the app, its ink), never the accent',
-      seen.every((v) => v.id === 'km-200-m01' && /kp-pos-verb/.test(v.pos) && v.target === v.ink && v.rt.length > 0 && v.rt.every((c) => c === v.target) && v.target !== v.accent),
+      seen.every((v) => v.id === 'km-200-m01' && /kp-pos-verb/.test(v.pos) && v.target === v.ink && v.rt.length > 0 && v.rt.every((c) => c === v.target) && (v.target !== v.accent || v.world === 'iwa')),
       JSON.stringify(seen.map(({ world, target, rt, ink, accent }) => ({ world, target, rt: [...new Set(rt)], ink, accent }))),
     );
   }

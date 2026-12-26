@@ -144,7 +144,7 @@ export const MISC_CASES = Object.freeze({
     'My Study and Mock papers return to the exact collection instead of the reading shelf',
     'attested missing kanji readings display with provenance and continue into the writing room',
     'read-only source records expose attested related forms and return without enrollment',
-    'language choice has group semantics and individually pressed buttons',
+    'language choice has group semantics and one button that names the language in use and what a press does',
     'all passive recursive browsing leaves enrollment and learning evidence unchanged',
     'explicit Memorize updates shared My Study once, with no retrieval credit',
     'nested article detour restores the exact live review, taken item and source identity',

@@ -211,6 +211,14 @@ function oklab(c) {
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
+/** the OKLCH lightness, chroma and hue of a colour as the browser writes it, or null */
+export const lch = (css) => {
+  const m = /^rgb\(([\d., ]+)\)$/.exec(css || ''), o = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(css || '');
+  if (o) return o.slice(1).map(Number);
+  if (!m) return null;
+  const [l, a, b] = oklab(m[1].split(',').map(Number));
+  return [l, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360];
+};
 export const deltaE = (a, b) => {
   const [p, q] = [oklab(a), oklab(b)];
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) * 100;
@@ -247,9 +255,14 @@ const PROBE = `(() => {
   const kp = document.querySelector('.kp');
   const probe = document.createElement('i');
   kp.append(probe);
-  // Chromium serialises a plain colour as rgb()/rgba() and a color-mix() result as color(srgb r g b / a)
-  const parse = (c) => { let m = c.match(/^rgba?\\(([^)]+)\\)$/); if (m) { const n = m[1].split(/[\\s,/]+/).filter(Boolean).map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; }
-    m = c.match(/^color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)$/); if (m) return [+m[1] * 255, +m[2] * 255, +m[3] * 255, m[4] !== undefined ? +m[4] : 1]; return null; };
+  // a colour is written as rgb(), color(srgb …), oklab() or oklch(), as the token was mixed: one painted pixel says it in sRGB
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const parse = (c) => {
+    if (!c || !CSS.supports('color', c)) return null;
+    pen.clearRect(0, 0, 1, 1); pen.fillStyle = c; pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
   const rgba = (v) => { probe.style.color = ''; probe.style.color = v; return parse(getComputedStyle(probe).color); };
   const out = {};
   for (const k of ${JSON.stringify(PROBE_TOKENS)}) out[k] = rgba('var(--kp-' + k + ')');
