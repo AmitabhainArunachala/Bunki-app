@@ -114,5 +114,8 @@ scripts/ci/voice-reader-order.node.mjs
 scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
 
+# The word entries' code: lines set by hand beside the markup they write.
+design/studio/
+
 # Answers from Anki's own engine, written by tools/fixtures/anki/generate.py and read as they came.
 tools/fixtures/anki/anki-26.11-histories.json

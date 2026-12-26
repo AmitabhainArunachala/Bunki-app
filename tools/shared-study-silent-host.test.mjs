@@ -1,4 +1,4 @@
-/* global structuredClone */
+/* global setTimeout, structuredClone */
 /** A Bunki host that brings no voice keeps the canonical study screen silent, and that screen
  * asks the network nothing: Bunki's origin serves none of Nihongo Study's Kore trial clips, so the
  * frame names an origin that is none. The real frame entry runs here with its imports replaced;
@@ -34,8 +34,9 @@ const hostPlatform = (extra = {}) =>
     ...extra,
   });
 
-/** Run the frame entry as written and return what it hands to the canonical mount. */
-async function mountedBy(platform) {
+/** Run the frame entry as written and return what it hands to the canonical mount. `points` are the grammar points the
+ * deck holds (none, unless a test is about them) and `definitions` answers for modules/grammar-definition.mjs. */
+async function mountedBy(platform, { points = [], definitions } = {}) {
   let mounted = null;
   const frameBinding = {
     dictionary: { buildSha256: digest },
@@ -108,8 +109,11 @@ async function mountedBy(platform) {
       },
     },
     '../../vendor/shared-study-engine/client/grammar/renderer.mjs': {
-      prepareGrammarModule: async () => ({ records: [], tasks: [] }),
+      prepareGrammarModule: async () => ({ records: points, tasks: [] }),
+      renderGrammarBack: () => 'the engine’s own back',
+      renderGrammarFront: () => 'the engine’s own front',
     },
+    ...(definitions ? { '../../modules/grammar-definition.mjs': definitions } : {}),
     '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs': {
       loadOfflineDictionary: async () => ({}),
     },
@@ -216,5 +220,43 @@ describe('a Bunki host with no voice keeps the canonical study screen silent', (
   it('keeps an audio origin that a host names itself', async () => {
     const mounted = await mountedBy(hostPlatform({ audioOrigin: 'https://voice.qa.invalid' }));
     expect(mounted.platform.audioOrigin).toBe('https://voice.qa.invalid');
+  });
+});
+
+describe('the grammar the frame hands to the study screen', () => {
+  const points = [{ guid: 'nsrs-g-test' }];
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('puts Bunki’s Japanese definitions on the back once they are here, on a screen that did not wait', async () => {
+    let arrive;
+    const { grammar } = await mountedBy(hostPlatform(), {
+      points,
+      definitions: {
+        loadGrammarDefinitions: () => new Promise((resolve) => (arrive = resolve)),
+        withGrammarDefinitions: (engine, rows) => ({
+          renderGrammarBack: (...given) => `${engine.renderGrammarBack(...given)} and ${rows}`,
+        }),
+      },
+    });
+    await settled();
+    expect(grammar.renderGrammarBack()).toBe('the engine’s own back');
+    arrive('the definition');
+    await settled();
+    expect(grammar.renderGrammarBack()).toBe('the engine’s own back and the definition');
+    expect(grammar.renderGrammarFront()).toBe('the engine’s own front');
+  });
+
+  it('keeps the engine’s own back when the definitions cannot be had', async () => {
+    const { grammar } = await mountedBy(hostPlatform(), {
+      points,
+      definitions: {
+        loadGrammarDefinitions: async () => {
+          throw Error('grammar-definitions-unavailable');
+        },
+        withGrammarDefinitions: () => assert.fail('nothing came to put on the card'),
+      },
+    });
+    await settled();
+    expect(grammar.renderGrammarBack()).toBe('the engine’s own back');
   });
 });

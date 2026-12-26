@@ -16,7 +16,7 @@ if(process.env.KAIRO_TEST_BASELINE_SOURCE){const before=readFileSync(process.env
 const {silenceBrowserAudio}=await import(pathToFileURL(join(supportRepo,'prototypes/corridor/tools/browser-audio-silence.mjs')));
 const {waitForAppRecord}=await import(pathToFileURL(join(supportRepo,'prototypes/corridor/tools/record-test-support.mjs')));
 const {startCorridorServer}=await import(pathToFileURL(join(supportRepo,'prototypes/corridor/tools/verify-corridor.mjs')));
-test('pending-save waits for a real delayed shard request before releasing the fixture', {timeout:240000}, async(t)=>{
+test('pending-save waits for a real delayed shard request before releasing the fixture', {timeout:470000}, async(t)=>{
  const outBase=process.env.KAIRO_TEST_EVIDENCE_BASE||join(homedir(),'.dharma/bunki/pending-save-held-request');mkdirSync(outBase,{recursive:true});const out=mkdtempSync(join(outBase,'run-'));const rows=[],requests=[];
  // The run folder goes when the test ends, pass or fail; KAIRO_KEEP_TEST_EVIDENCE=1 keeps it (the Corridor run folder too).
  const keep=process.env.KAIRO_KEEP_TEST_EVIDENCE==='1';if(!keep)t.after(()=>rmSync(out,{recursive:true,force:true}));

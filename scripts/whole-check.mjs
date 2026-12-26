@@ -25,6 +25,7 @@ import { userInfo } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { APART } from './build-whole.mjs';
 
 const PUBLIC = fileURLToPath(new URL('../prototypes/corridor/', import.meta.url));
 const WALK = fileURLToPath(new URL('./whole-walk.mjs', import.meta.url));
@@ -101,7 +102,7 @@ async function offline(folder, identity) {
     lacking(
       OFFLINE,
       JSON.parse(text).shell,
-      identity.files.filter((f) => f.part !== 'recordings'),
+      identity.files.filter((f) => !APART[f.part]),
     );
     lacking(
       LIST,

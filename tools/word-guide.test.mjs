@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { articleWordAt } from '../prototypes/corridor/modules/article-words.mjs';
 import * as wordGuideModule from '../prototypes/corridor/modules/word-guide.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,6 +74,7 @@ describe('short phrases retain one reading for each printed part', () => {
       D,
       TOKEN_CONTEXT: new WeakMap(),
       readerStudyNote: () => null,
+      articleWordAt,
       ...wordGuideModule,
     };
     const defs =

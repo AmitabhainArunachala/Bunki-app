@@ -29,6 +29,7 @@
     "697ee319d": "the previews keep no saved copy: nothing on the screen changes",
     "b1915ed3c": "keeps a study record safe from a wrong file: nothing on the screen changes",
     "9d1f2162a": "repairs the Go buttons of this list itself",
-    "8d075feec": "repairs three rows of the list that this one replaces"
+    "8d075feec": "repairs three rows of the list that this one replaces",
+    "b2fc8a8d7": "a door for word entries that join only when the whole app is built: in this repository its list is empty, so every word opens as before"
   }
 }

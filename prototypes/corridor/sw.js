@@ -139,6 +139,7 @@ const SHELL = [
   'modules/kanji-in-word.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  'modules/article-words.mjs',
   // the pictures' record only: a picture is fetched, and then kept, when its word is opened
   'modules/word-art.mjs',
   'word-art/index.json',
@@ -244,6 +245,7 @@ const SHELL = [
   // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
+  'modules/grammar-definition.mjs',
   'shared-study-content.mjs',
   // index.html loads the study pairing's page-start module before corridor.js: a paired device must find it offline
   // too, or its Learn routes would fall back to the old player unseen. The parent-window shared-study mount, host,
@@ -499,6 +501,7 @@ const preservedLazyAsset = (path) =>
 // the server stops — while keeping install/activate lazy and fonts on-demand (R5-19).
 const sharedStudyRuntimeAsset = (path) =>
   path === 'data/shared-study-content.json' ||
+  path === 'data/grammar-definitions-ja.json' ||
   (path.startsWith('vendor/shared-study-engine/') && !fontAsset(path) && !path.endsWith('.md')) ||
   /^data\/shared-study\/[^/]+\.json$/.test(path);
 const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
