@@ -131,10 +131,11 @@ check('the candidate folder holds the index and the shown bodies, nothing else',
     edited.includes('held-text-changed') && installable.includes('candidate-scope') && approved.includes('unkeyed-admission'));
 }
 const runtime = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
-check('the app reads the candidate folder in one place, behind the prototype marker; never in the single-file build or an installed app offline',
+check('the app reads the candidate folder in one place, behind the prototype marker; never in the single-file build, on the public address or in an installed app offline',
   runtime.split('library-candidates/').length === 4 && runtime.includes(`set?.prototype !== '${MARKER}'`) &&
   runtime.includes(`async function installLibraryCandidates() {\n  D.libraryCandidates = [];\n` +
-    `  if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;\n`));
+    `  if (window.__CORRIDOR_BUNDLE__ || location.hostname === 'amitabhainarunachala.github.io') return;\n` +
+    `  if (navigator.onLine === false && navigator.serviceWorker?.controller) return;\n`));
 
 // --------------------------------------------------------------- browser
 const site = arg('--site');
