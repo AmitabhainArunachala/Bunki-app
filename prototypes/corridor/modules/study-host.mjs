@@ -1023,7 +1023,9 @@ function lessonOrder(level = learnerLevel()) {
     kanji: levelDistance(kanji.length ? kankenLevelNumber(kanji[0]) : null, level),
   };
   const groups = ['course', 'word', 'kanji'].sort((a, b) => near[a] - near[b]);
-  const title = groups[0] === 'course' ? ['入り口から、順に', 'From the entrance, in order'] : [`${level}に近い順に`, `Nearest ${level} first`];
+  // the old heading stands only where every lane is where it was; a page whose lanes were moved says so
+  const moved = groups[0] !== 'course' || word.join() !== filled(words).join() || kanji.join() !== filled(kanken).join();
+  const title = moved ? [`${level}に近い順に`, `Nearest ${level} first`] : ['入り口から、順に', 'From the entrance, in order'];
   return { groups, word, kanji, title };
 }
 

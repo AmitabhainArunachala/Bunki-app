@@ -475,6 +475,11 @@ test('the lessons page leads with the group and the lanes nearest the level; eve
   expect(n1.kanji[0]).toBe('準2級');
   expect(n1.word[0]).toBe('N2');
   expect(n1.title[1]).toContain('N1');
+  // a heading that promises the entrance's order stands only over lanes nobody moved
+  expect(none.title[1]).toBe('From the entrance, in order');
+  expect(order('N3').word[0]).toBe('N3');
+  expect(order('N3').title[1]).toBe('Nearest N3 first');
+  expect(order('N4').title[1]).toBe('Nearest N4 first');
   const n2 = order('N2');
   expect([...n2.groups]).toEqual(['word', 'kanji', 'course']);
   expect([n2.word[0], n2.kanji[0]]).toEqual(['N2', '4級']);
