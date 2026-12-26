@@ -1091,20 +1091,26 @@ async function specialCases(page) {
   const fixtures = [
     // ごん狐 and いちちゅう now open complete dictionary entries. Use reviewed
     // occurrences that still show the name and reading labels with Save held.
-    { at: art('mext:b_menu-houdou-mext_01683', 'mext-b_menu-houdou-mext_01683.json', '全国産業教育フェア'), index: 257 },
-    { at: art('bunki-graded-n3-hashira-counter', 'bunki-graded-n3-hashira-counter.json', '柱'), index: 246 },
+    { at: art('mext:b_menu-houdou-mext_01683', 'mext-b_menu-houdou-mext_01683.json', '全国産業教育フェア'), index: 257, kind: 'core' },
+    { at: art('bunki-graded-n3-hashira-counter', 'bunki-graded-n3-hashira-counter.json', '柱'), index: 246, kind: 'text' },
   ];
   const observe = async fixture => {
     await openArticle(page, fixture.at);
     await tok(page, fixture.index).scrollIntoViewIfNeeded();
     const before = await readAppRecord(page);
     const card = (await slip(page, tok(page, fixture.index))).settled;
-    // Opening the real card commits one lookup asynchronously. The controls
-    // below must compare the entire durable record after that natural write.
+    // The bookmark, box count and encounter commit independently. For かえり
+    // the quick dictionary encounter can land before the exact entry 1221270.
+    const position = await page.evaluate(() => Math.round(scrollY));
     const key = `word:${card.word}`;
+    const encounter = JSON.stringify([1, 'word', card.word, fixture.seq ? 'seq' : fixture.kind,
+      fixture.seq ?? null, fixture.reading || card.reading || card.word]);
     const expected = (before.saveMemory?.opened?.[key] ?? 0) + 1;
-    const after = await waitForAppRecord(page, record => record.saveMemory?.opened?.[key] === expected,
-      { description: `lookup ${expected} for ${key}` });
+    const after = await waitForAppRecord(page, record =>
+      record.saveMemory?.opened?.[key] === expected && record.readerPos?.[fixture.at.id] === position
+      && record.met?.entries?.[encounter] && record.readHelp?.articles?.[fixture.at.id]?.helped.includes(encounter),
+      { description: `lookup ${expected} for ${encounter} and bookmark ${fixture.at.id} at ${position}` });
+    assert.equal(await page.evaluate(() => Math.round(scrollY)), position, 'reader stayed at the saved line');
     const token = tokenAt(fixture);
     return { card, token, before, after, judged: specialEvidence({ article: fixture.at.id, index: fixture.index, token, card,
       proof: specialProofs.get(`${fixture.at.id}#${fixture.index}`) }) };
@@ -1121,7 +1127,6 @@ async function specialCases(page) {
         check(`SPECIAL.control.${key}.${mutation}`, 'held-Save control requires a clean candidate before its intended red can count', false, seen.card);
         continue;
       }
-      await delay(1000);
       const recordBefore = await readAppRecord(page);
       const original = await page.locator('#mini').innerHTML();
       await page.evaluate(mutation => {
@@ -1157,7 +1162,6 @@ async function specialCases(page) {
     check(`SPECIAL.control.${mutation}`, 'the actual class adjudicator rejects absent/wrong POS and accepts restored exact evidence', caught, judged);
   }
   for (const kind of ['name', 'reading']) {
-    await delay(250);
     const recordBefore = await readAppRecord(page);
     const original = await page.locator('#mini').innerHTML();
     await page.evaluate(({ surface, kind }) => {
