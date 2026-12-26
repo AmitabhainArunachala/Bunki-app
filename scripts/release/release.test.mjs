@@ -426,6 +426,28 @@ test('interrupted uploads resume only when retained assets match byte for byte',
   assert.throws(() => assertAssetMatch(remote, Buffer.from('modified package')));
   assert.throws(() => assertAssetMatch({ ...remote, state: 'starter' }, bytes));
 });
+test('only PRs into next skip full CI and treat audit failures as warnings', () => {
+  const workflow = (name) =>
+    parse(readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
+  const ci = workflow('ci');
+  const core = workflow('next-core');
+  assert.deepEqual(ci.on.pull_request, { 'branches-ignore': ['next'] });
+  assert('workflow_dispatch' in ci.on && 'workflow_call' in ci.on);
+  assert.deepEqual(core.on.pull_request, { branches: ['next'] });
+  const steps = core.jobs.walls.steps;
+  const audit = steps.find((step) => step.id === 'audit');
+  assert.equal(audit.run, 'npm audit --audit-level=high');
+  assert.equal(
+    audit['continue-on-error'],
+    "${{ github.event_name == 'pull_request' && github.base_ref == 'next' }}",
+  );
+  assert(
+    steps.some(
+      (step) => step.if?.includes('steps.audit.outcome') && step.run?.includes('::warning'),
+    ),
+  );
+});
+
 test('Pages reuse and fresh CI both check advisories and compare the release to the push base', () => {
   const workflows = new URL('../../.github/workflows/', import.meta.url);
   const pages = parse(readFileSync(new URL('pages-app.yml', workflows), 'utf8'));
@@ -439,7 +461,9 @@ test('Pages reuse and fresh CI both check advisories and compare the release to 
       (step) => step.run === 'node scripts/release/version.mjs verify',
     );
     assert.equal(verification.env.BUNKI_RELEASE_BASE, base);
-    assert(job.steps.some((step) => step.run === 'npm audit --audit-level=high'));
+    const audit = job.steps.find((step) => step.run === 'npm audit --audit-level=high');
+    assert(audit);
+    assert(!audit.if && !audit['continue-on-error'] && !job['continue-on-error']);
   }
 });
 

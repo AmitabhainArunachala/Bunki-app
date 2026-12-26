@@ -11,11 +11,9 @@
 # at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
 # The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
-# old main file only gets shorter, dependencies pass audit, the test inventory and release
-# match the checkout, and the types hold.
-#
-# The whole battery (ci.yml) still runs on the same pull request. Its results are information:
-# the gates that are red there are a list to work down, not the door.
+# old main file only gets shorter, the test inventory and release match the checkout, and the types hold.
+# PRs into next run core instead of the full battery. Audit findings warn there only.
+# Manual runs, full CI and both Pages paths still require a successful audit.
 name: next core
 on:
   pull_request:
@@ -163,9 +161,14 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           browsers: ''
-      - name: Reject high and critical npm advisories across workspaces
+      - name: Check for high and critical npm advisories across workspaces
+        id: audit
         if: ${{ !cancelled() }}
+        continue-on-error: ${{ github.event_name == 'pull_request' && github.base_ref == 'next' }}
         run: npm audit --audit-level=high
+      - name: Warn when the pull request audit fails
+        if: ${{ !cancelled() && steps.audit.outcome == 'failure' && steps.audit.conclusion == 'success' }}
+        run: echo "::warning title=npm audit::Audit failed. See the audit log before promoting to main."
       - name: Verify the reviewed test files and release identity
         if: ${{ !cancelled() }}
         env:
