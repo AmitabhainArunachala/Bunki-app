@@ -56,7 +56,9 @@ const PRODUCER_PINS = Object.freeze({
   // the recordImports map still declares 9 rows.
   // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
   // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
-  [`${P}build-standalone.mjs`]: '6ba0c4ac302a13ed489d8435e3823ddcb68d68e56e12fd6478e8b3b34188bf48',
+  // 2026-12-27: b50f1511a bundles the stroke player with the brush the file carries (one resolve rule, one load rule); the
+  // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
+  [`${P}build-standalone.mjs`]: '9cfc4f7b742b3763862a126cbdd53dcd12bb732436cdd89f6317e12ef50c6954',
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   [`${P}verify-sense-truth.mjs`]:
     'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
