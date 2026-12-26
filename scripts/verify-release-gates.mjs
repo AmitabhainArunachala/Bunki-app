@@ -520,6 +520,7 @@ export function batteryInvocations(out, env, gitSha) {
     // (51808879720) took 47 min for this step. Keep the usual 2x headroom.
     {
       ...npm('vitest', 'test'),
+      requiredPath: 'package.json',
       // Full acceptance also exercises the browser-only pairing faults and
       // one durable command receipt per review in the year-long fixture.
       env: { BUNKI_PAIRED_BROWSER_CONTROLS: '1', AGED_GRADE_COMMANDS: '21900' },

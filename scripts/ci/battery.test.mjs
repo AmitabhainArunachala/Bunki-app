@@ -857,6 +857,35 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
   assert.throws(() => requireTiming(gate, measured, measured.maxSeconds * 2000), /timeout/);
 });
 
+test('Vitest timing requires the full paired-browser and aged-history workload', () => {
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'vitest');
+  const legacy = {
+    sampleCount: 1,
+    samples: [{ runId: 37407758020, seconds: 125.47, status: 'passed' }],
+    maxSeconds: 125.47,
+  };
+  assert.throws(() => requireTiming(gate, legacy, gate.timeoutMs), /missing Vitest workload/);
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const row = timings.gates.find((g) => g.name === gate.name);
+  assert.deepEqual(row.currentContract.environment, gate.env);
+  for (const file of [
+    'tools/shared-study-paired-host-controls.test.mjs',
+    'tools/aged-grade.test.mjs',
+  ]) {
+    const contract = clone(row.currentContract);
+    assert(contract.declaredFileInputs.some((input) => input.path === file));
+    contract.declaredFileInputs = contract.declaredFileInputs.filter(
+      (input) => input.path !== file,
+    );
+    assert.throws(
+      () => requireTiming(gate, { ...legacy, currentContract: contract }, gate.timeoutMs),
+      /missing Vitest workload/,
+    );
+  }
+});
+
 test('neither record-depth timing can omit the reader lifecycle from its declared inputs', () => {
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),

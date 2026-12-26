@@ -112,6 +112,19 @@ export function requireTiming(gate, row, timeoutMs) {
       'missing reader lifecycle pin',
     );
   }
+  // The legacy Vitest runs omitted both opt-in workloads. Their durations
+  // cannot establish headroom for the full browser and year-history suite.
+  if (gate.name === 'vitest') {
+    for (const path of [
+      'tools/shared-study-paired-host-controls.test.mjs',
+      'tools/aged-grade.test.mjs',
+    ]) {
+      assert(
+        row.currentContract?.declaredFileInputs?.some((input) => input.path === path),
+        `missing Vitest workload pin for ${path}`,
+      );
+    }
+  }
   // The original CI observations predate source pins and serve only as scheduling weights.
   if (!row.currentContract && !row.measurementStatus) {
     assert(

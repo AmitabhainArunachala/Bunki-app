@@ -10468,13 +10468,68 @@
     },
     {
       "name": "vitest",
-      "sampleCount": 5,
-      "medianSeconds": 65.18,
-      "meanSeconds": 79.6,
-      "maxSeconds": 125.47,
-      "minSeconds": 43.981,
-      "successfulMedianSeconds": 65.18,
-      "samples": [
+      "measurementStatus": "unmeasured",
+      "currentContract": {
+        "producer": "package.json",
+        "producerSha256": "97d156a51018fad01e8a3fbd5f3ebade7e0793c02bc58bc9925409ceeb6cacf7",
+        "command": ["npm", "run", "test"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "BUNKI_PAIRED_BROWSER_CONTROLS": "1",
+          "AGED_GRADE_COMMANDS": "21900",
+          "KAIRO_EVIDENCE_DIR": "/unused/vitest"
+        },
+        "pathPlaceholder": "/unused is the scheduled evidence root.",
+        "declaredFileInputs": [
+          {
+            "path": "package-lock.json",
+            "sha256": "5e12b7d835ce7cf23d09c643b3b34df8f9d98c0b7289797c87200ccb4fe00f75"
+          },
+          {
+            "path": "package.json",
+            "sha256": "97d156a51018fad01e8a3fbd5f3ebade7e0793c02bc58bc9925409ceeb6cacf7"
+          },
+          {
+            "path": "scripts/ci/framework-rosters.json",
+            "sha256": "989914541247ebab67b18b75ed306f06aa63b179352e4136987d64bf8fbd9cbd"
+          },
+          {
+            "path": "scripts/ci/vitest-receipt-reporter.mjs",
+            "sha256": "87ccd0dd94ff1110ba174d0aee444681761e94d270c2c88dcb23ec9bc58b5e19"
+          },
+          {
+            "path": "scripts/verify-shared-study-browser.mjs",
+            "sha256": "76b4bf3c3caf85497dec960ab66ef3d4034b31a29d4f5c87fc408565ddab8f41"
+          },
+          {
+            "path": "scripts/verify-shared-study-release.mjs",
+            "sha256": "39365dd253be31f0361405459b2347863ed846bd02fc95c15b5d89c2caae3b7c"
+          },
+          {
+            "path": "scripts/verify-shared-study.mjs",
+            "sha256": "59fc66b130526c735326addad85fe9b5981aef9b964cb8c158ae5b0b733eeda8"
+          },
+          {
+            "path": "tools/aged-grade.test.mjs",
+            "sha256": "78874ebca7c20d629b4b787d63b9368163e62719832485938413dcfd1440e8bc"
+          },
+          {
+            "path": "tools/shared-study-paired-host-controls.test.mjs",
+            "sha256": "f94a78dbc9f996b39fc153ce05103f9a9301a9c6909e6e74b758c14921fd32ac"
+          },
+          {
+            "path": "vitest.config.ts",
+            "sha256": "387fea96b13f2a03170588ed69fbaf5fe5eb29ec52bf88f176115e95e210b54a"
+          }
+        ]
+      },
+      "sampleCount": 0,
+      "samples": [],
+      "wrapperWallTimeMeasured": false,
+      "currentContractMeasured": false,
+      "unmeasuredReason": "The historical runs predate paired-browser fault injection and 21,900 saved commands in the aged-history fixture.",
+      "measurementObligation": "Measure the complete instrumented npm test command with both workloads enabled and an accepted framework receipt.",
+      "historicalSamples": [
         {
           "runId": 37326384597,
           "seconds": 64.353,
