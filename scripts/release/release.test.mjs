@@ -488,6 +488,36 @@ test('release publishing has write authority only after successful main deployme
   assert(job.steps.some((step) => /scripts\/release\/publish.mjs publish/u.test(step.run || '')));
 });
 
+test('the numbered release reads the proof of the bytes that were deployed, also when a matched lookup fails later', () => {
+  const { jobs } = parse(
+    readFileSync(new URL('../../.github/workflows/pages-app.yml', import.meta.url), 'utf8'),
+  );
+  const proof = jobs.release.steps.find((step) => step.id === 'producer');
+  const inner = proof.env.REUSED.match(/^\$\{\{ (.+) \}\}$/u)[1];
+  // the expressions use only ==, !=, &&, ||, always() and these names, which JavaScript reads the same way
+  const read = (expression, lookup, verified) =>
+    new Function('needs', 'github', 'always', `return (${expression})`)(
+      {
+        lookup,
+        verify: { result: verified },
+        package: { result: verified },
+      },
+      { ref: 'refs/heads/main' },
+      () => true,
+    );
+  for (const result of ['success', 'failure', 'cancelled'])
+    for (const matched of ['true', 'false', '']) {
+      const lookup = { result, outputs: { matched } };
+      const fresh = read(jobs.verify.if, lookup);
+      const label = `lookup ${result}, matched ${matched || 'never said'}`;
+      assert.equal(String(read(inner, lookup)), String(!fresh), label);
+      assert.equal(read(jobs.deploy.if, lookup, fresh ? 'success' : 'skipped'), true, label);
+      assert.equal(read(jobs.deploy.if, lookup, 'failure'), !fresh, label);
+    }
+  assert.match(proof.run, /if \[ "\$REUSED" = true \]/u);
+  assert.match(proof.run, /release_proof_name="bunki-proof-\$\(git rev-parse 'HEAD\^\{tree\}'\)"/u);
+});
+
 test('a read is awaited until it shows the write, never repeating the write', async () => {
   const pauses = [];
   const sleep = async (ms) => pauses.push(ms);
