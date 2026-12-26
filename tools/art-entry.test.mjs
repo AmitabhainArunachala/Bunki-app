@@ -325,7 +325,9 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           window.__flown = 0;
           const look = () => {
             const word = document.querySelector('.cut-word');
-            if (word?.getClientRects().length) window.__flown += 1;
+            // its flight to the small card, before the page opens, is right
+            if (document.getElementById('sheet') && word?.getClientRects().length)
+              window.__flown += 1;
             window.requestAnimationFrame(look);
           };
           look();
