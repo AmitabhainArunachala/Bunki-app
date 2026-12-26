@@ -22,6 +22,7 @@
 
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfTools } from './shelf-tools-support.mjs';
+import { cardSeat, pageAtRest, roomsBesideWord, wordKeptItsPlace } from './word-seat-support.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1445,8 +1446,14 @@ async function main() {
     englishOnly.rung === 'gloss' && englishOnly.readings > 0 && !!englishOnly.english && englishOnly.rows === 1 && englishOnly.marked &&
       !englishOnly.stage && !englishOnly.page, JSON.stringify(englishOnly));
   await page.waitForFunction((n) => n.dataset.ladderRung === 'gloss', await tapWord(), { timeout: 8000 });
+  const rooms = await roomsBesideWord(page.locator('#reader .tok.content').nth(tapIdx));
+  const wordTopAtEnglish = await page.evaluate(
+    `(${glyphBox})(document.querySelectorAll('#reader .tok.content')[${tapIdx}])`,
+  );
   await touchAt(page, '#reader .tok.content', tapIdx, 0, false);
   await page.waitForSelector('#mini .mini-word');
+  // the text comes to rest first, where it moves at all (Ladder D7: the page's own smooth scroll)
+  await pageAtRest(page);
   const afterTap = await page.evaluate(`(() => {
     const tok = document.querySelectorAll('#reader .tok.content')[${tapIdx}];
     const mini = document.querySelector('#mini');
@@ -1472,9 +1479,12 @@ async function main() {
     JSON.stringify({ rung: afterTap.rung, ...afterTap.popup }));
   // Ladder (John, 10-19, a spec change): "nothing is written under it" becomes: its own English, and nothing else, is
   // written under it (one English row in the whole text, the tapped word's)
+  // Ladder D7 (merged 10-19): where neither side of the word has room for its card's kanji rows the text moves by what the
+  // card records and no more (word-seat-support.mjs); the two rungs before the card move it under no condition
+  const place = wordKeptItsPlace(rooms, await cardSeat(page), wordTopAtEnglish - afterTap.top);
   check('grammar · the tapped word does not move, only its own English is written under it, and its popup leaves it uncovered',
-    afterTap.en === 1 && afterTap.ownEn === 1 && !afterTap.covers && Math.abs(afterTap.top - wordTopBefore) < 2,
-    `glyph bottom ${wordTopBefore.toFixed(1)} → ${afterTap.top.toFixed(1)}px · covered=${afterTap.covers} · reading shown=${afterTap.lit} · English rows ${afterTap.en} (own ${afterTap.ownEn})`);
+    afterTap.en === 1 && afterTap.ownEn === 1 && !afterTap.covers && Math.abs(wordTopAtEnglish - wordTopBefore) < 2 && place.ok,
+    `glyph bottom ${wordTopBefore.toFixed(1)} → ${wordTopAtEnglish.toFixed(1)} → ${afterTap.top.toFixed(1)}px · ${JSON.stringify(place)} · covered=${afterTap.covers} · reading shown=${afterTap.lit} · English rows ${afterTap.en} (own ${afterTap.ownEn})`);
 
   // the worst long-gloss word on the shelf must render its meaning WHOLE in the popup
   await open('?entry=shelf');

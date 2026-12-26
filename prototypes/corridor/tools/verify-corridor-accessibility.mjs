@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
+import { cardSeat, pageAtRest, roomsBesideWord, wordKeptItsPlace } from './word-seat-support.mjs';
 
 const TOOL_DIR = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR_DIR = resolveCorridorSite();
@@ -172,9 +173,11 @@ async function focusProseOccurrence(page, target) {
 }
 
 /** Setup for checks whose subject is the stage: only an observed reading rung permits the second activation, and (Ladder)
- * only an observed English rung the third. */
+ * only an observed English rung the third. Returns the word's rooms and its glyph's foot just before that third one, and
+ * waits for the page to rest after it: what wordKeptItsPlace judges (word-seat-support.mjs). */
 async function openWordStage(page, selector, index = 0, scroll = true) {
   const target = page.locator(selector).nth(index);
+  let before = null;
   assert.notEqual(await target.getAttribute('data-ladder-rung'), 'stage', 'Stage setup begins on a word without its stage');
   await touchAt(page, selector, index, 0, scroll);
   await page.waitForFunction(node => ['reading', 'gloss', 'stage'].includes(node?.dataset.ladderRung), await target.elementHandle());
@@ -188,10 +191,13 @@ async function openWordStage(page, selector, index = 0, scroll = true) {
   if (await target.getAttribute('data-ladder-rung') === 'gloss') {
     assert.equal(await page.locator('#mini').count(), 0, 'English rung has no meaning stage yet');
     assert(await target.evaluate(node => !!node.querySelector(':scope > .tok-en .tok-en-text')), 'English rung draws the English under the word');
+    before = { rooms: await roomsBesideWord(target), foot: await glyphBottom(page, index) };
     await touchAt(page, selector, index, 0, scroll);
   }
   await page.locator('#mini .mini-word').waitFor();
   assert.equal(await target.getAttribute('data-ladder-rung'), 'stage', 'The exact occurrence reached its stage');
+  await pageAtRest(page);
+  return before;
 }
 
 /** How long the page held the last touch down (pointerdown → pointerup), as the app measures it. */
@@ -582,6 +588,8 @@ async function main() {
     check('pointer action two sets the English under the word, its reading kept, no stage yet',
       englishOnly.rung === 'gloss' && englishOnly.english && englishOnly.visible > 0 && !englishOnly.stage && !englishOnly.page && englishOnly.under === 1,
       JSON.stringify(englishOnly));
+    const rooms = await roomsBesideWord(page.locator('#reader .tok.content').nth(tokenIndex));
+    const anchorAtEnglish = await glyphBottom(page, tokenIndex);
     await touchAt(page, '#reader .tok.content', tokenIndex, 0, false);
     await page.locator('#mini').waitFor();
     const firstPopup = await popupProbe();
@@ -595,11 +603,15 @@ async function main() {
     );
     // the word stays where it is on the screen. (A phone's sticky header grows by the chrome's 覚える door when a
     // word is chosen; the browser's scroll anchoring moves scrollY to keep the text still, so scrollY is not the measure.)
+    await pageAtRest(page);
     const anchorAfter = await glyphBottom(page, tokenIndex);
+    // (Ladder D7, merged 10-19: where neither side of the word has room for its card's kanji rows the text moves by what the
+    // card records and no more; word-seat-support.mjs. The two rungs before the card move it under no condition.)
+    const place = wordKeptItsPlace(rooms, await cardSeat(page), anchorAtEnglish - anchorAfter);
     check(
       'the touched word stays reachable beside its popup, its glyph anchor on screen within 2px',
-      firstReach.reachesTarget && Math.abs(anchorAfter - anchorBefore) < 2,
-      JSON.stringify({ firstReach, anchorBefore, anchorAfter, scrollBefore }),
+      firstReach.reachesTarget && Math.abs(anchorAtEnglish - anchorBefore) < 2 && place.ok,
+      JSON.stringify({ firstReach, anchorBefore, anchorAtEnglish, anchorAfter, scrollBefore, place }),
     );
     check('no sentence bar floats over the text; the sentence actions ride in the popup', firstPopup.bar === 0 && firstPopup.sentence,
       JSON.stringify(firstPopup));
@@ -651,19 +663,24 @@ async function main() {
       if (!scenario.settingsOpen) await page.locator('#dials-toggle').click();
       await centreWord(page, tokenIndex);
       const before = await glyphBottom(page, tokenIndex);
-      await openWordStage(page, '#reader .tok.content', tokenIndex, false);
+      const seat = await openWordStage(page, '#reader .tok.content', tokenIndex, false);
       const reach = await tapGeometry(page, '#reader .tok.content', tokenIndex);
       const shown = await popupProbe();
       const held = await glyphBottom(page, tokenIndex);
+      const place = wordKeptItsPlace(seat?.rooms, await cardSeat(page), seat?.foot - held);
       check(`${scenario.width}px settings-${scenario.settingsOpen ? 'open' : 'closed'} selection stays reachable and still, and its popup fits the screen`,
-        reach.reachesTarget && Math.abs(held - before) < 2 && shown.open && shown.inside, JSON.stringify({ before, held, reach, shown }));
+        reach.reachesTarget && Math.abs(seat?.foot - before) < 2 && place.ok && shown.open && shown.inside,
+        JSON.stringify({ before, atEnglish: seat?.foot, held, place, reach, shown }));
       const anchor = await glyphBottom(page, tokenIndex);
-      await openWordStage(page, '#reader .tok.content', tokenIndex + 1, false);
+      const nextSeat = await openWordStage(page, '#reader .tok.content', tokenIndex + 1, false);
       const moved = await popupProbe();
       const after = await tapGeometry(page, '#reader .tok.content', tokenIndex + 1);
+      // the text moves in one piece: by what the next word's card may ask for (wordKeptItsPlace), the first word with it
+      const rose = nextSeat?.foot - await glyphBottom(page, tokenIndex + 1);
+      const nextPlace = wordKeptItsPlace(nextSeat?.rooms, await cardSeat(page), rose);
       check(`${scenario.width}px the next word’s reading and stage move the popup there and keep both words still`,
-        moved.open && moved.inside && after.reachesTarget && after.scrollY === reach.scrollY &&
-          Math.abs(await glyphBottom(page, tokenIndex) - anchor) < 2, JSON.stringify({ moved, reach, after }));
+        moved.open && moved.inside && after.reachesTarget && nextPlace.ok && Math.abs(after.scrollY - reach.scrollY - rose) < 2 &&
+          Math.abs(anchor - await glyphBottom(page, tokenIndex) - rose) < 2, JSON.stringify({ moved, reach, after, nextPlace }));
     }
     await page.setViewportSize(VIEWPORT);
 
