@@ -46613,7 +46613,7 @@ function mountWordsInboxSection(host, existingSection = null) {
   if (!nextSec) return false;
   nextSec.id = 'words-inbox-slot';
   if (existingSection && existingSection.isConnected) {
-    existingSection.replaceWith(nextSec);
+    replaceWordWeb(existingSection, nextSec);
   } else if (host) {
     host.append(nextSec);
   }
