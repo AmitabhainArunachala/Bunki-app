@@ -716,6 +716,14 @@ for (const personal of [false, true]) for (const gloss of [false, true])
 for (const mode of ['compat', 'touch', 'pen', 'enter', 'space', 'AT/roving'])
   test(`mover ${mode} uses exact current source and target`, () => delivered({ mode }));
 
+test('mover: the card opens with what the last tap knows, not with what the first one knew', () => {
+  const h = moverHarness({ gloss: true });
+  assert.equal(h.m.visit.rung, 'gloss');
+  assert.equal(h.m.activate(h.anchor, { ...h.options, openStage: () => 'the answered card' }), 'the answered card');
+  const held = moverHarness({ gloss: true });
+  assert.equal(held.m.activate(held.anchor, { ...held.options, openStage: undefined }), 'stage', 'a tap that brings no card keeps the first');
+});
+
 test('mover counterexamples: parent sync and post-handler task each fail at the real fault', async () => {
   const parent = fold.replace('if (!action) clearWordLadder();', 'if (true) clearWordLadder();');
   assert.notEqual(parent, fold);

@@ -856,7 +856,7 @@ function g6ExactPageThread(facts,expected){
 
 const G6_ORDER = Object.freeze(['sky', 'shelf', 'article', 'sentence', 'word', 'kanji', 'part']);
 const G6_RAIL = '.scale-thread:not([inert]):not([aria-hidden="true"]):not([inert] .scale-thread):not([aria-hidden="true"] .scale-thread):visible';
-const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 76, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
+const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 28, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
 const G6_EDGES = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article']);
 const G6_FORTY = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','sentence','article']);
 assert.equal(G6_EDGES.length, 13);
@@ -935,7 +935,8 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   }
   }
   const word=page.locator(`#reader .tok[data-index="${index}"][data-prose-label="${G6_ORIGIN.word}"]`);
-  await word.waitFor();await word.scrollIntoViewIfNeeded();await delay(300);
+  // 総理 stands alone only near the top of the story: brought to the upper third of the glass, its line is one scrolled to
+  await word.waitFor();await word.evaluate(n=>scrollBy({top:n.getBoundingClientRect().top-innerHeight*.3,behavior:'instant'}));await delay(300);
   const occurrence=await word.elementHandle();
   assert(occurrence && await occurrence.evaluate(n=>n.isConnected));
   // Ladder · the reading, the English, then the stage: one observed rung per activation, by the same modality

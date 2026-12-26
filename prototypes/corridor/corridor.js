@@ -31,7 +31,7 @@ import { askForJournal, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
-import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
+import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
@@ -10901,6 +10901,8 @@ function activateWordLadder(anchor, options) {
     if (ladderVisit.rung === 'reading' && options.gloss) ladderVisit.gloss = options.gloss;
     if (ladderVisit.rung === 'reading' && ladderVisit.gloss) return ladderGlossRung(ladderVisit);
     if (ladderVisit.rung === 'reading' || ladderVisit.rung === 'gloss') {
+      // and so is the card: the first tap's own card was made before that answer (ん said "yes" under んだ's English)
+      if (options.openStage) ladderVisit.openStage = options.openStage;
       const meaningShown = ladderVisit.rung === 'gloss';
       ladderVisit.rung = anchor.dataset.ladderRung = 'stage';
       return ladderVisit.openStage({ restore: false, demo: false, meaningShown });
@@ -35508,12 +35510,19 @@ function speakBack() {
  *   01 guided · 02 decks · 03 focus (the pinned [data-learn-section] order)
  *   04 tests · 05 more practice
  * #study-hall wraps the five blocks, so every hall door (≥6) is inside it. */
+/** The study rooms drawn again when a count arrives, never under a press: a door replaced between the finger's down and
+ * its up gets no click, and the tap was lost (WebKit). The press lands first, then the room is drawn if it still stands. */
+function drawStudyCounts() {
+  if (S.view !== 'dojo' && S.view !== 'tests') return;
+  if (pressHeld) afterPressLands(drawStudyCounts);
+  else render();
+}
 function learnTestCounts() {
   const mockCount = Array.isArray(D.mock) ? D.mock.length : null;
-  if (mockCount === null) ensureMockIndex().then(() => { if (S.view === 'dojo' || S.view === 'tests') render(); }).catch(() => {});
+  if (mockCount === null) ensureMockIndex().then(drawStudyCounts).catch(() => {});
   if (!assessmentCatalog && !assessmentOpening) {
     assessmentOpening = true;
-    loadAssessmentCatalog().then(() => { if (S.view === 'dojo' || S.view === 'tests') render(); }).catch(() => {}).finally(() => { assessmentOpening = false; });
+    loadAssessmentCatalog().then(drawStudyCounts).catch(() => {}).finally(() => { assessmentOpening = false; });
   }
   const ready = (assessmentCatalog?.entries || []).filter((entry) => entry.availability?.ready);
   return {
@@ -35523,26 +35532,6 @@ function learnTestCounts() {
     written: ready.filter((entry) => entry.mode === 'written').length,
     loaded: !!assessmentCatalog,
   };
-}
-
-function mockLengthsRow() {
-  // the lengths a mock comes in, with how many of each are ready — the catalog's own numbers
-  const entries = assessmentCatalog?.entries || [];
-  const lengths = el('div', 'learn-lengths');
-  for (const [mode, ja, en] of [['short', '短め', 'Short'], ['medium', '中', 'Medium'], ['full', '本番', 'Full']]) {
-    const rows = entries.filter((entry) => entry.mode === mode);
-    if (!rows.length) continue;
-    const readyN = rows.filter((entry) => entry.availability?.ready).length;
-    if (!readyN) continue;
-    const minutes = rows.map((entry) => entry.durationMinutes).filter(Number.isFinite);
-    const cell = el('p', 'learn-length');
-    cell.dataset.mockMode = mode;
-    cell.append(el('b', 'learn-length-t', tx(ja, en)));
-    if (minutes.length) cell.append(el('span', 'learn-length-m', tx(`${Math.min(...minutes)} 分`, `${Math.min(...minutes)} min`)));
-    cell.append(el('span', 'learn-length-n', tx(`${readyN} 組`, `${readyN} ready`)));
-    lengths.append(cell);
-  }
-  return lengths.childNodes.length ? lengths : null;
 }
 
 /** The study hall's doors, by id (modules/study-doors.mjs); what each one opens is here. */
@@ -35616,7 +35605,7 @@ function learnStageFace(order) {
       const p = D.passages.find((x) => x.id === item.ctx.p);
       if (p && !p.tokens && learnStageAsked !== p.id) {
         learnStageAsked = p.id;
-        ensureArticle(p).then(() => { if (S.view === 'dojo') render(); }).catch(() => {});
+        ensureArticle(p).then(() => { if (S.view === 'dojo') drawStudyCounts(); }).catch(() => {});
       }
       return p && !p.tokens ? null : { item, label: item.label || item.id };
     }
@@ -35771,7 +35760,7 @@ function renderTests(main) {
   const testList = el('div', 'learn-more-list');
   testList.append(doors.mock);
   tests.append(testList);
-  const lengths = mockLengthsRow();
+  const lengths = mockLengthsRow(assessmentCatalog?.entries || []);
   if (lengths) tests.append(lengths);
 
   const guided = el('section', 'learn-section');
