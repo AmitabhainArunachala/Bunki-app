@@ -260,11 +260,15 @@ async function controls(
           'Covered entry button ' + JSON.stringify(button),
         );
       }
-      const rail = page.locator('#bunki-reports-root > .br-rail');
-      assert.equal(await rail.getAttribute('data-pl-cell'), 'path');
-      const path = await page.locator('#sheet > .scale-thread').boundingBox();
+      const path = await page.evaluate(() => {
+        const rail = document.querySelector('#bunki-reports-root > .br-rail');
+        const strip = document.querySelector('#sheet > .scale-thread')?.getBoundingClientRect();
+        return { slot: rail?.dataset.plCell, top: strip?.top, height: strip?.height };
+      });
+      assert.equal(path.slot, 'path');
+      assert(path.height >= 44, 'Breadcrumb strip reserves a full control row');
       assert.equal(b.top, 45, 'Entry report stays below the top bar');
-      assert.equal(b.top, path.y, 'Entry report follows the breadcrumb strip');
+      assert.equal(b.top, path.top, 'Entry report follows the breadcrumb strip');
       assert.equal(report.viewport.width - b.right, 12, 'Entry report has its own slot');
       assert.equal(b.width, 44);
       assert.equal(b.height, 44);
