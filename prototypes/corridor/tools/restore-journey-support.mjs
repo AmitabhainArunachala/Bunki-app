@@ -14,6 +14,47 @@ const commands = snapshot => snapshot.documents.filter(row => row.collection ===
   .map(row => row.value).sort((a, b) => a.committedRevision - b.committedRevision);
 const migration = snapshot => snapshot.documents.find(row => row.collection === 'kairo:migration' && row.id === 'manifest')?.value;
 
+/** The learner's study day rolls over at 04:00 local time, including across DST. A page in another time zone passes its own. */
+export function studyDayEnd(at) {
+  const next = new Date(at);
+  if (next.getHours() >= 4) next.setDate(next.getDate() + 1);
+  return next.setHours(4, 0, 0, 0) - 1;
+}
+
+/** The one journey write after a restore, rebuilt from the restore, the build and the file. The only generated value is the
+ * next UUID; its independent witness is the lifecycle command. `record` is what the file brought, `imported` its journey or
+ * null. Returns the whole record that must stand afterwards. */
+export function assertJourneyStart({ start, restore, migrationId, scope, record, build, dayEnd = studyDayEnd(start.occurredAt) }) {
+  const imported = record.m4Journey ?? null;
+  assert.equal(start.type, 'journey.lifecycle/1', 'The journey starts before any later edits');
+  assert.deepEqual(start.scope, scope);
+  assert.equal(start.beforeRevision, restore.committedRevision);
+  assert.equal(start.committedRevision, restore.committedRevision + 1);
+  const generation = digest([migrationId, scope, restore.changeId]);
+  const id = start.journey.journeyId;
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
+  if (imported) {
+    assert.notEqual(id, imported.id);
+    assert.notEqual(generation, imported.generation);
+  }
+  const root = {
+    version: 1, protocol: 'journey-r2', lastWriterBuild: build, id, generation,
+    revision: 1, dayEpoch: 1, dayEnd, location: 'reading', focus: null, goals: [], projects: [], nextGoal: 0, nextProject: 0,
+    daily: { events: [], attempts: [], visits: 0 }, guard: { reason: 'cold-activation', until: dayEnd },
+    progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 }, lastRetired: null,
+    retired: imported && { id: imported.id, generation: imported.generation, hash: digest(imported), restore: restore.changeId },
+  };
+  const journey = { action: imported ? 'retire-generation' : 'bootstrap', journeyId: id };
+  assert.equal(start.journey.action, journey.action, imported ? 'The journey the file brought is retired, not lost' : 'A file without a journey gets its first one');
+  assert.deepEqual(start.journey, { ...journey, generation, rootSha256: digest(root) }, 'The journey is the one this restore, day and build call for');
+  const input = { expected: { rootSha256: digest(imported), generation }, root, journey };
+  assert.equal(start.commandSha256, digest({ scope, type: start.type, occurredAt: start.occurredAt, input }));
+  const expected = { ...record, m4Journey: root };
+  assert.equal(start.recordSha256, digest(expected), 'The start changes only the journey');
+  assert.equal(start.archiveSha256, restore.archiveSha256);
+  return expected;
+}
+
 export function assertRestoredJourney({ checkpoint, after, expectedRecord, manifest,
   expectedArchive = checkpoint.archive, restoreType = 'host.restore/2', withoutJourney = false }) {
   const imported = expectedRecord.m4Journey ?? null;
@@ -40,40 +81,9 @@ export function assertRestoredJourney({ checkpoint, after, expectedRecord, manif
   assert.equal(restore.archiveSha256, digest(after.archive));
   assert.equal(later.filter(row => row.type === 'journey.lifecycle/1').length, 1, 'Exactly one journey write after restore');
   assert.ok(later.every(row => !row.type.startsWith('host.restore/')), 'No second restore');
-  const retirement = later[0]; // or, without an imported journey, the first start
-  assert.equal(retirement.type, 'journey.lifecycle/1', 'The journey starts before any later edits');
-  assert.deepEqual(retirement.scope, scope);
-  assert.equal(retirement.beforeRevision, restore.committedRevision);
-  assert.equal(retirement.committedRevision, restore.committedRevision + 1);
   assert.equal(history.at(-1).committedRevision, after.revision);
-
-  // The only generated value is the next UUID. Its independent witness is the
-  // lifecycle command. Everything else follows from the restore and build.
-  const generation = digest([owner.migrationId, scope, restore.changeId]);
-  const id = retirement.journey.journeyId;
-  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
-  if (imported) {
-    assert.notEqual(id, imported.id);
-    assert.notEqual(generation, imported.generation);
-  }
-  // The learner's study day rolls over at 04:00 local time, including across DST.
-  const nextBoundary = new Date(retirement.occurredAt);
-  if (nextBoundary.getHours() >= 4) nextBoundary.setDate(nextBoundary.getDate() + 1);
-  const dayEnd = nextBoundary.setHours(4, 0, 0, 0) - 1;
-  const root = {
-    version: 1, protocol: 'journey-r2', lastWriterBuild: `${manifest.gitSha}/${manifest.artifactSha256}`, id, generation,
-    revision: 1, dayEpoch: 1, dayEnd, location: 'reading', focus: null, goals: [], projects: [], nextGoal: 0, nextProject: 0,
-    daily: { events: [], attempts: [], visits: 0 }, guard: { reason: 'cold-activation', until: dayEnd },
-    progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 }, lastRetired: null,
-    retired: imported && { id: imported.id, generation: imported.generation, hash: digest(imported), restore: restore.changeId },
-  };
-  const journey = { action: imported ? 'retire-generation' : 'bootstrap', journeyId: id };
-  assert.deepEqual(retirement.journey, { ...journey, generation, rootSha256: digest(root) });
-  const input = { expected: { rootSha256: digest(imported), generation }, root, journey };
-  assert.equal(retirement.commandSha256, digest({ scope, type: retirement.type, occurredAt: retirement.occurredAt, input }));
-  const expected = { ...expectedRecord, m4Journey: root };
-  assert.equal(retirement.recordSha256, digest(expected), 'Retirement changes only the journey');
-  assert.equal(retirement.archiveSha256, restore.archiveSha256);
+  const expected = assertJourneyStart({ start: later[0], restore, migrationId: owner.migrationId, scope, record: expectedRecord,
+    build: `${manifest.gitSha}/${manifest.artifactSha256}` });
   assert.deepEqual(after.record, expected, 'Every expected learner root and the complete new journey survive');
   assert.equal(history.at(-1).recordSha256, digest(expected));
   return expected;
