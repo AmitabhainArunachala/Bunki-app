@@ -531,7 +531,14 @@ try {
         { surface: 'word-tutor', role: 'assistant', content: 'STALE_WAKE_REASON', ts: 1, contextRef: 'word:訳' },
         { surface: 'examples', role: 'assistant', content: 'N3 | STALE_EXAMPLE_SENTINEL | すてーる | stale example', ts: 2, contextRef: 'word:訳' },
       ];
-      const archive = { ...snapshot.archive, turns: [...snapshot.archive.turns, ...sentinels] };
+      // A blank panel is inconclusive. While the full dictionary is held, both
+      // panels must read the archive entries for this exact reading.
+      const contextRef = 'word:訳{"r":"やく"}';
+      const seeded = [...sentinels,
+        { surface: 'word-tutor', role: 'assistant', content: 'YAKU_TUTOR', ts: 3, contextRef },
+        { surface: 'examples', role: 'assistant', content: 'N3 | YAKU_EXAMPLE | やく | translation', ts: 4, contextRef },
+      ];
+      const archive = { ...snapshot.archive, turns: [...snapshot.archive.turns, ...seeded] };
       await seed(page, snapshot.record, archive);
       // the tutor's doors are shown only with a provider set on this device: a synthetic one, unreachable (every request
       // off the host is refused), so nothing is ever sent
@@ -547,6 +554,13 @@ try {
       // page opens before the full dictionary answers, and the dictionary answers after, as T states
       await page.keyboard.press('Control+Enter');
       await page.locator('#sheet').waitFor();
+      await page.waitForFunction(() =>
+        document.querySelector('#sheet .ai-answer')?.textContent &&
+        document.querySelector('#sheet .ai-examples .ai-ex')?.textContent);
+      const held = await page.evaluate(() => ({
+        answer: document.querySelector('#sheet .ai-answer').textContent,
+        examples: document.querySelector('#sheet .ai-examples').textContent,
+      }));
       release();
       await delay(1800);
       const shown = await page.evaluate(() => ({ head: document.querySelector('#sheet .headword')?.textContent?.trim() || '',
@@ -555,8 +569,10 @@ try {
         page: document.getElementById('sheet')?.innerText || '' }));
       const after = await readAppRecordSnapshot(page);
       check('T.archive', '訳 read やく (opened before the full dictionary answers): neither the spelling-keyed わけ reply nor the examples sentinel fills its page; the rows stay as seeded',
-        /訳/u.test(text) && shown.head.startsWith('訳') && shown.reading === 'やく' && shown.tutor && !/STALE_/u.test(shown.page) &&
-        canonical(after.archive.turns.filter((turn) => String(turn.content).includes('STALE_'))) === canonical(sentinels), shown);
+        /訳/u.test(text) && shown.head.startsWith('訳') && shown.reading === 'やく' && shown.tutor &&
+        held.answer === 'YAKU_TUTOR' && held.examples.includes('YAKU_EXAMPLE') &&
+        !/STALE_/u.test(held.examples + shown.answer + shown.page) &&
+        canonical(after.archive.turns) === canonical(archive.turns), { ...shown, held });
     }, { held: true });
     await browser.close();
   }
