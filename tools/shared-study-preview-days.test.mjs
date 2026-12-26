@@ -56,6 +56,7 @@ async function open({
   waiting = false,
   timezone = 'Asia/Tokyo',
   online = true,
+  getIntentProjection = null,
 }) {
   const clock = { at };
   const now = () => clock.at;
@@ -89,6 +90,7 @@ async function open({
       if (!waiting) settleAsSaved(store, locked);
     },
     intentStorage: null,
+    getIntentProjection,
   });
   /** until every saved change is settled, as the page does by itself a moment after each one */
   const settled = () =>
@@ -517,5 +519,55 @@ describe('a record that is not this trial', () => {
       runtime.indexOf("Error('shared-preview-profile-lock-required')"),
     );
     expect(host).not.toMatch(/grantPreviewDay|grantOnOpening|settleAsSaved/u);
+  });
+});
+
+describe("the room's quick queue", () => {
+  it("is the engine's own queue: the same cards in the same order, with and without marked cards", async () => {
+    const marks = { pinnedTaskKeys: [], excludedTaskKeys: [] };
+    const room = await open({
+      storage: createMemoryAdapter(),
+      at: FIRST,
+      fresh: true,
+      getIntentProjection: () => marks,
+    });
+    const { adapter, now } = room;
+    await answer(room, 3);
+    await answer(room, 2, 1);
+    await room.settled();
+    const own = await adapter.engine.connect({
+      store: adapter.store,
+      now,
+      getIntentProjection: () => marks,
+    });
+    const keys = (rows) => rows.map((entry) => entry.taskKey);
+    const same = () => {
+      for (const backlog of [false, true])
+        for (const learningOnly of [false, true])
+          for (const module of ['all', 'n2', 'n1']) {
+            const asked = { module, learningOnly, backlog };
+            expect(keys(adapter.backend.queue(asked)), JSON.stringify(asked)).toEqual(
+              keys(own.queue(asked)),
+            );
+          }
+      return keys(own.queue());
+    };
+    const plain = same();
+    expect(keys(own.queue({ learningOnly: true })).length).toBeGreaterThan(0);
+    marks.pinnedTaskKeys = [plain.at(-1), plain.at(-3)];
+    marks.excludedTaskKeys = [plain.at(-2), plain.at(-5)];
+    const marked = same();
+    expect(marked).not.toEqual(plain);
+    expect(marked).not.toContain(plain.at(-2));
+    room.clock.at += DAY;
+    same();
+    // a list handed out belongs to who asked: emptying it changes no later answer in the same step
+    const learning = adapter.backend.queue({ learningOnly: true });
+    expect(learning.splice(0).length).toBeGreaterThan(0);
+    expect(adapter.backend.queue({ learningOnly: true })).toHaveLength(
+      own.queue({ learningOnly: true }).length,
+    );
+    own.dispose();
+    adapter.backend.dispose();
   });
 });
