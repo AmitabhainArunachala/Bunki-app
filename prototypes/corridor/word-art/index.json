@@ -68,8 +68,8 @@
         "ja": "かすんでいく文字を、手をかざして見る男",
         "en": "A man shades his eyes to see the word, which fades into the haze"
       },
-      "ground": "#594e42",
-      "ink": "#faf7f0",
+      "ground": "#b4a287",
+      "ink": "#14110e",
       "work": {
         "id": "nmaa-F1904.204-205",
         "title": "Six Tama Rivers",
@@ -80,7 +80,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.204-205",
         "letters": "Yuji Syuku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1012800",
@@ -364,13 +365,13 @@
       "en": "light",
       "file": "1272780.webp",
       "w": 1170,
-      "h": 2532,
+      "h": 2279,
       "kind": "lettered",
       "alt": {
         "ja": "光をはなつ金色の仏さま",
         "en": "Rays of light run out from a golden Buddha into the dark"
       },
-      "ground": "#5e4c2c",
+      "ground": "#3b372f",
       "ink": "#faf7f0",
       "work": {
         "id": "nmaa-F1907.537",
@@ -381,7 +382,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/object/F1907.537/",
         "letters": "Nakabayashi Gochiku, 1936-1938 (National Diet Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1290560",
@@ -1146,33 +1148,6 @@
         "letters": "Kagawa Shoseki, 1911 (Hiroshima University Library)"
       },
       "whole": true
-    },
-    {
-      "seq": "1586420",
-      "word": "暖かい",
-      "reading": "あたたかい",
-      "en": "warm",
-      "file": "1586420.webp",
-      "w": 1170,
-      "h": 2028,
-      "kind": "lettered",
-      "alt": {
-        "ja": "火に手をかざしてあたたまる男",
-        "en": "A man warms his hands at a fire, and the word turns from black to red as it comes near"
-      },
-      "ground": "#d2c2a4",
-      "ink": "#14110e",
-      "work": {
-        "id": "nmaa-F1904.210",
-        "title": "Burning a Buddhist Image",
-        "maker": "Katsushika Hokusai",
-        "date": "1760-1849",
-        "museum": "National Museum of Asian Art, Smithsonian",
-        "number": "F1904.210",
-        "license": "CC0",
-        "url": "https://asia.si.edu/object/F1904.210/",
-        "letters": "Yuji Syuku typeface (SIL Open Font License)"
-      }
     },
     {
       "seq": "1588880",
