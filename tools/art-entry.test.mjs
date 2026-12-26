@@ -339,9 +339,12 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         expect(await page.evaluate(() => window.__flown)).toBe(0);
         await page.locator('#sheet-back').click();
         await page.waitForFunction(() => !document.getElementById('sheet'));
+        // the app sets the text down and finishes the scroll as its lines get their height back
+        // (finishClampedReturn): on a slow machine that takes a moment, and then it must hold
+        const off = async () => Math.abs((await token.boundingBox()).y - at.y);
+        await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
         await page.waitForTimeout(400);
-        const after = await token.boundingBox();
-        expect(Math.abs(after.y - at.y)).toBeLessThan(4);
+        expect(await off()).toBeLessThan(4);
       },
       { query: `?read=${encodeURIComponent(ARTICLE)}` },
     );
