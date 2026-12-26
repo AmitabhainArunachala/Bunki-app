@@ -495,6 +495,38 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     60_000,
   );
 
+  it('keeps the definition through redraws after a failed entry and retries on a new visit', async () => {
+    let requests = 0;
+    const failOnce = (route) => {
+      if (!route.request().url().endsWith('/inu/entry.json')) return route.continue();
+      requests += 1;
+      return requests === 1 ? route.fulfill({ status: 404 }) : route.continue();
+    };
+    await visit(
+      'phone',
+      async (page, open) => {
+        const failed = page.waitForResponse('**/inu/entry.json');
+        await open('犬');
+        expect((await failed).status()).toBe(404);
+        const definition = page.locator('#sheet .dictionary-senses').first();
+        await definition.waitFor();
+        const mark = '#sheet [data-familiarity-tap="unsure"]';
+        await page.locator(mark).click();
+        await page.locator(mark + '[aria-pressed="true"]').waitFor();
+        expect(requests).toBe(1);
+        expect(await page.locator('#sheet .art-entry, #sheet .sheet-art-toggle').count()).toBe(0);
+        expect(await definition.isVisible()).toBe(true);
+
+        await page.locator('#sheet-back').click();
+        await definition.waitFor({ state: 'hidden' });
+        await open('犬');
+        await stands(page);
+        expect(requests).toBe(2);
+      },
+      { route: failOnce },
+    );
+  }, 60_000);
+
   it('stays silent when a recording is not in an approved voice', async () => {
     await visit(
       'phone',

@@ -91,9 +91,9 @@ export function createArtEntries({
   }).catch(() => { /* no entries here */ });
 
   const find = (word, reading) => entries.filter((e) => e.word === word && e.reading === reading);
-  const states = new WeakMap(); // stack node -> { off, view }: outlives every redraw and a return by Back
+  const states = new WeakMap(); // per visit, across redraws and a return by Back
   const stateOf = (node) => {
-    if (!states.has(node)) states.set(node, { off: false, view: {} });
+    if (!states.has(node)) states.set(node, { off: false, view: {}, failedSlug: null });
     return states.get(node);
   };
 
@@ -168,7 +168,9 @@ export function createArtEntries({
     const hits = find(word, reading);
     const numbered = seq != null && seq !== '';
     const hit = numbered ? hits.find((e) => String(e.seq) === String(seq)) : hits.length === 1 && !settled ? hits[0] : null;
-    if (!hit) {
+    // A late dictionary row must not hide the fallback to retry a failed entry.
+    // A new visit gets its own stack node and can try the download again.
+    if (!hit || stateOf(node).failedSlug === hit.slug) {
       if (owner !== sheet && owner.dataset.art) leave(owner);
       return;
     }
@@ -193,6 +195,7 @@ export function createArtEntries({
       now('on');
     }).catch((e) => {
       console.warn('art entry', hit.slug, e);
+      stateOf(node).failedSlug = hit.slug;
       for (const s of sheets) leave(s);
     });
   }
