@@ -294,6 +294,8 @@ try {
     assert.ok(Number.isFinite(savedEncounter.started), `the save did not start its card: ${JSON.stringify(savedEncounter)}`);
     assert.deepEqual(saved.srs, {});
     assert.deepEqual(saved.revlog, []);
+    // the record is durable before the room publishes it: wait for the publication, then compare the whole list
+    await page.waitForFunction(() => window.__KAIRO_SRS__.today().keys.length > 0, null, { timeout: 5000 });
     assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.today().keys), [`word:${savedEncounter.id}`]);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
@@ -352,15 +354,15 @@ try {
     await page.waitForSelector('body[data-view="tray"]', { timeout: 5000 });
     await page.waitForSelector('#review-start', { timeout: 5000 });
     const savedKey = `word:${savedEncounter.id}`;
-    assert(!(await page.evaluate(() => window.__KAIRO_SRS__.today().keys)).includes(savedKey));
-    await page.getByRole('button', { name: `start learning ${savedEncounter.label}`, exact: true }).click();
-    const promoted = await waitForAppRecord(page, record =>
-      record.taken.some(row => row.id === savedEncounter.id && Number.isFinite(row.started)));
-    const { started, ...encounter } = promoted.taken.find(row => row.id === savedEncounter.id);
-    assert.deepEqual(encounter, savedEncounter);
-    assert.deepEqual(promoted.srs, {});
-    assert.deepEqual(promoted.revlog, []);
-    await page.waitForFunction(key => window.__KAIRO_SRS__.today().keys.includes(key), savedKey);
+    // M6 (2026-12-20): the save itself started the card. Today holds it, no second step is offered for it, and reaching
+    // this room has changed neither the encounter nor any schedule
+    const waiting = await readAppRecord(page);
+    assert.deepEqual(waiting.taken.find(row => row.id === savedEncounter.id), savedEncounter);
+    assert.deepEqual(waiting.srs, {});
+    assert.deepEqual(waiting.revlog, []);
+    assert.equal(await page.getByRole('button', { name: `start learning ${savedEncounter.label}`, exact: true }).count(), 0,
+      'a started card is not offered to be started again');
+    await page.waitForFunction(key => window.__KAIRO_SRS__.today().keys.includes(key), savedKey, { timeout: 5000 });
     await shot('08-tray');
     await page.click('#review-start');
     let visitedOriginal = false;
@@ -500,6 +502,9 @@ try {
     await page.waitForSelector('#sheet #kanji-kkld', { state: 'attached', timeout: 8000 }); // in the closed Sources disclosure (tighten pass, 2026-11-10)
     const chip = await page.locator('#sheet #kanji-kkld').textContent();
     assert.match(chip, /Kodansha/, 'The kanji sheet names its Kodansha entry while offline');
+    // the file carries its own stroke player and brush: opening a character asks for nothing beside the file
+    await page.waitForTimeout(1500);
+    assert.deepEqual(blockedRequests, [], 'The single file asks for no sibling and no network');
     await shot('13-kodansha-offline');
   });
 } catch (error) {
