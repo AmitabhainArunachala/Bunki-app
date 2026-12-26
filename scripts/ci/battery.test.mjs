@@ -857,6 +857,22 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
   assert.throws(() => requireTiming(gate, measured, measured.maxSeconds * 2000), /timeout/);
 });
 
+test('neither record-depth timing can omit the reader lifecycle from its declared inputs', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  for (const name of ['record-depth', 'record-depth-webkit']) {
+    const gate = batteryGates('/unused', {}).find((g) => g.name === name);
+    const row = timings.gates.find((g) => g.name === name);
+    const contract = row.currentContract;
+    contract.declaredFileInputs = contract.declaredFileInputs.filter(
+      (input) => input.path !== 'prototypes/corridor/modules/capture.mjs',
+    );
+    for (const sample of row.samples) sample.commandInputs = contract.declaredFileInputs;
+    assert.throws(() => requireTiming(gate, row, gate.timeoutMs), /missing reader lifecycle pin/);
+  }
+});
+
 test('measured Node suites require the exact runner and receipt path', () => {
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
@@ -952,7 +968,7 @@ test('Vitest shared-browser guard receives the composed artifact and evidence en
         `
         import {writeFileSync} from 'node:fs';
         import {spawnSync} from 'node:child_process';
-        const keys=['CI','KAIRO_SITE_DIR','KAIRO_EVIDENCE_DIR','KAIRO_ARTIFACT_SHA256','KAIRO_VERIFIED_ARTIFACT_SHA256','KAIRO_BROWSER','KAIRO_FRAMEWORK_RECEIPT'];
+        const keys=['CI','KAIRO_SITE_DIR','KAIRO_EVIDENCE_DIR','KAIRO_ARTIFACT_SHA256','KAIRO_VERIFIED_ARTIFACT_SHA256','KAIRO_BROWSER','KAIRO_FRAMEWORK_RECEIPT','BUNKI_PAIRED_BROWSER_CONTROLS','AGED_GRADE_COMMANDS'];
         writeFileSync(${JSON.stringify(observation)},JSON.stringify(Object.fromEntries(keys.map(key=>[key,process.env[key]]))));
         const result=spawnSync(process.execPath,[${JSON.stringify(browserScript)},'--if-ci'],{encoding:'utf8',env:process.env});
         writeFileSync(${JSON.stringify(browserResult)},JSON.stringify({status:result.status,stderr:result.stderr,stdout:result.stdout}));
@@ -978,6 +994,8 @@ test('Vitest shared-browser guard receives the composed artifact and evidence en
       assert.equal(observed.KAIRO_ARTIFACT_SHA256, artifactSha256);
       assert.equal(observed.KAIRO_VERIFIED_ARTIFACT_SHA256, artifactSha256);
       assert.equal(observed.KAIRO_BROWSER, 'chromium');
+      assert.equal(observed.BUNKI_PAIRED_BROWSER_CONTROLS, '1');
+      assert.equal(observed.AGED_GRADE_COMMANDS, '21900');
       assert.equal(observed.KAIRO_FRAMEWORK_RECEIPT, join(out, 'vitest/framework.json'));
       const preflight = JSON.parse(readFileSync(browserResult));
       assert.equal(preflight.status, 1);

@@ -102,6 +102,16 @@ export function requireTiming(gate, row, timeoutMs) {
     Math.max(...row.samples.map((s) => s.seconds)),
     'maximum differs from samples',
   );
+  // Both record-depth producers tap a word to reveal its reading. The reader
+  // lifecycle lives outside corridor.js, so an entry-point pin alone is stale.
+  if (gate.name === 'record-depth' || gate.name === 'record-depth-webkit') {
+    assert(
+      row.currentContract?.declaredFileInputs?.some(
+        (input) => input.path === 'prototypes/corridor/modules/capture.mjs',
+      ),
+      'missing reader lifecycle pin',
+    );
+  }
   // The original CI observations predate source pins and serve only as scheduling weights.
   if (!row.currentContract && !row.measurementStatus) {
     assert(

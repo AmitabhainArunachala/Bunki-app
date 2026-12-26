@@ -518,7 +518,13 @@ export function batteryInvocations(out, env, gitSha) {
     // This gate runs the whole suite, including the shared-study browser checks.
     // Run 51887804879 hit the 20 min default. The last unsplit core run
     // (51808879720) took 47 min for this step. Keep the usual 2x headroom.
-    { ...npm('vitest', 'test'), timeoutMs: 100 * 60 * 1000 },
+    {
+      ...npm('vitest', 'test'),
+      // Full acceptance also exercises the browser-only pairing faults and
+      // one durable command receipt per review in the year-long fixture.
+      env: { BUNKI_PAIRED_BROWSER_CONTROLS: '1', AGED_GRADE_COMMANDS: '21900' },
+      timeoutMs: 100 * 60 * 1000,
+    },
     {
       name: 'desktop-host',
       command: process.execPath,
