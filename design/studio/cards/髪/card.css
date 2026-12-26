@@ -1,0 +1,27 @@
+/* 髪. The black is the hair and the lacquer tub; every other ground is the picture itself. */
+html, body { background: #1d1c1c; }
+body { color: #1a1715; }
+#open { height: 638u; background: #d1c0af; }
+#meaning { height: 420u; background: #1d1c1c; color: #f3ead9; }
+#meaning .h { color: var(--red-on-dark); }
+.say { position: absolute; left: 20u; top: 356u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#long { height: 776u; background: #ccc6a6; }
+#boy { height: 442u; background: #e7ded5; }
+#kanji { height: 680u; background: #ebdab2; }
+#big { left: 205u; top: 4u; width: 178u; height: 150u; cursor: pointer; }
+#foot { left: 0; top: 568u; width: 390u; height: 112u; background: #1d1c1c; }
+#kanji en, #kanji .gm { color: #f3ead9; }
+#kanji .v .h { color: var(--red-on-dark); }
+#beard { height: 519u; background: #a98b62; }
+#knot { height: 448u; background: #d8a84c; }
+/* 髟 is red in both words, as it is in the brushed one above. */
+#beard [aria-label="髭"] i:not(.rb)::after, #knot [aria-label="髷"] i:not(.rb)::after { position: absolute; left: 0; top: 0; color: #a01409; }
+#beard [aria-label="髭"] i:not(.rb)::after { content: "髭"; clip-path: polygon(0 -5%, 105% -5%, 105% 55%, 62.5% 57.1%, 55% 57.1%, 53.7% 58.3%, 48.1% 58.3%, 46.5% 55%, 43.7% 53.1%, 29.5% 56.9%, 16.9% 60%, 13.7% 62.5%, 0 62.5%); }
+#knot [aria-label="髷"] i:not(.rb)::after { content: "髷"; clip-path: polygon(0 -5%, 105% -5%, 105% 52.5%, 65% 55.5%, 54% 55.5%, 53.1% 56.5%, 51.2% 57.6%, 48.1% 57.6%, 46.5% 56.5%, 45.2% 55%, 43.1% 52.7%, 35% 54.6%, 16.9% 58.5%, 15.5% 59.2%, 14.7% 59.9%, 0 61.2%); }
+#black { height: 498u; background: #8a6a32; }
+#black .v, #black .gm { color: #fbf6ea; }
+#white { height: 372u; background: #d0a988; }
+#ornament .h { color: #8a0f02; }
+#ornament { height: 774u; background: #b08447; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

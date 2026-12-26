@@ -1,0 +1,23 @@
+/* 怒る. Every ground is a tone of the work on it. The anger comes up once: the word out of the head, and the hair with it. */
+html, body { background: #1a1413; }
+body { color: #17130f; }
+#open { height: 690u; background: #1c2a24; }
+#open > #hair { transform-origin: 51.3% 77.4%; animation: bristle 3.2s ease-in-out .5s 1 both; }
+#open > #word { animation: rise 3.2s cubic-bezier(.3,.1,.2,1) .5s 1 both; }
+#open > #head { top: 280u; }
+#rise { left: 0; top: 0; width: 390u; height: 690u; cursor: pointer; }
+@keyframes rise { 0% { transform: translateY(12%); } 45% { transform: translateY(-2.6%); } 100% { transform: none; } }
+@keyframes bristle { 0%, 100% { transform: none; } 45% { transform: scale(1.03, 1.12); } }
+@media (prefers-reduced-motion: reduce) { #open > #hair, #open > #word { animation: none; } }
+#meaning { height: 510u; background: #14211d; color: #f3e8d6; --red: #ff6a4a; }
+.say { position: absolute; left: 20u; top: 248u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#red, #told, #kanji, #held { --red: #930d00; }
+#kanji { --red: #7c0900; }
+#red { height: 920u; background: #d9b48c; }
+#teeth { height: 788u; background: #abb2b5; }
+#told { height: 686u; background: #b0986d; }
+#kanji { height: 1054u; background: #c0a78b; }
+#big { left: 12u; top: 20u; width: 206u; height: 210u; cursor: pointer; }
+#held { height: 846u; background: #98907b; --red: #860a00; }
+#credits { color: #d2c6bd; } #credits b { color: #f8ece2; font-weight: 600; } #credits cite { font-style: normal; }

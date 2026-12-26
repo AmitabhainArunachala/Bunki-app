@@ -1,0 +1,493 @@
+{
+ "word": "待つ",
+ "reading": "まつ",
+ "made_by": "maker-待つ",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "What is waited for comes late: the last letter of the word arrives after the first, the moon comes into the dark only after a while, and the spring the snow waits for comes at the very foot of the page.",
+ "acts": "待 stands in the dusk over two people on a landing and つ joins it late. Boatmen wait for passengers, an endless arm reaches after 待って, a moor stays dark until the moon comes, 待 stops on the boards of the landing, snow falls on 春を待つ, and at the end the cherry is out.",
+ "directions": [
+  {
+   "idea": "The word in the dusk over two people on a landing, its last letter late",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "The reader waits for the letter as they wait for the boat."
+  },
+  {
+   "idea": "The word written on the lantern they hold out over the water",
+   "expected": 0.25,
+   "chosen": false,
+   "why": "True to lanterns, but the word is small and one of the two people is lost."
+  },
+  {
+   "idea": "The word pale behind the bars of dusk",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "The lower half fades, and it reads slower."
+  },
+  {
+   "idea": "The word between the boatmen and their far passengers, the pole in front of it",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "It tells the story, but the sky is crowded. Kept for the first phrase."
+  }
+ ],
+ "moves": [
+  "comes-late",
+  "walk-the-screen",
+  "behind-the-object",
+  "heart-in-red",
+  "one-giant",
+  "flash-then-thunder"
+ ],
+ "grounds": [
+  "dusky silk",
+  "pale silk",
+  "blue river and sand",
+  "the black of a drawing’s ink",
+  "dark moor",
+  "the boards of the landing",
+  "beige paper",
+  "snow on brown silk",
+  "night blue and white blossom"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1903.72",
+  "chsdm-1948-134-29",
+  "nmaa-F1904.275",
+  "nmaa-F1898.50",
+  "nmaa-F1904.428",
+  "nmaa-F1898.60",
+  "chsdm-1941-31-316"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "whole-strokes",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1903.72",
+   "hand": "kokutei-1919 with kokutei-1919-kana, black in the dusk",
+   "chosen": true,
+   "why": "A stranger sees two people looking out for something, and the word is as large as they are."
+  },
+  {
+   "work": "nmaa-F1903.72",
+   "hand": "the same hands on the lantern",
+   "chosen": false,
+   "why": "Small."
+  },
+  {
+   "work": "nmaa-F1903.72",
+   "hand": "the same hands, pale, behind the dusk",
+   "chosen": false,
+   "why": "The lower half fades."
+  },
+  {
+   "work": "chsdm-1948-134-29",
+   "hand": "the same hands, the pole in front",
+   "chosen": false,
+   "why": "Crowded sky."
+  },
+  {
+   "work": "nmaa-F1903.72",
+   "hand": "yuji-boku, pale",
+   "chosen": false,
+   "why": "It looks pasted on."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1903.72"
+   ],
+   "text": [
+    "待つ"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning, the first phrase",
+   "works": [],
+   "text": [
+    "待つ",
+    "舟を待つ"
+   ]
+  },
+  {
+   "id": "ferry",
+   "role": "use: someone who is to come",
+   "works": [
+    "chsdm-1948-134-29"
+   ],
+   "text": [
+    "客を待つ"
+   ]
+  },
+  {
+   "id": "arm",
+   "role": "use: hold on",
+   "works": [
+    "nmaa-F1904.275"
+   ],
+   "text": [
+    "ちょっと待って"
+   ]
+  },
+  {
+   "id": "moor",
+   "role": "use: something that is to happen",
+   "works": [
+    "nmaa-F1898.50"
+   ],
+   "text": [
+    "月の出を待つ"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1903.72"
+   ],
+   "text": [
+    "待"
+   ]
+  },
+  {
+   "id": "lady",
+   "role": "the kanji in another word",
+   "works": [
+    "nmaa-F1904.428"
+   ],
+   "text": [
+    "招待",
+    "招"
+   ]
+  },
+  {
+   "id": "snow",
+   "role": "use: a season",
+   "works": [
+    "nmaa-F1898.60"
+   ],
+   "text": [
+    "春を待つ"
+   ]
+  },
+  {
+   "id": "spring",
+   "role": "a sentence, the wait over",
+   "works": [
+    "chsdm-1941-31-316"
+   ],
+   "text": [
+    "待ちに待った春が来た。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "待つ まつ: to wait, to wait for; a verb; who or what you wait for takes を",
+   "source": "JMdict in Bunki dictionary, studio context 待つ, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "舟を待つ wait for a boat; the two on the landing are waiting for one",
+   "source": "The museum’s note, “Geisha and Maid: waiting on landing for a boat”, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.72 (read 2026-12-24); the pattern バスを待つ, JMdict in Bunki dictionary, studio context 待つ; 舟 ふね boat, studio context 舟",
+   "kind": "fact"
+  },
+  {
+   "says": "客を待つ wait for passengers",
+   "source": "客 きゃく customer, guest, JMdict in Bunki dictionary, studio context 客; 客待ち of these very boatmen, https://chisoku.jp/tokaido/28_mitsuke/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Mitsuke the boatmen are waiting for customers",
+   "source": "しゃがんで客待ちしている船頭, https://chisoku.jp/tokaido/28_mitsuke/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょっと待って Hold on a second",
+   "source": "JMdict in Bunki dictionary, studio context ちょっと, “Wait a second”; the sense of stopping what one is doing, ちょっと、待ちなさい, https://dictionary.goo.ne.jp/word/%E5%BE%85%E3%81%A4/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "月の出を待つ つきのでをまつ wait for the moon to rise",
+   "source": "普及版 字通 待月, 月の出を待つ, https://kotobank.jp/word/%E5%BE%85%E6%9C%88-2844147 (read 2026-12-24); 日の出を待つ in goo国語辞書 待つ",
+   "kind": "fact"
+  },
+  {
+   "says": "待 is read タイ and ま in まつ",
+   "source": "JMdict in Bunki dictionary, studio context 待つ, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "In 待 the left part 彳 means going along a road, and the right part 寺 carried the sense of staying; together, to stop walking and wait",
+   "source": "漢字／漢和／語源辞典, https://okjiten.jp/kanji514.html, 道を行く, とどまる, 歩行をやめて「まつ」 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "招待 しょうたい invitation",
+   "source": "JMdict in Bunki dictionary, studio context 招待",
+   "kind": "fact"
+  },
+  {
+   "says": "招 is to beckon",
+   "source": "JMdict in Bunki dictionary, studio context 招く, kanji entry: Beckon; 招く to beckon",
+   "kind": "fact"
+  },
+  {
+   "says": "The woman is beckoning",
+   "source": "The museum’s title, Woman facing the right, beckoning, design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "春を待つ はるをまつ wait for spring",
+   "source": "精選版 日本国語大辞典, 春が来るのを待つ, https://kotobank.jp/word/%E6%98%A5%E3%82%92%E5%BE%85%E3%81%A4-2075945 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "待ちに待った: waited for a very long time, looking forward to it",
+   "source": "デジタル大辞泉, 待ちに待った日がついにやってきた, https://kotobank.jp/word/%E5%BE%85%E3%81%A1%E3%81%AB%E5%BE%85%E3%81%A4%E3%81%9F-634694 (read 2026-12-24); 春が来る spring arrives, studio context 春",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid into the dusk of Toyokuni’s painting, where its last letter comes in late, and 待 on the boards of the landing, its left part in red. Printed type lies on the ferry print, with the boatman’s pole put back in front of it, on the moor, on the painting of the woman beckoning, and on the snow, with the painted flakes put back in front of it. The moor moves sideways once.",
+ "not_checked": [
+  "待ちに待った春が来た。 was put together for this page from two dictionary phrases, and no native reader has seen it.",
+  "舟を待つ, 月の出を待つ and the English on the page have not been seen by a native reader.",
+  "The holders’ pages for the works other than Toyokuni’s were not opened. Title, number, date and terms come from their published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "toyokuni",
+    "name": "Utagawa Toyokuni I",
+    "ja": "歌川豊国",
+    "lived": "1769-1825",
+    "did": "print designer, painter",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1903.72"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "comes-late",
+    "does": "A part of the word, or the thing it speaks of, arrives after the rest, so that the reader has to wait for it.",
+    "how": "Bake the picture without that part and lay the same crop with it on top; bring it in slowly after two or three seconds, once. The still page shows it arrived.",
+    "state": "trial",
+    "seen_in": "待つ: the つ of the opening, the moon on the moor",
+    "watch": "What is there first must be worth looking at alone."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1903.72",
+    "title": "Courtesan and Maid",
+    "ja": "",
+    "maker": "toyokuni",
+    "maker_as_given": "Utagawa Toyokuni I 歌川豊国 (1769-1825)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.72",
+    "page": "https://asia.si.edu/object/F1903.72/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature, outside both crops",
+    "state": "checked",
+    "shows": [
+     "landing",
+     "lantern",
+     "dusk",
+     "water",
+     "two figures"
+    ],
+    "acts": "Two people stand on a landing at dusk with a lantern held out, waiting for a boat.",
+    "crop": "995,4850,2400,4615 for the opening; 995,9360,2200,1920 for the feet",
+    "px": "4839 across, the painting itself 2810",
+    "watch": "The signature stands at the right edge, low down."
+   },
+   {
+    "id": "chsdm-1948-134-29",
+    "title": "Mitsuke, Tenryu-gawa River, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "東海道五拾三次之内 見附 天竜川図",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-29",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97959",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "boat",
+     "boatmen",
+     "river",
+     "sand",
+     "mist"
+    ],
+    "acts": "Two boatmen wait in an empty boat while travellers are still far across the sand.",
+    "crop": "870,92,1170,1770, clear of the title",
+    "px": "3000 across",
+    "watch": "A centre fold runs down the sky at x 1500."
+   },
+   {
+    "id": "nmaa-F1904.275",
+    "title": "Long-armed man stretching",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.275",
+    "page": "https://asia.si.edu/object/F1904.275/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "long arm",
+     "reaching",
+     "laugh"
+    ],
+    "acts": "A laughing man stretches one endless arm after something that is getting away.",
+    "crop": "440,40,2490,2045",
+    "px": "3000 across",
+    "watch": "The lines are thin: keep it wide."
+   },
+   {
+    "id": "nmaa-F1898.50",
+    "title": "Moon Over a Moor",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Maker not recorded",
+    "date": "late 17th-early 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.50",
+    "page": "https://asia.si.edu/object/F1898.50/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "moon",
+     "moor",
+     "grasses",
+     "night"
+    ],
+    "acts": "An almost empty dark moor, and at its far side a great low moon.",
+    "crop": "66,80,2814,1210: the whole screen inside its border",
+    "px": "2964 across",
+    "watch": "Three black fold lines cross it."
+   },
+   {
+    "id": "nmaa-F1904.428",
+    "title": "Woman facing the right, beckoning",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.428",
+    "page": "https://asia.si.edu/object/F1904.428/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "hand",
+     "beckoning"
+    ],
+    "acts": "A woman calls somebody over with one bent hand.",
+    "crop": "30,30,2346,3240",
+    "px": "2406 across",
+    "watch": "Only the upper left is bare."
+   },
+   {
+    "id": "nmaa-F1898.60",
+    "title": "Two girls under umbrella in snowstorm",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Style of Kitagawa Utamaro",
+    "date": "early to late 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.60",
+    "page": "https://asia.si.edu/object/F1898.60/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; the only text is the signature, outside the crop",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "umbrella",
+     "lantern",
+     "two figures"
+    ],
+    "acts": "Thick snow comes down on two people under one umbrella.",
+    "crop": "452,2350,1404,2975",
+    "px": "2307 across, the painting itself 1420",
+    "watch": "The signature stands at the lower right."
+   },
+   {
+    "id": "chsdm-1941-31-316",
+    "title": "Spring Festival",
+    "ja": "江戸名勝図会 吉原",
+    "maker": "hiroshige-ii",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1862",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-316",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74777",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the text is the print’s own title and note",
+    "state": "checked",
+    "shows": [
+     "cherry tree",
+     "street",
+     "crowd",
+     "lanterns"
+    ],
+    "acts": "A white cherry tree in full bloom fills a whole street.",
+    "crop": "210,365,2570,3875",
+    "px": "2986 across",
+    "watch": "The title boxes at the upper right stay in the crop. The museum gives it to the first Hiroshige, 1797–1858; the National Diet Library gives the print with this title box to Hiroshige II, 1862."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 678803,
+  "minutes": 15,
+  "tries": 2
+ },
+ "line": "Someone or something is not here yet, and you stay where you are until it comes.",
+ "hands": [
+  "kokutei-1919",
+  "kokutei-1919-kana"
+ ],
+ "also_red": [
+  "待って",
+  "待",
+  "待ちに待った"
+ ]
+}

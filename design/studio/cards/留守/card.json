@@ -1,0 +1,414 @@
+{
+ "word": "留守",
+ "reading": "るす",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is the person who isn’t in the picture: the people are out and the cats have the house, so every section is a room with someone missing, or with the one who stayed.",
+ "acts": "A cat steps out from behind a folding screen that carries the word. Robes lie where they fell and a kitten runs past them. A shadow on a paper door gives away the person who pretends to be out. 留 and 守 stand in the emptiest room of all. The kittens are still at it in the last section.",
+ "directions": [
+  {
+   "idea": "An empty room by moonlight, Hiroshige’s Moon Cape, the word on the bare mats",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Pretty and quiet, but 月見 or 部屋 could stand there. Someone is in that room, behind the paper door, so it became 居留守."
+  },
+  {
+   "idea": "Robes over a rack and nobody there",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Beautiful but 着物 fits as well. The heap on the floor and the running kitten say more; they became 家を留守にする."
+  },
+  {
+   "idea": "A gap in the line of type where the word should be",
+   "expected": 0.45,
+   "chosen": false,
+   "why": "A learner has to be able to read the word."
+  },
+  {
+   "idea": "The people are out and the cats have the house",
+   "expected": 0.1,
+   "chosen": true,
+   "why": "The pair of screens has six cats and no person. It works for being out, for 留守の間に, and for 留守番, the one who stays."
+  }
+ ],
+ "moves": [
+  "object-fills-the-wall",
+  "bare-ground",
+  "one-giant"
+ ],
+ "grounds": [
+  "grey screen in a gold room",
+  "pale veranda wall",
+  "gold leaf",
+  "pale sky of a print, then its blue water",
+  "green mats at night",
+  "drawing paper",
+  "gold leaf, empty",
+  "dark green of a dropped robe"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1907.127",
+  "chsdm-1966-7-9",
+  "chsdm-1941-31-306",
+  "nmaa-F1904.256",
+  "nmaa-F1907.126"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "real-untouched",
+  "look-again-first",
+  "no-text-on-detail",
+  "printed-form-too",
+  "several-works"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1907.127, left edge",
+   "hand": "kokutei-1923-6a and hidaka-chichibu-1904",
+   "chosen": true,
+   "why": "The largest word and the largest cat. You laugh when you learn it."
+  },
+  {
+   "work": "nmaa-F1907.127, left edge",
+   "hand": "Yuji Boku",
+   "chosen": false,
+   "why": "Clean, but stiffer than the copybook hand."
+  },
+  {
+   "work": "nmaa-F1907.127, right side",
+   "hand": "kokutei-1923-6a and hidaka-chichibu-1904",
+   "chosen": false,
+   "why": "Says absence most plainly, but the kitten is small and the green post runs between the characters. Kept as the third section."
+  },
+  {
+   "work": "chsdm-1941-31-306",
+   "hand": "Yuji Boku, pale",
+   "chosen": false,
+   "why": "The word lies on the mats like a rug. Could be any evening word."
+  },
+  {
+   "work": "nmaa-F1907.126",
+   "hand": "kokutei-1923-6a and hidaka-chichibu-1904",
+   "chosen": false,
+   "why": "The word covers the railing and the cats are far away."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1907.127"
+   ],
+   "text": [
+    "留守"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "留守"
+   ]
+  },
+  {
+   "id": "away",
+   "role": "use: being out",
+   "works": [
+    "nmaa-F1907.127"
+   ],
+   "text": [
+    "家を留守にする",
+    "留守の間に"
+   ]
+  },
+  {
+   "id": "proverb",
+   "role": "a proverb, over people carrying white cloth from a stream",
+   "works": [
+    "chsdm-1966-7-9"
+   ],
+   "text": [
+    "鬼の留守に洗濯"
+   ]
+  },
+  {
+   "id": "pretend",
+   "role": "use: pretending to be out",
+   "works": [
+    "chsdm-1941-31-306"
+   ],
+   "text": [
+    "居留守",
+    "居留守を使う"
+   ]
+  },
+  {
+   "id": "minding",
+   "role": "use: the one who stays",
+   "works": [
+    "nmaa-F1904.256"
+   ],
+   "text": [
+    "留守番"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "each kanji: 留 stays, 守 guards under a roof, and the older sense of the word",
+   "works": [
+    "nmaa-F1907.126"
+   ],
+   "text": [
+    "留",
+    "守",
+    "留学",
+    "守る"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1907.126"
+   ],
+   "text": [
+    "兄はいま留守です。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "留守 るす: not at home, being out; noun and する verb",
+   "source": "JMdict 留守, studio context 留守; デジタル大辞泉 sense 2, https://kotobank.jp/word/%E7%95%99%E5%AE%88-660592",
+   "kind": "fact"
+  },
+  {
+   "says": "家を留守にする be away from home; 留守の間に while someone is out",
+   "source": "Bunki dictionary, studio context 留守, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The pair of screens shows robes left lying about, cats, and no person",
+   "source": "https://asia-archive.si.edu/exhibition/whose-sleeves/ (robes draped carelessly, the owner absent, romping cats); all six cats seen in the files",
+   "kind": "fact"
+  },
+  {
+   "says": "鬼の留守に洗濯: do the washing while the demon is out; relax while someone you are wary of is away",
+   "source": "example bank, sentence 513; 鬼の居ぬ間に洗濯 at https://kotobank.jp/word/%E9%AC%BC%E3%81%AE%E5%B1%85%E3%81%AC%E9%96%93%E3%81%AB%E6%B4%97%E6%BF%AF-453652 and https://kotowaza.jitenon.jp/kotowaza/1557.php. The commoner form is 鬼の居ぬ間に洗濯; the page gives the variant because it holds the word",
+   "kind": "fact"
+  },
+  {
+   "says": "Two people carry loops of white cloth on a pole, one person bends in the stream, and cloth hangs in strips by the houses",
+   "source": "Seen in the print, chsdm-1966-7-9. It illustrates Empress Jitō’s poem, “garments of white cloth are spread to dry”: https://www.metmuseum.org/art/collection/search/56967",
+   "kind": "fact"
+  },
+  {
+   "says": "居留守 いるす: being at home and pretending to be out; 居留守を使う",
+   "source": "デジタル大辞泉, https://kotobank.jp/word/%E5%B1%85%E7%95%99%E5%AE%88-436547; https://kotowaza.jitenon.jp/kotowaza/5159.php (not answering a caller)",
+   "kind": "fact"
+  },
+  {
+   "says": "A person’s shadow falls on the paper door of the room; at the right edge another person’s robe shows",
+   "source": "Seen in the print, chsdm-1941-31-306",
+   "kind": "fact"
+  },
+  {
+   "says": "留守番 るすばん: staying in to mind the house",
+   "source": "Bunki dictionary, studio context 留守番",
+   "kind": "fact"
+  },
+  {
+   "says": "留 stay, 守 guard; 留学 りゅうがく study abroad; 守る まもる protect",
+   "source": "Bunki dictionary, studio context 留守, 留まる, 留学, 守る",
+   "kind": "fact"
+  },
+  {
+   "says": "留守 is also the one who stays and guards the house",
+   "source": "デジタル大辞泉 sense 1 (主人や家人が外出している間、その家を守ること。また、その人。) and 精選版 日本国語大辞典 sense 2, https://kotobank.jp/word/%E7%95%99%E5%AE%88-660592",
+   "kind": "fact"
+  },
+  {
+   "says": "The top of 守, 宀, is a roof",
+   "source": "https://en.wiktionary.com/wiki/%E5%AE%88 (宀 “roof; building” + 寸 “hand”; to guard, keep, or defend); https://www.kanshudo.com/kanji/守 (宀 roof)",
+   "kind": "fact"
+  },
+  {
+   "says": "兄はいま留守です。 My older brother is out.",
+   "source": "example bank, sentence 1671",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "The pictures are cropped. The brushed characters come from two school copybooks and are laid over the folding screen. Printed type is laid over the robes, the bare gold floor and Hokusai’s drawing of the woman with the cat.",
+ "not_checked": [
+  "The card has been drawn and photographed in Chromium only, never on a phone.",
+  "The museums’ own object pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The writer of the 1923 copybook isn’t named in the book. The hand is attributed, not certain.",
+  "The dictionary pages for 居留守 and 鬼の居ぬ間に洗濯 were read as search excerpts, not opened whole."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "tagasode-painter",
+    "name": "Painter not known",
+    "ja": "筆者不詳",
+    "lived": "1700s",
+    "does": "painter",
+    "known_for": "a pair of gold screens with cats and no people"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1907.127",
+    "title": "Whose Sleeves?",
+    "ja": "誰が袖屏風（左隻）",
+    "maker": "tagasode-painter",
+    "maker_as_given": "Painter not known",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.127",
+    "page": "https://asia.si.edu/object/F1907.127/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text used",
+    "state": "checked",
+    "shows": [
+     "cats",
+     "robes",
+     "folding screen",
+     "gold",
+     "nobody"
+    ],
+    "acts": "Nobody is home and the cats have come out.",
+    "crop": "Opening: box 337,1566,1157,2052. The robes: box 5746,189,2052,3852.",
+    "px": "9000 across",
+    "watch": "Six-panel screen: the dark lines are its folds."
+   },
+   {
+    "id": "nmaa-F1907.126",
+    "title": "Whose Sleeves?",
+    "ja": "誰が袖屏風（右隻）",
+    "maker": "tagasode-painter",
+    "maker_as_given": "Painter not known",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.126",
+    "page": "https://asia.si.edu/object/F1907.126/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text used",
+    "state": "checked",
+    "shows": [
+     "cats",
+     "robes",
+     "veranda",
+     "sea",
+     "gold",
+     "nobody"
+    ],
+    "acts": "An open veranda, a bare floor, kittens at the post.",
+    "crop": "Empty floor: box 782,1259,1480,2782. Kittens: box 2547,2236,1953,1805.",
+    "px": "9000 across",
+    "watch": "The other half of the pair with F1907.127."
+   },
+   {
+    "id": "chsdm-1966-7-9",
+    "title": "Jito Tenno, from Hyakunin isshu uba ga etoki",
+    "ja": "百人一首うばがゑとき 持統天皇",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai, 1760–1849",
+    "date": "about 1840",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1966-7-9",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1966-7-9",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; its poem box is outside the crop",
+    "state": "checked",
+    "shows": [
+     "cloth",
+     "pole",
+     "stream",
+     "people working",
+     "hills"
+    ],
+    "acts": "White cloth goes by on a pole while somebody still bends in the stream.",
+    "crop": "Box 797,130,1258,1916: right of the red hill, left of the poem box.",
+    "px": "3000 across",
+    "watch": "The museum calls it workers dyeing cloth; no dyeing shows. A second person in the stream is left of the crop. The paper is creased along the top edge."
+   },
+   {
+    "id": "nmaa-F1904.256",
+    "title": "Lady Holding a Cat",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "about 1810s",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.256",
+    "page": "https://asia.si.edu/object/F1904.256/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text used",
+    "state": "checked",
+    "shows": [
+     "cat",
+     "woman",
+     "ink line"
+    ],
+    "acts": "The one who stayed in, with the cat for company.",
+    "crop": "The whole sheet inside its mount.",
+    "px": "3063 across",
+    "watch": "Bare paper at the top right holds a column of type."
+   },
+   {
+    "id": "chsdm-1941-31-306",
+    "title": "Moon Cape (Tsuki-no-misaki), from One Hundred Famous Views of Edo",
+    "ja": "名所江戸百景 月の岬",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-306",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-306",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is the title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "room",
+     "moon",
+     "bay",
+     "shadow",
+     "paper door",
+     "dishes"
+    ],
+    "acts": "Somebody is there, and all you see is a shadow on the door.",
+    "crop": "Nearly the whole print.",
+    "px": "2912 across",
+    "watch": "A second person’s robe shows at the right edge, so the room isn’t empty."
+   }
+  ],
+  "texts": [],
+  "moves": []
+ },
+ "cost": {
+  "tokens": 1204251,
+  "minutes": 16,
+  "tries": 3
+ },
+ "spacing": "eye",
+ "line": "Everyone has gone out. The clothes are where they dropped them, and whoever is left has the run of the house.",
+ "hands": [
+  "kokutei-1923-6a",
+  "hidaka-chichibu-1904"
+ ],
+ "made_by": "maker-留守",
+ "plan_changes": [
+  "Mended after judging: Hokusai’s women filling buckets (chsdm-1966-7-11) gave way to his cloth carriers (chsdm-1966-7-9), so the picture shows washing; 居留守 now comes before its room; the roof of 守 is red and one line joins stay and guard to 留守."
+ ]
+}

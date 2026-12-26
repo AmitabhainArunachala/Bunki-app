@@ -11,6 +11,8 @@ The owner's ruling, on a word page for 水面, in our words:
 > Borrowed sources are Japanese and historically accurate; a Chinese poem is cut. The mask is a good idea, but it needs
 > a better mask.
 
+Single brush characters from Japanese masters’ copies of the Thousand Character poem may stay (24 December 2026).
+
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 
 **Our reading, not the owner's ruling:** the floor is a bar for quality. Rooms can still look different from each
@@ -65,8 +67,9 @@ The owner asked for Japanese sources that are historically accurate. For every b
 things and write them in [SOURCES.md](SOURCES.md):
 
 1. **Who made it:** a Japanese maker, with the date and the holder.
-2. **Whose text it is:** a Japanese author. A Chinese text in a Japanese hand fails, and so do the Chinese poems inside
-   Japanese collections.
+2. **Whose text it is:** a Japanese author, for any line that is shown or read out. Single characters may come from a
+   Japanese master's copy of a Chinese text (the owner, 24 December 2026): the hand is Japanese, and none of the text's
+   lines are shown.
 3. **What it says:** from a source you can cite, not a guess. An old story is called a story, not a word's origin,
    unless a dictionary says so.
 4. **The terms:** the holder's own words on reuse. A photograph of a mask or another solid object has its own rights.
@@ -84,6 +87,11 @@ in place of it. A new idea wins when the owner says so, and this file then chang
 The learning laws, the ban list and the legibility floors in [`DESIGN-LAW.md`](../../DESIGN-LAW.md), contrast, 44 px
 touch targets, reading sizes and every existing check. Nothing here loosens a check. Where a check holds an older look
 in place, bring the change and the check to the owner together.
+
+## Making pages to this bar
+
+The page for one word is a card. [`design/studio/`](../studio/README.md) holds the works, sources, techniques and lessons behind
+this look, the tool that checks a card, and the skill that makes one.
 
 ## What this replaces
 

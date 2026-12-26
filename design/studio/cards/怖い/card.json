@@ -1,0 +1,483 @@
+{
+ "word": "怖い",
+ "reading": "こわい",
+ "made_by": "maker-怖い",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "A grinning face leans slowly in from the edge of the sheet, and the word 怖い backs away from it into the corner. Every screen after it holds something to be afraid of, until the last, where a man says a cup of tea scares him.",
+ "acts": "怖い tilts back from a horned face that leans in at the left. People cross a bridge far above the water, loose heads float round a man, travellers stop at a stone that weeps, a man throws up his hands, the hearts in 恐怖 burn red on a black mountain, and the last fear is a joke over a tea bowl.",
+ "directions": [
+  {
+   "idea": "The face leans in from the edge and the word backs away",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "The word itself is afraid. No other word would tilt away from this face."
+  },
+  {
+   "idea": "The whole head under the word",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "A monster with a caption. 鬼 could stand there too."
+  },
+  {
+   "idea": "The word as large as the black mountain, with small people passing under it",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Handsome, but it says night before it says fear."
+  },
+  {
+   "idea": "The word as one more grey shape in the mist",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Eerie, but the walkers are only leaving town, and 影 has the shadows."
+  }
+ ],
+ "moves": [
+  "backs-away",
+  "heart-in-red",
+  "one-giant",
+  "object-fills-the-wall",
+  "bare-ground"
+ ],
+ "grounds": [
+  "drawing paper",
+  "lamp-black",
+  "red sky over blue water",
+  "drawing paper, paler",
+  "charcoal slope",
+  "warm drawing paper",
+  "night black",
+  "white studio wall"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.413",
+  "chsdm-1941-31-233",
+  "nmaa-F1904.268",
+  "chsdm-1948-134-26",
+  "nmaa-F1904.266",
+  "chsdm-1941-31-212",
+  "nmaa-F1897.19a-b"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "idea-to-the-foot",
+  "printed-form-too",
+  "no-text-on-detail",
+  "sentence-whole"
+ ],
+ "refs": {},
+ "openings": [
+  {
+   "work": "nmaa-F1904.413",
+   "hand": "yuji-syuku, black, tilting away from the face",
+   "chosen": true,
+   "why": "The word reacts to the face."
+  },
+  {
+   "work": "nmaa-F1904.413",
+   "hand": "yuji-syuku, upright",
+   "chosen": false,
+   "why": "The same crop, but the word only stands there."
+  },
+  {
+   "work": "nmaa-F1904.413",
+   "hand": "yuji-boku, side by side over the whole head",
+   "chosen": false,
+   "why": "The face sits in the middle like a portrait and frightens less."
+  },
+  {
+   "work": "chsdm-1941-31-212",
+   "hand": "yuji-syuku, pale on the black mountain",
+   "chosen": false,
+   "why": "Night, not yet fear."
+  },
+  {
+   "work": "chsdm-1948-134-12",
+   "hand": "yuji-boku, grey as the mist",
+   "chosen": false,
+   "why": "Quiet and strange, but hard to read as fear."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.413"
+   ],
+   "text": [
+    "怖い"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "怖い"
+   ]
+  },
+  {
+   "id": "high",
+   "role": "use: what you fear takes が",
+   "works": [
+    "chsdm-1941-31-233"
+   ],
+   "text": [
+    "高い所が怖い"
+   ]
+  },
+  {
+   "id": "dream",
+   "role": "use: something scary",
+   "works": [
+    "nmaa-F1904.268"
+   ],
+   "text": [
+    "怖い夢を見る"
+   ]
+  },
+  {
+   "id": "story",
+   "role": "use: a scary story, and one",
+   "works": [
+    "chsdm-1948-134-26"
+   ],
+   "text": [
+    "怖い話",
+    "夜泣き石"
+   ]
+  },
+  {
+   "id": "fear",
+   "role": "the verb 怖がる",
+   "works": [
+    "nmaa-F1904.266"
+   ],
+   "text": [
+    "怖がる",
+    "怖がらないで。"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji 怖, in 恐怖",
+   "works": [
+    "chsdm-1941-31-212"
+   ],
+   "text": [
+    "恐怖",
+    "恐",
+    "怖"
+   ]
+  },
+  {
+   "id": "tea",
+   "role": "a line from a comic story",
+   "works": [
+    "nmaa-F1897.19a-b"
+   ],
+   "text": [
+    "まんじゅうこわい",
+    "お茶が怖い。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "怖い こわい: scary; scared",
+   "source": "JMdict in Bunki dictionary, studio context 怖い",
+   "kind": "fact"
+  },
+  {
+   "says": "い-adjective; what you fear takes が",
+   "source": "JMdict in Bunki dictionary, studio context 怖い, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "高い所が怖い たかいところがこわい: be scared of high places",
+   "source": "JMdict in Bunki dictionary, studio context 怖い (高いところが怖い, be afraid of heights)",
+   "kind": "fact"
+  },
+  {
+   "says": "怖い夢を見る こわいゆめをみる: have a scary dream",
+   "source": "JMdict in Bunki dictionary, studio context 怖い",
+   "kind": "fact"
+  },
+  {
+   "says": "怖い話 こわいはなし: a scary story",
+   "source": "JMdict in Bunki dictionary, studio context 怖い and 話 (話 can also be a story)",
+   "kind": "fact"
+  },
+  {
+   "says": "The stone in the road at Nissaka is the night-weeping stone, 夜泣き石 よなきいし, said to weep every night",
+   "source": "Cleveland Museum of Art on Hiroshige’s Nissaka, https://www.clevelandart.org/print/art/1985.323 (the stone is said to weep every night); the name 夜泣き石 and the round stone in the middle of the road in Hiroshige’s print, https://www.asahi-net.or.jp/~yx6o-ontk/tokaido53/kiroku/tokaido27_1.htm; MFA Boston, https://collections.mfa.org/objects/217710 (夜啼石, Nightly Weeping Rock). All read 2026-12-24",
+   "kind": "story"
+  },
+  {
+   "says": "怖がる こわがる: be scared, and show it; mostly said of someone else",
+   "source": "JMdict in Bunki dictionary, studio context 怖がる; https://elon.io/grammar/japanese/adjectives/garu-feelings (怖がる reports someone’s visible display of fear; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "怖がらないで: don’t be scared",
+   "source": "https://eikaiwa.dmm.com/uknow/questions/76571 (Don’t be afraid 「怖がらないで」; read 2026-12-24); Negative request of 怖がる; the negative 怖がらない at https://www.kanshudo.com/word/怖がる/1496930 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "恐怖 きょうふ: fear, terror",
+   "source": "JMdict in Bunki dictionary, studio context 恐怖",
+   "kind": "fact"
+  },
+  {
+   "says": "恐 has 心 in it and 怖 has 忄, a form of 心, heart",
+   "source": "JMdict in Bunki dictionary, studio context 恐怖, kanji entries (parts 心; 忄 心); https://www.dong-chinese.com/wiki/怖 (忄, heart, a form of 心; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "怖 is read フ, and こわ in こわい",
+   "source": "JMdict in Bunki dictionary, studio context 怖い, kanji entry; https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/joyokanjihyo_sakuin/table_28_hu.html (フ; read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "まんじゅうこわい is a comic story: a man says buns scare him, they pile up buns, he eats them, and then says it is tea that scares him",
+   "source": "https://hugkum.sho.jp/483599 (HugKum, Shogakukan: story and closing lines ここらで濃いお茶が一番怖い and ここらで一杯お茶が怖い; read 2026-12-24)",
+   "kind": "story"
+  },
+  {
+   "says": "The bowl is a tea bowl",
+   "source": "The museum’s title, Ohi ware tea bowl, on the shelf of open works, nmaa-F1897.19a-b",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing of the spirit, and when the page opens the drawing slides in from the left. His man with raised hands is upside down on the sheet and was turned, the paper round him was evened to one tone, and the other figures near him were left out. 恐怖 was laid on Hiroshige’s black mountain, with the heart in each character red. Printed type stands on the sky of the bridge and of the mountain road.",
+ "not_checked": [
+  "怖がらないで。 and the short closing line お茶が怖い。 (cut from ここらで一杯お茶が怖い) have not been seen by a native reader.",
+  "The museum’s own pages for the drawings, the bridge, the night road and the bowl weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf. The catalogue gives only a span of years for the spirit, the man with raised hands and the bridge, so they are called undated.",
+  "Whose brush the Yuji letters come from isn’t confirmed at a source.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "ohi-doan",
+    "name": "Ohi Doan",
+    "ja": "",
+    "lived": "died 1839",
+    "did": "potter",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1897.19a-b"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.413",
+    "title": "A Spirit from the Hyaku Monogatari",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.413",
+    "page": "https://asia.si.edu/object/F1904.413/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only writing is his colour notes",
+    "state": "checked",
+    "shows": [
+     "spirit",
+     "horns",
+     "teeth",
+     "eyes",
+     "wild hair"
+    ],
+    "acts": "A horned face grins with all its teeth, eyes wide.",
+    "crop": "1010,480,1625,2316: the face alone, from the left edge",
+    "px": "2652 across",
+    "watch": "The whole sheet shows a severed child’s head in the spirit’s claw at the left. Crop from x 1010 and it is out."
+   },
+   {
+    "id": "chsdm-1941-31-233",
+    "title": "Okazaki from the Series 53 Stations of Tokaido",
+    "ja": "",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "undated",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-233",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-233",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; title boxes cropped away",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "horse",
+     "river",
+     "walkers"
+    ],
+    "acts": "A bridge goes over high above a horse in the shallows.",
+    "crop": "295,385,1995,3940",
+    "px": "3204 across",
+    "watch": "The top of the sky is printed deep red."
+   },
+   {
+    "id": "nmaa-F1904.268",
+    "title": "Various Faces",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1830",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.268",
+    "page": "https://asia.si.edu/object/F1904.268/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; a few words of his own notes, upside down",
+    "state": "checked",
+    "shows": [
+     "man",
+     "raised hands",
+     "loose heads"
+    ],
+    "acts": "A man bares his teeth while loose heads float round him.",
+    "crop": "1262,18,1010,1232: the man’s face and the heads round it",
+    "px": "3001 across",
+    "watch": "A sketch sheet: every crop cuts some head."
+   },
+   {
+    "id": "chsdm-1948-134-26",
+    "title": "Nissaka, The Murder-Stone, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-26",
+    "page": "https://collection.cooperhewitt.org/objects/18608855",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; its titles are cropped away",
+    "state": "checked",
+    "shows": [
+     "stone",
+     "mountain road",
+     "travellers",
+     "dark slope"
+    ],
+    "acts": "Travellers stop at a big round stone in the middle of the road.",
+    "crop": "620,430,1040,1430",
+    "px": "3000 across",
+    "watch": "Enlarged 1.1 times. The fold of the sheet passes through the stone."
+   },
+   {
+    "id": "nmaa-F1904.266",
+    "title": "Three men gesticulating",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.266",
+    "page": "https://asia.si.edu/object/F1904.266/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "man",
+     "raised hands",
+     "spread fingers"
+    ],
+    "acts": "A man on the ground throws up both hands.",
+    "crop": "640,1440,1536,1545 after turning the sheet upside down, paper evened, neighbours left out",
+    "px": "2203 across",
+    "watch": "He is upside down in the museum’s photograph."
+   },
+   {
+    "id": "chsdm-1941-31-212",
+    "title": "Night Trek",
+    "ja": "",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-212",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-212",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; his signature box stands at the left",
+    "state": "checked",
+    "shows": [
+     "black mountain",
+     "torch",
+     "stream",
+     "pines"
+    ],
+    "acts": "Small people climb beside a black mountain with a torch.",
+    "crop": "240,900,2000,2900",
+    "px": "3145 across",
+    "watch": "The signature box is at the left: keep letters above it, and left of the tree on the slope."
+   },
+   {
+    "id": "nmaa-F1897.19a-b",
+    "title": "Ohi ware tea bowl",
+    "ja": "",
+    "maker": "ohi-doan",
+    "maker_as_given": "Ohi Doan (died 1839)",
+    "date": "late 18th-early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.19a-b",
+    "page": "https://asia.si.edu/object/F1897.19a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese tea bowl; no text",
+    "state": "checked",
+    "shows": [
+     "tea bowl",
+     "green glaze"
+    ],
+    "acts": "Pale green glaze runs down a dark bowl.",
+    "crop": "860,900,3400,4000",
+    "px": "5036 across",
+    "watch": "The photograph is lighter above than below."
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "backs-away",
+    "name": "Backs away",
+    "does": "A figure comes slowly in from the edge of the picture and the brushed word tilts and gives ground.",
+    "where": "怖い, first screen",
+    "how": "Slide the cut-out figure in from the edge on opening and turn the word a few degrees away from it.",
+    "state": "trial"
+   },
+   {
+    "id": "heart-in-red",
+    "name": "The same part, red in each",
+    "does": "In a compound, the part both characters share is the only thing in red.",
+    "where": "怖い, 恐怖",
+    "how": "Lay the shared part of each character a second time in red, exactly over the black.",
+    "state": "trial"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 748877,
+  "minutes": 46,
+  "tries": 2
+ },
+ "line": "Something is there at the edge, and you back away from it.",
+ "hands": [
+  "yuji-syuku"
+ ],
+ "also_red": [
+  "怖がる"
+ ]
+}

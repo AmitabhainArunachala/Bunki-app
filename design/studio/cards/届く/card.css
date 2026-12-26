@@ -1,0 +1,16 @@
+/* 届く. Every ground is a tone of the work on it. 届く is laid into Sesson’s painting between the monkey’s foot and the moon in the water. */
+html, body { background: #212019; }
+body { color: #17150f; }
+#open { height: 693u; background: #ae987c; }
+#meaning { height: 282u; background: #cbb392; }
+.say { position: absolute; left: 20u; top: 216u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#letter { height: 677u; background: #d0bf9f; }
+#deep { height: 401u; background: #424239; color: #f4eedc; }
+#deep .h { color: #ff783c; }
+#kanji { height: 667u; background: #e2d0b6; }
+#big { left: 208u; top: 434u; width: 164u; height: 154u; cursor: pointer; }
+#hand { height: 568u; background: #b2997c; }
+#hand .h { color: #8a0d00; }
+#parcels { height: 720u; background: #dac1a0; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

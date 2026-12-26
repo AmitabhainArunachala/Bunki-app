@@ -1,0 +1,20 @@
+/* 追いかける. The word runs down the sky in step with the dyke; the hat is always one screen ahead. */
+html, body { background: #0d1a2c; }
+body { color: #17181a; }
+#open { height: 781u; background: #eee5c9; }
+#meaning { height: 326u; background: #cfc1a9; }
+.say { position: absolute; left: 290u; top: 122u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GME, GM, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#hat { position: absolute; left: 25u; top: 196u; width: 66u; height: 106u; touch-action: manipulation; transform-origin: 50% 50%; }
+#hat img { width: 62u; display: block; transform: rotate(-62deg); }
+#kite { height: 845u; background: #2f5c80; color: #f3ecd6; }
+#dream { height: 905u; background: #f4e4c3; }
+#dream .p { color: #17181a; }
+#big { left: 95u; top: 146u; width: 268u; height: 259u; cursor: pointer; }
+#sentence .h { color: #7d0d02; }
+#kanji { height: 590u; background: #1f4a7c; color: #f3ecd6; }
+#sentence { height: 545u; background: #b09261; }
+#ahead { height: 350u; background: #bda07a; }
+#chased { height: 588u; background: #d5c4ac; }
+#caught { height: 519u; background: #da9f5f; }
+#credits { color: #cfc8b6; font-family: GME, GM, JP, serif; } #credits b { color: #f3ecd6; font-weight: 600; } #credits cite { font-style: normal; }

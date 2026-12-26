@@ -1,0 +1,593 @@
+{
+ "word": "やっと",
+ "reading": "やっと",
+ "made_by": "maker-やっと",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word climbs the snow with the travellers and its last character stands tallest, under the castle. Then the reader goes the whole road from Edo, strip after strip, and only at its end is told: at last, Kyoto.",
+ "acts": "やっと climbs a snowy slope and gets bigger as it goes. The sky clears after snow, six pieces of road go by before the bridge into Kyoto, two birds are together, torches give barely enough light, and a plum opens among its buds.",
+ "directions": [
+  {
+   "idea": "The word climbs the snow slope below the travellers, its last character the tallest",
+   "expected": 0.35,
+   "chosen": true,
+   "why": "The effort is in the slope and the relief is in the と. The word does what the people do."
+  },
+  {
+   "idea": "The word over the bridge into Kyoto",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The end of the road, but the hills break the letters, and a stranger can’t know it is the end. Kept for the end of the road lower down."
+  },
+  {
+   "idea": "The word on the red plum sheet, one flower open",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Handsome, but another word could stand there. Kept for the last sentence."
+  },
+  {
+   "idea": "Seven strips of road first, the word under them",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The word came too late for a first screen. It became the middle of the page."
+  }
+ ],
+ "moves": [
+  "runs-down-the-slope",
+  "object-fills-the-wall",
+  "picture-runs-on",
+  "road-before-the-word",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "snow going from cream to grey",
+  "the snow’s paper",
+  "the deep blue at the top of the sky",
+  "dawn paper",
+  "river blue",
+  "snow and old gold",
+  "night black",
+  "plum red"
+ ],
+ "season": "snow into plum blossom",
+ "works": [
+  "chsdm-1948-134-47",
+  "chsdm-1941-31-309",
+  "chsdm-1948-134-1",
+  "chsdm-1948-134-11",
+  "chsdm-1948-134-13",
+  "chsdm-1948-134-25",
+  "chsdm-1948-134-26",
+  "chsdm-1948-134-50",
+  "chsdm-1948-134-55",
+  "chsdm-1941-31-212",
+  "nmaa-F1902.205",
+  "nmaa-F1909.365"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "chsdm-1948-134-47",
+   "hand": "kokutei-1919-kana, black, climbing the snow",
+   "chosen": true,
+   "why": "The word climbs and arrives, and the travellers stay in sight."
+  },
+  {
+   "work": "chsdm-1948-134-47",
+   "hand": "kokutei-1919-kana, with a very tall と",
+   "chosen": false,
+   "why": "Stronger, but it covers the travellers."
+  },
+  {
+   "work": "chsdm-1948-134-47",
+   "hand": "yuji-boku, climbing the snow",
+   "chosen": false,
+   "why": "Thinner, and its や runs off the edge."
+  },
+  {
+   "work": "nmaa-F1909.365",
+   "hand": "kokutei-1919-kana, pale on red",
+   "chosen": false,
+   "why": "Handsome, but it covers the flowers and could be any word."
+  },
+  {
+   "work": "chsdm-1941-31-212",
+   "hand": "kokutei-1919-kana, pale on the black hill",
+   "chosen": false,
+   "why": "Reads well, but it says night before it says at last."
+  },
+  {
+   "work": "chsdm-1948-134-55",
+   "hand": "kokutei-1919-kana, black over the hills",
+   "chosen": false,
+   "why": "The hills break the strokes."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1948-134-47"
+   ],
+   "text": [
+    "やっと"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "meaning and first use",
+   "works": [],
+   "text": [
+    "やっと",
+    "やっと終わった"
+   ]
+  },
+  {
+   "id": "clear",
+   "role": "use: the weather",
+   "works": [
+    "chsdm-1941-31-309"
+   ],
+   "text": [
+    "やっと晴れた"
+   ]
+  },
+  {
+   "id": "road",
+   "role": "use: the long road",
+   "works": [
+    "chsdm-1948-134-1",
+    "chsdm-1948-134-11",
+    "chsdm-1948-134-13",
+    "chsdm-1948-134-25",
+    "chsdm-1948-134-26",
+    "chsdm-1948-134-50"
+   ],
+   "text": [
+    "江戸から"
+   ]
+  },
+  {
+   "id": "kyoto",
+   "role": "use: arriving",
+   "works": [
+    "chsdm-1948-134-55"
+   ],
+   "text": [
+    "やっと京都に着いた。"
+   ]
+  },
+  {
+   "id": "meet",
+   "role": "use: meeting",
+   "works": [
+    "nmaa-F1902.205"
+   ],
+   "text": [
+    "やっと会えた"
+   ]
+  },
+  {
+   "id": "night",
+   "role": "the other meaning, barely",
+   "works": [
+    "chsdm-1941-31-212"
+   ],
+   "text": [
+    "やっと見えるくらいの明かり"
+   ]
+  },
+  {
+   "id": "plum",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1909.365"
+   ],
+   "text": [
+    "梅がやっと咲いた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "やっと: at last, finally; after a long wait or a lot of effort",
+   "source": "JMdict in Bunki dictionary, studio context やっと; デジタル大辞泉 やっと【漸と】1, 長い時間や労力を費やして実現・成立するさま, https://www.weblio.jp/content/%E3%82%84%E3%81%A3%E3%81%A8 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "It often sounds relieved",
+   "source": "Usage notes, studio context やっと: often carries relief or a sense of effort after a wait",
+   "kind": "fact"
+  },
+  {
+   "says": "やっと終わった finally finished",
+   "source": "studio context やっと; おわ in studio context 終わる",
+   "kind": "fact"
+  },
+  {
+   "says": "やっと晴れた finally cleared up",
+   "source": "studio context 晴れる, to clear up, はれる; やっと天候が定まった is in the example bank, sentence 4551",
+   "kind": "fact"
+  },
+  {
+   "says": "Hiroshige’s snowy Nihonbashi shows clear weather after snow",
+   "source": "The museum’s title, Clearing Weather after Snow, in design/studio/shelf/works.tsv (it prints “Show”); 雪晴 is on the print",
+   "kind": "fact"
+  },
+  {
+   "says": "The Tōkaidō ran from Nihonbashi in Edo to Sanjō bridge in Kyoto",
+   "source": "江戸・日本橋を起点に…三条大橋が終着地点である, 文化遺産オンライン, https://online.bunka.go.jp/heritages/detail/208625 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The six strips are in the order of the road: Nihonbashi, Hakone, Numazu, Kanaya, Nissaka, Tsuchiyama",
+   "source": "The museum’s numbers 1, 11, 13, 25, 26 and 50 of the series, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "江戸 えど, 京都 きょうと, 着く つく; the place reached takes に",
+   "source": "studio context 江戸, 京都 and 着く",
+   "kind": "reading"
+  },
+  {
+   "says": "やっと会えた finally got to meet",
+   "source": "studio context やっと, usage",
+   "kind": "fact"
+  },
+  {
+   "says": "やっと can also mean barely, only just",
+   "source": "JMdict in Bunki dictionary, studio context やっと; デジタル大辞泉 やっと【漸と】2, 足りてはいるが、余裕のないさま。かろうじて, https://www.weblio.jp/content/%E3%82%84%E3%81%A3%E3%81%A8",
+   "kind": "fact"
+  },
+  {
+   "says": "The print shows a night procession in the Hakone mountains",
+   "source": "Title Hakone: Night Procession in the Mountains, 箱根山中夜行の図, https://digitalcollections.american.edu/Documents/Detail/hakone-night-procession-in-the-mountains-hakone-sanchu-yagyo-no-zu/44900 (read 2026-12-24); the burning torches are seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "見える みえる, 明かり あかり",
+   "source": "studio context 見える and 明かり",
+   "kind": "reading"
+  },
+  {
+   "says": "梅 うめ plum; 咲く さく to bloom; the flower takes が",
+   "source": "studio context 梅 and 咲く",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the snow of Kameyama; its small っ is the copybook’s つ. Printed type lies over the pheasants’ snow and the red ground of the plum. The six strips of the road slide a little as you scroll.",
+ "not_checked": [
+  "やっと見えるくらいの明かり, やっと京都に着いた。 and やっと晴れた were put together for this page and no native reader has seen them.",
+  "梅がやっと咲いた。 was written for this page and no native reader has seen it.",
+  "The museums’ own pages for the prints and paintings weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The copybook names no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "chsdm-1948-134-47",
+    "title": "Kameyama, Snow Scene, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-47",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97979",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "slope",
+     "procession",
+     "castle"
+    ],
+    "acts": "A line of travellers climbs a steep white slope to a castle.",
+    "crop": "1440,95,1170,1790: the right side, clear of the title and the signature",
+    "px": "3000 across",
+    "watch": "The signature stands on the snow at the right edge: stop before x 2610.",
+    "ja": "東海道五拾三次之内 亀山 雪晴"
+   },
+   {
+    "id": "chsdm-1941-31-309",
+    "title": "Nihonbashi, Clearing Weather after Snow, in One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1856",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-309",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74769",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "bridge",
+     "river",
+     "Fuji"
+    ],
+    "acts": "The snow has stopped and the city shines under a clear sky.",
+    "crop": "300,300,2560,3930: the whole print inside its frame",
+    "px": "3084 across",
+    "watch": "Title boxes at the upper right.",
+    "ja": "名所江戸百景 日本橋雪晴"
+   },
+   {
+    "id": "chsdm-1948-134-1",
+    "title": "Nihon Bridge, Morning View, Nihonbashi, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-1",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97935",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "procession",
+     "morning"
+    ],
+    "acts": "A procession comes over the bridge at dawn.",
+    "crop": "700,650,1800,600",
+    "px": "3000 across",
+    "watch": "Signature at the lower right gate."
+   },
+   {
+    "id": "chsdm-1948-134-11",
+    "title": "Hakone Lake, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-11",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97940",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "mountain",
+     "lake",
+     "hats"
+    ],
+    "acts": "Only the hats show on a steep path.",
+    "crop": "890,1230,1800,600",
+    "px": "3000 across",
+    "watch": "The corners are cut in."
+   },
+   {
+    "id": "chsdm-1948-134-13",
+    "title": "Numazu Evening, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-13",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97942",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "river",
+     "walkers",
+     "mask"
+    ],
+    "acts": "Three travellers follow a river, one with a great mask on the back.",
+    "crop": "850,1190,1800,600",
+    "px": "3000 across",
+    "watch": "A fold runs down the middle."
+   },
+   {
+    "id": "chsdm-1948-134-25",
+    "title": "Kanaya, Travelers Crossing the Oigawa, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-25",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97955",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "river",
+     "crossing",
+     "bearers"
+    ],
+    "acts": "Loads and people go through a wide river on other people’s shoulders.",
+    "crop": "250,1130,1800,600",
+    "px": "3000 across",
+    "watch": "Signature at the right."
+   },
+   {
+    "id": "chsdm-1948-134-26",
+    "title": "Nissaka, The Murder-Stone, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-26",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97956",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "slope",
+     "stone",
+     "walkers"
+    ],
+    "acts": "People look at a stone in the road, and the road goes up.",
+    "crop": "900,1130,1800,600",
+    "px": "3000 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1948-134-50",
+    "title": "Tsuchi-yama, Spring Rain, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-50",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97983",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "rain",
+     "hats",
+     "stream"
+    ],
+    "acts": "Hats close together in the rain.",
+    "crop": "1410,2750,3960,1320",
+    "px": "6608 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1948-134-55",
+    "title": "Sanjo Bridge, Kyoto, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-55",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97988",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "river",
+     "city",
+     "hills"
+    ],
+    "acts": "The long bridge into Kyoto, with people crossing it.",
+    "crop": "1600,85,1150,1785: the right side, clear of title and signature",
+    "px": "3000 across",
+    "watch": "",
+    "ja": "東海道五拾三次大尾 京師 三条大橋"
+   },
+   {
+    "id": "chsdm-1941-31-212",
+    "title": "Night Trek",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-212",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74662",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; titles only",
+    "state": "checked",
+    "shows": [
+     "night",
+     "torches",
+     "slope",
+     "river"
+    ],
+    "acts": "Bearers climb a stony road at night by the light of tall torches.",
+    "crop": "520,1285,2380,2740",
+    "px": "3145 across",
+    "watch": "The signature at the left edge: start right of it.",
+    "ja": "五十三次名所図会 箱根 山中夜行の図"
+   },
+   {
+    "id": "nmaa-F1902.205",
+    "title": "Two pheasants on a snow bank",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "18th century?",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.205",
+    "page": "https://asia.si.edu/object/F1902.205/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text",
+    "state": "checked",
+    "shows": [
+     "pheasants",
+     "snow",
+     "gold",
+     "pair"
+    ],
+    "acts": "Two birds press together on a bank of snow.",
+    "crop": "170,180,3955,5250: the whole painting inside its mount",
+    "px": "4297 across",
+    "watch": "The lower half is almost bare and holds giant type.",
+    "ja": "雉図"
+   },
+   {
+    "id": "nmaa-F1909.365",
+    "title": "Plum blossoms",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Hon'ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.365",
+    "page": "https://asia.si.edu/object/F1909.365/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese sheet; a seal at the lower right",
+    "state": "checked",
+    "shows": [
+     "plum",
+     "buds",
+     "blossom",
+     "red"
+    ],
+    "acts": "One large flower is open among round buds.",
+    "crop": "70,70,1780,2370",
+    "px": "2545 across",
+    "watch": "The upper left is bare red and holds type."
+   }
+  ],
+  "moves": [
+   {
+    "id": "road-before-the-word",
+    "does": "The reader passes strip after strip of what has to be got through, and the word comes only at the end of it.",
+    "how": "Full-width strips of one series, cut to the people in them, then the last picture whole with the word under it.",
+    "state": "trial",
+    "seen_in": "やっと: six stations of the Tōkaidō, then the bridge into Kyoto",
+    "watch": "Cut each strip so close that the people can be seen."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 479481,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "After a long wait or a lot of effort, the thing you wanted has happened.",
+ "hands": [
+  "kokutei-1919-kana"
+ ],
+ "also_red": []
+}

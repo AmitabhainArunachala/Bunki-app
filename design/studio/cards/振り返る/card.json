@@ -1,0 +1,463 @@
+{
+ "word": "振り返る",
+ "reading": "ふりかえる",
+ "made_by": "maker-振り返る",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "Somebody has gone by and turns the head: the word stands on the bare silk where she has just been, and she looks back at it.",
+ "acts": "She walks off to the right and looks back over her shoulder at the word. Below, travellers look back at Fuji, a stag won’t, a year is laid out backward, tails swing, a wave goes back, and she returns, closer. The last button takes the reader back up the whole page.",
+ "directions": [
+  {
+   "idea": "Toyoharu’s woman walks off the page and looks back at the word",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Her eyes go to the letters. The turn of the head is the word."
+  },
+  {
+   "idea": "Hokusai’s stag seen from behind",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "It never turns its head. Kept for “Don’t look back”, which is what it does."
+  },
+  {
+   "idea": "Hiroshige’s travellers look back at Fuji",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "True, but small, and the word covers the mountain they look at. Kept for 後ろを振り返る."
+  },
+  {
+   "idea": "Hokusai’s standing courtesan",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "She looks down in front of her, not back."
+  },
+  {
+   "idea": "Type that turns round halfway down the page",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "逆 or 回る could do the same."
+  }
+ ],
+ "moves": [
+  "looked-back-at",
+  "object-fills-the-wall",
+  "bare-ground",
+  "done-twice"
+ ],
+ "grounds": [
+  "old gold silk",
+  "robe green",
+  "travelling-clothes blue",
+  "Hokusai’s bare paper",
+  "lacquer brown",
+  "grey evening sky"
+ ],
+ "season": "any",
+ "works": [
+  "nmaa-F1898.75",
+  "chsdm-1948-134-14",
+  "nmaa-F1904.259",
+  "nmaa-F1904.179-180",
+  "nmaa-F1904.257",
+  "nmaa-F1905.276"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "printed-form-too",
+  "several-works",
+  "no-text-on-detail",
+  "idea-to-the-foot",
+  "sentence-whole",
+  "multiply-widths",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1898.75",
+   "hand": "kokutei-1923-6",
+   "chosen": true,
+   "why": "The word is what she looks back at."
+  },
+  {
+   "work": "nmaa-F1898.75",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "One typeface for all four, but る runs into 返 and り is thin."
+  },
+  {
+   "work": "nmaa-F1898.75",
+   "hand": "maki-ryotan",
+   "chosen": false,
+   "why": "振 is spotted by its rubbing and looks like another hand beside 返."
+  },
+  {
+   "work": "nmaa-F1903.126",
+   "hand": "kokutei-1923-6",
+   "chosen": false,
+   "why": "She looks down in front of her; the file is only 1036 wide."
+  },
+  {
+   "work": "chsdm-1948-134-14",
+   "hand": "kokutei-1923-6",
+   "chosen": false,
+   "why": "The word hides Fuji."
+  },
+  {
+   "work": "nmaa-F1904.259",
+   "hand": "kokutei-1923-6",
+   "chosen": false,
+   "why": "The stag doesn’t turn."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.75"
+   ],
+   "text": [
+    "振り返る"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "振り返る"
+   ]
+  },
+  {
+   "id": "fuji",
+   "role": "use: behind you",
+   "works": [
+    "chsdm-1948-134-14"
+   ],
+   "text": [
+    "後ろを振り返る"
+   ]
+  },
+  {
+   "id": "deer",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1904.259"
+   ],
+   "text": [
+    "後ろを振り返るな。"
+   ]
+  },
+  {
+   "id": "year",
+   "role": "use: the past",
+   "works": [
+    "nmaa-F1904.179-180"
+   ],
+   "text": [
+    "一年を振り返る"
+   ]
+  },
+  {
+   "id": "swing",
+   "role": "the first kanji",
+   "works": [
+    "nmaa-F1904.257"
+   ],
+   "text": [
+    "振",
+    "尾を振る"
+   ]
+  },
+  {
+   "id": "return",
+   "role": "the second kanji",
+   "works": [
+    "nmaa-F1905.276"
+   ],
+   "text": [
+    "返",
+    "寄せては返す波"
+   ]
+  },
+  {
+   "id": "end",
+   "role": "a sentence, and the way back",
+   "works": [
+    "nmaa-F1898.75"
+   ],
+   "text": [
+    "名前を呼ばれて、振り返った。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "振り返る ふりかえる is a verb: to look back, to look over one’s shoulder, to think back on",
+   "source": "Bunki dictionary, studio context 振り返る",
+   "kind": "fact"
+  },
+  {
+   "says": "後ろを振り返る look back",
+   "source": "Bunki dictionary, studio context 後ろ, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "後ろを振り返るな。 Don’t look back.",
+   "source": "example bank, sentence 98",
+   "kind": "fact"
+  },
+  {
+   "says": "な after a verb in its dictionary form tells somebody not to do it",
+   "source": "example bank, sentence 98: 振り返るな is given as “don’t look back”",
+   "kind": "fact"
+  },
+  {
+   "says": "一年を振り返る look back over the year",
+   "source": "https://nativecamp.net/heync/question/23665 gives 一年を振り返る as “look back on the past year”; Bunki dictionary, studio context 過去 has 過去を振り返る, look back on the past",
+   "kind": "fact"
+  },
+  {
+   "says": "振: on シン; kun ふる; swing, shake, wave; its left part 扌 is a hand",
+   "source": "Bunki dictionary, studio context 振り返る and 振る; the red part is 扌, 手 as a left-hand part: same entry, and https://www.dong-chinese.com/wiki/振, 扌 gives the meaning, 辰 the sound (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "尾を振る おをふる wag its tail",
+   "source": "Bunki dictionary, studio context 尾, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "返: on ヘン; kun かえす, かえる; return, turn back; its part 辶 has to do with going along a road",
+   "source": "Bunki dictionary, studio context 振り返る, 返す and 引き返す; 辶: https://www.weblio.jp/content/之繞, as a part it has to do with 道を行くこと, 歩くこと, 道 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "寄せては返す is said of waves that break on the shore and go back",
+   "source": "https://www.nihongomaster.com/dictionary/entry/105424/yosetehakaesu",
+   "kind": "fact"
+  },
+  {
+   "says": "The twelve panels stand for the twelve months. The right screen comes first, from the bird on the snowy branch to the lotus; the left goes from the rooster to the puppies",
+   "source": "The museum’s title for F1904.179-180, in design/studio/shelf/works.tsv; the order of the panels at https://global.canon/en/tsuzuri/works/39.html",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "The pictures are cropped. The brushed characters come from four school copybooks: the word was laid on the silk and 返 in the sky of the waves, 振 stands under the horses, and one part of 振 and of 返 was turned red. Printed words were set on the deer, the waves and the silk beside the woman. The twelve panels were cut out of their gold mounts and set with the latest month first, so that the year runs backward from the top right.",
+ "not_checked": [
+  "名前を呼ばれて、振り返った。 is our own sentence and no native reader has seen it.",
+  "The museums’ own web pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Which month each panel stands for is worked out from the order of the panels; neither the museum’s title nor Canon’s page names them, so the page doesn’t either.",
+  "The card has been photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "toyoharu",
+    "name": "Utagawa Toyoharu",
+    "ja": "歌川豊春",
+    "lived": "1735-1814",
+    "did": "painter and print designer",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1898.75"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1898.75",
+    "title": "Woman walking in a breeze",
+    "ja": "",
+    "maker": "toyoharu",
+    "maker_as_given": "Utagawa Toyoharu (1735-1814)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.75",
+    "page": "https://asia.si.edu/object/F1898.75/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "woman from behind",
+     "turned head",
+     "robe",
+     "wind",
+     "sandals",
+     "bare silk"
+    ],
+    "acts": "A woman walks off to the right and turns her head back over her shoulder.",
+    "crop": "Box 486,3190,4520,8040 for the whole figure; 2590,3400,1735,2500 for the face.",
+    "px": "5971 across, with the mount",
+    "watch": "The signature stands at the right edge of the silk: the crop ends before it."
+   },
+   {
+    "id": "chsdm-1948-134-14",
+    "title": "Hara, Fuji at Daybreak, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "東海道五拾三次之内 原 朝之富士",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-14",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1948-134-14",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is the print’s own title",
+    "state": "checked",
+    "shows": [
+     "travellers",
+     "hat",
+     "Mount Fuji",
+     "reeds",
+     "porter"
+    ],
+    "acts": "The woman in front lifts her hat and looks back past the others to Fuji.",
+    "crop": "Box 352,128,1508,1765.",
+    "px": "3000 across",
+    "watch": "The fold of the sheet runs down the right part."
+   },
+   {
+    "id": "nmaa-F1904.259",
+    "title": "Deer",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.259",
+    "page": "https://asia.si.edu/object/F1904.259/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "stag from behind",
+     "antlers",
+     "bare paper"
+    ],
+    "acts": "A stag that doesn’t turn its head.",
+    "crop": "Box 84,120,2616,3580.",
+    "px": "2787 across",
+    "watch": "One note on the wall says it is looking round. It isn’t: only the back of the head shows."
+   },
+   {
+    "id": "nmaa-F1904.179-180",
+    "title": "Birds, Animals, and Plants Representing the Twelve Months",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1820-1835",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.179-180",
+    "page": "https://asia.si.edu/object/F1904.179-180/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "cherry",
+     "fox",
+     "iris",
+     "tortoises",
+     "lotus",
+     "rooster",
+     "chrysanthemums",
+     "maple",
+     "geese",
+     "puppies"
+    ],
+    "acts": "Twelve panels, a whole year side by side.",
+    "crop": "Each painted panel cut out of its gold mount.",
+    "px": "4737 across for both screens, about 330 a panel",
+    "watch": "Too small for one panel to fill a phone."
+   },
+   {
+    "id": "nmaa-F1904.257",
+    "title": "Horses",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.257",
+    "page": "https://asia.si.edu/object/F1904.257/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "horses",
+     "tails",
+     "manes",
+     "line drawing"
+    ],
+    "acts": "Horses whose tails sweep round, one with its head turned back.",
+    "crop": "Box 90,70,2530,3500.",
+    "px": "2692 across",
+    "watch": "Pencil number at the upper right corner of the sheet."
+   },
+   {
+    "id": "nmaa-F1905.276",
+    "title": "Breaking Waves",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1847",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.276",
+    "page": "https://asia.si.edu/object/F1905.276/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "wave",
+     "foam",
+     "cliff",
+     "pines",
+     "bare sky"
+    ],
+    "acts": "A wave rears and curls back on itself.",
+    "crop": "Box 930,1550,9400,22000, above the signature.",
+    "px": "11269 across, with the mount",
+    "watch": "A very large file: open it cropped."
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "looked-back-at",
+    "does": "The brushed word stands in the bare part of a picture where a figure’s eyes are going, so that the figure looks at the word.",
+    "how": "Find a figure whose head turns towards empty silk or sky, crop so that the emptiness is as wide as one character, and stand the column there.",
+    "state": "trial",
+    "seen_in": "振り返る, first screen",
+    "watch": "Check which way the body faces. Many figures only look down in front of them."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 866966,
+  "minutes": 18,
+  "tries": 3
+ },
+ "line": "振り返る is what you do after you have gone by: you turn and look at what is behind you, or at what is past.",
+ "hands": [
+  "kokutei-1923-6",
+  "kokutei-1919-kana",
+  "kokutei-1920-4",
+  "kokutei-1918-2"
+ ],
+ "spacing": "eye",
+ "plan_changes": [
+  "振 no longer lies over the horses: it stands under them, with its hand in red.",
+  "返 is smaller, clear of the pine, with the road in red.",
+  "The last picture is her face alone."
+ ]
+}

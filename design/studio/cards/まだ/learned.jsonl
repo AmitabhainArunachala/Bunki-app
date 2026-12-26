@@ -1,0 +1,1 @@
+{"tag":"behind-the-object","rule":"To put a painted stem back in front of a letter, pick it out by hue angle in LAB, not by lightness: on a blotched coloured ground the hue stays flat.","because":"まだ: on the red plum sheet a lightness mask picked up every cloud in the ground and a hue mask gave clean stems at once.","kind":"worked"}

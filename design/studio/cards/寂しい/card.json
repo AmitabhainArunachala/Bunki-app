@@ -1,0 +1,474 @@
+{
+ "word": "寂しい",
+ "reading": "さびしい",
+ "made_by": "maker-寂しい",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "One is left by itself: on a tall bare silk a single white heron has turned its head back into its own feathers, and across from it the last letter of the word, い, has been left alone, far below the rest.",
+ "acts": "寂 and し stand together at the top, い by itself a long way down, across from the one heron. Then one man on a raft beside five birds, one snipe over a marsh, one pigeon with a few grains, a room when the guests have gone, and only on the last screen two: a pair of pheasants, for 寂しくない.",
+ "directions": [
+  {
+   "idea": "One heron under a willow; the word comes down the bare silk and its last letter is left alone, level with the bird",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "The word is as alone as the bird, and it still reads at once."
+  },
+  {
+   "idea": "One spoonbill folded into itself, the word on the empty silk above",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "A title over a bird; the file is only 909 px across."
+  },
+  {
+   "idea": "The word lies on the green floor of Hiroshige’s Moon Cape after the guests have gone",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The room is full of things to look at. It is stronger lower down, with the sentence that says what happened."
+  },
+  {
+   "idea": "One pigeon and a few grains, the word in the bare paper above",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "It looks busy eating, not lonely."
+  }
+ ],
+ "moves": [
+  "left-behind",
+  "bare-ground",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "the heron’s bare silk",
+  "Hokusai’s paper",
+  "brown silk at dusk",
+  "the light wall of the bowl’s photograph",
+  "green floor mats",
+  "snow"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1902.274",
+  "nmaa-F1904.206",
+  "nmaa-F1904.372",
+  "nmaa-F1904.222",
+  "nmaa-F1896.99",
+  "chsdm-1941-31-306",
+  "nmaa-F1902.205"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": [
+   {
+    "id": "",
+    "take": "",
+    "leave": ""
+   }
+  ]
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1902.274",
+   "hand": "yuji-boku, い set apart below, level with the bird’s feet",
+   "chosen": true,
+   "why": "The word and the bird are left alone in the same silk."
+  },
+  {
+   "work": "nmaa-F1902.274",
+   "hand": "yuji-boku, evenly spaced, い beside the tail",
+   "chosen": false,
+   "why": "い touches the feathers, and the word is only a title."
+  },
+  {
+   "work": "nmaa-F1904.123",
+   "hand": "yuji-boku, above the bird",
+   "chosen": false,
+   "why": "Softer picture, and the letters could be any word."
+  },
+  {
+   "work": "chsdm-1941-31-306",
+   "hand": "yuji-boku in white on the floor",
+   "chosen": false,
+   "why": "Handsome, but it could also say 留守, and three cards share the print."
+  },
+  {
+   "work": "nmaa-F1904.222",
+   "hand": "yuji-boku, in the bare paper above",
+   "chosen": false,
+   "why": "The bird looks busy, not lonely."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1902.274"
+   ],
+   "text": [
+    "寂しい"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning, and what you say to someone leaving",
+   "works": [],
+   "text": [
+    "寂しい",
+    "さみしい",
+    "寂しくなります"
+   ]
+  },
+  {
+   "id": "alone",
+   "role": "use: a person alone",
+   "works": [
+    "nmaa-F1904.206"
+   ],
+   "text": [
+    "一人だと寂しい"
+   ]
+  },
+  {
+   "id": "dusk",
+   "role": "use: a place or an hour with nobody in it",
+   "works": [
+    "nmaa-F1904.372"
+   ],
+   "text": [
+    "寂しい秋の夕暮れ"
+   ]
+  },
+  {
+   "id": "mouth",
+   "role": "use: something is missing",
+   "works": [
+    "nmaa-F1904.222"
+   ],
+   "text": [
+    "口が寂しい"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1896.99"
+   ],
+   "text": [
+    "寂",
+    "静寂",
+    "静"
+   ]
+  },
+  {
+   "id": "room",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-306"
+   ],
+   "text": [
+    "みんなが帰って、寂しくなった。"
+   ]
+  },
+  {
+   "id": "pair",
+   "role": "the opposite",
+   "works": [
+    "nmaa-F1902.205"
+   ],
+   "text": [
+    "一緒なら寂しくない"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "寂しい さびしい: lonely, of a person or of a place with nobody about",
+   "source": "Bunki dictionary, studio context 寂しい; デジタル大辞泉 寂しい, https://kotobank.jp/word/寂しい-511690 (read 2026-12-24): 仲間や相手になる人がいなくて心細い; 人の気配がなくて、ひっそりとしている",
+   "kind": "fact"
+  },
+  {
+   "says": "寂しい is also said さみしい; さびしい is the standard form",
+   "source": "デジタル大辞泉 寂しい, https://kotobank.jp/word/寂しい-511690 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "寂しくなります, said to someone who is leaving: I’ll miss you",
+   "source": "example bank, sentence 1348, 寂しくなります。 i ’ll miss you; Bunki dictionary, studio context 寂しい, usage: 寂しくなる is common when someone is about to leave",
+   "kind": "fact"
+  },
+  {
+   "says": "一人だと寂しい it’s lonely on your own",
+   "source": "Bunki dictionary, studio context 寂しい, usage: 一人だと寂しい, it feels lonely being alone",
+   "kind": "fact"
+  },
+  {
+   "says": "寂しい秋の夕暮れ a lonely autumn evening",
+   "source": "Written for this page. 寂しい before a place or time: デジタル大辞泉 寂しい, https://kotobank.jp/word/寂しい-511690 (read 2026-12-24), 寂しい夜道; 夕暮れ: studio context 夕暮れ",
+   "kind": "fact"
+  },
+  {
+   "says": "Tan’yū’s painting shows a snipe rising from a marsh at autumn dusk",
+   "source": "The museum’s label: the painting carries Saigyō’s poem, “From a marsh at autumn twilight / Snipes that rise and wing away”, https://asia-archive.si.edu/object/F1904.372/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "口が寂しい: feel like nibbling something",
+   "source": "デジタル大辞泉 寂しい, https://kotobank.jp/word/寂しい-511690 (read 2026-12-24), example 口が寂しい; 口寂しい, おなかはへっていないが、なにかをたべたりすったりしたくなるようす, https://www.diqt.net/ja/words/2044318 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "寂 is read ジャク, セキ and さび",
+   "source": "Bunki dictionary, studio context 寂しい, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "寂 has 宀, a roof, at its top",
+   "source": "Bunki dictionary, studio context 寂しい, parts 宀 冖 叔 尗 上 卜 一 小; 宀 is radical 40, the roof, https://www.japandict.com/radical/宀 (listed in a search 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "静寂 せいじゃく silence; 静 quiet",
+   "source": "Bunki dictionary, studio context 静寂",
+   "kind": "fact"
+  },
+  {
+   "says": "静 is brushed inside the bowl, and a house with a roof on its side",
+   "source": "Seen in the museum’s photograph at full size; the museum’s title is Tea bowl with design of mountain retreat",
+   "kind": "fact"
+  },
+  {
+   "says": "みんなが帰って、寂しくなった。 Everyone went home, and it got lonely.",
+   "source": "Written for this page; 寂しくなる: Bunki dictionary, studio context 寂しい, usage; 帰る of a guest: studio context 帰る",
+   "kind": "fact"
+  },
+  {
+   "says": "一緒なら寂しくない together, it isn’t lonely",
+   "source": "Written for this page; 一緒: studio context 一緒",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The brushed 寂しい was laid into the bare silk of Itchō’s heron. The brushed 寂 in the middle was cut from its book, and its roof made red. Printed type lies on the raft, the marsh, the pigeon’s paper, the floor of the room and the pheasants’ snow. Beside the bowl the light wall of the photograph goes on in a flat tone.",
+ "not_checked": [
+  "寂しい秋の夕暮れ, みんなが帰って、寂しくなった。 and 一緒なら寂しくない were written for this page and no native reader has seen them.",
+  "Most museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "itcho",
+    "name": "Hanabusa Itchō",
+    "ja": "英一蝶",
+    "lived": "1652-1724",
+    "does": "painter"
+   },
+   {
+    "id": "ihachi",
+    "name": "Ogata Ihachi (Kyoto Kenzan II)",
+    "ja": "",
+    "lived": "active 1720-1760",
+    "does": "potter"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1902.274",
+    "title": "Heron and willow",
+    "maker": "itcho",
+    "maker_as_given": "Hanabusa Itcho 英一蝶 (1652-1724)",
+    "date": "late 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.274",
+    "page": "https://asia.si.edu/object/F1902.274/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "heron",
+     "willow",
+     "bare silk"
+    ],
+    "acts": "One white heron stands on a stump and turns its head back into its feathers.",
+    "crop": "265,1694,1193,2304: the silk, without the empty top and the foot",
+    "px": "1729 across the scroll, 1230 across the silk",
+    "watch": "Shown at about its own size. No tighter."
+   },
+   {
+    "id": "nmaa-F1904.206",
+    "title": "Landscape: boatman poling his raft",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.206",
+    "page": "https://asia.si.edu/object/F1904.206/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "raft",
+     "man",
+     "birds",
+     "river"
+    ],
+    "acts": "One man on a long raft; five birds keep together beside it.",
+    "crop": "40,14,2440,2320",
+    "px": "3300 across",
+    "watch": "Inscription at the right edge is outside the crop."
+   },
+   {
+    "id": "nmaa-F1904.372",
+    "title": "Snipe Over a Marsh from the Three Dusks",
+    "maker": "kano-tanyu",
+    "maker_as_given": "Kano Tan'yu 狩野探幽 (1602-1674)",
+    "date": "1665",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.372",
+    "page": "https://asia.si.edu/object/F1904.372/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "snipe",
+     "marsh",
+     "reeds",
+     "dusk"
+    ],
+    "acts": "A single snipe flies up from a grey marsh.",
+    "crop": "2150,3080,3300,3670: clear of the poem and the signature",
+    "px": "10139 across",
+    "watch": "The poem stands just above this crop."
+   },
+   {
+    "id": "nmaa-F1904.222",
+    "title": "Pigeon",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.222",
+    "page": "https://asia.si.edu/object/F1904.222/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "pigeon",
+     "grains",
+     "bare paper"
+    ],
+    "acts": "One pigeon bends to a few grains.",
+    "crop": "380,30,2300,2080",
+    "px": "3300 across",
+    "watch": "Somebody’s robe shows at the right edge of the print and at the lower left: say that nobody can be seen, not that nobody is there."
+   },
+   {
+    "id": "nmaa-F1896.99",
+    "title": "Tea bowl with design of mountain retreat",
+    "maker": "ihachi",
+    "maker_as_given": "Ogata Ihachi (Kyoto Kenzan II) (active 1720-1760)",
+    "date": "mid 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1896.99",
+    "page": "https://asia.si.edu/object/F1896.99/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "tea bowl",
+     "house",
+     "writing"
+    ],
+    "acts": "A house with a wide roof on the side, and 静 brushed inside.",
+    "crop": "250,330,2000,2100",
+    "px": "2486 across",
+    "watch": "Only the single character 静 is spoken of."
+   },
+   {
+    "id": "nmaa-F1902.205",
+    "title": "Two pheasants on a snow bank",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "18th century?",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.205",
+    "page": "https://asia.si.edu/object/F1902.205/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "pheasants",
+     "snow",
+     "gold",
+     "pair"
+    ],
+    "acts": "Two birds press together on a bank of snow.",
+    "crop": "195,200,3890,5180",
+    "px": "4297 across",
+    "watch": "",
+    "ja": "雉図"
+   },
+   {
+    "id": "chsdm-1941-31-306",
+    "title": "Moon Cape (Tsuki-no-misaki), from One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-306",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74766",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; no text used",
+    "state": "checked",
+    "shows": [
+     "moon",
+     "room",
+     "dishes",
+     "sea"
+    ],
+    "acts": "A room after the guests have left it, with the moon up.",
+    "crop": "445,732,1845,2772: without the title, the signature, the shadow at the left and the robe at the right edge",
+    "px": "2912 across",
+    "watch": "Somebody’s robe shows at the right edge of the print and at the lower left: say that nobody can be seen, not that nobody is there."
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "left-behind",
+    "does": "One letter of the brushed word is left by itself, far below the others and level with the one figure in the picture, so that both are alone.",
+    "how": "Keep the first letters close together on the bare part, leave three times their gap, and set the last one large enough to be found at once, in the same column.",
+    "state": "trial",
+    "seen_in": "寂しい: い stands alone across from one heron",
+    "watch": "Too far down, and off the first screen, the word can no longer be read as one."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 459636,
+  "minutes": 16,
+  "tries": 2
+ },
+ "hands": [
+  "yuji-boku",
+  "maki-ryotan"
+ ]
+}

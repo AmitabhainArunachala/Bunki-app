@@ -1,0 +1,18 @@
+/* 寂しい. One of something on every screen, and two only on the last. Grounds are sampled from each work's own silk, paper or photograph. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 752u; background: #d7c0a5; }
+.hit { left: 14u; top: 4u; width: 250u; height: 440u; cursor: pointer; }
+#meaning { height: 344u; background: #d7c1a5; }
+#alone { height: 370u; background: #ded0b4; }
+#dusk { height: 433u; background: #b39c72; }
+#mouth { height: 352u; background: #daceb0; }
+#kanji { height: 1130u; background: #f1ede9; }
+#big { left: 45u; top: 22u; width: 300u; height: 318u; cursor: pointer; }
+#big img { width: 300u; }
+#bowl { position: absolute; left: 0; top: 420u; width: 390u; }
+#room { height: 585u; background: #2b7a69; color: #fbf3df; }
+#pair { height: 518u; background: #b1986d; }
+#credits { color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }
+#dusk .h, #pair .h { color: #850d02; }
+#room { color: #fff; }

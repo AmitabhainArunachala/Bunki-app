@@ -1,0 +1,464 @@
+{
+ "word": "直す",
+ "reading": "なおす",
+ "tier": "picture",
+ "state": "ready",
+ "line": "Something is broken, untidy or wrong, and a hand puts it right.",
+ "idea": "The word is broken and mended together with the bowl: the bowl’s real gold seams run on over the brush strokes, and every section after it shows another thing being put right by hand.",
+ "acts": "直す lies on a cracked black tea bowl under the gold that mended it. A castle roof is fixed, hair is put up with a comb, a mat is held together in straight stitches, characters are written on a door, and at the end a second bowl has been mended with gold.",
+ "directions": [
+  {
+   "idea": "The word laid on a mended black bowl with the gold seams running over its strokes",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "Only a word for mending can be cracked and mended with the bowl. The word happens to its own letters."
+  },
+  {
+   "idea": "Black word on the bare wall, the mended bowl below",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "Clear, but it is a label over a product photograph. 茶碗 could stand there."
+  },
+  {
+   "idea": "Pale word on the patched indigo mat",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Handsome, but patches say cloth or poverty before they say mend. Kept for the kanji."
+  },
+  {
+   "idea": "Type alone: a character set wrong, then set right",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "It needs a wrong character on the page, which a learner could take in."
+  },
+  {
+   "idea": "The word in the colour of the gold itself, so that it grows out of the seams",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The seams vanish into the strokes and the mend can’t be seen."
+  }
+ ],
+ "moves": [
+  "mended-with-the-object",
+  "object-fills-the-wall",
+  "one-giant",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "black glaze",
+  "the grey floor under the bowl",
+  "straw sky and blue water",
+  "old brown silk",
+  "patched indigo",
+  "aged paper",
+  "white, with a pink bowl"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1894.16",
+  "chsdm-1948-134-35",
+  "nmaa-F1898.114",
+  "chsdm-2017-15-1",
+  "nmaa-F1904.214",
+  "nmaa-F1895.1"
+ ],
+ "texts": [],
+ "hands": [
+  "kokutei-1920-4",
+  "kokutei-1919-kana"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1894.16",
+   "hand": "kokutei-1920-4 with kokutei-1919-kana, pale, seams over the strokes",
+   "chosen": true,
+   "why": "The word itself is mended."
+  },
+  {
+   "work": "nmaa-F1894.16",
+   "hand": "azuma-yoshisada, pale",
+   "chosen": false,
+   "why": "Fine, but lighter, and its 直 and す come from two books."
+  },
+  {
+   "work": "nmaa-F1894.16",
+   "hand": "azuma-yoshisada, in the gold of the seams",
+   "chosen": false,
+   "why": "The seams disappear in it."
+  },
+  {
+   "work": "nmaa-F1894.16",
+   "hand": "kokutei-1920-4, red",
+   "chosen": false,
+   "why": "Strong, but it looks printed on, and it reads less fast."
+  },
+  {
+   "work": "nmaa-F1894.16",
+   "hand": "kokutei-1920-4, black on the wall above the bowl",
+   "chosen": false,
+   "why": "A label over an object."
+  },
+  {
+   "work": "nmaa-F1898.3",
+   "hand": "kokutei-1920-4, black on the pale bowl",
+   "chosen": false,
+   "why": "The seams are brown in the photograph, and the word is small."
+  },
+  {
+   "work": "nmaa-F1895.1",
+   "hand": "matsudaira-fumai, black",
+   "chosen": false,
+   "why": "The crackle takes the eye from the mend."
+  },
+  {
+   "work": "chsdm-2017-15-1",
+   "hand": "azuma-yoshisada, pale",
+   "chosen": false,
+   "why": "Handsome, but it doesn’t say mend at once."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1894.16"
+   ],
+   "text": [
+    "直す"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "直す",
+    "治す"
+   ]
+  },
+  {
+   "id": "roof",
+   "role": "use: fix what is broken",
+   "works": [
+    "chsdm-1948-134-35"
+   ],
+   "text": [
+    "屋根を直す"
+   ]
+  },
+  {
+   "id": "hair",
+   "role": "use: put in order",
+   "works": [
+    "nmaa-F1898.114"
+   ],
+   "text": [
+    "髪を直す"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "chsdm-2017-15-1"
+   ],
+   "text": [
+    "直",
+    "目",
+    "正直",
+    "直線"
+   ]
+  },
+  {
+   "id": "again",
+   "role": "use: after a verb",
+   "works": [
+    "nmaa-F1904.214"
+   ],
+   "text": [
+    "書き直す"
+   ]
+  },
+  {
+   "id": "gold",
+   "role": "a sentence, the mend finished",
+   "works": [
+    "nmaa-F1895.1"
+   ],
+   "text": [
+    "茶碗を金で直した"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "直す なおす: to repair, to mend, to fix, to put right; what is fixed takes を",
+   "source": "JMdict in Bunki dictionary, studio context 直す, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The gold lines on the black bowl are where it was mended",
+   "source": "“Gold lacquer repairs”, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1894.16 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "なおす for healing is usually written 治す",
+   "source": "JMdict in Bunki dictionary, studio context 直す, usage notes; デジタル大辞泉, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499",
+   "kind": "fact"
+  },
+  {
+   "says": "屋根を直す fix the roof",
+   "source": "デジタル大辞泉 直す has 雨漏りの箇所を直す, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499; 屋根を修理する is in the Bunki dictionary, studio context 屋根",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Yoshida, workers are repairing the castle’s roof and walls",
+   "source": "https://store.adachi-hanga.com/en/products/uk_hiroshige047 (read 2026-12-24); seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "髪を直す tidy one’s hair",
+   "source": "デジタル大辞泉 直す has 化粧を直す, and 精選版日本国語大辞典 直す ④(イ), 形をもとのように整える, of putting one’s dress in order, both at https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499 (read 2026-12-24); the phrase itself: https://kanji.jepang.org/en/kosakata/%E9%AB%AA%E3%82%92%E7%9B%B4%E3%81%99",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows a figure doing the hair, with a comb",
+   "source": "The museum’s title, Yujo doing her hair, in design/studio/shelf/works.tsv; the comb is seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "直 is read チョク and ジキ, and なお in なおす",
+   "source": "JMdict in Bunki dictionary, studio context 直す, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "直 means straight, and 直す grew out of “make straight”",
+   "source": "精選版日本国語大辞典 直す, まっすぐにするの意から, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499 (read 2026-12-24); 直線 straight line in studio context 直線",
+   "kind": "fact"
+  },
+  {
+   "says": "目, an eye, is the middle part of 直, and the character showed an eye looking straight ahead",
+   "source": "漢字／漢和／語源辞典, https://okjiten.jp/kanji373.html, an eye with a mark over it, まっすぐ見つめる (read 2026-12-24); parts 十 目 in Bunki dictionary, studio context 直す",
+   "kind": "fact"
+  },
+  {
+   "says": "The mat is made of patches held by a dense network of stitching",
+   "source": "https://www.cooperhewitt.org/2018/07/19/pieced-and-patched/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "正直 しょうじき honest",
+   "source": "JMdict in Bunki dictionary, studio context 正直",
+   "kind": "fact"
+  },
+  {
+   "says": "直線 ちょくせん a straight line",
+   "source": "JMdict in Bunki dictionary, studio context 直線",
+   "kind": "fact"
+  },
+  {
+   "says": "After a verb stem 直す means doing the action over, so that it is better: 書き直す かきなおす write again",
+   "source": "JMdict in Bunki dictionary, studio context 直す and 書き直す; デジタル大辞泉 直す ⑤, もっとよくなるように、改めてもう一度する意を表す, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499",
+   "kind": "fact"
+  },
+  {
+   "says": "茶碗を金で直した I mended the tea bowl with gold.",
+   "source": "Written for this page. 茶碗 ちゃわん, a bowl for rice or for tea, studio context 茶碗; the mend is the museum’s “Gold lacquer repair”, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1895.1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The gold on the pink bowl is a repair",
+   "source": "“Gold lacquer repair”, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1895.1 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped. The word was laid over the photograph of the black bowl and the bowl’s own gold seams were kept in front of it. The great 直 was laid into the photograph of the mat, its eye in gold. Printed type lies on the roof print, the hair painting, the mat and the calligrapher.",
+ "wanted": [],
+ "not_checked": [
+  "茶碗を金で直した, the last sentence, was written for this page and no native reader has seen it.",
+  "The pages for Yoshida, the hair painting and the calligrapher weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "mended-with-the-object",
+    "does": "The word lies on a broken and mended thing, and the real mend passes over the strokes, so that the word is mended too.",
+    "how": "Lay the letters into the photograph, then put back only the mend’s own pixels, picked by their colour.",
+    "state": "trial",
+    "seen_in": "直す: gold seams of a black tea bowl",
+    "watch": "The seam must cross the strokes, not run along their edge."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1894.16",
+    "title": "Tea bowl, unknown Raku ware workshop",
+    "maker": "unknown",
+    "maker_as_given": "Doraku",
+    "date": "17th or 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1894.16",
+    "page": "https://asia.si.edu/object/F1894.16/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese ware; no text shown",
+    "state": "checked",
+    "shows": [
+     "tea bowl",
+     "black glaze",
+     "gold seams",
+     "mend"
+    ],
+    "acts": "A black bowl broke and the gold that mended it runs down it like a river.",
+    "crop": "1800,2300,2060,3530",
+    "px": "5519 across",
+    "watch": "The gold is thin: under about 0.4 of full size it fades."
+   },
+   {
+    "id": "chsdm-1948-134-35",
+    "title": "Yoshida (Toyokawa Bridge), in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-35",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97966",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "castle",
+     "scaffold",
+     "roof",
+     "workers",
+     "river"
+    ],
+    "acts": "Workers mend a castle roof, and one hangs out from a pole to look.",
+    "crop": "1690,150,1170,1640: the right third, clear of the title",
+    "px": "3000 across",
+    "watch": "The lower right corner of the print is rounded.",
+    "ja": "東海道五拾三次之内 吉田 豊川橋"
+   },
+   {
+    "id": "nmaa-F1898.114",
+    "title": "Yujo doing her hair",
+    "maker": "unknown",
+    "maker_as_given": "Hishikawa Moroyasu",
+    "date": "18th century?",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.114",
+    "page": "https://asia.si.edu/object/F1898.114/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "figure",
+     "hair",
+     "comb",
+     "striped robe"
+    ],
+    "acts": "Both arms are up in the hair and the whole body bends with it.",
+    "crop": "52,225,2380,4860: the whole painting inside its mount",
+    "px": "2489 across",
+    "watch": "The signature stands at the lower right."
+   },
+   {
+    "id": "chsdm-2017-15-1",
+    "title": "Child's sleeping mat (boro shikimono)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "2017-15-1",
+    "page": "https://www.cooperhewitt.org/2018/07/19/pieced-and-patched/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese textile; no text",
+    "state": "checked",
+    "shows": [
+     "patches",
+     "indigo",
+     "stitches",
+     "mend"
+    ],
+    "acts": "Patch on patch, held by straight rows of stitches.",
+    "crop": "The third quarter from the left, full height",
+    "px": "7254 across",
+    "watch": "The pale and plaid patches fight type: keep to the dark ones."
+   },
+   {
+    "id": "nmaa-F1904.214",
+    "title": "The Calligrapher",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.214",
+    "page": "https://asia.si.edu/object/F1904.214/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the text is two characters on a door",
+    "state": "checked",
+    "shows": [
+     "brush",
+     "writing",
+     "door",
+     "inkstone"
+    ],
+    "acts": "Someone writes great characters with a long brush.",
+    "crop": "330,330,7980,10920: the whole sheet inside its edge",
+    "px": "8554 across",
+    "watch": "The upper left is bare paper and holds type."
+   },
+   {
+    "id": "nmaa-F1895.1",
+    "title": "Korakuen ware tea bowl",
+    "maker": "unknown",
+    "maker_as_given": "Yasuke Kyuraku II",
+    "date": "circa 1830-40",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1895.1",
+    "page": "https://asia.si.edu/object/F1895.1/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese ware; no text",
+    "state": "checked",
+    "shows": [
+     "tea bowl",
+     "crackle",
+     "gold seam",
+     "mend"
+    ],
+    "acts": "One bright line of gold comes down from the rim among fine crackle.",
+    "crop": "1000,500,1620,1905",
+    "px": "3000 across",
+    "watch": "The wall is pure white, so the ground can go on without an edge."
+   }
+  ]
+ },
+ "also_red": [
+  "直した"
+ ],
+ "cost": {
+  "tokens": 1207863,
+  "minutes": 14,
+  "tries": 3
+ },
+ "made_by": "maker-直す"
+}

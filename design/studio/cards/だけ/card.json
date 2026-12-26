@@ -1,0 +1,510 @@
+{
+ "word": "だけ",
+ "reading": "だけ",
+ "made_by": "mender-だけ",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The picture takes the noun’s place: だけ stands right after one small island in a lake that is otherwise bare paper, so that the first screen reads “only the island”. Every section after it holds one thing and a great deal of nothing.",
+ "acts": "だけ is written right after an island. One fisherman sits under a tall empty sky, one cup is counted two ways, people run as fast as they can, someone eats, someone rests, and at the end one egret is left.",
+ "directions": [
+  {
+   "idea": "だけ written right after a single island in a bare lake, so picture and word make one phrase",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a particle can stand after a picture like this. The word does its own grammar."
+  },
+  {
+   "idea": "The word on the empty silk above one fisherman",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The most beautiful single picture, but waiting, fishing or boredom could stand there too. It comes second, with 一人だけ."
+  },
+  {
+   "idea": "Fuji in mist with the word under it",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Grey on grey, and mist says vague before it says only."
+  },
+  {
+   "idea": "One bird of silver with the word under it",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The waves below are as strong as the bird, so nothing has been left out."
+  },
+  {
+   "idea": "Hokusai’s Kajikazawa, the fisherman on the rock",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "There are two people on that rock: a child sits behind the fisherman. 一人だけ would be false."
+  }
+ ],
+ "moves": [
+  "picture-is-the-noun",
+  "bare-ground",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "pale paper",
+  "warm bare silk",
+  "white",
+  "rain grey",
+  "sky yellow",
+  "aged paper",
+  "brown silk"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1907.643",
+  "nmaa-F1904.181",
+  "nmaa-F1897.102",
+  "chsdm-1948-134-46",
+  "chsdm-1948-134-21",
+  "nmaa-F1904.425",
+  "nmaa-F1898.95"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot"
+ ],
+ "refs": {
+  "far": [
+   {
+    "id": "",
+    "take": "",
+    "leave": ""
+   }
+  ]
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1907.643",
+   "hand": "hidaka-chichibu-1905 and kokutei-1918-2, across",
+   "chosen": true,
+   "why": "The island is the noun and だけ comes right after it."
+  },
+  {
+   "work": "nmaa-F1897.29",
+   "hand": "the same two",
+   "chosen": false,
+   "why": "Grey on grey."
+  },
+  {
+   "work": "nmaa-F1904.181",
+   "hand": "the same two",
+   "chosen": false,
+   "why": "Splendid, but the word only sits above it."
+  },
+  {
+   "work": "nmaa-F1907.643",
+   "hand": "yuji-boku, down",
+   "chosen": false,
+   "why": "The letters run over the trees on the shore, and this だ reads less fast."
+  },
+  {
+   "work": "nmaa-F1905.224",
+   "hand": "the same two, white",
+   "chosen": false,
+   "why": "Waves and bird are equally strong."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1907.643"
+   ],
+   "text": [
+    "だけ"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "meaning, and where it stands",
+   "works": [],
+   "text": [
+    "だけ",
+    "島だけ"
+   ]
+  },
+  {
+   "id": "fisher",
+   "role": "use: one person",
+   "works": [
+    "nmaa-F1904.181"
+   ],
+   "text": [
+    "一人だけ"
+   ]
+  },
+  {
+   "id": "cup",
+   "role": "use: one thing, beside しか…ない",
+   "works": [
+    "nmaa-F1897.102"
+   ],
+   "text": [
+    "一つだけある",
+    "一つしかない"
+   ]
+  },
+  {
+   "id": "eat",
+   "role": "use: as much as you like",
+   "works": [
+    "chsdm-1948-134-21"
+   ],
+   "text": [
+    "好きなだけ食べる"
+   ]
+  },
+  {
+   "id": "run",
+   "role": "use: as … as possible",
+   "works": [
+    "chsdm-1948-134-46"
+   ],
+   "text": [
+    "できるだけ早く"
+   ]
+  },
+  {
+   "id": "rest",
+   "role": "use: a day",
+   "works": [
+    "nmaa-F1904.425"
+   ],
+   "text": [
+    "今日だけ休む"
+   ]
+  },
+  {
+   "id": "egret",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1898.95"
+   ],
+   "text": [
+    "私だけが残った。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "だけ: only, just",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ",
+   "kind": "fact"
+  },
+  {
+   "says": "だけ comes right after the thing it picks out",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ: “Place だけ after what you want to single out”",
+   "kind": "fact"
+  },
+  {
+   "says": "島 is read しま and means island",
+   "source": "studio context 島",
+   "kind": "fact"
+  },
+  {
+   "says": "島だけ only the island",
+   "source": "The rule above, with 島 from studio context 島",
+   "kind": "fact"
+  },
+  {
+   "says": "The first picture shows one island in a lake",
+   "source": "Title Landscape: Lake Biwa, in design/studio/shelf/works.tsv; the island is seen in the painting. A second, tiny islet far to the right is outside the crop",
+   "kind": "fact"
+  },
+  {
+   "says": "一人 is read ひとり: one person",
+   "source": "studio context 一人",
+   "kind": "fact"
+  },
+  {
+   "says": "一人だけ one person and no one else",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ, with studio context 一人",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows one fisherman, with a rod and a basket",
+   "source": "Title Fisherman, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "一つだけある there is just one; 一つしかない there is only one; しか needs a negative",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ: “しか requires a negative predicate, as in 一つしかない. だけ can go with an affirmative predicate, as in 一つだけある”",
+   "kind": "fact"
+  },
+  {
+   "says": "The cup is a cup",
+   "source": "Title Individual food-serving cup, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "できるだけ早く as soon as possible",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ",
+   "kind": "fact"
+  },
+  {
+   "says": "People hurry through a rainstorm",
+   "source": "Title Shono, Rainstorm, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "好きなだけ食べる eat as much as you like",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ",
+   "kind": "fact"
+  },
+  {
+   "says": "Travellers eat at a teahouse",
+   "source": "Title Mariko Teahouse, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "今日だけ休む take just today off",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ",
+   "kind": "fact"
+  },
+  {
+   "says": "The drawing shows a hermit sitting on a rock",
+   "source": "Title Hermit resting on a rock, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "私だけが残った。 Only I was left.",
+   "source": "example bank, sentence 1276, in studio context だけ; the English is reworded",
+   "kind": "fact"
+  },
+  {
+   "says": "The bird is an egret on a post",
+   "source": "Title Egret on a Bridge Post, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "だけ also sets a limit: as much as (好きなだけ, できるだけ)",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context だけ: 好きなだけ, できるだけ as extent (as … as)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over Ōkyo’s painting. Nothing else in it was touched. Printed words are laid on the fisherman, the cup, the rainstorm, the hermit and the egret.",
+ "not_checked": [
+  "島だけ and 一人だけ are the dictionary’s own pattern with everyday words; no native reader has seen this page.",
+  "The museums’ pages weren’t opened. Title, maker, number, date and terms come from their published catalogue data on the shelf.",
+  "The two brushed characters come from two school copybooks.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "okyo",
+    "name": "Maruyama Ōkyo",
+    "ja": "円山応挙",
+    "lived": "1733-1795",
+    "does": "painter",
+    "known_for": "water, mist and animals looked at closely, with much of the paper left bare"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "picture-is-the-noun",
+    "does": "The picture stands where a noun would, and the brushed word follows it in reading order, so that the two make one phrase.",
+    "how": "Pick one small dark thing on a bare ground, near the weight of the brush, and set the word right after it on the same line.",
+    "state": "trial",
+    "seen_in": "だけ: an ink island followed by だけ",
+    "watch": "Only for words that attach to something. Nothing else in the picture may be as dark as the noun."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1907.643",
+    "title": "Landscape: Lake Biwa",
+    "maker": "okyo",
+    "maker_as_given": "Maruyama Okyo 円山応挙 (1733-1795)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.643",
+    "page": "https://asia.si.edu/object/F1907.643/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "lake",
+     "island",
+     "bare paper",
+     "shoreline"
+    ],
+    "acts": "One line goes round an empty lake, and one small island sits in it.",
+    "crop": "1378,5045,1100,1825: the left end of the lake",
+    "px": "6806 across, mount included",
+    "watch": "The painting is a wide strip in the middle of its mount."
+   },
+   {
+    "id": "nmaa-F1904.181",
+    "title": "Fisherman",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.181",
+    "page": "https://asia.si.edu/object/F1904.181/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "fisherman",
+     "rod",
+     "basket",
+     "waves",
+     "bare silk"
+    ],
+    "acts": "One fisherman looks up under a tall empty sky.",
+    "crop": "555,2545,1430,4110: the whole painting inside its mount",
+    "px": "2520 across, mount included",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1897.102",
+    "title": "Individual food-serving cup",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.102",
+    "page": "https://asia.si.edu/object/F1897.102/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese ware; no text",
+    "state": "checked",
+    "shows": [
+     "cup",
+     "stripes"
+    ],
+    "acts": "One striped cup and nothing beside it.",
+    "crop": "100,200,3100,3300",
+    "px": "3294 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1948-134-46",
+    "title": "Shono, Rainstorm, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-46",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97978",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the title stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "rain",
+     "running",
+     "umbrella",
+     "straw cape",
+     "slope"
+    ],
+    "acts": "Everyone runs from the rain, uphill and down.",
+    "crop": "1480,150,1180,1700: the downhill side",
+    "px": "3000 across",
+    "watch": "The upper half is soft rain and trees and holds pale type."
+   },
+   {
+    "id": "chsdm-1948-134-21",
+    "title": "Mariko Teahouse, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-21",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97951",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is shop signs",
+    "state": "checked",
+    "shows": [
+     "teahouse",
+     "eating",
+     "bowl",
+     "bench"
+    ],
+    "acts": "Two travellers eat at a roadside teahouse.",
+    "crop": "1290,860,960,980: the open front",
+    "px": "3000 across",
+    "watch": "Enlarged a little at this crop."
+   },
+   {
+    "id": "nmaa-F1904.425",
+    "title": "Hermit resting on a rock",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.425",
+    "page": "https://asia.si.edu/object/F1904.425/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "hermit",
+     "rock",
+     "long hair"
+    ],
+    "acts": "A hermit has sat down on a rock.",
+    "crop": "20,20,2286,3260",
+    "px": "2326 across",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1898.95",
+    "title": "Egret on a Bridge Post",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1801-1802",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.95",
+    "page": "https://asia.si.edu/object/F1898.95/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "egret",
+     "post",
+     "bare silk"
+    ],
+    "acts": "One white bird stands on one post.",
+    "crop": "300,240,890,2640",
+    "px": "1463 across, mount included",
+    "watch": "Enlarged by about a third at phone width: look at it at 3x."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 804319,
+  "minutes": 18,
+  "tries": 3
+ },
+ "line": "One thing is picked out, and everything else is left out.",
+ "hands": [
+  "hidaka-chichibu-1905",
+  "kokutei-1918-2"
+ ],
+ "also_red": [],
+ "plan_changes": [
+  "今日だけ休む now runs down into the hermit drawing, so that it no longer repeats the layout of 好きなだけ食べる.",
+  "In the rainstorm the English moved up off the leaves and できるだけ is smaller, so that it ends above the roof.",
+  "One line before 好きなだけ says that だけ also sets a limit."
+ ]
+}

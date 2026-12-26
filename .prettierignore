@@ -114,8 +114,11 @@ scripts/ci/voice-reader-order.node.mjs
 scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
 
-# The word entries' code: lines set by hand beside the markup they write.
+# Word cards and their library: hand-set pages, one record a line, a catalogue table and measured tables. Agents write
+# many cards at once, and reformatting would hide what changed. The word entries' code is here too, set by hand beside its markup.
 design/studio/
+.agents/skills/make-word-card/
+.claude/skills/
 
 # Answers from Anki's own engine, written by tools/fixtures/anki/generate.py and read as they came.
 tools/fixtures/anki/anki-26.11-histories.json

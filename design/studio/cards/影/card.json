@@ -1,0 +1,468 @@
+{
+ "word": "影",
+ "reading": "かげ",
+ "made_by": "maker-影",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "A lamp comes up behind a paper door: the people behind it are nothing but hard dark shapes, and 影 falls from the door over the floor, as black as they are.",
+ "acts": "Two people behind a paper door show only as their shadows, and the great black 影 is cast out over the floor in front of them. It opens dim, then the light behind the paper comes up, the shadows harden and the word grows out towards you. Lower down a person is a shadow beside a woman in red, the moon has its 影 in a stream, 影 stands behind cut-paper grass with its sun in red, Fuji is so faint it is hardly there and 影 beside it is as thin, and three walkers turn into shapes in the mist.",
+ "directions": [
+  {
+   "idea": "The shadows alone fill the screen, and the word is cast from the door over the floor",
+   "expected": 0.12,
+   "chosen": true,
+   "why": "Cover the word and it still says shadow. The word lies slanted and wider towards you, as a shadow does with the light behind it."
+  },
+  {
+   "idea": "The word falls on the paper door among the shadows, grey as they are, behind the seated woman",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The first version. The owner found it not sharp or explicit enough: grey on grey, and the word hid the clearest shadow."
+  },
+  {
+   "idea": "The dark shadow of a woman’s head in Hiroshige’s Moon Cape, with the word over the moonlit bay",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "A strong picture, but the word is a title on the sea, the shadow is cut by the print’s edge, and three cards use the print."
+  },
+  {
+   "idea": "Flat walkers in Hiroshige’s mist with the word at their feet",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "They read as people in mist, not as shadows."
+  }
+ ],
+ "moves": [
+  "word-cast-by-the-picture",
+  "whole-length-object",
+  "behind-the-object",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "a lit paper door and the print’s own bare floor",
+  "black lacquer of the door",
+  "boards of a veranda",
+  "old silk, river end",
+  "persimmon-brown stencil paper",
+  "grey-brown silk mist",
+  "the print’s misty ground"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1941-31-151",
+  "nmaa-F1903.54",
+  "nmaa-F1898.51",
+  "chsdm-1976-103-6",
+  "nmaa-F1897.29",
+  "chsdm-1948-134-12"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-151",
+   "hand": "yuji-boku, black, laid slanting on the floor and wider towards the reader",
+   "chosen": true,
+   "why": "The shadows are whole and dark, nothing covers them, and the word is one more shadow, readable at once."
+  },
+  {
+   "work": "chsdm-1941-31-151",
+   "hand": "yuji-boku on the bare paper above the shadows",
+   "chosen": false,
+   "why": "Clear, but small, and the word is a label there."
+  },
+  {
+   "work": "chsdm-1941-31-306",
+   "hand": "yuji-boku over the bay",
+   "chosen": false,
+   "why": "Handsome, but the word isn’t a shadow and the print is on three other cards."
+  },
+  {
+   "work": "chsdm-1941-31-306",
+   "hand": "yuji-boku, a closer crop on the shadow",
+   "chosen": false,
+   "why": "The shadow is large but blurred at this size, and the moon is lost."
+  },
+  {
+   "work": "nmaa-F1903.54",
+   "hand": "yuji-boku on the veranda",
+   "chosen": false,
+   "why": "The shadow is pale and the bright robes win."
+  },
+  {
+   "work": "nmaa-F1904.209",
+   "hand": "yuji-boku under the moon",
+   "chosen": false,
+   "why": "It says moon."
+  },
+  {
+   "work": "chsdm-1941-31-151",
+   "hand": "yuji-boku on the floor beside the whole seated woman",
+   "chosen": false,
+   "why": "The woman is the picture, and her shadows and the word are both small."
+  },
+  {
+   "work": "chsdm-1948-134-12",
+   "hand": "yuji-boku at the walkers’ feet",
+   "chosen": false,
+   "why": "It says mist."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-151"
+   ],
+   "text": [
+    "影"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "影",
+    "陰"
+   ]
+  },
+  {
+   "id": "door",
+   "role": "use: a shadow that falls on something",
+   "works": [
+    "nmaa-F1903.54"
+   ],
+   "text": [
+    "障子に影が映る"
+   ]
+  },
+  {
+   "id": "moon",
+   "role": "use: an image in water",
+   "works": [
+    "nmaa-F1898.51"
+   ],
+   "text": [
+    "月",
+    "水に映った月の影"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "chsdm-1976-103-6"
+   ],
+   "text": [
+    "影",
+    "日",
+    "影響"
+   ]
+  },
+  {
+   "id": "thin",
+   "role": "use: hardly noticed",
+   "works": [
+    "nmaa-F1897.29"
+   ],
+   "text": [
+    "影が薄い"
+   ]
+  },
+  {
+   "id": "mist",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-134-12"
+   ],
+   "text": [
+    "霧の中に人影が見えた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "影 かげ: shadow, silhouette, figure, reflection",
+   "source": "Bunki dictionary, studio context 影; デジタル大辞泉 影, https://kotobank.jp/word/影-442922 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "影 is the dark shape cast in the light; 陰, also かげ, is the shade or a hidden place",
+   "source": "Bunki dictionary, studio context 影 and 陰, usage notes; https://news.mynavi.jp/article/20210331-1792241 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "障子に影が映る a shadow shows on the paper door",
+   "source": "Bunki dictionary, studio context 映る: what shows takes が, the surface takes に; デジタル大辞泉 人影, 物に映った人の影, https://www.weblio.jp/content/人影; 障子 しょうじ is in JMdict",
+   "kind": "fact"
+  },
+  {
+   "says": "影 is also an image in water or a mirror: 水に映った月の影 the moon’s reflection in the water",
+   "source": "デジタル大辞泉 影 ②, 光が反射して水や鏡などの表面に映った、物の形や色, https://kotobank.jp/word/影-442922 (read 2026-12-24); example bank, sentence 2734, 湖に山の影が映っていた; 映る with に for the surface: Bunki dictionary, studio context 映る",
+   "kind": "fact"
+  },
+  {
+   "says": "Shunman’s women have the moon’s reflection in the stream before them",
+   "source": "The museum’s title, Two women gazing at the reflection of the moon, in design/studio/shelf/works.tsv; seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "影 is read エイ and かげ",
+   "source": "Bunki dictionary, studio context 影, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "影響 えいきょう influence, from the way a shadow follows a shape and an echo answers a sound",
+   "source": "デジタル大辞泉 影響, 影が形に従い、響きが音に応じるの意から, https://www.weblio.jp/content/えいきょう (read 2026-12-24); Bunki dictionary, studio context 影響",
+   "kind": "fact"
+  },
+  {
+   "says": "影が薄い have little presence, be hardly noticed",
+   "source": "Bunki dictionary, studio context 影, usage; https://news.mynavi.jp/article/20210331-1792241, 目立たない･印象が薄い (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "人影 ひとかげ the figure of a person",
+   "source": "Bunki dictionary, studio context 人影; デジタル大辞泉 人影 ②, 人の姿, https://www.weblio.jp/content/人影",
+   "kind": "fact"
+  },
+  {
+   "says": "霧の中に人影が見えた。 I saw figures in the mist.",
+   "source": "Made for this page on the pattern of 暗闇の中に人影が見えた。, example bank, sentence 11682",
+   "kind": "fact"
+  },
+  {
+   "says": "Hiroshige’s Mishima shows morning mist",
+   "source": "The museum’s title in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "影 has 日, the sun, at its top",
+   "source": "Bunki dictionary, studio context 影, parts 景 日 京 小 彡; studio context 日, sun",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. Eizan’s print is cut down to the door, without the woman who sits in front. Its light and dark were set further apart, so the shadows are darker than the print’s grey, and a bare piece of its floor was put under the door. The brushed 影 was laid over that floor, slanted and widened like a shadow. A brushed 影 with its 日 in red was laid behind the grass and birds of the stencil. 月 was set in the sky of Shunman’s painting. Below the pictures the ground goes on in a flat tone of their own.",
+ "not_checked": [
+  "霧の中に人影が見えた。, 障子に影が映る and 水に映った月の影 were written for this page on dictionary patterns, and no native reader has seen them.",
+  "Some museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "The people behind the door in Eizan’s print are taken for players of the game named in the museum’s title. The page only says that they are shadows."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "eizan",
+    "name": "Kikukawa Eizan",
+    "ja": "菊川英山",
+    "lived": "1787-1867",
+    "does": "print designer"
+   },
+   {
+    "id": "shunman",
+    "name": "Kubo Shunman",
+    "ja": "窪俊満",
+    "lived": "1757-1820",
+    "does": "painter and print designer"
+   },
+   {
+    "id": "korin",
+    "name": "Ogata Kōrin",
+    "ja": "尾形光琳",
+    "lived": "1658-1716",
+    "does": "painter"
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1941-31-151",
+    "title": "Part of a triptych: “The Fox Forfeit Game”",
+    "maker": "eizan",
+    "maker_as_given": "Kikugana Eizan",
+    "date": "1814",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-151",
+    "page": "https://collection.cooperhewitt.org/objects/18562779",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "shadow",
+     "paper door",
+     "lattice"
+    ],
+    "acts": "Three people are only shadows on the paper door behind a seated woman. Cropped to the door, two of them fill the screen.",
+    "crop": "door 1735,95,1270,1539; floor 2262,2200,730,580",
+    "px": "3104 across",
+    "watch": "The museum spells the family name Kikugana. The title strip and signature stand at the left. The shadows are a pale grey in the print. Cropped to the door, the front woman’s hairpins come in at the left."
+   },
+   {
+    "id": "nmaa-F1903.54",
+    "title": "Moonlight Revelry at Dozo Sagami",
+    "maker": "utamaro",
+    "maker_as_given": "Kitagawa Utamaro 喜多川歌麿 (1753-1806)",
+    "date": "late 18th- early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.54",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.54",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "shadow",
+     "paper door",
+     "woman",
+     "child running",
+     "veranda"
+    ],
+    "acts": "Far back in a busy house one person is only a grey shadow on a paper door.",
+    "crop": "1480,1440,800,1560",
+    "px": "9985 across",
+    "watch": "The shadow is small in the whole painting: no wider crop will show it on a phone."
+   },
+   {
+    "id": "nmaa-F1898.51",
+    "title": "Autumn: Two women gazing at the reflection of the moon",
+    "maker": "shunman",
+    "maker_as_given": "Kubo Shunman 窪俊満 (1757-1820)",
+    "date": "early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.51",
+    "page": "https://asia.si.edu/object/F1898.51/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "moon",
+     "reflection",
+     "stream",
+     "two women",
+     "bush clover"
+    ],
+    "acts": "The moon is at the top of the scroll and again at the bottom, in the water.",
+    "crop": "96,310,1990,5490",
+    "px": "2180 across",
+    "watch": "The signature stands low at the right."
+   },
+   {
+    "id": "chsdm-1976-103-6",
+    "title": "Grasses and Cranes",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "early - mid 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-6",
+    "page": "https://collection.cooperhewitt.org/objects/1976-103-6/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "grass",
+     "birds",
+     "silhouette",
+     "stencil"
+    ],
+    "acts": "Grass and birds cut from brown paper stand dark against a pale window.",
+    "crop": "470,560,2310,3780",
+    "px": "3353 across",
+    "watch": "A number label sits at the lower left."
+   },
+   {
+    "id": "nmaa-F1897.29",
+    "title": "Landscape of Mt. Fuji from the sea",
+    "maker": "korin",
+    "maker_as_given": "Ogata Korin 尾形光琳 (1658-1716)",
+    "date": "late 17th-early 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.29",
+    "page": "https://asia.si.edu/object/F1897.29/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "fuji",
+     "mist",
+     "shore"
+    ],
+    "acts": "Fuji is so pale that you can miss it.",
+    "crop": "440,400,3520,3480: clear of the signature",
+    "px": "5250 across",
+    "watch": "The mountain is a shade paler than the sky, no more."
+   },
+   {
+    "id": "chsdm-1948-134-12",
+    "title": "Mishima, Morning Mist, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-12",
+    "page": "https://collection.cooperhewitt.org/objects/1948-134-12/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "mist",
+     "silhouette",
+     "walkers",
+     "hats"
+    ],
+    "acts": "Three walkers go off into the mist and turn into flat shapes, each paler than the last.",
+    "crop": "99,560,676,750: the three walkers alone",
+    "px": "3000 across",
+    "watch": "Enlarged 1.7 times at this crop. No tighter.",
+    "ja": "東海道五拾三次之内 三島 朝霧"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "word-cast-by-the-picture",
+    "does": "The word lies on the floor as the shadow that the picture throws towards the reader.",
+    "how": "Crop the print so that its light source or lit wall ends in a hard dark line, put the print’s own floor under it, and lay the word there slanted and widening towards the reader, touching nothing but nearly touching the line. Let it grow from that line once.",
+    "state": "trial",
+    "seen_in": "影: cast from a lit paper door",
+    "watch": "Slant it about ten degrees and widen it by less than half, or the character stops being easy to read."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 1350412,
+  "minutes": 32,
+  "tries": 2
+ },
+ "line": "Light meets somebody, and a dark shape without a face falls on the paper, the floor, the water or the mist.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "plan_changes": [
+  "The opening is new: the first one laid a grey 影 over grey shadows behind a woman. Now the shadows stand alone, dark and whole, and the word is black.",
+  "The light comes up once behind the door when the page opens, and again when the word is touched.",
+  "Utamaro’s door is cropped closer, so its shadow is larger.",
+  "The 影 behind the stencil is darker and sharper.",
+  "The meaning stands on black, so it is clearly apart from the paper above and the painting below.",
+  "撮影 is gone: no open picture of a camera could be fetched, and it stood dead on plain brown.",
+  "月の影 became 水に映った月の影, which can only be the reflection.",
+  "The stencil’s 影 is brushed, soft-edged, and its 日 is red."
+ ]
+}

@@ -1,0 +1,557 @@
+{
+ "word": "髪",
+ "reading": "かみ",
+ "made_by": "maker-髪",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is hair: its last brush stroke runs into the black hair of the woman in the painting, and the hair runs on down into the washtub and curls in the water.",
+ "acts": "髪 pours into a woman’s hair and into the tub. Below it hair goes in at a collar and comes out at the hem, hangs in a boy’s eyes, falls past a hermit’s feet, streams out as a beard, is bound in a topknot, is a black cap that holds its own word, turns white, and is pinned up with a red ornament.",
+ "directions": [
+  {
+   "idea": "The last stroke of the word becomes the hair being washed",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "Only this word can be made of the same black as the hair and go into the water with it."
+  },
+  {
+   "idea": "The word piled up over a geisha’s pinned hair",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Clear and handsome, but 飾り could stand there."
+  },
+  {
+   "idea": "The word on the bare silk over Komachi’s long hair",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "The eye goes to the robes first. Kept for 髪が長い."
+  },
+  {
+   "idea": "The word beside the long-haired hermit, its top part red",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The word must be small there. Kept for the kanji."
+  },
+  {
+   "idea": "White word on the robe of the figure doing the hair",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It lies on the robe, not in the hair, and the painting is already on 直す."
+  }
+ ],
+ "moves": [
+  "runs-into-the-picture",
+  "part-upside-down",
+  "object-fills-the-wall",
+  "one-giant",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "old silk and a pale veranda",
+  "lacquer black",
+  "grey-green silk",
+  "pale paper",
+  "straw paper",
+  "brown silk",
+  "gold leaf",
+  "black hair",
+  "pink-brown fan paper",
+  "ochre silk"
+ ],
+ "works": [
+  "nmaa-F1898.109",
+  "nmaa-F1907.369",
+  "nmaa-F1904.254",
+  "nmaa-F1904.425",
+  "nmaa-F1905.262",
+  "nmaa-F1903.208",
+  "nmaa-F1904.34",
+  "nmaa-F1898.135f",
+  "nmaa-F1898.500"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1898.109",
+   "hand": "iwaya-ichiroku",
+   "chosen": true,
+   "why": "The last stroke runs into the hair, and the hair into the water."
+  },
+  {
+   "work": "nmaa-F1898.109",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Heavier, and it ends in a round knob on the hair instead of flowing on."
+  },
+  {
+   "work": "nmaa-F1898.500",
+   "hand": "iwaya-ichiroku",
+   "chosen": false,
+   "why": "Clear, but the word is only over a head."
+  },
+  {
+   "work": "nmaa-F1907.369",
+   "hand": "iwaya-ichiroku",
+   "chosen": false,
+   "why": "The robes are what you see."
+  },
+  {
+   "work": "nmaa-F1904.425",
+   "hand": "iwaya-ichiroku",
+   "chosen": false,
+   "why": "Too little room for the word."
+  },
+  {
+   "work": "nmaa-F1898.114",
+   "hand": "yuji-syuku, white",
+   "chosen": false,
+   "why": "The word lies on the robe."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.109"
+   ],
+   "text": [
+    "髪"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning, and what the opening shows",
+   "works": [],
+   "text": [
+    "髪",
+    "毛",
+    "髪を洗う"
+   ]
+  },
+  {
+   "id": "long",
+   "role": "use: long hair",
+   "works": [
+    "nmaa-F1907.369"
+   ],
+   "text": [
+    "髪が長い"
+   ]
+  },
+  {
+   "id": "boy",
+   "role": "use: it grows",
+   "works": [
+    "nmaa-F1904.254"
+   ],
+   "text": [
+    "髪が伸びた"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.425"
+   ],
+   "text": [
+    "髪",
+    "髟"
+   ]
+  },
+  {
+   "id": "beard",
+   "role": "another word with 髟",
+   "works": [
+    "nmaa-F1905.262"
+   ],
+   "text": [
+    "髭"
+   ]
+  },
+  {
+   "id": "knot",
+   "role": "another word with 髟",
+   "works": [
+    "nmaa-F1903.208"
+   ],
+   "text": [
+    "髷"
+   ]
+  },
+  {
+   "id": "black",
+   "role": "a word with the kanji",
+   "works": [
+    "nmaa-F1904.34"
+   ],
+   "text": [
+    "黒髪"
+   ]
+  },
+  {
+   "id": "white",
+   "role": "a word with the kanji",
+   "works": [
+    "nmaa-F1898.135f"
+   ],
+   "text": [
+    "白髪"
+   ]
+  },
+  {
+   "id": "ornament",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1898.500"
+   ],
+   "text": [
+    "赤い髪飾りがよく似合う。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "髪 かみ: the hair on the head; 毛 け: hair of any kind, and fur",
+   "source": "JMdict in Bunki dictionary, studio context 髪 and studio context 毛, meanings and usage notes (髪の毛 is hair of the head, 腕の毛 arm hair, 猫の毛 cat hair)",
+   "kind": "fact"
+  },
+  {
+   "says": "髪 is read ハツ and かみ",
+   "source": "JMdict in Bunki dictionary, studio context 髪, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "髪を洗う wash your hair",
+   "source": "プログレッシブ和英中辞典 髪, 髪を洗う wash [shampoo] one's hair, https://kotobank.jp/jeword/%E9%AB%AA (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In the first painting a woman washes her hair",
+   "source": "The museum’s title, Woman washing her hair with an attendant, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "髪が長い have long hair",
+   "source": "彼女の髪の毛は長い in the example bank, studio context 髪, sentence 3041; 髪を長くしている, wears her hair long, https://kotobank.jp/jeword/%E9%AB%AA (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "Hokusai’s painting is of the poet Ono no Komachi",
+   "source": "The museum’s title, Six Immortals of Poetry: Ono no Komachi, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "髪が伸びた the hair has grown",
+   "source": "髪が伸びてきた in the example bank, studio context 髪, sentence 4777; デジタル大辞泉 髪 has 髪が伸びる, https://kotobank.jp/word/%E9%AB%AA-466313 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The upper part of 髪 is 髟, the long hair radical",
+   "source": "https://www.joyokanji.com/radical-notes/190-long-hair-radical-%E9%AB%9F?page=1 (read 2026-12-24); parts of 髪 in Bunki dictionary, studio context 髪",
+   "kind": "fact"
+  },
+  {
+   "says": "髭 ひげ beard, mustache",
+   "source": "デジタル大辞泉 髭, hair that grows above the mouth and on the chin and cheeks, https://kotobank.jp/word/%E9%AB%AD-119902 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "髷 まげ topknot",
+   "source": "デジタル大辞泉 髷, hair bound up on the head and folded or bent, and the whole hairstyle too, https://kotobank.jp/word/%E9%AB%B7 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "髭 and 髷 have 髟 at the top, like 髪",
+   "source": "Seen in the characters; the long hair radical, https://www.joyokanji.com/radical-notes/190-long-hair-radical-%E9%AB%9F?page=1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "黒髪 くろかみ black hair",
+   "source": "デジタル大辞泉 黒髪, 黒くてつやのある髪, https://kotobank.jp/word/%E9%BB%92%E9%AB%AA (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "白髪 しらが white hair, gray hair",
+   "source": "JMdict in Bunki dictionary, studio context 白髪",
+   "kind": "fact"
+  },
+  {
+   "says": "The white-haired figure is an old woman on a fallen grave post",
+   "source": "The museum’s title, An old woman sitting on two overturned grave-posts, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "赤い髪飾りがよく似合う。 The red hair ornament looks good on her.",
+   "source": "Written for this page. 髪飾り かみかざり, Bunki dictionary, studio context 飾り, 髪飾りをつける put on a hair ornament",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The brushed 髪 was laid on the painting of the hair washing, so that its last stroke meets the hair, and again beside the hermit, with its upper part in red. Pinholes in the scan of the brushed character were closed. Printed type lies on the paintings of Komachi, the boy, the bearded man, the two figures on gold, Okame, the old woman and the geisha.",
+ "not_checked": [
+  "赤い髪飾りがよく似合う。 was written for this page and no native reader has seen it.",
+  "The museum’s own pages weren’t opened. Holder, number, date and terms come from its published catalogue data on the shelf.",
+  "Whether the old woman on the grave posts is meant for Komachi in old age isn’t said by the museum, so the page doesn’t say it.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "runs-into-the-picture",
+    "does": "The last stroke of the brushed word meets something in the picture of the same colour, which carries the line on.",
+    "how": "Find the thing’s highest point and set the end of the sweeping stroke on it; choose the hand whose stroke tapers.",
+    "state": "trial",
+    "seen_in": "髪: the last stroke becomes hair being washed",
+    "watch": "The two blacks must match, and a stroke that ends in a knob breaks the line."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1898.109",
+    "title": "Woman washing her hair with an attendant",
+    "maker": "unknown",
+    "maker_as_given": "Katsukawa Shunsui 勝川春水 (fl. 1744-1764)",
+    "date": "mid-18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.109",
+    "page": "https://asia.si.edu/object/F1898.109/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "hair",
+     "washtub",
+     "water",
+     "veranda"
+    ],
+    "acts": "Long black hair goes down into a tub and curls in the water.",
+    "crop": "102,2885,1148,1890",
+    "px": "2088 across",
+    "watch": "The attendant, the roof and the signature are outside the crop."
+   },
+   {
+    "id": "nmaa-F1907.369",
+    "title": "Six Immortals of Poetry: Ono no Komachi",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1806-1808",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.369",
+    "page": "https://asia.si.edu/object/F1907.369/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "poet",
+     "fan",
+     "long hair",
+     "robes"
+    ],
+    "acts": "Hair goes in at the collar and comes out at the hem.",
+    "crop": "470,2080,1595,3190",
+    "px": "2508 across, with the mount",
+    "watch": "Bare silk at the upper left holds a column."
+   },
+   {
+    "id": "nmaa-F1904.254",
+    "title": "Boy Playing Flute",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1840",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.254",
+    "page": "https://asia.si.edu/object/F1904.254/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "boy",
+     "flute",
+     "thick hair",
+     "basket"
+    ],
+    "acts": "The hair hangs into the boy’s eyes.",
+    "crop": "195,30,1860,2120",
+    "px": "3000 across",
+    "watch": "The sheet has a paler patch at the corners."
+   },
+   {
+    "id": "nmaa-F1904.425",
+    "title": "Hermit resting on a rock",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.425",
+    "page": "https://asia.si.edu/object/F1904.425/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "hermit",
+     "long hair",
+     "rock"
+    ],
+    "acts": "Loose hair falls from the head past the feet.",
+    "crop": "50,20,2220,3240",
+    "px": "2326 across",
+    "watch": "Room for one character at the upper right."
+   },
+   {
+    "id": "nmaa-F1905.262",
+    "title": "Zhong Kui (Shoki) on a tiger",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "16th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.262",
+    "page": "https://asia.si.edu/object/F1905.262/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Painting in the museum’s Japanese collection; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "beard",
+     "man",
+     "cap",
+     "sword",
+     "tiger"
+    ],
+    "acts": "The beard and whiskers stream out sideways in single hairs.",
+    "crop": "1300,1230,1600,2130",
+    "px": "3248 across, with the mount",
+    "watch": "The tiger is below the crop; bare silk above the head holds one big character."
+   },
+   {
+    "id": "nmaa-F1903.208",
+    "title": "Indoor occupations",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.208",
+    "page": "https://asia.si.edu/object/F1903.208/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "topknot",
+     "swords",
+     "robes",
+     "gold leaf"
+    ],
+    "acts": "One of two standing figures has hair bound up in a knob.",
+    "crop": "22300,1150,2260,2600",
+    "px": "26269 across, with the mount",
+    "watch": "A fold of the screen runs left of the crop."
+   },
+   {
+    "id": "nmaa-F1904.34",
+    "title": "Uzume (Okame) and flowers",
+    "maker": "unknown",
+    "maker_as_given": "Signature of Ogata Kenzan 尾形 乾山 (1663-1743)",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.34",
+    "page": "https://asia.si.edu/object/F1904.34/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; its inscription isn’t shown",
+    "state": "checked",
+    "shows": [
+     "round face",
+     "black hair",
+     "ribbon"
+    ],
+    "acts": "A great cap of black hair round a white face.",
+    "crop": "3660,440,2000,2560",
+    "px": "6300 across",
+    "watch": "The inscription is left of the crop."
+   },
+   {
+    "id": "nmaa-F1898.135f",
+    "title": "An old woman sitting on two overturned grave-posts",
+    "maker": "unknown",
+    "maker_as_given": "Tawaraya Sori III (fl. ca. late 18th-early 19th century)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.135f",
+    "page": "https://asia.si.edu/object/F1898.135f/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the marks on the posts aren’t read",
+    "state": "checked",
+    "shows": [
+     "old woman",
+     "white hair",
+     "grave posts",
+     "grass"
+    ],
+    "acts": "White hair painted in white on a brown fan.",
+    "crop": "878,215,1000,960",
+    "px": "2537 across",
+    "watch": "The signature stands right of the crop."
+   },
+   {
+    "id": "nmaa-F1898.500",
+    "title": "A geisha about to adjust a tortoise-shell hairpin",
+    "maker": "unknown",
+    "maker_as_given": "Chobunsai Eishi 鳥文斎栄之 (1756-1829)",
+    "date": "late 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.500",
+    "page": "https://asia.si.edu/object/F1898.500/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "hair ornaments",
+     "hairpins",
+     "green robe"
+    ],
+    "acts": "A hand goes up to the pinned hair.",
+    "crop": "1340,4330,2310,4600",
+    "px": "4556 across, with the mount",
+    "watch": "The signature is left of the crop."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 998724,
+  "minutes": 18,
+  "tries": 2
+ },
+ "line": "Hair is on your head: you wash it, it grows, it goes white.",
+ "hands": [
+  "iwaya-ichiroku"
+ ],
+ "plan_changes": [
+  "The hair painting the word was first given is left out: 直す already has it.",
+  "After judging: 髭 and 髷 were added so that 髟 is seen at work in other words. The line that called the brushed form the older 髮 is gone: its foot is 友, as in today’s 髪.",
+  "After the second judging: the 髪を切る band is gone, a soft enlargement of the boy just above it. しらが stands as one reading over the whole of 白髪."
+ ],
+ "also_red": [
+  "髟"
+ ],
+ "season": ""
+}

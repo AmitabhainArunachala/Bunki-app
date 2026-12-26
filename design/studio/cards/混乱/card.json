@@ -1,0 +1,430 @@
+{
+ "word": "混乱",
+ "reading": "こんらん",
+ "made_by": "maker-混乱",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is caught in the thick of a sea battle: boats sail in front of its strokes and behind them. In every section after it something is mixed up, tangled or the wrong way up, and the word is in among it.",
+ "acts": "混乱 stands white in the water at Yashima with boats across it. Loose heads whirl round a shouting man. The battle fills the shore and the sea. 混ざる runs down among drawings drawn over each other, 乱 is caught in a net of grass and its old form 亂 shows the tangled thread in red, a packed street is only crowded, and on the last sheet somebody is upside down whichever way it is turned.",
+ "directions": [
+  {
+   "idea": "The word in the thick of a sea battle, boats before and behind its strokes",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "What stands in front and what stands behind can’t be sorted out, so the word is part of the disorder it names."
+  },
+  {
+   "idea": "The word tumbling with Hokusai’s three men, one upright, one sideways, one upside down",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "Funny and true, but thin lines beside a heavy word: less to look at."
+  },
+  {
+   "idea": "The word at the feet of a shouting man among loose heads",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "It says shock before it says confusion. Kept for 頭が混乱する."
+  },
+  {
+   "idea": "The word among tangled helmets, swords and arrows",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The pattern repeats, which is a kind of order, and the file is soft."
+  },
+  {
+   "idea": "The word caught in a net of grasses",
+   "expected": 0.45,
+   "chosen": false,
+   "why": "Strong, but 網 or 複雑 could stand there too. Kept for 乱."
+  }
+ ],
+ "moves": [
+  "caught-in-the-crowd",
+  "one-giant",
+  "object-fills-the-wall",
+  "turned-print",
+  "bare-ground"
+ ],
+ "grounds": [
+  "dark painted water",
+  "ink",
+  "gold leaf",
+  "stencil brown",
+  "pale blue behind cut paper",
+  "blue print sky",
+  "brown paper"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1902.93",
+  "nmaa-F1904.268",
+  "nmaa-F1904.271",
+  "chsdm-1976-103-35",
+  "chsdm-1941-31-186",
+  "nmaa-F1904.245"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1902.93",
+   "hand": "yuji-boku, white, boats in front",
+   "chosen": true,
+   "why": "The word is in the battle."
+  },
+  {
+   "work": "nmaa-F1904.266",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Good joke, weak colour."
+  },
+  {
+   "work": "nmaa-F1904.268",
+   "hand": "yuji-boku, red, tilted",
+   "chosen": false,
+   "why": "Says shock."
+  },
+  {
+   "work": "chsdm-1976-103-94",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Soft at full size."
+  },
+  {
+   "work": "chsdm-1976-103-35",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Kept for 乱."
+  },
+  {
+   "work": "nmaa-F1902.93",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Red sinks into the brown boats."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1902.93"
+   ],
+   "text": [
+    "混乱"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "混乱"
+   ]
+  },
+  {
+   "id": "head",
+   "role": "use: a person",
+   "works": [
+    "nmaa-F1904.268"
+   ],
+   "text": [
+    "頭が混乱する"
+   ]
+  },
+  {
+   "id": "spread",
+   "role": "use: a situation",
+   "works": [
+    "nmaa-F1902.93"
+   ],
+   "text": [
+    "大混乱"
+   ]
+  },
+  {
+   "id": "mix",
+   "role": "the kanji 混",
+   "works": [
+    "nmaa-F1904.271"
+   ],
+   "text": [
+    "混",
+    "混ざる"
+   ]
+  },
+  {
+   "id": "tangle",
+   "role": "the kanji 乱",
+   "works": [
+    "chsdm-1976-103-35"
+   ],
+   "text": [
+    "乱",
+    "亂",
+    "乱れる"
+   ]
+  },
+  {
+   "id": "crowd",
+   "role": "not the same",
+   "works": [
+    "chsdm-1941-31-186"
+   ],
+   "text": [
+    "混雑"
+   ]
+  },
+  {
+   "id": "which",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1904.245"
+   ],
+   "text": [
+    "どっちが上？ 混乱してきた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "混乱 こんらん: confusion, chaos; noun, and with する an intransitive verb",
+   "source": "JMdict in Bunki dictionary, studio context 混乱",
+   "kind": "fact"
+  },
+  {
+   "says": "A street, a plan or a head can be in 混乱",
+   "source": "JMdict in Bunki dictionary, studio context 混乱: 頭が混乱する, 通りは大混乱だった, and markets, services and workplaces in the usage notes; プログレッシブ和英中辞典 has 台風で空の便は混乱している, https://kotobank.jp/jeword/%E6%B7%B7%E4%B9%B1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The opening shows the battle of Yashima, fought on shore and in boats",
+   "source": "The museum’s title and date, https://asia.si.edu/object/F1902.93/ (read 2026-12-24); the rest is seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "頭が混乱する get muddled in the head",
+   "source": "JMdict in Bunki dictionary, studio context 混乱; 頭が混乱した, プログレッシブ和英中辞典, https://kotobank.jp/jeword/%E6%B7%B7%E4%B9%B1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "大混乱 だいこんらん utter chaos",
+   "source": "通りは大混乱だった。 The street was in utter chaos, in the example bank, studio context 混乱, sentence 3585; まったくの大混乱で in utter chaos, 研究社 新英和中辞典, at https://ejje.weblio.jp/sentence/content/%E5%A4%A7%E6%B7%B7%E4%B9%B1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "混 mix, on コン, kun まざる; 混ざる get mixed up",
+   "source": "JMdict in Bunki dictionary, studio context 混ざる",
+   "kind": "reading"
+  },
+  {
+   "says": "乱 disorder, on ラン, kun みだれる; 乱れる fall out of order",
+   "source": "JMdict in Bunki dictionary, studio context 乱れる; fall into disorder, be disarranged, プログレッシブ和英中辞典, https://kotobank.jp/jeword/%E4%B9%B1%E3%82%8C%E3%82%8B (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "The left side of 亂, the old form of 乱, is a tangle of thread",
+   "source": "字通 乱: the left part is a skein of tangled thread with a hand above and below, 乙 on the right is a bone spatula that undoes it, and 亂 as a whole first meant to put in order, https://kotobank.jp/word/%E4%B9%B1-138779 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "混雑 こんざつ is crowding; 混乱 is a loss of order",
+   "source": "JMdict in Bunki dictionary, studio context 混乱, “not the same: 混雑”, and studio context 混雑",
+   "kind": "fact"
+  },
+  {
+   "says": "どっちが上？ 混乱してきた。 Which way is up? I’m getting confused.",
+   "source": "Written for this page",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the painted battle, with one boat and the prows at its foot in front of it. The red 混ざる was laid over Hokusai’s drawings and the red 乱 over the grass stencil, with the drawn lines and the blades showing through. The brushed 亂 was cut from its copybook and coloured, its left side red. Printed type lies on the gold of another part of the same battle screen and on the sky of Hiroshige’s print. The last sheet of drawings turns round when asked.",
+ "not_checked": [
+  "どっちが上？ 混乱してきた。 was written for this page and no native reader has seen it.",
+  "Apart from the Yashima screen, the museums’ own pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "No Japanese master on the shelf wrote 混, or 乱 in today’s form, so those brushed characters are from an open brush typeface. 亂 is by Sase Tokusho; the scan was enlarged about two times.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1902.93",
+    "title": "Battle of Yashima, from the Tale of the Heike",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.93",
+    "page": "https://asia.si.edu/object/F1902.93/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; the only text is on painted objects",
+    "state": "checked",
+    "shows": [
+     "battle",
+     "boats",
+     "warriors",
+     "horses",
+     "gold"
+    ],
+    "acts": "Boats, horses and warriors run into one another between a gold shore and dark water.",
+    "crop": "4670,1420,1155,1860 and 2430,640,1070,2490: one panel each",
+    "px": "7000 across",
+    "watch": "Each panel is about 1155 px wide, a phone’s width at 3x; the folds stand between them."
+   },
+   {
+    "id": "nmaa-F1904.268",
+    "title": "Various Faces",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1830",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.268",
+    "page": "https://asia.si.edu/object/F1904.268/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; a few small characters in mirror writing",
+    "state": "checked",
+    "shows": [
+     "heads",
+     "shouting man",
+     "hands"
+    ],
+    "acts": "A man throws up his hands among loose heads that lie every way.",
+    "crop": "1230,20,1580,2130",
+    "px": "3001 across",
+    "watch": "The small characters are in mirror writing: the sheet seems to show the back of a drawing."
+   },
+   {
+    "id": "nmaa-F1904.271",
+    "title": "Miscellaneous studies",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.271",
+    "page": "https://asia.si.edu/object/F1904.271/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "face",
+     "figures",
+     "overlapping drawings"
+    ],
+    "acts": "One drawing is laid over another, so that a leg crosses a face.",
+    "crop": "420,75,850,925",
+    "px": "2537 across",
+    "watch": "Only about 950 px tall inside the mount."
+   },
+   {
+    "id": "chsdm-1976-103-35",
+    "title": "Network of Grasses",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "mid 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-35",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155912",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "grass",
+     "tangle",
+     "cut paper"
+    ],
+    "acts": "Blades of grass cross in every direction.",
+    "crop": "1150,470,1600,1930",
+    "px": "4256 across",
+    "watch": "Fine threads between the blades show at full size."
+   },
+   {
+    "id": "chsdm-1941-31-186",
+    "title": "New Years At the Temple (the museum’s title; the print’s own title is Night Cherry Blossoms at Yoshiwara)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "undated",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-186",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74631",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the text is title, signature and lanterns",
+    "state": "checked",
+    "shows": [
+     "crowd",
+     "cherry trees",
+     "night sky",
+     "gate"
+    ],
+    "acts": "A street is packed with people between blossoming trees.",
+    "crop": "1330,265,1840,2505",
+    "px": "4519 across",
+    "watch": "The title strip stands at the right edge and the signature at the left.",
+    "ja": "東都名所 吉原夜櫻ノ図"
+   },
+   {
+    "id": "nmaa-F1904.245",
+    "title": "Miscellaneous figures",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.245",
+    "page": "https://asia.si.edu/object/F1904.245/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "warrior",
+     "laughing men",
+     "upside down"
+    ],
+    "acts": "Two figures are upside down and two are the right way up on one sheet.",
+    "crop": "84,54,1744,2392",
+    "px": "1906 across",
+    "watch": "The sheet is slightly crooked in its mount."
+   }
+  ],
+  "moves": [
+   {
+    "id": "caught-in-the-crowd",
+    "does": "The word stands in the middle of a crowded scene, over some of its figures and behind others, so that it is part of the crush.",
+    "how": "Lay the letters on the painting, then put back only chosen boats along their own painted edge, one across a long straight stroke.",
+    "state": "trial",
+    "seen_in": "混乱: a sea battle on a gold screen",
+    "watch": "More than one or two things in front and the word can’t be read."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 780354,
+  "minutes": 19,
+  "tries": 2
+ },
+ "line": "Nothing is where it should be, and nobody can tell what belongs where.",
+ "hands": [
+  "yuji-boku",
+  "sase-tokusho"
+ ],
+ "also_red": [
+  "亂"
+ ],
+ "plan_changes": [
+  "After judging: 混乱が広がる became 大混乱, which dictionaries hold; 混ざる moved from a flat band into the drawings; a master’s 亂 was added to show the tangled thread, and the line about it now speaks of its left side only; the embossed grain in the white letters of the first screen is gone."
+ ]
+}

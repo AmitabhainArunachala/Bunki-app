@@ -1,0 +1,466 @@
+{
+ "word": "夫婦",
+ "reading": "ふうふ",
+ "made_by": "maker-夫婦",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The two characters are the two people: 夫 stands over the man and 婦 over the woman, side by side behind the one umbrella the pair share, and below it every section holds two of something.",
+ "acts": "夫 and 婦 rest their feet behind the rim of a snow-covered umbrella, one over each head. Then two ducks on one rock, two bowls, two geese quarrelling while a dog walks off, the man and the woman each alone with a kanji, and two trees grown together over a crowd at the blossoms.",
+ "directions": [
+  {
+   "idea": "夫 over the man and 婦 over the woman, behind the umbrella they share",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Two characters for two people. With another word the characters would have nobody to stand for."
+  },
+  {
+   "idea": "夫 and 婦 set close together over two mandarin ducks",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The old emblem, and true, but quieter. It became おしどり夫婦."
+  },
+  {
+   "idea": "The two characters on either side of two tall trees",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "The leaves and the title cut into the word. The trees close the page."
+  },
+  {
+   "idea": "One character over each of two bowls",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "It says bowls before it says people. Kept for 夫婦茶碗."
+  }
+ ],
+ "moves": [
+  "behind-the-object",
+  "one-giant",
+  "part-upside-down",
+  "bare-ground"
+ ],
+ "grounds": [
+  "tan silk with snow",
+  "maroon robe",
+  "bare silk",
+  "pale paper",
+  "ink black",
+  "gold leaf",
+  "dark robe",
+  "teal and black print"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1898.10",
+  "nmaa-F1904.384",
+  "nmaa-F1898.55",
+  "nmaa-F1903.243",
+  "nmaa-F1898.102",
+  "nmaa-F1906.43",
+  "chsdm-1941-31-165",
+  "chsdm-1941-31-272"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1898.10",
+   "hand": "hisanaga-kiei, black, feet behind the umbrella",
+   "chosen": true,
+   "why": "The word is the two people."
+  },
+  {
+   "work": "nmaa-F1904.384",
+   "hand": "hisanaga-kiei, side by side",
+   "chosen": false,
+   "why": "Good and quiet. The picture stops nobody."
+  },
+  {
+   "work": "nmaa-F1904.384",
+   "hand": "Yuji Boku, in a column",
+   "chosen": false,
+   "why": "A label over ducks."
+  },
+  {
+   "work": "chsdm-1941-31-272",
+   "hand": "hisanaga-kiei, one at each side of the trees",
+   "chosen": false,
+   "why": "The leaves and the title eat the strokes."
+  },
+  {
+   "work": "nmaa-F1898.55",
+   "hand": "hisanaga-kiei, one over each bowl",
+   "chosen": false,
+   "why": "It says bowls."
+  },
+  {
+   "work": "nmaa-F1904.374",
+   "hand": "hisanaga-kiei",
+   "chosen": false,
+   "why": "Reads backwards and the painting is faint."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.10"
+   ],
+   "text": [
+    "夫婦"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "夫婦",
+    "ご夫婦"
+   ]
+  },
+  {
+   "id": "ducks",
+   "role": "use: a devoted couple",
+   "works": [
+    "nmaa-F1904.384"
+   ],
+   "text": [
+    "おしどり夫婦"
+   ]
+  },
+  {
+   "id": "cups",
+   "role": "use: a couple’s bowls, read めおと",
+   "works": [
+    "nmaa-F1898.55"
+   ],
+   "text": [
+    "夫婦茶碗"
+   ]
+  },
+  {
+   "id": "quarrel",
+   "role": "use: a proverb about a couple’s quarrel",
+   "works": [
+    "nmaa-F1903.243",
+    "nmaa-F1898.102"
+   ],
+   "text": [
+    "夫婦げんかは犬も食わない"
+   ]
+  },
+  {
+   "id": "man",
+   "role": "the first kanji",
+   "works": [
+    "nmaa-F1906.43"
+   ],
+   "text": [
+    "夫",
+    "農夫"
+   ]
+  },
+  {
+   "id": "woman",
+   "role": "the second kanji",
+   "works": [
+    "chsdm-1941-31-165"
+   ],
+   "text": [
+    "婦",
+    "女",
+    "帚",
+    "主婦"
+   ]
+  },
+  {
+   "id": "last",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-272"
+   ],
+   "text": [
+    "夫婦で花見に来た。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "夫婦 ふうふ: a married couple; ご夫婦 for someone else’s",
+   "source": "JMdict in Bunki dictionary, studio context 夫婦, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "夫 is the husband, 婦 the wife",
+   "source": "字通, 夫 has おっと and 婦 has よめ・つま・おんな: https://kotobank.jp/word/夫-449195 and https://kotobank.jp/word/婦 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "おしどり夫婦: a devoted couple; the ducks are said never to leave each other",
+   "source": "精選版日本国語大辞典 and デジタル大辞泉, 鴛鴦: オシドリは決して雌雄が離れないといわれるところから, 仲のよい夫婦, https://kotobank.jp/word/鴛鴦 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "夫婦茶碗 めおとぢゃわん: a pair of bowls, large and small, for a couple",
+   "source": "デジタル大辞泉, 夫婦で使用するように、大小二つで一組になっている茶碗, https://kotobank.jp/word/夫婦茶碗 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "夫婦げんかは犬も食わない: a couple’s quarrel is soon over, so others should stay out",
+   "source": "精選版日本国語大辞典, 夫婦喧嘩は犬も食わぬ, https://kotobank.jp/word/夫婦喧嘩は犬も食わぬ; the form 食わない: https://www.diqt.net/en/words/2028446 (both read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "夫 is read フ, フウ and おっと",
+   "source": "JMdict in Bunki dictionary, studio context 夫婦, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "夫 is a person, 大, with a hairpin added, the formal dress of a grown man",
+   "source": "字通, 夫, https://kotobank.jp/word/夫-449195: 大 with a 簪, 男子の正装 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "農夫 のうふ: a farmhand; 夫 as a man at work",
+   "source": "デジタル大辞泉, 夫 ②, 仕事にたずさわる男, with 農夫 as its example, https://kotobank.jp/word/夫-449195 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "婦 is read フ and is made of 女, a woman, and 帚, a broom",
+   "source": "Parts in Bunki dictionary, studio context 夫婦; 字通, 婦, quoting 説文, 女の帚を持つ, https://kotobank.jp/word/婦 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "主婦 しゅふ: homemaker",
+   "source": "JMdict in Bunki dictionary, studio context 主婦",
+   "kind": "fact"
+  },
+  {
+   "says": "夫婦で花見に来た。 We came to see the blossoms, husband and wife together.",
+   "source": "Written for this page. 夫婦で, of spouses doing something together, studio context 夫婦; 花見, studio context 花見",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over the snow painting and the umbrella was kept in front of its feet. 夫 was laid on the gold screen, its top stroke turned red, and 婦 on the print of the sweeper, its right half turned red. Printed type lies on the ducks, the bowls and the gold screen.",
+ "not_checked": [
+  "夫婦で花見に来た, the last sentence, was written for this page and no native reader has seen it.",
+  "The museum calls the pair in the snow a girl and a man. It doesn’t say they are married.",
+  "The museum pages for the eight works weren’t opened. Holder, number, date and terms come from their catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [],
+  "works": [
+   {
+    "id": "nmaa-F1898.10",
+    "title": "A girl and a man walking in the snow",
+    "maker": "unknown",
+    "maker_as_given": "Katsukawa Shunsho",
+    "date": "mid 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.10",
+    "page": "https://asia.si.edu/object/F1898.10/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "umbrella",
+     "man",
+     "woman",
+     "snow",
+     "willow"
+    ],
+    "acts": "Two people lean their heads together under one umbrella in the snow.",
+    "crop": "450,3012,1070,1920: the painting without its mount",
+    "px": "1080 across inside the mount",
+    "watch": "The museum doesn’t say the two are married."
+   },
+   {
+    "id": "nmaa-F1904.384",
+    "title": "Mandarin ducks",
+    "maker": "unknown",
+    "maker_as_given": "Maruyama Okyo",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.384",
+    "page": "https://asia.si.edu/object/F1904.384/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "mandarin ducks",
+     "rock",
+     "water"
+    ],
+    "acts": "Drake and hen sit pressed together on one rock.",
+    "crop": "62,560,1056,1560",
+    "px": "1056 across inside the mount",
+    "watch": "No bigger file: don’t crop closer."
+   },
+   {
+    "id": "nmaa-F1898.55",
+    "title": "Two cups decorated respectively with pine and plum",
+    "maker": "unknown",
+    "maker_as_given": "Style of Ogata Korin",
+    "date": "probably 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.55",
+    "page": "https://asia.si.edu/object/F1898.55/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "tea bowls",
+     "pine",
+     "plum"
+    ],
+    "acts": "Two bowls, one tucked behind the other.",
+    "crop": "430,215,1000,1215: right of the red seal",
+    "px": "2403 across",
+    "watch": "A round red seal stands just left of the crop."
+   },
+   {
+    "id": "nmaa-F1903.243",
+    "title": "Two geese and grasses",
+    "maker": "unknown",
+    "maker_as_given": "Sesson Shukei",
+    "date": "1392-1568",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.243",
+    "page": "https://asia.si.edu/object/F1903.243/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "geese",
+     "ink",
+     "screen"
+    ],
+    "acts": "One goose cries out with a wing spread, the other comes on low with its bill open.",
+    "crop": "3470,900,2420,1900: two panels",
+    "px": "7200 across",
+    "watch": "The panel joints run through the picture.",
+    "ja": "雁図屏風"
+   },
+   {
+    "id": "nmaa-F1898.102",
+    "title": "A Courtesan and her attendant",
+    "maker": "unknown",
+    "maker_as_given": "Utagawa Toyoharu",
+    "date": "1735-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.102",
+    "page": "https://asia.si.edu/object/F1898.102/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "dog",
+     "robe",
+     "hem"
+    ],
+    "acts": "A small white dog walks off from the hem of a robe.",
+    "crop": "1040,9560,1560,1900",
+    "px": "5223 across",
+    "watch": "The signature stands to the right of the crop."
+   },
+   {
+    "id": "nmaa-F1906.43",
+    "title": "Two farmers ploughing and harrowing a rice field",
+    "maker": "unknown",
+    "maker_as_given": "unknown",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.43",
+    "page": "https://asia.si.edu/object/F1906.43/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "farmer",
+     "horse",
+     "harrow",
+     "gold leaf"
+    ],
+    "acts": "A man with a topknot drives a harrow across gold.",
+    "crop": "1232,560,1172,2420: the second panel",
+    "px": "7200 across",
+    "watch": "The panel joint stands at each side."
+   },
+   {
+    "id": "chsdm-1941-31-165",
+    "title": "April, from series of “Social Customs...”",
+    "maker": "unknown",
+    "maker_as_given": "Suzuki Harunobu",
+    "date": "ca. 1770",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-165",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "broom",
+     "petals",
+     "two figures"
+    ],
+    "acts": "One figure sweeps petals and another leans on the sweeper’s back.",
+    "crop": "205,560,2020,2790: under the poem, left of the signature",
+    "px": "2640 across",
+    "watch": "A poem runs across the top."
+   },
+   {
+    "id": "chsdm-1941-31-272",
+    "title": "Suwa Bluff, Nippori, from the series One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige",
+    "date": "1856",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-272",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text quoted",
+    "state": "checked",
+    "shows": [
+     "two trees",
+     "cherry blossom",
+     "benches"
+    ],
+    "acts": "Two tall trees stand side by side with their crowns grown together.",
+    "crop": "135,170,2620,3960",
+    "px": "2896 across",
+    "watch": "Title and signature are in red strips.",
+    "ja": "名所江戸百景 日暮里諏訪の台"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 449738,
+  "minutes": 14,
+  "tries": 2
+ },
+ "line": "Two people are one household: husband and wife, side by side.",
+ "hands": [
+  "hisanaga-kiei"
+ ]
+}

@@ -1,0 +1,46 @@
+/* 怖い. A face leans in from the edge of the sheet and the word backs away from it. Every ground is a tone of the work on it. */
+html, body { background: #15120f; }
+body { color: #16120f; }
+#open { height: 696u; background: #cebc9d; }
+#open > #face { width: 491.4u; }
+#open > #ko { width: 224.7u; left: 154u; top: 10u; transform: rotate(7deg); mix-blend-mode: multiply; }
+#open > #i { width: 117.3u; left: 262u; top: 296u; transform: rotate(12deg); mix-blend-mode: multiply; }
+#again { position: absolute; left: 0; top: 0; width: 390u; height: 696u; }
+/* Slowly, from outside the sheet. The word only moves once it has seen. */
+#open.come > #face { animation: lean 4.7s cubic-bezier(.45,.05,.3,1) 1 both; }
+#open.come > #ko { animation: back 4.7s linear 1 both; }
+#open.come > #i { animation: back2 4.7s linear 1 both; }
+@keyframes lean { 0%, 14% { transform: translateX(-101u); } 100% { transform: none; } }
+@keyframes back {
+  0%, 62% { transform: translateX(-10u) rotate(0deg); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  70% { transform: translateX(2u) rotate(8.4deg); }
+  73% { transform: translateX(-1u) rotate(6.4deg); } 76% { transform: translateX(1u) rotate(7.6deg); }
+  79% { transform: translateX(-.6u) rotate(6.7deg); } 82%, 100% { transform: rotate(7deg); }
+}
+@keyframes back2 {
+  0%, 65% { transform: translateX(-16u) rotate(0deg); animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+  73% { transform: translateX(2u) rotate(14.5deg); }
+  76% { transform: translateX(-1u) rotate(11deg); } 79% { transform: translateX(1u) rotate(13deg); }
+  82%, 100% { transform: rotate(12deg); }
+}
+@media (prefers-reduced-motion: reduce) { #open.come > img { animation: none; } }
+#meaning { height: 262u; background: #15120f; color: #efe5d2; --red: var(--red-on-dark); }
+.say { position: absolute; left: 20u; top: 200u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#high { height: 770u; background: #454641; }
+#dream { height: 766u; background: #15120f; color: #efe5d2; }
+#dream > img { top: 290u; }
+#story { height: 754u; background: #393735; color: #f4e8cd; }
+#story > .v[aria-label*="話"], #story > p:first-of-type { color: #16120f; }
+#fear { height: 776u; background: #dbc9b0; }
+/* The paper round him is evened to one tone, the same as this ground, so no edge shows. */
+#fear > img { top: 232u; }
+#dark { left: 0; top: 625u; width: 390u; height: 151u; background: #15120f; }
+#fear > .v[aria-label*="ない"], #fear > p:last-of-type { color: #efe5d2; }
+#kanji { height: 836u; background: #22272a; color: #efe6d4; --red: var(--red-on-dark); }
+#kanji .h { color: var(--red); }
+#big { left: 18u; top: 64u; width: 140u; height: 258u; cursor: pointer; }
+#tea { height: 1038u; background: #f0f1f0; --red: #9c1000; }
+#tea > img { top: 208u; }
+#foot { left: 0; top: 666u; width: 390u; height: 372u; background: #dde0df; }
+#credits { color: #cfc6b8; } #credits b { color: #f3ead9; font-weight: 600; } #credits cite { font-style: normal; }

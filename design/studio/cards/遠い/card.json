@@ -1,0 +1,520 @@
+{
+ "word": "遠い",
+ "reading": "とおい",
+ "made_by": "maker-遠い",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word recedes with the view: 遠 stands as large as the pole at your hand and partly behind it, and い is small and stands on the mountain at the far end of the river.",
+ "acts": "First 遠 is behind the near pole and い is on the horizon. Then lovers of a thousand-year-old tale, hills with bare silk before them, a path that walks off, an old man by a bell, more dots than you can count, a target at your nose with riders behind it, and Fuji the size of a fingernail.",
+ "directions": [
+  {
+   "idea": "遠 behind the pole in the foreground of Hiroshige’s river, い small over the mountain on the horizon",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for distance can shrink into this view. Near and far are both in the picture and the word runs from one to the other."
+  },
+  {
+   "idea": "The word on the bare silk below Tan’yu’s pale hills",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Quiet and true, but pale beside the approved page. Kept for the kanji."
+  },
+  {
+   "idea": "The word in the bare water between the reader and Korin’s Fuji",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "Fuji fills the width, so it looks near."
+  },
+  {
+   "idea": "The word shrinking up the canal to the horizon",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The word is read from the bottom up, and まっすぐ already writes on a road."
+  },
+  {
+   "idea": "Over Hiroshige’s wave with Fuji behind",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "A wave picture first. 波 could stand there."
+  }
+ ],
+ "moves": [
+  "far-is-small",
+  "behind-the-object",
+  "one-giant",
+  "picture-runs-on"
+ ],
+ "grounds": [
+  "pale blue sky over a deep blue river",
+  "deep blue",
+  "gold and dark brown",
+  "olive silk",
+  "deep blue over green fields and a yellow path",
+  "cream paper",
+  "black stencil",
+  "green riding ground",
+  "grey sea and dark sky"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1941-31-288",
+  "nmaa-F1906.271",
+  "nmaa-F1904.371",
+  "chsdm-1941-31-278",
+  "nmaa-F1898.135a",
+  "chsdm-1948-128-1",
+  "chsdm-1941-31-267",
+  "nmaa-F1903.2"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "sentence-whole"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-288",
+   "hand": "kokutei-1919-kana 遠, kokutei-1918-2 い, black, behind the pole and its papers",
+   "chosen": true,
+   "why": "Near, far and the word between them, in one look."
+  },
+  {
+   "work": "chsdm-1941-31-288",
+   "hand": "the same, white",
+   "chosen": false,
+   "why": "The い vanishes in the pale sky."
+  },
+  {
+   "work": "chsdm-1941-31-288",
+   "hand": "the same, close crop without the pole’s top",
+   "chosen": false,
+   "why": "The near thing is lost, so nothing looks far."
+  },
+  {
+   "work": "chsdm-1941-31-278",
+   "hand": "kokutei, white, up the canal",
+   "chosen": false,
+   "why": "Small and lost on the fields."
+  },
+  {
+   "work": "nmaa-F1904.371",
+   "hand": "iwaya-ichiroku 遠 with yuji-boku い",
+   "chosen": false,
+   "why": "Pale, and that 遠 is an older form."
+  },
+  {
+   "work": "nmaa-F1897.29",
+   "hand": "kokutei, black",
+   "chosen": false,
+   "why": "Fuji looks near."
+  },
+  {
+   "work": "chsdm-1941-31-120",
+   "hand": "kokutei, black",
+   "chosen": false,
+   "why": "The wave is the picture, not the distance."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-288"
+   ],
+   "text": [
+    "遠い"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning and から",
+   "works": [],
+   "text": [
+    "遠い",
+    "駅から遠い"
+   ]
+  },
+  {
+   "id": "long",
+   "role": "use: far back in time",
+   "works": [
+    "nmaa-F1906.271"
+   ],
+   "text": [
+    "遠い昔"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.371"
+   ],
+   "text": [
+    "遠"
+   ]
+  },
+  {
+   "id": "walk",
+   "role": "a word with the kanji",
+   "works": [
+    "chsdm-1941-31-278"
+   ],
+   "text": [
+    "遠足"
+   ]
+  },
+  {
+   "id": "ear",
+   "role": "use: hearing",
+   "works": [
+    "nmaa-F1898.135a"
+   ],
+   "text": [
+    "耳が遠い"
+   ]
+  },
+  {
+   "id": "dots",
+   "role": "use: the mind",
+   "works": [
+    "chsdm-1948-128-1"
+   ],
+   "text": [
+    "気が遠くなるほどの数"
+   ]
+  },
+  {
+   "id": "near",
+   "role": "the opposite",
+   "works": [
+    "chsdm-1941-31-267"
+   ],
+   "text": [
+    "近い",
+    "遠い"
+   ]
+  },
+  {
+   "id": "fuji",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1903.2"
+   ],
+   "text": [
+    "遠くに富士山が見える。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "遠い とおい: far, far away",
+   "source": "JMdict in Bunki dictionary, studio context 遠い, meaning; デジタル大辞泉 遠い, https://kotobank.jp/word/%E9%81%A0%E3%81%84-581784 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "駅から遠い far from the station; から marks the point you measure from",
+   "source": "JMdict in Bunki dictionary, studio context 遠い, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "遠い昔 とおいむかし long ago",
+   "source": "JMdict in Bunki dictionary, studio context 遠い, usage notes: a set phrase for the distant past",
+   "kind": "fact"
+  },
+  {
+   "says": "The screen shows Ukifune, from the Tale of Genji: two figures in court dress in a boat",
+   "source": "https://asia.si.edu/object/F1906.271 (read 2026-12-24); seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "遠 is read エン and オン, and とお in とおい",
+   "source": "JMdict in Bunki dictionary, studio context 遠い, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "The red part, 辶, is found in many characters about going",
+   "source": "辵(辶・⻌)をもとにして、行くことや遠近等に関する漢字ができている, https://okjiten.jp/kanji2856.html (read 2026-12-24); parts in JMdict in Bunki dictionary, studio context 遠い",
+   "kind": "fact"
+  },
+  {
+   "says": "遠足 えんそく a school outing; its first sense is walking a long way",
+   "source": "精選版日本国語大辞典 遠足 ① 歩いて遠くに行くこと, ② a school outing, https://kotobank.jp/word/%E9%81%A0%E8%B6%B3-170815 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The people on the path are pulling boats along the canal",
+   "source": "The museum’s title, Hauling Canal Boats, Yotsugi Road, in design/studio/shelf/works.tsv; the ropes are seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "耳が遠い みみがとおい to be hard of hearing",
+   "source": "デジタル大辞泉 遠い, https://kotobank.jp/word/%E9%81%A0%E3%81%84-581784 (read 2026-12-24), sense 6: はっきり聞こえない, 耳が遠い",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting on the fan shows an old man beside a large bell",
+   "source": "https://asia.si.edu/object/F1898.135a (read 2026-12-24), title",
+   "kind": "fact"
+  },
+  {
+   "says": "気が遠くなるほどの数: so many that your head swims",
+   "source": "デジタル大辞泉 遠い, https://kotobank.jp/word/%E9%81%A0%E3%81%84-581784 (read 2026-12-24), sense 7: 意識が薄れる, with the example 気が遠くなるほどの数字; https://kotobank.jp/word/%E6%B0%97%E3%81%8C%E9%81%A0%E3%81%8F%E3%81%AA%E3%82%8B-471864",
+   "kind": "fact"
+  },
+  {
+   "says": "Every dot on the stencil is a hole in the paper",
+   "source": "The record in design/studio/shelf/works.tsv: a textile stencil of mulberry paper treated with persimmon tannin; seen in the photograph",
+   "kind": "fact"
+  },
+  {
+   "says": "近い ちかい near, the opposite of 遠い",
+   "source": "JMdict in Bunki dictionary, studio context 近い",
+   "kind": "fact"
+  },
+  {
+   "says": "The print shows a target close by and riders far off at the Takata riding grounds",
+   "source": "The museum’s title, Takata Riding Grounds, in design/studio/shelf/works.tsv; https://www.brooklynmuseum.org/opencollection/objects/121727 (read 2026-12-24); seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "遠くに富士山が見える。 You can see Mount Fuji far away.",
+   "source": "見える with が for what is visible: JMdict in Bunki dictionary, studio context 見える; 遠く far away, in studio context 遠い. Written for this page",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first one the word was laid over Hiroshige’s sky, with the pole and its papers left in front of it, and pinholes in the scanned brush strokes were closed. The great 遠 was laid over the painting of the hills. Printed letters lie on the gold screen, the fan’s page and the target print.",
+ "not_checked": [
+  "遠くに富士山が見える。 was written for this page and no native reader has seen it.",
+  "気が遠くなるほどの数 follows a dictionary’s ほどの数字, with 数 in its place.",
+  "The Cooper Hewitt pages were not opened. Titles, dates and terms come from the catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "between-near-and-far",
+    "does": "The word stands in the picture’s own depth: behind the nearest thing, and its last letter on the farthest.",
+    "how": "Flood-fill the bare sky from a few seeds to find it, lay the letters, and put everything that is not sky back on top. Size falls from the near letter to the far one.",
+    "state": "trial",
+    "seen_in": "遠い: a pole in front of 遠, い on the mountain",
+    "watch": "Keep the near thing off the strokes that tell the character apart."
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1941-31-288",
+    "title": "Miyato River by Great Bank of Asakusa River, No 68 from One Hundred Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-288",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74746",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "pole",
+     "paper strips",
+     "river",
+     "boats",
+     "mountain"
+    ],
+    "acts": "A decorated pole stands at your hand and a mountain at the end of the river.",
+    "crop": "240,314,1897,3431",
+    "px": "2965 across",
+    "watch": "The title and signature boxes stand at the right: stop before x 2137. The title box ends in 遠景."
+   },
+   {
+    "id": "nmaa-F1906.271",
+    "title": "Ukifune, from the Tale of Genji",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.271",
+    "page": "https://asia.si.edu/object/F1906.271/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text",
+    "state": "checked",
+    "shows": [
+     "boat",
+     "couple",
+     "gold",
+     "bridge",
+     "water"
+    ],
+    "acts": "Two people alone in a long boat on dark water among gold.",
+    "crop": "1250,160,3540,2965: panels two to four",
+    "px": "7200 across",
+    "watch": "Folds every 1190 px."
+   },
+   {
+    "id": "nmaa-F1904.371",
+    "title": "Evergreens on distant hills",
+    "maker": "kano-tanyu",
+    "maker_as_given": "Kano Tan'yu 狩野探幽 (1602-1674)",
+    "date": "1665",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.371",
+    "page": "https://asia.si.edu/object/F1904.371/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the text on it is left out of the crop",
+    "state": "checked",
+    "shows": [
+     "hills",
+     "trees",
+     "mist",
+     "bare silk"
+    ],
+    "acts": "Distant hills and nothing in front.",
+    "crop": "1400,1200,2180,2970",
+    "px": "6300 across",
+    "watch": "The poem stands upper right and the signature lower left."
+   },
+   {
+    "id": "chsdm-1941-31-278",
+    "title": "Hauling Canal Boats, Yotsugi Road (Yotsugi-dori, yosui hikifune), from One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-278",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74735",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown but the signature",
+    "state": "checked",
+    "shows": [
+     "canal",
+     "path",
+     "people walking",
+     "boats"
+    ],
+    "acts": "A canal and its path bend away, and the people on it get smaller and smaller.",
+    "crop": "210,215,2605,3615",
+    "px": "2968 across",
+    "watch": "Both title boxes stand at the upper right and the signature at the lower left."
+   },
+   {
+    "id": "nmaa-F1898.135a",
+    "title": "A fat old man sitting beside a large bell",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.135a",
+    "page": "https://asia.si.edu/object/F1898.135a/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "old man",
+     "bell",
+     "fan"
+    ],
+    "acts": "An old man sits right beside a huge bell.",
+    "crop": "1400,300,1760,1960",
+    "px": "4200 across",
+    "watch": "The fan runs off both sides."
+   },
+   {
+    "id": "chsdm-1948-128-1",
+    "title": "Abstract Landscape and Lanterns",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 18th - mid 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-128-1",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97801",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "stencil",
+     "dots",
+     "hills"
+    ],
+    "acts": "Thousands of small holes make hills.",
+    "crop": "540,420,2100,2635",
+    "px": "5071 across",
+    "watch": "White corners outside the stencil."
+   },
+   {
+    "id": "chsdm-1941-31-267",
+    "title": "Takata Riding Grounds (Takata no baba), from One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-267",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74723",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "target",
+     "arrows",
+     "riders",
+     "trees"
+    ],
+    "acts": "A round target, very close, and riders far off.",
+    "crop": "435,1090,2385,2910",
+    "px": "2961 across",
+    "watch": "The title is upper right and the signature on the trunk."
+   },
+   {
+    "id": "nmaa-F1903.2",
+    "title": "Landscape: clam-gatherers on the shore",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.2",
+    "page": "https://asia.si.edu/object/F1903.2/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "shore",
+     "Fuji",
+     "sea",
+     "people"
+    ],
+    "acts": "People dig on a wide shore and Fuji is tiny behind the sea.",
+    "crop": "1000,4500,2590,3190",
+    "px": "6611 across",
+    "watch": "The file shows the whole mounted scroll: the painting is the middle third."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 516544,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "A great deal lies between you and it: water, years, a sound, your own mind.",
+ "hands": [
+  "kokutei-1919-kana",
+  "kokutei-1918-2"
+ ]
+}

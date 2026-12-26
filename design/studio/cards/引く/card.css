@@ -1,0 +1,30 @@
+/* 引く. The ox on the gold screen has the last stroke of 引 on its ropes. Every ground is a tone of the work beside it. */
+html, body { background: #1d1c1b; }
+body { color: #1d1815; }
+#open { height: 498u; background: #a97c35; }
+#open > #line { left: 247.67u; top: 86.67u; width: 57u; }
+#open > #bar { left: 268.33u; top: 344u; width: 37.33u; }
+#ox { left: 0; top: 0; width: 390u; height: 498u; cursor: pointer; }
+#open.go > #line { animation: pulled 2.6s linear .5s 1 both; }
+@keyframes pulled {
+  0% { transform: translateY(-72u); animation-timing-function: cubic-bezier(.5,0,.6,1); }
+  30% { transform: translateY(-58u); animation-timing-function: ease-in-out; }
+  48% { transform: translateY(-56u); animation-timing-function: cubic-bezier(.6,0,.3,1); }
+  100% { transform: none; }
+}
+#meaning { height: 236u; background: #262625; color: #f1dfae; }
+#meaning .h { color: var(--red-on-dark); }
+#turtle { height: 640u; background: #cba882; }
+#tide { height: 525u; background: #1f5a9c; }
+#kanji { height: 326u; background: #0a5478; color: #f8f2e6; }
+#big { left: 14u; top: 32u; width: 240u; cursor: pointer; }
+#big img { width: 233u; display: block; }
+#kanji [aria-label="弓"] { color: #f2c85a; }
+#archer { height: 348u; background: #aca58f; }
+#minus { height: 422u; background: #241f1a; color: #f3e6c4; }
+#minus .h { color: var(--red-on-dark); }
+#armour { height: 952u; background: #8a2219; color: #fbeed8; }
+#armour .h { color: #fbeed8; }
+#rope { height: 596u; background: #4c4f4e; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
+@media (prefers-reduced-motion: reduce) { #open.go > #line { animation: none; } }

@@ -1,0 +1,473 @@
+{
+  "word": "びっくり",
+  "reading": "びっくり",
+  "made_by": "maker-びっくり",
+  "tier": "picture",
+  "state": "ready",
+  "idea": "The word is startled too. It sits still over a pine for a second, then the painting jolts: a tiger glares, a man is thrown back with both hands up, and the word flies into the air. Below him are the things that do it: a shout, a tail too long, a snarling tiger, and a red mark over a rooster.",
+  "acts": "びっくり is flung up over a man who reels back from a glaring tiger. A carved man bawls 大きな声, a hunter with his head thrown back stares up at 仰天, a tail runs as far up as its phrase, a tiger lunges at びっくりさせないで, and びっくりマーク stands over a rooster as it does in a comic.",
+  "directions": [
+    {
+      "idea": "A tiger’s claws come in at the edge and a man is thrown back, both hands up, under the flung word",
+      "expected": 0.35,
+      "chosen": false,
+      "why": "The man is large, but the tiger is only a foot and a tail, so at a glance nothing has frightened him."
+    },
+    {
+      "idea": "Hokusai’s ink man jumps, both hands wide, and his head throws the red letters",
+      "expected": 0.4,
+      "chosen": false,
+      "why": "It says the word, but in thin line on one flat tone, and nothing has startled him."
+    },
+    {
+      "idea": "The same painting further off, with the whole face of the tiger, and the word twice as big on two lines",
+      "expected": 0.35,
+      "chosen": true,
+      "why": "The fright and what caused it are both there at a glance. The man is smaller, and the giant word makes up for it."
+    },
+    {
+      "idea": "A horse bucks and its rider clings on",
+      "expected": 0.3,
+      "chosen": false,
+      "why": "It says wild before it says startled."
+    },
+    {
+      "idea": "An actor on one knee looks round sharply by a lamp",
+      "expected": 0.3,
+      "chosen": false,
+      "why": "He is on his guard, not startled."
+    }
+  ],
+  "moves": [
+    "thrown-letters",
+    "gaped-at",
+    "lunges-on-touch",
+    "one-giant",
+    "whole-length-object"
+  ],
+  "grounds": [
+    "brown-gold silk",
+    "grey photograph",
+    "pale tan paper",
+    "brown silk",
+    "gold-grey silk",
+    "tan paper and pale green grass"
+  ],
+  "season": "",
+  "works": [
+    "nmaa-F1906.51",
+    "nmaa-F1904.409",
+    "nmaa-F1904.278",
+    "nmaa-F1898.6",
+    "nmaa-F1906.3a-c",
+    "nmaa-F1904.207"
+  ],
+  "texts": [],
+  "lessons": [
+    "picture-is-the-word",
+    "real-untouched",
+    "printed-form-too",
+    "several-works",
+    "idea-to-the-foot",
+    "whole-strokes",
+    "words-need-life",
+    "look-again-first"
+  ],
+  "refs": {
+    "far": []
+  },
+  "openings": [
+    {
+      "work": "nmaa-F1906.51",
+      "hand": "yuji-syuku, black, each letter tossed at its own tilt, the man large",
+      "chosen": false,
+      "why": "Hands flung out, but only the tiger’s foot and tail show. The cause is missing at a glance."
+    },
+    {
+      "work": "nmaa-F1906.51",
+      "hand": "yuji-syuku, black, further off, びっ above くり, twice as big",
+      "chosen": true,
+      "why": "Tiger, man and flung hands in one look, under a word that fills half the screen."
+    },
+    {
+      "work": "nmaa-F1906.51",
+      "hand": "yuji-syuku, black, the tiger above and the man below, cut apart",
+      "chosen": false,
+      "why": "The tiger is huge, but the word crosses the cut and can’t be read at a glance."
+    },
+    {
+      "work": "nmaa-F1904.266",
+      "hand": "yuji-syuku, red",
+      "chosen": false,
+      "why": "The opening before this one. Startled, but plain beside a painting with a ground and a cause."
+    },
+    {
+      "work": "nmaa-F1901.191",
+      "hand": "yuji-syuku, black",
+      "chosen": false,
+      "why": "The rider’s face can’t be seen, so nobody is startled."
+    },
+    {
+      "work": "nmaa-F1906.49",
+      "hand": "yuji-syuku, black",
+      "chosen": false,
+      "why": "A buffalo heaves itself up in the rain. It says storm, and it is kept for 傾く."
+    },
+    {
+      "work": "chsdm-1955-111-99",
+      "hand": "yuji-syuku, pale",
+      "chosen": false,
+      "why": "The richest colour, but he glares."
+    }
+  ],
+  "sections": [
+    {
+      "id": "open",
+      "role": "the word",
+      "works": [
+        "nmaa-F1906.51"
+      ],
+      "text": [
+        "びっくり"
+      ]
+    },
+    {
+      "id": "meaning",
+      "role": "reading and meaning",
+      "works": [
+        "nmaa-F1906.51"
+      ],
+      "text": [
+        "びっくり",
+        "する",
+        "に"
+      ]
+    },
+    {
+      "id": "shout",
+      "role": "a sentence: what startles you takes に",
+      "works": [
+        "nmaa-F1904.409"
+      ],
+      "text": [
+        "大きな声にびっくりした！"
+      ]
+    },
+    {
+      "id": "gape",
+      "role": "a stronger word made with it",
+      "works": [
+        "nmaa-F1904.278"
+      ],
+      "text": [
+        "びっくり仰天"
+      ]
+    },
+    {
+      "id": "tail",
+      "role": "use: so much that it startles you",
+      "works": [
+        "nmaa-F1898.6"
+      ],
+      "text": [
+        "びっくりするほど長い"
+      ]
+    },
+    {
+      "id": "tiger",
+      "role": "use: what you say to whoever startled you",
+      "works": [
+        "nmaa-F1906.3a-c"
+      ],
+      "text": [
+        "びっくりさせないで！"
+      ]
+    },
+    {
+      "id": "mark",
+      "role": "a word made with it",
+      "works": [
+        "nmaa-F1904.207"
+      ],
+      "text": [
+        "びっくりマーク"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "says": "びっくり: surprised, startled; with する it is a verb; the cause takes に",
+      "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes",
+      "kind": "fact"
+    },
+    {
+      "says": "びっくり is said of being surprised for a moment at something sudden or unexpected",
+      "source": "デジタル大辞泉 吃驚, 突然のことや意外なことに一瞬おどろくさま, https://kotobank.jp/word/%E5%90%83%E9%A9%9A-610765 (read 2026-12-24)",
+      "kind": "fact"
+    },
+    {
+      "says": "大きな声にびっくりした！ The loud voice made me jump!",
+      "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes: 大きな音にびっくりする be startled by a loud noise, and びっくりした！ as the response to a sudden sound; here 声 for 音, in the past",
+      "kind": "fact"
+    },
+    {
+      "says": "大きな is read おおきな and 声 is read こえ",
+      "source": "JMdict in Bunki dictionary, 大きな, 声",
+      "kind": "reading"
+    },
+    {
+      "says": "びっくり仰天 びっくりぎょうてん: astonished, thunderstruck, startled out of one’s wits",
+      "source": "JMdict on JapanDict, https://www.japandict.com/%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E4%BB%B0%E5%A4%A9 (read 2026-12-24)",
+      "kind": "reading"
+    },
+    {
+      "says": "仰天: so surprised that you look up at the sky",
+      "source": "デジタル大辞泉 仰天, 《天を仰ぐほど驚く意》ひどくびっくりすること, https://www.weblio.jp/content/%E4%BB%B0%E5%A4%A9 (read 2026-12-24)",
+      "kind": "fact"
+    },
+    {
+      "says": "びっくりさせないで！ is said to somebody who has startled you: Don’t scare me like that!",
+      "source": "DMM英会話 なんてuKnow?, answer of Mia St to びっくりしたって英語でなんて言うの. It gives You gave me a fright! for びっくりさせないで！; the English on the page is our own wording, https://eikaiwa.dmm.com/uknow/questions/47723/ (read 2026-12-24)",
+      "kind": "fact"
+    },
+    {
+      "says": "びっくりするほど + adjective: so … that it startles you",
+      "source": "英辞郎 on the WEB has びっくりするほど and びっくりするほど大きい as headwords, https://eow.alc.co.jp/search?q=%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E3%81%99%E3%82%8B%E3%81%BB%E3%81%A9 (search listing seen 2026-12-24; the page itself wasn’t opened)",
+      "kind": "fact"
+    },
+    {
+      "says": "長い is read ながい",
+      "source": "JMdict in Bunki dictionary, 長い",
+      "kind": "reading"
+    },
+    {
+      "says": "びっくりマーク is the exclamation mark",
+      "source": "デジタル大辞泉 びっくりマーク, 感嘆符のこと, https://www.weblio.jp/content/%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E3%83%9E%E3%83%BC%E3%82%AF (read 2026-12-24)",
+      "kind": "fact"
+    }
+  ],
+  "wanted": [],
+  "changed": "All the pictures are cropped. In the first screen Hokusai’s painting is shown from the tiger’s back to the right of the man. Its silk was carried on above the pine with the painting’s own weave and colour, and the word was laid on it. The whole picture jolts once. The seated hunter was taken from Hokusai’s sheet of two: his ink was lifted onto one flat tone of its paper. Type was laid on the photograph of the carved man and on the paintings of the peacock and the snarling tiger, and that tiger moves when it is touched. The paper above the rooster goes on in one flat tone, and the red mark over it was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
+  "not_checked": [
+    "大きな声にびっくりした！ puts 声 for 音 in a dictionary example, and びっくりするほど長い was written for this page on a pattern in use. No native reader has seen them.",
+    "Only the museum page of the peacock was opened. For the other five, holder, number, date and terms come from the published catalogue data on the shelf.",
+    "Yuji Boku and Yuji Syuku are typefaces. Whose brush they came from isn’t confirmed at a source.",
+    "The museum doesn’t say who the carved man is, or that the seated hunter is surprised.",
+    "Drawn and photographed in Chromium only, never on a phone.",
+    "The museum’s title says that the child is saving his father. The page doesn’t tell the story."
+  ],
+  "adds": {
+    "people": [
+      {
+        "id": "sosen",
+        "name": "Mori Sosen",
+        "ja": "森狙仙",
+        "lived": "1747-1821",
+        "did": "painter",
+        "japanese": true,
+        "source": "National Museum of Asian Art catalogue data for F1898.6"
+      },
+      {
+        "id": "shuzan",
+        "name": "Shuzan",
+        "ja": "",
+        "lived": "18th century",
+        "did": "netsuke carver",
+        "japanese": true,
+        "source": "National Museum of Asian Art catalogue data for F1904.409, which gives the name and 18th century only"
+      }
+    ],
+    "texts": [],
+    "works": [
+      {
+        "id": "nmaa-F1906.51",
+        "title": "Filial piety: Yang Hsiang saving his father from a tiger",
+        "ja": "",
+        "maker": "hokusai",
+        "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+        "date": "1615-1868",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1906.51",
+        "page": "https://asia.si.edu/object/F1906.51/",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; a Chinese story; no text in the crop",
+        "state": "checked",
+        "shows": [
+          "tiger",
+          "man thrown back",
+          "spread hands",
+          "child",
+          "pine"
+        ],
+        "acts": "A man under a pine reels back from a glaring tiger with both hands flung out.",
+        "crop": "580,49,1562,1694",
+        "px": "2537 across",
+        "watch": "Tiger and man fit a phone only when both are small, so give the word half the screen. The signature is at the lower right, outside this crop."
+      },
+      {
+        "id": "nmaa-F1898.6",
+        "title": "Peacock",
+        "ja": "",
+        "maker": "sosen",
+        "maker_as_given": "Mori Sosen (1747-1821)",
+        "date": "1786",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1898.6",
+        "page": "https://asia-archive.si.edu/object/F1898.6",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; the only text is his signature",
+        "state": "checked",
+        "shows": [
+          "peacock",
+          "long tail"
+        ],
+        "acts": "A tail rises far above the bird that carries it.",
+        "crop": "60,290,2186,5500",
+        "px": "2306 across",
+        "watch": "The signature is at the lower right. The left side of the silk is bare all the way up."
+      },
+      {
+        "id": "nmaa-F1904.207",
+        "title": "Rooster",
+        "ja": "",
+        "maker": "hokusai",
+        "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+        "date": "undated",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.207",
+        "page": "https://asia-archive.si.edu/object/F1904.207",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; no text",
+        "state": "checked",
+        "shows": [
+          "rooster",
+          "round eye",
+          "red comb"
+        ],
+        "acts": "A rooster stops short with one round eye.",
+        "crop": "70,130,2890,2390",
+        "px": "3667 across",
+        "watch": "Bare paper over the head, but not much of it."
+      },
+      {
+        "id": "nmaa-F1904.409",
+        "title": "Netsuke",
+        "ja": "",
+        "maker": "shuzan",
+        "maker_as_given": "Shuzan",
+        "date": "18th century",
+        "number": "F1904.409",
+        "page": "https://asia.si.edu/object/F1904.409/",
+        "japanese": "Japanese carved netsuke; no text",
+        "shows": [
+          "carved figure",
+          "open red mouth",
+          "crossed arms"
+        ],
+        "acts": "A small wooden man shouts with his whole mouth.",
+        "crop": "3460,619,3963,7723",
+        "px": "9288 across",
+        "watch": "The figure narrows downward: keep the head and arms.",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "state": "checked"
+      },
+      {
+        "id": "nmaa-F1904.278",
+        "title": "Two hunters",
+        "ja": "",
+        "maker": "hokusai",
+        "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+        "date": "19th century",
+        "number": "F1904.278",
+        "page": "https://asia.si.edu/object/F1904.278/",
+        "japanese": "Japanese painter; no text",
+        "shows": [
+          "seated man",
+          "head thrown back",
+          "hunters"
+        ],
+        "acts": "A seated man throws his head right back and stares up.",
+        "crop": "772,1028,880,1305: the seated hunter alone",
+        "px": "1918 across",
+        "watch": "The second hunter stands close at the left; his feet come into this crop.",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "state": "checked"
+      },
+      {
+        "id": "nmaa-F1906.3a-c",
+        "title": "A crouching, snarling tiger",
+        "ja": "",
+        "maker": "unknown",
+        "maker_as_given": "Gantoku Aoki (1804-1859)",
+        "date": "early 19th century",
+        "number": "F1906.3a-c",
+        "page": "https://asia.si.edu/object/F1906.3a-c/",
+        "japanese": "Japanese painter; no text in the crop",
+        "shows": [
+          "tiger",
+          "open jaws",
+          "claws",
+          "bare silk"
+        ],
+        "acts": "A tiger as wide as the phone opens its jaws under bare silk.",
+        "crop": "560,2330,1320,2800",
+        "px": "2330 across, the painting itself about 1370",
+        "watch": "The signature stands at the lower left of the painting, below this crop.",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "state": "checked"
+      }
+    ],
+    "moves": [
+      {
+        "id": "thrown-letters",
+        "does": "The word sits still, the painting under it jolts, and the letters are thrown into the air.",
+        "how": "Each character is its own cut-out. Hold them still for a second, then let each jump past its place and settle at its own tilt when the jolt comes.",
+        "state": "trial",
+        "seen_in": "びっくり: over Hokusai’s man and tiger",
+        "watch": "The resting page must already look thrown. Reduced motion shows only that."
+      },
+      {
+        "id": "gaped-at",
+        "does": "Giant characters hang over a figure whose head is thrown back, so that the figure stares at the word.",
+        "how": "Lift the figure’s ink onto one tone and set the characters where the eyes go.",
+        "state": "trial",
+        "seen_in": "びっくり仰天: Hokusai’s seated hunter under 仰天",
+        "watch": "One figure only. A second one breaks the look."
+      },
+      {
+        "id": "lunges-on-touch",
+        "does": "An animal as wide as the phone lunges at the reader when it is touched, and settles back.",
+        "how": "Scale the whole painting about the animal’s face. The section cuts off what runs over.",
+        "state": "trial",
+        "seen_in": "びっくり: a tiger under びっくりさせないで！",
+        "watch": "The type stands still, so it can be read while the tiger moves."
+      }
+    ]
+  },
+  "cost": {
+    "tokens": 2207827,
+    "minutes": 85,
+    "tries": 3
+  },
+  "line": "Something happens before you see it coming, and you jump.",
+  "hands": [
+    "yuji-boku"
+  ],
+  "also_red": [],
+  "plan_changes": [
+    "Mended: 値段を見てびっくりする stood over a smiling merchant. He is the one who does the surprising, so the phrase is now 客をびっくりさせる.",
+    "Reworked after the owner’s answer: the mask is gone from the first screen, and the man who throws up his hands has moved there from the first sentence. The box with the demon’s head behind it and the smiling cloth merchant are cut. New: a carved man who shouts, 仰天 over a man with his head thrown back, and a tiger that lunges.",
+    "A third round for the first screen only: the ink man on a flat tone gave way to Hokusai’s painting of a man thrown back from a tiger. The meaning now stands on the same silk.",
+    "In the opening っ stands between び and く, so that the word is read in order.",
+    "A fourth round for the first screen: the tiger was almost cut off, so the painting is shown further off with its whole face, and the word stands on two lines, twice as big."
+  ]
+}

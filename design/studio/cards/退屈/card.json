@@ -1,0 +1,540 @@
+{
+ "word": "退屈",
+ "reading": "たいくつ",
+ "made_by": "maker-退屈",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is bored too: 屈 has slumped off the end of 退 and lolls over a man with his chin in both hands.",
+ "acts": "屈 slowly leans over and stays there. Below, a reader has given up, two women wait for a boat, riders go away down a road, a man bends his knees, nine years are counted down an almost bare sheet, a man holds his own head up beside somebody laughing, and the man from the first screen looks out at us, very close.",
+ "directions": [
+  {
+   "idea": "The word stands straight above the man, side by side",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "Strong face, but the word only labels him."
+  },
+  {
+   "idea": "The word on a bare scroll with Daruma far below",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "静か or 無 could stand there. Kept lower down, for the word’s Buddhist past."
+  },
+  {
+   "idea": "The word beside a woman seen from behind",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "寂しい would fit as well."
+  },
+  {
+   "idea": "屈 slumps off 退 and lolls over the man",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "The word does what he does. 屈 means bend, and it bends."
+  }
+ ],
+ "moves": [
+  "slumps-off",
+  "object-fills-the-wall",
+  "one-giant",
+  "bare-ground",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "Hokusai’s pinkish paper",
+  "stencil brown",
+  "cream paper",
+  "grey-green silk of the mount",
+  "the dark top of Hiroshige’s sky",
+  "old brown paper",
+  "the black of a cap",
+  "an almost bare pale sheet",
+  "cream paper again",
+  "stencil brown again"
+ ],
+ "season": "any",
+ "works": [
+  "nmaa-F1904.279",
+  "nmaa-F1904.236",
+  "nmaa-F1903.72",
+  "chsdm-1948-134-15",
+  "nmaa-F1901.190",
+  "nmaa-F1904.368",
+  "nmaa-F1904.251",
+  "chsdm-1976-103-73"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "no-text-on-detail",
+  "idea-to-the-foot",
+  "sentence-whole",
+  "multiply-widths",
+  "story-not-origin"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1904.279",
+   "hand": "yuji-boku, 屈 leaning",
+   "chosen": true,
+   "why": "The word is as limp as the man."
+  },
+  {
+   "work": "nmaa-F1904.279",
+   "hand": "yuji-boku, side by side over a closer crop",
+   "chosen": false,
+   "why": "The word only sits on top."
+  },
+  {
+   "work": "nmaa-F1904.368",
+   "hand": "yuji-boku, one column",
+   "chosen": false,
+   "why": "Quiet, not bored."
+  },
+  {
+   "work": "nmaa-F1904.267",
+   "hand": "maki-ryotan 退 with yuji-boku 屈",
+   "chosen": false,
+   "why": "The two hands don’t match, and she could be lonely."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.279"
+   ],
+   "text": [
+    "退屈"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [
+    "chsdm-1976-103-73"
+   ],
+   "text": [
+    "退屈",
+    "退屈な",
+    "退屈する"
+   ]
+  },
+  {
+   "id": "class",
+   "role": "use: of a thing",
+   "works": [
+    "nmaa-F1904.236"
+   ],
+   "text": [
+    "退屈な授業"
+   ]
+  },
+  {
+   "id": "wait",
+   "role": "use: of a person",
+   "works": [
+    "nmaa-F1903.72"
+   ],
+   "text": [
+    "待ち時間に退屈する"
+   ]
+  },
+  {
+   "id": "leave",
+   "role": "the first kanji",
+   "works": [
+    "chsdm-1948-134-15"
+   ],
+   "text": [
+    "退",
+    "⻌",
+    "後退",
+    "退院"
+   ]
+  },
+  {
+   "id": "bend",
+   "role": "the second kanji",
+   "works": [
+    "nmaa-F1901.190"
+   ],
+   "text": [
+    "屈",
+    "窮屈"
+   ]
+  },
+  {
+   "id": "daruma",
+   "role": "what the word was",
+   "works": [
+    "nmaa-F1904.368"
+   ],
+   "text": [
+    "一年 … 九年"
+   ]
+  },
+  {
+   "id": "talk",
+   "role": "easy to confuse",
+   "works": [
+    "nmaa-F1904.251"
+   ],
+   "text": [
+    "つまらない話",
+    "退屈する"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1904.279"
+   ],
+   "text": [
+    "君は退屈そうだ。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "退屈 たいくつ means boring, and bored; a na-adjective",
+   "source": "Bunki dictionary, studio context 退屈",
+   "kind": "fact"
+  },
+  {
+   "says": "退屈な describes something boring; 退屈する is what the person feels",
+   "source": "Bunki dictionary, studio context 退屈, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "退屈な授業 a boring class",
+   "source": "Bunki dictionary, studio context 退屈, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "待ち時間に退屈する get bored while waiting",
+   "source": "Bunki dictionary, studio context 退屈, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The two women wait on a landing for a boat",
+   "source": "Smithsonian catalogue data for F1903.72 in design/studio/shelf/works.tsv: “Geisha and Maid: waiting on landing for a boat.”",
+   "kind": "fact"
+  },
+  {
+   "says": "退: on タイ, kun しりぞ.く; draw back, leave",
+   "source": "Bunki dictionary, studio context 退屈 (Retreat; 退く to retreat; 退院 leaving hospital)",
+   "kind": "reading"
+  },
+  {
+   "says": "The red part of 退, ⻌, is about going",
+   "source": "辵 (⻌): 「道を行くこと、歩くこと、道、脚などに関わることを示す。」, https://www.weblio.jp/content/之繞 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Yoshiwara a horse with three riders goes off down a road between pines, and a man walks beside it",
+   "source": "“Horse with three women in balanced saddle, led by man, pass along road edged with pine trees”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/94.txt (read 2026-12-24); seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "屈: on クツ, kun かが.む; bend, give in",
+   "source": "Bunki dictionary, studio context 退屈 (Yield; 屈折 bending)",
+   "kind": "reading"
+  },
+  {
+   "says": "後退 こうたい going backward; 退院 たいいん leaving hospital; 窮屈 きゅうくつ cramped, tight",
+   "source": "Bunki dictionary, studio context 後退, 退院, 窮屈",
+   "kind": "fact"
+  },
+  {
+   "says": "As a Buddhist word, 退屈 is losing heart in hard training",
+   "source": "Otani University, 生活の中の仏教用語, 退屈, by Ichiraku Makoto: 「仏教では、修行の厳しさに負け、歩み続ける気力をなくす場合に「退屈」と言う。」 https://www.otani.ac.jp/yomu_page/b_yougo/nab3mq0000000qhx.html ; also https://jodo-shinshu.info/category/word/word40.html",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows Daruma. In the story he once sat facing a wall for nine years",
+   "source": "The museum’s title is “Bodhidharma”, his Sanskrit name. 面壁九年, 故事ことわざ辞典, https://kotowaza-dictionary.jp/k0078/ : 「九年間も壁に向かって座禅を組み」. Told as a story.",
+   "kind": "story"
+  },
+  {
+   "says": "九年 is read くねん in the story’s name, 面壁九年 めんぺきくねん",
+   "source": "https://kotowaza-dictionary.jp/k0078/",
+   "kind": "reading"
+  },
+  {
+   "says": "つまらない often judges the thing that causes the boredom; 退屈 can name the feeling",
+   "source": "Bunki dictionary, studio context つまらない, note on 退屈",
+   "kind": "fact"
+  },
+  {
+   "says": "つまらない話 a boring story",
+   "source": "Bunki dictionary, studio context つまらない, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "君は退屈そうだ。 You look bored.",
+   "source": "example bank, sentence 4230",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "The pictures are cropped. On the first screen the word was laid over Hokusai’s drawing, whose patched paper was lit evenly and carried on upward from its own grain; the same man comes back at the end, shown larger than his file. 屈 was laid into the painting of the man with the rope. The years stand on Daruma’s sheet, which is shown larger than its file. The big 退 with its red part is Maki Ryōtan’s; the brushed 退屈 on the first screen and the big 屈 are set in the typeface Yuji Boku.",
+ "not_checked": [
+  "No native reader has seen the page.",
+  "The museums’ own web pages weren’t opened: holder, number, date and terms come from their published catalogue data.",
+  "The museum doesn’t say that the man on the first and last screens is bored, or that the readers sit in a class. The page only sets the words beside them.",
+  "窮屈 has no English usage note; cramped, tight are the dictionary’s own words."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "toyokuni",
+    "name": "Utagawa Toyokuni",
+    "ja": "歌川豊国",
+    "lived": "1769-1825",
+    "did": "print designer, painter",
+    "japanese": true,
+    "source": "Smithsonian catalogue data for F1903.72"
+   },
+   {
+    "id": "tanyu",
+    "name": "Kano Tan’yū",
+    "ja": "狩野探幽",
+    "lived": "1602-1674",
+    "did": "painter",
+    "japanese": true,
+    "source": "Smithsonian catalogue data for F1904.368"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.279",
+    "title": "Man seated with an armrest",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.279",
+    "page": "https://asia.si.edu/object/F1904.279/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "man",
+     "armrest",
+     "chin in hands",
+     "black robe"
+    ],
+    "acts": "A man lets an armrest carry his head.",
+    "crop": "Box 220,104,1530,1600: head, armrest and hips. At the end, box 395,118,770,992: face and hands.",
+    "px": "2537 across",
+    "watch": "The sheet is patched, pink over cream; the paper was lit evenly."
+   },
+   {
+    "id": "nmaa-F1904.236",
+    "title": "Three figures reading",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.236",
+    "page": "https://asia.si.edu/object/F1904.236/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "figures",
+     "books",
+     "chin in hands"
+    ],
+    "acts": "One of the readers has stopped, chin in hands.",
+    "crop": "Box 40,30,1450,2440: two of the three.",
+    "px": "3300 across",
+    "watch": "A brown stain at the right of the crop."
+   },
+   {
+    "id": "nmaa-F1903.72",
+    "title": "Courtesan and Maid",
+    "ja": "",
+    "maker": "toyokuni",
+    "maker_as_given": "Utagawa Toyokuni I 歌川豊国 (1769-1825)",
+    "date": "1769-1825",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.72",
+    "page": "https://asia.si.edu/object/F1903.72/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "two women",
+     "lantern",
+     "landing",
+     "water",
+     "reeds"
+    ],
+    "acts": "Two women wait on a landing for a boat; the museum says so.",
+    "crop": "Box 1005,5600,2780,5500 of the whole scroll; the silk of the mount, box 900,1600,2900,2150.",
+    "px": "4839 across",
+    "watch": "Signature and seal at the right edge, beside the hem."
+   },
+   {
+    "id": "chsdm-1948-134-15",
+    "title": "Yoshiwara, Fuji, Rear View, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-15",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97944",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the writing is on a post in the scene",
+    "state": "checked",
+    "shows": [
+     "horse",
+     "riders",
+     "road",
+     "pines"
+    ],
+    "acts": "Three riders on one horse go away from us down a road between pines.",
+    "crop": "Box 1515,86,1100,1754: right of the fold.",
+    "px": "3000 across",
+    "watch": "The title and signature are left of the crop, and the fold of the sheet runs down its left side."
+   },
+   {
+    "id": "nmaa-F1901.190",
+    "title": "Horse and Attendant",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1901.190",
+    "page": "https://asia.si.edu/object/F1901.190/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; maker not recorded",
+    "state": "checked",
+    "shows": [
+     "groom",
+     "rope"
+    ],
+    "acts": "A groom leans on a rope, knees bent.",
+    "crop": "Box 1970,95,1245,1980: the groom.",
+    "px": "3300 across",
+    "watch": "The maker isn’t recorded. The horse and the mount’s brocade are outside the box."
+   },
+   {
+    "id": "nmaa-F1904.368",
+    "title": "Bodhidharma",
+    "ja": "",
+    "maker": "tanyu",
+    "maker_as_given": "Kano Tan'yu 狩野探幽 (1602-1674)",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.368",
+    "page": "https://asia.si.edu/object/F1904.368/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; only his signature and seal",
+    "state": "checked",
+    "shows": [
+     "Daruma",
+     "robe",
+     "bare paper"
+    ],
+    "acts": "A tall sheet with almost nothing on it, and Daruma low down.",
+    "crop": "Box 72,95,656,2345: the whole sheet, without its mount.",
+    "px": "795 across with the mount",
+    "watch": "Only 656 px across the sheet, so it is enlarged 1.8 times. The lines are soft washes and take it. Signature and gourd seal at the lower left."
+   },
+   {
+    "id": "nmaa-F1904.251",
+    "title": "A sake bout",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.251",
+    "page": "https://asia.si.edu/object/F1904.251/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "two men",
+     "bottle",
+     "cap",
+     "laughing"
+    ],
+    "acts": "One man laughs; the other holds up his own head.",
+    "crop": "Box 1282,575,1176,1155: the two at the lower right.",
+    "px": "2537 across",
+    "watch": "A third man lies the other way up in the rest of the sheet."
+   },
+   {
+    "id": "chsdm-1976-103-73",
+    "title": "Undulating Wave Motif",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "mid 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-73",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1976-103-73",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; maker not recorded",
+    "state": "checked",
+    "shows": [
+     "stencil",
+     "rows",
+     "curved lines"
+    ],
+    "acts": "The same short line, over and over.",
+    "crop": "Box 900,1400,1800,950: only the rows.",
+    "px": "4511 across",
+    "watch": "A cut stencil of brown paper."
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "slumps-off",
+    "does": "The last character of the word loses its footing and leans, at the same tilt as the body in the picture.",
+    "how": "Keep the first character upright. Hang the second from its last stroke, turned 25 degrees, and let it sink there once, slowly.",
+    "state": "trial",
+    "seen_in": "退屈, first screen",
+    "watch": "Past about 30 degrees it stops being readable at a glance."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 968832,
+  "minutes": 20,
+  "tries": 3
+ },
+ "line": "退屈 is time with nothing in it, and the person it happens to.",
+ "hands": [
+  "yuji-boku",
+  "maki-ryotan"
+ ],
+ "spacing": "eye",
+ "plan_changes": [
+  "The horse under 退 stepped forward, so 退 now stands over riders who go away down a road (Hiroshige, 1948-134-15).",
+  "The actor (1955-111-87) glared and didn’t look bored. He is gone, and the man from the first screen closes the page from close by."
+ ]
+}

@@ -1,0 +1,480 @@
+{
+ "word": "まっすぐ",
+ "reading": "まっすぐ",
+ "made_by": "maker-まっすぐ",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is written on the road itself: it runs down the middle of a wide straight street, small at the far end and larger as it comes near, and the people of Edo walk over it.",
+ "acts": "まっすぐ lies on Hiroshige’s road under the walkers’ feet. A man goes straight home past a teahouse, a rider’s back is straight beside a straight column, the kanji form grows up a tall trunk, one cut line of a stencil turns red and runs straight through 直 to 直線, bamboo stands for an honest nature, and a straight sentence comes down on Mount Fuji at the end of a straight street.",
+ "directions": [
+  {
+   "idea": "The word painted on the road, in the road’s own perspective, with the walkers in front of it",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "Only a word for straight ahead can run down a road to its vanishing point. The people make it lie on the ground."
+  },
+  {
+   "idea": "The word in white on the street that leads to Mount Fuji",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The crowd hides the letters. The print is stronger with a sentence that ends in Fuji."
+  },
+  {
+   "idea": "The word straight down a cedar trunk on gold",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Handsome, and it says tall as much as straight. Kept for the kanji form."
+  },
+  {
+   "idea": "Type alone: one column that never leaves its line, down the whole page",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "True, but every vertical column does that."
+  }
+ ],
+ "moves": [
+  "object-fills-the-wall",
+  "far-is-small",
+  "written-on-the-ground"
+ ],
+ "grounds": [
+  "a pale road at dusk",
+  "cream sky and bare trees",
+  "plain yellow",
+  "gold and bark",
+  "brown stencil paper",
+  "red-brown with green bamboo",
+  "evening cream over a blue street"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1941-31-193",
+  "chsdm-1948-134-21",
+  "chsdm-1961-105-156",
+  "nmaa-F1898.476",
+  "chsdm-1948-128-48",
+  "nmaa-F1909.363",
+  "chsdm-1941-31-301"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "printed-form-too",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-193",
+   "hand": "kokutei-1918-2 with kokutei-1919-kana, black, lying on the road",
+   "chosen": true,
+   "why": "The word goes away down the road and people walk on it."
+  },
+  {
+   "work": "chsdm-1941-31-193",
+   "hand": "the same letters in red",
+   "chosen": false,
+   "why": "Loud: it looks like paint, not a brush."
+  },
+  {
+   "work": "chsdm-1941-31-193",
+   "hand": "Yuji Boku, black",
+   "chosen": false,
+   "why": "Good, but す closes up and the marks of ぐ go behind a walker."
+  },
+  {
+   "work": "chsdm-1941-31-301",
+   "hand": "kokutei, pale, on the blue street",
+   "chosen": false,
+   "why": "The crowd covers the word."
+  },
+  {
+   "work": "nmaa-F1898.476",
+   "hand": "kokutei, pale, on the trunk",
+   "chosen": false,
+   "why": "Clear, but it says tall as much as straight."
+  },
+  {
+   "work": "nmaa-F1898.476",
+   "hand": "kokutei, black, on the gold",
+   "chosen": false,
+   "why": "A label beside a tree."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-193"
+   ],
+   "text": [
+    "まっすぐ"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "まっすぐ",
+    "まっすぐな道"
+   ]
+  },
+  {
+   "id": "home",
+   "role": "use: without stopping off",
+   "works": [
+    "chsdm-1948-134-21"
+   ],
+   "text": [
+    "まっすぐ帰る"
+   ]
+  },
+  {
+   "id": "back",
+   "role": "use: the body",
+   "works": [
+    "chsdm-1961-105-156"
+   ],
+   "text": [
+    "背筋をまっすぐ伸ばす"
+   ]
+  },
+  {
+   "id": "cedar",
+   "role": "the kanji form",
+   "works": [
+    "nmaa-F1898.476"
+   ],
+   "text": [
+    "真っ直ぐ伸びる",
+    "真"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "chsdm-1948-128-48"
+   ],
+   "text": [
+    "直",
+    "直線",
+    "正直",
+    "目"
+   ]
+  },
+  {
+   "id": "bamboo",
+   "role": "use: of a person",
+   "works": [
+    "nmaa-F1909.363"
+   ],
+   "text": [
+    "まっすぐな性格",
+    "竹を割ったような性格"
+   ]
+  },
+  {
+   "id": "fuji",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-301"
+   ],
+   "text": [
+    "まっすぐ行くと、富士山が見える。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "まっすぐ: straight, straight ahead; honest",
+   "source": "JMdict in Bunki dictionary, studio context まっすぐ; デジタル大辞泉 真っ直ぐ, https://kotobank.jp/word/%E7%9C%9F%E3%81%A4%E7%9B%B4%E3%81%90-634904",
+   "kind": "fact"
+  },
+  {
+   "says": "まっすぐな道 まっすぐなみち a straight road; before a noun it takes な",
+   "source": "JMdict in Bunki dictionary, studio context まっすぐ, usage notes: Before a noun, use まっすぐな",
+   "kind": "fact"
+  },
+  {
+   "says": "まっすぐ帰る: go straight home, without stopping off on the way",
+   "source": "デジタル大辞泉 真っ直ぐ ②, 寄り道などしないで、直接に目的に向かうこと, with 家へ真っ直ぐに帰る, https://kotobank.jp/word/%E7%9C%9F%E3%81%A4%E7%9B%B4%E3%81%90-634904",
+   "kind": "fact"
+  },
+  {
+   "says": "In the print a man walks away while two people sit eating at the teahouse",
+   "source": "seen in the print; the museum’s title is Mariko Teahouse, design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "背筋をまっすぐ伸ばす せすじをまっすぐのばす straighten your back",
+   "source": "JMdict in Bunki dictionary, studio context まっすぐ, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The rider is a woman",
+   "source": "The museum’s title, Western Woman on a Horse, design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "まっすぐ is also written 真っ直ぐ",
+   "source": "デジタル大辞泉, https://kotobank.jp/word/%E7%9C%9F%E3%81%A4%E7%9B%B4%E3%81%90-634904",
+   "kind": "fact"
+  },
+  {
+   "says": "真っ直ぐ伸びる: grow straight up",
+   "source": "Bunki study data, shared-study-content.json: 杉 is defined as まっすぐ高く伸びる針葉樹; 伸びる のびる to grow, JMdict in Bunki dictionary, studio context 伸びる",
+   "kind": "fact"
+  },
+  {
+   "says": "真 at the front of a word adds true, exactly",
+   "source": "JMdict in Bunki dictionary, studio context 真ん中: 真 adds the feel of right in the middle; 真上, ちょうど上, in shared-study-content.json",
+   "kind": "fact"
+  },
+  {
+   "says": "直 means straight; on チョク, ジキ; kun なお in 直す and 直る. In 真っ直ぐ it is read す",
+   "source": "JMdict in Bunki dictionary, studio context 直線 and 直す, kanji entry; 真っ直ぐ まっすぐ in デジタル大辞泉, https://kotobank.jp/word/%E7%9C%9F%E3%81%A4%E7%9B%B4%E3%81%90-634904",
+   "kind": "reading"
+  },
+  {
+   "says": "In an old form of 直 a straight line stands above an eye, 目",
+   "source": "https://en.wiktionary.com/wiki/%E7%9B%B4 (oracle bone script: 目 eye + 丨 vertical stroke, looking straight ahead); https://www.dong-chinese.com/wiki/%E7%9B%B4 (a straight line coming from the eye); both read 2026-12-24. 字通 explains the upper part otherwise, as 省, so the page says only what the old form shows",
+   "kind": "fact"
+  },
+  {
+   "says": "直線 ちょくせん a straight line",
+   "source": "JMdict in Bunki dictionary, studio context 直線",
+   "kind": "fact"
+  },
+  {
+   "says": "正直 しょうじき honest",
+   "source": "JMdict in Bunki dictionary, studio context 正直",
+   "kind": "fact"
+  },
+  {
+   "says": "まっすぐな性格: an honest, open nature",
+   "source": "デジタル大辞泉 真っ直ぐ ③, かくしだてのないさま。正直, with 真っ直ぐな性格, https://kotobank.jp/word/%E7%9C%9F%E3%81%A4%E7%9B%B4%E3%81%90-634904",
+   "kind": "fact"
+  },
+  {
+   "says": "竹を割ったような性格: said of a frank person with nothing twisted in them, because bamboo splits in a straight line",
+   "source": "デジタル大辞泉 and 精選版日本国語大辞典 竹を割ったよう, https://kotobank.jp/word/%E7%AB%B9%E3%82%92%E5%89%B2%E3%81%A4%E3%81%9F%E3%82%88%E3%81%86-3213662",
+   "kind": "fact"
+  },
+  {
+   "says": "The street in the last print is Suruga-chō and the mountain is Fuji",
+   "source": "The museum’s title, Suruga Street (Suruga-cho), design/studio/shelf/works.tsv; https://brooklynmuseum.org/objects/121623 has the same print",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid on the road, drawn out in the road’s own perspective, with the walkers left in front of it. Its small っ is the copybook’s つ, and its ぐ is the copybook’s く with the two marks of the same book’s が. The great 直 was laid into the photograph of the stencil, and one of the stencil’s cut lines was made red. Type stands on the prints of the teahouse and the rider, on the tree and on the stencil.",
+ "not_checked": [
+  "まっすぐ行くと、富士山が見える。 was written for this page and no native reader has seen it.",
+  "The museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "written-on-the-ground",
+    "does": "The brushed word lies on a real road in the road’s own perspective, and the people of the picture walk in front of its strokes.",
+    "how": "Set the letters in a flat column, map the column to the road with one perspective, then put back every figure picked by its difference from the road’s plain colour.",
+    "state": "trial",
+    "seen_in": "まっすぐ: Hiroshige’s street at Kasumigaseki",
+    "watch": "Keep the near end no more than about twice the width of the far end, or the first letter gets too small to read."
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1941-31-193",
+    "title": "A street Scene of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-193",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74639",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "street",
+     "sunset",
+     "walkers",
+     "walls"
+    ],
+    "acts": "A wide pale road runs straight away to a sunset, and people walk on it in small groups.",
+    "crop": "1700,1072,1090,1789: the middle of the road, from the sky under the title to the foot of the print",
+    "px": "4451 across",
+    "watch": "The title box stands in the sky right above the end of the road. A pale fold runs down the middle.",
+    "ja": "東都名所 霞ヶ関夕景"
+   },
+   {
+    "id": "chsdm-1948-134-21",
+    "title": "Mariko Teahouse, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-21",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97951",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "teahouse",
+     "walker",
+     "bare trees",
+     "eating"
+    ],
+    "acts": "A man walks away past a teahouse where two others have stopped to eat.",
+    "crop": "662,84,998,1638",
+    "px": "3000 across",
+    "watch": "Title at the upper left and signature at the lower left: start right of them.",
+    "ja": "東海道五拾三次之内 丸子 名物茶店"
+   },
+   {
+    "id": "chsdm-1961-105-156",
+    "title": "A Member of Commodore Perry's Party, Western Woman on a Horse",
+    "maker": "unknown",
+    "maker_as_given": "Yoshitora Utagawa, active 1850 - 1870",
+    "date": "1861",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1961-105-156",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/128538",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "rider",
+     "horse",
+     "bonnet"
+    ],
+    "acts": "A rider sits upright on a black horse against plain yellow.",
+    "crop": "990,176,1555,2300: the rider and the bare yellow above, between the writing on the left and the title box on the right",
+    "px": "3161 across",
+    "watch": "Writing on the left and a title box on the right.",
+    "ja": "五箇国之内 亜墨利加人"
+   },
+   {
+    "id": "nmaa-F1898.476",
+    "title": "Cypresses and cedars",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.476",
+    "page": "https://asia.si.edu/object/F1898.476/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text",
+    "state": "checked",
+    "shows": [
+     "trunk",
+     "gold",
+     "snow"
+    ],
+    "acts": "Great trunks stand dead straight against gold.",
+    "crop": "10650,1830,2900,7049: the thickest trunk, right of the fold, down to the snow at its foot",
+    "px": "21300 across",
+    "watch": "A fold stands just left of the thickest trunk."
+   },
+   {
+    "id": "chsdm-1948-128-48",
+    "title": "Striped Motif",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-128-48",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97843",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "lines",
+     "stencil",
+     "paper"
+    ],
+    "acts": "A hundred straight lines side by side.",
+    "crop": "2400,300,1170,2780",
+    "px": "5099 across",
+    "watch": "Torn at the left end."
+   },
+   {
+    "id": "nmaa-F1909.363",
+    "title": "Bamboo stalks and leaves",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Hon'ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.363",
+    "page": "https://asia.si.edu/object/F1909.363/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; the only text is a seal",
+    "state": "checked",
+    "shows": [
+     "bamboo",
+     "stalk",
+     "leaves"
+    ],
+    "acts": "One thick stalk goes straight up through the sheet.",
+    "crop": "40,46,2454,2412: the whole sheet inside its edge",
+    "px": "2539 across",
+    "watch": "A large seal crosses the stalk near its foot."
+   },
+   {
+    "id": "chsdm-1941-31-301",
+    "title": "Suruga Street (Suruga-cho) From the Series One Hundred Famous views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1856",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-301",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74761",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "street",
+     "Mount Fuji",
+     "shops",
+     "crowd"
+    ],
+    "acts": "A shopping street runs straight at Mount Fuji.",
+    "crop": "440,763,2049,3387: below and left of the title boxes",
+    "px": "2947 across",
+    "watch": "Two title boxes at the upper right and a red signature at the left.",
+    "ja": "名所江戸百景 する賀てふ"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 853452,
+  "minutes": 21,
+  "tries": 3
+ },
+ "line": "It goes from here to there and never bends.",
+ "hands": [
+  "kokutei-1918-2",
+  "kokutei-1919-kana",
+  "matsudaira-fumai"
+ ],
+ "plan_changes": [
+  "Mended after the judge: the rider’s print runs to the top of its section; the tree is cropped closer so the column stands on the trunk with a margin; one line of the stencil is red from end to end and leads through 直 to 直線."
+ ]
+}

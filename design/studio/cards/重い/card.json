@@ -1,0 +1,584 @@
+{
+ "word": "重い",
+ "reading": "おもい",
+ "tier": "picture",
+ "state": "ready",
+ "line": "重い is what presses down: on a back, on a shoulder, on a mood.",
+ "idea": "The word itself is the load: 重 sits on a man’s back and folds him in two, and on every screen below something presses on somebody.",
+ "acts": "重 rests on the bent back with a pole wedged under it. Then a pack, a wrestler in a litter, a creature bowed under its own mood, 重 as one more storey on a pagoda, a child on a child, a belly, and gold on iron.",
+ "directions": [
+  {
+   "idea": "The wrestler who fills the sheet, 重い on his belly",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "Funny and readable, but 太い, 強い or 大きい could stand there too. Kept for 体重."
+  },
+  {
+   "idea": "Hiroshige’s bearers in the river, the word in the sky above them",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The print says heavy, but the word only floats over it. Kept for 責任が重い."
+  },
+  {
+   "idea": "Type alone sinks to the foot of each screen",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "沈む or 落ちる would do the same."
+  },
+  {
+   "idea": "The traveller with the big pack, 重 on top of the pack",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "He carries it calmly, so the word looks like luggage and not like a burden. Kept for 荷物が重い."
+  },
+  {
+   "idea": "重 sits on a bent back and folds the man in two",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "The brush character is the load. 軽い in its place would be absurd, and nothing needs explaining."
+  }
+ ],
+ "moves": [
+  "word-is-the-load",
+  "one-giant",
+  "object-fills-the-wall",
+  "bare-ground"
+ ],
+ "grounds": [
+  "Hokusai’s bare paper",
+  "slate, from the traveller’s pack",
+  "river blue",
+  "straw paper",
+  "snow sky, then snow",
+  "pinkish paper",
+  "straw yellow, from the print",
+  "cool museum wall"
+ ],
+ "season": "any",
+ "works": [
+  "nmaa-F1904.216",
+  "nmaa-F1904.218",
+  "chsdm-1948-134-18",
+  "nmaa-F1904.229",
+  "chsdm-1960-68-2",
+  "nmaa-F1904.213",
+  "chsdm-1957-148-65",
+  "chsdm-1936-4-847"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "printed-form-too",
+  "several-works",
+  "no-text-on-detail",
+  "idea-to-the-foot",
+  "sentence-whole",
+  "multiply-widths"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1904.216",
+   "hand": "hidaka-chichibu-1904-b",
+   "chosen": true,
+   "why": "The word does its meaning to a body."
+  },
+  {
+   "work": "nmaa-F1904.216",
+   "hand": "hisanaga-kiei",
+   "chosen": false,
+   "why": "Heavier, but the scan is speckled and い would be another hand."
+  },
+  {
+   "work": "nmaa-F1904.218",
+   "hand": "hidaka-chichibu-1904-b",
+   "chosen": false,
+   "why": "Good, but calm; the letter covers his head."
+  },
+  {
+   "work": "chsdm-1948-134-18",
+   "hand": "hidaka-chichibu-1904-b",
+   "chosen": false,
+   "why": "The word crosses pines and sea."
+  },
+  {
+   "work": "chsdm-1957-148-65",
+   "hand": "hisanaga-kiei",
+   "chosen": false,
+   "why": "Swaps with 太い or 大きい."
+  },
+  {
+   "work": "nmaa-F1904.255",
+   "hand": "hidaka-chichibu-1904-b",
+   "chosen": false,
+   "why": "The keg is cut by the sheet, and the word hides it."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.216"
+   ],
+   "text": [
+    "重い"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "重い"
+   ]
+  },
+  {
+   "id": "load",
+   "role": "use: a thing",
+   "works": [
+    "nmaa-F1904.218"
+   ],
+   "text": [
+    "荷物が重い"
+   ]
+  },
+  {
+   "id": "river",
+   "role": "use: a duty",
+   "works": [
+    "chsdm-1948-134-18"
+   ],
+   "text": [
+    "責任が重い"
+   ]
+  },
+  {
+   "id": "gloom",
+   "role": "use: a mood",
+   "works": [
+    "nmaa-F1904.229"
+   ],
+   "text": [
+    "気が重い"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji: heavy, and one layer on another",
+   "works": [
+    "chsdm-1960-68-2"
+   ],
+   "text": [
+    "重",
+    "五重の塔"
+   ]
+  },
+  {
+   "id": "pile",
+   "role": "another word with it",
+   "works": [
+    "nmaa-F1904.213"
+   ],
+   "text": [
+    "重なる"
+   ]
+  },
+  {
+   "id": "body",
+   "role": "another word with it",
+   "works": [
+    "chsdm-1957-148-65"
+   ],
+   "text": [
+    "体重"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1936-4-847"
+   ],
+   "text": [
+    "金は鉄より重い。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "重い おもい is an i-adjective meaning heavy",
+   "source": "Bunki dictionary, studio context 重い",
+   "kind": "fact"
+  },
+  {
+   "says": "It is used of things, duties, moods and illness",
+   "source": "Bunki dictionary, studio context 重い, usage notes: 荷物が重い, 症状が重い, 気が重い, and 重い “pairs naturally with 症状 and 責任”",
+   "kind": "fact"
+  },
+  {
+   "says": "荷物が重い the luggage is heavy",
+   "source": "Bunki dictionary, studio context 重い, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "責任が重い the responsibility is heavy",
+   "source": "Bunki dictionary, studio context 重い, note on 深刻 (重い pairs naturally with 責任); the phrase is also listed at https://thesaurus.weblio.jp/content/%E8%B2%AC%E4%BB%BB+%E9%87%8D%E5%A4%A7",
+   "kind": "fact"
+  },
+  {
+   "says": "気が重い: to dread what is coming",
+   "source": "Bunki dictionary, studio context 重い, usage notes (dread an upcoming duty or encounter)",
+   "kind": "fact"
+  },
+  {
+   "says": "重: on ジュウ, チョウ; kun おも.い, かさ.なる; read じゅう in 五重の塔 and 体重",
+   "source": "Bunki dictionary, studio context 重い and 重なる",
+   "kind": "reading"
+  },
+  {
+   "says": "体重 たいじゅう body weight",
+   "source": "Bunki dictionary, studio context 体重",
+   "kind": "fact"
+  },
+  {
+   "says": "重なる かさなる to be piled up, to lie on top of one another",
+   "source": "Bunki dictionary, studio context 重なる",
+   "kind": "fact"
+  },
+  {
+   "says": "金は鉄より重い。 Gold is heavier than iron.",
+   "source": "example bank, sentence 178",
+   "kind": "fact"
+  },
+  {
+   "says": "金 is read きん for the metal gold; 鉄 is てつ, iron",
+   "source": "Bunki dictionary, studio context 金 and 鉄",
+   "kind": "reading"
+  },
+  {
+   "says": "The guard is iron with gold and silver inlay; the nets and clouds are gold, the moon is dark blue-grey",
+   "source": "Cooper Hewitt catalogue data for 1936-4-847, in design/studio/shelf/works.tsv; the colours are read from its photograph",
+   "kind": "fact"
+  },
+  {
+   "says": "The wrestler is Koyanagi Tsunekichi",
+   "source": "Cooper Hewitt catalogue data for 1957-148-65; the name 小柳常吉 is printed on the sheet",
+   "kind": "fact"
+  },
+  {
+   "says": "重 also means a layer, one thing on another",
+   "source": "Bunki dictionary, studio context 二重 (two-fold, two layers), 重箱 (multi-tiered food box) and 重なる",
+   "kind": "fact"
+  },
+  {
+   "says": "五重の塔 ごじゅうのとう five-story pagoda",
+   "source": "https://www.tkgje.jp/entries/17500/17884_gojuunotou.html (five-story pagoda; also written 五重塔); https://www.nihongomaster.com/japanese/dictionary/word/57112/",
+   "kind": "fact"
+  },
+  {
+   "says": "The pagoda in the print, at Saishōin in Hirosaki, has five storeys; the print shows four roofs, and the top storey is above its edge",
+   "source": "Aomori Prefecture, 最勝院五重塔: https://www.pref.aomori.lg.jp/soshiki/kyoiku/e-bunka/jubun_kenzoubutu_1.html (三間五層の塔); the print’s own title 弘前最勝院",
+   "kind": "fact"
+  },
+  {
+   "says": "The brushed い is from the Ministry of Education’s 1920 copybook, whose writer the book doesn’t name; the first 重 is from Hidaka Chichibu’s 1904 copybook, and the 重 on the pagoda is by Hisanaga Kiei",
+   "source": "design/studio/library/hands.jsonl: kokutei-1920-3, hidaka-chichibu-1904-b, hisanaga-kiei",
+   "kind": "fact"
+  },
+  {
+   "says": "Hasui’s print of Saishōin is from 1936",
+   "source": "Harvard Art Museums 185219, https://harvardartmuseums.org/collections/object/185219 (1936, Collection of Scenic Views of Japan, Eastern Japan Edition); Virginia Museum of Fine Arts, https://vmfa.museum/wp-subsite/?p=373364 (1936). The holder of this copy, Cooper Hewitt, gives ca. 1920",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "The pictures are cropped. On the first screen the word was laid over Hokusai’s painting, with his pole and the bent back left in front of it, and the bare paper above was grown from the same sheet. The brushed 重 was laid over Hasui’s print, with the roofs left in front of it. The type on the wrestler’s belly and beside Hokusai’s animal and acrobats is ours too.",
+ "not_checked": [
+  "The museum doesn’t say what the bent figure is doing, so the page doesn’t either.",
+  "The museums’ own web pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The card has been photographed in Chromium only, never on a phone.",
+  "The writer of the brushed い isn’t named in its book, so the page names the Ministry of Education and nobody else as its source.",
+  "The museum’s title for the animal has a question mark, “An old mouse (?)”. It doesn’t say the animal is sad: that it carries 気が重い is the page’s reading.",
+  "No native reader has seen the page."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kunisada",
+    "name": "Utagawa Kunisada",
+    "ja": "歌川国貞",
+    "lived": "1786-1864",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1957-148-65"
+   },
+   {
+    "id": "hidekuni",
+    "name": "Tenkōdō Hidekuni",
+    "ja": "",
+    "lived": "1825-1891",
+    "did": "metalworker",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1936-4-847"
+   },
+   {
+    "id": "hasui",
+    "name": "Kawase Hasui",
+    "ja": "川瀬巴水",
+    "lived": "1883-1957",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1960-68-2"
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.216",
+    "title": "Buddhist figure",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.216",
+    "page": "https://asia.si.edu/object/F1904.216/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "person bent double",
+     "pole",
+     "tassel",
+     "shoes",
+     "paper"
+    ],
+    "acts": "A man folds under something: head down, back up, one foot forward.",
+    "crop": "Whole sheet inside its edges: box 30,30,2300,3230.",
+    "px": "2336 across",
+    "watch": "The museum says only Buddhist figure. What the figure is doing isn’t stated, so the page doesn’t say. Pencil marks at the upper right."
+   },
+   {
+    "id": "nmaa-F1904.218",
+    "title": "Man carrying back-pack and lantern",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.218",
+    "page": "https://asia.si.edu/object/F1904.218/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "traveller from behind",
+     "pack",
+     "umbrella",
+     "lantern",
+     "bundle"
+    ],
+    "acts": "A traveller bent under a great pack.",
+    "crop": "Box 60,190,1700,2520, head to knees.",
+    "px": "1780 across",
+    "watch": "A loose stroke at the right edge is an old stain or a cut line of the sheet."
+   },
+   {
+    "id": "nmaa-F1904.213",
+    "title": "Hotei and Chinese Child Acrobats",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1840s",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.213",
+    "page": "https://asia.si.edu/object/F1904.213/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the short inscription is his own and is left as it is",
+    "state": "checked",
+    "shows": [
+     "children",
+     "acrobats",
+     "Hotei",
+     "fan"
+    ],
+    "acts": "One child does a handstand on another, who is bent over backward, while Hotei holds up a fan.",
+    "crop": "Box 117,130,2500,3272: the sheet inside its edges, with the whole inscription.",
+    "px": "2759 across",
+    "watch": "The painter’s inscription stands beside the upper child’s head: keep type well away from it. The right is bare paper."
+   },
+   {
+    "id": "chsdm-1948-134-18",
+    "title": "Okitsu River, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "東海道五拾三次之内 興津 興津川",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-18",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1948-134-18",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "river",
+     "bearers",
+     "litter",
+     "wrestler",
+     "horse",
+     "pines",
+     "sea"
+    ],
+    "acts": "Bearers wade with a man far too big for the litter.",
+    "crop": "Box 1085,650,1170,1190.",
+    "px": "3000 across",
+    "watch": "At 1170 wide this is one pixel to one: don’t crop closer."
+   },
+   {
+    "id": "chsdm-1957-148-65",
+    "title": "The Sumo Wrestler, Koyanagi Tsunekichi",
+    "ja": "小柳常吉",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864; Joshuya Kinzo",
+    "date": "ca. 1840",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1957-148-65",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1957-148-65",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the text is the wrestler’s name and the signature",
+    "state": "checked",
+    "shows": [
+     "sumo wrestler",
+     "belly",
+     "striped apron",
+     "fringe"
+    ],
+    "acts": "A body that fills the sheet, with a belly of bare paper.",
+    "crop": "Box 172,172,2790,4150.",
+    "px": "3195 across",
+    "watch": "The sheet is trimmed unevenly: stay inside the box."
+   },
+   {
+    "id": "chsdm-1936-4-847",
+    "title": "Tsuba",
+    "ja": "鐔",
+    "maker": "hidekuni",
+    "maker_as_given": "Tenkodo Hidekuni, Kawabayashi, 1825 - 1891",
+    "date": "mid-19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1936-4-847",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1936-4-847",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese metalworker; no text shown",
+    "state": "checked",
+    "shows": [
+     "sword guard",
+     "fishing nets",
+     "clouds",
+     "birds",
+     "gold",
+     "iron"
+    ],
+    "acts": "Gold lies on iron, both in one object.",
+    "crop": "Box 600,360,4130,4350.",
+    "px": "5173 across",
+    "watch": "A good wall colour around it. Only the clouds and nets are gold; the moon is dark blue-grey."
+   },
+   {
+    "id": "nmaa-F1904.229",
+    "title": "An old mouse (?) dressed in a black robe",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "number": "F1904.229",
+    "page": "https://asia.si.edu/object/F1904.229/",
+    "japanese": "Japanese painter; no text used",
+    "shows": [
+     "animal",
+     "black robe",
+     "stick",
+     "bent back",
+     "whiskers"
+    ],
+    "acts": "A creature in a black robe is bowed right over its stick.",
+    "crop": "Box 253,157,1756,2188: the left figure alone.",
+    "px": "3300 across",
+    "watch": "The museum isn’t sure what the animal is. A second robed figure is cut by the right edge of the sheet.",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "chsdm-1960-68-2",
+    "title": "Saishoin Temple at Hirosaki",
+    "ja": "弘前最勝院",
+    "maker": "hasui",
+    "maker_as_given": "Kawase Hasui, 1883 – 1957",
+    "date": "1936",
+    "number": "1960-68-2",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1960-68-2",
+    "japanese": "Japanese print designer; the title 弘前最勝院 is in the margin, outside the crop",
+    "shows": [
+     "pagoda",
+     "snow",
+     "cedars",
+     "yellow umbrella",
+     "person"
+    ],
+    "acts": "Roof stands over roof, each with its load of snow.",
+    "crop": "Box 243,356,2553,3712: inside the black border, above the collector’s mark.",
+    "px": "3239 across",
+    "watch": "The top storey is cut by the sheet, so don’t count storeys from the picture. Signature and seal at the lower right. Cooper Hewitt’s data says ca. 1920; the print is from 1936.",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "word-is-the-load",
+    "does": "A brushed character rests with its foot on a body in the picture, and the body answers its weight.",
+    "how": "Lay the character so its lowest stroke touches the back, then put the painter’s own foreground (a pole, a shoulder) back in front of it.",
+    "state": "trial",
+    "seen_in": "重い, first screen",
+    "watch": "The body must already be bending in the original. Never bend it."
+   },
+   {
+    "id": "one-more-storey",
+    "does": "A brushed character stands on a roof in the picture as if it were the next storey.",
+    "how": "Set the foot of the character on the snow of the roof, then lay the roof’s own edge back over the stroke.",
+    "state": "trial",
+    "seen_in": "重い, the kanji",
+    "watch": "The character must mean a layer or a stack here, or it is only parked on the roof."
+   }
+  ]
+ },
+ "hands": [
+  "hidaka-chichibu-1904-b",
+  "kokutei-1920-3",
+  "hisanaga-kiei"
+ ],
+ "spacing": "eye",
+ "cost": {
+  "tokens": 1509026,
+  "minutes": 15,
+  "tries": 3
+ },
+ "made_by": "mender-重い",
+ "plan_changes": [
+  "Mended after judging: more margin beside the brushed い; the English of 荷物が重い stands under the whole phrase; かさなる among the readings; 五重の塔 says what 重 counts and that the top storey is outside the print; Hasui’s print dated 1936."
+ ]
+}
