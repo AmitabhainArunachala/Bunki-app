@@ -23,7 +23,10 @@
  *   429 request-rate-limit        no request for 60 s
  *   503 voice-unavailable         once more after 2 s (at once while the page is hidden: L1, fix round 1)
  *   400 (client bug), 500         that sentence is not asked twice in the read
- * In every one of these the read ends with the code as its reason.
+ * In every one of these the read ends with the code as its reason. One answer is about a sentence and not about the voice:
+ *   502 sentence-refused          the voice's maker will not say this text: it is passed over, the read goes on and says
+ *                                 so at its end ('done', 'sentence-left-out'); it is not asked for again on this page.
+ *                                 A sentence read alone, or three refused before anything is heard, ends the read
  *
  * Whether anything may start by itself is the app's rule, not this module's (corridor.js, WORD_VOICE).
  * The queue, the gap between sentences, the two-ahead fetch and the three speeds are the speech team's own
@@ -367,6 +370,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * recordings and every clip it keeps. What it said it has not is remembered here, so pressing again asks nobody. */
   const makesNew = () => client.makesNew?.() !== false;
   const missing = new Set();   // `${voiceKey}|${text}`
+  // the texts the voice's maker refused on this page: not asked for again
+  const refusedTexts = new Set();   // `${voiceKey}|${text}`
   const abortError = () => { const error = new Error('aborted'); error.name = 'AbortError'; return error; };
   const aborted = (signal) => { if (signal?.aborted) throw abortError(); };
   /** No voice for this sentence: the read ends, and `code` is the reason the screen will give. */
@@ -608,6 +613,11 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const earlier = keyOfKana(voiceKey, sentence.reading);
       const clip = earlier ? await keptClip(earlier, signal) : null;
       if (clip) return clip;
+      if (why === 'sentence-refused') {
+        refusedTexts.add(key);
+        owner.leftOut = (owner.leftOut || 0) + 1;
+        if (!owner.single && !owner.reader && (owner.voiced || owner.leftOut < 3)) return { skip: true, source: 'none', reason: why };
+      }
       if (why === 'no-recording') {
         missing.add(key);
         // a card or an example says what is recorded of it and passes over the rest; a text that is read through stops here
@@ -618,6 +628,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // Stop before the remote-cache path, including when an identical request is already in flight.
     if (owner.keptOnly) return orKana('recording-missing');
     if (!makesNew() && missing.has(key)) return orKana('no-recording');
+    if (refusedTexts.has(key)) return orKana('sentence-refused');
     // A read that no press authorized may only look; a pressed read uses the regular route it always had.
     const cacheOnly = owner.cacheOnly !== false;
     for (;;) {
@@ -727,7 +738,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // A synchronous observer can retire the queue just before media dispatch. A split
     // sentence can also finish a part in the same turn as Stop. Neither may own audio.
     if (session !== owner || owner.ended || owner.over) { unheard(clip); return 'stopped'; }
-    owner.passed = clip.skip === true && clip.reason === 'no-recording';
+    owner.passed = clip.skip === true && (clip.reason === 'no-recording' || clip.reason === 'sentence-refused');
     if (clip.skip) return 'ended';
     owner.voiced = true;
     const turn = owner.turn = {};
@@ -890,6 +901,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // a pairing the server ended is named so as the tap happens, and reads so afterwards ("pair again", not "not
       // paired": the amendment of 2026-11-14), wherever the tap is shown
       if (state === 'done' && owner.unrecorded) { if (owner.voiced) code = 'no-recording'; else { state = 'error'; code = 'no-recording'; } }
+      else if (state === 'done' && owner.leftOut) { if (owner.voiced) code = 'sentence-left-out'; else { state = 'error'; code = 'sentence-refused'; } }
       if (state === 'error') { silent = { reason: code === 'not-paired' && status().pairAgain ? 'authentication-required' : code || 'speak-failed', at: now() }; tell(); }
       onState(state, code);
     };
