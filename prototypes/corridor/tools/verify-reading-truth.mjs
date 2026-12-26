@@ -5,7 +5,7 @@ import { selectBackupFile } from './record-fixture-support.mjs';
  * no reading of its own (Words, the sky, prose), or with the quick dictionary's own reading, answers from the quick
  * dictionary as before. Served build only, WebKit and Chromium, 390×844, touch.
  *   F0  the served fixtures: token rows, the quick dictionary's readings, the full dictionary's entries
- *   A1  reader, one tap: the card's reading is the token's (年 ねん, 月 がつ, 時 じ, 一日 ついたち) and its meaning is
+ *   A1  reader, one tap: the card's reading is the token's (年 ねん, 月 がつ, 時 じ, １日 ついたち, 一日 いちにち) and its meaning is
  *       the entry read that way; each twin read like the quick dictionary (年 とし, 月 つき, 時 とき) is unchanged
  *   A2  reader, the second tap: the entry reads ねん and is entry 2084840
  *   A3  Save keeps the entry and the reading shown (entrySeq 2084840, cueReading ねん); export → import keeps them
@@ -120,6 +120,7 @@ const WIKINEWS = art('wikinews:45227', 'wikinews-45227.json', '21年の歴史');
 const KOJIKI = art('bunki-essay-n2-kojiki-myth-history', 'bunki-essay-n2-kojiki-myth-history.json', '古事記');
 const YAMANASHI = art('aozora:046605', 'aozora-046605.json', 'やまなし');
 const DIARY = art('bunki-graded-n3-nakaima-diary', 'bunki-graded-n3-nakaima-diary.json', '中今');
+const OCTOBER = art('env:press-press_05616', 'env-press-press_05616.json', '全国浄化槽大会');
 const CABINET = art('jawiki:5294446', 'jawiki-5294446.json', '高市内閣');
 const BOTTLENECK = art('env:press-press_05575', 'env-press-press_05575.json', 'ナッジ実証事業');
 const KAWAGUCHI = art('aozora:049966-1', 'aozora-049966-1.json', 'チベット旅行記');
@@ -133,7 +134,9 @@ const PAIRS = Object.freeze([
   { name: '月 つき (twin)', at: YAMANASHI, index: 1087, s: '月', r: 'つき', core: true },
   { name: '時 じ', at: KOJIKI, index: 489, s: '時', r: 'じ', seq: '2020680' },
   { name: '時 とき (twin)', at: KOJIKI, index: 8, s: '時', r: 'とき', core: true },
-  { name: '一日 ついたち', at: DIARY, index: 167, s: '一日', r: 'ついたち', seq: '2225040' },
+  // 今日一日 means the whole day. The first day of the month is the １日 in 10月１日.
+  { name: '一日 いちにち', at: DIARY, index: 167, s: '一日', r: 'いちにち', core: true },
+  { name: '１日 ついたち', at: OCTOBER, index: 12, s: '１日', r: 'ついたち', seq: '2225040', core: true, alias: '一日' },
 ]);
 const STARTUP_WORD = { at: STARTUP, index: 17, s: 'スタートアップ', seq: '2303530', gloss: 'startup' };
 // L · the cold first tap: 月 in 9月 reads がつ; the quick dictionary's 月 reads つき ("Moon")
@@ -165,10 +168,10 @@ const BENZAITEN = art('bunki-read-n2-benzaiten', 'bunki-read-n2-benzaiten.json',
 const SOAI = art('bunki-read-n1-soai-nobel', 'bunki-read-n1-soai-nobel.json', '硤合憲三');
 const HONDA = art('bunki-read-n3-honda-quarter', 'bunki-read-n3-honda-quarter.json', '本多静六');
 // seq: the entry the card must stand for (its first gloss is the meaning shown); core: the quick dictionary's word;
-// legacy: the original word layer's row the old card borrowed its reading from (so the check can fail for its reason)
+// legacy is the wrong reading we still reject, even after a correction to the shipped word layer.
 const INFLECTED = Object.freeze([
-  { name: 'おい → おく · 置く', at: FORGETTING, index: 297, s: 'おい', b: 'おく', r: 'おい', label: 'おく', reading: 'おく', seq: '1421850', legacy: 'おけ', not: ['1179320', '1182620'] },
-  { name: '云っ → 云う いう', at: SOSEKI, index: 576, s: '云っ', b: '云う', r: 'いっ', label: '云う', reading: 'いう', seq: '1587040', legacy: 'いい' },
+  { name: 'おい → おく · 置く', at: FORGETTING, index: 297, s: 'おい', b: 'おく', r: 'おい', label: 'おく', reading: 'おく', seq: '1421850', wordReading: 'おく', legacy: 'おけ', not: ['1179320', '1182620'] },
+  { name: '云っ → 云う いう', at: SOSEKI, index: 576, s: '云っ', b: '云う', r: 'いっ', label: '云う', reading: 'いう', seq: '1587040', wordReading: 'いう', legacy: 'いい' },
   { name: '解せ → 解す げす', at: SOSEKI, index: 1414, s: '解せ', b: '解する', r: 'げせ', label: '解す', reading: 'げす', seq: '2410330', legacy: 'かいする' },
   { name: '来 read き → 来る くる', at: SHOSOIN, index: 483, s: '来', b: '来る', r: 'き', label: '来る', reading: 'くる', core: true, never: 'きる' },
   { name: '来 read こ → 来る くる', at: SOSEKI, index: 66, s: '来', b: '来る', r: 'こ', label: '来る', reading: 'くる', core: true, never: 'こる' },
@@ -270,8 +273,11 @@ for (const pair of PAIRS) {
   if (pair.core) check(`F0.core.${pair.name}`, `the quick dictionary reads ${pair.s} ${pair.r}`, k2h(core[pair.s]?.r) === k2h(pair.r), core[pair.s]);
   else {
     check(`F0.core.${pair.name}`, `the quick dictionary reads ${pair.s} otherwise than ${pair.r}`, !!core[pair.s] && k2h(core[pair.s].r) !== k2h(pair.r), core[pair.s]);
-    check(`F0.index.${pair.name}`, `the full dictionary's entry ${pair.seq} writes ${pair.s} and reads ${pair.r}`,
-      bySeq.get(pair.seq)?.[4]?.includes(pair.s) && bySeq.get(pair.seq)[5].some((kana) => k2h(kana) === k2h(pair.r)), bySeq.get(pair.seq)?.slice(0, 6));
+  }
+  if (pair.seq) {
+    const spellings = pair.alias ? [pair.s, pair.alias] : [pair.s];
+    check(`F0.index.${pair.name}`, `the full dictionary's entry ${pair.seq} writes ${spellings.join(' and ')} and reads ${pair.r}`,
+      spellings.every(s => bySeq.get(pair.seq)?.[4]?.includes(s)) && bySeq.get(pair.seq)[5].some((kana) => k2h(kana) === k2h(pair.r)), bySeq.get(pair.seq)?.slice(0, 6));
   }
 }
 check('F0.startup', `${STARTUP.id} #17 is スタートアップ; the quick dictionary lacks it; entry 2303530 is its one entry`,
@@ -348,8 +354,9 @@ for (const fixture of INFLECTED) {
     check(`F0.R2.core.${fixture.name}`, `the quick dictionary reads ${fixture.label} ${fixture.reading}; no entry writes it read ${fixture.never}`,
       k2h(core[fixture.label]?.r) === k2h(fixture.reading) && !readAs(fixture.label, fixture.never).length, core[fixture.label]);
   } else {
-    check(`F0.R2.entry.${fixture.name}`, `the quick dictionary lacks ${fixture.b}; the original word layer reads it ${fixture.legacy} (what the old card showed); entry ${fixture.seq} writes ${fixture.label} and reads it ${fixture.reading}`,
-      !core[fixture.b] && legacyWords[fixture.b]?.r === fixture.legacy && readAs(fixture.label, fixture.reading).some((row) => String(row[0]) === fixture.seq)
+    const wordReading = fixture.wordReading || fixture.legacy;
+    check(`F0.R2.entry.${fixture.name}`, `the quick dictionary lacks ${fixture.b}; the word layer reads it ${wordReading}; entry ${fixture.seq} writes ${fixture.label} and reads it ${fixture.reading}`,
+      !core[fixture.b] && legacyWords[fixture.b]?.r === wordReading && readAs(fixture.label, fixture.reading).some((row) => String(row[0]) === fixture.seq)
         && (fixture.not || []).every((seq) => readAs(fixture.label, fixture.reading).some((row) => String(row[0]) === seq)),
       { legacy: legacyWords[fixture.b], rows: readAs(fixture.label, fixture.reading).map((row) => row.slice(0, 4)) });
   }
@@ -586,7 +593,7 @@ async function readerCases(page) {
   for (const pair of PAIRS) {
     await openArticle(page, pair.at);
     const { first, settled } = await slip(page, tok(page, pair.index));
-    const expected = pair.core ? { reading: core[pair.s].r, gloss: core[pair.s].m[0] } : { reading: pair.r, gloss: firstGloss(pair.seq, pair.r) };
+    const expected = pair.seq ? { reading: pair.r, gloss: firstGloss(pair.seq, pair.r) } : { reading: core[pair.s].r, gloss: core[pair.s].m[0] };
     check(`A1.${pair.name}`, `the card for ${pair.s} in ${pair.at.id} reads ${pair.r} and means "${expected.gloss}"`,
       settled?.word === pair.s && k2h(settled.reading) === k2h(pair.r) && k2h(settled.reading) === k2h(expected.reading)
         && settled.gloss === expected.gloss && settled.take && !settled.take.disabled, { first, settled });

@@ -604,7 +604,7 @@ test('a mutated producer roster, comparator or line-break oracle cannot shrink v
         .expectedCases()
         .includes('chromium/G9-japanese-line-breaks-320'),
     );
-    assert.equal(altered.visualReportContracts['reading-truth'].expectedCases().length, 120);
+    assert.equal(altered.visualReportContracts['reading-truth'].expectedCases().length, 121);
     assert.deepEqual(
       altered.visualReportContracts['reading-truth'].expectedCases(),
       visualReportContracts['reading-truth'].expectedCases(),
