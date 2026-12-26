@@ -1636,7 +1636,7 @@ function senseChoice(token, door) {
   if (!form || !reading) return null;
   // A sentence example has no article sidecar. Keep the same core identity, and
   // use the verb sense supported by its immediate noun + particle (印鑑を押す).
-  if (near && !near.passage && !side && token.p === '動詞' && near.prev?.p === '助詞') {
+  if (near && !near.passage && !side && !token.guideSense && token.p === '動詞' && near.prev?.p === '助詞') {
     const use = sentenceWordSense(TOKEN_CONTEXT.get(token)?.tokens, near.index, door, D.dict);
     if (use) return use;
   }
@@ -1674,6 +1674,16 @@ function senseChoice(token, door) {
     if (hit) {
       const chosen = result(hit, [`sidecar:${side.source}`]);
       return Number.isInteger(side.lead) ? { ...chosen, glosses: senseLed(chosen.glosses, side.lead), lead: side.lead } : chosen;
+    }
+  }
+  // A usage example can name the sense its line was checked with, while the entry still says exactly that.
+  const guide = token.guideSense;
+  if (guide && !side && near && !near.passage && !token.seq && !token.sense && !door.unfit && !door.sense && form === token.b &&
+      reading === guide.reading && (!door.seq || String(door.seq) === guide.seq)) {
+    const hit = pairs.find((pair) => pair.seq === guide.seq && pair.k === guide.k);
+    if (hit && wordSenseLead({ id: form, seq: guide.seq, sense: guide }, form, reading, [D.dictionaryDetails.get(guide.seq)]) === guide.gloss) {
+      const chosen = { ...result(hit, ['phrase']), left: 1, entries: 1 };
+      return guide.lead ? { ...chosen, glosses: senseLed(chosen.glosses, guide.lead), lead: guide.lead } : chosen;
     }
   }
   // For untagged examples only, a short construction can be stronger than the
