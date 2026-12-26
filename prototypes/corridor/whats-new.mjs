@@ -4,7 +4,7 @@
  * SINCE moves to it and every row leaves. A row is one change a person can open, in plain words, with what to try there.
  *
  *   go      this page's address from its `?` on. `pl=<id>` runs the row's `arrive` once the page is up.
- *   arrive  what the Go still has to press or open to stand on the changed thing itself.
+ *   arrive  what the Go still has to press or open to stand on the changed thing itself; `show` only brings it into view.
  *   land    what must be on the screen then. scripts/prototype/preview-gate.mjs presses every Go on the built site
  *           and looks for it. `room` says the thing is inside the Study Room's own page.
  *   needs   'voice' where the address must have a voice server. Without one the row is not offered as something to try;
@@ -138,7 +138,8 @@ export const ROWS = Object.freeze([
     en: 'One reading per kanji',
     lineJa: '「本」のページで「この語の漢字」を見てください。同じ読みや意味は一度だけ出ます。',
     lineEn: 'Open 本 and look under Kanji in this word. Each reading and meaning appears once.',
-    go: '?read=bunki-graded-n4-letter&word=%E6%9C%AC',
+    go: '?read=bunki-graded-n4-letter&word=%E6%9C%AC&pl=single-reading',
+    arrive: { show: true },
     land: { see: '#sheet [data-kanjirow="本"] .row-main' },
   },
   {

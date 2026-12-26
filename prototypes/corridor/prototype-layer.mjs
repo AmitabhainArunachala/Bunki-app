@@ -787,8 +787,8 @@ function stopPointing(picked) {
 }
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
-/** Open the row's destination once the page is up, only on an address that names the row. A thing behind a pressed door
- * that opens below the edge of the screen is brought into view. */
+/** Open the row's destination once the page is up, only on an address that names the row. A thing behind a pressed door,
+ * or on the page itself (`show`), that stands below the edge of the screen is brought into view. */
 function arrive() {
   const wanted = new URLSearchParams(location.search).get('pl');
   const row = ROWS.find((one) => one.id === wanted);
@@ -808,6 +808,7 @@ function arrive() {
     // A first visit has no previous lookup to centre the web on.
     else if (up && step.open === 'word-web' && window.openWordWeb?.(step.word, { type: 'word' })) clearInterval(timer);
     else if (up && door && !door.disabled) { clearInterval(timer); door.click(); setTimeout(show, 300); }
+    else if (up && step.show && document.querySelector(row.land.see)) { clearInterval(timer); setTimeout(show, 300); }
     else if (tries > 160) clearInterval(timer);
   }, 250);
 }

@@ -30,7 +30,7 @@ import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSh
 import { askForJournal, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
-import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
+import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
@@ -24226,10 +24226,10 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     controls.forEach((button) => { button.disabled = !!state.pending || !state.selection || !allowed || !recordWritable(); });
   };
   const selectionKey = (selected) => selected ? JSON.stringify([selected.start, selected.end, selected.quote]) : null;
-  const currentSurface = (root = S) => {
+  const currentSurface = (root = S, starting = false) => {
     try {
       const live = !state.sourceRevoked && publisherSelectionSurface === surface && pageEpoch === page && recordEpoch === epoch &&
-        section.isConnected && status.isConnected && body.isConnected && body.textContent === source.text &&
+        section.isConnected && status.isConnected && body.isConnected && (starting ? body.textContent : textWithoutHelp(body)) === source.text &&
         S.view === (personal ? 'source-reader' : 'publisher') &&
         (personal ? S.sourceCaptureId : S.publisherReceipt) === sourceId;
       if (!live) return false;
@@ -24280,7 +24280,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     if (ownsNotice(operation)) status.textContent = openMessage(code);
   };
   const begin = (kind, control) => {
-    if (!currentSurface()) { state.lastOutcome = { kind, code: recordEpoch === epoch ? 'O7' : 'O4' }; return null; }
+    if (!currentSurface(S, true)) { state.lastOutcome = { kind, code: recordEpoch === epoch ? 'O7' : 'O4' }; return null; }
     if (!control.isConnected) { state.lastOutcome = { kind, code: 'O7' }; return null; }
     // Re-entry belongs to the existing operation, including practice/lookup. No takeover or serial bump.
     if (state.pending) {
@@ -24329,11 +24329,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
     if (!selected?.rangeCount || selected.isCollapsed) return;
     const range = selected.getRangeAt(0);
     if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) return;
-    const prefix = range.cloneRange(); prefix.selectNodeContents(body); prefix.setEnd(range.startContainer, range.startOffset);
-    const text = range.toString(), start = prefix.toString().length;
-    const selection = text.length > 0 && text.length <= 4000 &&
-      body.textContent === saved.candidate.article.body.text &&
-      body.textContent.slice(start, start + text.length) === text ? { start, end: start + text.length, quote: text } : null;
+    const selection = selectedOriginal(range, body, saved.candidate.article.body.text);
     if (selectionKey(selection) === selectionKey(state.selection)) return;
     const previous = state.pending;
     state.selection = selection; state.generation++;
