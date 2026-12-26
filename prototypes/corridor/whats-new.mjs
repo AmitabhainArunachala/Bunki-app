@@ -234,4 +234,13 @@ export const ROWS = Object.freeze([
     go: '?room=tray',
     land: { see: '.today-hero' },
   },
+  {
+    id: 'level-rooms',
+    ja: 'レッスンも単語帳も、選んだレベルから',
+    en: 'Lessons and decks start at your level',
+    lineJa: '選んだレベルに近いものが、レッスン、単語帳、「今日の６本」、今日の星、漢字のページの熟語でも先に並びます。N5・N4・N3では、単語帳の一覧にそのレベルの語の短いレッスンが加わります。ほかのレベルのものも、すべてその下にあります。「私」でレベルを選んでから、「学ぶ」を開いてみてください。',
+    lineEn: 'What is nearest your level now comes first in the lessons, the deck list, the six picks for today, today’s stars and the idioms on a kanji page. At N5, N4 and N3 the deck list also offers that level’s words in short lessons. Everything else is still there, below. Choose your level under Me, then open Learn.',
+    go: '?room=dojo',
+    land: { see: '[data-learn-section="decks"]' },
+  },
 ]);
