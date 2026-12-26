@@ -644,14 +644,14 @@ const bodies = {
       explanation: 'The fresh target has exactly null teacherDrafts and sentenceDrafts. The ordinary importer preserves both absent libraries; every other target root also remains exact.' });
     // The target supplies its own current document roots. Only source journal
     // history is imported through the actual v2 file UI, never peer authority.
-    const imported = await restoreAppFixture(b.page, expectedRecord, { archive: before.archive.turns, journal: exported.journal }); await ready(b);
-    const restored = await native(b, 'same-scope-v2-restored'); assert.deepEqual(restored.record, imported.record);
-    unchanged({ ...before, record: imported.record }, restored); assert.deepEqual(restored.snapshot.actor, before.snapshot.actor);
+    await restoreAppFixture(b.page, expectedRecord, { archive: before.archive.turns, journal: exported.journal }); await ready(b);
+    const restored = await native(b, 'same-scope-v2-restored'); assert.deepEqual(restored.record, expectedRecord);
+    unchanged({ ...before, record: expectedRecord }, restored); assert.deepEqual(restored.snapshot.actor, before.snapshot.actor);
     assert.deepEqual(restored.snapshot.replica.operations, exported.journal.operations); assert.deepEqual(restored.snapshot.outbox, exported.journal.operations); assertViews(restored);
     assert.equal(restored.record.sourceInbox?.entries.some(row => row.id === input.captureId) || false, false, 'Journal restore cannot manufacture local source documents');
     await openReference(b, input, 'restored-derived-reference'); const reexported = await exportUI(b, 'actual-restored-v2-export'); assert.deepEqual(reexported.journal, exported.journal);
-    const again = await restoreAppFixture(b.page, restored.record, { archive: restored.archive.turns }); await ready(b);
-    const v1 = await native(b, 'v1-document-only-import-preserves-journal'); unchanged({ ...restored, record: again.record }, v1); assert.deepEqual(v1.snapshot.replica, restored.snapshot.replica); assert.deepEqual(v1.snapshot.actor, restored.snapshot.actor);
+    await restoreAppFixture(b.page, restored.record, { archive: restored.archive.turns }); await ready(b);
+    const v1 = await native(b, 'v1-document-only-import-preserves-journal'); unchanged(restored, v1); assert.deepEqual(v1.snapshot.replica, restored.snapshot.replica); assert.deepEqual(v1.snapshot.actor, restored.snapshot.actor);
     for (const mode of ['foreign-scope', 'corrupt-operation', 'extra-journal-authority']) {
       const journal = JSON.parse(JSON.stringify(exported.journal));
       if (mode === 'foreign-scope') journal.scope.accountId = `local-account:${uuid(999)}`;
