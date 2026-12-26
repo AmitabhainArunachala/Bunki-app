@@ -869,8 +869,7 @@ try {
             if (await page.locator('#app .kp-study #kp-quit').count()) { await page.locator('#kp-quit').click(); await page.locator('#app .kp-home').waitFor(); await settle(800); }
           });
           await room(`deck-front-${theme}`, async () => {
-            const begin = page.locator('#app .kp-home button.kp-primary, #app .kp-home .kp-begin, #app button[data-kp="begin"]').first();
-            if (await begin.count()) await begin.click(); else await page.getByRole('button', { name: /Begin|始める|はじめる/u }).first().click();
+            await page.locator('#app .kp-home #kp-start').click();
             await page.locator('#app .kp-study').waitFor(); await settle(1000);
           }, deckBar);
           await room(`deck-back-${theme}`, async () => { await tap('#kp-reveal'); await settle(900); }, deckBar);

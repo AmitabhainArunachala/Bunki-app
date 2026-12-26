@@ -262,19 +262,31 @@ const transitionState = (page) => page.evaluate(() => {
 });
 /** Sample every frame of a room change in real time: the departing room's snapshot opacity (its pseudo's computed
  * style) and the arriving room's; two rooms' text show at once when both are above 2 %. */
-const sampleRooms = (page) => page.evaluate(() => {
-  window.__rooms = [];
-  const root = document.documentElement;
-  const tick = () => {
-    const live = document.getAnimations().some((a) => /::view-transition-old\(kairo-room\)/.test(a.effect?.pseudoElement || ''));
-    const main = document.querySelector('#app > main');
-    window.__rooms.push({ t: Math.round(performance.now()), old: live ? +(+getComputedStyle(root, '::view-transition-old(kairo-room)').opacity).toFixed(3) : 0,
-      main: main ? +(+getComputedStyle(main).opacity).toFixed(3) : 0, view: document.body.dataset.view });
-    if (window.__rooms.length < 160) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-});
-const roomsSeen = (page) => page.evaluate(() => window.__rooms);
+async function sampleRooms(page, change) {
+  await page.evaluate(() => {
+    window.__vt = null;
+    window.__rooms = [];
+    const root = document.documentElement;
+    const tick = () => {
+      const live = document.getAnimations().some((a) => /::view-transition-old\(kairo-room\)/.test(a.effect?.pseudoElement || ''));
+      const main = document.querySelector('#app > main');
+      window.__rooms.push({ t: Math.round(performance.now()), old: live ? +(+getComputedStyle(root, '::view-transition-old(kairo-room)').opacity).toFixed(3) : 0,
+        main: main ? +(+getComputedStyle(main).opacity).toFixed(3) : 0, view: document.body.dataset.view });
+      window.__roomFrame = requestAnimationFrame(tick);
+    };
+    window.__roomFrame = requestAnimationFrame(tick);
+  });
+  await change();
+  // Touch dispatch can finish before the click starts the transition. Sample
+  // through its actual finish and retire this loop before the return journey.
+  await page.waitForFunction(() => !!window.__vt);
+  await page.evaluate(() => window.__vt.finished);
+  await page.waitForTimeout(400);
+  return page.evaluate(() => {
+    cancelAnimationFrame(window.__roomFrame);
+    return window.__rooms;
+  });
+}
 /** the hero group's keyframes: from (the departing rect) and to (the arriving rect), as sizes and translations */
 function heroPath(state) {
   const group = state.animations.find((a) => /view-transition-group\(hero\)/.test(a.pseudo));
@@ -410,17 +422,8 @@ try {
     await run('H1b-one-room-at-a-time', async ({ page }) => {
       await openShelf(page);
       const id = await pictureCard(page);
-      await sampleRooms(page);
-      await tapCard(page, id);
-      await page.evaluate(() => window.__vt?.finished?.catch(() => {}));
-      await page.waitForTimeout(400);
-      const forward = await roomsSeen(page);
-      await page.evaluate(() => { window.__vt = null; });
-      await sampleRooms(page);
-      await page.locator('#back').click();
-      await page.evaluate(() => new Promise((done) => { const wait = () => (window.__vt ? window.__vt.finished.catch(() => {}).then(done) : requestAnimationFrame(wait)); wait(); }));
-      await page.waitForTimeout(400);
-      const back = await roomsSeen(page);
+      const forward = await sampleRooms(page, () => tapCard(page, id));
+      const back = await sampleRooms(page, () => page.locator('#back').click());
       const overlap = [...forward.filter((r) => r.old > 0.02 && r.main > 0.02), ...back.filter((r) => r.old > 0.02 && r.main > 0.02)];
       // the samples caught the change itself (a frame of the reader with the departing room still drawn or itself
       // still rising), not only the rooms before and after it
@@ -523,20 +526,29 @@ try {
       await page.locator('#app .kp').waitFor();
       await page.waitForTimeout(800);
       if (await page.locator('#app .kp-study #kp-quit').count()) { await page.locator('#kp-quit').click(); await page.waitForTimeout(500); }
-      const begin = page.locator('#app .kp-home button.kp-primary, #app .kp-home .kp-begin, #app button[data-kp="begin"]').first();
-      if (await begin.count()) await begin.click(); else await page.getByRole('button', { name: /Begin|始める|はじめる|Study|学習/u }).first().click();
+      await page.locator('#app .kp-home #kp-start').click();
       await page.locator('#app .kp-study #kp-reveal').waitFor();
       await page.waitForTimeout(600);
       await page.locator('#kp-reveal').click();
       await page.waitForTimeout(700);
     };
-    const gradeFrozen = (page, grade) => page.evaluate((g) => {
-      window.__held = [];
-      window.__realSetTimeout = window.setTimeout.bind(window);
-      window.setTimeout = (fn, ms, ...args) => { window.__held.push([fn, ms, args]); return 0; };
-      document.getElementById(`kp-grade-${g}`).click();
-      for (const a of document.getAnimations()) a.pause();
-    }, grade);
+    const gradeFrozen = async (page, grade) => {
+      await page.evaluate((g) => {
+        window.__held = [];
+        window.__realSetTimeout = window.setTimeout.bind(window);
+        window.setTimeout = (fn, ms, ...args) => { window.__held.push([fn, ms, args]); return 0; };
+        // Grade admission takes a Web Lock. Freeze the first frame after the
+        // committed answer advances the deck, before the new animations run.
+        const observer = new MutationObserver(() => {
+          if (!document.querySelector('.kp-study[data-advance]')) return;
+          observer.disconnect();
+          for (const animation of document.getAnimations()) animation.pause();
+        });
+        observer.observe(document.getElementById('app'), { childList: true, subtree: true });
+        document.getElementById(`kp-grade-${g}`).click();
+      }, grade);
+      await page.locator(`.kp-study[data-advance="${grade}"]`).waitFor();
+    };
     const deckState = (page) => page.evaluate(() => {
       const ghosts = [...document.querySelectorAll('.kp-ghost')];
       const card = document.getElementById('kp-card');

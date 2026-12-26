@@ -268,8 +268,7 @@ async function openDeckBack(page) {
   await page.locator('#app .kp').waitFor();
   await page.waitForTimeout(700);
   if (await page.locator('#app .kp-study #kp-quit').count()) { await page.locator('#kp-quit').click(); await page.waitForTimeout(500); }
-  const begin = page.locator('#app .kp-home button.kp-primary, #app .kp-home .kp-begin, #app button[data-kp="begin"]').first();
-  if (await begin.count()) await begin.click(); else await page.getByRole('button', { name: /Begin|始める|はじめる|Study|学習/u }).first().click();
+  await page.locator('#app .kp-home #kp-start').click();
   await page.locator('#kp-reveal').waitFor();
   await page.waitForTimeout(400);
   await page.locator('#kp-reveal').click();
@@ -437,7 +436,7 @@ try {
       await page.evaluate(() => window.__F__.visit('shelf')); await page.waitForTimeout(600); await take('shelf');
       await openReader(page); await page.evaluate(() => window.__F__.dials(0, 2, 0)); await page.waitForTimeout(500); await take('reader-always');
       await page.evaluate(() => window.__F__.dials(0, 1, 0)); await page.waitForTimeout(400);
-      const tok = readerTok(page, '大臣');
+      const tok = readerTok(page, '総理大臣');
       await tok.scrollIntoViewIfNeeded(); await climbToCard(page, tok); await page.waitForTimeout(300); await take('slip');
       await page.locator('#mini button.mini-word').click(); await page.waitForTimeout(900); await take('page');
       for (const room of ['tray', 'thesaurus', 'dojo', 'me']) { await page.evaluate((v) => window.__F__.visit(v), room); await page.waitForTimeout(900); await take(room); }
@@ -569,7 +568,7 @@ try {
     });
     await run('G1-glosses-390', { width: 390, height: 844 }, async ({ page }) => {
       await openReader(page);
-      const tok = readerTok(page, '大臣');
+      const tok = readerTok(page, '総理大臣');
       await tok.scrollIntoViewIfNeeded(); await climbToCard(page, tok); await page.waitForTimeout(400);
       const slip = await page.evaluate(GLOSS, ['#mini .mini-gloss']);
       await page.locator('#mini button.mini-word').click(); await page.waitForTimeout(900);
