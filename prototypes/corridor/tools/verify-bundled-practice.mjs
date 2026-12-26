@@ -1,5 +1,5 @@
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
-import { exactReaderStage } from './reader-stage-support.mjs';
+import { exactReaderStage, renderedPassageSurfaces } from './reader-stage-support.mjs';
 /** Bundled reading, recursive exploration and explicit practice through normal
  * controls. Persistent profiles, real record output, no injected learner state
  * or provider responses. This is a scoped technical subjourney. */
@@ -18,23 +18,7 @@ import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/r
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 import { DEVICE_TUTOR, setUpDeviceTutor } from './tutor-fixture-support.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
+import { restoreExportedBackup } from './record-fixture-support.mjs';
 
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable staged KAIRO_SITE_DIR');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
@@ -162,10 +146,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-practice-confirm').waitFor();
     unchanged(initial, await snapshot('reader-choice-neutral')); await page.locator('#sentence-practice-back').click();
     await page.waitForFunction(() => document.body.dataset.view === 'reader' && document.activeElement?.id === 'reader-sentence-practice');
-    const surfaces = await page.locator('#reader .tok[data-index]').evaluateAll(nodes => nodes.map(node => {
-      const copy = (node.querySelector('.tok-word') || node).cloneNode(true); copy.querySelectorAll('rt,rp,.tok-en').forEach(node => node.remove());
-      return copy.textContent;
-    }));
+    const surfaces = await renderedPassageSurfaces(page, SITE, result.passageId);
     // back from practice, the word's popup is open again with Practice focused; its band (the word) opens the entry
     assert.equal(await page.locator('#mini .mini-word').textContent(), WORD);
     await page.locator('#mini button.mini-word').click(); await page.locator('#sheet[data-node="word:窓"] .dictionary-entry').waitFor();
@@ -242,13 +223,13 @@ for (const engine of engines) for (const width of sizes) {
     const restarted = await snapshot('restarted'); unchanged(completed, restarted,
       ['taken', 'srs', 'revlog', 'sentencePractice', 'teacherContexts', 'teacherDrafts', 'readingSettings']);
     await page.locator('#sentence-practice-back').click();
+    await visitRecord(page);
     const pendingDownload = page.waitForEvent('download'); await page.locator('#export-store').click();
     const backup = await pendingDownload, backupPath = join(out, 'bundled-practice-backup.json'); await backup.saveAs(backupPath);
     assert.deepEqual(JSON.parse(readFileSync(backupPath)).record.sentencePractice, completed.sentencePractice);
     await close(); profile = 'profile-restored'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
-    await shelf(page); await visitRecord(page); const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-    await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupPath);
-      await page.waitForFunction(old => performance.timeOrigin !== old && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+    await shelf(page); await visitRecord(page);
+    await restoreExportedBackup(page, backupPath);
     // Warm the original source through its actual action before disconnecting.
     await openSaved(); await page.locator('.learning-source summary').click(); await page.locator('#learning-source-return').click(); await returned(page);
     await page.locator('#reader-source-back').click(); await page.locator('#sentence-production-text').waitFor();

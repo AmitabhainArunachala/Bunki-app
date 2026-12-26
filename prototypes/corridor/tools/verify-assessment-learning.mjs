@@ -16,7 +16,8 @@ const stage = mkdtempSync(resolve(evidence, 'check-'));
 mkdirSync(resolve(stage, 'modules'));
 for (const module of buildCorridorModules(root)) writeFileSync(resolve(stage, module.path), module.bytes);
 for (const name of ['assessment-learning.mjs', 'assessment-cloze.mjs', 'assessment-question-practice.mjs', 'assessment-v2-controller.mjs', 'teacher-context.mjs',
-  'sentence-practice.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs'])
+  'sentence-practice.mjs', 'modules/article-source.mjs', 'modules/word-examples.mjs',
+  'teacher-drafts.mjs', 'sentence-drafts.mjs'])
   writeFileSync(resolve(stage, name), readFileSync(resolve(root, 'prototypes/corridor', name)));
 const core = await import(pathToFileURL(resolve(stage, 'modules/assessment-core.mjs')));
 const api = await import(pathToFileURL(resolve(stage, 'assessment-v2-controller.mjs')));

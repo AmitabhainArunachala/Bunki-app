@@ -254,6 +254,10 @@ async function suite(label, base, browser, { only = null } = {}) {
       check('standard · "today only: raise the limit" opens exactly the held-back reviews',
         raised.queue === want.held && raised.deferred === 0 && stats[day]?.extra === want.held,
         `session ${JSON.stringify(raised)} · stats.extra ${stats[day]?.extra}`);
+      // Leave the extra session before importing the next preset. Otherwise the
+      // reload resumes the live review, which has no Today navigation control.
+      await page.locator('#zen-exit').click();
+      await page.waitForFunction(() => document.body.dataset.view !== 'review');
     }
   }
   if (!only) {

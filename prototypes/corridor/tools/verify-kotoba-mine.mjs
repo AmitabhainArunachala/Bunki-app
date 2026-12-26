@@ -846,10 +846,11 @@ function verifyBackData(decks) {
   check("K029", 'c) a passage card carries the English of its target sentence only — part of the passage translation, never all of it when the passage has more than one sentence', bad.length === 0 && withEn / cards.length > 0.9 && sameEnPerPassage, bad.slice(0, 4).join(' | ') || `${withEn}/${cards.length} cards (the rest cannot be matched and show no 英訳)`);
 }
 
-/** The standalone exporter represents these three imports explicitly for offline legacy study. */
+/** The standalone exporter represents these imports explicitly for offline legacy study. */
 function standaloneMountForParity(source) {
   const substitutions = [
     ["import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';", 'const {isSharedDeck,isSharedStudyMode} = __KP_SHARED_CONTENT__;'],
+    ["import { quickAnswers } from './quick-answer.js';", 'const { quickAnswers } = __KP_QUICK__;'],
     ["const sharedPlayer = () => import('./shared-mount.mjs');", "const sharedPlayer = () => { throw new Error('Standalone study: shared study is unavailable in this offline page.'); };"],
     ["const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));", 'const fsrsApi = window.__TSFSRS__;'],
   ];

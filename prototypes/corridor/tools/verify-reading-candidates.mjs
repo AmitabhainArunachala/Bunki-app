@@ -93,9 +93,14 @@ try {
   assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.dueKeys()), ['word:犬']);
   results.push({ name: 'one-explicit-suggestion-promotion-creates-only-that-review', pass: true });
   await page.locator('#back').click();
-  // Asking specifically for cards remains an explicit learner action.
+  // Asking for suggestions must leave the saved word and review queue alone.
   await openShelfDoor(page, '#ai-link');
   await page.locator('#ai-cards-make').click();
+  const confirm = page.locator('#ai-card-proposal [data-ai-card-confirm="猫"]');
+  await confirm.waitFor();
+  assert.deepEqual((await record()).taken, promoted.taken);
+  assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.dueKeys()), ['word:犬']);
+  await confirm.click();
   const explicit = await waitForAppRecord(page, (record) => record.taken?.length === 2);
   assert.deepEqual(explicit.taken.map((item) => item.id).sort(), ['犬', '猫'].sort());
   assert.deepEqual(explicit.revlog || [], [], 'explicit card creation still does not invent a review');

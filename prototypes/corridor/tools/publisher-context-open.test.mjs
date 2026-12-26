@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { calendarMember, calendarPress } from '../modules/calendar-display.mjs';
 import { supplementalGates } from '../../../scripts/ci/supplemental.mjs';
 
 // Actual shipped renderer/handlers, deterministic DOM + async/storage seams.
@@ -110,6 +111,7 @@ function harness({ personal = false, code = renderer, language = 'en', text = 'ç
   };
   const selectSource = rootValue => { if (parserThrows) throw Error('invalid-source-record'); return rootValue?.entry || null; };
   const context = {
+    calendarMember, calendarPress,
     ladderVisit: null,
     clearWordLadder(visit) {
       assert.equal(visit, context.ladderVisit);
@@ -145,6 +147,7 @@ function harness({ personal = false, code = renderer, language = 'en', text = 'ç
       // The product's existing boolean view also returns false after an applied but unacknowledged/uncertain write.
       return !context.refuseCommit && !context.unacknowledged && !context.uncertain;
     },
+    keepNavigationReturn(view) { assert.equal(view, 'ai'); },
     keepScroll() {}, stopReadAloud() {}, render() { navigation++; context.pageEpoch++; root.replaceChildren(); },
     openSearchPage() { navigation++; context.S.view = 'search'; },
     teacherSourceError: () => 'Legacy Save/practice source error',
@@ -629,6 +632,7 @@ function moverHarness({ personal = false, gloss = true, code = fold, program = m
     removeMini: () => { mini = null; }, clearReaderReadings: () => assert.fail('Source is not #reader'),
     kataToHira: x => x, dressStage() {}, setTouchReadingShown(rt, shown) { rt.classList.toggle('hidden-rt', !shown); },
     queueMicrotask() {}, syncWalkSentinel() {}, refreshLadderRoom() {},
+    radicalVisits: { depart(leaving) { assert.equal(leaving.t, 'word'); return null; } },
     finishPageTransition() {}, renderLayer() {}, sampleTransition() {}, readerTicketCommitSheet() {},
     returnScroll() {}, restoreDialogInvoker() {}, readerTicketReturned() {}, readerTicket: null,
     layerPathFor: () => true, takePrebuiltPage: () => null, scaleNodeBelongs: () => false,

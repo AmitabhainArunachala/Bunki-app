@@ -1,6 +1,6 @@
 /** Actual UI save-failure regressions on a supplied, byte-verified artifact.
  * Questions, credentials and learner records are synthetic; no public network. */
-import { visitToday } from './navigation-runtime-support.mjs';
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -132,6 +132,7 @@ try {
     assert.equal(await page.locator('#aiq-resume').count(), 1, 'Failed discard retains the saved run and its resume door');
   });
   await check('generate', null, async (page) => {
+    await visitRecord(page);
     await page.locator('#aiq-start').click();
     await rejected(page);
     await page.waitForFunction(() => document.querySelector('.aiq-q') || document.querySelector('#aiq-start')?.disabled === false);

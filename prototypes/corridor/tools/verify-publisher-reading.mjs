@@ -2,6 +2,7 @@
  * synthetic; a full wrapper is never promoted to editorial approval. */
 import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
+import { openTutorConnection } from './tutor-fixture-support.mjs';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
@@ -783,7 +784,7 @@ async function ui() {
     await page.context().route('https://source-context.synthetic.invalid/**', async (route) => {
       providerRequests += 1; await route.abort();
     });
-    await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+    await openTutorConnection(page);
     await page.locator('#ai-base-url').fill('https://source-context.synthetic.invalid');
     await page.locator('#ai-model-input').fill('synthetic-source-context-check');
     await page.locator('#ai-key-input').fill('synthetic-fixture-not-a-real-credential');

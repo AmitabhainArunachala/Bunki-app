@@ -114,8 +114,8 @@ test('independent Sense registry includes 135 data and 1493 browser rows; Speak 
   const { report, context } = speak();
   const judged = validateVoiceReport('speak', report, context);
   assert(judged.passed, judged.errors.join(';'));
-  // INT-VH (2026-10-19): + Hfix-1B's S19 key-page row (120 → 121 per engine)
-  assert.equal(report.checks.length, 121);
+  // S2 checks silent entry separately from the first deliberate opening request.
+  assert.equal(report.checks.length, 122);
 });
 for (const [name, fixture] of [
   ['sense-truth', sense],
@@ -288,7 +288,7 @@ test('both Speak engines require their own timing row, never the other engine’
     const { report, context } = speak(engine);
     const judged = validateVoiceReport('speak', report, context);
     assert(judged.passed, judged.errors.join(';'));
-    assert.equal(report.checks.length, 121);
+    assert.equal(report.checks.length, 122);
     const prefix = engine === 'webkit' ? "WebKit's worst frame" : 'Chromium frames';
     const index = report.checks.findIndex((row) => row.name.startsWith(prefix));
     assert(index >= 0);
@@ -696,7 +696,8 @@ function speakNegatives(engine) {
   report.selected = null;
   report.requestedScope = [...applicable];
   report.applicability = { [engine]: [...applicable] };
-  for (const file of ['corridor.js', 'speak.js', 'speak-core.mjs']) context.runtimeFiles[file] = C;
+  for (const file of ['corridor.js', 'speak.js', 'speak-core.mjs', 'modules/voice.mjs'])
+    context.runtimeFiles[file] = C;
   report.rows = applicable.map((fault) => {
     const spec = SPEAK_MUTANT_SPEC[fault];
     const row = {

@@ -54,8 +54,7 @@ function app() {
       },
     },
     document: { activeElement: null, getElementById: () => null },
-    paperQuestController: null,
-    pageLightController: null,
+    wordGlyphMounts: new WeakMap(),
     radicalVisits: createRadicalVisits({}),
     referenceLibrary: null,
     learningSourceVisit: null,
@@ -114,6 +113,7 @@ function app() {
       ['retireCardSpeech', 'retireCardAudioOnFaceChange'].map(actualFunction).join('\n'),
     context,
   );
+  vm.runInContext(actualFunction('carryMountedWordGlyph'), context);
   vm.runInContext(actualFunction('syncSheetActionVisit'), context);
   // G5 (2026-10-18): a render puts away the hold's strip and the 層 layers, where it once closed the word menu
   vm.runInContext(['closeSealStrip', 'foldReaderLayers'].map(actualFunction).join('\n'), context);

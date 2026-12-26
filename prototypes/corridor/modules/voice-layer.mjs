@@ -1803,7 +1803,7 @@ export function installVoiceLayer(host) {
     { id: 'coach', find: '.ai-answer', at: 'append',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('conv', `coach-${sheetNode(node).id || host.view()}`) }) },
     { id: 'speak-line', find: '.speak-script > li.speak-line:not([data-who="me"]) .speak-said', at: 'append',
-      read: (node) => ({ sentences: japaneseSentences(shownText(node.querySelector('.speak-text'))),
+      read: (node) => ({ sentences: japaneseSentences(node.dataset.speakReading || shownText(node.querySelector('.speak-text'))),
         voiceKey: speakLineKey(node.closest('.speak-line')?.dataset.voiceKey, node.closest('.speak-script')?.dataset.session || 'speak') }) },
   ];
   /* What a press would say is brought near before it, in silence: the turns of the speakers now on the screen, first

@@ -49,6 +49,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -86,7 +87,6 @@ const out = resolveCorridorEvidence();
 mkdirSync(out, { recursive: true });
 const identity = JSON.parse(readFileSync(join(process.env.KAIRO_SITE_DIR, 'build-identity.json'), 'utf8'));
 const load = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
-const load1 = () => Number(execFileSync('sysctl', ['-n', 'vm.loadavg'], { encoding: 'utf8' }).trim().replace(/[{}]/gu, '').trim().split(/\s+/u)[0]);
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 const STORY = 'wikinews:1403'; // 知床: 17 paragraphs, the long article the X-13 walk and G6's 599 press regions are taken on
@@ -557,7 +557,7 @@ async function g61() {
   const phone = engine === 'webkit';
   const [width, height] = phone ? [390, 844] : [1440, 900];
   const device = phone ? PHONE : MAC;
-  const quiet = load1();
+  const [quiet] = loadavg();
   await row(`G61 · ${engine} ${width}×${height} · a reading folded away fades, moves no line, writes nothing; its reveal stands at once (load ${quiet} ≤ 20)`, 'G61', async () => {
     assert(quiet <= 20, `the frame-timed fold runs only at a 1-minute load of 20 or less: ${quiet}`);
     const { context, page, errors } = await session({ width, height, device });

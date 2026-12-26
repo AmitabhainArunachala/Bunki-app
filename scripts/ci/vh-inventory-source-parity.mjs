@@ -52,10 +52,12 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-12-09 (PR-7 canonical-sheets): embedded canonical Wall/V14/iji-dokun JSON pools for standalone file:// sheets;
   // the recordImports map still declares 9 rows.
   // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
-  [`${P}build-standalone.mjs`]: '4bb52bca3fdd281ec8cb00f9c4fb26d13fb7923e069d800866fe2869bac7589d',
+  // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
+  [`${P}build-standalone.mjs`]: '6ba0c4ac302a13ed489d8435e3823ddcb68d68e56e12fd6478e8b3b34188bf48',
+  // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   [`${P}verify-sense-truth.mjs`]:
-    '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
-  [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
+    'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
+  [`${P}sense-grok-case.mjs`]: 'c9e641ce44634e2bf003d2c6a3a84c6539b0f5e25235e38e15596454d5fcbc67',
   [`${P}vh-voice-contracts.mjs`]:
     '9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e',
 });

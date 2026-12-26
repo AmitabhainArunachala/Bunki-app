@@ -302,7 +302,8 @@ describe('sw.js shell', () => {
       match[1].replace(/^\.\//u, ''),
     );
     expect(scriptRoots).toContain('corridor.js');
-    const closure = await eagerBootClosure(CORRIDOR, scriptRoots);
+    // The app imports the art entry on every boot. Its individual pictures stay lazy.
+    const closure = await eagerBootClosure(CORRIDOR, [...scriptRoots, 'modules/art-entry.mjs']);
     const precached = new Set([...shell, ...listPaths(SW, 'BOOT_DATA')]);
     const missing = closure.filter((path) => !precached.has(path));
     expect(missing).toEqual([]);

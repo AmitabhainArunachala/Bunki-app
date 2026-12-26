@@ -5,6 +5,7 @@
  */
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { closeShelfTools, openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
+import { openTutorConnection } from './tutor-fixture-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -33,10 +34,13 @@ assert.ok(!existsSync(out), 'Evidence directory must be fresh; preserve earlier 
 mkdirSync(out, { recursive: true });
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const json = (path) => JSON.parse(readFileSync(resolve(site, path), 'utf8'));
-const identity = json('build-identity.json');
+const identityBytes = readFileSync(resolve(site, 'build-identity.json'));
+const identity = JSON.parse(identityBytes.toString('utf8'));
 assert.match(process.env.KAIRO_ARTIFACT_SHA256 || '', /^[0-9a-f]{64}$/u, 'Set the expected artifact pin');
 assert.equal(identity.artifactSha256, process.env.KAIRO_ARTIFACT_SHA256);
 const files = new Map(identity.files.map((row) => [row.path, row]));
+// The app reads the manifest too. Pin its exact bytes since it cannot list its own hash.
+files.set('build-identity.json', { sha256: sha(identityBytes) });
 const selected = option('--case', 'all');
 const caseNames = ['surfaces', 'privacy', 'freshness', 'undo', 'failed-write', 'provider-change', 'import-epoch', 'source-context'];
 const selectedCases = selected === 'all' ? caseNames : selected.split(',');
@@ -160,7 +164,7 @@ async function importFixture(name, record, { navigate = true } = {}) {
 }
 async function configure(model = modelName) {
   if (!await page.locator('#ai-base-url').count()) await openShelfDoor(page, '#ai-link');
-  await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+  await openTutorConnection(page);
   await page.locator('#ai-base-url').fill(endpoint);
   await page.locator('#ai-model-input').fill(model);
   await page.locator('#ai-key-input').fill('SYNTHETIC_TEST_KEY');
@@ -297,6 +301,15 @@ try {
     await openShelf(); await openShelfDoor(page, '#ai-link');
     before = learning(await readAppRecord(page));
     const cards = await send('cards', () => page.locator('#ai-cards-make').click());
+    const suggestions = page.locator('#ai-card-proposal [data-ai-card-confirm]');
+    await suggestions.first().waitFor();
+    assert.deepEqual(await suggestions.evaluateAll(nodes => nodes.map(node => node.dataset.aiCardConfirm)), ['散歩', '音楽']);
+    assert.deepEqual(learning(await readAppRecord(page)), before, 'Suggestions alone must never save cards');
+    await page.locator('[data-ai-card-confirm="散歩"]').click();
+    const first = await waitForAppRecord(page, record => record.taken.some(entry => entry.id === '散歩'));
+    assert.equal(first.taken.length, before.taken.length + 1);
+    assert.ok(!first.taken.some(entry => entry.id === '音楽'), 'The second card still needs confirmation');
+    await page.locator('[data-ai-card-confirm="音楽"]').click();
     const curated = await waitForAppRecord(page, (record) => ['散歩', '音楽'].every((form) => record.taken.some((entry) => entry.id === form)));
     check('explicit card request receives guidance and only performs its bounded capture action', () => {
       teaching(cards); assert.equal(curated.taken.length, before.taken.length + 2);
@@ -373,6 +386,9 @@ try {
       assert.equal(graded.revlog.length, 1); assert.equal(undone.revlog.length, 2); assert.equal(undone.revlog[1][3], 0);
       assert.deepEqual(undone.srs, initial.record.srs);
     });
+    // Undo reopens the card. End the session so reloading cannot resume it over the shelf.
+    await page.locator('#zen-exit').click();
+    await page.locator('#zen-exit').waitFor({ state: 'detached' });
     const after = teaching(await wordRequest());
     check('next teaching request excludes the undone review judgment', () => {
       assert.deepEqual(cell(after, 'lexis', 'N1').measured, { seen: 3, right: 3 });

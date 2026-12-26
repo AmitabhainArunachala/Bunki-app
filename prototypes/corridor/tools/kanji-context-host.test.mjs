@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { resolveKanjiContext } from '../modules/kanji-context.mjs';
+import { kanjiSensesInWord } from '../modules/kanji-in-word.mjs';
+import { captionKanji, learnerGlosses, sharedWordRegister, wordCaption, wordSenseLead, wordSenseRef } from '../modules/word-guide.mjs';
 
 const load = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const app = load('corridor.js');
@@ -29,7 +31,7 @@ const groups = [
   [entry, ['miniKanjiWeb']],
   [worlds, ['wwModel','wwKanjiOf','wwWord','wwKanjiCap','kanjiReferenceView']],
   [standalone, ['renderCanonicalWordSheet','wsDoc','wsEl','wsTx']],
-  [dict, ['kanjiReadingsInWord']],
+  [dict, ['kanjiReadingsInWord','dictionaryReadingSupportsForm']],
 ];
 function compile(bindings) {
   // Only showMini's actual final rendering branch is needed. Inject the
@@ -120,6 +122,8 @@ function fixture({word='降雪',reading='こうせつ',lead='snowfall',details=[
   const bi=()=>lang==='bi',tx=(ja,en)=>bi()?en:ja;
   const go=(node,opts)=>state.calls.push({node,opts});
   const scope={D,S,document:{createElement:el,createTextNode:String},window:{},go,tx,bi,el,
+    captionKanji,learnerGlosses,sharedWordRegister,wordCaption,wordSenseLead,wordSenseRef,kanjiSensesInWord,
+    wordPracticeDoors:()=>[],wordsWithKanjiAs:()=>[],dictionaryRowsForForm:form=>D.dictionaryByForm.get(form)||[],
     resolveKanjiContext,KATA_TO_HIRA_OFFSET:96,SENSE_BY_ANCHOR:seen,heroSource:hero,SENSE_LATER:later,SLIP_NODE:nodes,
     lookup:()=>state.rec,savedNodeRecord:fail,kanjiFacts:ch=>state.missing?null:{completeMeanings:state.complete[ch]},
     kanjiFactsState:()=>state.missing?'pending':'complete',kanjiDisplayRecord:ch=>D.kanji[ch],
