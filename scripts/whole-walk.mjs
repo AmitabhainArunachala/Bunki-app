@@ -1003,12 +1003,13 @@ const walks = {
       const s = await w.seek(WORD);
       if (s.view === 'word') bad(`the search of the sky opens the page of ${WORD}, not its star`);
       const before = await star();
-      const save = { sel: '#night-field button', say: '^(?:save|keep|保存|しまう)' };
+      // the button's name begins with the word it saves: "電話 · Save"
+      const save = { sel: '#night-field button', say: '(?:^|· )(?:save|keep|保存|しまう)$' };
       if (await w.until(() => w.find(save), 1500)) {
         await w.touch(save, `Save beside ${WORD}`);
         const from = Date.now();
         const answer = await w.until(
-          () => w.find({ sel: save.sel, say: '^(?:saved|kept|保存済|保存した)' }),
+          () => w.find({ sel: save.sel, say: '(?:^|· )(?:saved|kept|保存済|保存した)' }),
           4000,
         );
         if (!answer) bad(`Save beside ${WORD} gives no answer`);
