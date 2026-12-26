@@ -190,9 +190,13 @@ function meGoal() {
 }
 
 function meSetGoal(goal) {
+  const before = meGoal()?.level;
   try {
     localStorage.setItem(ME_GOAL_KEY, JSON.stringify({ v: 1, ...goal }));
   } catch { /* no storage: the choice lasts for this page only */ }
+  // M10 · the last choice of a level counts, wherever it was made: once the slider had been used, a test chosen here
+  // changed no room. Another sitting of the same test is no choice of level.
+  if (goal.level && goal.level !== before && setLearnerLevel(goal.level)) window.__DRIFT__?.setLevel?.(goal.level);
 }
 
 /* ---- the learner's level: one setting for the whole app (M10: "The level slider changes the content of the whole app:

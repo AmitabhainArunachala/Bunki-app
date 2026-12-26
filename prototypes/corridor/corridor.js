@@ -7223,8 +7223,8 @@ function renderContextDeck(main) {
     // one schedule policy on every surface (lead's ruling 10-19)
     learner: srsLearnerPolicy(),
     // M10 · the day's new cards nearest the learner's level first (nothing removed; no level chosen: the deck's order). The
-    // deck is mostly words no JLPT list names; those count as N1, however easy their kanji (元金 is no N5 word)
-    newOrder: (cards) => nearLevelFirst(cards, (card) => listedLevelNumber(card.target) ?? 1),
+    // deck is mostly words no JLPT list names; those stand just beyond N1, however easy their kanji (元金 is no N5 word)
+    newOrder: (cards) => nearLevelFirst(cards, (card) => listedLevelNumber(card.target) ?? 0.5),
     onAnswer: (room) => enhanceJapaneseProse(room),
     onLeave: () => back(),
   });

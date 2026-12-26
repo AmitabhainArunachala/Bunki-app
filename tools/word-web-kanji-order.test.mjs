@@ -95,6 +95,57 @@ test('a word’s level: its own JLPT, else the dictionary’s, else its hardest 
   expect(at('wordLevelNumber("ある")')).toBeNull();
 });
 
+test('the context cards begin at the level: at N1 with a word an N1 list names, not with one no list names', () => {
+  const order = /newOrder: \(cards\) => (.+),$/mu.exec(
+    readFileSync(new URL('corridor.js', CORRIDOR), 'utf8'),
+  )[1];
+  const targets = json('decks/context-dense/deck.json').cards.map(({ target }) => ({ target }));
+  const levels = (level) =>
+    JSON.parse(
+      levelWorld({ level })(
+        `JSON.stringify(((cards) => ${order})(${JSON.stringify(targets)}).map((card) => listedLevelNumber(card.target)))`,
+      ),
+    );
+  expect(levels('N5')[0]).toBe(5);
+  expect(levels('N3').slice(0, 10)).toEqual(Array(10).fill(3));
+  const n1 = levels('N1');
+  const named = n1.filter((level) => level === 1).length;
+  expect(named).toBeGreaterThan(20);
+  expect(n1.slice(0, named)).toEqual(Array(named).fill(1));
+  // nothing is left out: the words no list names follow the N1 words
+  expect(n1[named]).toBeNull();
+  expect(n1).toHaveLength(targets.length);
+});
+
+test('the last choice of a level counts, on the slider or as a test under Me', () => {
+  const kept = new Map();
+  const moved = [];
+  const me = vm.createContext({
+    localStorage: {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => kept.set(key, String(value)),
+    },
+    window: { __DRIFT__: { setLevel: (level) => moved.push(level) } },
+  });
+  const names = ['ME_GOAL_KEY', 'ME_LEVELS', 'LEVEL_KEY', 'levelHere'];
+  const parts = ['meGoal', 'meSetGoal', 'learnerLevel', 'setLearnerLevel'];
+  vm.runInContext(corridorDeclarations('modules/learner.mjs', [...names, ...parts], parts), me);
+  const run = (code) => vm.runInContext(code, me);
+  run('setLearnerLevel("N3")');
+  run('meSetGoal({ level: "N2", year: 2027, month: 6 })');
+  expect(run('learnerLevel()')).toBe('N2');
+  expect(moved).toEqual(['N2']);
+  // the slider again: its choice stands, also when only the sitting changes under Me
+  run('setLearnerLevel("N4")');
+  run('meSetGoal({ level: "N2", year: 2027, month: 11 })');
+  expect(run('learnerLevel()')).toBe('N4');
+  run('meSetGoal({ none: true })');
+  expect(run('learnerLevel()')).toBe('N4');
+  run('meSetGoal({ level: "N1", year: 2027, month: 6 })');
+  expect(run('learnerLevel()')).toBe('N1');
+  expect(moved).toEqual(['N2', 'N1']);
+});
+
 test('above the level: at N5 an N3 word is, an N5 word is not; at N1 none is; with no level none is', () => {
   expect(
     levelWorld({ level: 'N5' })('[aboveLearnerLevel("自然"), aboveLearnerLevel("学校")]'),
