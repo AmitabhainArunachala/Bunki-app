@@ -317,14 +317,26 @@ async function tapCentre(page, index) {
   const node = page.locator(`#reader .tok[data-index="${index}"]`);
   const count = await node.count();
   if (count !== 1) return { done: false, own: false, count };
-  await node.scrollIntoViewIfNeeded();
-  const probe = await node.evaluate((target) => {
+  // The tabs stand at the foot of the reader too: scrollIntoViewIfNeeded is content with a word under them, and with the
+  // dials open the first line of a story begins below the glass. A word that is not itself under the finger is put in the
+  // reading area once, as a reader scrolls to it (centreShelfDoor does so for a shelf row); then the point is read, never
+  // corrected, and `own` says whether it is the word.
+  const read = () => node.evaluate((target) => {
     const box = target.getBoundingClientRect();
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
-    return { x, y, own: target.contains(document.elementFromPoint(x, y)) };
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, own: target.contains(hit), hit: hit ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}` : null };
   });
+  let probe = await read();
+  if (!probe.own) {
+    await node.evaluate(async (target) => {
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    });
+    probe = await read();
+  }
   await page.mouse.click(probe.x, probe.y);
-  return { done: true, own: probe.own };
+  return { done: true, own: probe.own, hit: probe.hit };
 }
 // what the dials leave visible: the spacing class, and whether readings wait hidden (furigana 1)
 const dialSignature = (page) => page.evaluate(() => {
@@ -531,7 +543,7 @@ async function d4Walk(page, rec) {
   const aAfter = await tokenState(page, A_TOKEN.index), aPopup = await popupState(page), aMarks = await readerMarks(page);
   rec('D4.A-prior-state', `D4 ${PASSAGE_A} token ${A_TOKEN.index} ${A_TOKEN.token.s} starts plain, and one tap leaves it the touched word, its English under it`,
     aBefore?.tag === 'span' && classes(aBefore).includes('content') && aBefore.surface === A_TOKEN.token.s && !aBefore.lit && aBefore.gloss === null
-      && aTap.done && aAfter?.rung === 'gloss' && aPopup === null,
+      && aTap.done && aTap.own && aAfter?.rung === 'gloss' && aPopup === null,
     JSON.stringify({ aBefore, aAfter, aTap, aPopup }));
   rec('D4.A-english', `D4 that tap writes ${A_TOKEN.token.s}'s own English under it and no other English in the article`,
     aTap.done && aAfter?.gloss === A_ENGLISH && aAfter.hasEn && canonical(aMarks.glossed) === canonical([A_TOKEN.index]),
@@ -618,6 +630,9 @@ async function d5Detour(page, rec) {
     await page.keyboard.press('Control+Enter');
     step = `the ${D5.word.token.b} sheet`;
     await page.locator(`#sheet[data-node="word:${D5.word.token.b}"]`).waitFor({ timeout: 10_000 });
+    // the page opens on the word's own sentence; the example desk's rows, the shelf's sentence among them, come in once it
+    // has read its index (4 to 5 s on a cold page). The row is still required: it is waited for, then read below
+    await page.locator(`#sheet .example[data-example-source="${D5.awaySource}"]`).first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {});
     detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent || line.dataset.exampleSource || ''));
     detour.sourcesText = await page.evaluate(() => document.querySelector('#sheet > .entry-sources')?.textContent ?? '');
     // G1 (Codex gap 17): the tapped word's own sentence from its article leads the examples; the rest wait, folded,

@@ -28,8 +28,11 @@ const PRODUCER_PINS = Object.freeze({
   // strip's Remove reached through the pick of Review. Re-pin of the producer bytes only; its expansion is unchanged.
   // SAVE pass 2 and 3: the strip's chooser is read by its title ("Save 共和国 to") and its acts by their names in the
   // interface's language ("Full entry"). Re-pin of the producer bytes only; its expansion is unchanged.
+  // 2026-12-27: the walk opens its story in the list of articles (a reading in progress also stands under Continue), and
+  // judges the move of a tapped word by the room its card had (word-seat-support.mjs). No check is added, dropped or
+  // renamed. Re-pin of the producer bytes only, by the builder that made the change: not yet read by a second reviewer.
   [`${P}verify-corridor-accessibility.mjs`]:
-    '54c0ffad5590e6713b05eeabcc0e0c8469ec61838c3086294818f0d885915d5b',
+    '403a5e8f8acdc9a698c79e16b7741203902e9138691c7be5ffb9f98656a66bd8',
   // 2026-11-06 (G3): the builder folds the eleven corridor seams back into the standalone document; the recordImports
   // map it declares is unchanged (9 rows) — reviewed re-pin of the producer bytes only
   // 2026-11-10 (pull request #146): the builder also folds device-voice.mjs, which corridor.js has imported since
@@ -53,7 +56,9 @@ const PRODUCER_PINS = Object.freeze({
   // the recordImports map still declares 9 rows.
   // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
   // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
-  [`${P}build-standalone.mjs`]: '6ba0c4ac302a13ed489d8435e3823ddcb68d68e56e12fd6478e8b3b34188bf48',
+  // 2026-12-27: b50f1511a bundles the stroke player with the brush the file carries (one resolve rule, one load rule); the
+  // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
+  [`${P}build-standalone.mjs`]: '9cfc4f7b742b3763862a126cbdd53dcd12bb732436cdd89f6317e12ef50c6954',
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   [`${P}verify-sense-truth.mjs`]:
     'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
