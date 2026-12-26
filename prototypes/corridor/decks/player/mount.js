@@ -984,6 +984,7 @@ function paint() {
   root.dataset.hints = hintsOn() ? '1' : '0';
   root.dataset.readings = ctx.prefs.readings === 'off' ? 'off' : 'on';
   const screens = { home: homeScreen, study: studyScreen, list: listScreen, settings: settingsScreen };
+  const screen = (screens[ui.screen] || homeScreen)();
   if (ui.toast) {
     const undoable = UNDOABLE.includes(ui.toast) && ui.undo && ui.screen === 'study';
     const toast = el('div', `kp-toast${undoable ? ' is-info' : ''}`, el('span', null, t(ui.toast)));
@@ -991,9 +992,12 @@ function paint() {
     if (ui.toast === SAVE_FAILED && ui.screen !== 'settings') toast.append(btn('kp-toast-btn', t("バックアップへ"), () => go('settings'), { id: 'kp-to-backup' }));
     // a delete or a ladder step is reversible for the rest of the sitting (CARD_CONTRACT_V2 §4)
     if (undoable) toast.append(btn('kp-toast-btn', t("元に戻す"), undo, { id: 'kp-toast-undo' }));
-    root.append(toast);
+    // over a card the notice stands below the bar: above it, the seals of the bar's own corner lay across the Undo
+    const bar = screen.querySelector(':scope > .kp-top-study');
+    if (bar) bar.after(toast);
+    else root.append(toast);
   }
-  root.append((screens[ui.screen] || homeScreen)());
+  root.append(screen);
   fitBar();
   fitClamps(root);
   ui.pop = null; // its word was just redrawn
