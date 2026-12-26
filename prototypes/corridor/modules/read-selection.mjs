@@ -160,9 +160,10 @@ export const READ_SELECTION_CSS = `
 /* ------------------------------------------------------------------ the wiring */
 /** Install it in `doc`. `speak(passage, done)` says a passage ({ element, text, sentences, voiceKey, key }) through the voice
  * seam and returns its handle ({ stop() }); `done(outcome, reason)` is called once when it ends. `cannot(passage)` names why
- * there is no voice right now, or null. `context()` gives { view, articleOf, keyFor, onQuestion }.
+ * there is no voice right now, or null; `offered(passage)` is false where no button stands at all (an address with no
+ * voice). `context()` gives { view, articleOf, keyFor, onQuestion }.
  * Returns { stop }: the screen changed, or the app stopped every sound. */
-export function installReadSelection({ doc, tx, speak, cannot = () => null, context = () => ({}), plain = null }) {
+export function installReadSelection({ doc, tx, speak, cannot = () => null, offered = () => true, context = () => ({}), plain = null }) {
   const view = doc.defaultView;
   if (!doc.getElementById('read-selection-style')) {
     const style = doc.createElement('style');
@@ -253,7 +254,8 @@ export function installReadSelection({ doc, tx, speak, cannot = () => null, cont
       const element = node?.nodeType === 3 ? node.parentNode : node;
       // a selection that lies in, starts in, ends in or spans a card's question face: no chip (the only voice there is the
       // card's own control)
-      if (!hasJapanese(text) || !element || element.closest?.('[data-read-selection], input, textarea, select, [contenteditable=""], [contenteditable="true"]') || selectionClosed(range, ctx())) { hideChip(); return; }
+      if (!hasJapanese(text) || !element || element.closest?.('[data-read-selection], input, textarea, select, [contenteditable=""], [contenteditable="true"]') || selectionClosed(range, ctx()) ||
+          !offered({ sentences: speakable(text), voiceKey: keyOf(element, text, ctx()) })) { hideChip(); return; }
       const boxes = [...range.getClientRects()].filter((box) => box.width || box.height);
       const box = boxes[boxes.length - 1] || range.getBoundingClientRect();
       if (!chip.isConnected) doc.body.append(chip);

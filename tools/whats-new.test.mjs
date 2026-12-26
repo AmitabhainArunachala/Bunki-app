@@ -51,6 +51,15 @@ describe('New in this build', () => {
     );
   });
 
+  it('leaves for the new thing with the list still open', () => {
+    // closed first, it lets the resting sky step back over its own history entry, and that calls off the change of page
+    const [, travel] = /function travel\(go\) \{([\s\S]*?)\n\}/u.exec(
+      read('prototypes/corridor/prototype-layer.mjs'),
+    );
+    expect(travel).toContain('location.assign(');
+    expect(travel).not.toMatch(/closeSheet|\.close\(/u);
+  });
+
   it('says first what the address cannot do, and does not offer a voice where there is none', () => {
     const panel = read('prototypes/corridor/prototype-layer.mjs');
     expect(panel).toMatch(/body\.append\(buildLine\(\), \.\.\.notHere\(\),/u);

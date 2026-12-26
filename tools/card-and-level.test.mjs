@@ -670,6 +670,51 @@ for (const engine of engines) {
       }
     }, 120000);
 
+    test('the words of a deck card’s usage note open like the passage’s, and a tap on one is no answer', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?deck=n2&ui=bi`);
+        await page.locator('#kp-start:visible').first().click({ timeout: 30000 });
+        // most words have a note, not every one: the first card with one
+        const note = page.locator('#kp-card .kp-note').first();
+        for (let i = 0; i < 8; i += 1) {
+          await page.locator('#kp-reveal:visible').first().click({ timeout: 15000 });
+          await page.locator('.kp-answer').first().waitFor({ state: 'visible', timeout: 15000 });
+          if (await note.count()) break;
+          await page.locator('#kp-grade-good').click();
+        }
+        const count = await page.locator('.kp-count').first().innerText();
+        const words = note.locator('.japanese-lookup-word');
+        await expect.poll(() => words.count(), { timeout: 10000 }).toBeGreaterThan(2);
+        // the first and the last word stand nearest the card's edges, where a tap on the paper answers. A word of the
+        // prose shows its reading first, then its English, then its slip (the word ladder)
+        const slip = page.locator('#mini');
+        for (const word of [words.first(), words.last()]) {
+          await page.waitForTimeout(500);
+          const answer = async () =>
+            `${await slip.isVisible()} ${await word.getAttribute('data-ladder-rung')}`;
+          for (let tap = 0; tap < 3 && !(await slip.isVisible()); tap += 1) {
+            const before = await answer();
+            await word.click();
+            // the first press waits for the dictionary, and a busy machine takes seconds over it: the next press comes
+            // after the answer to this one, as a reader's does. A press without any answer shows below
+            for (let wait = 0; wait < 60 && (await answer()) === before; wait += 1)
+              await page.waitForTimeout(250);
+            await page.waitForTimeout(400);
+            expect(await page.locator('.kp-count').first().innerText(), 'the tap answered').toBe(
+              count,
+            );
+          }
+          expect(await slip.isVisible(), 'the word’s slip never opened').toBe(true);
+          await page.keyboard.press('Escape');
+          await slip.waitFor({ state: 'detached', timeout: 10000 });
+          expect(await page.locator('.kp-answer:visible').count(), 'the card turned back').toBe(1);
+        }
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
     /** The SRS Study Room's first card, turned over: its frame and the card back's words, read when they stand still
      * (they are split again once the room's dictionary is open). */
     async function studyRoomBack(page) {

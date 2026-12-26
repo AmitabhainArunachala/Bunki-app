@@ -116,6 +116,7 @@ describe('short phrases retain one reading for each printed part', () => {
         'senseDoor',
         'senseIsQuick',
         'tokenReading',
+        'CUT_WORDS',
         'senseExpression',
         'senseMustRun',
         'senseSpelledReading',
@@ -806,9 +807,20 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
         ([word]) => word,
       ),
     );
-    const extra = new Set(
-      data('share_alike/dict-v2/index').entries.flatMap((row) => [row[1], ...row[4], ...row[5]]),
+    const full = data('share_alike/dict-v2/index').entries;
+    const extra = new Set(full.flatMap((row) => [row[1], ...row[4], ...row[5]]));
+    // M12 (2026-12-25): the article-entries path has since given some of these words a full entry. A note stays outside
+    // the base dictionary; where such an entry now holds its spelling, the reader opens the entry and shows no note
+    // (readerStudyNote returns nothing once the full dictionary has rows for the form)
+    const listed = new Set(
+      JSON.parse(
+        readFileSync(resolve(CORRIDOR, 'tools/dictionary-v2-article-entries.json'), 'utf8'),
+      ).entries.map((entry) => entry.seq),
     );
+    const added = new Set(
+      full.filter((row) => listed.has(row[0])).flatMap((row) => [row[1], ...row[4], ...row[5]]),
+    );
+    const outside = (form) => !extra.has(form) || added.has(form);
     const formsByKey = new Function(
       corridorDeclarations('modules/word-guide.mjs', ['ARTICLE_FORM_NOTES']) +
         '; return ARTICLE_FORM_NOTES;',
@@ -838,7 +850,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
             assert.equal(t.p, pos);
             assert.equal(note.baseReading, base);
             assert.equal(dict[t.b], undefined, key);
-            assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
+            assert.ok((!old[t.b]?.g || checked.has(t.b)) && outside(t.b), key);
             assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
             assert.ok(note.lead && [...note.lead].length <= 24, key);
             assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
@@ -870,7 +882,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
           if (witnessed.has(key)) return;
           witnessed.add(key);
           assert.equal(dict[t.b], undefined, key);
-          assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
+          assert.ok((!old[t.b]?.g || checked.has(t.b)) && outside(t.b), key);
           assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
           assert.ok(note.lead && [...note.lead].length <= 24, key);
           assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);

@@ -1,6 +1,6 @@
 # Bunki: the master plan
 
-**Version 2.0, 25 December 2026.** Made out of the owner's three plans of these days (*The whole dream*, *The dream in words*, *What's out there*), the ground under them, the study app's work, what the other windows finished between 22 and 24 December, and the owner's message of that evening, which turned the order round: somebody to talk to and the stream from outside come first and run through every step. Five hands: Claude, Codex, Kimi, Gemini and GLM.
+**Version 2.1, 25 December 2026.** Made out of the owner's three plans of these days (*The whole dream*, *The dream in words*, *What's out there*), the ground under them, the study app's work, what the other windows finished between 22 and 24 December, and the owner's message of that evening, which turned the order round: somebody to talk to and the stream from outside come first and run through every step. Five hands: Claude, Codex, Kimi, Gemini and GLM.
 
 This is a plan. Nothing was built with it. Building starts with a sentence of the owner's.
 

@@ -264,6 +264,7 @@ describe('sw.js shell', () => {
       'vendor/shared-study-engine/client/vendor/srs-core.mjs',
       'modules/srs-days.mjs',
       'modules/study-day.mjs',
+      'modules/app-update.mjs',
       'modules/srs-ui-copy.mjs',
       'data/fsrs-pin.json',
     ]) {

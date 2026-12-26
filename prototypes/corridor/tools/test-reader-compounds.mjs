@@ -19,9 +19,11 @@ function fn(src,name) {
   return src.slice(at,stop+2);
 }
 function declaration(src,name) {
-  const line=src.split('\n').find(s=>s.startsWith('const '+name+' = '));
-  assert.ok(line?.endsWith(';'),name);
-  return line;
+  const lines=src.split('\n'),at=lines.findIndex(s=>s.startsWith('const '+name+' = '));
+  // one line, or a table down to its closing bracket
+  const end=lines[at]?.endsWith(';')?at:lines.indexOf('];',at);
+  assert.ok(at>=0&&end>=at,name);
+  return lines.slice(at,end+1).join('\n');
 }
 function el(tag,cls='',text=''){
   const classes=new Set((cls||'').split(/\s+/u));
@@ -69,6 +71,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
   const source=[
     ...'KATA_TO_HIRA_OFFSET READER_KANA TOKEN_CONTEXT annotationKana ANNOTATION_DIGITS SENSE_MUST_END SENSE_MUST_NOT SENSE_NUMBER SENSE_NUMBER_WORD'.split(' ').map(n=>declaration(host,n)),
     declaration(dictionary,'READER_COMPOUND_POS'),
+    declaration(dictionary,'CUT_WORDS'),
     'let ladderVisit=null;',
     ...allNames(host,'kataToHira markSenseContext ownSentenceExample calendarPlanForSentence renderSentenceTokens setReaderTake chromeKeepTarget'),
     ...allNames(dictionary,'readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),

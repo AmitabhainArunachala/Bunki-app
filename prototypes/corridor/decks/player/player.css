@@ -307,6 +307,7 @@
 .kp-seg button { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: var(--radius-control, 6px); border: 1px solid var(--kp-line); background: var(--kp-panel); font-size: var(--type-chrome); }
 .kp-seg button.is-on { border-color: var(--kp-cyan); color: var(--kp-cyan); background: var(--kp-cyan-wash); font-weight: 700; }
 .kp-backup { width: 100%; min-height: 5rem; font-family: var(--kp-num); font-size: var(--type-caption); background: var(--kp-panel); color: var(--kp-ink); border: 1px solid var(--kp-line); border-radius: var(--radius-control, 6px); padding: 8px; }
+.kp #kp-earlier button { text-align: start; }
 .kp-toast { position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 5; display: grid; gap: 8px; margin-bottom: 12px; background: var(--kp-panel-2); border: 1px solid var(--kp-red); border-radius: var(--radius-overlay, 18px); padding: 10px 16px; font-size: var(--type-chrome); line-height: 1.5; }
 .kp-toast-btn { justify-self: start; min-height: 40px; padding: 0 14px; border-radius: var(--radius-control, 6px); border: 1px solid var(--kp-cyan); background: var(--kp-cyan-wash); color: var(--kp-cyan); font-size: var(--type-chrome); font-weight: 700; }
 

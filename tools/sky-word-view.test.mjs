@@ -2008,7 +2008,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
         }
         if (name === '390 x 844') {
           expect(g2.sems.map((x) => x.label + ' ' + x.word + ' ' + x.gl)).toEqual([
-            'Near in meaning 言葉 language, dialect',
+            'Near in meaning 言葉 word, words',
             'Same theme 文化 culture',
           ]);
           for (const x of g2.sems) {

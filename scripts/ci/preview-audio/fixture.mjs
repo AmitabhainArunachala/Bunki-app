@@ -44,7 +44,7 @@ export function frame(parent) {
   const window = {};
   const view = runInNewContext(
     install + '\nUint8Array;',
-    { port: { voice: parent }, window, structuredClone },
+    { port: { voice: parent }, window, structuredClone, room: false },
     { filename: 'shared-frame.mjs', timeout: 1000 },
   );
   return { api: window.nihongoSpeak, view };

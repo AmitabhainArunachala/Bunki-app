@@ -1,0 +1,115 @@
+/* Word art (modules/word-art.mjs): a picture that says the word, before the app's own entry.
+   A phone gives it the first screen and lets the top of the entry show under it. A desk stands it in the left margin and
+   the entry keeps its own column at its right. The five :not(#\#) lift it over the word page's rules in rooms/words.css. */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
+  grid-column: 1 / -1;
+  order: 0;
+  position: relative;
+  margin: 0 calc(-1 * var(--word-gutter, var(--page-gutter, 16px)));
+  padding: 0;
+  border: 0; /* the word page frames each of its sections in 16 px of paper; a picture runs to the edge */
+  box-shadow: none;
+  background: var(--wa-ground);
+  color: var(--wa-ink);
+  container-type: inline-size;
+}
+.word-art-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--wa-ratio);
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* a phone shows the whole picture, its letters at the top. A tablet would need two screens for it, so there it is cut to
+   the room between the bars */
+@media (min-width: 600px) and (max-width: 1179.98px) {
+  .word-art[data-kind='open'] .word-art-picture {
+    height: clamp(400px, calc(var(--sheet-body, 82vh) - 40px), calc(100cqi / var(--wa-ratio)));
+    aspect-ratio: auto;
+    object-fit: cover;
+  }
+}
+/* a brushed word that runs low in its picture: the picture is made to fit between the bars, mounted on its own ground */
+@media (max-width: 1179.98px) {
+  .word-art[data-whole] .word-art-picture {
+    height: min(calc(100cqi / var(--wa-ratio)), max(420px, calc(var(--sheet-body, 82vh) - 52px)));
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+}
+.word-art-say { font-family: var(--font-headword); }
+.word-art[data-kind='open'] .word-art-say {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.word-art-word {
+  font-weight: 800;
+  font-size: min(calc(97cqi * var(--wa-room, .9) / var(--wa-letters)), 34cqi);
+  line-height: 1.08;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+/* the small line may be wider than the word's box; the word stays in the middle of the box */
+.word-art[data-kind='open'] .word-art-say[data-over] { grid-template-columns: 100%; }
+.word-art-say[data-over] .word-art-line { width: max-content; justify-self: center; }
+/* cqw and not cqi: written downward, a word's own inline size is the height of the screen */
+.word-art-say[data-down] .word-art-word { writing-mode: vertical-rl; font-size: min(calc(92cqw * var(--wa-room, .9)), 34cqw); line-height: 1; }
+.word-art-word[data-face='brush'] { font-family: 'Yuji Syuku', var(--font-headword); font-weight: 400; }
+.word-art-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 3cqi; }
+.word-art-reading { font-size: 5.6cqi; line-height: 1.3; letter-spacing: .12em; }
+.word-art-meaning { font-family: var(--font-ui); font-weight: 600; font-size: 4.8cqi; line-height: 1.3; }
+/* a picture with its word brushed in: the line under it stays in view while the picture passes, then rests at its foot */
+.word-art[data-kind='lettered'] .word-art-say {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 12px var(--word-gutter, var(--page-gutter, 16px));
+  background: var(--wa-ground);
+}
+.word-art[data-kind='lettered'] .word-art-reading { font-size: 22px; letter-spacing: .06em; }
+.word-art[data-kind='lettered'] .word-art-meaning { font-size: 18px; }
+
+@media (min-width: 1180px) {
+  html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> .word-art) {
+    --wa-height: calc(var(--sheet-height, 100vh) - var(--sheet-north, 45px));
+    --wa-width: min(38vw, calc(var(--wa-height) * .5625));
+    --wa-strip: 40px;
+    --wa-column: min(860px, calc(100vw - var(--wa-width) - var(--wa-strip) - 32px));
+    --wa-spare: calc((100vw - var(--wa-width) - var(--wa-strip) - var(--wa-column)) / 2);
+    --wa-start: calc(var(--wa-width) + var(--wa-strip) + max(0px, var(--wa-spare) - 16px));
+    --wa-end: calc(100vw - var(--wa-start) - var(--wa-column));
+    padding-inline: var(--wa-start) var(--wa-end);
+  }
+  html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
+    position: fixed;
+    inset: var(--sheet-north, 45px) auto auto 0;
+    width: var(--wa-width);
+    height: var(--wa-height);
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    z-index: 2;
+  }
+  .word-art[data-kind='open'] .word-art-picture { height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .word-art[data-kind='lettered'] .word-art-picture { min-height: 0; flex: 0 1 auto; object-fit: contain; }
+  .word-art[data-kind='lettered'] .word-art-say { position: static; padding: 16px 28px; }
+  .word-art[data-kind='lettered'] .word-art-reading { font-size: 28px; }
+  .word-art[data-kind='lettered'] .word-art-meaning { font-size: 22px; }
+  html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet[data-sheet-frame]:has(> .word-art) > .ws-footer-frame {
+    inset-inline: var(--wa-start) var(--wa-end);
+  }
+}
+/* where the path hangs as a slip in the margin, it hangs between the picture and the column */
+@media (min-width: 1520px) {
+  html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> .word-art) { --wa-strip: 116px; }
+  html[data-live-depth='1']:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> .word-art) > .scale-thread { left: calc(var(--wa-start) - 44px - 56px); }
+}
+@media print { .word-art { display: none; } }

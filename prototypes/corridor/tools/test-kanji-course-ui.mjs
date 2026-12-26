@@ -97,7 +97,7 @@ function harness({ language = 'en' } = {}) {
   class TestDate extends Date { static now() { return now; } }
   const S = { view: 'lessons', variants: { nav: 'tabs' }, stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
   const context = vm.createContext({
-    worldPickerEls: null, foldWordLadder: () => false, roomTransitionUpdating: true,
+    worldPickerEls: null, sealStrip: null, sealPending: null, foldWordLadder: () => false, roomTransitionUpdating: true,
     S, recordEpoch: 1, personalHost: null, window: { scrollTo() {} }, Date: TestDate, srsCore: srsCoreModule, crypto: { randomUUID: () => `session-${++sessionNumber}` },
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, language === 'ja' ? ja : en),

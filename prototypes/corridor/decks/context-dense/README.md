@@ -34,6 +34,16 @@ Anki’s own scheduler can take `basic.tsv`. Another program can import `deck.js
 
 Card text is original. It is not a quotation from a dictionary or a news article. English lines are short glosses written for this deck.
 
+## Readings
+
+`ruby.json` holds a reading for every kanji of every paragraph. `build-ruby.py` writes it with the tokeniser the other decks use and mends what that reads wrongly from `readings.json`. Change a paragraph or a reading, then run it again:
+
+```bash
+python3 prototypes/corridor/decks/context-dense/build-ruby.py          # --check only compares
+```
+
+An explanation that a card does not carry itself (`note`) comes from `decks/word-notes.json`, which all decks share.
+
 Check the deck:
 
 ```bash

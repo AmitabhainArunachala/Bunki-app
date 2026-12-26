@@ -9,7 +9,8 @@
  * complete only once the fill or the pages have fetched it.
  *
  * The boot shell and data stay on one installed version, online or offline.
- * A new worker waits for the old app's windows to close before activation;
+ * A new worker waits until the old app's windows are closed, or until the only
+ * one that is open asks it to take over (modules/app-update.mjs);
  * a failed or incomplete install cannot replace the working boot cache.
  * Lazy content is verified against that installed generation before use.
  * This is not a complete offline
@@ -71,6 +72,7 @@ const SHELL = [
   'rooms/page-light.css',
   'tighten.css',
   'depth.css',
+  'word-art.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
@@ -122,6 +124,7 @@ const SHELL = [
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
   'modules/study-day.mjs',
+  'modules/app-update.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
@@ -136,6 +139,9 @@ const SHELL = [
   'modules/kanji-in-word.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  // the pictures' record only: a picture is fetched, and then kept, when its word is opened
+  'modules/word-art.mjs',
+  'word-art/index.json',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -337,6 +343,12 @@ const SHELL = [
   'poster/poster.css',
   'living-world/lw-foley.mjs',
   'living-world/lw-data.mjs',
+  // the room behind "Parts and practice" opens without a connection too; its pictures stay on demand
+  'living-world/lw-modal.mjs',
+  'living-world/lw-gl.mjs',
+  'living-world/lw-strokes.mjs',
+  'living-world/lw-particles.mjs',
+  'living-world/lw.css',
   'modules/romaji-kana.mjs',
   'decks/player/player.css',
   'decks/player/host.js',
