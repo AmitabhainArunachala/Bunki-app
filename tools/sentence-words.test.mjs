@@ -2322,6 +2322,102 @@ test('the phrase remains legible without a lesson and only verified lessons beco
   }
 });
 
+test('a part that explains itself says so on the line and in the breakdown, with nothing to save', () => {
+  const drawSource =
+    corridorDeclarations('corridor.js', ['calendarPlanForSentence', 'renderSentenceTokens']) +
+    corridorDeclarations('modules/word-entry.mjs', ['guidePartMenu']);
+  const phrase = [
+    'ATMだけの店',
+    'えーてぃーえむだけのみせ',
+    'a shop with only a cash machine',
+    [
+      [3, 7, -16, ['現金を出し入れする機械', 'cash machine']],
+      [2, 2, -10, 'だけ', ['それだけに限る', 'only']],
+      [1, 1, -10],
+      [1, 2, 1],
+    ],
+  ];
+  for (const ja of [true, false]) {
+    const said = (note) => note[ja ? 0 : 1];
+    const tokens = guidePhraseTokens(phrase);
+    const slips = [];
+    const pages = [];
+    const lineFor = (contextId) => {
+      const menus = [];
+      const line = el('p', 'use-ja');
+      line.classList = { contains: () => false };
+      vm.runInNewContext(drawSource + ';renderSentenceTokens', {
+        ...calendar,
+        el: (...args) => Object.assign(el(...args), { classList: { contains: () => false } }),
+        S: { dials: { furigana: 0 } },
+        D: { dict: {}, kanji: {}, passages: [] },
+        PARTICLES: [{ id: 'dake', p: 'だけ', r: 'だけ' }],
+        bi: () => !ja,
+        tx: (a, b) => (ja ? a : b),
+        document: { createTextNode: (value) => el('text', '', value) },
+        markTeFormAuxiliaries() {},
+        markSenseContext() {},
+        sentenceSource: () => null,
+        phoneticAnnotationIndices: () => new Set(),
+        wordRow: () => el('span'),
+        displayPairs: (t) => t.f,
+        wireReaderWordMenu: (_, menu) => menus.push(menu),
+        installProseWordRoving() {},
+        openSlip: (page, options) => slips.push({ page, ...options }),
+        go: (page) => pages.push(page),
+      })(line, tokens, { contextId, guideIndex: 0 });
+      return menus;
+    };
+    const [machine, only] = lineFor('guide');
+    machine.quickLook('keyboard');
+    only.quickLook('pointer');
+    assert.deepEqual(
+      slips.map(({ page, focus, key, look }) => [page?.id, focus, key, look.label, look.gloss]),
+      [
+        [undefined, true, '', 'ATM', said(tokens[0].guideNote)],
+        ['dake', false, '', 'だけ', said(tokens[1].guideNote)],
+      ],
+    );
+    assert.equal(slips[0].look.reading, 'えーてぃーえむ');
+    assert.ok(slips.every(({ look }) => look.glossLang === (ja ? 'ja' : 'en')));
+    assert.deepEqual(
+      [machine.save, machine.entryAvailable, machine.target.kind],
+      [null, false, 'phrase'],
+    );
+    assert.deepEqual([only.save, only.entryAvailable, only.target.kind], [null, true, 'particle']);
+    only.openEntry('keyboard');
+    assert.deepEqual({ ...pages[0] }, { t: 'particle', id: 'dake' });
+    // outside its own line the same token is plain text and ordinary words
+    assert.equal(lineFor('bank').length, 3);
+
+    const { rows } = draw(tokens, { ja, guidePhrase: true });
+    assert.deepEqual(rows.slice(0, 2).map(surface), ['ATM', 'だけ']);
+    assert.deepEqual(
+      rows.slice(0, 2).map((row) => text(row, 'sent-word-en')),
+      tokens.slice(0, 2).map((t) => said(t.guideNote)),
+    );
+    assert.equal(rows[0].tag, 'div');
+    assert.notEqual(text(draw(tokens, { ja }).rows[0], 'sent-word-en'), said(tokens[0].guideNote));
+  }
+});
+
+test('a checked sense of a kanji word waits for its dictionary row, as a kana word does', async () => {
+  const t = { ...noun('生地', 'きじ'), guideSense: { seq: '1379330', k: 1, lead: 1 } };
+  let ready = false;
+  const { rows } = draw([t], {
+    guidePhrase: true,
+    waitForSense: () => !ready,
+    warmSense: async () => {
+      ready = true;
+    },
+    lead: () => (ready ? 'batter' : 'cloth'),
+    door: (token) => (ready ? { ...token, sense: token.guideSense } : token),
+  });
+  assert.notEqual(text(rows[0], 'sent-word-en'), 'cloth');
+  await tick();
+  assert.equal(text(rows[0], 'sent-word-en'), 'batter');
+});
+
 test('exact surfaces, polite form and particle retain their own dictionary doors', () => {
   const tokens = [
     noun('搭乗', 'とうじょう'),
