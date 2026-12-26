@@ -182,7 +182,7 @@ async function openIndigo(page) {
     const door = page.locator('#sheet [data-word-spelling="藍"]');
     const doorText = await door.innerText();
     assert(doorText.includes('あい'), `KT6-A: 藍's word row reads あい (${doorText})`);
-    await door.scrollIntoViewIfNeeded();
+    // The readings can repaint this row. click() resolves it again and scrolls it into view.
     await door.click();
     await page.waitForFunction(() => /indigo/u.test(document.querySelector('#sheet')?.textContent || ''), null, { timeout: 20000 });
     await settled(page, 'あい');
