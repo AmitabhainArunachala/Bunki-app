@@ -146,6 +146,45 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 30_000);
 
   it.each([
+    ['after', 'row.html'],
+    ['just before', 'row.html?room=dojo#write'],
+  ])(
+    'keeps the way back when the room draws itself again %s the press',
+    async (when, from) => {
+      const page = await browser.newPage();
+      const greeted = () =>
+        page.waitForFunction(() => document.activeElement?.dataset.studyDoor === 'write', null, {
+          timeout: 10_000,
+        });
+      try {
+        // a slow answer: the page has been left, and still stands
+        await page.route('**/journal/index.html*', async (route) => {
+          await new Promise((go) => setTimeout(go, 600));
+          await route.continue();
+        });
+        await page.goto(`${sites.with.origin}/${from}`);
+        const door = page.locator('[data-study-door="write"]');
+        await door.waitFor();
+        if (when === 'just before') await greeted();
+        // from within the page, which no longer answers the test once it is being left
+        await page.evaluate((first) => {
+          setTimeout(() => {
+            if (first) window.draw();
+            document.querySelector('[data-study-door="write"]').click();
+            if (!first) window.draw();
+          }, 50);
+        }, when === 'just before');
+        await page.waitForURL('**/journal/index.html*');
+        await page.goBack();
+        await greeted();
+      } finally {
+        await page.close();
+      }
+    },
+    45_000,
+  );
+
+  it.each([
     ['current', 'mac'],
     ['current', 'phone'],
     ['places', 'mac'],

@@ -53,7 +53,7 @@ function arrive() {
 function welcome(door) {
   if (!arriving && location.hash !== LEFT) return;
   requestAnimationFrame(() => {
-    if (!door.isConnected) return;
+    if (left || !door.isConnected) return; // on the way out the address belongs to the way back
     if (location.hash === LEFT) arrive();
     if (!arriving) return;
     door.scrollIntoView({ block: 'center' });
