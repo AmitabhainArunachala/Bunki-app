@@ -283,10 +283,14 @@ async function heldDrag(page, host, width, height) {
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   await page.waitForTimeout(1500);
   // the word Grok carried, 取り上げる, when the sky shows it; else the widest word with a reading
-  const pick = await page.evaluate(() => {
+  const target = await page.waitForFunction(() => {
     const inside = (r) => r.width > 0 && r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 60 && r.bottom <= innerHeight - 100;
+    const hittable = (n) => {
+      const r = n.getBoundingClientRect();
+      return inside(r) && n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    };
     const words = [...document.querySelectorAll('#drift-layer .word')].filter((n) => Number(getComputedStyle(n).opacity) > 0.2
-      && inside(n.getBoundingClientRect()) && (n.querySelector(':scope > .yomi')?.textContent || '').trim());
+      && hittable(n) && (n.querySelector(':scope > .yomi')?.textContent || '').trim());
     const n = words.find((w) => w.querySelector('.base')?.textContent === '取り上げる')
       || words.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
     if (!n) return null;
@@ -294,16 +298,29 @@ async function heldDrag(page, host, width, height) {
     const r = n.getBoundingClientRect();
     return { word: n.querySelector('.base')?.textContent || '', x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
+  const pick = await target.jsonValue();
+  await target.dispose();
   const result = { pick, samples: 0, cut: [], reached: 0, readingShown: false, heldCls: '' };
-  if (!pick) return result;
   // the tap: the word comes forward and its reading shows; the camera brings it to the centre
   await page.mouse.click(pick.x, pick.y);
-  await page.waitForTimeout(1400);
+  // The camera eases toward the word a frame at a time. A fixed delay can leave
+  // its left edge moving faster than the 6px inset between measuring and pressing.
+  await page.waitForFunction(() => {
+    const word = document.querySelector('[data-h2held="1"].unfolded');
+    if (!word) return false;
+    const r = word.getBoundingClientRect();
+    const previous = window.__h2Position;
+    const steady = previous && Math.abs(previous.left - r.left) < 0.5 && Math.abs(previous.top - r.top) < 0.5;
+    const frames = steady ? previous.frames + 1 : 0;
+    window.__h2Position = { left: r.left, top: r.top, frames };
+    return frames >= 3 && word.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2));
+  });
   const at = await page.evaluate(() => {
     const n = document.querySelector('[data-h2held="1"]');
     const r = n.getBoundingClientRect();
     let o = 1;
     const yomi = n.querySelector(':scope > .yomi');
+    n.addEventListener('pointerdown', () => { n.dataset.h2Pressed = '1'; }, { once: true, capture: true });
     for (let e = yomi; e && e !== document.documentElement; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
     return { left: r.left, right: r.right, y: r.top + r.height / 2, cls: n.className, reading: o,
       wordW: Math.round(r.width), readingW: Math.round(yomi.getBoundingClientRect().width) };
@@ -329,6 +346,8 @@ async function heldDrag(page, host, width, height) {
   const near = Math.min(to, Math.max(from.x, from.x + (width - 70 - at.right) / 0.9));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
+  const pressed = await page.locator('[data-h2held="1"]').getAttribute('data-h2-pressed');
+  if (pressed !== '1') throw new Error(`held drag missed ${pick.word}`);
   for (let s = 1; s <= 4; s += 1) await page.mouse.move(from.x + ((near - from.x) * s) / 4, from.y);
   await take('held');
   for (let x = near + 5; x <= to; x += 5) {
@@ -347,6 +366,7 @@ async function heldDrag(page, host, width, height) {
   await page.goto(`${host.origin}/index.html?entry=drift&ui=bi`);
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   await page.evaluate(() => { document.body.dataset.furigana = '2'; });
+  await page.locator('#drift-layer .word .yomi').first().waitFor({ state: 'attached' });
   await page.waitForTimeout(1200);
   result.readingsAlways = await page.evaluate(() => document.querySelectorAll('#drift-layer .word').length);
   for (let i = 0; i < 6; i += 1) { await page.waitForTimeout(600); await take('always'); }
@@ -641,7 +661,7 @@ try {
         const held = await heldDrag(edgePage, host, width, height);
         const heldWhere = [...new Set(held.cut.map((c) => `${c.phase}:${c.part}`))].join('+') || 'none';
         check(`${tag} · H2-1 r2 ${sizeName} ${width}×${height}: a tapped word held and dragged past the rim draws nothing above 0 across it, finger down or after release, nor any reading with readings always on`,
-          !!held.pick && held.readingShown && held.reached > 5 && held.samples > 0 && held.cut.length === 0,
+          !!held.pick && held.readingShown && held.reached > 5 && held.samples > 0 && held.readingsAlways > 0 && held.cut.length === 0,
           `${held.pick ? held.pick.word : 'no word with a reading on the glass'} (${held.heldCls}; ${held.widths || '?'}), reading shown ${held.readingShown}, `
           + `carried ${held.reached}px past the rim, ${held.samples} samples, ${held.cut.length} crossings above 0 (${heldWhere})`
           + `${held.cut.length ? `, brightest ${held.cut[0].eff}: ${JSON.stringify(held.cut.slice(0, 4))}` : ''}`);
