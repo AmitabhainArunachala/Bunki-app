@@ -16762,9 +16762,9 @@ function paintReaderEnglish(p) {
   }
 }
 
-// The recorded preview can check sentence coverage only once the prose is mounted.
+// Whether an article's recordings cover its text can be asked only once the prose is mounted: a hidden row asks again.
 function refreshRecordedReader(row, reader) {
-  if (row.dataset.recordedPreview !== 'true') return;
+  if (row.dataset.recordedPreview !== 'true' && !row.hidden) return;
   queueMicrotask(() => {
     if (row.isConnected && reader.isConnected) refreshListenRow();
   });
