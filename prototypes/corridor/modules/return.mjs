@@ -577,9 +577,46 @@ function holdPlace(away, { settle = 0, expiry = 0, now = true } = {}) {
     resize.observe(document.getElementById('app'));
   }
 }
+// The word web can gain examples above the four tools while a finger is aiming, or while the learner is away.
+// Keep the tool's position on the glass. The old page offset alone can put the right focus behind the tabs.
+export function wordDoorKey(door, box = door.getBoundingClientRect()) {
+  return { kind: 'id', id: door.id, wordDoorY: box.top + box.height / 2, width: window.innerWidth };
+}
+
+function holdWordDoor(key) {
+  const door = document.getElementById(key.id);
+  if (!door?.getClientRects().length) return false;
+  holdPlace(() => {
+    const box = door.getBoundingClientRect();
+    if (!box.height) return null;
+    const top = document.querySelector('#app > .chrome')?.getBoundingClientRect().bottom || 0;
+    const bottom = document.getElementById('primary-tabs')?.getBoundingClientRect().top || window.innerHeight;
+    // A preview can open a tool that was off screen. Give Back a reachable point in that case, or after rotation.
+    const here = key.width === window.innerWidth && key.wordDoorY > top && key.wordDoorY < bottom;
+    return box.top + box.height / 2 - (here ? key.wordDoorY : (top + bottom) / 2);
+  });
+  return true;
+}
+
+export function replaceWordWeb(section, next) {
+  let anchor;
+  if (window.scrollY > 0 && S.view === 'search' && !S.stack.length && !S.navOpen) {
+    for (const door of section.parentElement.querySelectorAll('.words-index .foundation-door')) {
+      const r = door.getBoundingClientRect();
+      if (r.height && door.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) {
+        anchor = wordDoorKey(door, r);
+        break;
+      }
+    }
+  }
+  section.replaceWith(next);
+  if (anchor) holdWordDoor(anchor);
+}
+
 // A shelf, illustration, or deck summary may still be shorter than it was on departure, and a browser silently clamps
 // scrollTo to the current document. Restore only the missing distance and yield immediately to the next action.
-function finishClampedReturn(goal) {
+function finishClampedReturn(goal, key) {
+  if (Number.isFinite(key?.wordDoorY) && S.view === 'search' && holdWordDoor(key)) return;
   if (!Number.isFinite(goal) || goal <= window.scrollY + 1) return;
   holdPlace(() => goal - window.scrollY, { settle: 240, expiry: 3000, now: false });
 }
