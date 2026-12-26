@@ -9160,7 +9160,10 @@ function focusLearningSourceCaller(focusId) {
     });
     return;
   }
-  document.getElementById(focusId)?.focus({ preventScroll: true });
+  const target = document.getElementById(focusId);
+  target?.focus({ preventScroll: true });
+  // A rebuilt sheet has its own scroll position, independent of the restored reader.
+  if (target?.closest('#sheet')) target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
 }
 function resumeLearningSource() {
   const visit = learningSourceVisit; learningSourceVisit = null;

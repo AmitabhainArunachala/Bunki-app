@@ -94,6 +94,16 @@ export const ROWS = Object.freeze([
     land: { see: '#bunki-sky' },
   },
   {
+    id: 'practice-return',
+    ja: '練習を開いたところに戻る',
+    en: 'Back to the reading practice button',
+    lineJa: '「季節」の「節」で、文の読みの練習を開いてください。「もどる」を押すと、練習を開いたボタンが見える位置に戻ります。',
+    lineEn: 'On the page for 節 in 季節, open reading practice and press Back. The button you used is in view again.',
+    go: '?read=bunki-graded-n3-river&word=%E5%AD%A3%E7%AF%80&pl=practice-return',
+    arrive: { press: '#sheet [data-kanjirow="節"]' },
+    land: { see: '#source-kanji-practice' },
+  },
+  {
     id: 'film-examples',
     ja: '映像をめぐる文章からの用例',
     en: 'Examples from the film essays',
