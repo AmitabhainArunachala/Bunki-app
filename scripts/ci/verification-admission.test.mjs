@@ -48,6 +48,7 @@ test('Node framework evidence cannot promote skipped, absent-file, or empty test
   const clean = () => ({
     kind: 'bunki-node-test-suite',
     fullAcceptance: true,
+    requestedFiles: [file],
     files: [
       { file, sha256: digest(readFileSync(file)), summary: globalThis.structuredClone(summary) },
     ],
@@ -57,10 +58,20 @@ test('Node framework evidence cannot promote skipped, absent-file, or empty test
   });
   requireNodeSuite(clean(), [file], process.cwd());
   for (const mutate of [
+    (r) => r.requestedFiles.push('foreign.mjs'),
     (r) => r.files.pop(),
     (r) => r.tests.pop(),
     (r) => (r.tests[0].name = 'foreign'),
     (r) => r.scheduled.push(r.scheduled[0]),
+    (r) => {
+      r.scheduled.push({ ...r.scheduled[0], file: 'foreign.mjs' });
+      r.tests.push({ ...r.tests[0], file: 'foreign.mjs' });
+    },
+    (r) => {
+      r.summary.counts.tests++;
+      r.summary.counts.passed++;
+    },
+    (r) => (r.summary.counts.suites = 1),
     (r) => r.files[0].summary.counts.skipped++,
     (r) => (r.fullAcceptance = false),
   ]) {

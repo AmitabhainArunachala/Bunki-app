@@ -223,20 +223,28 @@ export function requireNodeSuite(receipt, files, root) {
   assert.equal(receipt.kind, 'bunki-node-test-suite');
   assert.equal(receipt.fullAcceptance, true, 'Node suite is incomplete/diagnostic');
   const expected = files.map((file) => resolve(root, file));
+  exactIds(expected, receipt.requestedFiles, 'Requested Node test files');
   exactIds(
     expected,
     receipt.files.map((row) => row.file),
     'Node test files',
   );
+  let totalTests = 0;
+  let totalSuites = 0;
   for (const row of receipt.files) {
     assert.equal(row.sha256, digest(readFileSync(row.file)), 'Node test source changed');
     assert.equal(row.summary.success, true);
     const counts = row.summary.counts;
     assert(counts.tests > 0 && counts.passed === counts.tests, 'Node file has no complete tests');
+    totalTests += counts.tests;
+    totalSuites += counts.suites ?? 0;
     for (const field of ['failed', 'cancelled', 'skipped', 'todo'])
       assert.equal(counts[field], 0, `Node ${field}`);
   }
   assert(receipt.tests.length > 0, 'No named Node assertions completed');
+  assert.equal(receipt.summary.counts.tests, totalTests, 'Node test totals disagree');
+  assert.equal(receipt.summary.counts.suites ?? 0, totalSuites, 'Node suite totals disagree');
+  assert.equal(receipt.tests.length, totalTests + totalSuites, 'Unexpected Node completion count');
   const signature = (row) => JSON.stringify([resolve(row.file), row.name, row.nesting, row.line]);
   assert(receipt.scheduled?.length > 0, 'No framework collection evidence');
   assert.deepEqual(

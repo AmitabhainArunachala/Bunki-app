@@ -39,6 +39,22 @@ for (const file of readdirSync(join(root, 'scripts/ci')).filter((f) =>
       for (const key of value) known.add(key);
     }
 }
+test('the Node contract suite schedules every public CI test file and the KT3 controls directly', () => {
+  // These three integration tests require the separately provisioned private N2 source.
+  const privateInputs = new Set([
+    'canonical-decks.test.mjs',
+    'canonical-output-redaction.test.mjs',
+    'canonical-parity-redaction.test.mjs',
+  ]);
+  const expected = readdirSync(join(root, 'scripts/ci'))
+    .filter((file) => file.endsWith('.test.mjs') && !privateInputs.has(file))
+    .map((file) => `scripts/ci/${file}`);
+  const suite = gates.find((gate) => gate.name === 'ci-contracts');
+  const { files } = gateEvidenceDeclaration(suite, root, out);
+  assert.deepEqual(files.filter((file) => file.startsWith('scripts/ci/')).sort(), expected.sort());
+  assert(files.includes('prototypes/corridor/tools/hfix2e-kt3-proof.test.mjs'));
+});
+
 test('all 217 canonical and supplemental gates have unique names and mandatory declarations', () => {
   assert.equal(gates.length, 217);
   assert.equal(new Set(gates.map((g) => g.name)).size, 217);
