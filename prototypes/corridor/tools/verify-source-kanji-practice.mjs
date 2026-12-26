@@ -608,7 +608,12 @@ async function ordinary(fixture) {
   const token = page.locator(`#reader .tok[data-index="${source.index}"]`);
   // The ladder's neutral windows start with the reader at rest: a scroll the taps would need happens now, and the
   // reader's own bookmark of it, or of the open, is in the baseline (readerSettled), never inside a window below.
-  await token.scrollIntoViewIfNeeded();
+  // A visible token at the lower edge can still scroll when the gloss appears above the dock.
+  // Leave room for every rung before measuring the reader's debounced bookmark.
+  await token.evaluate(async node => {
+    await document.fonts.ready;
+    node.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
   const sourceBefore = await readerSettled(page), tapStarted = Date.now();
   await token.click();
   await waitForAppRecord(page, record => record.obslog.length === sourceBefore.record.obslog.length + 1);
