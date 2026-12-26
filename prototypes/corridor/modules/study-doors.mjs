@@ -9,7 +9,7 @@
  * address of its room behind, and the way back loads the app there and shows the door again.
  */
 const LEFT = '#write';
-const HOME = new URL('journal/', document.baseURI).href;
+const at = (file) => new URL(`journal/${file}`, document.baseURI).href;
 
 let carried = null; // null until it was asked
 let left = false; // the door was pressed on this very page
@@ -17,7 +17,7 @@ let left = false; // the door was pressed on this very page
 export function askForJournal(arrived) {
   if (carried !== null) return;
   carried = false;
-  fetch(`${HOME}door.json`).then((r) => (r.ok ? r.json() : null)).then((door) => {
+  fetch(at('door.json')).then((r) => (r.ok ? r.json() : null)).then((door) => {
     if (door?.v !== 1 || door.open !== true) return;
     carried = true;
     window.addEventListener('pageshow', (event) => { if (event.persisted && left) location.reload(); });
@@ -32,7 +32,7 @@ function toJournal(room) {
   back.searchParams.set('room', room);
   back.hash = LEFT;
   try { history.replaceState(history.state, '', back); } catch { /* the way back then opens the app's first page */ }
-  location.assign(`${HOME}index.html`);
+  location.assign(at('index.html'));
 }
 /** Back from the journal: the door comes into view, and the address forgets it, so a later reload is as ever. */
 function welcome(door) {
