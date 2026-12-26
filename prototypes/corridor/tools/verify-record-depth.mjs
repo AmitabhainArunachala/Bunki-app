@@ -180,6 +180,8 @@ async function boot(page) {
   await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`, { timeout: 120000 });
   await ready(page);
   await writable(page);
+  // Bootstrap commits after the screen is ready. Keep that write in the baseline before seeding or comparing roots.
+  await waitRecord(page, (record) => record.m4Journey?.revision >= 1, 'the initial journey write');
 }
 /** The record (and, if given, the archive) committed straight into the installation's own store, the app closed. */
 async function seed(page, record, archive = null) {
@@ -233,9 +235,9 @@ async function selectWord(page, locator) {
  * never tapped again. */
 async function stage(page, locator) {
   const node = await locator.elementHandle();
-  let rung = await locator.getAttribute('data-ladder-rung');
+  let rung = await node.getAttribute('data-ladder-rung');
   do {
-    await locator.tap();
+    await node.tap();
     rung = await page.waitForFunction(({ node, after }) => {
       if (document.getElementById('mini')) return 'stage';
       const order = ['reading', 'gloss'], now = node?.dataset.ladderRung;
@@ -274,6 +276,8 @@ async function exportRecord(page, name) {
   return { path, backup: JSON.parse(readFileSync(path, 'utf8')) };
 }
 async function importRecord(page, path) {
+  // The download can finish while export is still committing its timestamp and ignoring file selections.
+  await page.locator('#import-store:enabled').waitFor({ state: 'visible' });
   const marker = randomUUID();
   await page.evaluate((m) => { window.__g2Import = m; }, marker);
   const outcome = await answeringRestore(page, async () => {
@@ -451,14 +455,13 @@ try {
       await page.locator('#sheet-back').tap();
       await page.waitForFunction(() => !document.getElementById('sheet'), null, { timeout: 15000 });
       // Today: his missed word is a star in the sky (its slip reads ねん) or, when Today chose it, the day's word (read ねん)
-      await toBackup(page);
-      await page.waitForFunction(() => [...document.querySelectorAll('.today-star')].some((s) => s.textContent.trim() === '年') ||
+      await page.waitForFunction(() => [...document.querySelectorAll('.today-star:not([hidden])')].some((s) => s.textContent.trim() === '年') ||
         [...document.querySelectorAll('.dw-word .dw-glyph')].some((g) => g.textContent === '年'), null, { timeout: 15000 });
       let sky;
-      if (await page.locator('.today-star', { hasText: /^年$/u }).count()) {
-        await page.evaluate(() => { for (const star of document.querySelectorAll('.today-star')) star.hidden = false; });
-        await page.locator('.today-star', { hasText: /^年$/u }).first().evaluate((node) => node.click());
-        await page.locator('#mini .mini-word').waitFor();
+      const star = page.locator('.today-star:not([hidden])', { hasText: /^年$/u }).first();
+      if (await star.count()) {
+        // The first tap can add a reading to the button. Follow the same star through the tap ladder.
+        await stage(page, star);
         await delay(700);
         sky = await page.evaluate(() => ({ where: 'star', reading: document.querySelector('#mini .mini-reading')?.textContent || '', text: document.getElementById('mini')?.innerText || '',
           kept: document.getElementById('mini')?.dataset.kept != null }));
