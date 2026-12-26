@@ -49,6 +49,7 @@ function show(
     sense,
     details = [],
     index = details,
+    wordsWithKanjiAs = () => [],
   } = {},
 ) {
   const node = { id: word, t: 'word', seq, sense, reading: unresolved ? 'くう' : rec.r };
@@ -76,7 +77,7 @@ function show(
     renderKanjiCourseDoor: () => {},
     referenceCollectionChip: () => el('button'),
     lensDoor: () => null,
-    wordsWithKanjiAs: () => [],
+    wordsWithKanjiAs,
     dictionaryLoneDoor: () => {
       throw stop;
     },
@@ -316,6 +317,25 @@ test('no translation borrowed from the other reading or unsolved match', () => {
   assert.deepEqual(show('参拝', { lang: 'ja' }).find('word-lead'), []);
   assert.deepEqual(show('参拝', { lang: 'ja' }).find('row-sense'), []);
 });
+test('the bundled 職業 entry matches readings and related words in printed order', () => {
+  const { k, r, g } = load('words').words.職業;
+  assert.deepEqual(k, ['業', '職']);
+  const kin = [];
+  const page = show('職業', {
+    rec: { head: '職業', k, r, m: [g] },
+    wordsWithKanjiAs: (char, reading) => {
+      kin.push([char, reading]);
+      return [];
+    },
+  });
+  assert.deepEqual(page.find('row-glyph'), ['職', '業']);
+  assert.deepEqual(page.find('row-sound'), ['ショク', 'ギョウ']);
+  assert.deepEqual(kin, [
+    ['職', 'ショク'],
+    ['業', 'ギョウ'],
+  ]);
+});
+
 test('an isolated kanji keeps each reading and meaning once in the word list', () => {
   const japanese = show('本', { lang: 'ja' });
   assert.deepEqual(japanese.find('row-main word-kanji-detail'), ['ホン']);

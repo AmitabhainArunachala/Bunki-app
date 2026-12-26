@@ -39009,7 +39009,9 @@ function renderWordNode(sheet, node, owner = sheet) {
   }
   const listed = (c) => D.kanji[c] || D.wallChars?.has?.(c);
   const parts = caption && captionKanji(caption, listed, kanjiReadingsInWord);
-  const rowChars = parts?.chars || (rec?.k?.length ? rec.k : Array.from(node.id)).filter(listed);
+  // The offline list records membership (職業 stores 業, 職). Read each occurrence in print order.
+  const members = (rec?.k?.length ? rec.k : [...label]).filter(listed);
+  const rowChars = parts?.chars || (members.every(c => label.includes(c)) ? [...label].filter(c => members.includes(c)) : []);
   const anchored = SENSE_BY_ANCHOR.get(heroSource.get(node));
   const context = wordKanjiContext(label, shownReading, {
     seq: node.seq, sense: node.sense, requested: node.reading, visible: details, recordSeq: rec?.seq,
@@ -39076,7 +39078,7 @@ function renderWordNode(sheet, node, owner = sheet) {
       kanjiWords: D.kanjiWords,
       meanings: (c) => kanjiReferenceView(c)?.meanings,
     });
-    // The dictionary can omit a repeated or unlisted glyph. Consume only matching occurrences in printed order.
+    // Ignore rows for unlisted glyphs without consuming the next sound.
     let nextChar = 0;
     appendWordKanjiRows(sheet, node, wordRows, label, shownReading, c => {
       if (c !== rowChars[nextChar]) return null;
