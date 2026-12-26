@@ -67,7 +67,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   });
 
   /** Opens the app on a clean record and goes to the room that holds the row. */
-  async function row(site, size, layout, use) {
+  async function row(site, size, layout, use, before) {
     const context = await browser.newContext({
       viewport: SIZES[size],
       hasTouch: size === 'phone',
@@ -83,6 +83,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
       page.on('pageerror', (e) => errors.push(e.message));
+      await before?.(page);
       await page.goto(`${sites[site].origin}/index.html?entry=shelf`, {
         waitUntil: 'domcontentloaded',
       });
@@ -144,6 +145,48 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await page.close();
     }
   }, 30_000);
+
+  it.each([
+    ['current', 'opens at the first press'],
+    ['places', 'opens at the first press'],
+    ['current', 'draws them once the press is over'],
+  ])(
+    'when the counts arrive under a press, %s: %s',
+    async (layout, then) => {
+      let arrive;
+      const held = new Promise((go) => (arrive = go));
+      const press = async (page) => {
+        const door = page.locator('[data-study-door="write"]');
+        await settled(page);
+        await door.scrollIntoViewIfNeeded();
+        const { x, y, width, height } = await door.boundingBox();
+        await page.mouse.move(x + width / 2, y + height / 2);
+        await page.mouse.down();
+        const answered = page.waitForResponse('**/data/assessment/catalog.json');
+        arrive();
+        await answered;
+        await page.waitForTimeout(700);
+        const same = () => page.evaluate(() => window.__door.isConnected);
+        expect(await same()).toBe(true);
+        if (then.startsWith('opens')) {
+          await page.mouse.up();
+          await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
+          return;
+        }
+        await page.mouse.move(2, y + height / 2);
+        await page.mouse.up();
+        await page.waitForFunction(() => !window.__door.isConnected);
+        expect(await names(page)).toContain('write');
+      };
+      await row('with', 'mac', layout, press, (page) =>
+        page.route('**/data/assessment/catalog.json', async (route) => {
+          await held;
+          await route.continue();
+        }),
+      );
+    },
+    45_000,
+  );
 
   it.each([
     ['after', 'row.html'],

@@ -10902,6 +10902,8 @@ function activateWordLadder(anchor, options) {
     if (ladderVisit.rung === 'reading' && options.gloss) ladderVisit.gloss = options.gloss;
     if (ladderVisit.rung === 'reading' && ladderVisit.gloss) return ladderGlossRung(ladderVisit);
     if (ladderVisit.rung === 'reading' || ladderVisit.rung === 'gloss') {
+      // and so is the card: the first tap's own card was made before that answer (ん said "yes" under んだ's English)
+      if (options.openStage) ladderVisit.openStage = options.openStage;
       const meaningShown = ladderVisit.rung === 'gloss';
       ladderVisit.rung = anchor.dataset.ladderRung = 'stage';
       return ladderVisit.openStage({ restore: false, demo: false, meaningShown });
@@ -35533,12 +35535,19 @@ function speakBack() {
  *   01 guided · 02 decks · 03 focus (the pinned [data-learn-section] order)
  *   04 tests · 05 more practice
  * #study-hall wraps the five blocks, so every hall door (≥6) is inside it. */
+/** The study rooms drawn again when a count arrives, never under a press: a door replaced between the finger's down and
+ * its up gets no click, and the tap was lost (WebKit). The press lands first, then the room is drawn if it still stands. */
+function drawStudyCounts() {
+  if (S.view !== 'dojo' && S.view !== 'tests') return;
+  if (pressHeld) afterPressLands(drawStudyCounts);
+  else render();
+}
 function learnTestCounts() {
   const mockCount = Array.isArray(D.mock) ? D.mock.length : null;
-  if (mockCount === null) ensureMockIndex().then(() => { if (S.view === 'dojo' || S.view === 'tests') render(); }).catch(() => {});
+  if (mockCount === null) ensureMockIndex().then(drawStudyCounts).catch(() => {});
   if (!assessmentCatalog && !assessmentOpening) {
     assessmentOpening = true;
-    loadAssessmentCatalog().then(() => { if (S.view === 'dojo' || S.view === 'tests') render(); }).catch(() => {}).finally(() => { assessmentOpening = false; });
+    loadAssessmentCatalog().then(drawStudyCounts).catch(() => {}).finally(() => { assessmentOpening = false; });
   }
   const ready = (assessmentCatalog?.entries || []).filter((entry) => entry.availability?.ready);
   return {
@@ -35641,7 +35650,7 @@ function learnStageFace(order) {
       const p = D.passages.find((x) => x.id === item.ctx.p);
       if (p && !p.tokens && learnStageAsked !== p.id) {
         learnStageAsked = p.id;
-        ensureArticle(p).then(() => { if (S.view === 'dojo') render(); }).catch(() => {});
+        ensureArticle(p).then(() => { if (S.view === 'dojo') drawStudyCounts(); }).catch(() => {});
       }
       return p && !p.tokens ? null : { item, label: item.label || item.id };
     }
