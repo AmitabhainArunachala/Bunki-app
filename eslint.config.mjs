@@ -314,7 +314,7 @@ export default tseslint.config(
       'docs/build-evidence/**',
       // 2026-10-08 redesign: standalone concept prototypes, the evidence shooter
       // and room-lane screenshots, same class as prototypes/** and build evidence.
-      'docs/redesign/**',
+      'design/archive/**',
       '**/build/**',
       '**/coverage/**',
       '**/.expo/**',
@@ -327,6 +327,22 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
 
   { plugins: { bunki: bunkiPlugin } },
+
+  {
+    // A word card's own script runs in the page.
+    files: ['design/studio/cards/*/card.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        matchMedia: 'readonly',
+        requestAnimationFrame: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+    // Most of them name these globals in a comment as well.
+    rules: { 'no-redeclare': ['error', { builtinGlobals: false }] },
+  },
 
   // ---------------------------------------------------------------------
   // Repository-wide defaults.

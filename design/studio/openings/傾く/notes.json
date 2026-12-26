@@ -1,0 +1,58 @@
+[
+ {
+  "name": "Leaning on gold leaf",
+  "idea": "The whole word leans over while the black seam in the gold screen stays dead straight.",
+  "works": [
+   {
+    "id": "nmaa-F1898.476",
+    "title": "Cypresses and cedars (a bare part of the gold ground, across the join of two panels)",
+    "maker": "not known",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "傾",
+    "hand": "Hisanaga Kiei 久永其頴, regular-script Thousand Characters, 1893, National Diet Library, Japan, pid 853380"
+   },
+   {
+    "letter": "く",
+    "hand": "Ministry of Education school copybook 国定教科書, 1918, Hiroshima University Library, 4178"
+   }
+  ],
+  "doubt": "The lean is clearest from the line of the two letters together. In 傾 alone the slant is calmer, because brush writing already rises to the right."
+ },
+ {
+  "name": "The sea tips over",
+  "idea": "White above and Prussian blue below tilt like a sea seen from a ship, and the letter tilts with them.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "傾",
+    "hand": "Sase Tokusho 佐瀬得所, Thousand Characters copybook, 1882, National Diet Library, Japan, pid 853389"
+   }
+  ],
+  "doubt": "The colour change runs through the middle of the letter, so the inside of 頁 takes a moment longer to read. The brushed く is missing: only the printed word has it."
+ },
+ {
+  "name": "The boy in the willow",
+  "idea": "The letter leans the same way as the old willow a boy has climbed to look at Mount Fuji.",
+  "works": [
+   {
+    "id": "nmaa-F1898.110",
+    "title": "Boy Viewing Mount Fuji (cropped at the sides and the foot; the boy, the willow trunk and the peak are whole)",
+    "maker": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1839",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "傾",
+    "hand": "Murata Kaiseki 村田海石, Thousand Characters for primary school, 1882, National Diet Library, Japan, pid 853616"
+   }
+  ],
+  "doubt": "The silk is a dusky brown, so the picture is quieter than the letter above it, more so in grey. It is also more of a picture card than a type-only one. The brushed く is missing: only the printed word has it."
+ }
+]

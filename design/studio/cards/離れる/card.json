@@ -1,0 +1,433 @@
+{
+ "word": "離れる",
+ "reading": "はなれる",
+ "made_by": "maker-離れる",
+ "tier": "picture",
+ "state": "ready",
+ "line": "A gap opens between two things, and it stays.",
+ "idea": "The gold screen and the character 離 come apart at the fold, and every section after it holds a visible gap, until the last one, where nobody may leave and the sentence stands in one closed column.",
+ "acts": "A gold screen parts and takes the halves of 離 with it. Boats leave a shore for far sails, one bird flies apart from four, a black crow stands for the bird in 離, two rocks stand apart in the sea with the words in the gap, a husband and wife part with one 離れ beside each, and a temple guard holds up his palm: do not leave.",
+ "directions": [
+  {
+   "idea": "A gold screen pulled apart at its fold, with half of 離 on each panel",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The word happens to its own letters and to the thing that holds them. Picked by the owner."
+  },
+  {
+   "idea": "The word walking away over the page, smaller with each character",
+   "expected": 0.45,
+   "chosen": false,
+   "why": "It moves away, but it is type alone on a dark ground."
+  },
+  {
+   "idea": "Boats leaving Arai harbour with the word over the water",
+   "expected": 0.75,
+   "chosen": false,
+   "why": "Clear, but the first thing anybody would think of. A boat is used lower down."
+  },
+  {
+   "idea": "Two people saying goodbye, with the word between them",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "It says goodbye before it says apart. Used lower down."
+  }
+ ],
+ "moves": [
+  "comes-apart-with-the-object",
+  "object-fills-the-wall",
+  "word-stands-in-the-gap",
+  "one-giant"
+ ],
+ "grounds": [
+  "gold leaf and black",
+  "blue lake and cream sky",
+  "tan paper and dark green",
+  "orange sun on pink paper",
+  "blue-green sea",
+  "pale brown paper",
+  "dark grey"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1908.182",
+  "chsdm-1941-31-251",
+  "nmaa-F1905.226",
+  "met-54157",
+  "met-73561",
+  "met-823663",
+  "cma-1972.158.2"
+ ],
+ "texts": [],
+ "hands": [
+  "azuma-yoshisada",
+  "kokutei-1918-2",
+  "hisanaga-kiei"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1908.182",
+   "hand": "azuma-yoshisada with kokutei-1918-2, black on gold",
+   "chosen": true,
+   "why": "The owner picked it on 24 December 2026: the gold screen pulled apart."
+  },
+  {
+   "work": "none",
+   "hand": "the word walking away on navy",
+   "chosen": false,
+   "why": "Not picked."
+  },
+  {
+   "work": "boats leaving Arai harbour",
+   "hand": "the word over the water",
+   "chosen": false,
+   "why": "Not picked."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word, its reading and meaning",
+   "works": [
+    "nmaa-F1908.182"
+   ],
+   "text": [
+    "離れる"
+   ]
+  },
+  {
+   "id": "boat",
+   "role": "use: move away, with から",
+   "works": [
+    "chsdm-1941-31-251"
+   ],
+   "text": [
+    "岸から離れる"
+   ]
+  },
+  {
+   "id": "flock",
+   "role": "use: leave, with を",
+   "works": [
+    "nmaa-F1905.226"
+   ],
+   "text": [
+    "群れを離れる"
+   ]
+  },
+  {
+   "id": "bird",
+   "role": "the kanji and two words with it",
+   "works": [
+    "met-54157"
+   ],
+   "text": [
+    "離",
+    "距離",
+    "離陸"
+   ]
+  },
+  {
+   "id": "rocks",
+   "role": "use: a distance between",
+   "works": [
+    "met-73561"
+   ],
+   "text": [
+    "離れて立つ"
+   ]
+  },
+  {
+   "id": "farewell",
+   "role": "use: apart from each other",
+   "works": [
+    "met-823663"
+   ],
+   "text": [
+    "離れ離れ"
+   ]
+  },
+  {
+   "id": "post",
+   "role": "a sentence",
+   "works": [
+    "cma-1972.158.2"
+   ],
+   "text": [
+    "交替するまで持ち場を離れるな。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "離れる はなれる: to move away, to be apart",
+   "source": "JMdict in Bunki dictionary, studio context 離れる, meaning; デジタル大辞泉 離れる, https://kotobank.jp/word/%E9%9B%A2%E3%82%8C%E3%82%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "岸から離れる move away from the shore, said of a boat; what is left takes から or を",
+   "source": "デジタル大辞泉 離岸: 船が海岸・岸壁から離れること, https://kotobank.jp/word/%E9%9B%A2%E5%B2%B8; を and から for what is left: JMdict in Bunki dictionary, studio context 離れる, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "群れを離れる leave the flock",
+   "source": "デジタル大辞泉 一匹狼: 群れを離れて1匹だけで生きている狼, https://kotobank.jp/word/%E4%B8%80%E5%8C%B9%E7%8B%BC; 群れ flock in studio context 群れ",
+   "kind": "fact"
+  },
+  {
+   "says": "The right half of 離, 隹, is a bird",
+   "source": "精選版日本国語大辞典 隹: 尾の短い鳥の総称, and a part of 離 among others, https://kotobank.jp/word/%E9%9A%B9; https://ja.wiktionary.org/wiki/%E9%9A%B9 (both read 2026-12-25)",
+   "kind": "fact"
+  },
+  {
+   "says": "距離 きょり distance",
+   "source": "JMdict in Bunki dictionary, studio context 離れる, words with 離",
+   "kind": "fact"
+  },
+  {
+   "says": "離陸 りりく take-off",
+   "source": "JMdict in Bunki dictionary, studio context 離れる, words with 離; デジタル大辞泉 離陸, https://kotobank.jp/word/%E9%9B%A2%E9%99%B8",
+   "kind": "fact"
+  },
+  {
+   "says": "離れて立つ stand apart",
+   "source": "デジタル大辞泉 離れる has 一メートル離れて立つ, https://kotobank.jp/word/%E9%9B%A2%E3%82%8C%E3%82%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "離れ離れ はなればなれ: apart from each other",
+   "source": "デジタル大辞泉 離れ離れ: 互いに離れた状態になること, https://kotobank.jp/word/%E9%9B%A2%E3%82%8C%E9%9B%A2%E3%82%8C",
+   "kind": "fact"
+  },
+  {
+   "says": "The scroll shows Koremori parting from his wife: he flees, and his wife stays",
+   "source": "The museum’s title, 平維盛 北の方惜別図, in design/studio/shelf/works.tsv; 改訂新版世界大百科事典 平維盛: 妻子を京都に残して平家一門と西海に走った, https://kotobank.jp/word/%E5%B9%B3%E7%B6%AD%E7%9B%9B",
+   "kind": "story"
+  },
+  {
+   "says": "交替するまで持ち場を離れるな。 Remain at your post until relieved.",
+   "source": "example bank, sentence 6048, prototypes/corridor/data/proprietary_safe/sky-context.json",
+   "kind": "fact"
+  },
+  {
+   "says": "The figure is a temple guardian",
+   "source": "https://clevelandart.org/art/1972.158.2 (read 2026-12-25): a pair of guardians usually stands at the entrance of Japanese Buddhist temples",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped. The gap in the gold screen is made here: two pieces from either side of a real fold were moved apart. The edges of 離 were evened by computer. The copybook that prints white on black is shown black, and the right half of the second 離 is red. A plain strip under the farewell holds its caption. The backdrop behind the statue and the foot of two pictures were darkened or faded into the page.",
+ "wanted": [],
+ "not_checked": [
+  "The museum pages of the Metropolitan Museum, the National Museum of Asian Art and Cooper Hewitt refused to open on 25 December 2026. Holder, number, date and terms come from the museums’ own published data.",
+  "The English title of met-73561 is a translation of the Japanese title in the museum’s data, where the English title is Upright Landscape.",
+  "The kokutei copybook names no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "also_red": [
+  "隹"
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "comes-apart-with-the-object",
+    "does": "A real object comes apart at its own join, and the character on it comes apart with it.",
+    "how": "Cut the photograph at the join, move the two parts and the two halves of the character by the same amount. Start closed, part once, rest apart.",
+    "state": "trial",
+    "seen_in": "離れる: a gold screen parted at its fold",
+    "watch": "The halves must be the character’s own two parts, or it stops reading."
+   },
+   {
+    "id": "word-stands-in-the-gap",
+    "does": "The word for a distance stands in the real gap between two things in a picture.",
+    "how": "Set the word upright, exactly as wide as the gap.",
+    "state": "trial",
+    "seen_in": "離れる: twin rocks at Bō Bay",
+    "watch": "Readings need room too. They must not climb onto the thing beside them."
+   }
+  ],
+  "works": [
+   {
+    "credit": "CC0",
+    "state": "checked",
+    "id": "nmaa-F1908.182",
+    "title": "Flowers: chrysanthemums, peonies, etc",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1908.182",
+    "page": "https://asia.si.edu/object/F1908.182/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "japanese": "Japanese folding screen; no text shown",
+    "shows": [
+     "folding screen",
+     "gold leaf",
+     "chrysanthemums"
+    ],
+    "acts": "Bare gold with flowers at its outer edges, and a fold down the middle.",
+    "crop": "Two pieces, one from each side of a fold",
+    "px": "7201 across",
+    "watch": "The gap is made here."
+   },
+   {
+    "credit": "CC0",
+    "state": "checked",
+    "id": "chsdm-1941-31-251",
+    "title": "Kusatsu: From Kusatsu to Yabase, a Bow and Bowstring",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-251",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74705",
+    "terms": "CC0 in Smithsonian Open Access",
+    "japanese": "Japanese print; the signature and seals are the only text shown",
+    "shows": [
+     "boats",
+     "jetty",
+     "lake",
+     "sails",
+     "mountain"
+    ],
+    "acts": "Boats lie at the shore and sails stand far off, with empty water between them.",
+    "crop": "212,262,2010,3990: inside the frame, left of the title",
+    "px": "3015 across",
+    "watch": "The empty band is about 115 units high."
+   },
+   {
+    "credit": "CC0",
+    "state": "checked",
+    "id": "nmaa-F1905.226",
+    "title": "Birds flying over waves",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Hon’ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.226",
+    "page": "https://asia.si.edu/object/F1905.226/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "japanese": "Japanese painted sheet; no text shown",
+    "shows": [
+     "birds",
+     "waves"
+    ],
+    "acts": "Four birds fly together and one flies apart from them.",
+    "crop": "60,80,2340,2370: nearly the whole sheet",
+    "px": "2488 across",
+    "watch": "Dark and worn; the birds are silhouettes."
+   },
+   {
+    "credit": "Public domain",
+    "state": "checked",
+    "id": "met-54157",
+    "title": "Three Crows against the Rising Sun, from the series A Triptych of Prints (Mihira no uchi)",
+    "maker": "unknown",
+    "maker_as_given": "Kubo Shunman (1757-1820)",
+    "date": "mid-1810s",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "JP2373",
+    "page": "https://www.metmuseum.org/art/collection/search/54157",
+    "terms": "marked public domain (CC0) in the museum’s Open Access data",
+    "japanese": "Japanese print; the poem on it is cropped away",
+    "shows": [
+     "crows",
+     "sun"
+    ],
+    "acts": "Three crows take off across the sun.",
+    "crop": "835,62,2490,3725: the birds and the sun, without the poem",
+    "px": "3372 across",
+    "watch": "Pieces of the poem stand left of the wing.",
+    "ja": "窪俊満画 「三ひらの内」日輪に烏"
+   },
+   {
+    "credit": "Public domain",
+    "state": "checked",
+    "id": "met-73561",
+    "title": "Bō Bay in Satsuma: the Twin Sword Rocks, from Famous Views of the Sixty-odd Provinces",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa Hiroshige (1797-1858)",
+    "date": "19th century",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "2007.49.278",
+    "page": "https://www.metmuseum.org/art/collection/search/73561",
+    "terms": "marked public domain (CC0) in the museum’s Open Access data",
+    "japanese": "Japanese print; a small place name is the only text shown",
+    "shows": [
+     "rocks",
+     "sea",
+     "boat",
+     "sails"
+    ],
+    "acts": "Two tall rocks stand in the sea with a strip of sky between them.",
+    "crop": "200,245,1930,3560: inside the frame, left of the title",
+    "px": "2797 across",
+    "watch": "The gap narrows towards the water.",
+    "ja": "六十余州名所図会 薩摩 坊ノ浦 雙剣石"
+   },
+   {
+    "credit": "Public domain",
+    "state": "checked",
+    "id": "met-823663",
+    "title": "Taira no Koremori’s Farewell, from The Tale of the Heike",
+    "maker": "unknown",
+    "maker_as_given": "Iwasa Matabei (1578-1650)",
+    "date": "ca. 1640",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "2019.218",
+    "page": "https://www.metmuseum.org/art/collection/search/823663",
+    "terms": "marked public domain (CC0) in the museum’s Open Access data",
+    "japanese": "Japanese hanging scroll; no text but the seals",
+    "shows": [
+     "man",
+     "wife",
+     "doorway",
+     "horse",
+     "pine"
+    ],
+    "acts": "A man sits on the edge of the veranda with his eyes lowered. His wife stands in the doorway behind him. His horse is waiting.",
+    "crop": "1066,421,1534,3159: from the mist to the horse",
+    "px": "3002 across",
+    "watch": "The wife is small and pale: keep type off her.",
+    "ja": "岩佐又兵衛筆 『平家物語』 平維盛 北の方惜別図"
+   },
+   {
+    "credit": "CC0",
+    "state": "checked",
+    "id": "cma-1972.158.2",
+    "title": "Guardian Figure: Nio",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1200s",
+    "holder": "Cleveland Museum of Art",
+    "number": "1972.158.2",
+    "page": "https://clevelandart.org/art/1972.158.2",
+    "terms": "CC0 in the museum’s Open Access data",
+    "japanese": "Japanese sculpture; no text",
+    "shows": [
+     "guardian",
+     "open palm",
+     "temple"
+    ],
+    "acts": "A temple guard stands at his post with his palm up.",
+    "crop": "330,190,1700,3080",
+    "px": "2098 across",
+    "watch": "Keep the raised hand whole."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 1490751,
+  "minutes": 68,
+  "tries": 4
+ }
+}

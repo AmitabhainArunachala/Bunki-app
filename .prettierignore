@@ -19,8 +19,9 @@ docs/build-evidence/
 
 # 2026-10-08 redesign: John's verbatim words (typos kept on purpose), the quote
 # banks, standalone concept prototypes and lane evidence. Reformatting the
-# verbatim file would be editing his words.
-docs/redesign/
+# verbatim file would be editing his words. It moved, with docs/design/, into
+# design/archive/ on 2026-12-24.
+design/archive/
 
 # The master plan's public edition is written by the plan's own tool and compared with its source byte
 # by byte. Reformatting it would show up there as a difference.
@@ -97,7 +98,6 @@ reports/
 docs/content/library-candidates-2026-10-03/
 
 # Governed source documents retain their reviewed text (FULL preflight ruling).
-docs/design/CONTINUITY_CONTRACT_2026-10-15.md
 docs/operator/VOICE_LOCK.md
 
 # Exact immutable historical sky test inputs; byte hashes are acceptance obligations.
@@ -114,8 +114,11 @@ scripts/ci/voice-reader-order.node.mjs
 scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
 
-# The word entries' code: lines set by hand beside the markup they write.
+# Word cards and their library: hand-set pages, one record a line, a catalogue table and measured tables. Agents write
+# many cards at once, and reformatting would hide what changed.
 design/studio/
+.agents/skills/make-word-card/
+.claude/skills/
 
 # Answers from Anki's own engine, written by tools/fixtures/anki/generate.py and read as they came.
 tools/fixtures/anki/anki-26.11-histories.json

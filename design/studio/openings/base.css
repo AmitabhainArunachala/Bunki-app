@@ -1,0 +1,8 @@
+@font-face { font-family: JP; font-weight: 400 700; src: url(../fonts/shippori-600.woff2) format('woff2'); }
+@font-face { font-family: JP; font-weight: 800 900; src: url(../fonts/shippori-crisp-800.woff2) format('woff2'); }
+@font-face { font-family: GM; font-weight: 400 800; src: url(../fonts/garamond-latin-wght-normal.woff2) format('woff2'); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; }
+body { font-family: GM, JP, serif; font-weight: 520; position: relative; }
+.jp { font-family: JP, serif; font-weight: 600; }
+.a { position: absolute; display: block; white-space: nowrap; }

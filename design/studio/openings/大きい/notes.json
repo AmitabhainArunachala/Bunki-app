@@ -1,0 +1,139 @@
+[
+ {
+  "name": "The giant and seven small ones",
+  "idea": "A black 大 too wide for the phone towers over seven tiny 大 standing at its feet on gold.",
+  "works": [
+   {
+    "id": "nmaa-F1908.182",
+    "title": "Flowers: chrysanthemums, peonies, etc (only an empty stretch of its gold ground)",
+    "maker": "unknown",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "大 (giant)",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380",
+    "note": "enlarged from a black-and-white scan; tiny white scan specks inside the strokes were filled"
+   },
+   {
+    "letter": "大 (small, number 1 from the left)",
+    "hand": "Maki Ryōtan",
+    "ja": "巻菱潭",
+    "from": "Regular-script Thousand Characters",
+    "date": "1884 (明17.10)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853384"
+   },
+   {
+    "letter": "大 (small, number 2 from the left)",
+    "hand": "Kusakabe Meikaku",
+    "ja": "日下部鳴鶴",
+    "from": "Meikaku regular-script Thousand Characters",
+    "date": "1884 (明17)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853812"
+   },
+   {
+    "letter": "大 (small, number 3 from the left)",
+    "hand": "Sase Tokusho",
+    "ja": "佐瀬得所",
+    "from": "\"Civilisation\" Thousand Characters in regular script (copybook)",
+    "date": "April 1882 (Meiji 15), published after his death",
+    "holder": "National Diet Library",
+    "number": "info:ndljp/pid/853389"
+   },
+   {
+    "letter": "大 (small, number 4 from the left)",
+    "hand": "Iwaya Ichiroku",
+    "ja": "巌谷一六",
+    "from": "Regular, semi-cursive and cursive Thousand Characters: regular volume",
+    "date": "1881-82 (明14-15)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853598"
+   },
+   {
+    "letter": "大 (small, number 5 from the left)",
+    "hand": "Maki Ryōko",
+    "ja": "巻菱湖",
+    "from": "Regular-script Thousand Characters",
+    "date": "1882 (明15.9), after his death",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853382"
+   },
+   {
+    "letter": "大 (small, number 6 from the left)",
+    "hand": "Murata Kaiseki",
+    "ja": "村田海石",
+    "from": "Thousand Characters for primary school: regular volume",
+    "date": "1882 (明15.6)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853616"
+   },
+   {
+    "letter": "大 (small, number 7 from the left)",
+    "hand": "Azuma Yoshisada",
+    "ja": "東吉貞",
+    "from": "Regular-script Thousand Character copybook",
+    "date": "1887",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853373"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "離れる uses the same gold screen for one of its openings. The gold is enlarged 1.3 times and shows a few old repair lines."
+ },
+ {
+  "name": "The big red one",
+  "idea": "A fat red 大 stands with its arms and legs going off both sides, and the printed word fits between its legs.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "大",
+    "hand": "Tokyo Shokugyo Kenkyukai, editorial department (no artist named)",
+    "ja": "東京職業研究会編輯部 編",
+    "from": "Models of modern, amusing lettering for signs, posters and advertisements, frames 12 and 16",
+    "date": "1926 (Taisho 15)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/917351",
+    "note": "no letterer is named; small in the scan and enlarged a lot, edge firmed up from the same cut-out; tiny specks filled"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "This is 1926 shop-sign lettering, not a brush master, and the edge is smoother than a real brush. It is letters on a plain ground, the kind he has turned down before."
+ },
+ {
+  "name": "Too big for the screen",
+  "idea": "A white 大 is so big that all five of its ends run off the phone.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "大",
+    "hand": "Azuma Yoshisada",
+    "ja": "東吉貞",
+    "from": "Regular-script Thousand Character copybook",
+    "date": "1887",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853373",
+    "note": "enlarged from a black-and-white scan; tiny white scan specks inside the strokes were filled"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "The plainest of the three: only size and colour carry it, on a flat blue."
+ }
+]

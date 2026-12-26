@@ -1,0 +1,121 @@
+[
+ {
+  "name": "The fisherman lowers the word",
+  "idea": "A man on a rock holds lines that run down into the sea, and the word goes down with them into the waves.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-117",
+    "title": "Kajikazawa in Kei Province (Koshu Kajikazawa), from the series Thirty-six Views",
+    "maker": "Katsushika Hokusai",
+    "date": "1823–29",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": {
+   "沈": "Sase Tokusho 佐瀬得所, Civilisation Thousand Characters, 1882, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "It is black letters on a blue sea print, so it sits close to 水面. む stands on busy foam, so it is the least clear letter at small size."
+ },
+ {
+  "name": "The sun goes down behind it",
+  "idea": "A huge pale sun goes down into gold haze behind the black word.",
+  "works": [
+   {
+    "id": "nmaa-F1898.475",
+    "title": "An eagle on a snow-laden blossoming plum tree (the sun at the right of the screen)",
+    "maker": "Soga Nichokuan",
+    "date": "1568–1615",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "The gold is soft and close to beige, so the letters and the dark strip carry the contrast. The fold of the screen runs down through the letter."
+ },
+ {
+  "name": "The last sun is half gone",
+  "idea": "Gold discs go down a strip of dark blue silk like a sun, the last one is already half gone, and the word goes down with them.",
+  "works": [
+   {
+    "id": "nmaa-F1916.641",
+    "title": "Brocade, silk. A sample",
+    "maker": "not known",
+    "date": "1615–1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "沈": "Maki Ryōtan 巻菱潭, Regular-script Thousand Characters, 1884, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "The discs are a woven pattern that reads as a sun; the museum does not call them suns. The last disc is cut by the real edge of the cloth, the top one by the edge of the phone. It is the second sun in the set, though nothing else about it is like opening 2."
+ },
+ {
+  "name": "The word goes down in the whirlpool",
+  "idea": "沈 stands in the sky and む has been pulled down into the whirlpool. The print’s own foam lies over the letter.",
+  "works": [
+   {
+    "id": "met-53783",
+    "title": "Naruto Whirlpool, Awa Province",
+    "maker": "Utagawa Hiroshige, 1797-1858",
+    "date": "ca. 1853",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "JP1198"
+   }
+  ]
+ },
+ {
+  "name": "A drowned tower",
+  "idea": "A tower has sunk into a green sea with its lights still on, and む is under the water with it.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. A drowned city at dusk. One great tower leans and sinks into a still dark sea, its last lit windows glowing on through the green water below the surface. The waterline crosses the picture at the middle, so half the scene is above and half below. A single small boat gives the size. Keep dusk sky in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "The big む is a typeface, and it ripples a little."
+ },
+ {
+  "name": "A car sinks with its lights on",
+  "idea": "A car goes down into dark water and its bubbles rise past 沈む.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Deep under water. A boxy 1980s car sinks slowly, nose down, through a vast blue-green sea with its headlights still on, two weak yellow beams pointing into the black below. A long column of silver bubbles streams up from it to the bright surface far above. The car is small in all that water. Nobody is inside. Keep pale green sunlit water in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "A sinking car is a sad picture for some people. The big む is a typeface."
+ },
+ {
+  "name": "The red sun goes down",
+  "idea": "A red sun goes into a black sea behind 沈, and む is already under the water.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "google/nano-banana-3",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. An enormous red sun sinks into a flat dark sea. It is already half gone, cut off dead straight by the horizon, and below the line its reflection breaks into wide, separate red bars that get thinner and fainter towards the bottom. One tiny black boat with a single rower crosses in front of it. Vermilion, indigo black and warm paper white. Keep flat pale evening sky in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "A red sun on white is close to the flag. The big む is a typeface."
+ }
+]
