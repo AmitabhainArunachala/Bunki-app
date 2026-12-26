@@ -335,7 +335,8 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
   };
   /** Every seal of the screen is drawn and stands still, read each frame: a page that opens drops its slip in from the
    * top margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any
-   * box around it plays a transition or an animation that ends. */
+   * box around it plays a transition or an animation that ends. The first screen brings its own 藍, and the page's 藍
+   * leaves up to 120 ms later (look-seal.js): until then the two lie on each other. */
   const ready = (page, screen) =>
     page.waitForFunction(
       (selectors) => {
@@ -349,6 +350,8 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
                 return true;
           return false;
         };
+        if (selectors.includes('#ginga-theme-seal') && document.querySelector('#bunki-look-seal'))
+          return false;
         return selectors.every((selector) => {
           const seal = [...document.querySelectorAll(selector)].find(
             (n) => n.getClientRects().length,
