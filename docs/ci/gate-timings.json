@@ -2299,7 +2299,7 @@
       "name": "kanji-trust",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "a18a6353b631a710e385d2fed5ef44b641e03742",
+        "sourceHeadAtAudit": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
         "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
         "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
@@ -2311,7 +2311,7 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/corridor.js",
-            "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+            "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
           },
           {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2327,13 +2327,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "a18a6353b631a710e385d2fed5ef44b641e03742",
-          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "head": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
+          "artifactSha256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
           "sourceDirty": false,
-          "runId": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed",
-          "startedAt": "2026-12-26T11:14:23.852Z",
-          "completedAt": "2026-12-26T11:18:46.478Z",
-          "seconds": 262.626,
+          "runId": "32e8c732-4481-404a-be14-5d9cc829ae69",
+          "startedAt": "2026-12-26T12:21:27.551Z",
+          "completedAt": "2026-12-26T12:25:03.665Z",
+          "seconds": 216.114,
           "status": "passed",
           "producer": {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2342,7 +2342,7 @@
           "commandInputs": [
             {
               "path": "prototypes/corridor/corridor.js",
-              "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+              "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
             },
             {
               "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2358,51 +2358,51 @@
             "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust/kanji-trust"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-a18a6353b",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-a02f1b1af",
             "env": {
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust",
-              "KAIRO_GATE_RUN_ID": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust/kanji-trust",
+              "KAIRO_GATE_RUN_ID": "32e8c732-4481-404a-be14-5d9cc829ae69"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "8f4da1b4b6ce4022ed9dd6229c80781716761166261d74bc4af4f02b469e6cbe",
+          "evidenceReceiptSha256": "ded48fe78e72412cb005a3791948d5989c212da37f385eec15826446d0e01097",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust.attempt.json",
-            "sha256": "d3dfa19bf8c8a58ea9cd10056609a4230f77c1da7ee5221126e3a7b46fe19042"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust/kanji-trust.attempt.json",
+            "sha256": "896862fcb755bb9cc9714ef60eaacf9b69ea07f233deef15d0d8c75a39f08aff"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/battery.json",
-            "sha256": "136c8cceee2ab462f9bb18068d170385f54fa9df6c4f02c288e048e4d130ddc7"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust/battery.json",
+            "sha256": "44a8258bcea09f9ea716c028a90c006e7d7e5fc733a40c26bf70d12133b1f0f2"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust/verify-kanji-trust.json",
-              "sha256": "eb48c81e915221ec328a10fdb68365144fb9d0d1fc777f751bc3d7e8cd771bcc",
-              "bytes": 5867
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust/kanji-trust/verify-kanji-trust.json",
+              "sha256": "4d538e49cba48bd29ab39b87ca9269993d345dff508cc043da0e3fc84c705c43",
+              "bytes": 5861
             }
           ],
           "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
@@ -2648,6 +2648,130 @@
           "medianSeconds": 81.026,
           "meanSeconds": 81.026,
           "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
+        },
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "a18a6353b631a710e385d2fed5ef44b641e03742",
+            "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+            "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
+            "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+              },
+              {
+                "path": "tools/fixtures/reference/joyo-2010.json",
+                "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+              }
+            ]
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "a18a6353b631a710e385d2fed5ef44b641e03742",
+              "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "sourceDirty": false,
+              "runId": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed",
+              "startedAt": "2026-12-26T11:14:23.852Z",
+              "completedAt": "2026-12-26T11:18:46.478Z",
+              "seconds": 262.626,
+              "status": "passed",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                  "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+                },
+                {
+                  "path": "tools/fixtures/reference/joyo-2010.json",
+                  "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-a18a6353b",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust",
+                  "KAIRO_GATE_RUN_ID": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "8f4da1b4b6ce4022ed9dd6229c80781716761166261d74bc4af4f02b469e6cbe",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust.attempt.json",
+                "sha256": "d3dfa19bf8c8a58ea9cd10056609a4230f77c1da7ee5221126e3a7b46fe19042"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/battery.json",
+                "sha256": "136c8cceee2ab462f9bb18068d170385f54fa9df6c4f02c288e048e4d130ddc7"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust/verify-kanji-trust.json",
+                  "sha256": "eb48c81e915221ec328a10fdb68365144fb9d0d1fc777f751bc3d7e8cd771bcc",
+                  "bytes": 5867
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 262.626,
+          "minSeconds": 262.626,
+          "medianSeconds": 262.626,
+          "meanSeconds": 262.626,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
       "wrapperWallTimeMeasured": true,
@@ -2674,16 +2798,16 @@
         ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 262.626,
-      "minSeconds": 262.626,
-      "medianSeconds": 262.626,
-      "meanSeconds": 262.626
+      "maxSeconds": 216.114,
+      "minSeconds": 216.114,
+      "medianSeconds": 216.114,
+      "meanSeconds": 216.114
     },
     {
       "name": "kanji-trust-webkit",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
+        "sourceHeadAtAudit": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
         "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
         "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
@@ -2695,7 +2819,7 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/corridor.js",
-            "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+            "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
           },
           {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2711,13 +2835,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
-          "artifactSha256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+          "head": "a02f1b1af6550dcc0aa66c54e6ac67db234c9eec",
+          "artifactSha256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
           "sourceDirty": false,
-          "runId": "9f837a2d-66e0-41ef-bf8b-cf690c907153",
-          "startedAt": "2026-12-26T10:26:20.707Z",
-          "completedAt": "2026-12-26T10:31:25.307Z",
-          "seconds": 304.6,
+          "runId": "ee6822f4-d33e-4f2b-8c9c-4d949b1a7e5e",
+          "startedAt": "2026-12-26T12:25:21.329Z",
+          "completedAt": "2026-12-26T12:31:55.300Z",
+          "seconds": 393.971,
           "status": "passed",
           "producer": {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2726,7 +2850,7 @@
           "commandInputs": [
             {
               "path": "prototypes/corridor/corridor.js",
-              "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+              "sha256": "956dc314eac10c918c6cd79de595e008e021bc6126e0c9e40fa66d1ea0a4dfbc"
             },
             {
               "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2742,67 +2866,192 @@
             "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_BINDING_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_PRACTICE_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_PUBLISHER_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust-webkit/kanji-trust-webkit"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-a0647d8b5",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-a02f1b1af",
             "env": {
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_BINDING_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_PRACTICE_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_PUBLISHER_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit",
-              "KAIRO_GATE_RUN_ID": "9f837a2d-66e0-41ef-bf8b-cf690c907153"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ARTIFACT_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_BINDING_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PRACTICE_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_PUBLISHER_SITE_SHA256": "6eac96eb8ddc4adc7bca6a3291c10386dd18d9fb9fa35326fd2925be25b71c22",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust-webkit/kanji-trust-webkit",
+              "KAIRO_GATE_RUN_ID": "ee6822f4-d33e-4f2b-8c9c-4d949b1a7e5e"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "635f8ede3f7d455671011fadb8f8359febf97b8bda789564451f1dd8cda4b08d",
+          "evidenceReceiptSha256": "899a4cb4e4c6352ccb7d1ecfa5bc46a3bfd6440ff3820116d4a25b64a99eaf2d",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit.attempt.json",
-            "sha256": "3c4edb931f433c418631292d8c707b929200415624efa57ba7b1f8b08d7f3089"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust-webkit/kanji-trust-webkit.attempt.json",
+            "sha256": "81059fe4f792793afe5865564be09450376a978d1e2b43e1d1a6adc6e5a3b23e"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/battery.json",
-            "sha256": "64386954bef19275a61752f46f6f159b21680e4a7977557564b76fc4aee1d846"
+            "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust-webkit/battery.json",
+            "sha256": "2d22ea2abb173639fa7057df945e01c8e7af1b20794355c496aa17fd03a88b7c"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit/verify-kanji-trust.json",
-              "sha256": "2f4183fa5f99e0220ae2832d73b9a9e9d0dc5c4cafe591b363717e6174e3fc0d",
-              "bytes": 5857
+              "path": "/home/ubuntu/.dharma/bunki-ci-a02f1b1af/reviewed/kanji-trust-webkit/kanji-trust-webkit/verify-kanji-trust.json",
+              "sha256": "5248c13a54df9b0187e04b91e622c717d4a1b37eec6c69480bcaa5a2bd7e40ad",
+              "bytes": 5858
             }
           ],
           "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
         }
       ],
-      "historicalMeasurements": [],
+      "historicalMeasurements": [
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
+            "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+            "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
+            "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust-webkit"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+              },
+              {
+                "path": "tools/fixtures/reference/joyo-2010.json",
+                "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+              }
+            ]
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "a0647d8b54468ec1cbc2c52d090a043f68a4cf5b",
+              "artifactSha256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+              "sourceDirty": false,
+              "runId": "9f837a2d-66e0-41ef-bf8b-cf690c907153",
+              "startedAt": "2026-12-26T10:26:20.707Z",
+              "completedAt": "2026-12-26T10:31:25.307Z",
+              "seconds": 304.6,
+              "status": "passed",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                  "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+                },
+                {
+                  "path": "tools/fixtures/reference/joyo-2010.json",
+                  "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_BINDING_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_PRACTICE_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-a0647d8b5",
+                "env": {
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_ARTIFACT_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_BINDING_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_PRACTICE_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "7b3816229d4175855a6dba7d60e66472f6523025d423778bcf18c887816c3464",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit",
+                  "KAIRO_GATE_RUN_ID": "9f837a2d-66e0-41ef-bf8b-cf690c907153"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "635f8ede3f7d455671011fadb8f8359febf97b8bda789564451f1dd8cda4b08d",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit.attempt.json",
+                "sha256": "3c4edb931f433c418631292d8c707b929200415624efa57ba7b1f8b08d7f3089"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/battery.json",
+                "sha256": "64386954bef19275a61752f46f6f159b21680e4a7977557564b76fc4aee1d846"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-a0647d8b5/current/kanji-trust-webkit/kanji-trust-webkit/verify-kanji-trust.json",
+                  "sha256": "2f4183fa5f99e0220ae2832d73b9a9e9d0dc5c4cafe591b363717e6174e3fc0d",
+                  "bytes": 5857
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL measures this canonical gate on the pinned combined artifact.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 304.6,
+          "minSeconds": 304.6,
+          "meanSeconds": 304.6,
+          "medianSeconds": 304.6,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
+        }
+      ],
       "wrapperWallTimeMeasured": true,
       "measurementObligation": "FULL measures this canonical gate on the pinned combined artifact.",
       "limitations": [
         "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
       "currentContractMeasured": true,
-      "maxSeconds": 304.6,
-      "minSeconds": 304.6,
-      "meanSeconds": 304.6,
-      "medianSeconds": 304.6
+      "maxSeconds": 393.971,
+      "minSeconds": 393.971,
+      "meanSeconds": 393.971,
+      "medianSeconds": 393.971
     },
     {
       "name": "kanji-world-encounter",
