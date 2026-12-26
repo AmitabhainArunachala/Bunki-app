@@ -953,10 +953,12 @@ export function installVoiceLayer(host) {
    * does not start at all when it could not be voiced, so it stops no other sound, and it never shows a line.
    * `toggle`: false for a read the app starts that is not a tap (the Speak room's line); `rate` overrides the reader's. */
   function speakFrom(button, request) {
-    const { voiceKey, single = false, onNote = null, onDone = null, automatic = false, toggle = true, rate = null } = request;
+    const { voiceKey, single = false, onNote = null, onDone = null, onSentence = null, automatic = false, toggle = true, rate = null } = request;
     // an address with no voice says what it has recordings of; a press that would find nothing at all still says why
-    const within = request.room || !voiceKey ? request.sentences : inOneBreath(request.sentences, voiceKey);
-    const here = request.room || !voiceKey ? within : audible(within, voiceKey);
+    // recordings that ship with the app are heard at any address, each by itself
+    const asGiven = request.room || request.stored || !voiceKey;
+    const within = asGiven ? request.sentences : inOneBreath(request.sentences, voiceKey);
+    const here = asGiven ? within : audible(within, voiceKey);
     const sentences = here.length ? here : within;
     if (button?.isConnected === false || button?.closest?.('[inert]') || (manualPassage && automatic)) return null;
     // his second tap on a control that is speaking its own turn stops it. A read by itself (the answer's word said as it
@@ -1008,7 +1010,7 @@ export function installVoiceLayer(host) {
     mine.session = read({
       // his press asks the voice even inside the short wait after a lost connection or a slow answer (rule 8)
       sentences, voiceKey, room: request.room, saved: request.saved, prefetch: manualPassage || single ? 0 : 2,
-      gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
+      gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic, ...(onSentence ? { onSentence } : {}),
       // a voice answered: the line an earlier silence left beside the control goes
       onSource: () => { if (mine.over) return; mine.voiced = true; if (standing?.onNote === onNote) dropLine(); else onNote?.('', null); },
       onState: (state, code) => {
@@ -2531,6 +2533,12 @@ export function installVoiceLayer(host) {
     highlightChanged() {
       if (!highlighting()) { readBands.hide(); return; }
       if (reader.lit >= 0 && readerActive()) paintLit();
+    },
+    /** Recordings that ship with the app (an art entry's lines): the seam plays them, one after another, as it plays an article's own clips,
+     * through playRecorded and its lock, and asks no server for anything. */
+    sayStored({ lines, word, button, onLine = null, onEnd = null }) {
+      return speakFrom(button, { stored: true, sentences: lines.map(({ text, src }) => ({ text, recorded: { src } })), voiceKey: voiceKeyOf('word', word),
+        single: lines.length === 1, onSentence: onLine, onDone: onEnd });
     },
     /** The quote chip: the excerpt through the seam when the article has no recording of it. With no voice the reason
      * stands in one line beside the chip. */
