@@ -263,7 +263,7 @@ export function createSpeakRoom(host) {
    * Without the voice layer (the single-file build) there is nothing to say. */
   function voiceLine(line) {
     line.voice = [];
-    return typeof host.lineSentences === 'function' ? host.lineSentences(String(line?.text || '')) : [];
+    return typeof host.lineSentences === 'function' ? host.lineSentences(line.voiceText || line.text) : [];
   }
   /* ---------------------------------------------------------------- playback: one element, one owner */
   function ensureAudio() {
@@ -576,6 +576,12 @@ export function createSpeakRoom(host) {
     // one talk, one voice: every tutor line carries the talk's tutor key, a second person's line the second key
     const voiceKey = line.who === 'me' ? null : line.who === 'second' && s.voices?.second ? s.voices.second : s.voices?.tutor || core.TUTOR_OPEN_KEY;
     const full = { at: Date.now(), ...line, ...(voiceKey ? { voiceKey } : {}), index: s.lines.length };
+    // The voice server reads the text itself. Keep the spelling in the transcript and
+    // bind automatic playback, the Listen button and saved clips to the same reading.
+    if (line.who !== 'me' && line.tokens) {
+      const spoken = core.voiceText(line.tokens, line.text);
+      if (spoken !== line.text) full.voiceText = spoken;
+    }
     s.lines.push(full);
     for (const plant of s.plants) if (full.who !== 'me' && full.text.includes(plant.word)) s.used.add(`heard:${plant.word}`);
     paintScript();
@@ -1114,6 +1120,7 @@ export function createSpeakRoom(host) {
     seal.setAttribute('aria-hidden', 'true');
     seal.lang = 'ja';
     const said = el('div', 'speak-said');
+    if (line.voiceText) said.dataset.speakReading = line.voiceText;
     const speaker = line.who === 'second' && st.scene?.second ? st.scene.second : st.scene?.role;
     said.append(el('span', 'visually-hidden', line.who === 'me' ? t('あなた：', 'You: ') : `${t(speaker?.ja || '先生', speaker?.en || 'The tutor')}: `));
     const text = el('p', 'speak-text');
@@ -1792,6 +1799,7 @@ export function createSpeakRoom(host) {
     // the voice as bytes, not Blobs: WebKit refuses Blobs in IndexedDB in a private (ephemeral) session; bytes keep anywhere.
     // The line's voice key is kept with it: its audio is bound to that key, and a replay asks for the same voice
     const item = { id: `${Date.now().toString(36)}`, text: line.text, tokens: line.tokens || null, bytes, ts: Date.now(),
+      ...(line.voiceText ? { voiceText: line.voiceText } : {}),
       conversation, ...(typeof line.voiceKey === 'string' ? { voiceKey: line.voiceKey } : {}), savedAudio };
     const kept = await new Promise((resolve) => {
       let tx;
@@ -1845,6 +1853,7 @@ export function createSpeakRoom(host) {
         const play = el('button', 'btn-tertiary speak-quiet', t('聞く', 'Listen'));
         play.type = 'button';
         const savedLine = { who: 'tutor', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1,
+          voiceText: item.voiceText,
           conversation: item.conversation, ...(typeof item.voiceKey === 'string' ? { voiceKey: item.voiceKey } : {}), savedAudio: item.savedAudio };
         play.addEventListener('click', async () => {
           primeInGesture();

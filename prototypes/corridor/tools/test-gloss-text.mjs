@@ -5,10 +5,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLIP_CAP, looksClipped, tidyGloss } from './gloss-text.mjs';
-import { installOracle, repairedGloss } from './repair-drift-glosses.mjs';
+import { installOracle, provenGloss, repairedGloss } from './repair-drift-glosses.mjs';
 
-installOracle();
+const oracle = installOracle();
 const capWith = (body) => `${'x'.repeat(CLIP_CAP - 2 - body.length)}, ${body}`;
+
+test('short words at the old cut need the exact reviewed line', () => {
+  const gloss = 'to stand in line, to be lined up';
+  assert.equal(gloss.length, CLIP_CAP);
+  assert.equal(provenGloss(['並ぶ', 'ならぶ', gloss], oracle), true);
+  assert.equal(provenGloss(['並ぶ', 'ならべる', gloss], oracle), false);
+  assert.equal(provenGloss(['並ぶ', 'ならぶ', gloss.replace('up', 'in')], oracle), false);
+  assert.equal(provenGloss(['並ぶ', 'ならぶ', 'to stand in line'], oracle), false);
+  for (const tail of ['pleasantl', 'rich i', 'up', '(open', 'line,']) {
+    assert.equal(provenGloss(['未確認', '', capWith(tail)], oracle), false, tail);
+  }
+  assert.equal(provenGloss(['未確認', '', capWith('night')], oracle), true);
+});
 
 test('positive: a 32-character cut inside an HTML entity is clipped and repaired from words.json', () => {
   const clipped = 'to protect someone, to&nbsp;&nbs'; // 庇う's row: the cut lands inside &nbsp;

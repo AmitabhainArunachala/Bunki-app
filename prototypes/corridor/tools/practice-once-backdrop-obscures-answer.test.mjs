@@ -1,6 +1,6 @@
 /* global document, getComputedStyle, window */
 // Practice once pre-reveal visual & accessibility occlusion proof across Chromium and WebKit:
-// 1. Short-cue 運営 word sheet (fresh guest, unsaved, via 試 -> 1回だけ練習/Practice once Go) at BOTH
+// 1. Short-cue 運営 word sheet (fresh guest, unsaved, via dictionary search) at BOTH
 //    390x844 phone and 1728x1050 desktop in BOTH JA and EN: completely obscures the underlying word
 //    sheet's reading (うんえい) above and gloss (management; administration; operation) below —
 //    visually (100% opaque backdrop across all 11 looks, verified on actual decoded PNG pixels via
@@ -132,31 +132,28 @@ async function openShortCueUnneiUnsaved(engine, lang) {
     if (/aria-hidden/i.test(msg.text())) ariaWarnings.push(msg.text());
   });
 
-  // Follow Astra's exact route: Fresh guest Today -> real UI language switch (for JA) -> 試 -> 1回だけ練習/Practice once Go -> 運営 (unsaved)
+  // The prototype changelog rotates. Reach the same unsaved entry from Today's search.
   // Today loads this file on its own, after its first paint. Leaving while it is still on the way makes WebKit report a
   // page error, so the walk waits for the whole file first; every page error after that, or before it, still counts.
   const relevance = page.waitForResponse((r) => new URL(r.url()).pathname === '/data/help-relevance-catalog.json');
   await page.goto(`${base}?room=tray`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#bunki-prototype-root .pl-open').waitFor();
+  await page.locator('#chrome-search').waitFor();
   if (lang === 'ja') {
     const langBtn = page.locator('button[aria-label="EN — switch to 日本語"]').filter({ visible: true }).first();
     await langBtn.waitFor();
     await langBtn.tap();
     await page.waitForFunction(() => !document.body.classList.contains('ui-bi'));
   }
-  await page.waitForTimeout(200);
-  await page.locator('#bunki-prototype-root .pl-open').tap();
-  await page.locator('#prototype-sheet[open]').waitFor();
 
   const loaded = await relevance;
   assert.equal(loaded.status(), 200, `${engine}/${lang}: Today's own file arrives`);
   assert.equal(await loaded.finished(), null, `${engine}/${lang}: Today's own file arrives whole`);
   await page.waitForLoadState('networkidle');
 
-  const itemTitle = lang === 'ja' ? '1回だけ練習' : 'Practice once';
-  const row = page.locator('#prototype-sheet .pl-item', { hasText: itemTitle }).first();
-  await row.waitFor();
-  await row.locator('a, button').last().tap();
+  await page.locator('#chrome-search').tap();
+  await page.locator('#nav-search-input').fill('運営');
+  await page.locator('#nav-search-input').press('Enter');
+  await page.locator('#sheet[data-node="word:運営"]').waitFor();
 
   await page.locator('#sheet [data-practice-once="true"]').filter({ visible: true }).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -201,7 +198,7 @@ for (const { engine, lang } of CASES) {
       assert.equal(sheetBefore.sheetAriaHidden, false, `${engine}/${lang}: #sheet must not be aria-hidden before Practice once`);
       assert.equal(sheetBefore.sheetInert, false, `${engine}/${lang}: #sheet must not be inert before Practice once`);
       assert.equal(sheetBefore.takenCount, 0, `${engine}/${lang}: 運営 should remain unsaved on this route`);
-      assert.equal(sheetBefore.lang, lang, `${engine}/${lang}: sheet must stay in requested UI language after Go navigation`);
+      assert.equal(sheetBefore.lang, lang, `${engine}/${lang}: sheet must stay in requested UI language after search`);
 
       // Open Practice once (short cue)
       await page.locator('#sheet [data-practice-once="true"]').filter({ visible: true }).first().tap();
@@ -258,42 +255,19 @@ for (const { engine, lang } of CASES) {
       for (const vp of [{ name: '390', width: 390, height: 844 }, { name: '1728', width: 1728, height: 1050 }]) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.waitForTimeout(180);
-        const vpBoxes = await page.evaluate(() => {
-          const modal = document.querySelector('[data-practice-once-modal="true"]');
-          const card = modal?.querySelector('.ws-practice-once-card');
-          const sheet = document.getElementById('sheet');
-          const boxOf = (el) => {
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return { x: r.x, y: r.y, w: r.width, h: r.height };
-          };
-          const readingEl = sheet?.querySelector('.reading, .word-reading, .hero-reading') ||
-            [...(sheet?.querySelectorAll('*') || [])].find((el) => el.childElementCount === 0 && /うんえい/.test(el.textContent || ''));
-          const glossEl = [...(sheet?.querySelectorAll('*') || [])].find((el) => el.childElementCount === 0 && /management/i.test(el.textContent || ''));
-          return { cardBox: boxOf(card), readingBox: boxOf(readingEl), glossBox: boxOf(glossEl) };
-        });
+        const card = await page.locator('.ws-practice-once-card').boundingBox();
+        assert(card, 'The unrevealed card must be visible');
         const pngBuf = await page.screenshot({ type: 'png' });
         if (process.env.PRACTICE_OPAQUE_OUT) {
           mkdirSync(process.env.PRACTICE_OPAQUE_OUT, { recursive: true });
           writeFileSync(join(process.env.PRACTICE_OPAQUE_OUT, `${engine}-${lang}-${vp.name}-front.png`), pngBuf);
         }
         const png = decodePng(pngBuf);
-        const aboveH = Math.min(vpBoxes.readingBox.h, vpBoxes.cardBox.y - vpBoxes.readingBox.y - 32);
-        const aboveBand = {
-          x: Math.max(8, vpBoxes.readingBox.x),
-          y: Math.max(8, vpBoxes.readingBox.y),
-          w: Math.min(vp.width - 16, vpBoxes.readingBox.w),
-          h: Math.max(12, aboveH),
-        };
-        const belowY = Math.max(vpBoxes.glossBox.y, vpBoxes.cardBox.y + vpBoxes.cardBox.h + 72);
-        const belowBand = {
-          x: Math.max(8, vpBoxes.glossBox.x),
-          y: belowY,
-          w: Math.min(vp.width - 16, vpBoxes.glossBox.w),
-          h: Math.max(12, Math.min(vpBoxes.glossBox.y + vpBoxes.glossBox.h - belowY, vp.height - 8 - belowY)),
-        };
-        const aboveStats = measureRectUniformity(png, aboveBand);
-        const belowStats = measureRectUniformity(png, belowBand);
+        // A reflow can put part of the underlying gloss below the fold. Check the
+        // entire visible backdrop above and below the card, excluding its shadow.
+        const belowY = card.y + card.height + 72;
+        const aboveStats = measureRectUniformity(png, { x: 8, y: 8, w: vp.width - 16, h: card.y - 40 });
+        const belowStats = measureRectUniformity(png, { x: 8, y: belowY, w: vp.width - 16, h: vp.height - 8 - belowY });
         assert.equal(aboveStats.maxDelta, 0, `${engine}/${lang} ${vp.name}: reading region ABOVE card leaked (maxDelta=${aboveStats.maxDelta})`);
         assert.equal(belowStats.maxDelta, 0, `${engine}/${lang} ${vp.name}: gloss region BELOW card leaked (maxDelta=${belowStats.maxDelta})`);
         assert.deepEqual(aboveStats.sampleRgb, [bg.r, bg.g, bg.b], `${engine}/${lang} ${vp.name}: above pixels match opaque backdrop`);
@@ -387,10 +361,12 @@ for (const engine of ['chromium', 'webkit']) {
   test(`${engine} (ja): Reader (corridor.js:35881) & Words-list encounter card (corridor.js:41260) hide underlying reading at 390 and 1728`, async () => {
     const { context, page, pageErrors, ariaWarnings } = await openShortCueUnneiUnsaved(engine, 'ja');
     try {
-      // Return to the article reader and tap a real kanji word token until its slip (#mini) opens,
+      // Open a bundled article and tap a real kanji word token until its slip (#mini) opens,
       // which records a genuine Reading Encounter capture via noteEncounter -> bridge.addCapture.
       await page.locator('#sheet-back').tap();
       await page.waitForFunction(() => !document.getElementById('sheet'));
+      await page.locator('#tab-read').tap();
+      await page.getByText(/日本のお金でニューヨークに半導体工場/).filter({ visible: true }).first().tap();
       await page.locator('#reader .tok[data-index]').first().waitFor();
 
       const tapped = await page.evaluate(() => {
@@ -464,6 +440,8 @@ for (const engine of ['chromium', 'webkit']) {
 
       // B. Words-list Reading Encounters entry point (corridor.js:41260): open Words via real #tab-words
       await page.locator('#tab-words').tap();
+      // Words retains the lookup from the sheet. Results hide the encounters inbox.
+      await page.locator('#nav-search-input').fill('');
       await page.locator('[data-words-inbox="true"]').waitFor();
       const practiceBtn = page.locator('[data-encounter-row] [data-inbox-action="practice-once"]').first();
       await practiceBtn.waitFor();

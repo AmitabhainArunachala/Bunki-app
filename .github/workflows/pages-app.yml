@@ -29,8 +29,12 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Recheck advisories before reusing a tested package
+        run: npm audit --audit-level=high
       - name: Admit only a synchronized stable product release
+        env:
+          BUNKI_RELEASE_BASE: ${{ github.event.before }}
         run: node scripts/release/version.mjs verify
       - name: Plan the current full policy
         run: node scripts/ci/battery.mjs plan --scope full --out "$RUNNER_TEMP/plan.json"

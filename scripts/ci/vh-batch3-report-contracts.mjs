@@ -61,6 +61,7 @@ export const BATCH3_DYNAMIC_SOURCES = Object.freeze({
   hfix2b: Object.freeze([
     'prototypes/drift/data/wbig.json',
     'prototypes/corridor/data/share_alike/words.json',
+    'prototypes/corridor/tools/word-corrections.json',
   ]),
 });
 const shared = 'prototypes/corridor/tools/verify-contrast-sweep.mjs';
@@ -671,7 +672,8 @@ function validateB(v, p) {
   const versions = new Set(rs.map((r) => r.name.split(' · ')[0]));
   assert.equal(versions.size, 1);
   assert.match(ds[0], /^[1-9]\d* rows, 0 still cut$/u);
-  assert.match(ds[1], /to pick up; to adopt/u);
+  // Require the entire reviewed gloss, including its final word.
+  assert.equal(JSON.parse(ds[1]), 'to pick up, to take up; to take away');
   assert.match(ds[2], /^[1-9]\d* glosses, \d+ at the cap, 0 unproven$/u);
   assert.equal(ds[3], '16 of 16 repaired');
   const mounted = ds[4].match(/^(\d+) of (\d+) saved words lit \((\d+) stars mounted\):/u);

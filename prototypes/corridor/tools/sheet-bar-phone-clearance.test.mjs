@@ -99,8 +99,7 @@ async function openWordSheet(engine, { width, height, lang }) {
   const qs = `?read=${ARTICLE}&word=${encodeURIComponent(WORD)}${lang === 'ja' ? '&ui=ja' : ''}`;
   await page.goto(base + qs, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
-  await page.waitForFunction(() => 'ear' in document.documentElement.dataset, null, { timeout: 30000 });
-  await page.locator('#sheet[data-node^="word:"]').waitFor();
+  await page.locator(`#sheet[data-node="word:${WORD}"]`).waitFor();
   await page.locator('#sheet-take:enabled').waitFor();
   await page.evaluate(() => document.fonts?.ready);
   await page.waitForTimeout(300);

@@ -50,7 +50,6 @@ assert(
   'Runtime evidence resolves outside the checkout',
 );
 const stage = mkdtempSync(resolve(out, 'runtime-'));
-mkdirSync(resolve(stage, 'modules'));
 let modules;
 let stagedModules;
 let sourceArtifact = null;
@@ -108,8 +107,11 @@ if (sourceArtifact) {
   assert.equal(sha256(controllerBytes), file.sha256);
 }
 writeFileSync(resolve(stage, 'assessment-controller.mjs'), controllerBytes);
-for (const module of stagedModules)
-  writeFileSync(artifactModulePath(stage, module.path), module.bytes);
+for (const module of stagedModules) {
+  const path = artifactModulePath(stage, module.path);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, module.bytes);
+}
 const api = await import(pathToFileURL(resolve(stage, 'assessment-controller.mjs')).href);
 const shared = await import(pathToFileURL(resolve(stage, core.path)).href);
 const clone = (value) => JSON.parse(JSON.stringify(value));

@@ -44,7 +44,9 @@ const narrationSource = between('const readAloud =', '/* -----------------------
 const recordedSource = between('let recManifest;', '/** F · the listen door');
 const barSource = between('function buildListenRow(', '/* G5 · LAYERS');
 // G3 moved these declarations into modules; keep exercising their actual bodies.
-const voiceHelpersSource = between('function voiceForRole(', 'function refreshListenRow(', voiceSource);
+// The VM runs a script. Keep the authored listen-row registry and binding function.
+const voiceHelpersSource = between('function voiceForRole(', 'function refreshListenRow(', voiceSource)
+  .replace('export function bindListenRow(', 'function bindListenRow(');
 const wordHelpersSource = between('function wordClipKey(', 'function openSlip(', wordSource);
 const controlSource = between('function enhanceJapaneseProse(', '/* Save is one tap');
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -821,6 +823,9 @@ function installActualRender(f) {
   Object.assign(c,{el, $:()=>root, biLabel:(...args)=>{const node=el(args[0],args[1]);node.append(el('span','l-ja'));return node;},
     kanjiWorldVisit:null,readerTicket:null,pageEpoch:0,recordEpoch:1,personalHost:null,retainedRetryView:null,pendingReferenceCollection:null,
     lastRenderedView:'review',publisherOpenRequest:0,olderStartToken:0,guidedRoom:null,deckPlayer:null,deckPresentation:null,
+    radicalVisits:{sync() {}},paperQuestController:null,pageLightController:null,
+    sharedDeckMount:null,sharedDeckMountGen:0,deckFrameObserver:null,
+    sharedBootDeferredRefs:false,sharedPrefetchSuspended:false,
     maintenanceReports:null,roomTransitionUpdating:false,scheduler:{},fsrsApi:{},SEARCH_SVG:'',
     renderRoomError:(_main,_view,error)=>{throw error;}, placesLayout:()=>true, buildRoomSign:()=>null, syncReviewExitNotice:()=>{}, readerTicketSync:()=>{}, barBack:()=>el('button'), chromeSearch:()=>el('button'), back:()=>{}, revealFocusedChromeDoor:()=>{},
     renderReview:main=>{const row=el('div');c.appendReviewVoice(row,{text:'でんしゃ',word:'電車'});main.append(row);},
@@ -894,13 +899,16 @@ test('CARD AUDIO R3 · the question side says the printed word by the card’s s
   assert.equal(deckFrontVoice({ kind: 'go', printed: true, blanked: false, choices: false, reading: '' }), null);
 });
 
-test('CARD AUDIO R3 · several readings, sentence cards, question cards and non-word deck cards get no control at all', () => {
+test('CARD AUDIO R3 · ambiguous readings, sentences, questions and grammar have no word control, kanji decks say the given reading', () => {
   assert.equal(reviewFrontVoice({ kind: 'kanji', printed: true, blanked: false, label: '生', readings: ['せい', 'しょう', 'い'] }), null);
   assert.deepEqual(reviewFrontVoice({ kind: 'kanji', printed: true, blanked: false, label: '鮨', readings: ['すし'] }), { text: 'すし', word: '鮨' });
   assert.equal(reviewFrontVoice({ kind: 'kanji', printed: true, blanked: false, label: '鮨', readings: [] }), null);
   assert.equal(reviewFrontVoice({ kind: 'sentence', printed: true, blanked: false, label: '雨が降る。', reading: 'あめがふる' }), null);
   assert.equal(reviewFrontVoice({ kind: 'question', printed: true, blanked: false, label: '問題', reading: 'もんだい' }), null);
-  assert.equal(deckFrontVoice({ kind: 'ji', printed: true, blanked: false, choices: false, reading: 'せい' }), null);
+  // A ji card asks for the written kanji. Its reading is already printed in the gap.
+  assert.deepEqual(deckFrontVoice({ kind: 'ji', printed: true, blanked: false, choices: false, reading: 'せい' }), { text: 'せい' });
+  assert.deepEqual(deckFrontVoice({ kind: 'ji', printed: false, blanked: true, choices: false, reading: 'せい' }), { text: 'せい' });
+  assert.equal(deckFrontVoice({ kind: 'ji', printed: false, blanked: true, choices: false, reading: '' }), null);
   assert.equal(deckFrontVoice({ kind: 'bun', printed: true, blanked: false, choices: false, reading: 'のに' }), null);
 });
 

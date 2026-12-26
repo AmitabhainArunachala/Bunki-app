@@ -15,6 +15,7 @@ import {
   reviewExitFixture,
   readerTicketFixture,
   liftCorridor,
+  READER_LINE_NAMES,
   READER_TICKET_NAMES,
 } from './srs-hooks-corridor-layer.mjs';
 
@@ -54,8 +55,7 @@ function app() {
       },
     },
     document: { activeElement: null, getElementById: () => null },
-    paperQuestController: null,
-    pageLightController: null,
+    wordGlyphMounts: new WeakMap(),
     radicalVisits: createRadicalVisits({}),
     referenceLibrary: null,
     learningSourceVisit: null,
@@ -102,7 +102,7 @@ function app() {
   });
   context.scaleSource = (visit) =>
     visit?.recordEpoch === context.recordEpoch ? { token: {} } : null;
-  vm.runInContext(liftCorridor(source, READER_TICKET_NAMES), context);
+  vm.runInContext(liftCorridor(source, [...READER_TICKET_NAMES, ...READER_LINE_NAMES]), context);
   context.deviceVoice = createDeviceVoice({});
   context.readAloud = { on: false };
   context.stopRecAudio = () => {};
@@ -114,6 +114,7 @@ function app() {
       ['retireCardSpeech', 'retireCardAudioOnFaceChange'].map(actualFunction).join('\n'),
     context,
   );
+  vm.runInContext(actualFunction('carryMountedWordGlyph'), context);
   vm.runInContext(actualFunction('syncSheetActionVisit'), context);
   // G5 (2026-10-18): a render puts away the hold's strip and the 層 layers, where it once closed the word menu
   vm.runInContext(['closeSealStrip', 'foldReaderLayers'].map(actualFunction).join('\n'), context);
@@ -578,7 +579,7 @@ function readerBack({ joined = false } = {}) {
     syncWalkSentinel() {},
     sampleTransition() {},
   });
-  vm.runInContext(liftCorridor(source, READER_TICKET_NAMES), c);
+  vm.runInContext(liftCorridor(source, [...READER_TICKET_NAMES, ...READER_LINE_NAMES]), c);
   c.reviewExitUi = (work) => {
     try {
       work();

@@ -379,16 +379,19 @@ async function kanjiRepaintRow() {
     const seed = { v: 1, taken: [{ t: 'kanji', id: '生', label: '生', ts: 1, started: 1 }],
       srs: {}, revlog: [], obslog: [], stats: {}, suspended: {}, srsPrefs: { newPerDay: 20 } };
     await page.evaluate(seed => localStorage.setItem('kairo-corridor-v1', JSON.stringify(seed)), seed);
-    await page.goto(host.origin + '/index.html?entry=shelf&ui=bi', { waitUntil: 'domcontentloaded' });
+    // Start in Today. The 8s reference timeout starts during boot, before an
+    // animated trip from the shelf would finish on a busy WebKit runner.
+    await page.goto(host.origin + '/index.html?room=tray&ui=bi', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     const before = roots(await readAppRecord(page));
     assert(before.taken.some(item => item.t === 'kanji' && item.id === '生'), 'Real repaint fixture imported');
-    await visitToday(page); await page.locator('#review-start').click(); await page.locator('#reveal').click();
+    await page.locator('#review-start').click(); await page.locator('#reveal').click();
     // Show answer commits through roomTransition. Observe the public answer row
     // before sampling pending; the real reference response is still held here.
     await page.locator('.review-reading-row').waitFor({ state: 'visible', timeout: 4000 });
     const pending = await page.evaluate(readKanjiReview), during = roots(await readAppRecord(page));
     const wasHeld = requests === 1 && !released && !forcedRelease;
+    assert(wasHeld, `Reference request must still be pending at reveal (requests=${requests}, forced=${forcedRelease})`);
     const pendingRecord = { ...canonical, on: canonical.lessonOn, kun: canonical.lessonKun, officialReadings: [] };
     const pendingPass = kanjiReviewMatches(pending, pendingRecord, 'pending');
     const responsePromise = page.waitForResponse(response => new URL(response.url()).pathname === '/' + file);

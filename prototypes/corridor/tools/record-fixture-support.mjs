@@ -20,13 +20,16 @@ const digest = (value) => createHash('sha256').update(JSON.stringify(normalized(
 
 /** Accept only the actual backup confirmation, for this one file selection.
  * Rejected files need no dialog; dismissal and cancellation have separate rows. */
-export async function selectBackupFile(page, file) {
+export async function selectBackupFile(page, file, { requireConfirmation = false } = {}) {
   let problem;
+  let confirmed = false;
   const confirm = async (dialog) => {
     try {
+      assert.equal(confirmed, false, 'Unexpected second restore prompt');
       assert.equal(dialog.type(), 'confirm');
       assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
       assert.match(dialog.message(), /Separate deck progress is not included\./u);
+      confirmed = true;
       await dialog.accept();
     } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
   };
@@ -35,7 +38,21 @@ export async function selectBackupFile(page, file) {
     await page.locator('#import-file').setInputFiles(file);
     await page.waitForFunction(() => !document.querySelector('#import-file')?.value, null, { timeout: 20000 });
     if (problem) throw problem;
+    if (requireConfirmation) assert(confirmed, 'Backup restore must ask for confirmation');
   } finally { page.off('dialog', confirm); }
+}
+
+/** A download can finish before the export timestamp commits. During that
+ * write the app disables Import and ignores file changes. */
+export async function restoreExportedBackup(page, file) {
+  await page.locator('#import-store:enabled').waitFor({ state: 'visible' });
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await selectBackupFile(page, file, { requireConfirmation: true });
+  await page.waitForFunction(
+    (old) => performance.timeOrigin !== old && document.body?.dataset.ready === '1',
+    timeOrigin,
+    { timeout: 30000 },
+  );
 }
 
 /** Synthetic portable file bytes; production code is not used to calculate

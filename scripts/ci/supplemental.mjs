@@ -19,6 +19,9 @@ export function supplementalGates(out) {
     {
       name: 'ci-contracts',
       command: process.execPath,
+      // The serial suite exceeded 20 minutes with the practice and layout
+      // regressions running in Chromium and WebKit.
+      timeoutMs: 60 * 60 * 1000,
       args: [
         '--test',
         'scripts/ci/battery.test.mjs',

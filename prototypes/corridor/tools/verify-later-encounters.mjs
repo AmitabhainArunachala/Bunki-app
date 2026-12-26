@@ -14,26 +14,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertFreshReviewAttempt, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 import { assertRestoredJourney } from './restore-journey-support.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
+import { restoreExportedBackup } from './record-fixture-support.mjs';
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable staged site');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
 assert(!existsSync(join(OUT, 'receipt.json')), 'Use a fresh evidence directory');
@@ -82,8 +66,7 @@ async function againReturns(page, cue, session) {
     && document.getElementById('sentence-recall-answer')?.value === '');
   assert.equal(await page.locator('[data-review-wait]').count(), 0, 'Again holds no countdown');
   assert.equal(await page.locator('.sentence-recall-cue').textContent(), cue, 'Again shows the same card again');
-  assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.session()),
-    { queue: session.queue + 1, ix: session.ix + 1, deferred: session.deferred }, 'Again reinserts the card as the next item');
+  await assertFreshReviewAttempt(page, session);
 }
 // Check, then Again. The cue Again must show again is the card's face-down cue, so it is read before Check, while the
 // gap still stands; Check is done once the answer shows (the grades are drawn and the cue carries the answer where the
@@ -405,14 +388,16 @@ for (const engine of engines) for (const width of sizes) {
     await close(); profile = 'profile-recovery-point'; await open(); await shelf(page); await suggestion('revisit').waitFor();
     assert.deepEqual((await readAppRecordSnapshot(page)).record, recoveryBaseline.record);
     await visitRecord(page);
-    const originTime = await page.evaluate(() => performance.timeOrigin);
-    await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backup);
-      await page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', originTime, { timeout: 30000 }); });
+    await restoreExportedBackup(page, backup);
     const restored = await fullSnapshot('restored-before-navigation');
-    // Import preserves null/omitted draft roots when neither side has drafts.
-    // Every learner root remains part of the exact whole-record comparison.
-    const expectedRestored = { ...beforeExport.record };
-    assert.deepEqual(restored.record, expectedRestored, 'Restore recovers every portable root, including absent draft libraries');
+    // The first boot can retire the imported generation before the snapshot.
+    const restoreRevision = recoveryBaseline.revision + 1;
+    if (restored.revision === restoreRevision) {
+      assert.deepEqual(restored.record, beforeExport.record, 'Restore recovers every portable root, including absent draft libraries');
+    } else {
+      assert.equal(restored.revision, restoreRevision + 1);
+      assertRestoredJourney({ checkpoint: recoveryBaseline, after: restored, expectedRecord: beforeExport.record, manifest });
+    }
     assert.deepEqual(restored.archive, beforeExport.archive);
     assert.deepEqual(restored.installation, recoveryBaseline.installation, 'Restore cannot grant or replace installation authority');
     assert.deepEqual(restored.rows.filter(row => row.kind === 'operation'), recoveryBaseline.rows.filter(row => row.kind === 'operation'));
@@ -439,8 +424,8 @@ for (const engine of engines) for (const width of sizes) {
     // The first journey boot after restore retires the imported generation.
     // Compare both transactions and the whole offline record, including the new root.
     const after = await fullSnapshot('restored-offline');
-    const expectedOffline = assertRestoredJourney({ restored, after, expectedRecord: expectedRestored, manifest });
-    result.observations.push({ name: 'restored-journey-retired-once', restoreRevision: restored.revision,
+    const expectedOffline = assertRestoredJourney({ checkpoint: recoveryBaseline, after, expectedRecord: beforeExport.record, manifest });
+    result.observations.push({ name: 'restored-journey-retired-once', restoreRevision,
       retiredHash: expectedOffline.m4Journey.retired.hash, generation: expectedOffline.m4Journey.generation });
     assert.deepEqual(result.errors, []); assert.deepEqual(result.externalRequests, []);
     result.passed = true; result.observations.push({ name: 'later-context-and-feedback', sourceIds: [first.context.sourceId, second.context.sourceId],

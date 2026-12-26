@@ -60,7 +60,7 @@ test('V06 class-proof-missing is unproved; noun substitution fails; exact v5r re
 
 test('V07 source-bound positive name/reading fixtures; enabled or unexplained Save fails', () => {
   assert.equal(proofs.size,56);
-  for (const key of ['aozora:000628#76','bunki-graded-n3-hashira-counter#242']) {
+  for (const key of ['aozora:000628#76','bunki-graded-n3-hashira-counter#242','mext:b_menu-houdou-mext_01683#257','bunki-graded-n3-hashira-counter#246']) {
     const proof = proofs.get(key), token = {s:proof.surface,r:proof.reading};
     const card = {word:token.s,reading:token.r,gloss:`a ${proof.kind} in this text`,take:{disabled:true},reason:'So it can’t be saved here.',reasonVisible:true};
     const args={article:proof.article,index:proof.index,token,proof,card};
