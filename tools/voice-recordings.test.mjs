@@ -313,6 +313,47 @@ describe('no credit for new recordings', () => {
     expect(await app.read('article:a', ['一。', '二。', '三。'])).toBe('error:no-recording');
     expect(app.played).toEqual(['article:a|一。']);
   });
+  describe("a sentence the voice's maker refuses", () => {
+    const never = () =>
+      Response.json({ error: 'voice-unavailable', reason: 'sentence-refused' }, { status: 502 });
+    const but = (...refused) => ({ speak: (text) => (refused.includes(text) ? never() : clip()) });
+    it('is passed over: the text is read to its end, and the end says so', async () => {
+      const app = host(but('二。'));
+      expect(await app.read('article:a', ['一。', '二。', '三。', '四。'])).toBe(
+        'done:sentence-left-out',
+      );
+      expect(app.played).toEqual(['article:a|一。', 'article:a|三。', 'article:a|四。']);
+      expect(voiceLineOf('sentence-left-out')).toEqual([
+        '声にできない文をとばしました。',
+        'A sentence with no voice was passed over.',
+      ]);
+      // heard again: what was refused is not asked for a second time
+      await app.read('article:a', ['一。', '二。', '三。', '四。']);
+      expect(app.asked.speak.filter((text) => text === '二。')).toHaveLength(1);
+    });
+    it('read alone, it ends the read with a reason no second tap is offered for', async () => {
+      const app = host(but('二。'));
+      expect(await app.read('article:a', ['二。'])).toBe('error:sentence-refused');
+      expect(voiceLineOf('sentence-refused')).toEqual([
+        '読み上げられませんでした。',
+        "This couldn't be read aloud.",
+      ]);
+    });
+    it('is no way through a voice that refuses everything', async () => {
+      const app = host({ speak: never });
+      const all = ['一。', '二。', '三。', '四。', '五。', '六。', '七。', '八。'];
+      expect(await app.read('article:a', all)).toBe('error:sentence-refused');
+      expect(app.played).toEqual([]);
+      expect(app.asked.speak.length).toBeLessThan(all.length);
+    });
+    it('a voice that is only busy still ends the read, as before', async () => {
+      const app = host({
+        speak: (text) => (text === '二。' ? new Response('{}', { status: 503 }) : clip()),
+      });
+      expect(await app.read('article:a', ['一。', '二。', '三。'])).toMatch(/^error:/u);
+      expect(app.played).toEqual(['article:a|一。']);
+    });
+  });
   it('what the host keeps is known beforehand, so a speaker can show that it has nothing to say yet', async () => {
     const snow = await clipKey('雪だ。', await voiceForSeed('word:雨'));
     const app = host({
@@ -527,6 +568,23 @@ describe('the route', () => {
         falSynthesize(text, { ...options, fetch: async () => new Response('no', { status: 403 }) }),
     });
     expect((await ask(route, '風。')).status).toBe(502);
+  });
+  it('a text the provider will not take is named so, and nothing else is', async () => {
+    const route = createSpeakRoute({
+      falKey: () => 'k',
+      synthesize: (text, options) =>
+        falSynthesize(text, {
+          ...options,
+          fetch: async () => new Response('no', { status: text === '風。' ? 422 : 500 }),
+        }),
+    });
+    const wind = await ask(route, '風。');
+    expect([wind.status, await wind.json()]).toEqual([
+      502,
+      { error: 'voice-unavailable', reason: 'sentence-refused' },
+    ]);
+    const rain = await ask(route, '雨。');
+    expect([rain.status, await rain.json()]).toEqual([502, { error: 'voice-unavailable' }]);
   });
   it('on a Node server the recordings’ own folder answers too, by the very words and the voice', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'bunki-recordings-'));

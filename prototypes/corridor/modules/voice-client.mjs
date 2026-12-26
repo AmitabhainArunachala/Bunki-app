@@ -485,6 +485,8 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
         // nothing kept of it, and no credit (or no key) for a new one
         if (body?.reason === 'no-balance') endpoint.noneNew?.();
         if (body?.reason === 'no-balance' || (code === 'voice-unavailable' && endpoint.makesNew?.() === false)) code = 'no-recording';
+        // the voice's maker will not say this one text, however often it is asked: no matter of being busy
+        else if (body?.reason === 'sentence-refused') code = 'sentence-refused';
         throw new VoiceError(code, response.status);
       }
       const contentType = response.headers.get('Content-Type') || '';
