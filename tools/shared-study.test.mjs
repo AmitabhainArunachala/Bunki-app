@@ -372,6 +372,7 @@ describe('Bunki canonical shared study consumer', () => {
         localStorage: {
           getItem: (key) => values.get(key) || null,
           setItem: (key, value) => values.set(key, value),
+          removeItem: (key) => values.delete(key),
         },
       });
       const result = await context.sharedStudyRuntime();
