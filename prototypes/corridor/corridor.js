@@ -1,6 +1,7 @@
 import { calendarPlan, calendarExcerpt } from './modules/calendar-context.mjs';
 import { calendarSlots, calendarView, calendarPress, calendarMember } from './modules/calendar-display.mjs';
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
+import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions } from './modules/lookup-rows.mjs';
@@ -4194,6 +4195,7 @@ function ensureDictionaryIndex() {
           dictionaryWorkerRequest('init', {
             indexUrl: new URL(DICTIONARY_INDEX_PATH, document.baseURI).href,
             coreUrl: new URL(DICTIONARY_CORE_PATH, document.baseURI).href,
+            articleWords: articleWordRows(),
           }),
         )
         .then((message) => {
@@ -4201,6 +4203,7 @@ function ensureDictionaryIndex() {
             mode: 'worker',
             performanceRecord: message.result.performance,
           });
+          addArticleWordDetails(D.dictionaryDetails ||= new Map());
           return D.dictionaryIndex;
         });
   dictionaryIndexPromise = opening.catch((err) => {
@@ -39279,14 +39282,7 @@ function renderWordNode(sheet, node, owner = sheet) {
     sheet.append(warning, retry);
   }
   if (details.length) {
-    const credit = el('p', 'dictionary-credit');
-    credit.append(document.createTextNode('JMdict · EDRDG · '));
-    const licence = el('a', null, 'CC BY-SA 4.0');
-    licence.href = 'https://www.edrdg.org/edrdg/licence.html';
-    licence.target = '_blank';
-    licence.rel = 'noreferrer';
-    credit.append(licence);
-    toSources(sheet, credit);
+    toSources(sheet, entryCredit(details, { el, tx }));
   }
   renderConjugation(sheet, node.id, own?.p);
   if (!personalHost) renderAiTutor(sheet, node, own);
