@@ -15,8 +15,7 @@
  *   ask      (prompt) => Promise of Claude's answer; without it "Check my sentence" is not offered
  *   open     (word, reading) => opens that word's own page;  kanji  (character) => opens the kanji's page
  *   state    a plain object that outlives the drawing: where the reader stood;  openWide  begin with the entry beside the pictures
- *   sized    ({ sheet, whole, wide }) => the sheet's width in px, and whether it stands beside the pictures
- * The place may set --app-foot on the host: the height at the sheet's foot that belongs to the place's own buttons.
+ *   old      () => show the page the place had for this word before; without it the entry has no such line
  */
 export function mount(host, word, app) {
   const { data: ENTRY, works: WORKS, pages: PAGES, levels: LEVELS } = word;
@@ -327,7 +326,6 @@ export function mount(host, word, app) {
     root.style.setProperty('--room', `${room - GAP}px`);
     root.classList.toggle('one', W >= WIDE && room - GAP < PRINT * 2);
     root.classList.toggle('whole', whole);
-    app.sized?.({ sheet: W >= WIDE ? px : W, whole, wide: open });
     $$('[data-pane]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === pane)));
     const p = Math.round((px / W) * 100);
     grip.setAttribute('aria-valuenow', p);
@@ -800,8 +798,6 @@ export function mount(host, word, app) {
       note.append(held);
       if (p.why) {
         const why = el('p', `Why it is here: ${p.why} `);
-        const c = ENTRY.claims[p.c];
-        if (c.s === 'ai_draft') why.append(el('span', 'AI', 'mk'));
         note.append(why);
       }
       $('.at', bar).textContent = ids.length > 1 ? `${i + 1} of ${ids.length}` : '';
@@ -1064,17 +1060,17 @@ export function mount(host, word, app) {
   watch.observe(host);
   fit();
   if (keep.get('bunki.entry.trust') === 'verified') trust('verified', true);
+  if (app.old) {
+    // the place still has a page of its own for this word
+    $('#old').hidden = false;
+    $('#old').addEventListener('click', () => app.old());
+  }
   if (!study) {
     root.classList.add('guest');
-    const block = $('#meaning');
-    if (block) {
-      const gist = el('div');
-      gist.id = 'gist';
-      gist.append(ja('span', ENTRY.reading), el('span', ENTRY.card.lead));
-      root.append(gist);
-      // until the picture that says the meaning has come up
-      new IntersectionObserver(([q]) => gist.classList.toggle('seen', q.intersectionRatio >= 0.4 || rect(block).top < 0), { root: wall, threshold: [0, 0.4] }).observe(block);
-    }
+    const gist = el('div');
+    gist.id = 'gist';
+    gist.append(ja('span', ENTRY.reading), el('span', ENTRY.card.lead));
+    root.append(gist);
   }
   status();
   return {

@@ -244,10 +244,10 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER)('an entry in a br
     it('hides every AI draft on request, shows the whole picture, and keeps a practice answer', async () => {
       const page = await open('rich');
       await page.locator('#full').click();
-      await page.locator('[data-trust="verified"]').first().click();
+      await page.locator('.seg [data-trust="verified"]').click();
       await expect.poll(() => page.locator('#entry .core').isVisible()).toBe(false);
       expect(await page.locator('#m1 .g').isVisible()).toBe(true);
-      await page.locator('[data-trust="all"]').first().click();
+      await page.locator('.seg [data-trust="all"]').click();
       await page.locator('#open .eye').click();
       await expect
         .poll(() => page.locator('.closer img').evaluate((i) => i.naturalWidth))
