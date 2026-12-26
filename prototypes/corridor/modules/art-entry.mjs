@@ -175,11 +175,14 @@ export function createArtEntries({
    * `seq` is the dictionary number the page has settled on. Until it has one, only a word whose spelling and reading name a
    * single entry (`sole`) is drawn; any other waits for the number, and `settled` ends the wait.
    */
+  const failed = new Map(); // slug -> when it did not load
+  const RETRY = 15_000;
   function place(sheet, owner, node, { word, reading, seq = null, settled = false }) {
     const hits = find(word, reading);
     const numbered = seq != null && seq !== '';
     const hit = numbered ? hits.find((e) => String(e.seq) === String(seq)) : hits.length === 1 && !settled ? hits[0] : null;
-    if (!hit) {
+    // a page that has just come back because its entry did not load is not hidden again by the redraw that follows
+    if (!hit || performance.now() - (failed.get(hit.slug) ?? -RETRY) < RETRY) {
       if (owner !== sheet && owner.dataset.art) leave(owner);
       return;
     }
@@ -208,6 +211,7 @@ export function createArtEntries({
       now('on');
     }).catch((e) => {
       console.warn('art entry', hit.slug, e);
+      failed.set(hit.slug, performance.now());
       for (const s of sheets) leave(s);
     });
   }
