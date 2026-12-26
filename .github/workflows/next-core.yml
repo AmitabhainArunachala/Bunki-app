@@ -10,6 +10,9 @@
 # not the sum, sets the time. Part 4 holds the few files that measure real seconds and runs them one
 # at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
+# The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
+# old main file only gets shorter (scripts/ci/old-file-wall.mjs), and the types hold.
+#
 # The whole battery (ci.yml) still runs on the same pull request. Its results are information:
 # the gates that are red there are a list to work down, not the door.
 name: next core
@@ -125,9 +128,39 @@ jobs:
             ${{ runner.temp }}/next-core/walk
           retention-days: 14
           if-no-files-found: warn
+  walls:
+    name: next / core · walls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No key in what this change adds
+        env:
+          GITLEAKS: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          FROM: origin/${{ github.base_ref || 'next' }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" "$GITLEAKS"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          bash scripts/ci/keys-wall.sh "$RUNNER_TEMP/gitleaks" "$FROM"
+      - name: The old main file may only get shorter
+        if: ${{ !cancelled() }}
+        env:
+          FROM: origin/${{ github.base_ref || 'next' }}
+        run: node scripts/ci/old-file-wall.mjs "$FROM"
+      - uses: ./.github/actions/ci-setup
+        if: ${{ !cancelled() }}
+        with:
+          browsers: ''
+      - name: The types of the clean packages
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
   core:
     name: next / core
-    needs: part
+    needs: [part, walls]
     # always(), so a failed, timed-out or cancelled part makes this job fail rather than be skipped
     if: ${{ always() }}
     runs-on: ubuntu-24.04
@@ -136,7 +169,12 @@ jobs:
       - name: Every part passed
         env:
           PARTS: ${{ needs.part.result }}
+          WALLS: ${{ needs.walls.result }}
         run: |
+          if [ "$WALLS" != success ]; then
+            echo "::error title=next / core::a wall did not hold (result: $WALLS)"
+            exit 1
+          fi
           if [ "$PARTS" != success ]; then
             echo "::error title=next / core::a part did not pass (result: $PARTS)"
             exit 1
