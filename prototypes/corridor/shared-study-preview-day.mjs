@@ -3,6 +3,39 @@ import {dayBounds,newCardLimit,payloadHash} from './vendor/shared-study-engine/c
 /** The record of a device that is paired with nothing. */
 export const PREVIEW_SCOPE='test-bunki-shared-preview';
 
+const NAMED='bunki-shared-study:preview-install:v1',BEGUN='bunki-shared-study:preview-install:begun';
+
+/** The names under which this device's own database holds trial records. Nothing is made here: a database that is not there
+ * stays away, another learner's record is left out, and a browser that cannot say gives none. */
+async function heldNames(databases,databaseName) {
+  try {
+    if (!(await databases.databases()).some(({name})=>name===databaseName)) return [];
+    const answer=request=>new Promise((resolve,reject)=>{ request.onsuccess=()=>resolve(request.result); request.onerror=request.onblocked=()=>reject(Error('preview-names-unread')); });
+    const database=await answer(databases.open(databaseName));
+    try {
+      const keys=await answer(database.transaction('replicas','readonly').objectStore('replicas').getAllKeys());
+      return keys.map(key=>JSON.parse(key)).filter(([environment,learner,installation])=>environment===PREVIEW_SCOPE&&learner===PREVIEW_SCOPE&&String(installation).startsWith('test-bunki-')).map(row=>row[2]);
+    } finally { database.close(); }
+  } catch { return []; }
+}
+
+/** The name of this device's own record, and whether that record is there. The name used to be written after the record was
+ * made, and a browser may write it to the disk seconds later than the record: a first visit cut off in between left the
+ * answers under a name nobody knew. Now the name is written first, and a device that lost it gets its record back when
+ * its database holds exactly one. Of several, none is taken by guess and all of them stay. `keep` is for the opened record. */
+export async function ownInstallation({storage,databaseName,names,databases}) {
+  const keep=installation=>{ if (names.getItem(NAMED)===installation) return; names.setItem(NAMED,installation); names.removeItem(BEGUN); };
+  const named=names.getItem(NAMED);
+  if (named) return {installation:named,existing:true,keep};
+  const begun=names.getItem(BEGUN);
+  if (begun&&await storage.read({environment:PREVIEW_SCOPE,learner:PREVIEW_SCOPE,installation:begun})) return {installation:begun,existing:true,keep};
+  const held=await heldNames(databases,databaseName);
+  if (held.length===1) return {installation:held[0],existing:true,keep};
+  const installation=begun||`test-bunki-${crypto.randomUUID()}`;
+  names.setItem(BEGUN,installation);
+  return {installation,existing:false,keep};
+}
+
 /** The unpaired trial's own record, and no other learner's. */
 function requireTrial(scope) {
   if (scope?.learner!==PREVIEW_SCOPE||scope.environment!==PREVIEW_SCOPE||!String(scope.installation).startsWith('test-bunki-')) throw Error('preview-scope-required');

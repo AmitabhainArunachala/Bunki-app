@@ -190,9 +190,22 @@ const up = async (page) => {
 };
 const room = (page) => page.frameLocator('iframe[data-study-room-frame]');
 const place = (page, land) => (land.room ? room(page) : page).locator(land.see).first();
+/** Safari's engine reports a request that leaving the page cut off as an error of "access control checks". Access control
+ * is only ever asked between two origins, so on a file of this very address the sentence means the cut and nothing else; a
+ * file that is missing or refused still answers with its number and is caught by that. */
+const HOST = new URL(BASE).host;
+const cutOff = (line) => {
+  const file = /^uncaught: (.*) due to access control checks\.?$/.exec(line)?.[1];
+  return !!file && (file.includes(`/${HOST}/`) || file.startsWith(`${HOST}/`));
+};
 /** the notes are asked for at /__feedback, and an address without them answers 404: that is not a fault of a screen */
 const faults = (log) =>
-  log.filter((line) => !/__feedback/.test(line) && !/^console: Failed to load resource/.test(line));
+  log.filter(
+    (line) =>
+      !/__feedback/.test(line) &&
+      !/^console: Failed to load resource/.test(line) &&
+      !(ENGINE === 'webkit' && cutOff(line)),
+  );
 
 /** How far the page, and the Study Room in it, runs past the side of the screen, in pixels. */
 const pastTheSide = (page) =>

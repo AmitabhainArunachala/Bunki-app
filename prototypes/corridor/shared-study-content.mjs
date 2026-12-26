@@ -140,6 +140,33 @@ export async function loadSharedContent({fetcher=globalThis.fetch}={}) {
   return {content:decodeSharedContent(binding,Object.fromEntries(SHARED_DECKS.map((id,i)=>[id,packs[i]])),pin),binding};
 }
 
+/** Connect the engine so that its queue answers at once. Over the whole catalog the engine puts the learner's "study next"
+ * and "skip" marks on complete cards and then walks through every part of each one: most of the wait between two cards.
+ * Here the engine still selects and sorts the cards, and its own ordering rule (`order`) runs over their names alone:
+ * the same cards in the same order. Within one step of the page the list of cards being learned is read once. */
+export async function connectQuickQueue(engine, options, order) {
+  const marks = options.getIntentProjection;
+  let selecting = false, learning = null;
+  const connected = await engine.connect({...options,getIntentProjection:()=>selecting?null:marks()});
+  const select = asked => { selecting = true; try { return connected.queue(asked); } finally { selecting = false; } };
+  return Object.freeze({...connected,queue(asked = {}) {
+    const projection = connected.readProjection();
+    if (asked.learningOnly) {
+      const scope = asked.module ?? 'all';
+      if (learning?.projection !== projection || learning.scope !== scope) {
+        const kept = learning = {projection,scope,entries:select(asked)};
+        queueMicrotask(()=>{ if (learning === kept) learning = null; });
+      }
+      return [...learning.entries];
+    }
+    const ready = select(asked), intents = marks();
+    if (!intents) return ready;
+    const begun = entry => !!projection.tasks[entry.taskKey]?.card || !!projection.introductions[entry.taskKey];
+    const unseen = new Map(ready.filter(entry=>!begun(entry)).map(entry=>[entry.taskKey,entry]));
+    return [...ready.filter(begun),...order([...unseen.keys()],intents,projection).ordered.map(key=>unseen.get(key))];
+  }});
+}
+
 /** Bind the canonical loader to this exact reviewed catalog and build artifact.
  * This validates metadata only; the canonical loader authenticates gzip/JSON,
  * and prepareOfflineDictionary authenticates each actual passage/token source. */
