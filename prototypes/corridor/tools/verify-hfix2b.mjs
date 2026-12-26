@@ -51,7 +51,7 @@ import { chromium, webkit } from 'playwright-core';
 import { startCorridorDev } from '../../../scripts/serve-corridor-dev.mjs';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { restoreAppFixture } from './record-fixture-support.mjs';
-import { installOracle } from './repair-drift-glosses.mjs';
+import { installOracle, provenGloss } from './repair-drift-glosses.mjs';
 import { CLIP_CAP, looksClipped } from './gloss-text.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -442,18 +442,11 @@ try {
         !!headline && !looksClipped(headline) && !headline.endsWith('to confi'), JSON.stringify(headline));
       // r2 · without the benefit of the doubt. The detector above calls a 32-character tail whole
       // unless the corpus spells out a longer word beginning with it, and it takes "a" and "i" as
-      // words, so "pleasantl" and "rich i" passed it. At the old cap a gloss must PROVE it ends on
-      // a word: a known whole word of three letters or more. At any length it must not end on a
-      // separator, a space or an open parenthesis.
-      const endsOnWord = (s) => {
-        const m = /([A-Za-z][A-Za-z'-]*)[)"'’.!?]*$/u.exec(s);
-        return !!m && m[1].length >= 3 && oracle.words.has(m[1].toLowerCase());
-      };
-      const structural = (s) => /[\s([,;]$/u.test(s)
-        || (s.match(/\(/gu) || []).length > (s.match(/\)/gu) || []).length;
+      // words, so "pleasantl" and "rich i" passed it. Check the reviewed lines verbatim and
+      // require a known word of at least three letters at every unreviewed 32-character cut.
       const glossRows = rows.filter((row) => Array.isArray(row) && typeof row[2] === 'string');
       const atCap = glossRows.filter((row) => row[2].length === CLIP_CAP);
-      const unproven = glossRows.filter((row) => structural(row[2]) || (row[2].length === CLIP_CAP && !endsOnWord(row[2])));
+      const unproven = glossRows.filter((row) => !provenGloss(row, oracle));
       check(`${tag} · KH1-3 r2 every gloss the sky is served ends on a whole word, none left at the 32-character cut`,
         glossRows.length > 0 && unproven.length === 0,
         `${glossRows.length} glosses, ${atCap.length} at the cap, ${unproven.length} unproven`

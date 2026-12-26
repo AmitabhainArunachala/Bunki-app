@@ -61,6 +61,7 @@ export const BATCH3_DYNAMIC_SOURCES = Object.freeze({
   hfix2b: Object.freeze([
     'prototypes/drift/data/wbig.json',
     'prototypes/corridor/data/share_alike/words.json',
+    'prototypes/corridor/tools/word-corrections.json',
   ]),
 });
 const shared = 'prototypes/corridor/tools/verify-contrast-sweep.mjs';
