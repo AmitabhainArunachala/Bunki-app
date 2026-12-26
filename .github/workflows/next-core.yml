@@ -4,7 +4,7 @@
 # passes only when every part passes. Each part builds the site with the production builder. Four
 # parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
 # verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
-# 27 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
+# 27 checks in Chromium and again in WebKit), lint, formatting and one request for every packaged path (scripts/ci/smoke.sh)
 # on its own runner, so no second browser competes with the shared-study browser verifier. The unit
 # test files are split by their measured time
 # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
@@ -12,7 +12,8 @@
 # at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
 # The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
-# old main file only gets shorter, the test inventory and release match the checkout, and the types hold.
+# old main file only gets shorter, the inventory and release match the checkout, the full plan
+# fits its job budgets, the proof contracts pass, and the types hold.
 # PRs into next run core instead of the full battery. Audit findings warn there only.
 # Manual runs, full CI and both Pages paths still require a successful audit.
 name: next core
@@ -77,10 +78,11 @@ jobs:
       # digest of the verified build, as the battery gives them. The digest is read back from the
       # same verification the battery's build job runs.
       - name: Build the site with the production builder and verify it
+        id: build
         run: |
           node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$CORE_OUT/build.json"
           node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$CORE_OUT/artifact.json"
-          digest="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).artifactSha256)" "$CORE_OUT/artifact.json")"
+          digest="$(jq -er .artifactSha256 "$CORE_OUT/artifact.json")"
           test -n "$digest"
           echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
           echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
@@ -88,7 +90,7 @@ jobs:
       - name: Start the learner walk, the lint and the format check
         if: ${{ matrix.part == 'walk' }}
         run: |
-          bash scripts/prototype/core-step.sh start walk node scripts/prototype/learner-walk.mjs --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk"
+          bash scripts/prototype/core-step.sh start walk node scripts/prototype/learner-walk.mjs --engine chromium --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk/chromium"
           bash scripts/prototype/core-step.sh start lint npm run lint
           bash scripts/prototype/core-step.sh start format npm run format:check
       # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
@@ -118,13 +120,23 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
-      - name: Learner walk, 27 checks against the built site
+      - name: Learner walk in Chromium, 27 checks against the built site
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
-          bash scripts/prototype/core-step.sh report walk 'Learner walk' '^FAIL'
+          bash scripts/prototype/core-step.sh report walk 'Chromium learner walk' '^FAIL'
+      - name: Learner walk in WebKit, 27 checks against the same build
+        if: ${{ !cancelled() && matrix.part == 'walk' }}
+        run: |
+          bash scripts/prototype/core-step.sh run walk-webkit 'WebKit learner walk' '^FAIL' \
+            node scripts/prototype/learner-walk.mjs --engine webkit --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk/webkit"
       - name: Ask once for every packaged path, dictionary and licence
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: bash scripts/ci/smoke.sh
+      - name: Verify that the tested package still matches the build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$CORE_OUT/artifact-after.json"
+          test "$(jq -er .artifactSha256 "$CORE_OUT/artifact-after.json")" = "$KAIRO_VERIFIED_ARTIFACT_SHA256"
       - name: Keep the logs, the walk's results and its screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -135,6 +147,7 @@ jobs:
             ${{ runner.temp }}/next-core/unit.json
             ${{ runner.temp }}/next-core/build.json
             ${{ runner.temp }}/next-core/artifact.json
+            ${{ runner.temp }}/next-core/artifact-after.json
             ${{ runner.temp }}/next-core/walk
           retention-days: 14
           if-no-files-found: warn
@@ -180,7 +193,34 @@ jobs:
         run: |
           node scripts/ci/framework-rosters.mjs
           npm run release:verify
-          node --test scripts/release/release.test.mjs
+      - name: Validate the full schedule and list missing release timings
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/battery.mjs plan --scope full --out "$RUNNER_TEMP/core-plan.json"
+      # The gate-evidence contract launches a real pytest child with the receipt plugin.
+      - uses: actions/setup-python@v5
+        if: ${{ !cancelled() }}
+        with:
+          python-version: '3.12'
+      - name: Install pytest for the release evidence contract
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install pytest==8.4.2
+      - name: Check release, proof and retry contracts with complete Node test results
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/run-node-suite.mjs --out "$RUNNER_TEMP/core-contracts.json" --
+          scripts/release/release.test.mjs
+          scripts/ci/receipts.test.mjs
+          scripts/ci/ledger.test.mjs
+          scripts/ci/verification-admission.test.mjs
+          scripts/ci/gate-evidence.test.mjs
+      - name: Retain failed contract details
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-contracts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-contracts.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: The types of the clean packages
         if: ${{ !cancelled() }}
         run: npm run typecheck

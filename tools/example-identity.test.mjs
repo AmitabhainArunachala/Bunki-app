@@ -14,6 +14,7 @@ const index = data('share_alike/dict-v2/index');
 const dict = data('share_alike/dict').words;
 const terms = new Set([
   '履く',
+  'いる',
   '入る',
   'ならう',
   'とける',
@@ -102,6 +103,9 @@ const api = runInNewContext(
       'dictionaryReadingSummaries',
       'dictionaryRowBySeq',
       'readerReadingFits',
+      'TE_FORM_AUXILIARY',
+      'TE_FORM_NOTE',
+      'markTeFormAuxiliaries',
       'articleEnglish',
     ]),
     corridorDeclarations('modules/dictionary.mjs', [
@@ -109,6 +113,15 @@ const api = runInNewContext(
       'dictionaryReadingSupportsForm',
       'dictionaryCoreMatch',
       'dictionaryRowsForForm',
+      'dictionaryAnsweredForm',
+      'dictionaryRowsReadAs',
+      'dictionaryShardNumber',
+      'dictionaryShardId',
+      'narrowLemmaEntries',
+      'teFormAnswer',
+      'teFormSenseGlosses',
+      'readingForm',
+      'kanaIru',
       'dictionaryRowsFor',
       'dictionaryDetailRowsFor',
       'exampleKanji',
@@ -128,7 +141,7 @@ const api = runInNewContext(
       'readerJoinedToken',
       'exampleOrder',
     ]),
-    '({inflateExampleToken,exampleIdentity,exampleTokenIsWord,bankExamplesFor,wordExamples,exampleOrder,ownSentenceExample})',
+    '({inflateExampleToken,exampleIdentity,exampleTokenIsWord,bankExamplesFor,wordExamples,exampleOrder,ownSentenceExample,markTeFormAuxiliaries,dictionaryShardId})',
   ].join('\n'),
   env,
 );
@@ -339,6 +352,33 @@ test('a kana entry needs positive sense evidence on a shared reading, including 
     assert.equal(copy.from, from);
   } finally {
     D.passages = [];
+  }
+});
+
+test('only a resolved auxiliary keeps the sentence of 済んでいます on its いる card', () => {
+  const passage = data('articles/bunki-read-n2-forgetting-curve');
+  const from = { passage: passage.id, index: 431 };
+  const auxiliary = { ...entry('いる', 'いる', '1577980'), from };
+  const need = { ...entry('いる', 'いる', '1546640'), from };
+  const stem = passage.tokens[from.index];
+  assert.equal(stem.s, 'い');
+  D.passages = [passage];
+  try {
+    api.markTeFormAuxiliaries(passage.tokens);
+    assert.equal(api.ownSentenceExample(auxiliary), null);
+    const shard = data('share_alike/dict-v2/' + api.dictionaryShardId(auxiliary.seq));
+    const row = shard.entries.find((r) => String(r[0]) === auxiliary.seq);
+    assert.ok(row);
+    D.dictionaryDetails.set(auxiliary.seq, row);
+    const own = api.ownSentenceExample(auxiliary);
+    assert.equal(own?.tokens[own.targetOffset], stem);
+    assert.equal(api.ownSentenceExample(need), null);
+    assert(!matches(auxiliary, { ...stem }));
+    stem.seq = need.seq;
+    assert.equal(api.ownSentenceExample(auxiliary), null);
+  } finally {
+    D.passages = [];
+    D.dictionaryDetails.delete(auxiliary.seq);
   }
 });
 

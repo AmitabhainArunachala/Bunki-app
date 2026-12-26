@@ -11,11 +11,13 @@ const commands = snapshot => snapshot.documents.filter(row => row.collection ===
   .map(row => row.value).sort((a, b) => a.committedRevision - b.committedRevision);
 const migration = snapshot => snapshot.documents.find(row => row.collection === 'kairo:migration' && row.id === 'manifest')?.value;
 
-export function assertRestoredJourney({ checkpoint, after, expectedRecord, manifest }) {
+export function assertRestoredJourney({
+  checkpoint, after, expectedRecord, expectedArchive = checkpoint.archive, backupVersion = 2, manifest,
+}) {
   const imported = expectedRecord.m4Journey;
   assert.ok(imported, 'This flow restores a journey');
   assert.deepEqual(after.installation, checkpoint.installation);
-  assert.deepEqual(after.archive, checkpoint.archive);
+  assert.deepEqual(after.archive, expectedArchive);
   for (const kind of ['operation', 'actor', 'outbox'])
     assert.deepEqual(after.rows.filter(row => row.kind === kind), checkpoint.rows.filter(row => row.kind === kind), kind);
   const { accountId, learnerId } = checkpoint.installation.binding;
@@ -28,7 +30,7 @@ export function assertRestoredJourney({ checkpoint, after, expectedRecord, manif
   const history = commands(after);
   assert.deepEqual(history.slice(0, before.length), before, 'All checkpoint commands survive intact');
   const [restore, ...later] = history.slice(before.length);
-  assert.equal(restore.type, 'host.restore/2');
+  assert.equal(restore.type, `host.restore/${backupVersion}`);
   assert.deepEqual(restore.scope, scope);
   assert.equal(restore.beforeRevision, checkpoint.revision);
   assert.equal(restore.committedRevision, checkpoint.revision + 1);

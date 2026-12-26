@@ -131,7 +131,7 @@ function result(command, args, dir, framework, mode) {
     errors: receipt.errors,
     path,
   });
-  return { receipt, status: run.status };
+  return { receipt, status: run.status, stderr: run.stderr };
 }
 function playwright(mode) {
   const dir = join(evidence, `playwright-${mode}`);
@@ -358,9 +358,13 @@ function vitest(mode) {
     config = join(dir, 'vitest.config.mjs');
   const api = pathToFileURL(resolve(root, 'node_modules/vitest/dist/index.js')).href;
   const focused = mode === 'only' ? '.only' : '';
+  const blockers =
+    mode === 'blockers'
+      ? "test.skip('skipped example',()=>{});test.todo('pending example');test('failed example',()=>expect(1).toBe(2));"
+      : '';
   writeFileSync(
     spec,
-    `import{test,expect}from${JSON.stringify(api)};test${focused}('keep',()=>expect(1).toBe(1));test('other',()=>expect(2).toBe(2));\n`,
+    `import{test,expect}from${JSON.stringify(api)};test${focused}('keep',()=>expect(1).toBe(1));test('other',()=>expect(2).toBe(2));${blockers}\n`,
   );
   writeFileSync(
     config,
@@ -391,6 +395,14 @@ function vitest(mode) {
     mode,
   );
 }
+test('the release log identifies the file, test and reason for each rejected Vitest result', () => {
+  const { receipt, stderr } = vitest('blockers');
+  assert.equal(receipt.fullAcceptance, false);
+  assert.match(stderr, /skipped case\.test\.mjs skipped example/u);
+  assert.match(stderr, /todo case\.test\.mjs pending example/u);
+  assert.match(stderr, /failed case\.test\.mjs failed example/u);
+  assert.doesNotMatch(stderr, /case\.test\.mjs keep/u);
+});
 test('real Vitest focus and testNamePattern controls cannot promote partial execution', () => {
   const good = vitest('pass');
   assert.equal(good.status, 0);

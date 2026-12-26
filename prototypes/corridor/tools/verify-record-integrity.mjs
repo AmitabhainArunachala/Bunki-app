@@ -16,6 +16,7 @@ import { chromium } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
 import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). A page that imports answers exactly that question, with
  * record-fixture-support's selectBackupFile checks, for as long as it lives: an interrupted or refused restore asks before
@@ -75,7 +76,7 @@ const engineVersion = browser.version();
 
 async function boot(page, prefix = '') {
   await page.goto(`${base}/${prefix}index.html?entry=shelf&ui=bi`);
-  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+  await page.waitForFunction(() => document.body?.dataset.ready === '1', null, { timeout: 30000 });
 }
 async function legacyArchive(page, { version = 3, turns = [], journals = [], malformed = false, hold = false } = {}) {
   await page.evaluate(async ({ version, turns, journals, malformed, hold }) => {
@@ -131,6 +132,12 @@ async function state(page) {
   let target = null;
   if (local.installed) try { target = await readAppRecordSnapshot(page); } catch (error) { local.targetReadError = error.message; }
   return { ...local, target, record: target?.record || null, archive: target?.archive?.turns || [] };
+}
+// A ready page can still be committing the first journey. Only writable
+// fixtures expect that transaction, before measuring a refusal or a restore.
+async function activeState(page) {
+  await waitForAppRecord(page, record => record.m4Journey?.revision >= 1, { description: 'initial active journey' });
+  return state(page);
 }
 async function legacyDisk(page) {
   return page.evaluate(async () => {
@@ -200,7 +207,11 @@ async function imported(page, value, reload = true) {
   await page.locator('#import-file').setInputFiles({ name: 'synthetic-record.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
   if (reload) {
     await page.waitForFunction((marker) => window.__integrityDocument !== marker, marker, { timeout: 20000 });
-    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+    await page.waitForFunction(() => document.body?.dataset.ready === '1', null, { timeout: 30000 });
+    if (value.record?.m4Journey) {
+      await waitForAppRecord(page, record => record.m4Journey?.retired?.id === value.record.m4Journey.id,
+        { description: 'retirement of the imported journey' });
+    }
   }
 }
 async function rejectedImport(page, value) {
@@ -312,19 +323,25 @@ try {
     assert.deepEqual((await state(b)).record.obslog.map((row) => row[3]), ['Synthetic note from A.', 'Synthetic note from B.']);
   });
   await test('interrupted-import-restores-old-record-and-entire-archive', async ({ context, page }) => {
-    const before = await state(page); await tray(page);
+    const before = await activeState(page); await tray(page);
     const point = await nativePause(context, page, { phase: 'before', match: 'restore' });
     const selecting = imported(page, incoming, false); selecting.catch(() => {});
     assert.equal((await reached(point)).nativeCompleted, false);
     await closePaused(point); await selecting.catch(() => {});
     const reopened = await context.newPage(); await boot(reopened);
-    sameLearner(before, await state(reopened));
+    sameLearner(before, await activeState(reopened));
     assert.deepEqual((await legacyDisk(reopened)).journals, []);
   }, { turns: [originalTurn] });
   await test('full-backup-restores-unreferenced-and-contextual-conversations', async ({ page }) => {
-    const before = await state(page); const value = await exported(page); await imported(page, value);
+    const before = await activeState(page);
+    const value = await exported(page);
+    assert.equal(value.version, 1, 'No operation journal for this conversation-only backup');
+    const checkpoint = await readAppRecordSnapshot(page);
+    await imported(page, value);
     const after = await state(page);
-    assert.deepEqual(after.archive, before.archive); assert.deepEqual(after.record, value.record);
+    assert.deepEqual(after.archive, before.archive);
+    assert.equal(after.target.revision, checkpoint.revision + 2);
+    assertRestoredJourney({ checkpoint, after: after.target, expectedRecord: value.record, backupVersion: 1, manifest: artifact });
   }, { turns: Array.from({ length: 32 }, (_, i) => ({ surface: i % 2 ? 'word-tutor' : 'chat', role: i % 3 ? 'assistant' : 'tutor', content: `Synthetic retained turn ${i}.`, model: 'fixture', ts: 1700000001000 + i, xid: i % 2 ? `exchange-${i}` : 'unreferenced', contextRef: `word:学校-${i}`, future: { keep: i } })) });
   await test('durable-chat-and-readings-survive-save-export-and-reselection', async ({ page }) => {
     await submitNote(page, 'Synthetic save without truncation.'); await boot(page);
@@ -336,14 +353,19 @@ try {
     assert.equal(restored.record.aiChat.length, 40); assert.equal(restored.record.aiReadings.length, 14);
   }, { record: { ...seed, aiChat: Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'tutor' : 'user', text: `Synthetic chat ${i}.` })), aiReading: { text: 'Synthetic current reading.', lv: 'N5', ts: 1700000000000 }, aiReadings: Array.from({ length: 14 }, (_, i) => ({ text: `Synthetic original reading ${i}.`, lv: 'N5', ts: 1700000001000 + i, provenance: { version: `reading-${i}` } })) }, extra: { 'kairo-ai-provider-v1': provider } });
   await test('committed-import-finalizes-after-interruption-with-identical-portable-record', async ({ context, page }) => {
-    const before = await state(page); await tray(page);
+    const before = await activeState(page); await tray(page);
     const point = await nativePause(context, page, { phase: 'after', match: 'restore' });
     const selecting = imported(page, backup(before.record, [incomingTurn]), false); selecting.catch(() => {});
     assert.equal((await reached(point)).nativeCompleted, true, 'native complete precedes app acknowledgment');
     await closePaused(point); await selecting.catch(() => {});
-    const reopened = await context.newPage(); await boot(reopened); const after = await state(reopened);
-    assert.deepEqual(after.record, before.record); assert.deepEqual(after.archive, [incomingTurn]);
-    assert.equal(after.target.revision, before.target.revision + 1); assert.equal(after.legacyRaw, before.legacyRaw);
+    const reopened = await context.newPage(); await boot(reopened);
+    await waitForAppRecord(reopened, record => record.m4Journey?.retired?.id === before.record.m4Journey.id,
+      { description: 'retirement after the committed restore was interrupted' });
+    const after = await state(reopened);
+    assertRestoredJourney({ checkpoint: before.target, after: after.target, expectedRecord: before.record,
+      expectedArchive: { version: 1, turns: [incomingTurn] }, backupVersion: 1, manifest: artifact });
+    assert.equal(after.target.revision, before.target.revision + 2);
+    assert.equal(after.legacyRaw, before.legacyRaw);
     assert.deepEqual((await legacyDisk(reopened)).journals, []);
   }, { turns: [originalTurn] });
   await test('unknown-record-during-import-quarantines-all-competing-bytes', async ({ context, page }) => {
@@ -371,7 +393,7 @@ try {
   }, { turns: [originalTurn] });
   for (const mode of ['quota', 'abort']) {
     await test(`${mode}-target-import-keeps-original-record-archive-and-custody`, async ({ page }) => {
-      const before = await state(page); const legacy = await legacyDisk(page);
+      const before = await activeState(page); const legacy = await legacyDisk(page);
       await armRecordWriteFailure(page, mode); await rejectedImport(page, incoming);
       assert.ok((await clearRecordWriteFailure(page)).fired > 0, 'native host restore fault must actually fire');
       const after = await state(page); sameLearner(before, after); assert.deepEqual(after.target.rows, before.target.rows);
@@ -418,7 +440,7 @@ try {
     await old.goto(`${base}/blank`); await legacyArchive(old, { version: 1, hold: true });
   } });
   await test('versionchange-revokes-record-access-without-clobbering', async ({ context, page }) => {
-    const before = await state(page);
+    const before = await activeState(page);
     const upgrader = await context.newPage(); await upgrader.goto(`${base}/blank`);
     await upgrader.evaluate((databaseName) => new Promise((done, fail) => {
       const req = indexedDB.open(databaseName, 2); req.onsuccess = () => { req.result.close(); done(); }; req.onerror = () => fail(req.error);
@@ -445,6 +467,7 @@ try {
     }, { beforeBoot: (page) => legacyArchive(page, { version: malformed ? 3 : 4, malformed, turns: [originalTurn] }) });
   }
   await test('new-backup-rejects-inconsistent-digests-counts-and-legacy-evidence', async ({ page }) => {
+    await activeState(page);
     const value = await exported(page);
     for (const mutate of [
       (copy) => { copy.counts.archiveTurns += 1; },
@@ -462,7 +485,9 @@ try {
     }
   }, { turns: [{ ...originalTurn, xid: '__proto__', contextRef: 'word:学校' }] });
   await test('foreground-observation-survives-pagehide-and-owner-reload-exactly-once', async ({ page }) => {
-    const before = await waitForAppRecord(page, (record) => record.obslog.some((row) => row[1] === 'params'), { description: 'foreground invalid-parameter observation' });
+    const before = await waitForAppRecord(page, (record) =>
+      record.m4Journey?.revision >= 1 && record.obslog.some((row) => row[1] === 'params'),
+      { description: 'initial journey and foreground invalid-parameter observation' });
     assert.equal(before.obslog.length, 1, 'one acknowledged observation despite repeated render requests');
     assert.deepEqual(before.obslog[0].slice(1), ['params', 'fsrs', 'length']);
     await page.goto(`${base}/blank`); assert.deepEqual((await readAppRecordSnapshot(page)).record, before);
@@ -475,18 +500,18 @@ try {
     await a.goto(`${base}/blank`);
     const b = await context.newPage(); await boot(b); await submitNote(b, 'Owner changed during history navigation.');
     await a.evaluate(() => history.back());
-    await a.waitForFunction(() => location.pathname.endsWith('/index.html') && document.body.dataset.ready === '1'); await tray(a);
+    await a.waitForFunction(() => location.pathname.endsWith('/index.html') && document.body?.dataset.ready === '1'); await tray(a);
     observations.historyUsedBfcache = await a.evaluate(() => window.__sameDocumentMarker === true && window.__restoredFromBfcache === true);
     assert.equal(await a.inputValue('#note-input'), 'History navigation draft.');
     await submitNote(a, 'History navigation draft.', { refused: true });
     assert.equal((await state(a)).record.obslog.length, 1); assert.deepEqual(await a.evaluate(() => window.__KAIRO_AI__.logAll()), []);
     await b.close(); await a.evaluate(() => { window.__beforeOwnerReload = true; });
-    await a.click('#record-reload'); await a.waitForFunction(() => !window.__beforeOwnerReload && document.body.dataset.ready === '1');
+    await a.click('#record-reload'); await a.waitForFunction(() => !window.__beforeOwnerReload && document.body?.dataset.ready === '1');
     await submitNote(a, 'History navigation draft.');
     assert.deepEqual((await state(a)).record.obslog.map((row) => row[3]), ['Owner changed during history navigation.', 'History navigation draft.']);
   });
   await test('refused-high-id-import-preserves-subsequent-archive-appends', async ({ page }) => {
-    const before = await state(page); const legacy = await legacyDisk(page);
+    const before = await activeState(page); const legacy = await legacyDisk(page);
     await armRecordWriteFailure(page, 'quota');
     await rejectedImport(page, { ...seed, aiEvidence: { extreme: [{ surface: 'chat', role: 'user', content: 'Synthetic extreme archive key.', ts: 1700000000010, id: Number.MAX_SAFE_INTEGER }] } });
     assert.ok((await clearRecordWriteFailure(page)).fired > 0); sameLearner(before, await state(page));
@@ -506,7 +531,7 @@ try {
     { surface: 'chat', role: 'tutor', content: 'Synthetic old reply.', ts: 1700000000040, turn: { id: 'same-opaque-metadata' } },
   ] }) });
   await test('saturated-logical-ids-and-backwards-clocks-preserve-conversation-order', async ({ page }) => {
-    const initial = (await state(page)).archive;
+    const initial = (await activeState(page)).archive;
     assert.deepEqual(initial.map((row) => row.id), [Number.MAX_SAFE_INTEGER, '__proto__', 'constructor']);
     await page.evaluate(() => { Date.now = () => 1700000000100; });
     const expected = initial.map((row) => row.content);

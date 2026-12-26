@@ -20,6 +20,7 @@ import { contextBrowserVersion } from './browser-version-support.mjs';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
@@ -518,17 +519,15 @@ define('ordinary-drafts-restart-export-restore-offline', async fixture => {
   await close(fixture); fixture.profile = 'profile-recovery-point'; await launch(fixture);
   assert.deepEqual((await readAppRecordSnapshot(fixture.page)).record, recoveryBaseline.record);
   await importUi(fixture, exported.file);
+  await waitForAppRecord(fixture.page, record => record.m4Journey?.retired?.id === exported.before.record.m4Journey.id);
   const restored = await snapshot(fixture, 'same-installation-local-checkpoint-restored');
+  assert.equal(restored.revision, recoveryBaseline.revision + 2, 'Only the restore and journey retirement may write');
   const currentKeys = new Set(recoveryBaseline.record.sentenceDrafts.entries.map(row => JSON.stringify([row.entryId, row.mode])));
-  const expectedRecord = { ...exported.before.record,
-    teacherDrafts: exported.before.record.teacherDrafts,
+  const imported = { ...exported.before.record,
     sentenceDrafts: { version: 1, entries: [...exported.before.record.sentenceDrafts.entries.filter(row => !currentKeys.has(JSON.stringify([row.entryId, row.mode]))),
       ...recoveryBaseline.record.sentenceDrafts.entries] } };
-  assert.deepEqual(restored.record, expectedRecord, 'Restore keeps the current exact tuple rows and imports only absent draft tuples');
+  const expectedRecord = assertRestoredJourney({ checkpoint: recoveryBaseline, after: restored, expectedRecord: imported, manifest });
   assert.deepEqual(restored.archive, exported.before.archive);
-  assert.deepEqual(restored.installation, recoveryBaseline.installation, 'Restore retains the same installation authority');
-  for (const kind of ['operation', 'actor', 'outbox']) assert.deepEqual(restored.rows.filter(row => row.kind === kind),
-    recoveryBaseline.rows.filter(row => row.kind === kind), `Restore preserves the already authored ${kind} history without allocating it twice`);
   checkDraft(restored, id, 'production', '', { revision: emptyProduction.revision });
   checkDraft(restored, later.plan.id, 'production', laterText, { revision: laterDraft.revision });
   fixture.observations.push({ name: 'legitimate-same-installation-local-restore', checkpointRevision: recoveryBaseline.revision,

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statfsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dayOf, endOfDay } from '../modules/srs-days.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -83,8 +84,7 @@ export async function openApp(modules, controller) {
     validateRecord: () => true, validateArchive: () => true });
 }
 export const ON = '2026-10-21T12:00:00+09:00';
-export const corePort = () => ({ endOfDay: (date) => { const d = new Date(date); d.setHours(23, 59, 59, 999); return d.getTime(); },
-  validItem: (item) => !!item && typeof item === 'object' });
+export const corePort = () => ({ dayOf, endOfDay, validItem: (item) => !!item && typeof item === 'object' });
 export const memoryDevice = () => { const saved = new Map();
   return { saved, read: (k) => structuredClone(saved.get(k)), write: (k, v) => (saved.set(k, structuredClone(v)), true), remove: (k) => saved.delete(k) }; };
 // the host stores and exports records canonically (sorted keys, as every write already does), so a root is unchanged when
@@ -188,7 +188,12 @@ test('L1', 'on the real app: ON fresh bootstraps a held day; the next day rotate
   const booted = await lc.ready;
   assert.equal(booted.phase, 'cold-activation'); assert.equal(c.document(RECORD).m4Journey.guard.reason, 'cold-activation');
   assert.deepEqual(c.rows(COMMANDS).map((row) => row.journey.action), ['bootstrap']);
-  time.now = corePort().endOfDay(new Date(time.now)) + 60_000;
+  time.now = endOfDay(new Date(time.now));
+  assert.equal(new Date(time.now).getHours(), 3);
+  assert.equal((await lc.tick()).phase, 'cold-activation');
+  assert.equal(c.document(RECORD).m4Journey.dayEpoch, 1);
+  time.now++;
+  assert.equal(new Date(time.now).getHours(), 4);
   assert.equal((await lc.tick()).phase, 'active'); assert.equal(c.document(RECORD).m4Journey.dayEpoch, 2);
   const token = await lc.beginHelp(helpBatch('atlas:1', { what: 'reference', about: { kind: 'kanji', literal: '職' }, reveals: ['meaning'], at: 10 },
     Object.freeze({ eventId: 'atlas:1', sessionId: 'earlier' })));

@@ -1,5 +1,11 @@
 import { requireGateAttemptEvidence } from './verification-admission.mjs';
-import { requirePlannedGateProof } from './battery.mjs';
+import {
+  requireArtifactWindow,
+  requireCompletedAttempt,
+  requireJob,
+  requirePlannedGateProof,
+  validateArtifact,
+} from './battery.mjs';
 /** Admission and transport for reusable CI proof. Cached JSON is never authority. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -70,6 +76,7 @@ export function admitProof({
     'Producer commit is unrelated to run head',
   );
   assert.equal(identity.policyDigest, plan.identity.policyDigest, 'Verification policy changed');
+  const artifact = validateArtifact(receipt.artifact, identity);
   assert.deepEqual(
     sorted(receipt.requiredNames),
     sorted(plan.requiredNames),
@@ -89,33 +96,60 @@ export function admitProof({
     receipt.gates.every((gate) => ['passed', 'flaky'].includes(gate.status)),
     'A gate did not pass',
   );
+  const topology = (shards) =>
+    shards
+      .map(({ id, gates }) => ({ id, gates: sorted(gates) }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  assert.deepEqual(topology(receipt.shards), topology(plan.shards), 'Proof shard coverage differs');
+  for (const name of ['bunki / required', 'build', 'native', 'bunki / fast'])
+    requireJob(jobs, name, identity);
+  const nonces = new Set();
+  const retried = new Set(receipt.gates.filter((g) => g.status === 'flaky').map((g) => g.shard));
+  for (const shard of receipt.shards) {
+    assert.equal(
+      shard.verifications?.length,
+      retried.has(shard.id) ? 2 : 1,
+      'Missing or extra shard verification',
+    );
+  }
   for (const gate of receipt.gates) {
-    assert(Array.isArray(gate.attempts) && gate.attempts.length > 0, 'Per-gate attempts missing');
+    const flaky = gate.status === 'flaky';
+    assert(Array.isArray(gate.attempts), 'Per-gate attempts missing');
+    assert.equal(gate.attempts.length, flaky ? 2 : 1, 'Gate attempt count differs');
+    if (!flaky) assert.equal(gate.retrySeconds, null, 'Unexpected retry duration');
+    const shard = receipt.shards.find((s) => s.gates.includes(gate.name));
+    assert.equal(gate.shard, shard.id, 'Gate assigned to another shard');
+    for (const [index, attempt] of gate.attempts.entries()) {
+      assert.equal(attempt.name, gate.name, 'Attempt belongs to another gate');
+      const seconds = requireCompletedAttempt(attempt);
+      assert.equal(index ? gate.retrySeconds : gate.seconds, seconds, 'Gate duration differs');
+      assert(attempt.runner && attempt.jobId, 'Gate runner/job identity missing');
+      const verification = shard.verifications[index];
+      assert.equal(verification.jobId, attempt.jobId, 'Verification belongs to another job');
+      requireArtifactWindow(verification, attempt, artifact);
+      // A first-attempt step can fail while some of its individual gates passed.
+      requireJob(jobs, `${index ? 'retry' : 'battery'} / ${shard.id}`, identity, {
+        ...verification,
+        attempt: index + 1,
+        status: index === 0 && retried.has(shard.id) ? 'failed' : 'passed',
+        runner: attempt.runner,
+      });
+      assert(!nonces.has(attempt.runId), 'Gate attempt nonce reused');
+      nonces.add(attempt.runId);
+    }
     const accepted = gate.attempts.at(-1);
+    if (flaky) {
+      const first = gate.attempts[0];
+      assert.notEqual(first.status, 'passed', 'Passing gate was retried');
+      assert.notEqual(first.jobId, accepted.jobId, 'Retry requires a new job');
+      assert.notEqual(first.runner, accepted.runner, 'Retry requires a fresh runner');
+    }
     assert.equal(accepted.status, 'passed');
     requireGateAttemptEvidence(accepted, {
       gitSha: identity.sha,
-      artifactSha256: receipt.artifact.artifactSha256,
+      artifactSha256: artifact.artifactSha256,
     });
-    assert.equal(accepted.name, gate.name, 'Accepted attempt belongs to another gate');
     requirePlannedGateProof(gate.name, accepted.evidenceReceipt.proof);
-  }
-  const topology = (shards) =>
-    sorted(shards.map((shard) => `${shard.id}:${sorted(shard.gates).join(',')}`));
-  assert.deepEqual(topology(receipt.shards), topology(plan.shards), 'Proof shard coverage differs');
-  const required = jobs.filter((job) => job.name === 'bunki / required');
-  assert.equal(required.length, 1, 'Expected one required aggregate job');
-  assert.equal(required[0].conclusion, 'success', 'Required aggregate was not green');
-  for (const name of [
-    'build',
-    'native',
-    'bunki / fast',
-    ...plan.shards.map((shard) => `battery / ${shard.id}`),
-  ]) {
-    const matches = jobs.filter((job) => job.name === name);
-    assert.equal(matches.length, 1, `Missing or duplicate producer job: ${name}`);
-    assert.equal(matches[0].conclusion, 'success', `Producer job was not green: ${name}`);
-    assert.equal(String(matches[0].run_attempt), String(run.run_attempt), 'Mixed job attempts');
   }
   assert(
     jobs.every((job) => job.status === 'completed'),
@@ -128,10 +162,6 @@ export function admitProof({
     'Producer contains a red job',
   );
   assertArtifactMetadata(proofArtifact, { runId: run.id, name: `bunki-proof-${identity.tree}` });
-  const artifact = receipt.artifact;
-  assert.equal(artifact.producerSha, identity.sha);
-  assert.match(artifact.artifactSha256 || '', /^[a-f0-9]{64}$/);
-  assert.match(artifact.manifestSha256 || '', /^[a-f0-9]{64}$/);
   assertArtifactMetadata(siteArtifact, {
     runId: run.id,
     id: artifact.id,

@@ -32,7 +32,7 @@ import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } fr
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
-import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
+import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, sizePrimaryTabs } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
@@ -44149,6 +44149,9 @@ function roomTransition(change) {
       // the departing picture gives up the name before the arriving one takes it: one name, one element
       if (hero?.img.isConnected) clearStoryHero({ id: hero.id, img: hero.img });
       if (hero) {
+        // The picture travels before the dock observer's next frame. Wrap
+        // the new room's tabs before the browser captures the first frame.
+        if (activeRoomTransition === transition) sizePrimaryTabs(document.getElementById('primary-tabs'));
         hero.arrived = storyHeroArriving(hero);
         if (hero.arrived) nameStoryHero(hero.arrived, hero.id);
       }
@@ -45914,29 +45917,7 @@ function observePrimaryDocks() {
       for (const node of watched) if (!nodes.has(node)) { resize.unobserve(node); watched.delete(node); }
       for (const node of nodes) if (!watched.has(node)) { resize.observe(node); watched.add(node); }
       const nav = document.getElementById('primary-tabs');
-      if (nav?.getBoundingClientRect().width) {
-        const style = getComputedStyle(nav);
-        const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        // One row gives every station an equal column, so the widest name decides whether the row fits: the sum
-        // alone let 「SRS学習室」 run into 「今日」 and 「読む」 at phone width.
-        const stations = [...nav.querySelectorAll('.primary-tab')];
-        let widest = 0;
-        const required = stations.reduce((sum, button) => {
-          const label = button.querySelector('.primary-tab-label');
-          const counts = [...button.querySelectorAll('.station-due, .station-kept')]
-            .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
-          const need = Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
-          widest = Math.max(widest, need);
-          return sum + need;
-        }, 0);
-        const wrapped = String(Math.max(required, widest * stations.length) > available);
-        if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
-        // A sheet temporarily hides the bar; keep its last measured clearance
-        // so opening the sheet does not move the room beneath it.
-        const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
-        if (document.body.style.getPropertyValue('--primary-tabs-height') !== height)
-          document.body.style.setProperty('--primary-tabs-height', height);
-      }
+      sizePrimaryTabs(nav);
       const navHeight = nav?.getBoundingClientRect().height || 0;
       let clearance = 0;
       if (document.body.classList.contains('has-primary-tabs')) {

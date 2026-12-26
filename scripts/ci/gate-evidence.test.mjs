@@ -14,7 +14,11 @@ import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { runGates, validateBatteryReceipt } from '../verify-release-gates.mjs';
+import {
+  requireStableBatterySnapshots,
+  runGates,
+  validateBatteryReceipt,
+} from '../verify-release-gates.mjs';
 import { supplementalGates } from './supplemental.mjs';
 import { frameworkGateRoster } from './framework-rosters.mjs';
 import {
@@ -252,6 +256,64 @@ test('a caller and producer agreeing on the wrong source SHA cannot override obs
     process.env.PATH = prior;
   }
 });
+test('full admission requires clean source and every gate inside both artifact checks', () => {
+  const source = {
+    head: gitSha,
+    statusSha256: digest(''),
+    diffSha256: digest(''),
+    untrackedSha256: digest('[]'),
+  };
+  const artifact = {
+    schemaVersion: 1,
+    gitSha,
+    sourceDirty: false,
+    sourceAssetSha256: digest('source'),
+    artifactSha256: digest('artifact'),
+    modules: [],
+    files: 2,
+    site: fixture,
+  };
+  const at = (seconds) => new Date(seconds * 1000).toISOString();
+  const receipt = {
+    source: { sha: gitSha, dirty: false, site: fixture, artifactSha256: artifact.artifactSha256 },
+    sourceBefore: source,
+    sourceAfter: { ...source },
+    startedAt: at(1),
+    artifactBefore: { ...artifact, verifiedAt: at(2) },
+    gates: [
+      { startedAt: at(3), completedAt: at(4) },
+      { startedAt: at(5), completedAt: at(6) },
+    ],
+    artifactAfter: { ...artifact, verifiedAt: at(7) },
+    completedAt: at(8),
+  };
+  requireStableBatterySnapshots(receipt);
+  for (const key of ['statusSha256', 'diffSha256', 'untrackedSha256']) {
+    const dirty = { ...source, [key]: digest('local change') };
+    assert.throws(
+      () =>
+        requireStableBatterySnapshots({
+          ...receipt,
+          sourceBefore: dirty,
+          sourceAfter: dirty,
+        }),
+      /not clean|untracked/,
+    );
+  }
+  for (const mutate of [
+    (r) => (r.source.dirty = r.artifactBefore.sourceDirty = r.artifactAfter.sourceDirty = true),
+    (r) => (r.artifactBefore.verifiedAt = at(0)),
+    (r) => (r.artifactAfter.verifiedAt = at(9)),
+    (r) => (r.gates[0].startedAt = at(1)),
+    (r) => (r.gates[1].completedAt = at(8)),
+    (r) => (r.gates[1].startedAt = at(7)),
+    (r) => delete r.artifactAfter.verifiedAt,
+  ]) {
+    const broken = structuredClone(receipt);
+    mutate(broken);
+    assert.throws(() => requireStableBatterySnapshots(broken), /clean source|outside/);
+  }
+});
 test('between-gate source drift prevents the next launch and invalidates prior accepted attempts', async () => {
   for (const mutate of [false, true]) {
     const { isolated, file, bin, sourceSha } = fakeSource(),
@@ -291,6 +353,12 @@ test('between-gate source drift prevents the next launch and invalidates prior a
         assert.deepEqual(result.sourceAfter, result.sourceBefore);
         for (const gate of result.gates)
           requireGateAttemptEvidence(gate, { gitSha, artifactSha256: null });
+        const second = result.gates[1];
+        second.runId = second.evidenceReceipt.runId = result.gates[0].runId;
+        second.producerEvidenceSha256 = second.evidenceReceiptSha256 = digest(
+          JSON.stringify(second.evidenceReceipt),
+        );
+        assert.throws(() => validateBatteryReceipt(result), /nonce reused/);
         continue;
       }
       assert.equal(result.status, 'failed');

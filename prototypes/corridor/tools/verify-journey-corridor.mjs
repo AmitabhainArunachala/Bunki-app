@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import * as layer from './srs-hooks-corridor-layer.mjs';
+import { fixtureSource } from './corridor-fixture-source.mjs';
 import { load, memoryController, openApp, RECORD, COMMANDS } from './verify-journey-record.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,7 +34,7 @@ const relevance = await import(pathToFileURL(join(DIR, 'help-relevance.mjs')));
 const caller = await import(pathToFileURL(join(DIR, 'review-caller.mjs')));
 const catalog = JSON.parse(read('data/help-relevance-catalog.json'));
 const COURSE = read('kanji-course.js');
-export const SOURCE = read('corridor.js');
+export const SOURCE = fixtureSource(DIR);
 // everything-on prototype (integrate/everything-on-20261110): the authored switch is ON on this branch, so the OFF position
 // is the one made by substitution here (on main and the candidate it is the reverse)
 const SWITCH = 'const JOURNEY_WRITES = true;';
@@ -41,7 +42,12 @@ assert.equal(SOURCE.split(SWITCH).length, 2, 'the one switch');
 const NAMES = [...layer.CORRIDOR_NAMES, ...layer.JOURNEY_NAMES];
 export const programs = (source = SOURCE) => ({ off: layer.liftCorridor(source.replace(SWITCH, 'const JOURNEY_WRITES = false;'), NAMES), on: layer.liftCorridor(source, NAMES) });
 const BASE = 'a8b9cbff1157766ff56f722612e75a5515a58f38';
-const baseProgram = () => layer.liftCorridor(execFileSync('git', ['show', `${BASE}:prototypes/corridor/corridor.js`], { cwd: DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+// The baseline predates transient review exits and pins its own help catalog.
+// Mixing in today's catalog makes that build treat unrelated help as unbound.
+const baseFile = (path) => execFileSync('git', ['show', `${BASE}:prototypes/corridor/${path}`],
+  { cwd: DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const baseProgram = () => layer.liftCorridor(baseFile('corridor.js'),
+  layer.CORRIDOR_NAMES.filter(name => !layer.REVIEW_EXIT_NAMES.includes(name)));
 
 class JourneyStorage {
   constructor() { this.m = new Map(); this.refuse = false; }
@@ -124,14 +130,16 @@ export async function page(program, { controller, storage, time, served = { git_
   const ctx = h.sandbox;
   ctx.setTimeout = setTimeout; ctx.clearTimeout = clearTimeout;
   delete ctx.Object; delete ctx.JSON; delete ctx.Array;
-  vm.runInContext(`${COURSE}\nwindow.BunkiKanjiCourse = BunkiKanjiCourse;\n${HELPERS}`, ctx);
+  const course = journey ? COURSE : baseFile('kanji-course.js');
+  vm.runInContext(`${course}\nwindow.BunkiKanjiCourse = BunkiKanjiCourse;\n${HELPERS}`, ctx);
   const app = await openApp(modules, controller);
   // test-only realm adapter: a producer's patch, made in the sandbox's realm, reaches the host as plain data of its own
   ctx.recordApp = { write: (producer) => app.write((record, snapshot) => structuredClone(producer(record, snapshot))),
     journeyAuthority: () => app.journeyAuthority(), commitJourney: (input, gate) => app.commitJourney(input, gate),
     current: () => app.current(), snapshot: () => app.snapshot() };
   ctx.maintenanceServedBuild = async () => served;
-  ctx.adoptHelpRelevance({ createRelevance: relevance.createRelevance, createCaller: caller.createCaller, catalog });
+  ctx.adoptHelpRelevance({ createRelevance: relevance.createRelevance, createCaller: caller.createCaller,
+    catalog: journey ? catalog : JSON.parse(baseFile('data/help-relevance-catalog.json')) });
   if (journey) {
     ctx.__journeyModule = journeyModule();
     vm.runInContext('kanjiJourneyModule = Promise.resolve(__journeyModule);', ctx);
@@ -163,7 +171,7 @@ export const store = (record = learner()) => ({ controller: memoryController({ r
 const row = (what, about, reveals, at) => ({ what, ...(about ? { about } : {}), reveals, at });
 const kanji = (literal) => ({ kind: 'kanji', literal });
 const graded = (o) => assert.equal(o?.write, true, JSON.stringify(o));
-const today = (t) => new Date(t).toLocaleDateString('sv-SE');
+const today = (t) => core.dayOf(new Date(t));
 const others = (record) => modules.core.encodeLocalJson(Object.fromEntries(Object.entries(record).filter(([k]) => !['m4Journey', 'srs', 'revlog', 'stats'].includes(k)))).text;
 
 export const CASES = [];
@@ -210,13 +218,18 @@ test('S2', 'OFF keeps a valid root and a malformed root byte for byte; a malform
     assert.deepEqual(p.record().m4Journey, expectRoot);
   }
 });
-test('S3', 'OFF then OFF the same day writes nothing more; an open page crossing midnight refreshes the marker at its next capture', async (P) => {
+test('S3', 'OFF keeps the marker overnight and refreshes it on the first capture after 04:00', async (P) => {
   const s = store(), time = { now: DUE };
   const p = await page(P.off, { ...s, time });
   const marker = s.storage.journey();
   await page(P.off, { ...s, time });
   assert.deepEqual(s.storage.journey(), marker);
-  time.now = DUE + DAY;
+  const next = new Date(DUE + DAY);
+  next.setHours(3, 59, 59, 999);
+  time.now = +next;
+  await p.capture(p.visit(), [row('dictionary-entry', kanji('水'), ['meaning'], 29)]);
+  assert.deepEqual(s.storage.journey(), marker);
+  time.now++;
   const v = p.visit(); await p.capture(v, [row('dictionary-entry', kanji('水'), ['meaning'], 30)]);
   assert.deepEqual(s.storage.journey(), { 'bunki-journey:off-day': today(DUE + DAY) });
 });
@@ -387,6 +400,13 @@ test('S17', 'W5 1504: the record store fails, a capture rejects before it has a 
   assert.equal(reload.lifecycle().phase, 'help-write-hold');
   const w = reload.visit(); const id = await reload.act(w); const o = await reload.report(w, id);
   assert.deepEqual([o.write, o.reason], [false, 'not-recorded']); assert.equal(reload.calls(), 0);
+  const next = new Date(DUE + DAY);
+  next.setHours(3, 59, 59, 999);
+  time.now = +next;
+  assert.equal((await page(P.on, { ...s, time })).lifecycle().phase, 'help-write-hold');
+  time.now++;
+  assert.equal((await page(P.on, { ...s, time })).lifecycle().phase, 'active');
+  assert.equal(s.storage.getItem('bunki-journey:hold'), null);
 });
 
 test('S18', 'W2 1524: with the snapshot write stalled, the act still completes on time and practice continues; the attempt is unrecordable, and a late snapshot never revives it', async (P) => {
@@ -436,7 +456,8 @@ function dictionary(source, { immediate = false } = {}) {
     kanjiCourseRememberHelp: () => (immediate ? undefined : new Promise((resolve) => deferred.push(resolve))), render() {},
     // the Search detour and Back (W3 1542's path): its own state only
     window: { scrollY: 0, scrollTo() {} }, keepScroll() {}, rememberSheet() {}, invokerKey: () => null, learningSourceVisit: null, personalHost: null, referenceLibrary: null,
-    pendingReferenceCollection: null, restoreDialogInvoker() {}, worldPickerEls: null, foldWordLadder: () => false, roomTransitionUpdating: true, stopReadAloud() {} });
+    pendingReferenceCollection: null, restoreDialogInvoker() {}, worldPickerEls: null, sealStrip: null, sealPending: null,
+    foldWordLadder: () => false, roomTransitionUpdating: true, stopReadAloud() {} });
   // Current navigation calls the real transient ticket closure, even when the
   // course route cannot mint one. Keep the historical BASE/S1 lift separate.
   vm.runInContext(layer.liftCorridor(source, [...layer.READER_TICKET_NAMES, 'reviewExitUi']), ctx);
@@ -548,10 +569,10 @@ export const MUTANTS = {
   'off-device-unwired': ['S1', [["      device: kanjiJourneyDevice, buildId,", "      device: { read() {}, write() { return true; }, remove() { return true; } }, buildId,"]]],
   'off-tick-missing': ['S3', [["  if (typeof kanjiJourneyTick === 'function') kanjiJourneyTick();\n", '']]],
   'build-unchecked': ['S12', [["    if (!served) { kanjiJourney = { epoch, unavailable: 'build-unidentified' }; return; }\n", '']]],
-  'projected-before-kept': ['S14', [["    if (request.cancelled) return 'cancelled';\n    if (shown?.accepted !== true) return shown?.held === true ? 'held' : 'unproved';\n", '']]],
+  'projected-before-kept': ['S14', [["    if (request.cancelled) return 'cancelled';\n    if (shown?.accepted !== true) return shown?.display === true && shown?.held === true ? 'held' : 'unproved';\n", '']]],
   'custody-trusts-received-on': ['S15', [["  if (candidate !== undefined && JSON.stringify(candidate) !== JSON.stringify(record.details.candidate)) throw new Error('review-transport-changed');\n", '']]],
   'corridor-deadline-missing': ['S16', [["    }, 300);\n    const unproved = ", "    }, 3000000);\n    const unproved = "]]],
-  'unproved-not-held': ['S17', [["    kept.then((outcome) => (outcome === 'unproved' ? unproved() : done()), unproved);\n", "    kept.then(done, done);\n"]]],
+  'unproved-not-held': ['S17', [["      if (outcome === 'unproved') unproved();", "      if (outcome === 'unproved') done('unproved');"]]],
   'snapshot-unbounded': ['S18', [["    await Promise.race([recorded, new Promise((resolve) => { bound = setTimeout(resolve, 300); })]);\n", "    await recorded;\n"]]],
   'late-snapshot-token': ['S18b', [["        if (!entry.refused) entry.token = token;\n", "        entry.token = token;\n"]]],
   'f8-serial-only': ['F8b', [["      if (S.wordEntrySerial === serial && (S.navigationDepartures || 0) === departures && S.stack === stack && S.stack.length + 1 === depth &&\n        S.view === room && S.kanjiCourse === visit && recordEpoch === owner && recordReady(owner)) show();", "      if (S.wordEntrySerial === serial && S.stack.length + 1 === depth) show();"]]],

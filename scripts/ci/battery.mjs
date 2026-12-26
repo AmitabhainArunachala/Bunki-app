@@ -18,8 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { batteryGates, gateTimeoutMs, runGates, verifyArtifact } from '../verify-release-gates.mjs';
 import { supplementalGates } from './supplemental.mjs';
-import { requireGateAttemptEvidence } from './verification-admission.mjs';
+import { requireGateAttemptEvidence, requirePassedGate } from './verification-admission.mjs';
 import { plannedProofContract } from './gate-evidence.mjs';
+import { timingIssues } from './gate-timings.mjs';
 import { parse as parseYaml } from 'yaml';
 import {
   budgetFits,
@@ -681,6 +682,39 @@ export function requirePlannedGateProof(name, proof) {
   return plannedContracts.get(name).require(proof);
 }
 const terminal = new Set(['passed', 'failed', 'missing', 'timed-out', 'incomplete']);
+export function requireCompletedAttempt(gate) {
+  assert(terminal.has(gate.status), 'Gate incomplete or interrupted');
+  if (gate.status === 'passed') requirePassedGate(gate);
+  assert(Number.isInteger(gate.exitCode));
+  assert.equal(gate.status === 'passed', gate.exitCode === 0);
+  assert(typeof gate.runId === 'string' && gate.runId.length > 0, 'Gate nonce missing');
+  const elapsed = Date.parse(gate.completedAt) - Date.parse(gate.startedAt);
+  assert(elapsed >= 0, 'Invalid gate interval');
+  return elapsed / 1000;
+}
+
+export function requireDistinctAttempts(receipts) {
+  unique(
+    receipts.flatMap((r) => r.gates.map((g) => g.runId)),
+    'Gate attempt nonce reused',
+  );
+}
+
+export function requireArtifactWindow({ before, after }, gate, artifact) {
+  for (const proof of [before, after]) {
+    assert(proof, 'Artifact boundary verification missing');
+    assert.equal(proof.artifactSha256, artifact.artifactSha256);
+    assert.equal(proof.manifestSha256, artifact.manifestSha256);
+    assert.equal(proof.gitSha, artifact.producerSha);
+    assert.equal(proof.sourceDirty, false);
+  }
+  assert(
+    Date.parse(before.verifiedAt) <= Date.parse(gate.startedAt) &&
+      Date.parse(gate.completedAt) <= Date.parse(after.verifiedAt),
+    'Gate ran outside artifact verification boundaries',
+  );
+}
+
 export function admitReceipt(plan, receipt, shard, attempt, artifact, expected = shard.gates) {
   assert.equal(receipt.schemaVersion, 1);
   assert.equal(receipt.kind, 'bunki-ci-shard');
@@ -694,21 +728,16 @@ export function admitReceipt(plan, receipt, shard, attempt, artifact, expected =
   assert.equal(receipt.exitCode, receipt.status === 'passed' ? 0 : 1);
   assert(receipt.completedAt && Date.parse(receipt.completedAt) >= Date.parse(receipt.startedAt));
   assert(receipt.jobId && receipt.runner, 'Runner/job identity missing');
-  for (const boundary of ['before', 'after']) {
-    const proof = receipt[boundary];
-    assert(proof, 'Artifact boundary verification missing');
-    assert.equal(proof.artifactSha256, artifact.artifactSha256);
-    assert.equal(proof.manifestSha256, artifact.manifestSha256);
-    assert.equal(proof.gitSha, plan.identity.sha);
-    assert.equal(proof.sourceDirty, false);
-    assert(proof.verifiedAt);
-  }
+  assert.equal(artifact.producerSha, plan.identity.sha, 'Artifact belongs to another candidate');
+  assert(
+    Date.parse(receipt.startedAt) <= Date.parse(receipt.before?.verifiedAt) &&
+      Date.parse(receipt.after?.verifiedAt) <= Date.parse(receipt.completedAt),
+    'Artifact verification outside shard interval',
+  );
   exact(receipt.gates, expected, 'Shard gate membership mismatch');
   for (const gate of receipt.gates) {
-    assert(terminal.has(gate.status), 'Gate incomplete or interrupted');
-    assert(Number.isInteger(gate.exitCode));
-    assert.equal(gate.status === 'passed', gate.exitCode === 0);
-    assert(gate.completedAt && Date.parse(gate.completedAt) >= Date.parse(gate.startedAt));
+    requireCompletedAttempt(gate);
+    requireArtifactWindow(receipt, gate, artifact);
     assert(gate.log, 'Gate log missing');
     if (gate.status === 'passed') {
       requireGateAttemptEvidence(gate, {
@@ -740,6 +769,7 @@ export function createRetryPlan(plan, receipts, artifact, jobs, phase = 'all') {
     receipts.map((r) => r.shardId),
     'Duplicate first-attempt shard',
   );
+  requireDistinctAttempts(receipts);
   const shards = [];
   for (const shard of selected) {
     const row = receipts.find((r) => r.shardId === shard.id);
@@ -821,19 +851,56 @@ export function validateRetryPlan(plan, retry) {
   }
   return retry;
 }
-function requireJob(jobs, name, identity, receipt, allowFailure = false) {
+export const gateStepName = (attempt) =>
+  attempt === 1
+    ? 'Run the exact planned gates and retain first failures'
+    : 'Run the exact planned gates and record the second and final attempt';
+
+export function requireHostedExecution(job, record) {
+  assert.equal(job.runner_name, record.runner);
+  const steps = job.steps.filter((s) => s.name === gateStepName(record.attempt));
+  assert.equal(steps.length, 1, 'Missing gate execution step');
+  const step = steps[0];
+  assert.equal(step.status, 'completed');
+  if (record.attempt === 1 && record.status === 'failed')
+    assert(
+      ['success', 'failure'].includes(step.conclusion),
+      'First step did not complete (continue-on-error)',
+    );
+  else assert.equal(step.conclusion, record.status === 'passed' ? 'success' : 'failure');
+  assert(
+    job.steps
+      .filter((s) => s.number < step.number)
+      .every((s) => ['success', 'skipped'].includes(s.conclusion)),
+    'Setup failed before gate execution',
+  );
+  // Both artifact checks enclose every gate. Server timestamps have second
+  // precision, while the verifier retains milliseconds.
+  const start = Date.parse(record.before.verifiedAt);
+  const end = Date.parse(record.after.verifiedAt);
+  assert(
+    start >= Date.parse(step.started_at) - 1000 && end <= Date.parse(step.completed_at) + 1000,
+    'Gate outside hosted execution interval',
+  );
+  assert(
+    start >= Date.parse(job.started_at) - 1000 && end <= Date.parse(job.completed_at) + 1000,
+    'Gate outside hosted job',
+  );
+}
+
+export function requireJob(jobs, name, identity, receipt) {
   const matches = jobs.filter((job) => job.name === name);
   assert.equal(matches.length, 1, `Missing/duplicate job: ${name}`);
   const job = matches[0];
   assert.equal(job.status, 'completed', `Job unfinished: ${name}`);
-  assert(
-    allowFailure ? ['success', 'failure'].includes(job.conclusion) : job.conclusion === 'success',
-    `Job failed/cancelled/skipped: ${name}`,
-  );
-  assert(job.started_at && job.completed_at);
+  assert.equal(job.conclusion, 'success', `Job failed/cancelled/skipped: ${name}`);
+  assert(Date.parse(job.started_at) <= Date.parse(job.completed_at), 'Invalid hosted job interval');
   assert.equal(String(job.run_id), identity.runId, 'Wrong job run');
   assert.equal(Number(job.run_attempt), identity.runAttempt, 'Wrong job attempt');
-  if (receipt) assert.equal(String(job.id), receipt.jobId, `Wrong job identity: ${name}`);
+  if (receipt) {
+    assert.equal(String(job.id), receipt.jobId, `Wrong job identity: ${name}`);
+    requireHostedExecution(job, receipt);
+  }
   return job;
 }
 export function normalizeJobs(jobs) {
@@ -858,6 +925,7 @@ export function aggregate({
   const first = receipts.filter((r) => r.attempt === 1),
     second = receipts.filter((r) => r.attempt === 2);
   assert.equal(first.length + second.length, receipts.length, 'Unknown attempt');
+  requireDistinctAttempts(receipts);
   const selected = phaseShards(plan, phase);
   assert(selected.length > 0, 'Empty aggregate phase');
   const selectedIds = selected.map((s) => s.id);
@@ -985,7 +1053,14 @@ export function aggregate({
     artifact,
     requiredNames,
     expectedJobs,
-    shards: selected.map((s) => ({ id: s.id, gates: s.gates })),
+    shards: selected.map((s) => ({
+      id: s.id,
+      gates: s.gates,
+      verifications: receipts
+        .filter((r) => r.shardId === s.id)
+        .sort((a, b) => a.attempt - b.attempt)
+        .map(({ jobId, before, after }) => ({ jobId, before, after })),
+    })),
     gates: rows,
     flakes,
     startedAt: new Date(startedMs).toISOString(),
@@ -1120,8 +1195,24 @@ export async function main(args = process.argv.slice(2)) {
     o = options(args);
   if (command === 'plan') {
     const scope = o.paths ? classifyPaths(read(o.paths)) : o.scope || 'full';
-    const plan = createPlan({ scope });
+    const timings = read(join(ROOT, 'docs/ci/gate-timings.json'));
+    const plan = createPlan({ scope, timings });
     write(o.out, plan);
+    // Keep the battery runnable so it can supply missing measurements.
+    // The ci-contracts test enforces every issue at full admission.
+    if (scope === 'full' && process.env.GITHUB_STEP_SUMMARY) {
+      const issues = timingIssues(plan, timings);
+      if (issues.length)
+        appendFileSync(
+          process.env.GITHUB_STEP_SUMMARY,
+          [
+            `## ${issues.length} scheduling measurements block full admission`,
+            '',
+            ...issues.map((issue) => `- ${issue}`),
+            '',
+          ].join('\n'),
+        );
+    }
     const matrix = shardMatrix(phaseShards(plan, 'battery'));
     const fastMatrix = shardMatrix(phaseShards(plan, 'fast'));
     validateWorkflowSchedule(

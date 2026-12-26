@@ -1671,8 +1671,9 @@ export const SENSE_CASE_IDS = Object.freeze([
 // M12 (2026-12-25): the 17 dictionary files follow their 684 new article entries, and the article files changed since then follow their
 // corrected readings; no file was added or taken out
 // Recomputed (2026-12-26) after 25 more article entries in the 17 dictionary files; every other entry unchanged
+// Five grading updates, the shelf filters and one reviewed 生 (せい) sense. The occurrence list is unchanged.
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '3d5be6ad0cda04070bd2952c7c58f72b2931ecfa5bc2d1d86002b98a03bd948c';
+  '0952b62b1f527907bc6fb52a09a409ccbd9cb7d27edccb01be0fb35c3e5964fb';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -5102,11 +5103,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n1-kukai-sanskrit.json',
-    '4b8ca2c0da0290edbc0eb2506cbb115170da4b9ac1059db9ca87a54fbc1ed1c1',
+    'db6787292ad5ab42b500d1574f6d0df01801b43b991ab077b10cf2b1df1da520',
   ],
   [
     'data/articles/bunki-read-n1-neocognitron.json',
-    '73a8db812986f864afc9df01802bb5bb8d69405e8bc0509670526f6daa6fb307',
+    'f5c6fc4f5c4b3e52b3ab1a3fd4dc3ee79179e243b7378c492746a840a177c250',
   ],
   [
     'data/articles/bunki-read-n1-nobel-economics.json',
@@ -5134,7 +5135,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n2-benzaiten.json',
-    '3b7359fcf5caa7f328e774fec0efc6e802da3083207b729bf5b6e0f33a8da01e',
+    'f8636967ce0ca285b5ce2625955871aad19dd1161e79c0103dbfdbd93eccd5d0',
   ],
   [
     'data/articles/bunki-read-n2-bodhisena.json',
@@ -5278,7 +5279,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/global-voices-2026-09-28-65726.json',
-    'f67caf1b040a031de261b093f88cb9c845d6485660cc426066781b0938a767fe',
+    'cb01cd833ab0fe0a91c8deaab955dc1b885ba2a7498a8f8c63b871dc721f3ba0',
   ],
   [
     'data/articles/govonline-202403-entry-5920-column.json',
@@ -5304,7 +5305,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
     'data/articles/govonline-article-202609-tv-6628.json',
     'dac2fc94fcc20b1b546492494eabbec75ae3fefc4cdcd63e3866f4ba53086439',
   ],
-  ['data/articles/index.json', '404cc0c6abf251312746df561712b1d4e42f939ef381d476adeb1045e74fdf96'],
+  ['data/articles/index.json', '9b3c48771be40570c11f9e25eb08c607142a99676a1da7d02755f12d96e85dab'],
   [
     'data/articles/jawiki-3492442.json',
     '76a52a9b2fae5108f0897a0a714e26f39ea9982c958706758b715d3a961d2145',
@@ -6607,7 +6608,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   // FULL-R1 D: Ladder's sidecar (a2c1776d: 28 reviewed rows for the two kantei actions articles, 3 re-sourced;
   // 384edc5d: 3 rows lead with their own gloss). Reviewed: the 28 rows are the C4 rows added above; no row removed
-  ['data/articles/senses.json', 'f15405331c149f313d6e1f3823ba9f7d90ecc769f979fed2980a030daf760387'],
+  ['data/articles/senses.json', 'b75dc9b3211f363c732a3964cd4145559c10bd311bcb62c0873ead1296b3c6b1'],
   [
     'data/articles/sports-sports-b_menu-houdou-31-09-1420919_00007.json',
     '6089b5b024868e7e8df5b79f081d9d037b1a61bb67fd65258235dace5dc13a44',
@@ -6630,7 +6631,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/wikinews-1403.json',
-    '311a114ef6b51ea83ff433b7fa6e865da5638b9d9c4b1bbfae168d2a1c48c94a',
+    '19eeb57b4d981ec500cf5204659336ededcae43a8925e22b27b46214e0680a3c',
   ],
   [
     'data/articles/wikinews-20090.json',

@@ -856,7 +856,9 @@ function g6ExactPageThread(facts,expected){
 
 const G6_ORDER = Object.freeze(['sky', 'shelf', 'article', 'sentence', 'word', 'kanji', 'part']);
 const G6_RAIL = '.scale-thread:not([inert]):not([aria-hidden="true"]):not([inert] .scale-thread):not([aria-hidden="true"] .scale-thread):visible';
-const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 76, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
+// 76–77 now form a single 総理大臣. Pick the standalone 総理 before
+// the other occurrence at 43 used to test replacement of the return target.
+const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 28, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
 const G6_EDGES = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article']);
 const G6_FORTY = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','sentence','article']);
 assert.equal(G6_EDGES.length, 13);
@@ -935,7 +937,16 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   }
   }
   const word=page.locator(`#reader .tok[data-index="${index}"][data-prose-label="${G6_ORIGIN.word}"]`);
-  await word.waitFor();await word.scrollIntoViewIfNeeded();await delay(300);
+  await word.waitFor();
+  // Start from a scrolled line with room below it for the whole lookup.
+  // Centering the word can leave the stage fighting for room on both sides.
+  await page.waitForFunction(() => !document.documentElement.dataset.roomTransition);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await word.evaluate(node => window.scrollBy({
+    top: node.getBoundingClientRect().top - innerHeight / 3,
+    behavior: 'instant',
+  }));
+  await page.waitForFunction(() => window.scrollY > 0);
   const occurrence=await word.elementHandle();
   assert(occurrence && await occurrence.evaluate(n=>n.isConnected));
   // Ladder · the reading, the English, then the stage: one observed rung per activation, by the same modality
@@ -964,10 +975,13 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   return {origin,stamp:state.stamp,sentenceText,range:[state.sentenceStart,state.sentenceEnd],learning:g6Learning(await readAppRecord(page))};
 }
 function g6ControlFor(page,from,to){
-  if(from==='sky')return page.locator(`#drift-layer button[data-article-id="${G6_ORIGIN.passage}"]`);
-  if(from==='shelf'&&to==='article')return page.locator(`[data-passage="${G6_ORIGIN.passage}"]:not([data-recommendation]) .shelf-open`).first();
-  const direction=G6_ORDER.indexOf(to)>G6_ORDER.indexOf(from)?'in':'out';
-  return page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-${direction}]`);
+  // The outermost button now goes straight home. Take the actual parent
+  // on a sheet's path, and Back between the article, shelf and sky.
+  if(G6_ORDER.indexOf(to)<G6_ORDER.indexOf(from)){
+    if(from==='article'||from==='shelf')return page.locator('#back');
+    return page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-bead="${to}"]`);
+  }
+  return page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-in][data-scale-target="${to}"]`);
 }
 // Hfix-1A (the lead's item 8; it pinned the word rail's "kanji ›" on every word page): a word's rail offers its way in only
 // back to the kanji entered from it in the visit, so the first word → kanji edge goes through the page's own kanji row (the
@@ -1696,14 +1710,14 @@ async function g6ReceivedSourceReturn(page,{emit}){
  const original=await tokenFacts(RETAIN),sourceBefore=await tokenFacts(2351),state=await g6ScaleFacts(page);receipt.retained={original,sourceBefore,state};assert(original.scrollY>0&&original.top>=0&&original.bottom<=844,'retained actual nonzero visible source');assert.equal(state.tokenIndex,String(RETAIN));assert.equal(state.passage,PASSAGE_A);assert(Math.abs(original.top-sourceBefore.top)>844,'actual two occurrences are more than one viewport apart');
 
  // Ordinary no-anchor shelf return is a control, not a substitute for explicit source navigation.
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="article"] button[data-scale-out]`),'touch');await page.waitForFunction(()=>document.body.dataset.view==='shelf');
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-in]`),'touch');
+ await g6Activate(page,g6ControlFor(page,'article','shelf'),'touch');await page.waitForFunction(()=>document.body.dataset.view==='shelf');
+ await g6Activate(page,g6ControlFor(page,'shelf','article'),'touch');
  await page.waitForFunction(()=>document.querySelector('#reader')?.dataset.scaleReturnIndex==='989');await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  const ordinary=await tokenFacts(RETAIN),ordinaryState=await g6ScaleFacts(page);receipt.ordinary={original,returned:ordinary,state:ordinaryState,delta:ordinary.top-original.top};
  receipt.checks.push({id:'ordinary-no-anchor989',ok:ordinary.focused&&ordinary.scrollY>0&&Math.abs(ordinary.top-original.top)<=4&&ordinaryState.tokenIndex==='989'&&ordinaryState.passage===PASSAGE_A});
  assert(receipt.checks.at(-1).ok,'ordinary no-anchor989 return must remain exact');
 
- for(const [from,to]of [['article','shelf'],['shelf','sky']]){const before=await g6ScaleFacts(page);assert.equal(before.scale,from);await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-out]`),'touch');await page.waitForFunction(v=>document.body.dataset.view===v,to==='sky'?'drift':'shelf');const after=await g6ScaleFacts(page);receipt.steps.push({name:`${from}->${to}`,before,after});assert.equal(after.passage,PASSAGE_A);assert.equal(after.tokenIndex,String(RETAIN));assert.equal(after.scale,to);}
+ for(const [from,to]of [['article','shelf'],['shelf','sky']]){const before=await g6ScaleFacts(page);assert.equal(before.scale,from);await g6Activate(page,g6ControlFor(page,from,to),'touch');await page.waitForFunction(v=>document.body.dataset.view===v,to==='sky'?'drift':'shelf');const after=await g6ScaleFacts(page);receipt.steps.push({name:`${from}->${to}`,before,after});assert.equal(after.passage,PASSAGE_A);assert.equal(after.tokenIndex,String(RETAIN));assert.equal(after.scale,to);}
  await page.waitForFunction(()=>[...document.querySelectorAll('#drift-layer .scale-star-kept')].some(n=>JSON.parse(n.dataset.keptKey)[0]==='わかる'));
  const stars=(await g6SkyFacts(page)).stars.filter(s=>JSON.parse(s.key)[0]==='わかる');assert.equal(stars.length,1);receipt.keptKey=stars[0].key;receipt.pan=await g6PanToKept(page,stars[0].key);const star=page.locator('#drift-layer .scale-star-kept').filter({hasText:'わかる'});assert.equal(await star.count(),1);await star.tap();await pageSettled(page);receipt.keptPage=await g6ScaleFacts(page);assert.equal(receipt.keptPage.node,'word:わかる');assert.equal(receipt.keptPage.tokenIndex,String(RETAIN));
  const details=page.locator('#sheet details.learning-source');assert.equal(await details.count(),1,'canonical received source disclosure exists');assert.equal(await details.locator('.teacher-source-quote').textContent(),encounter.quote);if(!await details.evaluate(n=>n.open))await details.locator('summary').tap();
@@ -1773,7 +1787,7 @@ async function g6KeptProjection(page,{emit}){
   emit('kept.removed','new committed projection removes the old exact identity when final membership leaves',!removed.stars.some(n=>n.key===key)&&removedRecord.revision>listRecord.revision,{removed,listRevision:listRecord.revision,removedRevision:removedRecord.revision});
 }
 
-const G6_TOUCHMOVE_FAULT=Object.freeze({file:'corridor.js',key:'cancel-text-touchmove',from:'function scaleThread() {',to:`// G6 negative control: bubble-phase two-touch touchmove cancellation on text.
+const G6_TOUCHMOVE_FAULT=Object.freeze({file:'modules/return.mjs',key:'cancel-text-touchmove',from:'function scaleThread() {',to:`// G6 negative control: bubble-phase two-touch touchmove cancellation on text.
 document.addEventListener('touchmove', e => {
  if(e.touches.length===2 && !e.target.closest?.('#drift-layer')) {
   e.preventDefault(); window.__g6TouchmoveFault=(window.__g6TouchmoveFault||0)+1;
@@ -1782,10 +1796,10 @@ document.addEventListener('touchmove', e => {
 function scaleThread() {`});
 const G6_MUTANTS = Object.freeze([
   {id:'missing-reverse',target:'reverse.part-kanji',schedule:'reverse',edits:[{file:'corridor.js',key:'remove-part-reverse',
-    from:"function scaleOut() {\n  const target = scaleOutTarget();",
-    to:"function scaleOut() {\n  if (scaleName() === 'part') return false; // G6 control: inverse absent\n  const target = scaleOutTarget();"}],
+    from:"function returnToScaleBead(bead) {\n  if (!scaleNavigationAllowed()) return false;",
+    to:"function returnToScaleBead(bead) {\n  if (scaleName() === 'part' && bead.scale === 'kanji') return false; // G6 control: inverse absent\n  if (!scaleNavigationAllowed()) return false;"}],
     witness:r=>r.observed.before.scale==='part'&&r.observed.after.scale==='part'&&!r.observed.arrived},
-  {id:'captured-text-pinch',target:'text.two-pointer',schedule:'pinch',edits:[{file:'corridor.js',key:'capture-text-pinch',
+  {id:'captured-text-pinch',target:'text.two-pointer',schedule:'pinch',edits:[{file:'modules/return.mjs',key:'capture-text-pinch',
     from:'function scaleThread() {',
     to:`// G6 negative control: wrong document-wide two-touch cancellation.
 const g6BadPointers = new Set();
@@ -1803,7 +1817,7 @@ function scaleThread() {`}],
     {file:'corridor.js',key:'displace-stability-target',from:'const remaining = scaleLineTop(anchor) - visit.viewportY;',to:'const remaining = scaleLineTop(anchor) - (visit.viewportY + 80);'},
     {file:'corridor.js',key:'displace-post-focus-target',from:'const afterFocus = scaleLineTop(anchor) - visit.viewportY;',to:'const afterFocus = scaleLineTop(anchor) - (visit.viewportY + 80);'},
   ],witness:r=>r.observed.delta>4&&g6SameToken(r.observed.origin,r.observed.current)&&r.observed.current.connected},
-  {id:'late-bubble-pointer',target:'text.native-two-pointer',schedule:'native-pinch',engines:['chromium'],edits:[{file:'corridor.js',key:'late-bubble-two-pointer',
+  {id:'late-bubble-pointer',target:'text.native-two-pointer',schedule:'native-pinch',engines:['chromium'],edits:[{file:'modules/return.mjs',key:'late-bubble-two-pointer',
     from:'function scaleThread() {',
     to:`// G6 negative control: late bubble-phase two-touch pointer cancellation on text.
 const g6LatePointers = new Set();

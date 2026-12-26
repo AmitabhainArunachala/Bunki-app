@@ -72,8 +72,8 @@ export const KT3_CONTROL_MUTATIONS = Object.freeze({
   'missing-primary-meaning': "{ const label = kdxGlyphName(c, readingOf?.(c) || ''); const [head, meanings] = label.split(' — '); b.setAttribute('aria-label', head + ' — ' + meanings.split('; ').slice(1).join('; ')); }",
 });
 
-// The already-admitted ci-contracts test calls this; importing from the native verifier runs no tests.
-export function registerKt3ProofTests() {
+// Run as its own Node test file so the framework summary and each named completion agree.
+function registerKt3ProofTests() {
   const extra = JSON.parse(readFileSync(new URL('../data/share_alike/reference-extra.json', import.meta.url), 'utf8'));
   const contract = kt3LabelContract(extra);
   const observation = (expected) => ({ text: expected.glyph, label: expected.expected, byRole: 1 });

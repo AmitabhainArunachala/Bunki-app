@@ -6,10 +6,10 @@
   "c": "kimi_code:k3"
  },
  "tally": {
-  "agree": 915,
+  "agree": 914,
   "third:a": 21,
   "third:b": 26,
-  "review": 58,
+  "review": 59,
   "split": 12,
   "pair:ac": 9,
   "unanswered": 1
@@ -1402,7 +1402,7 @@
  {"passage": "aozora:058059-1", "index": 1478, "surface": "中", "round": "1", "sentence": "近頃そこらあたりに、いくつとなくごろごろして居る禅寺の坊さんに対する嫌悪の念、又その【中】に二、三今尚古風を標榜して居らる禅僧に対する欣幸の念、この二つの正反対の感じが、わしら俗人どもの胸に往来するのは、単に保守主義に対する審美感より出るのではないかも知れぬ。", "rules": "1423310:0", "a": {"choice": "1423310:1", "gloss": "among; within", "reason": "その中に means 'among them/within them' referring to the Zen monks."}, "b": {"choice": "1423310:1", "gloss": "among; within", "reason": "その中に means 'among them/within them'."}, "c": null, "source": "agree"},
  {"passage": "bunki-essay-n1-ai", "index": 106, "surface": "かけ", "round": "1", "sentence": "むしろ、何を疑い、どの違いに気づき、どの問いを次に立てるかという判断は、長い時間を【かけ】て内面化された知識に支えられている。", "rules": "1207610:0", "a": {"choice": "1207610:4", "gloss": "to spend (time, money); to expend; to use", "reason": "時間をかける: to spend time"}, "b": {"choice": "1207610:4", "gloss": "to spend (time, money); to expend; to use", "reason": "時間をかけて means 'spending time'; 掛ける sense 5."}, "c": null, "source": "agree"},
  {"passage": "bunki-essay-n1-beyond-fact-fiction", "index": 208, "surface": "中", "round": "1", "sentence": "物語【中】の出来事を考古学で問うことと、語りが社会で果たした働きを文献から問うことを混同してはならない。", "rules": "1620400:1", "a": {"choice": "1620400:1", "gloss": "in; within; out of (e.g. ten people)", "reason": "中(ちゅう) as suffix meaning 'in; within' the story"}, "b": {"choice": "1620400:1", "gloss": "in; within; out of (e.g. ten people)", "reason": "物語中 means within the story, not during a period."}, "c": null, "source": "agree"},
- {"passage": "bunki-essay-n1-beyond-fact-fiction", "index": 539, "surface": "生", "round": "1", "sentence": "信じる人は、物語を現在の【生】に関わる真実として受け取るかもしれない。", "rules": "1378450:0", "a": {"choice": "1378450:1", "gloss": "natural; as it is; unedited", "reason": "生(なま) means 'natural; as it is' — life in its natural, unprocessed state"}, "b": {"choice": "1378450:1", "gloss": "natural; as it is; unedited", "reason": "生 (なま) here means the present as it is, unprocessed/natural."}, "c": null, "source": "agree"},
+ {"passage": "bunki-essay-n1-beyond-fact-fiction", "index": 539, "surface": "生", "round": "1", "sentence": "信じる人は、物語を現在の【生】に関わる真実として受け取るかもしれない。", "rules": "1378450:0", "a": {"choice": "1378450:1", "gloss": "natural; as it is; unedited", "reason": "生(なま) means 'natural; as it is' — life in its natural, unprocessed state"}, "b": {"choice": "1378450:1", "gloss": "natural; as it is; unedited", "reason": "生 (なま) here means the present as it is, unprocessed/natural."}, "c": null, "source": "review", "review": {"choice": "2088240:0", "gloss": "life; living", "reason": "現在の生 refers to the present life of the person who believes the story. The article reads 生 as せい. The raw or unprocessed sense belongs to なま."}},
  {"passage": "bunki-essay-n1-beyond-fact-fiction", "index": 579, "surface": "中", "round": "1", "sentence": "その二つは同じ主張ではないが、一人の【中】に共存することさえある。", "rules": "1423310:0", "a": {"choice": "1423310:0", "gloss": "inside; interior", "reason": "中(なか) means 'inside; interior' — inside one person"}, "b": {"choice": "1423310:0", "gloss": "inside; interior", "reason": "一人の中に means inside one person."}, "c": null, "source": "agree"},
  {"passage": "bunki-essay-n1-beyond-fact-fiction", "index": 653, "surface": "方", "round": "1", "sentence": "どの文献では語り【方】が異なるか。", "rules": "1516925:2", "a": {"choice": "1516925:2", "gloss": "method of; manner of; way of", "reason": "方(かた) as suffix meaning 'way of; manner of' narrating"}, "b": {"choice": "1516925:2", "gloss": "method of; manner of; way of", "reason": "語り方 means way/method of narrating."}, "c": null, "source": "agree"},
  {"passage": "bunki-essay-n1-city", "index": 205, "surface": "ため", "round": "1", "sentence": "一方では、失敗の代償が小さい【ため】に試行の回数を増やせる。", "rules": "1157080:0", "a": {"choice": "1157080:2", "gloss": "consequence; result; effect", "reason": "ため means 'because of' — the consequence/result of small cost"}, "b": {"choice": "1157080:2", "gloss": "consequence; result; effect", "reason": "In ために indicating cause, ため means consequence/result/effect (because of)."}, "c": null, "source": "agree"},

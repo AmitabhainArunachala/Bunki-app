@@ -1,4 +1,4 @@
-import { syntheticEvidence, syntheticProof } from './test-evidence-fixture.mjs';
+import { syntheticEvidence, syntheticProof, syntheticExecution } from './test-evidence-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ import { CANONICAL_FIXTURE_FILES, frozenFixtureDeck } from './frozen-deck-fixtur
 import { EventEmitter } from 'node:events';
 import { parse as parseYaml } from 'yaml';
 import { scheduledBudget, SCHEDULING_POLICY } from './scheduling-budgets.mjs';
+import { requireTiming, timingIssues } from './gate-timings.mjs';
 import { importFlakes, validateFlake } from './import-flakes.mjs';
 import {
   aggregate,
@@ -71,12 +72,12 @@ function fixture() {
       attempt: 1,
       artifact,
       jobId,
-      runner: `runner-${i}`,
+      runner: `runner-${jobId}`,
       startedAt: '2026-10-05T00:00:00Z',
       completedAt: '2026-10-05T00:01:00Z',
       exitCode: 0,
       before: proof(),
-      after: proof(),
+      after: { ...proof(), verifiedAt: '2026-10-05T00:01:00Z' },
       gates: shard.gates.map((name) => gate(name)),
     };
   });
@@ -125,8 +126,7 @@ function job(name, id) {
     conclusion: 'success',
     run_id: 42,
     run_attempt: 1,
-    started_at: '2026-10-05T00:00:00Z',
-    completed_at: '2026-10-05T00:01:00Z',
+    ...syntheticExecution(name, id),
   };
 }
 function failedFixture() {
@@ -135,6 +135,7 @@ function failedFixture() {
   first.status = 'failed';
   first.exitCode = 1;
   first.gates[0].status = 'failed';
+  first.gates[0].runId = 'failed-practice-history';
   first.gates[0].exitCode = 1;
   f.jobs.find((j) => String(j.id) === first.jobId).conclusion = 'success';
   refreshRetryPlans(f);
@@ -149,7 +150,7 @@ function withRetry() {
     status: 'passed',
     exitCode: 0,
     jobId: '999',
-    runner: 'fresh-retry',
+    runner: 'runner-999',
     gates: first.gates.map((g) => gate(g.name)),
   };
   f.receipts.push(retry);
@@ -233,7 +234,17 @@ const mutations = {
   'interrupted gate': (f) => (f.receipts[0].gates[0].status = 'interrupted'),
   'pending gate': (f) => (f.receipts[0].gates[0].status = 'pending'),
   'absent completion': (f) => (f.receipts[0].completedAt = null),
+  'stale before proof': (f) => (f.receipts[0].before.verifiedAt = '2026-10-04T23:59:59Z'),
+  'gate started before verification': (f) =>
+    (f.receipts[0].gates[0].startedAt = '2026-10-04T23:59:59Z'),
+  'gate still running at final verification': (f) =>
+    (f.receipts[0].gates[0].completedAt = '2026-10-05T00:01:01Z'),
   'nonzero successful receipt': (f) => (f.receipts[0].exitCode = 1),
+  'failed process reported as a pass': (f) => (f.receipts[0].gates[0].processExitCode = 1),
+  'incomplete gate admission': (f) => (f.receipts[0].gates[0].admissionStatus = 'incomplete'),
+  'failed gate cleanup': (f) => (f.receipts[0].gates[0].cleanupError = 'close failed'),
+  'producer digest mismatch': (f) =>
+    (f.receipts[0].gates[0].producerEvidenceSha256 = '0'.repeat(64)),
   'wrong schema': (f) => (f.receipts[0].schemaVersion = 2),
   'wrong run': (f) => (f.receipts[0].identity = { ...identity, runId: '43' }),
   'wrong attempt': (f) => (f.receipts[0].identity = { ...identity, runAttempt: 2 }),
@@ -255,6 +266,9 @@ const mutations = {
   'wrong job run': (f) => (f.jobs.at(-1).run_id = 43),
   'stale job attempt': (f) => (f.jobs.at(-1).run_attempt = 2),
   'wrong job id': (f) => (f.jobs.at(-1).id = '987'),
+  'wrong runner identity': (f) => (f.jobs.at(-1).runner_name = 'another runner'),
+  'missing gate execution': (f) => (f.jobs.at(-1).steps = []),
+  'stale gate execution': (f) => (f.jobs.at(-1).steps[0].started_at = '2026-10-05T00:00:10Z'),
   'red build': (f) => (f.jobs.find((j) => j.name === 'build').conclusion = 'failure'),
   'red native': (f) => (f.jobs.find((j) => j.name === 'native').conclusion = 'failure'),
   'no native': (f) => (f.jobs = f.jobs.filter((j) => j.name !== 'native')),
@@ -275,6 +289,13 @@ test('failed gate is eligible once, fresh passing retry is loud FLAKY with both 
   const row = result.gates.find((g) => g.name === 'practice-history');
   assert.equal(row.status, 'flaky');
   assert.equal(row.attempts.length, 2);
+  const shard = result.shards.find((s) => s.id === row.shard);
+  assert.deepEqual(
+    shard.verifications,
+    f.receipts
+      .filter((r) => r.shardId === row.shard)
+      .map(({ jobId, before, after }) => ({ jobId, before, after })),
+  );
   assert.equal(result.flakes.length, 1);
   assert.match(summary(result), /FLAKY/);
 });
@@ -360,6 +381,14 @@ for (const [name, mutate] of Object.entries({
     (f.receipts.at(-1).jobId = f.receipts.find((r) => r.shardId === 'practice-history').jobId),
   'same runner': (f) =>
     (f.receipts.at(-1).runner = f.receipts.find((r) => r.shardId === 'practice-history').runner),
+  'same gate nonce': (f) => {
+    const first = f.receipts.find((r) => r.shardId === 'practice-history');
+    first.gates[0].runId = f.receipts.at(-1).gates[0].runId;
+  },
+  'failure using another shard’s nonce': (f) => {
+    const first = f.receipts.find((r) => r.shardId === 'practice-history');
+    first.gates[0].runId = f.receipts.find((r) => r.shardId !== first.shardId).gates[0].runId;
+  },
   'retry extra passed gate': (f) => f.receipts.at(-1).gates.push(gate('lint')),
   'retry plan removes failure': (f) => {
     f.retryPlan.shards = [];
@@ -526,6 +555,7 @@ test('retry failed e2e consumes prior passed export identity; changed export dep
   const one = f.receipts.find((r) => r.gates.some((g) => g.name === 'e2e'));
   const item = one.gates.find((g) => g.name === 'e2e');
   item.status = 'failed';
+  item.runId = 'failed-e2e';
   item.exitCode = 1;
   one.status = 'failed';
   one.exitCode = 1;
@@ -539,7 +569,7 @@ test('retry failed e2e consumes prior passed export identity; changed export dep
     status: 'passed',
     exitCode: 0,
     jobId: '9999',
-    runner: 'fresh-e2e-runner',
+    runner: 'runner-9999',
     gates: [gate('e2e')],
   };
   f.receipts.push(retry);
@@ -622,6 +652,7 @@ test('fast first failure is red until exactly one fresh fast retry passes and re
   one.exitCode = 1;
   const g = one.gates.find((g) => g.name === 'lint');
   g.status = 'failed';
+  g.runId = 'failed-lint';
   g.exitCode = 1;
   refreshRetryPlans(f);
   const fastIds = f.plan.shards.filter((s) => s.kind === 'fast').map((s) => s.id);
@@ -640,7 +671,7 @@ test('fast first failure is red until exactly one fresh fast retry passes and re
     status: 'passed',
     exitCode: 0,
     jobId: '7777',
-    runner: 'fresh-fast-retry',
+    runner: 'runner-7777',
     gates: [gate('lint')],
   });
   input.jobs.push(job(`retry / ${shard.id}`, '7777'));
@@ -769,28 +800,120 @@ test('measured healthy canonical gate durations stay below half their selected t
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
   );
-  for (const original of batteryGates('/unused', {})) {
-    const measured = timings.gates.find((g) => g.name === original.name);
-    assert(measured, `Missing scheduling measurement for ${original.name}`);
-    assert.notEqual(
-      measured.measurementStatus,
-      'unmeasured',
-      `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
+  const issues = timingIssues(plan, timings);
+  assert.equal(issues.length, 0, issues.join('\n'));
+});
+
+test('scheduling evidence binds the measured interval, producer, inputs and invocation', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'srs-conformance');
+  const measured = timings.gates.find((g) => g.name === gate.name);
+  const check = (row) => requireTiming(gate, row, gate.timeoutMs);
+  check(measured);
+  // A fresh runner has the retained invocation, but no access to the
+  // original machine's checkout, site or evidence directory.
+  const archived = clone(measured);
+  for (const sample of archived.samples) {
+    const original = dirname(sample.declaredInvocation.env.KAIRO_EVIDENCE_DIR);
+    for (const file of [sample.attemptReceipt, sample.batteryReceipt, ...sample.proofReceipts])
+      file.path = file.path.replace(original, '/archived-run/proofs');
+    for (const { env } of [sample.declaredInvocation, sample.invocation]) {
+      env.KAIRO_SITE_DIR = '/archived-run/site';
+      env.KAIRO_ASSESSMENT_SITE_DIR = env.KAIRO_SITE_DIR;
+      env.KAIRO_EVIDENCE_DIR = join('/archived-run/proofs', gate.name);
+    }
+  }
+  check(archived);
+  archived.samples[0].declaredInvocation.env.KAIRO_ASSESSMENT_SITE_DIR = '/different/site';
+  assert.throws(() => check(archived), /environment differs/);
+  for (const mutate of [
+    (row) => (row.measurementStatus = 'unmeasured'),
+    (row) => (row.currentContract.declaredFileInputs[0].sha256 = '0'.repeat(64)),
+    (row) => (row.currentContract.producer = 'another.mjs'),
+    (row) => (row.currentContract.environment.KAIRO_BROWSER = 'webkit'),
+    (row) => (row.samples[0].sourceDirty = true),
+    (row) => (row.samples[0].head = '0'.repeat(40)),
+    (row) => (row.samples[0].completedAt = row.samples[0].startedAt),
+    (row) => (row.samples[0].commandInputs = []),
+    (row) => row.samples[0].invocation.args.push('--only'),
+    (row) => (row.samples[0].invocation.instrumentation = 'run-node-suite'),
+    (row) => (row.samples[0].invocation.env.KAIRO_GATE_RUN_ID = 'different-run'),
+    (row) => (row.samples[0].artifactSha256 = '0'.repeat(64)),
+    (row) => (row.samples[0].proofReceipts = []),
+    (row) => (row.samples[0].proofReceipts[0].path += '.old'),
+    (row) => row.samples[0].proofReceipts.push(row.samples[0].proofReceipts[0]),
+    (row) => (row.samples[0].attemptReceipt.path = '/other/srs-conformance.attempt.json'),
+    (row) => (row.samples[0].batteryReceipt.path = '/other/battery.json'),
+    (row) => (row.samples[0].attemptReceipt = null),
+    (row) => (row.samples[0].batteryReceipt.path = ''),
+    (row) => (row.maxSeconds = 1),
+  ]) {
+    const row = clone(measured);
+    mutate(row);
+    assert.throws(() => check(row));
+  }
+  assert.throws(() => requireTiming(gate, measured, measured.maxSeconds * 2000), /timeout/);
+});
+
+test('Vitest timing requires the full paired-browser and aged-history workload', () => {
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'vitest');
+  const legacy = {
+    sampleCount: 1,
+    samples: [{ runId: 37407758020, seconds: 125.47, status: 'passed' }],
+    maxSeconds: 125.47,
+  };
+  assert.throws(() => requireTiming(gate, legacy, gate.timeoutMs), /missing Vitest workload/);
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const row = timings.gates.find((g) => g.name === gate.name);
+  assert.deepEqual(row.currentContract.environment, gate.env);
+  for (const file of [
+    'tools/shared-study-paired-host-controls.test.mjs',
+    'tools/aged-grade.test.mjs',
+  ]) {
+    const contract = clone(row.currentContract);
+    assert(contract.declaredFileInputs.some((input) => input.path === file));
+    contract.declaredFileInputs = contract.declaredFileInputs.filter(
+      (input) => input.path !== file,
     );
-    assert(
-      Number.isFinite(measured.maxSeconds) && measured.maxSeconds > 0,
-      `Missing observed duration for ${original.name}`,
-    );
-    const selected = gateForShard(
-      original,
-      plan.shards.find((s) => s.gates.includes(original.name)),
-      {},
-    );
-    assert(
-      measured.maxSeconds * 1000 < selected.timeoutMs / 2,
-      `${original.name} healthy duration approaches timeout`,
+    assert.throws(
+      () => requireTiming(gate, { ...legacy, currentContract: contract }, gate.timeoutMs),
+      /missing Vitest workload/,
     );
   }
+});
+
+test('neither record-depth timing can omit the reader lifecycle from its declared inputs', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  for (const name of ['record-depth', 'record-depth-webkit']) {
+    const gate = batteryGates('/unused', {}).find((g) => g.name === name);
+    const row = timings.gates.find((g) => g.name === name);
+    const contract = row.currentContract;
+    contract.declaredFileInputs = contract.declaredFileInputs.filter(
+      (input) => input.path !== 'prototypes/corridor/modules/capture.mjs',
+    );
+    for (const sample of row.samples) sample.commandInputs = contract.declaredFileInputs;
+    assert.throws(() => requireTiming(gate, row, gate.timeoutMs), /missing reader lifecycle pin/);
+  }
+});
+
+test('measured Node suites require the exact runner and receipt path', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'gloss-text');
+  const measured = timings.gates.find((g) => g.name === gate.name);
+  requireTiming(gate, measured, gate.timeoutMs);
+  const sample = measured.samples[0];
+  sample.invocation.args[2] = '/unrelated/node-suite.json';
+  assert.throws(() => requireTiming(gate, measured, gate.timeoutMs), /arguments differ/);
+  sample.invocation.args = sample.declaredInvocation.args;
+  assert.throws(() => requireTiming(gate, measured, gate.timeoutMs), /arguments differ/);
 });
 
 test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {
@@ -874,7 +997,7 @@ test('Vitest shared-browser guard receives the composed artifact and evidence en
         `
         import {writeFileSync} from 'node:fs';
         import {spawnSync} from 'node:child_process';
-        const keys=['CI','KAIRO_SITE_DIR','KAIRO_EVIDENCE_DIR','KAIRO_ARTIFACT_SHA256','KAIRO_VERIFIED_ARTIFACT_SHA256','KAIRO_BROWSER','KAIRO_FRAMEWORK_RECEIPT'];
+        const keys=['CI','KAIRO_SITE_DIR','KAIRO_EVIDENCE_DIR','KAIRO_ARTIFACT_SHA256','KAIRO_VERIFIED_ARTIFACT_SHA256','KAIRO_BROWSER','KAIRO_FRAMEWORK_RECEIPT','BUNKI_PAIRED_BROWSER_CONTROLS','AGED_GRADE_COMMANDS'];
         writeFileSync(${JSON.stringify(observation)},JSON.stringify(Object.fromEntries(keys.map(key=>[key,process.env[key]]))));
         const result=spawnSync(process.execPath,[${JSON.stringify(browserScript)},'--if-ci'],{encoding:'utf8',env:process.env});
         writeFileSync(${JSON.stringify(browserResult)},JSON.stringify({status:result.status,stderr:result.stderr,stdout:result.stdout}));
@@ -900,6 +1023,8 @@ test('Vitest shared-browser guard receives the composed artifact and evidence en
       assert.equal(observed.KAIRO_ARTIFACT_SHA256, artifactSha256);
       assert.equal(observed.KAIRO_VERIFIED_ARTIFACT_SHA256, artifactSha256);
       assert.equal(observed.KAIRO_BROWSER, 'chromium');
+      assert.equal(observed.BUNKI_PAIRED_BROWSER_CONTROLS, '1');
+      assert.equal(observed.AGED_GRADE_COMMANDS, '21900');
       assert.equal(observed.KAIRO_FRAMEWORK_RECEIPT, join(out, 'vitest/framework.json'));
       const preflight = JSON.parse(readFileSync(browserResult));
       assert.equal(preflight.status, 1);

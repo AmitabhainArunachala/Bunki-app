@@ -415,12 +415,17 @@ function paintRoomScaleThread(root) {
   // one displaces the opener, then scroll anchoring moves it again on Back.
   // Where a room does have a path, keep repainting its inert counterpart.
   const room = scaleName(null);
-  const bareSky = room === 'sky' && !(S.driftDepth > 0);
-  const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
-  const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  // Back can carry a particular line out to the shelf and sky. Keep the
+  // inward door while that line is still valid, even on a bare landing.
+  const bare = (room === 'sky' && !(S.driftDepth > 0)) ||
+    (room === 'shelf' && gateFrame() && !placesLayout());
+  const thread = room && (!bare || (scaleSource() && !S.scaleVisit.readOn)) ? scaleThread() : null;
   slipArrives(thread, room);
   if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
+  // This copy is replaced when the sheet closes. Its hidden beads must
+  // not snap the room sideways while the sheet owns the live thread.
+  if (S.stack.length) thread.style.scrollSnapType = 'none';
   if (old) old.replaceWith(thread);
   else {
     const chrome = root.querySelector(':scope > .chrome');
@@ -493,6 +498,31 @@ function scalePathData(d, frac, centre = 512) {
     /-?\d*\.?\d+/g,
     (tok) => String(Math.round((centre + (Number(tok) - centre) * frac) * 10) / 10),
   );
+}
+
+function sizePrimaryTabs(nav) {
+  if (!nav?.getBoundingClientRect().width) return;
+  const style = getComputedStyle(nav);
+  const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  // One row gives every station an equal column, so the widest name decides whether the row fits: the sum
+  // alone let 「SRS学習室」 run into 「今日」 and 「読む」 at phone width.
+  const stations = [...nav.querySelectorAll('.primary-tab')];
+  let widest = 0;
+  const required = stations.reduce((sum, button) => {
+    const label = button.querySelector('.primary-tab-label');
+    const counts = [...button.querySelectorAll('.station-due, .station-kept')]
+      .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
+    const need = Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
+    widest = Math.max(widest, need);
+    return sum + need;
+  }, 0);
+  const wrapped = String(Math.max(required, widest * stations.length) > available);
+  if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
+  // A sheet temporarily hides the bar; keep its last measured clearance
+  // so opening the sheet does not move the room beneath it.
+  const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
+  if (document.body.style.getPropertyValue('--primary-tabs-height') !== height)
+    document.body.style.setProperty('--primary-tabs-height', height);
 }
 
 function revealFocusedChromeDoor(event) {
@@ -584,4 +614,4 @@ function finishClampedReturn(goal) {
   holdPlace(() => goal - window.scrollY, { settle: 240, expiry: 3000, now: false });
 }
 
-export { finishClampedReturn, readerLine, returnToReaderLine, scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, revealFocusedChromeDoor };
+export { finishClampedReturn, readerLine, returnToReaderLine, scaleName, scaleShelfView, scaleLabel, scaleSource, scaleNodeFrom, scaleNodeBelongs, scaleReaderIndex, scaleLineTop, refreshScaleOrigin, requestScaleReturn, scaleWordKanji, scaleKanjiParts, scaleParentIndex, adjacentScaleOutTarget, scaleFallbackOut, scaleOutTarget, retireScaleDestination, scaleInTarget, retireScaleTransients, scaleThread, threadRest, revealMountedScaleCurrent, paintRoomScaleThread, backupCounts, resumeAssessmentV2, retryMockLoad, keepSentencePracticeFocusVisible, scalePathData, sizePrimaryTabs, revealFocusedChromeDoor };

@@ -5,7 +5,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { admitReceipt, createPlan, policyDigest } from './battery.mjs';
+import {
+  admitReceipt,
+  createPlan,
+  policyDigest,
+  requireDistinctAttempts,
+  requireHostedExecution,
+  gateStepName,
+} from './battery.mjs';
 import { validateFlake } from './import-flakes.mjs';
 import { assertArtifactMetadata, REPOSITORY } from './receipts.mjs';
 
@@ -60,10 +67,6 @@ const pages = (path, key) =>
       encoding: 'utf8',
     }),
   ).flatMap((p) => p[key]);
-const stepName = (attempt) =>
-  attempt === 1
-    ? 'Run the exact planned gates and retain first failures'
-    : 'Run the exact planned gates and record the second and final attempt';
 
 export function admitRun(run, workflows) {
   assert.equal(run.repository?.full_name, REPOSITORY);
@@ -91,36 +94,7 @@ function admitJob(record, jobs, run, prefix) {
   assert.equal(job.run_attempt, run.run_attempt);
   assert.equal(job.status, 'completed');
   assert(['success', 'failure'].includes(job.conclusion), 'Interrupted hosted job');
-  assert.equal(job.runner_name, record.runner);
-  const steps = job.steps.filter((s) => s.name === stepName(record.attempt));
-  assert.equal(steps.length, 1, 'Missing gate execution step');
-  const step = steps[0];
-  assert.equal(step.status, 'completed');
-  if (record.attempt === 1 && record.status === 'failed')
-    assert(
-      ['success', 'failure'].includes(step.conclusion),
-      'First step did not complete (continue-on-error)',
-    );
-  else assert.equal(step.conclusion, record.status === 'passed' ? 'success' : 'failure');
-  assert(
-    job.steps
-      .filter((s) => s.number < step.number)
-      .every((s) => ['success', 'skipped'].includes(s.conclusion)),
-    'Setup failed before gate execution',
-  );
-  for (const gate of record.gates) {
-    const start = Date.parse(gate.startedAt),
-      end = Date.parse(gate.completedAt);
-    // Server timestamps have second precision; reports retain milliseconds.
-    assert(
-      start >= Date.parse(step.started_at) - 1000 && end <= Date.parse(step.completed_at) + 1000,
-      'Gate outside hosted execution interval',
-    );
-    assert(
-      start >= Date.parse(job.started_at) - 1000 && end <= Date.parse(job.completed_at) + 1000,
-      'Gate outside hosted job',
-    );
-  }
+  requireHostedExecution(job, record);
 }
 
 export function observePair({ plan, artifact, first, second, jobs, run, workflows }) {
@@ -134,6 +108,7 @@ export function observePair({ plan, artifact, first, second, jobs, run, workflow
   const failures = first.gates.filter((g) => g.status !== 'passed').map((g) => g.name);
   assert(failures.length > 0);
   admitReceipt(plan, second, shard, 2, artifact, failures);
+  requireDistinctAttempts([first, second]);
   admitJob(first, jobs, run, prefix);
   admitJob(second, jobs, run, prefix);
   assert.notEqual(first.jobId, second.jobId);
@@ -299,7 +274,7 @@ export function locate({ run, jobs, artifacts, prefix }, job, name) {
 }
 
 const ranGates = (job, run) => {
-  const step = job.steps?.find((s) => s.name === stepName(2));
+  const step = job.steps?.find((s) => s.name === gateStepName(2));
   return (
     job.run_attempt === run.run_attempt &&
     ['success', 'failure'].includes(job.conclusion) &&
@@ -321,7 +296,7 @@ function incompleteRetry({ plan, artifact, shard, receipt, job }) {
   assert.equal(receipt.attempt, 2);
   assert.deepEqual(receipt.artifact, artifact, 'Artifact provenance mismatch');
   assert.equal(
-    job.steps.find((s) => s.name === stepName(2)).conclusion,
+    job.steps.find((s) => s.name === gateStepName(2)).conclusion,
     'failure',
     'Incomplete retry report from a successful step',
   );
@@ -333,7 +308,8 @@ export function observeShards({ plan, artifact, run, jobs, artifacts, workflows 
   const { prefix } = admitRun(run, workflows);
   const evidence = { run, jobs, artifacts, prefix };
   const suffix = `${run.id}-${run.run_attempt}`;
-  return plan.shards.flatMap((shard) => {
+  const receipts = [];
+  const observations = plan.shards.flatMap((shard) => {
     const job = jobs.find((j) => j.name === `${prefix}retry / ${shard.id}` && ranGates(j, run));
     if (!job) return [];
     const [first, second] = [
@@ -345,8 +321,11 @@ export function observeShards({ plan, artifact, run, jobs, artifacts, workflows 
       ),
     );
     if (incompleteRetry({ plan, artifact, shard, receipt: second, job })) return [];
+    receipts.push(first, second);
     return observePair({ plan, artifact, first, second, jobs, run, workflows });
   });
+  requireDistinctAttempts(receipts);
+  return observations;
 }
 
 /** ZIP is digest-checked; only one bounded JSON member is read, never extracted. */

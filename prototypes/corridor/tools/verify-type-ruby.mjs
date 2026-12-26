@@ -261,22 +261,21 @@ async function climbToCard(page, tok) {
   }
   await page.locator('#mini').waitFor();
 }
+const deckEntry = '?deck=kotoba&ui=bi';
 /** the deck's back with its readings on, as a learner reaches it: the deck, Begin, 答えを見る, 読み on */
 async function openDeckBack(page) {
-  await page.goto(`${host.origin}/?deck=kotoba&ui=bi`);
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   await page.locator('#app .kp').waitFor();
   await page.waitForTimeout(700);
   if (await page.locator('#app .kp-study #kp-quit').count()) { await page.locator('#kp-quit').click(); await page.waitForTimeout(500); }
-  const begin = page.locator('#app .kp-home button.kp-primary, #app .kp-home .kp-begin, #app button[data-kp="begin"]').first();
-  if (await begin.count()) await begin.click(); else await page.getByRole('button', { name: /Begin|始める|はじめる|Study|学習/u }).first().click();
+  await page.locator('#app .kp-home #kp-start').click();
   await page.locator('#kp-reveal').waitFor();
   await page.waitForTimeout(400);
   await page.locator('#kp-reveal').click();
   await page.waitForTimeout(800);
   if ((await page.locator('#app .kp').getAttribute('data-readings')) !== 'on') { await page.locator('#kp-readings').click(); await page.waitForTimeout(400); }
 }
-async function session(browser, viewport, { scale = 2, zoomed = false } = {}) {
+async function session(browser, viewport, { scale = 2, zoomed = false, entry = '?entry=shelf&ui=bi' } = {}) {
   // 200 % text is a page laid out at half the width and drawn at twice the scale; a phone emulation would zoom such a page
   // out to fit its widest box (Chromium reported innerWidth 376 for a 195 px page), so the zoomed page is laid out as is
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: !zoomed && viewport.width < 600, hasTouch: viewport.width < 600, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -289,7 +288,7 @@ async function session(browser, viewport, { scale = 2, zoomed = false } = {}) {
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e).slice(0, 200)));
-  await page.goto(`${host.origin}/?entry=shelf&ui=bi`);
+  await page.goto(`${host.origin}/${entry}`);
   await page.waitForFunction(() => document.body.dataset.ready === '1' && window.__F__);
   await page.evaluate(() => document.fonts.ready);
   return { ctx, page, errors };
@@ -437,10 +436,11 @@ try {
       await page.evaluate(() => window.__F__.visit('shelf')); await page.waitForTimeout(600); await take('shelf');
       await openReader(page); await page.evaluate(() => window.__F__.dials(0, 2, 0)); await page.waitForTimeout(500); await take('reader-always');
       await page.evaluate(() => window.__F__.dials(0, 1, 0)); await page.waitForTimeout(400);
-      const tok = readerTok(page, '大臣');
+      const tok = readerTok(page, '総理大臣');
       await tok.scrollIntoViewIfNeeded(); await climbToCard(page, tok); await page.waitForTimeout(300); await take('slip');
       await page.locator('#mini button.mini-word').click(); await page.waitForTimeout(900); await take('page');
       for (const room of ['tray', 'thesaurus', 'dojo', 'me']) { await page.evaluate((v) => window.__F__.visit(v), room); await page.waitForTimeout(900); await take(room); }
+      await page.goto(`${host.origin}/${deckEntry}`);
       await openDeckBack(page); await take('deck-back');
       const off = Object.entries(rooms).flatMap(([room, c]) => c.off.map((o) => ({ room, ...o })));
       assert.deepEqual(off, [], `text off the ladder: ${JSON.stringify(off.slice(0, 12))}`);
@@ -554,6 +554,8 @@ try {
       return { word: index, reading: shown[0].text, base: Math.round(shown[0].base.r - shown[0].base.l), rt: Math.round(shown[0].rt.r - shown[0].rt.l),
         flushRight: Math.abs(shown[0].rt.r - shown[0].line.r) <= 1, widths: { fresh, revealed, after } };
     });
+    // Land on the deck directly. Opening the shelf just to unload it can
+    // cancel its artwork request and trigger a WebKit page error.
     await run('R3-deck-back-390', { width: 390, height: 844 }, async ({ page }) => {
       await openDeckBack(page);
       const found = await page.evaluate(READINGS, '#kp-card .kp-sentence');
@@ -566,10 +568,10 @@ try {
       assert(gloss.length > 0 && gloss.every((g) => g.size >= 13), `the deck's English 13 px or more: ${JSON.stringify(gloss)}`);
       await page.screenshot({ path: resolve(evidence, `${engine}-R3-deck-back.png`) });
       return { readings: judged.readings, sizes: judged.sizes, closest: judged.closest, gloss: [...new Set(gloss.map((g) => g.size))] };
-    });
+    }, { entry: deckEntry });
     await run('G1-glosses-390', { width: 390, height: 844 }, async ({ page }) => {
       await openReader(page);
-      const tok = readerTok(page, '大臣');
+      const tok = readerTok(page, '総理大臣');
       await tok.scrollIntoViewIfNeeded(); await climbToCard(page, tok); await page.waitForTimeout(400);
       const slip = await page.evaluate(GLOSS, ['#mini .mini-gloss']);
       await page.locator('#mini button.mini-word').click(); await page.waitForTimeout(900);

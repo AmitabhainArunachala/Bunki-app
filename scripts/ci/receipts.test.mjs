@@ -1,4 +1,4 @@
-import { syntheticEvidence, syntheticProof } from './test-evidence-fixture.mjs';
+import { syntheticEvidence, syntheticProof, syntheticExecution } from './test-evidence-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ function fixture() {
     repository: REPOSITORY,
     sha: commit,
     tree,
-    runId: 12,
+    runId: '12',
     runAttempt: 1,
     policyDigest: 'd'.repeat(64),
   };
@@ -31,6 +31,29 @@ function fixture() {
     { id: 'fast-1', gates: ['lint'] },
     { id: 'browser-1', gates: ['corridor'] },
   ];
+  const boundary = {
+    gitSha: commit,
+    sourceDirty: false,
+    manifestSha256: artifact.manifestSha256,
+    artifactSha256: artifact.artifactSha256,
+  };
+  const verification = (jobId) => ({
+    jobId: String(jobId),
+    before: { ...boundary, verifiedAt: '2026-10-05T00:00:00Z' },
+    after: { ...boundary, verifiedAt: '2026-10-05T00:00:03Z' },
+  });
+  const attempt = (name, jobId, status) => ({
+    name,
+    status,
+    jobId: String(jobId),
+    runner: `runner-${jobId}`,
+    exitCode: status === 'passed' ? 0 : 1,
+    startedAt: '2026-10-05T00:00:00Z',
+    completedAt: '2026-10-05T00:00:02Z',
+    ...(status === 'passed'
+      ? syntheticEvidence(name, commit, artifact.artifactSha256)
+      : { runId: `failed-${name}` }),
+  });
   return {
     receipt: {
       schemaVersion: 1,
@@ -40,29 +63,26 @@ function fixture() {
       identity,
       artifact,
       requiredNames: ['lint', 'corridor'],
-      shards,
+      shards: [
+        { ...shards[0], verifications: [verification(4)] },
+        { ...shards[1], verifications: [verification(5), verification(7)] },
+      ],
       gates: [
         {
           name: 'lint',
+          shard: 'fast-1',
           status: 'passed',
-          attempts: [
-            {
-              name: 'lint',
-              status: 'passed',
-              ...syntheticEvidence('lint', commit, artifact.artifactSha256),
-            },
-          ],
+          seconds: 2,
+          retrySeconds: null,
+          attempts: [attempt('lint', 4, 'passed')],
         },
         {
           name: 'corridor',
+          shard: 'browser-1',
           status: 'flaky',
-          attempts: [
-            {
-              name: 'corridor',
-              status: 'passed',
-              ...syntheticEvidence('corridor', commit, artifact.artifactSha256),
-            },
-          ],
+          seconds: 2,
+          retrySeconds: 2,
+          attempts: [attempt('corridor', 5, 'failed'), attempt('corridor', 7, 'passed')],
         },
       ],
     },
@@ -85,7 +105,16 @@ function fixture() {
       'battery / fast-1',
       'battery / browser-1',
       'bunki / fast',
-    ].map((name) => ({ name, status: 'completed', conclusion: 'success', run_attempt: 1 })),
+      'retry / browser-1',
+    ].map((name, index) => ({
+      id: index + 1,
+      name,
+      status: 'completed',
+      conclusion: 'success',
+      run_id: 12,
+      run_attempt: 1,
+      ...syntheticExecution(name, index + 1),
+    })),
     proofArtifact: {
       id: 43,
       name: `bunki-proof-${tree}`,
@@ -134,6 +163,52 @@ const rejections = {
   'missing native job': (v) => {
     v.jobs = v.jobs.filter((j) => j.name !== 'native');
   },
+  'flaky result missing its failure': (v) => v.receipt.gates[1].attempts.shift(),
+  'extra attempt after success': (v) =>
+    v.receipt.gates[0].attempts.push(v.receipt.gates[0].attempts[0]),
+  'wrong retry duration': (v) => (v.receipt.gates[1].retrySeconds = 1),
+  'failed retry producer': (v) => (v.receipt.gates[1].attempts[1].producerStatus = 'failed'),
+  'incomplete retry admission': (v) =>
+    (v.receipt.gates[1].attempts[1].admissionStatus = 'incomplete'),
+  'cleanup failed after producer success': (v) =>
+    (v.receipt.gates[0].attempts[0].cleanupError = 'close failed'),
+  'boundary failure on retry': (v) =>
+    (v.receipt.gates[1].attempts[1].boundaryError = 'source changed'),
+  'missing final gate status': (v) => delete v.receipt.gates[0].attempts[0].admissionStatus,
+  'substituted gate proof': (v) => (v.receipt.gates[0].attempts[0].proof = {}),
+  'foreign first attempt': (v) => (v.receipt.gates[1].attempts[0].name = 'lint'),
+  'missing retry job': (v) => v.jobs.pop(),
+  'missing hosted retry step': (v) => (v.jobs.at(-1).steps = []),
+  'unbound artifact id': (v) => delete v.receipt.artifact.id,
+  'unbound artifact digest': (v) => delete v.receipt.artifact.digest,
+  'unbound artifact name': (v) => delete v.receipt.artifact.name,
+  'missing first verification': (v) => v.receipt.shards[1].verifications.shift(),
+  'swapped retry verifications': (v) => v.receipt.shards[1].verifications.reverse(),
+  'failed attempt on another artifact': (v) =>
+    (v.receipt.shards[1].verifications[0].before.artifactSha256 = '0'.repeat(64)),
+  'dirty source on retry': (v) => (v.receipt.shards[1].verifications[1].after.sourceDirty = true),
+  'different manifest after retry': (v) =>
+    (v.receipt.shards[1].verifications[1].after.manifestSha256 = '0'.repeat(64)),
+  'gate started before artifact verification': (v) =>
+    (v.receipt.shards[0].verifications[0].before.verifiedAt = '2026-10-05T00:00:01Z'),
+  'retry ended after final artifact check': (v) =>
+    (v.receipt.shards[1].verifications[1].after.verifiedAt = '2026-10-05T00:00:01Z'),
+  'verification after the hosted step': (v) =>
+    (v.receipt.shards[1].verifications[1].after.verifiedAt = '2026-10-05T00:02:00Z'),
+  'incorrect reported runner': (v) => (v.jobs.at(-1).runner_name = 'another runner'),
+  'out of window hosted attempt': (v) =>
+    (v.jobs.at(-1).steps[0].started_at = '2026-10-05T00:00:10Z'),
+  'skipped hosted retry step': (v) => (v.jobs.at(-1).steps[0].conclusion = 'skipped'),
+  'skipped retry job': (v) => (v.jobs.at(-1).conclusion = 'skipped'),
+  'wrong retry job': (v) => (v.receipt.gates[1].attempts[1].jobId = '4'),
+  'retry from another run': (v) => (v.jobs.at(-1).run_id = 13),
+  'retry on the first runner': (v) => (v.receipt.gates[1].attempts[1].runner = 'runner-5'),
+  'retry of passing gate': (v) =>
+    Object.assign(v.receipt.gates[1].attempts[0], { status: 'passed', exitCode: 0 }),
+  'retry reusing the same nonce': (v) =>
+    (v.receipt.gates[1].attempts[0].runId = v.receipt.gates[1].attempts[1].runId),
+  'attempt on another shard': (v) => (v.receipt.gates[1].shard = 'fast-1'),
+  'aggregate from another attempt': (v) => (v.jobs[0].run_attempt = 2),
   'cancelled shard': (v) => {
     v.jobs[4].conclusion = 'cancelled';
   },
@@ -206,12 +281,12 @@ const rejections = {
     const proof = syntheticProof('corridor');
     proof.obligation = { type: 'checks' };
     Object.assign(
-      v.receipt.gates[1].attempts[0],
+      v.receipt.gates[1].attempts[1],
       syntheticEvidence('corridor', commit, v.receipt.artifact.artifactSha256, proof),
     );
   },
   'attempt of another gate': (v) => {
-    v.receipt.gates[1].attempts = [globalThis.structuredClone(v.receipt.gates[0].attempts[0])];
+    v.receipt.gates[1].attempts[1] = globalThis.structuredClone(v.receipt.gates[0].attempts[0]);
   },
 };
 for (const [name, mutate] of Object.entries(rejections))

@@ -317,12 +317,17 @@ async function tapCentre(page, index) {
   const node = page.locator(`#reader .tok[data-index="${index}"]`);
   const count = await node.count();
   if (count !== 1) return { done: false, own: false, count };
-  await node.scrollIntoViewIfNeeded();
-  const probe = await node.evaluate((target) => {
+  const probe = await node.evaluate(async (target) => {
+    // The fixed tabs can cover a word that is inside the viewport. Put it
+    // in the reading area and verify the actual hit before sending a tap.
+    await document.fonts.ready;
+    target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     const box = target.getBoundingClientRect();
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     return { x, y, own: target.contains(document.elementFromPoint(x, y)) };
   });
+  if (!probe.own) return { done: false, ...probe };
   await page.mouse.click(probe.x, probe.y);
   return { done: true, own: probe.own };
 }
@@ -617,7 +622,10 @@ async function d5Detour(page, rec) {
     step = 'Ctrl+Enter';
     await page.keyboard.press('Control+Enter');
     step = `the ${D5.word.token.b} sheet`;
-    await page.locator(`#sheet[data-node="word:${D5.word.token.b}"]`).waitFor({ timeout: 10_000 });
+    // The article's own line renders before the dictionary and its other
+    // examples. Wait for this word's completed list before reading its order.
+    await page.locator(`#sheet[data-node="word:${D5.word.token.b}"] .headword[data-examples="ready"]`)
+      .waitFor({ timeout: 20_000 });
     detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent || line.dataset.exampleSource || ''));
     detour.sourcesText = await page.evaluate(() => document.querySelector('#sheet > .entry-sources')?.textContent ?? '');
     // G1 (Codex gap 17): the tapped word's own sentence from its article leads the examples; the rest wait, folded,

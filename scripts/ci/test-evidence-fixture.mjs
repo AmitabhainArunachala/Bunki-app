@@ -13,6 +13,21 @@ const ROOT = fileURLToPath(new globalThis.URL('../..', import.meta.url));
 let descriptors;
 const obligations = new Map();
 
+export function syntheticExecution(jobName, id) {
+  const interval = {
+    started_at: '2026-10-05T00:00:00Z',
+    completed_at: '2026-10-05T00:01:00Z',
+  };
+  const name = jobName.startsWith('retry / ')
+    ? 'Run the exact planned gates and record the second and final attempt'
+    : 'Run the exact planned gates and retain first failures';
+  return {
+    ...interval,
+    runner_name: `runner-${id}`,
+    steps: [{ name, number: 1, status: 'completed', conclusion: 'success', ...interval }],
+  };
+}
+
 /** The declared transported proof kind and obligation shape for one planned gate. */
 export function syntheticProof(name) {
   if (obligations.has(name)) return globalThis.structuredClone(obligations.get(name));
@@ -96,7 +111,20 @@ export function syntheticEvidence(name, gitSha, artifactSha256, proof = syntheti
       receipts: [{ path: `/synthetic/${name}.json`, sha256: '1'.repeat(64), bytes: 100 }],
     },
   };
-  return { runId, evidenceReceipt, evidenceReceiptSha256: digest(JSON.stringify(evidenceReceipt)) };
+  const evidenceReceiptSha256 = digest(JSON.stringify(evidenceReceipt));
+  return {
+    receiptSchemaVersion: 2,
+    runId,
+    producerStatus: 'passed',
+    admissionStatus: 'passed',
+    processExitCode: 0,
+    producerDetail: '',
+    detail: '',
+    proof: evidenceReceipt.proof,
+    producerEvidenceSha256: evidenceReceiptSha256,
+    evidenceReceipt,
+    evidenceReceiptSha256,
+  };
 }
 
 export function isolateFixtureGit(parent) {

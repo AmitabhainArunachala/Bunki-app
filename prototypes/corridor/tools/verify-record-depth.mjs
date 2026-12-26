@@ -554,23 +554,38 @@ try {
       // page opens before the full dictionary answers, and the dictionary answers after, as T states
       await page.keyboard.press('Control+Enter');
       await page.locator('#sheet').waitFor();
-      await page.waitForFunction(() =>
-        document.querySelector('#sheet .ai-answer')?.textContent &&
-        document.querySelector('#sheet .ai-examples .ai-ex')?.textContent);
-      const held = await page.evaluate(() => ({
-        answer: document.querySelector('#sheet .ai-answer').textContent,
-        examples: document.querySelector('#sheet .ai-examples').textContent,
-      }));
+      // The example bank can repaint the sheet between two Playwright calls.
+      // Capture both archive replies in the same frame that proves they're present.
+      const replies = await page.waitForFunction(() => {
+        const answer = document.querySelector('#sheet .ai-answer')?.textContent;
+        const examples = document.querySelector('#sheet .ai-examples .ai-ex')?.textContent;
+        return answer && examples && {
+          answer, examples: document.querySelector('#sheet .ai-examples').textContent,
+        };
+      });
+      const held = await replies.jsonValue();
+      await replies.dispose();
       release();
-      await delay(1800);
-      const shown = await page.evaluate(() => ({ head: document.querySelector('#sheet .headword')?.textContent?.trim() || '',
-        reading: document.querySelector('#sheet .reading')?.textContent?.trim() || '', tutor: !!document.querySelector('#sheet .ai-tutor'),
-        answer: [...document.querySelectorAll('#sheet .ai-answer, #sheet .ai-examples')].map((node) => node.textContent).join(' | '),
-        page: document.getElementById('sheet')?.innerText || '' }));
+      // The dictionary lists 訳 only as わけ. Wait for the explicit no-match
+      // result and the tutor's reply after the dictionary has repainted the sheet.
+      const resolved = await page.waitForFunction(() => {
+        const sheet = document.getElementById('sheet');
+        if (sheet?.querySelector('.gloss.absent')?.textContent !== 'No dictionary entry for this reading.' ||
+            !sheet.querySelector('.ai-answer')?.textContent) return false;
+        return {
+          head: sheet.querySelector('.headword')?.textContent?.trim() || '',
+          reading: sheet.querySelector('.reading')?.textContent?.trim() || '',
+          tutor: !!sheet.querySelector('.ai-tutor'),
+          answer: [...sheet.querySelectorAll('.ai-answer, .ai-examples')].map((node) => node.textContent).join(' | '),
+          page: sheet.innerText,
+        };
+      });
+      const shown = await resolved.jsonValue();
+      await resolved.dispose();
       const after = await readAppRecordSnapshot(page);
       check('T.archive', '訳 read やく (opened before the full dictionary answers): neither the spelling-keyed わけ reply nor the examples sentinel fills its page; the rows stay as seeded',
         /訳/u.test(text) && shown.head.startsWith('訳') && shown.reading === 'やく' && shown.tutor &&
-        held.answer === 'YAKU_TUTOR' && held.examples.includes('YAKU_EXAMPLE') &&
+        held.answer === 'YAKU_TUTOR' && held.examples.includes('YAKU_EXAMPLE') && shown.answer.startsWith('YAKU_TUTOR | ') &&
         !/STALE_/u.test(held.examples + shown.answer + shown.page) &&
         canonical(after.archive.turns) === canonical(archive.turns), { ...shown, held });
     }, { held: true });

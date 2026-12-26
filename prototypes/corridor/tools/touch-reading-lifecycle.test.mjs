@@ -104,6 +104,26 @@ function harness() {
 
 for (const wide of [false, true]) {
   const kind = wide ? 'overhanging' : 'short';
+  test(`${kind}: the ruby borrows leading until the last reading on the word fades`, () => {
+    const h = harness(), a = h.reading(wide), b = h.reading(wide, a.row, 130);
+    a.row.classList.add('tok-word');
+    a.row.style.marginBlockStart = '';
+    a.row.getBoundingClientRect = () => ({
+      height: [a, b].some(item => h.style(item.rt).display === 'ruby-text') ? 45 : 27.296875,
+    });
+    h.set(a.rt, true);
+    assert.equal(a.row.style.marginBlockStart, '-17.703125px');
+    h.set(b.rt, true);
+    h.set(a.rt, false);
+    a.rt.emit('transitionend');
+    assert.equal(a.row.style.marginBlockStart, '-17.703125px');
+    h.set(b.rt, false);
+    assert.equal(a.row.style.marginBlockStart, '-17.703125px');
+    b.rt.emit('transitionend');
+    assert.equal(a.row.style.marginBlockStart, '');
+    assert.equal(h.pins.has(a.row), false);
+  });
+
   test(`${kind}: conceal holds its seat, filters completion, then clears all ownership`, () => {
     const h = harness(), a = h.reading(wide); h.set(a.rt, true);
     const margin = a.rt.style.marginInline, width = a.row.style.width;

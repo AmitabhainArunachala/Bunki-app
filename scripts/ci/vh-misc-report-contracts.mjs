@@ -1,5 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { readAuthoredCorridor } from '../../prototypes/corridor/tools/authored-corridor-source.mjs';
 export const REFERENCE_BROWSER_CASES = Object.freeze([
   'the reference door boots without console exceptions',
   'N1 intermediate paging, jump, and bottom controls reach exact records',
@@ -520,6 +522,14 @@ const defs = {
           sha(c.sourceSha256) &&
           r.verifierSha256 === c.verifierSha256,
         'Wrong policy source/producer',
+      );
+      q(
+        Array.isArray(r.sourceFiles) &&
+          isDeepStrictEqual(
+            r.sourceFiles,
+            readAuthoredCorridor(resolve(c.root, 'prototypes/corridor')).files,
+          ),
+        'Storage policy source modules differ from the checkout',
       );
     },
   }),

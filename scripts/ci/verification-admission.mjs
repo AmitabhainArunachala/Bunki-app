@@ -156,6 +156,24 @@ export function sourceSnapshot(root) {
     untrackedSha256: digest(JSON.stringify(untracked)),
   };
 }
+// Producer evidence survives cleanup failures for diagnosis. Only a finalized
+// attempt can be counted by the battery, hosted aggregation or Pages.
+export function requirePassedGate(gate) {
+  assert.equal(gate.receiptSchemaVersion, 2, 'Legacy gate lifecycle rejected');
+  assert.equal(gate.status, 'passed');
+  assert.equal(gate.producerStatus, 'passed');
+  assert.equal(gate.admissionStatus, 'passed');
+  assert.equal(gate.exitCode, 0);
+  assert.equal(gate.processExitCode, 0);
+  assert.equal(typeof gate.producerDetail, 'string');
+  assert.equal(gate.detail, gate.producerDetail, 'Producer detail differs');
+  assert(!gate.cleanupError && !gate.boundaryError, 'Gate finalization failed');
+  assert(gate.evidenceReceipt, 'Required per-gate evidence receipt missing');
+  assert(gate.proof && typeof gate.proof === 'object', 'Producer proof missing');
+  assert.deepEqual(gate.evidenceReceipt.proof, gate.proof, 'Producer proof differs');
+  assert.equal(gate.producerEvidenceSha256, gate.evidenceReceiptSha256, 'Producer digest differs');
+}
+
 export function requireGateAttemptEvidence(gate, { gitSha, artifactSha256 } = {}) {
   const r = gate.evidenceReceipt;
   assert(
@@ -205,20 +223,28 @@ export function requireNodeSuite(receipt, files, root) {
   assert.equal(receipt.kind, 'bunki-node-test-suite');
   assert.equal(receipt.fullAcceptance, true, 'Node suite is incomplete/diagnostic');
   const expected = files.map((file) => resolve(root, file));
+  exactIds(expected, receipt.requestedFiles, 'Requested Node test files');
   exactIds(
     expected,
     receipt.files.map((row) => row.file),
     'Node test files',
   );
+  let totalTests = 0;
+  let totalSuites = 0;
   for (const row of receipt.files) {
     assert.equal(row.sha256, digest(readFileSync(row.file)), 'Node test source changed');
     assert.equal(row.summary.success, true);
     const counts = row.summary.counts;
     assert(counts.tests > 0 && counts.passed === counts.tests, 'Node file has no complete tests');
+    totalTests += counts.tests;
+    totalSuites += counts.suites ?? 0;
     for (const field of ['failed', 'cancelled', 'skipped', 'todo'])
       assert.equal(counts[field], 0, `Node ${field}`);
   }
   assert(receipt.tests.length > 0, 'No named Node assertions completed');
+  assert.equal(receipt.summary.counts.tests, totalTests, 'Node test totals disagree');
+  assert.equal(receipt.summary.counts.suites ?? 0, totalSuites, 'Node suite totals disagree');
+  assert.equal(receipt.tests.length, totalTests + totalSuites, 'Unexpected Node completion count');
   const signature = (row) => JSON.stringify([resolve(row.file), row.name, row.nesting, row.line]);
   assert(receipt.scheduled?.length > 0, 'No framework collection evidence');
   assert.deepEqual(

@@ -12,14 +12,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { liftCorridor } from './srs-hooks-corridor-layer.mjs';
+import { fixtureSource } from './corridor-fixture-source.mjs';
 import { load } from './verify-journey-record.mjs';
-import { activeDay, closeGateDuring, journeyRows, lifecycleOn } from './verify-m4-goal-bridge.mjs';
+import { activeDay, journeyRows, lifecycleOn, refuseBeforeDispatch } from './verify-m4-goal-bridge.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
 // rule 1725: pure probes run down to 1.2 GiB
 const floor = () => { const s = statfsSync(DIR); assert.ok(s.bavail * s.bsize >= 1.2 * 1024 ** 3, 'DISK STOP: below 1.2 GiB'); };
-export const SOURCE = readFileSync(resolve(DIR, 'corridor.js'), 'utf8');
+export const SOURCE = fixtureSource(DIR);
 export const ADAPTER = readFileSync(resolve(DIR, 'm4-quest.mjs'), 'utf8');
 /** S3a's gated head (W2 1934): the corridor before S3b, for the OFF comparison */
 const BEFORE = '910d8325';
@@ -42,7 +43,7 @@ const BASE = ['ROOM_NAMES', 'roomName', 'M4_COPY', 'kanjiCourseRunKind', 'kanjiR
   'kanjiCourseApplyHelp', 'kanjiCourseReturnFrame', 'kanjiCourseEntryNode', 'kanjiCourseHookLine', 'reportKanjiCourseAttempt',
   'kanjiCourseAct', 'JOURNEY_WRITES', 'kanjiJourney', 'kanjiJourneyModule', 'kanjiJourneyDevice', 'adoptJourney', 'kanjiJourneyRun',
   'kanjiJourneyFor'];
-const QUEST = ['kanjiQuestModule', 'KANJI_QUEST_STRUCTURAL', 'KANJI_QUEST_FAILED', 'kanjiQuestAdopt', 'kanjiQuestOwner', 'kanjiQuestFor',
+const QUEST = ['TRIAL_DOORS_STORE', 'trialDoors', 'kanjiQuestModule', 'KANJI_QUEST_STRUCTURAL', 'KANJI_QUEST_FAILED', 'kanjiQuestAdopt', 'kanjiQuestOwner', 'kanjiQuestFor',
   'kanjiQuestStructural', 'kanjiQuestSeed', 'kanjiQuestSentences', 'kanjiQuestQuote', 'kanjiQuestLoading', 'kanjiQuestStale', 'kanjiQuestLine', 'kanjiQuestLines', 'kanjiQuestBinding',
   'kanjiQuestBound', 'kanjiQuestWordsDone', 'kanjiQuestRunStarted', 'kanjiQuestSettle', 'kanjiQuestSelfCheck', 'kanjiQuestRedraw',
   'kanjiQuestAct', 'kanjiQuestCreate', 'kanjiQuestEnd', 'kanjiQuestClear', 'kanjiQuestDoor', 'kanjiQuestOpen', 'kanjiQuestLessonRows',
@@ -54,6 +55,7 @@ class Element {
       events: new Map(), id: '', value: '', disabled: false, isConnected: true, type: '' });
   }
   append(...children) { this.children.push(...children); }
+  classList = { add: (...names) => { this.className = [this.className, ...names].filter(Boolean).join(' '); } };
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(type, listener) { this.events.set(type, [...(this.events.get(type) || []), listener]); }
   focus() {}
@@ -103,6 +105,7 @@ function page(m, day, { source = current?.source ?? SOURCE, names = [...BASE, ..
   const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
   const context = vm.createContext({
     console: { ...console, warn() {} },
+    localStorage: { getItem: () => null },
     crypto: { randomUUID: () => `session-${++serial}` },
     S, recordEpoch: 1, personalHost: null, placesLayout: () => false, srsCore: { refusalWords: () => null }, recordApp: null,
     el: (tag, cls, text) => new Element(tag, cls, text),
@@ -223,7 +226,7 @@ const goals = (p) => p.q.quests(p.root());
 export const CASES = [];
 const test = (id, name, fn) => CASES.push({ id, name, fn });
 
-test('U1', 'OFF is S3a exactly: no quest memory even with the adapter at hand, and the word page, Lessons, rooms, feedback and results draw the same elements and text as 910d8325, with and without a review hook', async (m) => {
+test('U1', 'OFF adopts no quest memory and matches S3a with the current lesson summaries and guided-practice copy, with and without a review hook', async (m) => {
   const before = beforeSource();
   const script = async (source, names) => {
     const day = await activeDay(m), q = await adapterFrom(current?.adapter ?? ADAPTER);
@@ -241,11 +244,28 @@ test('U1', 'OFF is S3a exactly: no quest memory even with the adapter at hand, a
       }
       frames.push(shape(p.main));
     }
-    return { frames, journey: p.journey() };
+    return { frames, journey: p.journey(), units: p.course.listUnits() };
   };
   const was = await script(before, BASE), now = await script(current?.source ?? SOURCE, [...BASE, ...QUEST]);
   assert.ok(now.journey, 'OFF adopted its journey');
   assert.equal(now.journey.quest, undefined, 'OFF adopts no quests');
+  // Only project the two reviewed presentation changes onto S3a. Keep every
+  // other element, its text and its position in the comparison.
+  const [, lessons, ...practice] = was.frames;
+  for (const { targets } of was.units) {
+    const letters = targets.map((target) => target.kanji);
+    const at = lessons.indexOf('SPAN#:' + letters.join('・'));
+    assert.ok(at >= 0);
+    assert.equal(lessons[at + 1], 'SPAN#:meaning: — · reading: —');
+    const words = new Set(targets.flatMap((target) => [target.wordKey, ...target.examples.map((example) => example.wordKey)]));
+    lessons[at] = 'SPAN#:' + letters.join('');
+    lessons[at + 1] = `SPAN#:${letters.length} characters · ${words.size} words`;
+  }
+  for (const frame of practice) {
+    const at = frame.indexOf('P#:Practice after opening the dictionary. This is not a first-try check.');
+    assert.ok(at >= 0);
+    frame.splice(at, 1);
+  }
   assert.deepEqual(now.frames, was.frames);
 });
 
@@ -274,9 +294,15 @@ test('U3', 'Q-01 opens the objective card over the course help path: Q-02, Q-03,
     assert.ok(p.text().includes(sentenceAt(26).quote), 'the sentence');
     assert.ok(p.find('kanji-quest-start'));
     assert.equal(p.text().includes('しょくぎょう'), false, 'no reading');
-    assert.ok(p.text().includes(lang === 'ja' ? '辞書を見たあとの練習です。初見のテストではありません。' : 'Practice after opening the dictionary.'), 'K-25');
+    assert.equal(p.S.kanjiCourse.supportedPractice, true, 'K-25: a visit from the dictionary is guided');
     assert.equal(journeyRows(p.day.c).length, rows, 'no write');
     assert.equal(goals(p).length, 0);
+    // The guidance now appears at the start of practice, after Q-05.
+    p.click('kanji-quest-start'); await flush();
+    p.click('kanji-quest-reading');
+    assert.ok(p.text().includes(lang === 'ja' ? 'さっき見た項目で練習しましょう。' : 'Guided practice with the entry you opened.'), 'K-25');
+    assert.ok(p.find('kanji-course-practise'));
+    assert.equal(p.find('kanji-course-preview'), null);
   }
 });
 
@@ -382,7 +408,7 @@ test('U10', 'a completion that is not published: Q-22 with Q-25 (the page held f
   const p = await onPage(m);
   await created(p); intoReading(p);
   await prompt(p, 'right', 'knew'); await prompt(p, 'wrong', 'missed'); await answer(p, 'right');
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-course-self-knew'); await flush(); });
+  await refuseBeforeDispatch(p.day, 'work', async () => { p.click('kanji-course-self-knew'); await flush(); });
   p.click('kanji-course-next'); await flush();
   assert.ok(p.has('Q-22') && p.has('Q-25'));
   assert.equal(p.has('Q-12'), false);
@@ -393,11 +419,11 @@ test('U10', 'a completion that is not published: Q-22 with Q-25 (the page held f
 test('U11', 'a create that is not published: Q-20 + Q-25, back on the objective card with no quest; a second failure says Q-20 alone (Q-25 once)', async (m) => {
   const p = await onPage(m);
   p.word().children.find((e) => e.id === 'kanji-quest-door').click();
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
+  await refuseBeforeDispatch(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
   assert.ok(p.has('Q-20') && p.has('Q-25'));
   assert.ok(p.find('kanji-quest-start'), 'back on the objective card');
   assert.equal(goals(p).length, 0);
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
+  await refuseBeforeDispatch(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
   assert.ok(p.has('Q-20')); assert.equal(p.has('Q-25'), false, 'told once');
 });
 
@@ -412,7 +438,7 @@ test('U12', 'End: Q-10 opens Q-11 with End it / Keep going; a failed End says Q-
   assert.deepEqual([p.find('kanji-quest-end-confirm').text, p.find('kanji-quest-end-keep').text], p.copy('Q-11b').split(' · '));
   p.click('kanji-quest-end-keep'); assert.equal(p.has('Q-11'), false);
   p.click('kanji-quest-end');
-  await closeGateDuring(p.day, 'retire-work', async () => { p.click('kanji-quest-end-confirm'); await flush(); });
+  await refuseBeforeDispatch(p.day, 'retire-work', async () => { p.click('kanji-quest-end-confirm'); await flush(); });
   assert.ok(p.has('Q-23')); assert.equal(p.has('Q-24'), false);
   assert.equal(goals(p)[0]?.id, goal.id);
   p.click('kanji-quest-end'); p.click('kanji-quest-end-confirm'); await flush();

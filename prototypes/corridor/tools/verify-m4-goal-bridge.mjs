@@ -17,14 +17,15 @@ const floor = () => { const s = statfsSync(DIR); assert.ok(s.bavail * s.bsize >=
 const SEED = Object.freeze({ kind: 'reading', sourceOccurrence: { article: 'bunki-essay-n1-city', token: 26 } });
 const goalData = () => ({ seed: structuredClone(SEED), inspected: false, practiceSession: null });
 
-/** the record port, with two test seams: `gate.close` names the action whose next commit meets a closed host gate (the host
- * refuses it, journey-gate-closed); `lie.next` rewrites the result of the next commit of `lie.action` (default 'work') after
- * the commit itself happened */
+/** A closed host gate rejects after dispatch and the real port returns uncertain.
+ * Only an explicit refusal before dispatch proves the write did not happen.
+ * lie.next replaces the reply after the commit itself happened. */
 export function lifecycleOn(m, app, { time, epoch }) {
   let serial = 0;
-  const device = memoryDevice(), lie = { next: null, action: 'work' }, gate = { close: null };
+  const device = memoryDevice(), lie = { next: null, action: 'work' }, gate = { close: null, refuse: null };
   const real = m.lifecycle.recordPort({ app, binding: () => ({ epoch: epoch.v }), nextId: () => `journey-${++serial}-${crypto.randomUUID()}` });
   const port = { ...real, commit: async (expected, next, meta, open) => {
+    if (gate.refuse === meta.action) { gate.refuse = null; return { outcome: 'not-published', acknowledged: false }; }
     if (gate.close === meta.action) { gate.close = null; return real.commit(expected, next, meta, () => false); }
     const result = await real.commit(expected, next, meta, open);
     if (meta.action !== lie.action || !lie.next) return result;
@@ -48,8 +49,8 @@ async function withGoal(m) {
   assert.deepEqual(seen.map((r) => [r.action, r.outcome]), [['work', 'published']]);
   return { ...day, goal: day.lc.inspect().root.goals.at(-1) };
 }
-/** the next commit of `action` meets a closed host gate: the host refuses it and the port reports not-published */
 export const closeGateDuring = async (day, action, start) => { day.gate.close = action; try { return await start(); } finally { day.gate.close = null; } };
+export const refuseBeforeDispatch = async (day, action, start) => { day.gate.refuse = action; try { return await start(); } finally { day.gate.refuse = null; } };
 export const journeyRows = (c) => c.rows(COMMANDS).filter((r) => r.type === 'journey.lifecycle/1');
 /** a refusal where success is expected is a failed assertion, so a mutant that throws is counted as killed, not as a crash */
 export const must = async (start, what) => { try { return await start(); } catch (error) { return assert.fail(`${what} was refused: ${error.message}`); } };
@@ -74,7 +75,7 @@ test('B1', 'a qualified completion is one work receipt, changes only status and 
 test('B2', 'not-published throws publication-hold, holds this runtime, keeps the goal unfinished; an explicit retry of the same ticket succeeds', async (m) => {
   const day = await withGoal(m), { lc, goal } = day, seen = [];
   const ticket = lc.completionTicket(goal.id, 'session-1', SEED);
-  await assert.rejects(closeGateDuring(day, 'work', () => lc.completeGoal(goal.id, ticket, { observe: (r) => seen.push(r) })), /publication-hold/);
+  await assert.rejects(refuseBeforeDispatch(day, 'work', () => lc.completeGoal(goal.id, ticket, { observe: (r) => seen.push(r) })), /publication-hold/);
   assert.deepEqual(seen.map((r) => r.outcome), ['not-published']);
   assert.equal(lc.inspect().phase, 'publication-hold'); assert.equal(goalOf(lc, goal.id).status, 'unfinished');
   await assert.rejects(async () => lc.assertReviewable(), /day-hold/);
@@ -144,7 +145,7 @@ test('B9', 'retirement is its own acknowledged write; a failed retirement keeps 
   const day = await withGoal(m), { c, lc, goal } = day;
   await lc.completeGoal(goal.id, lc.completionTicket(goal.id, 'session-1', SEED));
   const seen = [];
-  await assert.rejects(closeGateDuring(day, 'retire-work', () => lc.retire('goals', goal.id, 'retire-completed', { observe: (r) => seen.push(r) })), /publication-hold/);
+  await assert.rejects(refuseBeforeDispatch(day, 'retire-work', () => lc.retire('goals', goal.id, 'retire-completed', { observe: (r) => seen.push(r) })), /publication-hold/);
   assert.deepEqual(seen.map((r) => [r.action, r.outcome]), [['retire-work', 'not-published']]);
   assert.equal(goalOf(lc, goal.id).status, 'completed');
   const ok = [], retired = c.document(RECORD).m4Journey.progress.retiredGoals;
@@ -208,8 +209,27 @@ test('B14', 'holdUnconfirmed holds this runtime only: no marker, no root guard, 
   assert.equal(reloaded.inspect().phase, 'active');
 });
 
+test('B15', 'a closed host gate leaves the record intact and reports uncertain after dispatch', async (m) => {
+  for (const action of ['work', 'retire-work']) {
+    const day = await withGoal(m), { lc, c, goal } = day, seen = [];
+    const ticket = lc.completionTicket(goal.id, 'session-1', SEED);
+    if (action === 'retire-work') await lc.completeGoal(goal.id, ticket);
+    const before = c.document(RECORD), commits = c.state.commits;
+    const options = { observe: (r) => seen.push(r) };
+    await assert.rejects(closeGateDuring(day, action, () => action === 'work'
+      ? lc.completeGoal(goal.id, ticket, options)
+      : lc.retire('goals', goal.id, 'retire-completed', options)), /publication-hold/);
+    assert.deepEqual(seen.map((r) => [r.action, r.outcome, r.acknowledged]), [[action, 'uncertain', false]]);
+    assert.equal(lc.inspect().phase, 'publication-hold');
+    if (action === 'work') await assert.rejects(async () => lc.completeGoal(goal.id, ticket), /completion-pending/);
+    assert.equal(c.state.commits, commits);
+    assert.deepEqual(c.document(RECORD), before);
+  }
+});
+
 /** one targeted mutant per bridge rule; each must turn its own case red (an assertion, not a crash) */
 export const MUTANTS = {
+  'rejection-as-refusal': ['B15', [["const uncertain=()=>({outcome:'uncertain',acknowledged:false});", "const uncertain=()=>({outcome:'not-published',acknowledged:false});"]]],
   'uncertain-as-refused': ['B3', [["t.state=seen?.outcome==='uncertain'?'uncertain':'refused';", "t.state='refused';"]]],
   'root-hash-unchecked': ['B6', [['seen.rootHash===seen.proposedHash&&', '']]],
   'repeat-writes': ['B5', [["if(goal.status==='completed'){t.state='settled';return {write:false,alreadyCompleted:true,phase};}", '']]],
@@ -220,12 +240,12 @@ export const MUTANTS = {
   'observer-throw-escapes': ['B7', [["rootHash:result?.rootHash??null,proposedHash:digest(sent)}));}catch{}", 'rootHash:result?.rootHash??null,proposedHash:digest(sent)}));}finally{}']]],
   'observer-catches-hold-write': ['B7', [
     [' let bootToken=null,pendingByGoal=new Map();', ' let bootToken=null,pendingByGoal=new Map(),currentObserver=null;'],
-    ['function* change(action,fn,{shrinkingControl=false,observe=null}={}){yield* usable();', 'function* change(action,fn,{shrinkingControl=false,observe=null}={}){currentObserver=observe;yield* usable();currentObserver=null;'],
+    ['yield* usable(attempt);const next=nextRoot(attempt);', 'currentObserver=observe;yield* usable(attempt);currentObserver=null;const next=nextRoot(attempt);'],
     ["if(root&&classify(root)==='valid')try{const next=nextRoot();next.guard={reason,until:holdUntil};yield* write(next,'hold',{control:true});}",
       "if(root&&classify(root)==='valid')try{const next=nextRoot();next.guard={reason,until:holdUntil};yield* write(next,'hold',{control:true,observe:currentObserver});}"]]],
   'legacy-observer-required': ['B11', [["function* enter(entrance,{observe=null}={}){", 'function* enter(entrance,{observe}){']]],
-  'admit-ignored': ['B13', [['  if(typeof admit===\'function\')admit(freeze(cp(s)));\n', '']]],
-  'admit-sees-live-root': ['B13', [['admit(freeze(cp(s)));', 'admit(s);']]],
+  'admit-ignored': ['B13', [['try{admit(view);}', 'try{}']]],
+  'admit-sees-live-root': ['B13', [['try{admit(view);}', 'try{admit(s);}']]],
   'unconfirmed-hold-persists': ['B14', [["function holdUnconfirmed(){if(on&&owns())held('publication-hold');return inspect();}",
     "function holdUnconfirmed(){if(on&&owns()){held('publication-hold');markHold('publication-hold');}return inspect();}"]]],
   'unconfirmed-hold-when-off': ['B14', [["function holdUnconfirmed(){if(on&&owns())held('publication-hold');return inspect();}",

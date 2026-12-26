@@ -27,6 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import * as layer from './srs-hooks-corridor-layer.mjs';
 import * as r8 from './srs-hooks-r8-cases.mjs';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR = join(HERE, '..');
@@ -556,7 +557,7 @@ const ENGINE_SOURCES = {
   deck: readFileSync(join(CORRIDOR, 'decks/player/engine.js'), 'utf8'),
   context: readFileSync(join(CORRIDOR, 'decks/context-dense/engine.js'), 'utf8'),
 };
-const CORRIDOR_SOURCE = readFileSync(join(CORRIDOR, 'corridor.js'), 'utf8');
+const { source: CORRIDOR_SOURCE, files: corridorFiles } = readAuthoredCorridor(CORRIDOR);
 const CORE_IMPORT = "import * as srsCore from '../../modules/srs-days.mjs';";
 const DAYS_SOURCE = readFileSync(join(CORRIDOR, 'modules/srs-days.mjs'), 'utf8');
 const STUDY_DAY_SOURCE = readFileSync(join(CORRIDOR, 'modules/study-day.mjs'), 'utf8');
@@ -1057,7 +1058,8 @@ const baseline = await everything(core, engines, corridorProgram);
 const report = {
   format: 'kairo-srs-hooks-verification',
   spec: { path: 'one-hand/SRS/HOOKS-SPEC.md', sha256: '4fae8c1b14f844e6d6491fe4c3e7b520280f568f12ad1260ed4a02c902198a20', verdict: 'W2 PASS (design model), 2026-10-21T02:01' },
-  sources: { 'vendor/shared-study-engine/client/vendor/srs-core.mjs': sha(CORE_SOURCE), 'modules/srs-days.mjs': sha(DAYS_SOURCE), 'modules/study-day.mjs': sha(STUDY_DAY_SOURCE), 'corridor.js': sha(CORRIDOR_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
+  sources: { ...Object.fromEntries(corridorFiles.map(file => [file.path, file.sha256])),
+    'vendor/shared-study-engine/client/vendor/srs-core.mjs': sha(CORE_SOURCE), 'modules/srs-days.mjs': sha(DAYS_SOURCE), 'modules/study-day.mjs': sha(STUDY_DAY_SOURCE), 'decks/player/engine.js': sha(ENGINE_SOURCES.deck),
     'decks/context-dense/engine.js': sha(ENGINE_SOURCES.context), 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs': sha(readFileSync(join(CORRIDOR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'))),
     'data/fsrs-pin.json': sha(readFileSync(join(CORRIDOR, 'data/fsrs-pin.json'))), 'kanji-course.js': sha(R8_SOURCES.course),
     'help-relevance.mjs': sha(R8_SOURCES.relevance), 'review-caller.mjs': sha(R8_SOURCES.caller), 'data/help-relevance-catalog.json': sha(R8_SOURCES.catalog) },

@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+import { waitForAppRecord } from '../../prototypes/corridor/tools/record-test-support.mjs';
 import { checkWordArt } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -279,6 +280,23 @@ async function check(name, visit, context, query, run) {
   console.log(`${row.pass ? 'PASS' : 'FAIL'}  ${visit} · ${name}: ${row.detail}`);
 }
 
+async function bookmarkPastExample(page, row) {
+  const article = new URL(row.go, BASE).searchParams.get('read');
+  await page.goto(BASE + '?read=' + encodeURIComponent(article));
+  await up(page);
+  const example = place(page, row.land);
+  await example.waitFor();
+  const position = await example.evaluate(async (word) => {
+    await document.fonts.ready;
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' });
+    return word.getBoundingClientRect().bottom < 0 ? Math.round(window.scrollY) : 0;
+  });
+  must(position > 0, 'the saved line must be beyond the example');
+  await waitForAppRecord(page, (record) => record.readerPos?.[article] === position, {
+    description: 'saved line beyond the reader example',
+  });
+}
+
 async function visit(name, context) {
   const asked = async (page, path) =>
     page.evaluate(async (to) => {
@@ -319,10 +337,12 @@ async function visit(name, context) {
 
   for (const row of offered)
     await check(`go:${row.id}`, name, context, '', async ({ page }) => {
+      if (name === 'later' && row.id === 'reader-line') await bookmarkPastExample(page, row);
       await openList(page);
       await page.locator(`[data-pl-go="${row.id}"]`).tap();
+      const destination = new URL(row.go, BASE);
       await page.waitForURL((url) =>
-        url.search.includes(row.go.slice(1).split('&')[0].split('=')[0]),
+        [...destination.searchParams].every(([key, value]) => url.searchParams.get(key) === value),
       );
       await up(page);
       const thing = place(page, row.land);
@@ -339,6 +359,16 @@ async function visit(name, context) {
             must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
       await thing.waitFor({ state: 'visible', timeout: 60000 });
+      if (row.id === 'reader-line') {
+        await page.waitForFunction((selector) => {
+          const word = document.querySelector(selector);
+          if (!word || word.matches('.lit, .has-en, [data-ladder-rung]')) return false;
+          const rect = word.getBoundingClientRect();
+          return word.contains(
+            document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+          );
+        }, row.land.see);
+      }
       const words = row.land.room
         ? await room(page).locator('body').innerText()
         : await seenWords(page);

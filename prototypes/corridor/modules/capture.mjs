@@ -100,7 +100,27 @@ function touchRows(rt, block) {
   return rows;
 }
 
-function pinTouchRows(rt, rows, widths) {
+// Native ruby adds different amounts of leading in WebKit and Chromium.
+// Use the space above the word already reserved by the reader. Keep the
+// measurement through the fade, even for a reading narrower than its word.
+function applyTouchRow(row, pin) {
+  const widths = [...pin.owners.values()].filter(Boolean);
+  if (widths.length) {
+    row.style.width = widths.reduce((a, b) => parseFloat(a) >= parseFloat(b) ? a : b);
+    row.setAttribute('data-touch-pin', '');
+  } else {
+    if (pin.width) row.style.setProperty('width', pin.width, pin.priority);
+    else row.style.removeProperty('width');
+    if (pin.attribute == null) row.removeAttribute('data-touch-pin');
+    else row.setAttribute('data-touch-pin', pin.attribute);
+  }
+  if (pin.plainHeight != null) {
+    const extra = pin.owners.size ? row.getBoundingClientRect().height - pin.plainHeight : 0;
+    row.style.marginBlockStart = extra > 0 ? `-${extra}px` : pin.margin;
+  }
+}
+
+function pinTouchRows(rt, rows, widths, word, plainHeight) {
   if (!rows.length) return;
   TOUCH_READING_ROWS.set(rt, rows);
   rows.forEach((row, i) => {
@@ -108,11 +128,14 @@ function pinTouchRows(rt, rows, widths) {
     if (!pin) {
       pin = { owners: new Map(), width: row.style.width, priority: row.style.getPropertyPriority('width'),
         attribute: row.getAttribute('data-touch-pin') };
+      if (row === word) {
+        pin.plainHeight = plainHeight;
+        pin.margin = row.style.marginBlockStart;
+      }
       TOUCH_ROW_PINS.set(row, pin);
     }
-    pin.owners.set(rt, widths[i]);
-    row.style.width = [...pin.owners.values()].reduce((a, b) => parseFloat(a) >= parseFloat(b) ? a : b);
-    row.setAttribute('data-touch-pin', '');
+    pin.owners.set(rt, widths?.[i]);
+    applyTouchRow(row, pin);
   });
 }
 
@@ -123,15 +146,8 @@ function unpinTouchRows(rt) {
     const pin = TOUCH_ROW_PINS.get(row);
     if (!pin) continue;
     pin.owners.delete(rt);
-    if (pin.owners.size) {
-      row.style.width = [...pin.owners.values()].reduce((a, b) => parseFloat(a) >= parseFloat(b) ? a : b);
-    } else {
-      if (pin.width) row.style.setProperty('width', pin.width, pin.priority);
-      else row.style.removeProperty('width');
-      if (pin.attribute == null) row.removeAttribute('data-touch-pin');
-      else row.setAttribute('data-touch-pin', pin.attribute);
-      TOUCH_ROW_PINS.delete(row);
-    }
+    applyTouchRow(row, pin);
+    if (!pin.owners.size) TOUCH_ROW_PINS.delete(row);
   }
 }
 
@@ -236,10 +252,15 @@ function seatTouchReading(rt) {
     for (const box of range.getClientRects()) if (box.width > 0) { left = Math.min(left, box.left); right = Math.max(right, box.right); }
   }
   const rowWidths = rows.map((n) => getComputedStyle(n).width);
+  const word = rows.find(row => row.classList.contains('tok-word') && row.closest('#reader'));
+  const plainHeight = word?.getBoundingClientRect().height;
   rt.style.display = shown;
   const own = rt.getBoundingClientRect();
+  const pinWord = () => {
+    if (word) pinTouchRows(rt, [word], null, word, plainHeight);
+  };
   const excess = own.width - (right - left);
-  if (!Number.isFinite(excess) || excess <= 0.5) return;
+  if (!Number.isFinite(excess) || excess <= 0.5) return pinWord();
   let roomLeft = Math.max(0, left - line.left), roomRight = Math.max(0, line.right - right);
   // another reading shown on this line keeps its paper: the nearest on each side bounds the overhang
   for (const other of line.block.querySelectorAll('rt')) {
@@ -253,9 +274,9 @@ function seatTouchReading(rt) {
   // at a line's edge the reading slides inward: what one side cannot take, the other may
   const short = excess - start - end;
   if (short > 0) { const more = Math.min(roomLeft - start, short); start += more; end += Math.min(roomRight - end, short - more); }
-  if (start + end <= 0.5) return;
+  if (start + end <= 0.5) return pinWord();
   rt.style.marginInline = `${-start}px ${-end}px`;
-  pinTouchRows(rt, rows, rowWidths);
+  pinTouchRows(rt, rows, rowWidths, word, plainHeight);
 }
 
 function sourceLadderAction(target) {

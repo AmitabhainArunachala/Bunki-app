@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSyn
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  registerKt3ProofTests,
   kt3LabelContract,
   KT3_CONTROL_MUTATIONS,
 } from '../../prototypes/corridor/tools/hfix2e-kt3-proof.test.mjs';
@@ -27,7 +26,6 @@ import {
 const sha = 'a'.repeat(64),
   sha2 = 'b'.repeat(64);
 import { unitFixture } from './fixtures/vh-batch3/fixture.mjs';
-registerKt3ProofTests();
 const kt3 = kt3LabelContract(
   JSON.parse(
     readFileSync(

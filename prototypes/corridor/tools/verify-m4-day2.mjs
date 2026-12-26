@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import * as layer from './srs-hooks-corridor-layer.mjs';
 import { load, openApp } from './verify-journey-record.mjs';
-import { DUE, DAY, store } from './verify-journey-corridor.mjs';
+import { DUE, DAY, SOURCE, store } from './verify-journey-corridor.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -25,7 +25,7 @@ const url = (text) => 'data:text/javascript;base64,' + Buffer.from(text).toStrin
 const deepFreeze = (value) => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 process.env.TZ = 'Asia/Tokyo';
 
-export const TEXTS = Object.freeze({ corridor: read('corridor.js'), course: read('kanji-course.js'), core: read('vendor/shared-study-engine/client/vendor/srs-core.mjs'),
+export const TEXTS = Object.freeze({ corridor: SOURCE, course: read('kanji-course.js'), core: read('vendor/shared-study-engine/client/vendor/srs-core.mjs'),
   relevance: read('help-relevance.mjs'), catalog: read('data/help-relevance-catalog.json'), quest: read('m4-quest.mjs') });
 const fsrsApi = await import(pathToFileURL(join(DIR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')));
 const pin = JSON.parse(read('data/fsrs-pin.json'));
@@ -33,7 +33,7 @@ const caller = await import(pathToFileURL(join(DIR, 'review-caller.mjs')));
 // everything-on prototype (integrate/everything-on-20261110): the authored switch is ON on this branch, so the OFF position
 // is the one made by substitution here (on main and the candidate it is the reverse)
 const SWITCH = 'const JOURNEY_WRITES = true;';
-const NAMES = [...layer.CORRIDOR_NAMES, ...layer.JOURNEY_NAMES, 'kanjiCourseReferenceHelp',
+const NAMES = [...layer.CORRIDOR_NAMES, ...layer.JOURNEY_NAMES, 'kanjiCourseReferenceHelp', 'TRIAL_DOORS_STORE', 'trialDoors',
   'ROOM_NAMES', 'roomName', 'M4_COPY', 'kanjiCourseRunKind', 'kanjiRoomEntry', 'kanjiChooseRoom', 'kanjiEnterCourseDoor', 'openKanjiRooms',
   'renderKanjiRoomChooser', 'renderKanjiCourseDoor', 'renderKanjiCourseMenu', 'renderKanjiCourse', 'kanjiCourseNodeUnit',
   'kanjiCourseReturnFrame', 'kanjiCourseEntryNode',
@@ -47,6 +47,7 @@ class Element {
   constructor(tag, className = '', text = '') {
     Object.assign(this, { tagName: tag.toUpperCase(), className, text: String(text ?? ''), children: [], dataset: {}, attributes: {},
       events: new Map(), id: '', value: '', disabled: false, isConnected: true, type: '' });
+    this.classList = { add: name => { this.className = (this.className + ' ' + name).trim(); } };
   }
   append(...children) { this.children.push(...children); }
   setAttribute(key, value) { this.attributes[key] = String(value); }

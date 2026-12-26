@@ -33,6 +33,7 @@ import {
   digest,
   exactIds,
   requireGateAttemptEvidence,
+  requirePassedGate,
   sourceSnapshot,
 } from './ci/verification-admission.mjs';
 import {
@@ -242,8 +243,11 @@ function timeoutMs(value = DEFAULT_TIMEOUT_MS) {
 // The CI planner uses exactly the same default and validation as the child runner.
 export { timeoutMs as gateTimeoutMs };
 
-// Every entry is required. Deleting a verifier or corpus must fail, not skip.
-export function batteryGates(out, env = process.env) {
+const tool = (file) => `prototypes/corridor/tools/${file}.mjs`;
+
+// A retained invocation carries its own paths and revision. Reconstructing
+// its command must never open a site from another runner.
+export function batteryInvocations(out, env, gitSha) {
   const node = (name, file, args = [], report) => ({
     name,
     command: process.execPath,
@@ -256,7 +260,6 @@ export function batteryGates(out, env = process.env) {
     command: 'npm',
     args: ['run', script, ...args],
   });
-  const tool = (file) => `prototypes/corridor/tools/${file}.mjs`;
   const report = (gate, type, name = 'verification-report.json') => ({
     path: join(out, gate, name),
     type,
@@ -342,9 +345,7 @@ export function batteryGates(out, env = process.env) {
         ...node(name, tool('verify-hfix2d'), [], { ...report(name, 'hfix2d'), engine }),
         env: {
           KAIRO_BROWSER: engine,
-          KAIRO_EXPECT_GITSHA: env.KAIRO_SITE_DIR
-            ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')).gitSha
-            : '',
+          KAIRO_EXPECT_GITSHA: gitSha,
         },
       };
     }),
@@ -517,7 +518,14 @@ export function batteryGates(out, env = process.env) {
     // This gate runs the whole suite, including the shared-study browser checks.
     // Run 51887804879 hit the 20 min default. The last unsplit core run
     // (51808879720) took 47 min for this step. Keep the usual 2x headroom.
-    { ...npm('vitest', 'test'), timeoutMs: 100 * 60 * 1000 },
+    {
+      ...npm('vitest', 'test'),
+      requiredPath: 'package.json',
+      // Full acceptance also exercises the browser-only pairing faults and
+      // one durable command receipt per review in the year-long fixture.
+      env: { BUNKI_PAIRED_BROWSER_CONTROLS: '1', AGED_GRADE_COMMANDS: '21900' },
+      timeoutMs: 100 * 60 * 1000,
+    },
     {
       name: 'desktop-host',
       command: process.execPath,
@@ -948,6 +956,36 @@ export function batteryGates(out, env = process.env) {
   ].map((gate) => ({
     ...gate,
     ...(gate.name === 'drift-fast' ? { report: report('drift-fast', 'drift', 'report.json') } : {}),
+    // a gate that runs longer than the battery's default carries its own floor; the battery's own timeout still rules the
+    // rest, and a longer one raises every gate
+    timeoutMs: Math.max(timeoutMs(env.KAIRO_BATTERY_TIMEOUT_MS), gate.timeoutMs || 0),
+    env: {
+      ...(env.KAIRO_SITE_DIR
+        ? { KAIRO_SITE_DIR: env.KAIRO_SITE_DIR, KAIRO_ASSESSMENT_SITE_DIR: env.KAIRO_SITE_DIR }
+        : {}),
+      ...(env.KAIRO_VERIFIED_ARTIFACT_SHA256
+        ? {
+            KAIRO_VERIFIED_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_BINDING_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_PRACTICE_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_ASSESSMENT_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_PUBLISHER_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+          }
+        : {}),
+      KAIRO_BROWSER: 'chromium',
+      ...gate.env,
+      KAIRO_EVIDENCE_DIR: join(out, gate.name),
+    },
+  }));
+}
+
+// Every entry is required. Only live execution can supply the site and
+// source pins used to admit a gate's reports.
+export function batteryGates(out, env = process.env) {
+  const site = env.KAIRO_SITE_DIR ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')) : null;
+  return batteryInvocations(out, env, site ? site.gitSha : '').map((gate) => ({
+    ...gate,
     ...([
       'practice',
       'publisher',
@@ -993,11 +1031,7 @@ export function batteryGates(out, env = process.env) {
               'hfix2d',
               ...BATCH3_REPORT_TYPES,
             ].includes(gate.report.type)
-              ? {
-                  siteIdentity: env.KAIRO_SITE_DIR
-                    ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json'))
-                    : null,
-                }
+              ? { siteIdentity: site }
               : {}),
             ...([
               'hfix2c',
@@ -1013,9 +1047,7 @@ export function batteryGates(out, env = process.env) {
             ...(gate.report.type === 'standalone-journey'
               ? {
                   siteDir: env.KAIRO_SITE_DIR ? resolve(env.KAIRO_SITE_DIR) : null,
-                  sourceAssetSha256: env.KAIRO_SITE_DIR
-                    ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')).sourceAssetSha256
-                    : null,
+                  sourceAssetSha256: site ? site.sourceAssetSha256 : null,
                   builderSha256: createHash('sha256')
                     .update(readFileSync(resolve(ROOT, tool('build-standalone'))))
                     .digest('hex'),
@@ -1070,27 +1102,6 @@ export function batteryGates(out, env = process.env) {
           },
         }
       : {}),
-    // a gate that runs longer than the battery's default carries its own floor; the battery's own timeout still rules the
-    // rest, and a longer one raises every gate
-    timeoutMs: Math.max(timeoutMs(env.KAIRO_BATTERY_TIMEOUT_MS), gate.timeoutMs || 0),
-    env: {
-      ...(env.KAIRO_SITE_DIR
-        ? { KAIRO_SITE_DIR: env.KAIRO_SITE_DIR, KAIRO_ASSESSMENT_SITE_DIR: env.KAIRO_SITE_DIR }
-        : {}),
-      ...(env.KAIRO_VERIFIED_ARTIFACT_SHA256
-        ? {
-            KAIRO_VERIFIED_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_BINDING_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_PRACTICE_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_ASSESSMENT_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_PUBLISHER_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-          }
-        : {}),
-      KAIRO_BROWSER: 'chromium',
-      ...gate.env,
-      KAIRO_EVIDENCE_DIR: join(out, gate.name),
-    },
   }));
 }
 
@@ -2930,7 +2941,7 @@ async function runGate(gate, root, out, signal, boundary = {}, preflight) {
   return finish('passed', 0, '', 0);
 }
 
-function requireStableBatterySnapshots(receipt) {
+export function requireStableBatterySnapshots(receipt) {
   const sourceFields = ['head', 'statusSha256', 'diffSha256', 'untrackedSha256'];
   const artifactFields = [
     'schemaVersion',
@@ -2955,7 +2966,10 @@ function requireStableBatterySnapshots(receipt) {
     stable(receipt.sourceBefore, sourceFields),
     'Source boundary differs',
   );
-  assert.equal(typeof receipt.source?.dirty, 'boolean', 'Source dirty state missing');
+  assert.equal(receipt.source?.dirty, false, 'Full admission requires clean source');
+  assert.equal(receipt.sourceBefore.statusSha256, digest(''), 'Source status is not clean');
+  assert.equal(receipt.sourceBefore.diffSha256, digest(''), 'Source diff is not clean');
+  assert.equal(receipt.sourceBefore.untrackedSha256, digest('[]'), 'Source has untracked files');
   assert.equal(typeof receipt.source?.site, 'string', 'Source site missing');
   assert(isAbsolute(receipt.source.site), 'Source site must be absolute');
   for (const artifact of [receipt.artifactBefore, receipt.artifactAfter]) {
@@ -2994,6 +3008,17 @@ function requireStableBatterySnapshots(receipt) {
     stable(receipt.artifactBefore, artifactFields),
     'Artifact stable fields differ',
   );
+  const before = Date.parse(receipt.artifactBefore.verifiedAt);
+  const after = Date.parse(receipt.artifactAfter.verifiedAt);
+  assert(
+    Date.parse(receipt.startedAt) <= before && after <= Date.parse(receipt.completedAt),
+    'Artifact verification outside battery interval',
+  );
+  for (const gate of receipt.gates) {
+    const start = Date.parse(gate.startedAt);
+    const end = Date.parse(gate.completedAt);
+    assert(before <= start && start <= end && end <= after, 'Gate outside artifact checks');
+  }
 }
 
 function requireBatteryBoundary(receipt, finalAdmission = false) {
@@ -3055,11 +3080,11 @@ export function validateBatteryReceipt(
     'admissionError',
   ])
     assert(!receipt[key], `Battery ${key}`);
-  requireBatteryBoundary(receipt, finalAdmission);
   assert(Array.isArray(receipt.gates) && receipt.gates.length > 0, 'Empty battery');
+  const full = finalAdmission || fullBattery || receipt.scope === 'full-battery';
+  requireBatteryBoundary(receipt, full);
   const names = receipt.gates.map((gate) => gate.name);
   assert.equal(new Set(names).size, names.length, 'Duplicate gate');
-  const full = finalAdmission || fullBattery || receipt.scope === 'full-battery';
   const canonical = full ? batteryGates('/unused', {}) : [];
   if (full) {
     exactIds(
@@ -3091,35 +3116,22 @@ export function validateBatteryReceipt(
       'Artifact differs from trusted candidate',
     );
   }
+  const nonces = new Set();
   for (const gate of receipt.gates) {
-    if (finalAdmission)
-      assert.equal(gate.receiptSchemaVersion, 2, 'Legacy gate lifecycle rejected');
-    assert.equal(gate.status, 'passed');
-    assert.equal(gate.producerStatus, 'passed');
-    assert.equal(gate.admissionStatus, 'passed');
-    assert.equal(gate.exitCode, 0);
-    assert.equal(gate.processExitCode, 0);
-    assert.equal(typeof gate.producerDetail, 'string');
-    assert.equal(gate.detail, gate.producerDetail, 'Producer detail differs');
-    assert(!gate.cleanupError && !gate.boundaryError, 'Gate finalization failed');
+    requirePassedGate(gate);
     const evidence = gate.evidenceReceipt;
     assert(evidence && [1, 2].includes(evidence.schemaVersion), 'Gate evidence missing');
     assert.equal(evidence.kind, 'bunki-gate-evidence');
     assert.equal(evidence.name, gate.name);
     assert(typeof gate.runId === 'string' && gate.runId.length > 0, 'Gate nonce missing');
+    assert(!nonces.has(gate.runId), 'Gate attempt nonce reused');
+    nonces.add(gate.runId);
     assert.equal(evidence.runId, gate.runId, 'Gate nonce differs');
     assert.equal(evidence.fullAcceptance, true);
-    assert(gate.proof && typeof gate.proof === 'object', 'Producer proof missing');
-    assert.deepEqual(evidence.proof, gate.proof, 'Producer proof differs');
     assert.equal(
       gate.evidenceReceiptSha256,
       digest(JSON.stringify(evidence)),
       'Evidence digest differs',
-    );
-    assert.equal(
-      gate.producerEvidenceSha256,
-      gate.evidenceReceiptSha256,
-      'Producer digest differs',
     );
     const identity = {
       gitSha: finalAdmission ? expectedSourceSha : receipt.sourceBefore?.head || null,
@@ -7257,7 +7269,7 @@ export async function runCli(
         `Battery assembly failed: ${assembly.error || 'see assembly.log'}`,
       );
     }
-    const verified = await verifyArtifactImpl(site);
+    const verified = await verifyArtifactImpl(site, true);
     writeJson(join(out, 'artifact-verification.json'), verified);
     const gateEnvironment = {
       ...process.env,
@@ -7272,6 +7284,7 @@ export async function runCli(
       site,
       artifactSha256: verified.artifactSha256,
     };
+    assert.equal(source.dirty, false, 'Full admission requires clean source');
     const gates = batteryGates(out, gateEnvironment);
     // The executor owns a mutable request. Its result cannot redefine the
     // canonical roster or the candidate identities selected by this caller.

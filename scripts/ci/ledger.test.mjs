@@ -72,6 +72,7 @@ function fixture(caller = callers.ci) {
   const gate = (name, status) => ({
     name,
     status,
+    runId: `failed-${name}`,
     exitCode: status === 'passed' ? 0 : 1,
     log: '/evidence/gate.log',
     startedAt: '2026-10-06T00:00:01Z',
@@ -91,7 +92,7 @@ function fixture(caller = callers.ci) {
     status: 'failed',
     exitCode: 1,
     before: boundary,
-    after: boundary,
+    after: { ...boundary, verifiedAt: '2026-10-06T00:00:06Z' },
     startedAt: '2026-10-06T00:00:00Z',
     completedAt: '2026-10-06T00:00:08Z',
     gates: shard.gates.map((n, i) => gate(n, i < 2 ? 'failed' : 'passed')),
@@ -102,7 +103,10 @@ function fixture(caller = callers.ci) {
     attempt: 2,
     jobId: '456',
     runner: 'runner-two',
-    gates: [gate(shard.gates[0], 'passed'), gate(shard.gates[1], 'failed')],
+    gates: [
+      gate(shard.gates[0], 'passed'),
+      { ...gate(shard.gates[1], 'failed'), runId: 'failed-retry' },
+    ],
   };
   const run = {
     id: 42,
@@ -263,6 +267,9 @@ for (const [name, mutate] of Object.entries({
     f.second.runner = f.first.runner;
     f.jobs[1].runner_name = f.first.runner;
   },
+  'duplicate nonce on a failed retry': (f) => {
+    f.second.gates[1].runId = f.first.gates[1].runId;
+  },
   'cancelled retry': (f) => {
     f.jobs[1].conclusion = 'cancelled';
   },
@@ -301,6 +308,7 @@ function siblingShards() {
   const gateB = (name, status) => ({
     ...clone(f.first.gates[0]),
     name,
+    runId: `failed-${name}`,
     ...(status === 'passed'
       ? syntheticEvidence(name, f.first.identity.sha, f.artifact.artifactSha256)
       : {}),
@@ -351,6 +359,12 @@ function siblingShards() {
     },
   };
 }
+
+test('a failed attempt cannot reuse the nonce of a sibling shard', () => {
+  const s = siblingShards();
+  s.receipts[`bunki-shard-${s.b}-1-42-1`].gates[0].runId = s.first.gates[0].runId;
+  assert.throws(() => s.observe(), /nonce reused/);
+});
 
 test('every fully admitted sibling pair is observed', () => {
   const s = siblingShards();
