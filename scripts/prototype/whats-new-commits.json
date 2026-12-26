@@ -34,6 +34,7 @@
     "c88a7356c": "a door to the journal that opens only when the whole app is built: in this repository it's closed, so the row of rooms looks as before",
     "f11ac5942": "the same closed door, made ready for its tests",
     "98a0cbb9f": "the same closed door: it tells the journal which room it was opened from",
-    "f306978b9": "the same closed door: how it's shown again on the way back"
+    "f306978b9": "the same closed door: how it's shown again on the way back",
+    "dd3682574": "the same door for word entries that join only when the whole app is built: in this repository its list is empty, so every word opens as before"
   }
 }
