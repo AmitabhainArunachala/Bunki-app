@@ -153,7 +153,8 @@ jobs:
       - name: Read the proof admitted by this deployment
         id: producer
         env:
-          REUSED: ${{ needs.lookup.outputs.matched }}
+          # a lookup that matched and then failed was replaced by fresh CI: the proof is this run's own
+          REUSED: ${{ needs.lookup.result == 'success' && needs.lookup.outputs.matched == 'true' }}
           TRANSFER_ARTIFACT: ${{ needs.lookup.outputs.transfer_artifact }}
         run: |
           if [ "$REUSED" = true ]; then
