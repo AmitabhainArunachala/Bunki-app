@@ -231,7 +231,8 @@ async function answeringRestore(page, run) {
 
 async function importThroughUi(page, text, name) {
   await visitRecord(page);
-  await page.locator('#import-file').waitFor({ state: 'attached' });
+  // While an export's timestamp commits, the app disables Import and ignores a chosen file (restoreExportedBackup's rule).
+  await page.locator('#import-store:enabled').waitFor({ state: 'visible' });
   await page.evaluate(() => { window.__PRE_IMPORT_PAGE = 1; });
   // INTFIX · answer the one restore confirmation inline, then keep the original
   // 30 s sentinel as the only import-completion wait. No row or assertion moves.

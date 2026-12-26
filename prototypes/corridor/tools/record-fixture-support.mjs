@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readAppRecord, readAppRecordSnapshot, recordCommands, waitForJourneyStart } from './record-test-support.mjs';
+import { readAppRecord, readAppRecordSnapshot, waitForJourneyStart } from './record-test-support.mjs';
+import { assertJourneyStart, studyDayEnd } from './restore-journey-support.mjs';
 
 function fixtureOrigin(page) {
   const url = new URL(page.url());
@@ -98,16 +99,24 @@ export async function restoreAppFixture(page, value, { archive, journal } = {}) 
   await page.waitForFunction(() => document.body?.dataset.ready === '1');
   // Today: the bar's bookmark, or the Today tab where the tabs stand (the gate frame, 2026-11-10)
   await page.locator('#tray, #tab-today').click();
+  const { lastWriterBuild } = (await waitForJourneyStart(page)).record.m4Journey; // this build, as the journey before the restore names it
   const marker = randomUUID();
   await page.evaluate((marker) => { window.__fixtureImportDocument = marker; }, marker);
   await selectBackupFile(page, { name: 'synthetic-fixture-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await page.waitForFunction((marker) => window.__fixtureImportDocument !== marker && document.body?.dataset.ready === '1', marker, { timeout: 20000 });
-  // The restored generation starts its own journey right after ready. The importer's own bytes are proved by its receipt; the
-  // record then differs from the file by that one journey and nothing else.
+  // The restored generation starts its own journey right after ready, and that is the only thing that may happen to it: the
+  // importer's own bytes are proved by its receipt, the journey is rebuilt from the file, the restore and the study day.
   const after = await waitForJourneyStart(page);
-  const restored = recordCommands(after).findLast((row) => row.type.startsWith('host.restore/'));
-  assert.equal(restored.recordSha256, digest(record), 'The actual importer must commit the supplied synthetic record');
-  assert.deepEqual(after.record, { ...record, m4Journey: after.record.m4Journey }, 'Only the journey starts after the import');
+  const { restore, starts, later } = after.generation;
+  assert.equal(restore?.recordSha256, digest(record), 'The actual importer must commit the supplied synthetic record');
+  assert.equal(starts.length, 1, 'Exactly one journey write after the import');
+  assert.equal(later.length, 1, 'Nothing else is written before the fixture is handed over');
+  assert.equal(after.revision, starts[0].committedRevision);
+  const { accountId, learnerId } = after.installation.binding;
+  const { migrationId } = after.documents.find((row) => row.collection === 'kairo:migration' && row.id === 'manifest').value;
+  const dayEnd = await page.evaluate(studyDayEnd, starts[0].occurredAt); // in the page's own time zone
+  const expected = assertJourneyStart({ start: starts[0], restore, migrationId, scope: { accountId, learnerId }, record, build: lastWriterBuild, dayEnd });
+  assert.deepEqual(after.record, expected, 'The record comes back whole, with its one new journey');
   assert.deepEqual(after.archive, portableArchive);
   assert.deepEqual(after.installation, before.installation, 'Fixture restore cannot change installation authority');
   return after;

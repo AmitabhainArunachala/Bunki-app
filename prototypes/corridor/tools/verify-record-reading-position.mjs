@@ -10,7 +10,7 @@ import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { readAppRecordSnapshot, waitForAppRecord, waitForJourneyStart } from './record-test-support.mjs';
 
 const SITE = resolveCorridorSite();
 const OUT = resolveCorridorEvidence();
@@ -388,6 +388,7 @@ try {
           page.on('pageerror', (error) => errors.push({ engine, name, peer, phase: evidence.phase, message: error.message, stack: error.stack }));
           if (kind === 'ui') {
             await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await page.waitForFunction(() => document.body.dataset.ready === '1');
+            await waitForJourneyStart(page); // the start's own write, before the baseline is read twice
           } else await initialize(page, { peer, kind });
         }
         const initial = [];
