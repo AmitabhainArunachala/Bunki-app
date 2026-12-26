@@ -256,11 +256,19 @@ export function verifyBase(base, root = ROOT, { allowUnchanged = false } = {}) {
 export function verifyCandidate(root = ROOT, env = process.env) {
   const stable = env.GITHUB_REF === 'refs/heads/main' || env.GITHUB_BASE_REF === 'main';
   const release = verifyRelease(root, { stable });
-  if (env.GITHUB_EVENT_NAME === 'pull_request')
-    assert(env.BUNKI_RELEASE_BASE, 'Release comparison requires the pull request base SHA');
-  if (env.BUNKI_RELEASE_BASE)
-    verifyBase(env.BUNKI_RELEASE_BASE, root, {
-      allowUnchanged: !stable && env.GITHUB_BASE_REF === 'next',
+  const pullRequest = env.GITHUB_EVENT_NAME === 'pull_request';
+  let base = env.BUNKI_RELEASE_BASE;
+  if (pullRequest || (stable && env.GITHUB_EVENT_NAME === 'push'))
+    assert(base, 'Release comparison requires the base SHA');
+  // A manual Pages run has no push payload. Compare the release to its first parent on main.
+  if (stable && env.GITHUB_EVENT_NAME === 'workflow_dispatch' && !base)
+    base = execFileSync('git', ['rev-parse', '--verify', 'HEAD^1'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  if (base)
+    verifyBase(base, root, {
+      allowUnchanged: pullRequest && !stable && env.GITHUB_BASE_REF === 'next',
     });
   return release;
 }

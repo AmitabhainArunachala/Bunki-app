@@ -17,7 +17,8 @@ runs:
       with:
         node-version: '22'
         cache: npm
-    - run: npm ci
+    # The plan and next / core walls enforce the audit once per workflow.
+    - run: npm ci --no-audit
       shell: bash
     - uses: actions/setup-python@v5
       if: inputs.python == 'true'

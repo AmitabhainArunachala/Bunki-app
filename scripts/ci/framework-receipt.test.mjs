@@ -427,9 +427,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [344, 344],
-    replay: [3, 344],
-    export: [1, 344],
+    vitest: [351, 351],
+    replay: [3, 351],
+    export: [1, 351],
     e2e: [13, 13],
     'corpus-pytest': [15, 19],
     'reading-facets': [1, 1],
@@ -465,7 +465,7 @@ test('discovery universe additions, deletions, renames and symlink escapes fail 
   requireUniverse(dir, reviewed);
   assert.deepEqual(discoverUniverse(dir, reviewed), ['a.test.mjs', 'nested/b.test.mjs']);
   writeFileSync(join(dir, 'added.test.mjs'), '// added\n');
-  assert.throws(() => requireUniverse(dir, reviewed), /discovery universe/u);
+  assert.throws(() => requireUniverse(dir, reviewed), /discovery universe.*added\.test\.mjs/u);
   rmSync(join(dir, 'added.test.mjs'));
   renameSync(join(dir, 'nested/b.test.mjs'), join(dir, 'nested/b2.test.mjs'));
   assert.throws(() => requireUniverse(dir, reviewed), /discovery universe/u);

@@ -34,11 +34,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Reject high and critical npm advisories across workspaces
+        run: npm audit --audit-level=high
       - name: Validate product identity, release notes and version progression
         env:
-          BUNKI_RELEASE_BASE: ${{ github.event.pull_request.base.sha }}
+          # Pages calls this workflow for a fresh build when the proof lookup fails.
+          BUNKI_RELEASE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/release/version.mjs verify
+      - name: Verify reviewed test files against the checkout
+        run: node scripts/ci/framework-rosters.mjs
       - name: Print and compare original and candidate required gates
         run: |
           base=$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('scripts/ci/gate-baseline.json')).baseSha)")

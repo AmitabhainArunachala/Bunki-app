@@ -179,15 +179,17 @@ test('real Git comparison admits a new release and refuses rewritten release his
   try {
     git('init', '-q');
     git('add', '.');
-    git(
-      '-c',
-      'user.name=Release test',
-      '-c',
-      'user.email=release-test@example.invalid',
-      'commit',
-      '-qm',
-      'First release',
-    );
+    const commit = (message) =>
+      git(
+        '-c',
+        'user.name=Release test',
+        '-c',
+        'user.email=release-test@example.invalid',
+        'commit',
+        '-qm',
+        message,
+      );
+    commit('First release');
     const base = git('rev-parse', 'HEAD');
     assert.throws(() => verifyBase(base, f.root));
     const pr = {
@@ -200,6 +202,18 @@ test('real Git comparison admits a new release and refuses rewritten release his
       `${releaseBlock(baseline())}\nconst JOURNEY_WRITES = false;\n`,
     );
     verifyCandidate(f.root, pr);
+    const push = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' };
+    assert.throws(() => verifyCandidate(f.root, push), /base SHA/u);
+    assert.throws(
+      () => verifyCandidate(f.root, { ...push, BUNKI_RELEASE_BASE: base }),
+      /increasing/u,
+    );
+    git('add', '.');
+    commit('Change the app without advancing its version');
+    assert.throws(
+      () => verifyCandidate(f.root, { ...push, GITHUB_EVENT_NAME: 'workflow_dispatch' }),
+      /increasing/u,
+    );
     assert.throws(() => verifyCandidate(f.root, { ...pr, BUNKI_RELEASE_BASE: '' }), /base SHA/u);
     assert.throws(() => verifyCandidate(f.root, { ...pr, GITHUB_BASE_REF: 'main' }), /increasing/u);
     assert.throws(
@@ -383,6 +397,23 @@ test('interrupted uploads resume only when retained assets match byte for byte',
   assert.throws(() => assertAssetMatch(remote, Buffer.from('modified package')));
   assert.throws(() => assertAssetMatch({ ...remote, state: 'starter' }, bytes));
 });
+test('Pages reuse and fresh CI both check advisories and compare the release to the push base', () => {
+  const workflows = new URL('../../.github/workflows/', import.meta.url);
+  const pages = parse(readFileSync(new URL('pages-app.yml', workflows), 'utf8'));
+  const ci = parse(readFileSync(new URL('ci.yml', workflows), 'utf8'));
+  assert.equal(pages.jobs.verify.uses, './.github/workflows/ci.yml');
+  for (const [job, base] of [
+    [pages.jobs.lookup, '${{ github.event.before }}'],
+    [ci.jobs.plan, '${{ github.event.pull_request.base.sha || github.event.before }}'],
+  ]) {
+    const verification = job.steps.find(
+      (step) => step.run === 'node scripts/release/version.mjs verify',
+    );
+    assert.equal(verification.env.BUNKI_RELEASE_BASE, base);
+    assert(job.steps.some((step) => step.run === 'npm audit --audit-level=high'));
+  }
+});
+
 test('release publishing has write authority only after successful main deployment, with guards on both artifact routes', () => {
   const workflow = parse(
     readFileSync(new URL('../../.github/workflows/pages-app.yml', import.meta.url), 'utf8'),

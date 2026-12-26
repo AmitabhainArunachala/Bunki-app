@@ -29,7 +29,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Recheck advisories before reusing a tested package
+        run: npm audit --audit-level=high
       - name: Admit only a synchronized stable product release
         env:
           BUNKI_RELEASE_BASE: ${{ github.event.before }}
