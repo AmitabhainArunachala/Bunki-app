@@ -67,7 +67,7 @@ function fixture(edit={}) {
   const service=createPublicExamples({
     dictionary:()=>({r:reading,p:'名詞'}),generation:()=>epoch,
     permitted:()=>flags.open,passage:id=>id===article.id?article:null,discoverable:()=>flags.allowed,
-    hydrate:p=>p,openArchive:()=>true,
+    hydrate:p=>p,indexedBody:edit.indexedBody,openArchive:()=>true,
     async fetchFile(path) {
       assert.ok(path.startsWith('data/'));
       seen.push(path);
@@ -117,6 +117,30 @@ test('one cold request, two pools, marked source occurrence and a separate alter
   assert.deepEqual(d.find(form,20),[]);
   assert.equal(d.status(form),'cold');
 });
+test('captioned examples verify the original text and retain the displayed tokens and live attribution',async()=>{
+  let original, shown;
+  const f=fixture({indexedBody:p=>print(p.tokens)===shown ? original : null});
+  original=structuredClone(f.article);
+  f.article.tokens[1]=inflate(token('も','も','助詞'));
+  f.article.text=f.article.text.replace('と','も');
+  shown=print(f.article.tokens);
+  const d=f.service;
+  await d.ensure(form);
+  assert.equal(d.status(form),'ready');
+  const row=d.find(form,20).find(r=>r.passage==='public'&&r.targetOffset===2);
+  assert.equal(row.tokens[1].s,'も');
+  assert.deepEqual(f.anchors.get(row.tokens[2]),['public',2]);
+  f.article.attribution='altered';
+  await d.retry(form);
+  assert.equal(d.status(form),'partial');
+  assert.ok(!d.find(form,20).some(r=>r.passage==='public'));
+  f.article.attribution=original.attribution;
+  f.article.tokens[1].s='changed';
+  await d.retry(form);
+  assert.equal(d.status(form),'partial');
+  assert.ok(!d.find(form,20).some(r=>r.passage==='public'));
+});
+
 test('reader evidence is checked and a review has its own route',async()=>{
   const f=fixture(),d=f.service;
   await d.ensure(form);

@@ -4862,6 +4862,10 @@ async function boot() {
       passage: id => D.passages?.find(p => p.id === id),
       discoverable: p => D.libraryDiscoverable?.(p) !== false,
       hydrate: ensureArticle, openArchive: ensureArchiveIndex, fetchFile: fetchData,
+      indexedBody(p) {
+        const film = D.filmSources?.get(p);
+        return film ? film.original() : p;
+      },
       mark: (row, p) => row.tokens.forEach((token, i) =>
         TOKEN_CONTEXT.set(token, {tokens:p.tokens,index:row.start+i,passage:p.id})),
       label: p => learnerSourceLabel(p) || p.title,

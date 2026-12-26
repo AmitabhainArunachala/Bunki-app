@@ -94,6 +94,15 @@ export const ROWS = Object.freeze([
     land: { see: '#bunki-sky' },
   },
   {
+    id: 'film-examples',
+    ja: '映像をめぐる文章からの用例',
+    en: 'Examples from the film essays',
+    lineJa: '「現す」の用例を見てください。映像についての文章からも、本文と同じ表記で例文を読めます。',
+    lineEn: 'Open 現す and look at its examples. Sentences from the film essays now use the same Japanese captions you see when reading.',
+    go: '?read=bunki-essay-n1-silent-god-theology&word=%E7%8F%BE%E3%81%99',
+    land: { see: '#sheet .headword[data-examples="ready"]' },
+  },
+  {
     id: 'single-reading',
     ja: '同じ読みは一度だけ',
     en: 'One reading per kanji',
