@@ -122,6 +122,30 @@ describe('the tests that decide', () => {
     expect(lines.map(({ say }) => say)).toEqual(['橋の話', '橋は古い。', '長い。']);
   });
 
+  it('records a line with a printed reading both ways: the page leaves out one it knows', async () => {
+    const tokens = [
+      '古い',
+      '霊璽簿',
+      '（',
+      'れいじぼ',
+      '）',
+      'を',
+      '読む',
+      '。',
+      '橋',
+      '（',
+      '木',
+      '）',
+      '。',
+    ];
+    const body = { id: 'made-up', tokens: tokens.map((s) => ({ s })), paras: [0] };
+    expect((await spokenLines([body])).map(({ say }) => say)).toEqual([
+      '古い霊璽簿（れいじぼ）を読む。',
+      '橋（木）。',
+      '古い霊璽簿を読む。',
+    ]);
+  });
+
   it('wants another family’s check with nothing left open', () => {
     expect(reviewFaults({ by: 'reader-two', findings: [] }, draft)).toEqual([]);
     expect(

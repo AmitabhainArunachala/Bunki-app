@@ -18,17 +18,26 @@ import { clipKey, createSpeakRoute, voiceForRequest } from '../../services/voice
 const DOLLARS_A_SIGN = 0.08 / 1000;
 const ORIGIN = 'http://127.0.0.1';
 
-/** The paragraphs of a body as its page shows them. The app reads each by itself: a heading without 。 is its own line. */
+/** A reading printed in brackets behind its word, as the app looks for one (dictionary.mjs, phoneticAnnotationCandidates). */
+const PRINTED =
+  /([\p{Script=Han}々〆ヶ][\p{Script=Hiragana}\p{Script=Katakana}ー]*)[（(][\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+[）)]/gu;
+
+/**
+ * The paragraphs of a body as its page reads them out. The app reads each by itself: a heading without 。 is its own line. It
+ * leaves out a printed reading it can tell for one, and what it can tell depends on the names it has loaded; so a paragraph
+ * with one is given both ways, and neither is without its recording.
+ */
 const paragraphsOf = ({ tokens, paras }) => {
   const starts = [...new Set([0, ...paras])]
     .filter((at) => at < tokens.length)
     .sort((a, b) => a - b);
-  return starts.map((at, i) =>
-    tokens
+  return starts.flatMap((at, i) => {
+    const text = tokens
       .slice(at, starts[i + 1])
       .map(({ s }) => s)
-      .join(''),
-  );
+      .join('');
+    return [...new Set([text, text.replace(PRINTED, '$1')])];
+  });
 };
 
 /** Every line of the bodies once a voice, with the name of its clip. */
