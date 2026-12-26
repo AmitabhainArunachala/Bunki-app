@@ -319,9 +319,14 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await token.click();
           await door.waitFor({ timeout: 1500 }).catch(() => {});
         }
-        const at = await token.boundingBox();
         // the app flies the pressed word to the old page's headline: it has no business over the pictures
-        await page.evaluate(() => {
+        await token.evaluate((token) => {
+          // where the line stands as the door is pressed: that is the line Back owes the reader
+          window.addEventListener(
+            'pointerdown',
+            () => (window.__left = { y: token.getBoundingClientRect().y, scroll: window.scrollY }),
+            { capture: true, once: true },
+          );
           window.__flown = 0;
           const look = () => {
             const word = document.querySelector('.cut-word');
@@ -332,15 +337,22 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           };
           look();
         });
-        await door.click();
+        // Pressed as a finger does. While the card is still arriving, door.click() finds its door "not stable", and from the
+        // fourth try on it scrolls the article to reach it, up to its first line on a slow machine.
+        await (await door.elementHandle()).waitForElementState('stable');
+        const seat = await door.boundingBox();
+        await page.mouse.click(seat.x + seat.width / 2, seat.y + seat.height / 2);
         await stands(page, 'susumu');
+        const at = await page.evaluate(() => window.__left);
+        expect(at.scroll, 'the article is scrolled, so there is a line to lose').toBeGreaterThan(
+          100,
+        );
         await shot(page, 'phone-from-article');
         await page.waitForTimeout(500);
         expect(await page.evaluate(() => window.__flown)).toBe(0);
         await page.locator('#sheet-back').click();
         await page.waitForFunction(() => !document.getElementById('sheet'));
-        // the app sets the text down and finishes the scroll as its lines get their height back
-        // (finishClampedReturn): on a slow machine that takes a moment, and then it must hold
+        // on a slow machine the page takes a moment to go, and then the line must hold
         const off = async () => Math.abs((await token.boundingBox()).y - at.y);
         await expect.poll(off, { timeout: 5000, interval: 100 }).toBeLessThan(4);
         await page.waitForTimeout(400);
