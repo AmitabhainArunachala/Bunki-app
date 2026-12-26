@@ -953,10 +953,12 @@ export function installVoiceLayer(host) {
    * does not start at all when it could not be voiced, so it stops no other sound, and it never shows a line.
    * `toggle`: false for a read the app starts that is not a tap (the Speak room's line); `rate` overrides the reader's. */
   function speakFrom(button, request) {
-    const { voiceKey, single = false, onNote = null, onDone = null, automatic = false, toggle = true, rate = null } = request;
+    const { voiceKey, single = false, onNote = null, onDone = null, onSentence = null, automatic = false, toggle = true, rate = null } = request;
     // an address with no voice says what it has recordings of; a press that would find nothing at all still says why
-    const within = request.room || !voiceKey ? request.sentences : inOneBreath(request.sentences, voiceKey);
-    const here = request.room || !voiceKey ? within : audible(within, voiceKey);
+    // recordings that ship with the app are heard at any address, each by itself
+    const asGiven = request.room || request.stored || !voiceKey;
+    const within = asGiven ? request.sentences : inOneBreath(request.sentences, voiceKey);
+    const here = asGiven ? within : audible(within, voiceKey);
     const sentences = here.length ? here : within;
     if (button?.isConnected === false || button?.closest?.('[inert]') || (manualPassage && automatic)) return null;
     // his second tap on a control that is speaking its own turn stops it. A read by itself (the answer's word said as it
@@ -1008,7 +1010,7 @@ export function installVoiceLayer(host) {
     mine.session = read({
       // his press asks the voice even inside the short wait after a lost connection or a slow answer (rule 8)
       sentences, voiceKey, room: request.room, saved: request.saved, prefetch: manualPassage || single ? 0 : 2,
-      gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
+      gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic, ...(onSentence ? { onSentence } : {}),
       // a voice answered: the line an earlier silence left beside the control goes
       onSource: () => { if (mine.over) return; mine.voiced = true; if (standing?.onNote === onNote) dropLine(); else onNote?.('', null); },
       onState: (state, code) => {
@@ -1067,7 +1069,7 @@ export function installVoiceLayer(host) {
   // article's title, for the lock screen
   // `halted`: the read ended on a sentence it could not get or play (its reason stands on the bar); the lock screen keeps
   // the article, paused, and play takes it up at that sentence (fix round 1)
-  const reader = { pid: null, session: null, owner: null, sentences: [], index: 0, rate: 1, failed: null, source: null,
+  const reader = { pid: null, session: null, owner: null, sentences: [], index: 0, rate: 1, failed: null, partly: null, source: null,
     lit: -1, yielding: null, justStopped: null, title: '', halted: false };
   // The sentence being read is one even band per line (modules/voice-bands.mjs), the same in every engine: the CSS Custom
   // Highlight API painted it in patches in WebKit (John's iPhone, 2026-11-11). The words carry data-speaking.
@@ -1266,6 +1268,7 @@ export function installVoiceLayer(host) {
     const startAt = Math.max(0, Math.min(from | 0, reader.sentences.length - 1));
     reader.index = startAt;
     reader.failed = null;
+    reader.partly = null;
     reader.halted = false;
     if (!reader.sentences.length) {
       if (manualPassage && readerBusy()) readerApi.stop();
@@ -1316,7 +1319,7 @@ export function installVoiceLayer(host) {
           if (reader.lit >= 0 && reader.lit !== reader.index) clearSpeaking();
         }
         if (state === 'done') articlePractice?.finish(ticket, { state, from, voiced, index: reader.index, total: reader.sentences.length });
-        if (state === 'done') reader.index = 0;
+        if (state === 'done') { reader.index = 0; reader.partly = code === 'sentence-left-out' ? { pid: p.id, code } : null; }
         if (state === 'error') {
           reader.failed = { pid: p.id, code: code || 'failed' };
           // the sentence it could not get (or play) is where play takes it up, not the one heard before it (fix round 1)
@@ -1376,6 +1379,7 @@ export function installVoiceLayer(host) {
         if (plan.slice(at).every(({ text }) => text && seam.cannot(voiceKey, text) === null)) now = null;
       }
       const failed = here && reader.failed ? reader.failed.code : null;
+      const partly = here && !active && reader.partly?.pid === p.id ? reader.partly.code : null;
       // a reason that passes (he paired, the minute went by, the connection came back) is read as it stands now; a
       // read that is under way names its voice until it ends
       let silent = failed && !PASSING.has(failed) ? failed : active ? null : now;
@@ -1386,12 +1390,14 @@ export function installVoiceLayer(host) {
       else if (narrated) note = host.narrationVoiceName?.(p) || tx(...VOICE_SOURCES.recorded);
       // where the read is, not which machine speaks (Settings names that)
       else if (active) note = `${reader.index + 1} / ${plan.length}`;
+      // heard to its end, but for a sentence that no voice will say
+      else if (partly) note = reasonWords(partly);
       else note = tx(`全${plan.length}文`, `${plan.length} sentence${plan.length === 1 ? '' : 's'}`);
       return {
         available: active || articleHeard(p, plan, voiceKeyOf('article', p.id)), narrated, active, playing: active && (state === 'loading' || state === 'playing'), paused: active && state === 'paused',
         loading: active && state === 'loading', index: here ? reader.index : 0,
         total: plan.length,
-        rate: reader.rate, failed: here && !!reader.failed, note, silent: silent || null, line: silent ? silenceLine(silent) : '',
+        rate: reader.rate, failed: here && !!reader.failed, note, silent: silent || null, line: silent ? silenceLine(silent) : partly ? silenceLine(partly) : '',
         ...(previewInventory ? { recordedPreview: true } : {}),
         ...(previewMissing ? { previewMissing: true } : {}),
       };
@@ -2531,6 +2537,12 @@ export function installVoiceLayer(host) {
     highlightChanged() {
       if (!highlighting()) { readBands.hide(); return; }
       if (reader.lit >= 0 && readerActive()) paintLit();
+    },
+    /** Recordings that ship with the app (an art entry's lines): the seam plays them, one after another, as it plays an article's own clips,
+     * through playRecorded and its lock, and asks no server for anything. */
+    sayStored({ lines, word, button, onLine = null, onEnd = null }) {
+      return speakFrom(button, { stored: true, sentences: lines.map(({ text, src }) => ({ text, recorded: { src } })), voiceKey: voiceKeyOf('word', word),
+        single: lines.length === 1, onSentence: onLine, onDone: onEnd });
     },
     /** The quote chip: the excerpt through the seam when the article has no recording of it. With no voice the reason
      * stands in one line beside the chip. */

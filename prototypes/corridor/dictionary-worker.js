@@ -186,7 +186,7 @@ async function fetchJson(url) {
   };
 }
 
-async function initialise(indexUrl, coreUrl) {
+async function initialise(indexUrl, coreUrl, articleWords = []) {
   const started = performance.now();
   const [indexLoad, coreLoad] = await Promise.all([
     fetchJson(indexUrl),
@@ -216,7 +216,9 @@ async function initialise(indexUrl, coreUrl) {
   for (const row of index.entries) {
     previousSeq = validateRow(row, previousSeq, index.senseTagVocabulary);
   }
-  dictionaryEntries = index.entries;
+  // words the articles print and JMdict lacks (modules/article-words.mjs): the same shape, numbered above JMdict's
+  for (const row of articleWords) previousSeq = validateRow(row, previousSeq, index.senseTagVocabulary);
+  dictionaryEntries = articleWords.length ? index.entries.concat(articleWords) : index.entries;
   delete index.entries;
   dictionaryMetadata = index;
   coreWords = coreLoad.value.words;
@@ -723,7 +725,7 @@ self.addEventListener('message', async (event) => {
   const { id, generation = 0, type } = message;
   try {
     if (type === 'init') {
-      respond(id, generation, await initialise(message.indexUrl, message.coreUrl));
+      respond(id, generation, await initialise(message.indexUrl, message.coreUrl, message.articleWords));
     } else if (type === 'search') {
       respond(id, generation, scoreDictionary(message.context, message.matchingCoreIds));
     } else if (type === 'rowBySeq') {

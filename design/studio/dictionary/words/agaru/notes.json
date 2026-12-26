@@ -2,6 +2,10 @@
  "lead": "to rise, to go up",
  "head": "<ruby>上<rt>あ</rt></ruby>がる",
  "stem": "あが",
+ "hot": [
+  "揚",
+  "あが"
+ ],
  "stemOf": "上が",
  "here": {
   "上": "あ（がる）"

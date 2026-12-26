@@ -132,7 +132,7 @@ export function render(entry) {
     }
     return out + text.slice(at);
   };
-  const hot = (w) => w.startsWith(STEM) || w.startsWith('揚') || (entry.word === '上がる' && w.startsWith('あが'));
+  const hot = (w) => [STEM, ...(entry.hot ?? [])].some((s) => w.startsWith(s));
   /** A line of Japanese set from its word notes: readings over kanji, the word in red, breaks only between phrases. */
   const line = (ja, words) => {
     steps[ja] ??= words.map((w) => ({ ...w }));

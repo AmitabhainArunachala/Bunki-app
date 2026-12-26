@@ -130,9 +130,9 @@ test("the room's own files name no voice outside the four, and the tutor is 先�
     readFileSync(new URL(`../prototypes/corridor/${path}`, import.meta.url), 'utf8');
   for (const path of ['speak.js', 'speak-core.mjs', 'rooms/speak.css'])
     assert.deepEqual(namesIn(read(path)), [], `${path} names another voice`);
-  const corridor = read('corridor.js');
-  const station = corridor.split('\n').find((line) => line.includes("['speak', '話す', 'Speak'"));
-  assert.ok(station, 'the Speak station is in corridor.js');
+  const row = read('modules/study-doors.mjs');
+  const station = row.split('\n').find((line) => line.includes("['speak', '話す', 'Speak'"));
+  assert.ok(station, 'the Speak station is in the row of rooms');
   assert.deepEqual(namesIn(station), [], 'the station label names another voice');
   assert.match(station, /先生と、今日のことばで/u);
   assert.match(station, /with the tutor, in your words/u);

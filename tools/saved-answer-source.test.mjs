@@ -103,7 +103,9 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 53 since the study day (2026-12-23): corridor.js reads modules/study-day.mjs (Anki's 04:00 to 04:00)
     // 54 since the change to a new version (2026-12-25): corridor.js reads modules/app-update.mjs
     // 55 since word art (2026-12-26): corridor.js reads modules/word-art.mjs
-    assert.equal(Object.keys(report.pins.before).length, 55);
+    // 56 since the short entries (2026-12-26): corridor.js reads modules/article-words.mjs
+    // 57 since the row of rooms became a module (2026-12-26): corridor.js reads modules/study-doors.mjs
+    assert.equal(Object.keys(report.pins.before).length, 57);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -115,6 +117,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/article-vocabulary-host.mjs',
       'modules/article-vocabulary-index.mjs',
       'modules/article-vocabulary.mjs',
+      'modules/article-words.mjs',
       'modules/calendar-context.mjs',
       'modules/calendar-display.mjs',
       'modules/calendar-readings.mjs',
@@ -146,6 +149,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/srs-ui-copy.mjs',
       'modules/stroke-player.mjs',
       'modules/study-day.mjs',
+      'modules/study-doors.mjs',
       'modules/study-host.mjs',
       'modules/teacher.mjs',
       'modules/voice-lines.mjs',

@@ -1,8 +1,8 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
-import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
+import {createLocalIntentJournal,createStudyEngine,orderNewCardQueue,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
 import {sha256} from './vendor/shared-study-engine/client/schema/event.mjs';
-import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending,withReviewedTargets} from './shared-study-content.mjs';
+import {connectQuickQueue,GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending,withReviewedTargets} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -137,8 +137,8 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     learner, installId:installation, syncIntents:resolvedSyncIntents,
     getFsrsProjection:()=>backendRef?.readProjection?.()??null, now,
   });
-  const connected = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
-    getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
+  const connected = await connectQuickQueue(engine,{store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
+    getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()},orderNewCardQueue);
   const backend = ownDay ? ownDay(connected,()=>transport.reserveNewPermits({store})) : connected; backendRef=backend;
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}

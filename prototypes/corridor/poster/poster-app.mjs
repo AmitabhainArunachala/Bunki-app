@@ -391,7 +391,7 @@ export async function mountKanjiPoster(host) {
           <div class="kp-drill-top">
             <span data-el="drill-title">Slice Flash Drill</span>
             <label style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;cursor:pointer;margin-left:auto;margin-right:8px">
-              <input type="checkbox" data-el="drill-save-srs" /> Enroll right answers (Start Review)
+              <input type="checkbox" data-el="drill-save-srs" /> <span data-el="drill-save-lbl">Enroll right answers (Start Review)</span>
             </label>
             <button type="button" class="kp-d-x" style="width:22px;height:22px;font-size:13px" data-act="close-drill" aria-label="Close drill">×</button>
           </div>
@@ -3223,7 +3223,7 @@ export async function mountKanjiPoster(host) {
 
     // Direct Kanji Review Standing (STRICT CONTEXT.md separation: 0% bar fill when not enrolled!)
     const dark = activePaper().dark;
-    const ks = it.kanjiStudy || { enrolled: false, status: 'none', score: 0, canEnroll: Boolean(it.inBunki), detail: 'Not enrolled in kanji review' };
+    const ks = it.kanjiStudy || { enrolled: false, status: 'none', score: 0, canEnroll: Boolean(it.inBunki), detail: 'Not enrolled in kanji review', detailJa: '復習に入っていません' };
     const sCol = ks.enrolled
       ? it.srsTierMeta[dark ? 'darkColor' : 'color']
       : (it.frontier?.isSuggested ? (dark ? '#4ad8de' : '#0f7a80') : (dark ? '#7c8ca3' : '#6c737f'));
@@ -3231,12 +3231,12 @@ export async function mountKanjiPoster(host) {
       ? (ks.status === 'paused' ? 'Paused' : it.srsTierMeta.label)
       : (ks.status === 'saved-unstarted' ? 'Saved (Unstarted)' : it.frontier?.isSuggested ? 'Suggested Next' : 'Not Enrolled');
 
-    el('d-srs-lbl').textContent = `Kanji Review · ${statusTitle}`;
-    el('d-srs-pct').textContent = ks.enrolled ? `${ks.score}%` : (it.frontier?.isSuggested ? '0% · Frontier' : '0%');
+    el('d-srs-lbl').textContent = said(`Kanji Review · ${statusTitle}`, '漢字の復習');
+    el('d-srs-pct').textContent = ks.enrolled ? `${ks.score}%` : (it.frontier?.isSuggested ? said('0% · Frontier', '0%') : '0%');
     el('d-srs-pct').style.color = sCol;
     el('d-srs-fill').style.width = `${ks.enrolled ? ks.score : 0}%`;
     el('d-srs-fill').style.background = sCol;
-    el('d-srs-sub').textContent = ks.enrolled ? ks.detail : (it.frontier?.isSuggested ? it.srsDetail : ks.detail);
+    el('d-srs-sub').textContent = ks.enrolled ? said(ks.detail, ks.detailJa) : (it.frontier?.isSuggested ? said(it.srsDetail, '次のおすすめ') : said(ks.detail, ks.detailJa));
 
     // Separate Word-Evidence Exposure pill (never inflates kanji review!)
     const wEvBox = el('d-word-ev');
@@ -3266,20 +3266,20 @@ export async function mountKanjiPoster(host) {
     el('enroll-fb').textContent = '';
     if (enrollBtn) {
       if (ks.enrolled) {
-        enrollBtn.textContent = '✓ Enrolled in Review';
+        enrollBtn.textContent = said('✓ Enrolled in Review', '✓ 復習に入っています');
         enrollBtn.disabled = true;
         enrollBtn.classList.add('is-enrolled');
-        enrollBtn.title = 'This kanji is already enrolled in your Bunki review schedule';
+        enrollBtn.title = said('This kanji is already enrolled in your Bunki review schedule', 'この漢字はもう復習に入っています');
       } else if (!ks.canEnroll) {
-        enrollBtn.textContent = 'Archive reference only';
+        enrollBtn.textContent = said('Archive reference only', '参照のみ');
         enrollBtn.disabled = true;
         enrollBtn.classList.remove('is-enrolled');
-        enrollBtn.title = 'Reference-only Kanken archive glyph (outside Bunki study deck)';
+        enrollBtn.title = said('Reference-only Kanken archive glyph (outside Bunki study deck)', '漢検の参照用の字です。復習には入れられません');
       } else {
-        enrollBtn.textContent = '+ Start Review';
+        enrollBtn.textContent = said('+ Start Review', '＋ 復習を始める');
         enrollBtn.disabled = false;
         enrollBtn.classList.remove('is-enrolled');
-        enrollBtn.title = `Explicitly enroll ${it.char} into active scheduled Bunki review (Promotion)`;
+        enrollBtn.title = said(`Explicitly enroll ${it.char} into active scheduled Bunki review (Promotion)`, `「${it.char}」を復習に入れます`);
       }
     }
 
@@ -3373,6 +3373,9 @@ export async function mountKanjiPoster(host) {
   }
 
   // === PRACTICE-ONLY QUICK READING CHECK (Zero silent FSRS writes! Explicit "+ Start Review" offered after answer!) ===
+  function said(en, ja) {
+    return document.body.classList.contains('ui-bi') ? en : ja;
+  }
   // Shared safe choice set: keep the attested preferred reading as written, reject every listed on/kun
   // (including real alternatives), and never invent a reading for an unattested glyph.
   function readingChoiceSet(it) {
@@ -3465,26 +3468,26 @@ export async function mountKanjiPoster(host) {
           showDetail(it.char);
           box.classList.remove('is-hidden');
           el('spark-fb').textContent = retries === 0
-            ? `✦ Correct — ${it.char} reads “${correct}” (logged as local reading-choice practice; review schedule untouched).`
-            : `✦ Correct after ${retries} retr${retries === 1 ? 'y' : 'ies'} — ${it.char} reads “${correct}” (local practice only).`;
+            ? said(`✦ Correct — ${it.char} reads “${correct}” (logged as local reading-choice practice; review schedule untouched).`, `正解。${it.char}は「${correct}」と読みます（練習として記録。復習の予定は変わりません）。`)
+            : said(`✦ Correct after ${retries} retr${retries === 1 ? 'y' : 'ies'} — ${it.char} reads “${correct}” (local practice only).`, `${retries + 1}回目で正解。${it.char}は「${correct}」と読みます（練習のみ）。`);
 
           if (it.kanjiStudy?.canEnroll && !it.kanjiStudy?.enrolled) {
-            postBox.innerHTML = `<button type="button" class="kp-cta-enroll" data-spark-enroll="${it.char}">+ Start Review for ${it.char}</button>`;
+            postBox.innerHTML = `<button type="button" class="kp-cta-enroll" data-spark-enroll="${it.char}">${said(`+ Start Review for ${it.char}`, `＋「${it.char}」の復習を始める`)}</button>`;
             postBox.classList.remove('is-hidden');
             postBox.querySelector('[data-spark-enroll]')?.addEventListener('click', async (ev) => {
               const btn = ev.currentTarget;
               btn.disabled = true;
-              btn.textContent = 'Enrolling…';
+              btn.textContent = said('Enrolling…', '保存中…');
               const res = await enrollKanjiExplicitly(it.char);
               box.classList.remove('is-hidden');
               if (res.ok) {
                 btn.classList.add('is-enrolled');
-                btn.textContent = '✓ Enrolled in Review';
-                el('spark-fb').textContent = `✦ ${it.char} (${correct}) is now enrolled in Bunki Review!`;
+                btn.textContent = said('✓ Enrolled in Review', '✓ 復習に入っています');
+                el('spark-fb').textContent = said(`✦ ${it.char} (${correct}) is now enrolled in Bunki Review!`, `「${it.char}」（${correct}）が復習に入りました。`);
               } else {
                 btn.disabled = false;
-                btn.textContent = `+ Start Review for ${it.char}`;
-                el('spark-fb').textContent = `Could not enroll ${it.char} — study record unavailable or held.`;
+                btn.textContent = said(`+ Start Review for ${it.char}`, `＋「${it.char}」の復習を始める`);
+                el('spark-fb').textContent = said(`Could not enroll ${it.char} — study record unavailable or held.`, `「${it.char}」を保存できませんでした。学習の記録が使えません。`);
               }
             });
           }
@@ -3516,6 +3519,7 @@ export async function mountKanjiPoster(host) {
       choices.push(choiceSet);
     }
     if (!queue.length) return;
+    el('drill-save-lbl').textContent = said('Enroll right answers (Start Review)', '正解した字を復習に入れる');
     state.drill = { queue, choices, idx: 0, correct: 0, enrolled: 0, failedWrites: 0, answered: [] };
     el('drill-done-tray').classList.add('is-hidden');
     el('drill-done-tray').innerHTML = '';
@@ -3528,11 +3532,13 @@ export async function mountKanjiPoster(host) {
   function renderDrillSummary(dr) {
     el('drill-hero').classList.add('is-hidden');
     el('drill-opts').classList.add('is-hidden');
-    el('drill-title').textContent = `Slice Practice Complete · ${dr.correct}/${dr.queue.length} answered`;
+    el('drill-title').textContent = said(`Slice Practice Complete · ${dr.correct}/${dr.queue.length} answered`, `練習が終わりました・${dr.queue.length}問中${dr.correct}問`);
     const saveChecked = Boolean(el('drill-save-srs')?.checked);
     const summaryLine = saveChecked
-      ? `Practice complete · ${dr.correct}/${dr.queue.length} right · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`
-      : `Practice complete · ${dr.correct}/${dr.queue.length} right (practice only — 0 enrolled). Choose any kanji below to Start Review:`;
+      ? said(`Practice complete · ${dr.correct}/${dr.queue.length} right · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`,
+        `正解 ${dr.correct}/${dr.queue.length}・復習に入れた字 ${dr.enrolled}${dr.failedWrites ? `（保存できなかった字 ${dr.failedWrites}）` : ''}`)
+      : said(`Practice complete · ${dr.correct}/${dr.queue.length} right (practice only — 0 enrolled). Choose any kanji below to Start Review:`,
+        `正解 ${dr.correct}/${dr.queue.length}（練習のみ）。復習を始める字を下から選べます。`);
     el('drill-fb').textContent = summaryLine;
 
     const tray = el('drill-done-tray');
@@ -3546,8 +3552,8 @@ export async function mountKanjiPoster(host) {
           <span class="kp-dd-rd" lang="ja">${entry.reading}</span>
           <span class="kp-dd-m">${it?.meaning || ''}</span>
           ${canEnroll
-            ? `<button type="button" class="kp-gm-save-btn${enrolled ? ' is-saved' : ''}" data-drill-enroll="${entry.char}" ${enrolled ? 'disabled' : ''}>${enrolled ? '✓ In Review' : '+ Start Review'}</button>`
-            : '<span class="kp-dd-ref">Ref only</span>'}
+            ? `<button type="button" class="kp-gm-save-btn${enrolled ? ' is-saved' : ''}" data-drill-enroll="${entry.char}" ${enrolled ? 'disabled' : ''}>${enrolled ? said('✓ In Review', '✓ 復習中') : said('+ Start Review', '＋ 復習を始める')}</button>`
+            : `<span class="kp-dd-ref">${said('Ref only', '参照のみ')}</span>`}
         </div>
       `;
     }).join('');
@@ -3556,14 +3562,14 @@ export async function mountKanjiPoster(host) {
       btn.addEventListener('click', async () => {
         const ch = btn.dataset.drillEnroll;
         btn.disabled = true;
-        btn.textContent = 'Enrolling…';
+        btn.textContent = said('Enrolling…', '保存中…');
         const res = await enrollKanjiExplicitly(ch);
         if (res.ok) {
           btn.classList.add('is-saved');
-          btn.textContent = '✓ In Review';
+          btn.textContent = said('✓ In Review', '✓ 復習中');
         } else {
           btn.disabled = false;
-          btn.textContent = 'Could not enroll';
+          btn.textContent = said('Could not enroll', '保存できませんでした');
         }
       });
     });
@@ -3634,24 +3640,24 @@ export async function mountKanjiPoster(host) {
           const saveSrs = Boolean(el('drill-save-srs')?.checked);
           if (saveSrs) {
             if (!it.kanjiStudy?.canEnroll) {
-              el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (archive reference only; not enrollable).`;
+              el('drill-fb').textContent = said(`✦ Correct — ${it.char} reads “${correct}” (archive reference only; not enrollable).`, `正解。${it.char}は「${correct}」と読みます（参照用の字で、復習には入れられません）。`);
             } else if (it.kanjiStudy?.enrolled) {
-              el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (already in Review).`;
+              el('drill-fb').textContent = said(`✦ Correct — ${it.char} reads “${correct}” (already in Review).`, `正解。${it.char}は「${correct}」と読みます（もう復習に入っています）。`);
             } else {
-              el('drill-fb').textContent = `Enrolling ${it.char} in Bunki Review…`;
+              el('drill-fb').textContent = said(`Enrolling ${it.char} in Bunki Review…`, `「${it.char}」を復習に保存中…`);
               const res = await enrollKanjiExplicitly(it.char);
               if (!state.drill) return;
               if (res.ok) {
                 dr.enrolled += 1;
-                el('drill-fb').textContent = `✦ ${it.char} (${correct}) enrolled in Bunki Review!`;
+                el('drill-fb').textContent = said(`✦ ${it.char} (${correct}) enrolled in Bunki Review!`, `「${it.char}」（${correct}）が復習に入りました。`);
               } else {
                 dr.failedWrites += 1;
-                el('drill-fb').textContent = `✦ Correct (${correct}) — could not enroll (study record refused or unavailable).`;
+                el('drill-fb').textContent = said(`✦ Correct (${correct}) — could not enroll (study record refused or unavailable).`, `正解（${correct}）。復習には保存できませんでした。`);
               }
             }
           } else {
             renderPoster({ animate: false, syncRecord: false });
-            el('drill-fb').textContent = `✦ Correct — ${it.char} reads “${correct}” (local practice only).`;
+            el('drill-fb').textContent = said(`✦ Correct — ${it.char} reads “${correct}” (local practice only).`, `正解。${it.char}は「${correct}」と読みます（練習のみ）。`);
           }
 
           setTimeout(() => {
@@ -4000,13 +4006,13 @@ export async function mountKanjiPoster(host) {
     } else if (act === 'start-review' && state.selectedChar) {
       const btn = el('btn-enroll');
       const fb = el('enroll-fb');
-      if (btn) { btn.disabled = true; btn.textContent = 'Enrolling…'; }
+      if (btn) { btn.disabled = true; btn.textContent = said('Enrolling…', '保存中…'); }
       if (fb) fb.textContent = '';
       void enrollKanjiExplicitly(state.selectedChar).then((res) => {
         if (!res.ok && fb) {
           fb.textContent = res.reason === 'outside-bunki-deck'
-            ? 'Archive reference only'
-            : 'Could not enroll (study record unavailable or held)';
+            ? said('Archive reference only', '参照のみ')
+            : said('Could not enroll (study record unavailable or held)', '保存できませんでした。学習の記録が使えません。');
         }
       });
     } else if (act === 'toggle-srs') {

@@ -194,7 +194,11 @@ export async function falSynthesize(
         /* gone */
       }
       const noBalance = post.status === 402 || /balance|billing|credit/i.test(words);
-      throw Object.assign(fail(`provider ${post.status}`, false), { noBalance });
+      // 422: this text is refused as it stands, and would be again; every other sentence is still taken
+      throw Object.assign(fail(`provider ${post.status}`, false), {
+        noBalance,
+        refusesText: post.status === 422,
+      });
     }
     const descriptor = await post.json();
     const url = new URL(descriptor?.audio?.url);
@@ -405,6 +409,8 @@ export function createSpeakRoute({
           quietly(
             record(row({ ok: false, billed: error?.billed ?? 'unknown', error: error?.message })),
           );
+        if (error?.refusesText === true)
+          return { refused: [502, { error: 'voice-unavailable', reason: 'sentence-refused' }] };
         return { refused: [error?.billed === false ? 502 : 503, { error: 'voice-unavailable' }] };
       }
     })();

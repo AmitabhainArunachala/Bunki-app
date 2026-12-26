@@ -26,7 +26,7 @@ const inline = (v) => JSON.stringify(v).replace(/</gu, '\\u003c');
 const orderOf = (k) => json(join(HERE, 'words', k, 'word.json')).order ?? 1e9;
 /** What made the recordings, as the app's voice lock names it. */
 const RECORDED = 'fal elevenlabs/tts/eleven-v4';
-export const slugs = () => readdirSync(join(HERE, 'words')).filter((k) => existsSync(join(HERE, 'words', k, 'notes.json'))).sort((a, b) => orderOf(a) - orderOf(b) || (a < b ? -1 : 1));
+export const slugs = () => (existsSync(join(HERE, 'words')) ? readdirSync(join(HERE, 'words')) : []).filter((k) => existsSync(join(HERE, 'words', k, 'notes.json'))).sort((a, b) => orderOf(a) - orderOf(b) || (a < b ? -1 : 1));
 
 /** The museums' own records: who made a work, when, where it is and what may be done with it. */
 const HOLD = {

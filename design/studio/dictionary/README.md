@@ -18,7 +18,7 @@ One page per word: the art card and the whole dictionary entry in one piece. Eve
 | `desk.mjs`, `pull.mjs` | The review desk for teachers, and taking their decisions in |
 | `sample.mjs` | An invented entry for the checks. It is not for learners |
 
-Facts, compiled entries, pictures and recordings stay outside this repository, in `~/.dharma/bunki/word-pages/` (or the folder named by `BUNKI_DATA`).
+The finished entries join the app when it is built; none of them is in this repository. Facts, compiled entries, pictures and recordings stay outside it, in `~/.dharma/bunki/word-pages/` (or the folder named by `BUNKI_DATA`).
 
 ## Build and check
 
@@ -33,7 +33,7 @@ node design/studio/dictionary/check.mjs --browser  also opens every word at 13 w
 
 ## Rules
 
-- A text without a source record cannot be shown. AI text is marked as AI until a person has checked it.
+- A text without a source record cannot be shown. How many texts come from a named source, and that AI wrote the others, is said once, at the entry's end.
 - A person's words win over any rebuild. When the draft under them changes, the review desk shows both.
 - A line without a recording in the word's approved voice stays silent. No machine voice stands in for it.
 - One word, its text and its pictures are at most 1.5 MB before any sound.

@@ -97,6 +97,8 @@ test(
       resolveTargetTaskKeyFor: () => null,
       intentJournal,
       personalHost: false,
+      unresolved: false,
+      artEntries: null, // no word has an art entry here
       studySurfaceReady: () => true,
       D: { canonicalSheetLoaded: true },
       sheet,

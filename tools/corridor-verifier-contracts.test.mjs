@@ -30,9 +30,9 @@ test('source kanji transition contracts execute every case without skips', () =>
   requireContracts('prototypes/corridor/tools/source-kanji-baseline.test.mjs', 4);
 }, 120000);
 test('pending save held-request contract executes without skips', () => {
-  // 2026-12-26: passing runs on GitHub's machines took 189 to 229 seconds, and one was cut off at 240.
-  requireContracts('prototypes/corridor/tools/pending-save-held-request.test.mjs', 1, 420000);
-}, 450000);
+  // 189 to 223 s on GitHub's machines when it passes, and over 240 s on a slow one (2026-12-26): the limit only stops a hang
+  requireContracts('prototypes/corridor/tools/pending-save-held-request.test.mjs', 1, 480000);
+}, 510000);
 test('gate on every bar contracts execute every case without skips', () => {
   requireContracts('prototypes/corridor/tools/gate-everywhere.test.mjs', 12, 420000);
 }, 450000);

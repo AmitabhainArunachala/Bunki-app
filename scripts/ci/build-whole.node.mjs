@@ -318,6 +318,184 @@ test('only the named parts are linked, and the street’s commit is that of the 
   }
 });
 
+/** One finished word entry in a folder of its own, for a site that has the place for it. */
+function entriesOf(w, more = {}) {
+  w.lay('site/word-entries/index.json', '{"v":1,"entries":[]}');
+  const files = {
+    'README.md': 'a note for the people who make them',
+    'index.json': JSON.stringify({
+      v: 1,
+      entries: [{ seq: '9', word: '試す', reading: 'ためす', slug: 'tamesu' }],
+    }),
+    'shared/mount.mjs': 'export const mount = 1;',
+    'shared/entry.css': '',
+    'shared/fonts.css': '',
+    'works/print.webp': '',
+    'tamesu/entry.json': JSON.stringify({ html: '<p>', voice: { 試す: 'c1', ためす: 'c1' } }),
+    'tamesu/voice/c1.mp3': 'sound',
+    'tamesu/art/one.webp': '',
+    ...more,
+  };
+  for (const [path, body] of Object.entries(files))
+    if (body !== null) w.lay(`entries/${path}`, body);
+  return join(w.root, 'entries');
+}
+
+test('finished word entries take the place of the site’s empty list, and no visit without a network keeps them', async () => {
+  const w = world();
+  try {
+    const entries = entriesOf(w);
+    const id = await buildWhole({ site: w.site, sky: w.sky, entries, out: w.out });
+    const laid = id.files.filter((f) => f.path.startsWith('word-entries/'));
+    assert.deepEqual(
+      laid.map((f) => f.path.slice('word-entries/'.length)),
+      [
+        'index.json',
+        'shared/entry.css',
+        'shared/fonts.css',
+        'shared/mount.mjs',
+        'tamesu/art/one.webp',
+        'tamesu/entry.json',
+        'tamesu/voice/c1.mp3',
+        'works/print.webp',
+      ],
+    );
+    assert.ok(laid.every((f) => f.part === 'entries'));
+    const read = (path) => readFileSync(join(w.out, path));
+    assert.deepEqual(id.entries, {
+      words: ['試す'],
+      listSha256: sha(readFileSync(join(entries, 'index.json'))),
+    });
+    // the offline worker serves only what its list names; the list for a visit without a network counts them
+    const { entries: known } = await workerOf(read('sw.js').toString()).validateRelease(
+      new Response(read('build-identity.json')),
+      new Response(read('sw.js')),
+    );
+    assert.equal(
+      known.get('https://example.test/word-entries/tamesu/entry.json')?.sha256,
+      sha(read('word-entries/tamesu/entry.json')),
+    );
+    const offline = JSON.parse(read('whole-offline.json'));
+    assert.deepEqual(offline.entries, { folder: 'word-entries/', files: 8 });
+    assert.ok(!offline.shell.some(([path]) => path.startsWith('word-entries/')));
+
+    // without the folder the site's own list stands, and stays in the offline list
+    const plain = join(w.root, 'plain');
+    assert.equal((await buildWhole({ site: w.site, sky: w.sky, out: plain })).entries, null);
+    const left = JSON.parse(readFileSync(join(plain, 'whole-offline.json'), 'utf8'));
+    assert.ok(left.shell.some(([path]) => path === 'word-entries/index.json') && !left.entries);
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('word entries that would open an empty page are refused', async () => {
+  const index = (rows) => ({ 'index.json': JSON.stringify({ v: 1, entries: rows }) });
+  const row = { seq: '9', word: '試す', reading: 'ためす', slug: 'tamesu' };
+  for (const [what, more, spoil] of [
+    ['the word entries’ list', { 'index.json': null }],
+    ['names no word', index([])],
+    ['without its word, reading, number or folder', index([{ ...row, reading: '' }])],
+    ['without its word, reading, number or folder', index([{ ...row, slug: '../sky' }])],
+    ['the entry of 試す', { 'tamesu/entry.json': null }],
+    ['a recording of 試す', { 'tamesu/voice/c1.mp3': null }],
+    ['shared/mount.mjs', { 'shared/mount.mjs': null }],
+    ['older than its place', {}, (w) => rmSync(join(w.site, 'word-entries/index.json'))],
+  ]) {
+    const w = world();
+    try {
+      const entries = entriesOf(w, more);
+      spoil?.(w);
+      await assert.rejects(
+        buildWhole({ site: w.site, sky: w.sky, entries, out: w.out }),
+        (e) => e.message.includes(what),
+        what,
+      );
+      assert.ok(!readdirSync(w.root).some((name) => name.startsWith('out')), what);
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  }
+});
+
+/** The journal's page in a folder of its own, for a site that has the shut door to it. */
+function journalOf(w, more = {}) {
+  w.lay('site/journal/door.json', '{"v":1,"open":false}');
+  const files = {
+    'door.json': '{ "v": 1, "open": true }',
+    'index.html': '<!doctype html><title>journal</title>',
+    'page.js': 'export const page = 1;',
+    'page.css': '',
+    'img/kyoto.webp': 'a print',
+    'img/.DS_Store': '',
+    ...more,
+  };
+  for (const [path, body] of Object.entries(files))
+    if (body !== null) w.lay(`journal/${path}`, body);
+  return join(w.root, 'journal');
+}
+
+test('the journal’s page takes the place of the shut door, and the offline worker knows it', async () => {
+  const w = world();
+  try {
+    const journal = journalOf(w);
+    const id = await buildWhole({ site: w.site, sky: w.sky, journal, out: w.out });
+    const laid = id.files.filter((f) => f.path.startsWith('journal/'));
+    assert.deepEqual(
+      laid.map((f) => [f.path, f.part]),
+      ['door.json', 'img/kyoto.webp', 'index.html', 'page.css', 'page.js'].map((name) => [
+        `journal/${name}`,
+        'journal',
+      ]),
+    );
+    const read = (path) => readFileSync(join(w.out, path));
+    assert.equal(JSON.parse(read('journal/door.json')).open, true);
+    assert.deepEqual(id.journal, { files: 5, pageSha256: sha(read('journal/page.js')) });
+    // the worker answers the journal's address with the journal only when its list names the page
+    const { entries: known } = await workerOf(read('sw.js').toString()).validateRelease(
+      new Response(read('build-identity.json')),
+      new Response(read('sw.js')),
+    );
+    for (const { path } of laid)
+      assert.equal(known.get(`https://example.test/${path}`)?.sha256, sha(read(path)), path);
+    const offline = JSON.parse(read('whole-offline.json'));
+    assert.ok(offline.shell.some(([path]) => path === 'journal/index.html'));
+
+    // without the folder the door stays shut
+    const plain = join(w.root, 'plain');
+    assert.equal((await buildWhole({ site: w.site, sky: w.sky, out: plain })).journal, null);
+    assert.equal(JSON.parse(readFileSync(join(plain, 'journal/door.json'), 'utf8')).open, false);
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('a journal that is not its page alone, or that nothing would open, is refused', async () => {
+  for (const [what, more, spoil] of [
+    ['holds more than its page: book.json', { 'book.json': '{"v":1,"pages":[]}' }],
+    ['holds more than its page: img/me.jpg', { 'img/me.jpg': '' }],
+    ['holds more than its page: old/book.json', { 'old/book.json': '' }],
+    ['the journal’s page.js', { 'page.js': null }],
+    ['the journal’s door.json', { 'door.json': null }],
+    ['does not open its door', { 'door.json': '{"v":1,"open":false}' }],
+    ['older than its door', {}, (w) => rmSync(join(w.site, 'journal/door.json'))],
+  ]) {
+    const w = world();
+    try {
+      const journal = journalOf(w, more);
+      spoil?.(w);
+      await assert.rejects(
+        buildWhole({ site: w.site, sky: w.sky, journal, out: w.out }),
+        (e) => e.message.includes(what),
+        what,
+      );
+      assert.ok(!readdirSync(w.root).some((name) => name.startsWith('out')), what);
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  }
+});
+
 test('clips in a voice the app no longer agrees to stay out; the site keeps them', async () => {
   const w = world();
   try {

@@ -1797,7 +1797,9 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
 
   // Idioms & set phrases
   const idiomSec = ksEl(doc, 'section', 'kj-sec kj-idioms');
-  const idioms = deps.D?.idiomsByKanji?.[k.c] || [];
+  // M10 · nearest the learner's level first, as the words above (nothing removed)
+  const sayings = deps.D?.idiomsByKanji?.[k.c] || [];
+  const idioms = typeof deps.nearLevelFirst === 'function' ? deps.nearLevelFirst(sayings, (w) => w) : sayings;
   if (idioms.length && typeof deps.chipsFor === 'function') {
     idiomSec.append(
       ksEl(
