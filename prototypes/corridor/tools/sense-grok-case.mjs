@@ -39,8 +39,10 @@ export async function grokCase(page, fixture, emit, { openArticle, card, cardSta
     return;
   }
   if (fixture.kind === 'reading') {
+    const expected = fixture.articleCard ?? { word: fixture.s, gloss: 'a reading in this text', sense: '' };
     publish(`G.${fixture.name}`, `${fixture.at} #${fixture.index}: exactly the reading in this text`,
-      got?.word === fixture.s && got.lines[0] === 'a reading in this text' && !got.more && !got.lines.includes(fixture.never) && !got.sense, got);
+      got?.word === expected.word && got.lines.length === 1 && got.lines[0] === expected.gloss
+        && !got.more && !got.lines.includes(fixture.never) && got.sense === expected.sense, got);
     return;
   }
   const lead = fixture.kind === 'gloss' ? sidecarRow(fixture.at, fixture.index)?.[3] : undefined;

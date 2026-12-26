@@ -241,8 +241,8 @@ async function controls(
       );
     } else {
       assert.equal(reportSlot, 'entry');
-      // PR-7 (a8e98ba32) moved the narrow entry's rail into the breadcrumb strip,
-      // above the sticky footer. It sits 50px from the top and 98px from the right.
+      // The shell pins Report in the last 44px cell of the breadcrumb strip.
+      // At 390px the strip follows the 44px toolbar and its 1px rule.
       assert(await page.locator('#sheet .ws-sticky-footer').isVisible());
       const bar = '#sheet > .sheet-bar button';
       const visible = [];
@@ -260,8 +260,14 @@ async function controls(
           'Covered entry button ' + JSON.stringify(button),
         );
       }
-      assert.equal(b.top, 50, 'Entry report stays below the top bar');
-      assert.equal(report.viewport.width - b.right, 98, 'Entry report has its own slot');
+      const rail = page.locator('#bunki-reports-root > .br-rail');
+      assert.equal(await rail.getAttribute('data-pl-cell'), 'path');
+      const path = await page.locator('#sheet > .scale-thread').boundingBox();
+      assert.equal(b.top, 45, 'Entry report stays below the top bar');
+      assert.equal(b.top, path.y, 'Entry report follows the breadcrumb strip');
+      assert.equal(report.viewport.width - b.right, 12, 'Entry report has its own slot');
+      assert.equal(b.width, 44);
+      assert.equal(b.height, 44);
     }
   }
   await page.screenshot({

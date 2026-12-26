@@ -303,7 +303,12 @@ const READINGS = Object.freeze([
   fx('悉曇（しったん）: しっ', 'bunki-read-n3-gojuon-sanskrit', 232, 'しっ', null, null, 'to know', { expectedInteraction: 'inert-annotation' }),
   fx('悉曇（しったん）: た', 'bunki-read-n3-gojuon-sanskrit', 233, 'た', null, null, 'did', { expectedInteraction: 'inert-annotation' }),
   fx('悉曇（しったん）: ん', 'bunki-read-n3-gojuon-sanskrit', 234, 'ん', null, null, 'yes', { expectedInteraction: 'inert-annotation' }),
-  fx('「いちちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 242, 'ちゅう', null, null, 'kiss', { row: true, expectedInteraction: 'reading-card' }),
+  // This quoted misreading has its own article entry. Either piece opens the
+  // complete correction, while the token's sidecar still identifies a reading.
+  fx('「いちちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 242, 'ちゅう', null, null, 'kiss', {
+    row: true, expectedInteraction: 'reading-card',
+    articleCard: { word: 'いちちゅう', gloss: '“ichichū”, a wrong reading of 一柱 (ひとはしら)', sense: '90000025:0' },
+  }),
   fx('「さんちゅう」: さん', 'bunki-graded-n3-hashira-counter', 245, 'さん', null, null, 'Mr', { row: true, expectedInteraction: 'reading-card' }),
   fx('「さんちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 246, 'ちゅう', null, null, 'kiss', { row: true, expectedInteraction: 'reading-card' }),
 ]);
