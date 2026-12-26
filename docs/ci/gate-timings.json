@@ -2299,118 +2299,113 @@
       "name": "kanji-trust",
       "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "a18a6353b631a710e385d2fed5ef44b641e03742",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
-        "producerSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
+        "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
         "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/corridor.js",
-            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+            "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
           },
           {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
-            "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+            "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
           },
           {
             "path": "tools/fixtures/reference/joyo-2010.json",
             "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "kanji-trust"
-        }
+        ]
       },
       "sampleCount": 1,
       "samples": [
         {
-          "source": "FULL4",
-          "seconds": 81.026,
+          "source": "local-linux-canonical",
+          "head": "a18a6353b631a710e385d2fed5ef44b641e03742",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed",
+          "startedAt": "2026-12-26T11:14:23.852Z",
+          "completedAt": "2026-12-26T11:18:46.478Z",
+          "seconds": 262.626,
           "status": "passed",
-          "startedAt": "2026-10-25T05:23:27.650Z",
-          "completedAt": "2026-10-25T05:24:48.676Z",
-          "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-          "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-          "runId": "ee7277e7-560b-466f-b982-2d7826f707bf",
-          "attempt": 1,
-          "attemptReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust.attempt.json",
-            "sha256": "3d8579b9db75fcda9446cc12d18551fa90ee057aca2c2b7faf3deb1276123613"
-          },
-          "batteryReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/battery.json",
-            "sha256": "c950e11ba0a11148121855bde1633303500faf699c83e4e1989e63c6c429b37a"
-          },
-          "proofReceipts": [
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust/verify-kanji-trust.json",
-              "sha256": "8e65608be7c7152dc320b8041fd3b235273e85b6fd9f1e07a809edbc07f05707"
-            }
-          ],
-          "declaredInvocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
-            "cwd": ".",
-            "env": {
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust"
-            }
-          },
-          "invocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
-            "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
-            "env": {
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust",
-              "KAIRO_GATE_RUN_ID": "ee7277e7-560b-466f-b982-2d7826f707bf"
-            },
-            "instrumentation": "none"
-          },
-          "evidenceReceiptSha256": "0b315ba2fac9c3cedb11896fef68f39abf60996c4cea349af37f6bc4d306509a",
           "producer": {
             "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
-            "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+            "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
           },
-          "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
           "commandInputs": [
             {
               "path": "prototypes/corridor/corridor.js",
-              "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+              "sha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c"
             },
             {
               "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
-              "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+              "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
             },
             {
               "path": "tools/fixtures/reference/joyo-2010.json",
               "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
             }
-          ]
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-a18a6353b",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust",
+              "KAIRO_GATE_RUN_ID": "646b4428-a8f6-4ac7-88c5-97ebb2c815ed"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "8f4da1b4b6ce4022ed9dd6229c80781716761166261d74bc4af4f02b469e6cbe",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust.attempt.json",
+            "sha256": "d3dfa19bf8c8a58ea9cd10056609a4230f77c1da7ee5221126e3a7b46fe19042"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/battery.json",
+            "sha256": "136c8cceee2ab462f9bb18068d170385f54fa9df6c4f02c288e048e4d130ddc7"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-a18a6353b/fresh/kanji-trust/kanji-trust/verify-kanji-trust.json",
+              "sha256": "eb48c81e915221ec328a10fdb68365144fb9d0d1fc777f751bc3d7e8cd771bcc",
+              "bytes": 5867
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
         }
       ],
       "historicalMeasurements": [
@@ -2493,44 +2488,173 @@
               ]
             }
           ]
+        },
+        {
+          "measurementStatus": "measured",
+          "currentContract": {
+            "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+            "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+            "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+            "producerSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
+            "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust"
+            },
+            "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+              },
+              {
+                "path": "tools/fixtures/reference/joyo-2010.json",
+                "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+              }
+            ],
+            "sourceAudit": {
+              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
+              "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
+              "gate": "kanji-trust"
+            }
+          },
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "FULL4",
+              "seconds": 81.026,
+              "status": "passed",
+              "startedAt": "2026-10-25T05:23:27.650Z",
+              "completedAt": "2026-10-25T05:24:48.676Z",
+              "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+              "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+              "runId": "ee7277e7-560b-466f-b982-2d7826f707bf",
+              "attempt": 1,
+              "attemptReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust.attempt.json",
+                "sha256": "3d8579b9db75fcda9446cc12d18551fa90ee057aca2c2b7faf3deb1276123613"
+              },
+              "batteryReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/battery.json",
+                "sha256": "c950e11ba0a11148121855bde1633303500faf699c83e4e1989e63c6c429b37a"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust/verify-kanji-trust.json",
+                  "sha256": "8e65608be7c7152dc320b8041fd3b235273e85b6fd9f1e07a809edbc07f05707"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust"
+                }
+              },
+              "invocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": ["prototypes/corridor/tools/verify-kanji-trust.mjs"],
+                "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/A/kanji-trust/attempt-1/kanji-trust",
+                  "KAIRO_GATE_RUN_ID": "ee7277e7-560b-466f-b982-2d7826f707bf"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "0b315ba2fac9c3cedb11896fef68f39abf60996c4cea349af37f6bc4d306509a",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+              },
+              "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/corridor.js",
+                  "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                  "sha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284"
+                },
+                {
+                  "path": "tools/fixtures/reference/joyo-2010.json",
+                  "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+                }
+              ]
+            }
+          ],
+          "wrapperWallTimeMeasured": true,
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
+            "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
+            "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+          ],
+          "currentInputComparison": {
+            "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
+            "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+            "changedInputs": [],
+            "limits": [
+              "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
+              "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
+            ],
+            "focusedConsumedPathComparison": [
+              {
+                "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+                "candidateSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
+                "currentCommittedSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
+                "materialized": true
+              },
+              {
+                "path": "tools/fixtures/reference/joyo-2010.json",
+                "candidateSha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f",
+                "currentCommittedSha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/corridor.js",
+                "candidateSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
+                "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
+                "materialized": true
+              }
+            ]
+          },
+          "currentContractMeasured": false,
+          "maxSeconds": 81.026,
+          "minSeconds": 81.026,
+          "medianSeconds": 81.026,
+          "meanSeconds": 81.026,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
       "wrapperWallTimeMeasured": true,
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
-      "currentInputComparison": {
-        "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ],
-        "focusedConsumedPathComparison": [
-          {
-            "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
-            "candidateSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
-            "currentCommittedSha256": "14f237ed78ef2b1e025fd857743a7af88e7b2e90be4fb8c04c13afeb8235b284",
-            "materialized": true
-          },
-          {
-            "path": "tools/fixtures/reference/joyo-2010.json",
-            "candidateSha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f",
-            "currentCommittedSha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "candidateSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "materialized": true
-          }
-        ]
-      },
       "previousContract": {
         "producerBytesParent": "cc6109314d090dad2fa1679b377c127f0592545e",
         "producerBytesBasis": "Kanji-trust merged onto the Ink integration; producer bytes pinned by SHA-256.",
@@ -2550,10 +2674,10 @@
         ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 81.026,
-      "minSeconds": 81.026,
-      "medianSeconds": 81.026,
-      "meanSeconds": 81.026
+      "maxSeconds": 262.626,
+      "minSeconds": 262.626,
+      "medianSeconds": 262.626,
+      "meanSeconds": 262.626
     },
     {
       "name": "kanji-trust-webkit",
@@ -17739,13 +17863,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "42af404c22a3c4015a009bf6b910556617128591",
-          "artifactSha256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
           "sourceDirty": false,
-          "runId": "0fff6016-eb85-4de4-b62e-3861c72657b1",
-          "startedAt": "2026-12-26T08:28:18.765Z",
-          "completedAt": "2026-12-26T08:29:39.900Z",
-          "seconds": 81.135,
+          "runId": "8203c800-a08e-4aa6-a5b6-cda0813fe73b",
+          "startedAt": "2026-12-26T11:11:57.560Z",
+          "completedAt": "2026-12-26T11:13:11.609Z",
+          "seconds": 74.049,
           "status": "passed",
           "producer": {
             "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
@@ -17810,7 +17934,7 @@
             },
             {
               "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-              "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
             },
             {
               "path": "scripts/ci/vh-batch3-rosters.json",
@@ -17842,7 +17966,7 @@
             },
             {
               "path": "scripts/ci/vh-learning-report-contracts.mjs",
-              "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
             },
             {
               "path": "scripts/ci/vh-learning-rosters.mjs",
@@ -17854,7 +17978,7 @@
             },
             {
               "path": "scripts/ci/vh-misc-report-contracts.mjs",
-              "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
             },
             {
               "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -17866,11 +17990,11 @@
             },
             {
               "path": "scripts/ci/vh-visual-reading-row-roster.json",
-              "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
             },
             {
               "path": "scripts/ci/vh-visual-report-contracts.mjs",
-              "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
             },
             {
               "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -17882,7 +18006,7 @@
             },
             {
               "path": "scripts/ci/vh-voice-rosters.mjs",
-              "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
             },
             {
               "path": "scripts/corridor-assets.mjs",
@@ -17902,7 +18026,7 @@
             },
             {
               "path": "scripts/verify-release-gates.mjs",
-              "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
             }
           ],
           "declaredInvocation": {
@@ -17910,50 +18034,50 @@
             "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold/hfix2e-hold"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold",
-              "KAIRO_GATE_RUN_ID": "0fff6016-eb85-4de4-b62e-3861c72657b1"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold/hfix2e-hold",
+              "KAIRO_GATE_RUN_ID": "8203c800-a08e-4aa6-a5b6-cda0813fe73b"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "b11a617fb132404da1a76b2883b1eb47bdbc3fc42d31a54724d69def786856c5",
+          "evidenceReceiptSha256": "d6811c7039e179f21157042f9c3bcd7173c512568b3d633d17700a7727564765",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold.attempt.json",
-            "sha256": "19ac1b3516263f99158b68067a995e2a6b20a78e5d2cd3b78cefdcb209e88954"
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold/hfix2e-hold.attempt.json",
+            "sha256": "6d901695894b7f9c8df4dfc59a234eaafd6a05109f35fee2785da0e8828bcc1c"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/battery.json",
-            "sha256": "b425c5b7f8aed99581272675163995ee020e87a2ec2d89f15c20e9cff88ac05d"
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold/battery.json",
+            "sha256": "bc516d76ede10055db5645880c97fac1885163c6b1d8d17c78f4972ed6e82725"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold/lane-admission.json",
-              "sha256": "281ae81dea8a2ca28943c2f0ff42132942bdc80bf48068dfdb331430bd9e9314",
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold/hfix2e-hold/lane-admission.json",
+              "sha256": "34cbf22e0bee6e6608ff574edd3f946e3d75b6feedc08077b24c56e594aa0148",
               "bytes": 4529640
             }
           ],
@@ -17961,7 +18085,7 @@
         }
       ],
       "currentContract": {
-        "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
         "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
         "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
@@ -18029,7 +18153,7 @@
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -18061,7 +18185,7 @@
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
@@ -18073,7 +18197,7 @@
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -18085,11 +18209,11 @@
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -18101,7 +18225,7 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
@@ -18121,7 +18245,7 @@
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
         ]
       },
@@ -18580,12 +18704,416 @@
               ]
             }
           ]
+        },
+        {
+          "measurementStatus": "measured",
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "42af404c22a3c4015a009bf6b910556617128591",
+              "artifactSha256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+              "sourceDirty": false,
+              "runId": "0fff6016-eb85-4de4-b62e-3861c72657b1",
+              "startedAt": "2026-12-26T08:28:18.765Z",
+              "completedAt": "2026-12-26T08:29:39.900Z",
+              "seconds": 81.135,
+              "status": "passed",
+              "producer": {
+                "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+                  "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+                },
+                {
+                  "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+                  "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-hfix2e-hold.mjs",
+                  "sha256": "8d423203b0ffd52cc61ef3d4a7d67163e5c0fe510e18e489aecdea6f2efe3030"
+                },
+                {
+                  "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+                  "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+                },
+                {
+                  "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+                  "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+                },
+                {
+                  "path": "scripts/build-reading-module.mjs",
+                  "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+                },
+                {
+                  "path": "scripts/ci/command-check-contracts.mjs",
+                  "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+                },
+                {
+                  "path": "scripts/ci/framework-receipt.mjs",
+                  "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+                },
+                {
+                  "path": "scripts/ci/framework-rosters.mjs",
+                  "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+                },
+                {
+                  "path": "scripts/ci/gate-evidence.mjs",
+                  "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+                },
+                {
+                  "path": "scripts/ci/run-batch3-gate.mjs",
+                  "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+                },
+                {
+                  "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                  "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+                },
+                {
+                  "path": "scripts/ci/verification-admission.mjs",
+                  "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+                },
+                {
+                  "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+                  "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+                },
+                {
+                  "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+                  "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+                },
+                {
+                  "path": "scripts/ci/vh-batch3-rosters.json",
+                  "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+                },
+                {
+                  "path": "scripts/ci/vh-deck-report-contracts.mjs",
+                  "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+                },
+                {
+                  "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                  "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+                  "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2c-rosters.json",
+                  "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+                  "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2d-roster.json",
+                  "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                  "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-rosters.mjs",
+                  "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+                },
+                {
+                  "path": "scripts/ci/vh-media-report-contracts.mjs",
+                  "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+                },
+                {
+                  "path": "scripts/ci/vh-misc-report-contracts.mjs",
+                  "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+                },
+                {
+                  "path": "scripts/ci/vh-python-report-contracts.mjs",
+                  "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+                },
+                {
+                  "path": "scripts/ci/vh-retained-report-contracts.mjs",
+                  "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-reading-row-roster.json",
+                  "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-report-contracts.mjs",
+                  "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-rosters.mjs",
+                  "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+                },
+                {
+                  "path": "scripts/ci/vh-voice-report-contracts.mjs",
+                  "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+                },
+                {
+                  "path": "scripts/ci/vh-voice-rosters.mjs",
+                  "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+                },
+                {
+                  "path": "scripts/corridor-assets.mjs",
+                  "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+                },
+                {
+                  "path": "scripts/release/version.mjs",
+                  "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+                },
+                {
+                  "path": "scripts/resolve-corridor-site.mjs",
+                  "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+                },
+                {
+                  "path": "scripts/serve-corridor-dev.mjs",
+                  "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+                },
+                {
+                  "path": "scripts/verify-release-gates.mjs",
+                  "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold",
+                  "KAIRO_GATE_RUN_ID": "0fff6016-eb85-4de4-b62e-3861c72657b1"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "b11a617fb132404da1a76b2883b1eb47bdbc3fc42d31a54724d69def786856c5",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold.attempt.json",
+                "sha256": "19ac1b3516263f99158b68067a995e2a6b20a78e5d2cd3b78cefdcb209e88954"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/battery.json",
+                "sha256": "b425c5b7f8aed99581272675163995ee020e87a2ec2d89f15c20e9cff88ac05d"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold/hfix2e-hold/lane-admission.json",
+                  "sha256": "281ae81dea8a2ca28943c2f0ff42132942bdc80bf48068dfdb331430bd9e9314",
+                  "bytes": 4529640
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "currentContract": {
+            "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
+            "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
+            "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
+            "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+                "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+              },
+              {
+                "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+                "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-hfix2e-hold.mjs",
+                "sha256": "8d423203b0ffd52cc61ef3d4a7d67163e5c0fe510e18e489aecdea6f2efe3030"
+              },
+              {
+                "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+                "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+              },
+              {
+                "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+                "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+              },
+              {
+                "path": "scripts/build-reading-module.mjs",
+                "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+              },
+              {
+                "path": "scripts/ci/command-check-contracts.mjs",
+                "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+              },
+              {
+                "path": "scripts/ci/framework-receipt.mjs",
+                "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+              },
+              {
+                "path": "scripts/ci/framework-rosters.mjs",
+                "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+              },
+              {
+                "path": "scripts/ci/gate-evidence.mjs",
+                "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+              },
+              {
+                "path": "scripts/ci/run-batch3-gate.mjs",
+                "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+              },
+              {
+                "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+              },
+              {
+                "path": "scripts/ci/verification-admission.mjs",
+                "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+              },
+              {
+                "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+                "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+              },
+              {
+                "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+                "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+              },
+              {
+                "path": "scripts/ci/vh-batch3-rosters.json",
+                "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+              },
+              {
+                "path": "scripts/ci/vh-deck-report-contracts.mjs",
+                "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+              },
+              {
+                "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+                "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2c-rosters.json",
+                "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+                "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2d-roster.json",
+                "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+              },
+              {
+                "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+              },
+              {
+                "path": "scripts/ci/vh-learning-rosters.mjs",
+                "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+              },
+              {
+                "path": "scripts/ci/vh-media-report-contracts.mjs",
+                "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+              },
+              {
+                "path": "scripts/ci/vh-misc-report-contracts.mjs",
+                "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+              },
+              {
+                "path": "scripts/ci/vh-python-report-contracts.mjs",
+                "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+              },
+              {
+                "path": "scripts/ci/vh-retained-report-contracts.mjs",
+                "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+              },
+              {
+                "path": "scripts/ci/vh-visual-reading-row-roster.json",
+                "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+              },
+              {
+                "path": "scripts/ci/vh-visual-report-contracts.mjs",
+                "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+              },
+              {
+                "path": "scripts/ci/vh-visual-rosters.mjs",
+                "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+              },
+              {
+                "path": "scripts/ci/vh-voice-report-contracts.mjs",
+                "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+              },
+              {
+                "path": "scripts/ci/vh-voice-rosters.mjs",
+                "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+              },
+              {
+                "path": "scripts/corridor-assets.mjs",
+                "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+              },
+              {
+                "path": "scripts/release/version.mjs",
+                "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+              },
+              {
+                "path": "scripts/resolve-corridor-site.mjs",
+                "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+              },
+              {
+                "path": "scripts/serve-corridor-dev.mjs",
+                "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+              },
+              {
+                "path": "scripts/verify-release-gates.mjs",
+                "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+              }
+            ]
+          },
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "currentContractMeasured": false,
+          "wrapperWallTimeMeasured": true,
+          "maxSeconds": 81.135,
+          "minSeconds": 81.135,
+          "meanSeconds": 81.135,
+          "medianSeconds": 81.135,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ],
-      "maxSeconds": 81.135,
-      "minSeconds": 81.135,
-      "meanSeconds": 81.135,
-      "medianSeconds": 81.135
+      "maxSeconds": 74.049,
+      "minSeconds": 74.049,
+      "meanSeconds": 74.049,
+      "medianSeconds": 74.049
     },
     {
       "name": "hfix2e-hold-webkit",
@@ -18594,13 +19122,13 @@
       "samples": [
         {
           "source": "local-linux-canonical",
-          "head": "42af404c22a3c4015a009bf6b910556617128591",
-          "artifactSha256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
           "sourceDirty": false,
-          "runId": "168a07be-0a75-4423-93fb-6f59f3c034c1",
-          "startedAt": "2026-12-26T08:27:08.414Z",
-          "completedAt": "2026-12-26T08:28:04.612Z",
-          "seconds": 56.198,
+          "runId": "ef65e680-9126-4822-bf1d-1e0f652d7d6b",
+          "startedAt": "2026-12-26T11:13:28.515Z",
+          "completedAt": "2026-12-26T11:14:41.628Z",
+          "seconds": 73.113,
           "status": "passed",
           "producer": {
             "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
@@ -18665,7 +19193,7 @@
             },
             {
               "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-              "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
             },
             {
               "path": "scripts/ci/vh-batch3-rosters.json",
@@ -18697,7 +19225,7 @@
             },
             {
               "path": "scripts/ci/vh-learning-report-contracts.mjs",
-              "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
             },
             {
               "path": "scripts/ci/vh-learning-rosters.mjs",
@@ -18709,7 +19237,7 @@
             },
             {
               "path": "scripts/ci/vh-misc-report-contracts.mjs",
-              "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
             },
             {
               "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -18721,11 +19249,11 @@
             },
             {
               "path": "scripts/ci/vh-visual-reading-row-roster.json",
-              "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
             },
             {
               "path": "scripts/ci/vh-visual-report-contracts.mjs",
-              "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
             },
             {
               "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -18737,7 +19265,7 @@
             },
             {
               "path": "scripts/ci/vh-voice-rosters.mjs",
-              "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
             },
             {
               "path": "scripts/corridor-assets.mjs",
@@ -18757,7 +19285,7 @@
             },
             {
               "path": "scripts/verify-release-gates.mjs",
-              "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
             }
           ],
           "declaredInvocation": {
@@ -18765,50 +19293,50 @@
             "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
             "cwd": ".",
             "env": {
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit"
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold-webkit/hfix2e-hold-webkit"
             }
           },
           "invocation": {
             "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
-            "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
             "env": {
               "KAIRO_BROWSER": "webkit",
-              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
-              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit",
-              "KAIRO_GATE_RUN_ID": "168a07be-0a75-4423-93fb-6f59f3c034c1"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold-webkit/hfix2e-hold-webkit",
+              "KAIRO_GATE_RUN_ID": "ef65e680-9126-4822-bf1d-1e0f652d7d6b"
             },
             "instrumentation": "none"
           },
-          "evidenceReceiptSha256": "4cba127c35bdeed28c55831941c2a96989575bf78e7bcdb0b2f42bf9cb849fbb",
+          "evidenceReceiptSha256": "55a549d450c6ac17a89c23a5017bd53da7c4b16c2992bd8402a490f3fd03a1b8",
           "attemptReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit.attempt.json",
-            "sha256": "d57c0833dbe12ec7b7c2976f4d2c504d0fef8bdb4dae0346f9530fae210f64dd"
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold-webkit/hfix2e-hold-webkit.attempt.json",
+            "sha256": "b515c3f178a982b2cd33fa56a3e66980ed253ea20f43250258e326c773842fd6"
           },
           "batteryReceipt": {
-            "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/battery.json",
-            "sha256": "4bde46cd2734a42c58368578992a8995e3cc30b1f3e32962ae8114a7fa8d0f00"
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold-webkit/battery.json",
+            "sha256": "61d792ffdcba8c726a4ebf871c51d03ca360fabb527ef17f524f52ca9117f9d8"
           },
           "proofReceipts": [
             {
-              "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit/lane-admission.json",
-              "sha256": "5347f7513cf0266504b506ff997ae375aa235bc39e7300793244f5238e78d5eb",
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-hold-webkit/hfix2e-hold-webkit/lane-admission.json",
+              "sha256": "48c874cab8abcc0a9e8498b73b6af476dcff160421e11c5c0d6c28dea11cf160",
               "bytes": 4529636
             }
           ],
@@ -18817,7 +19345,7 @@
       ],
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "currentContract": {
-        "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
         "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
         "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
@@ -18885,7 +19413,7 @@
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -18917,7 +19445,7 @@
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
@@ -18929,7 +19457,7 @@
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -18941,11 +19469,11 @@
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -18957,7 +19485,7 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
@@ -18977,28 +19505,660 @@
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
         ]
       },
       "wrapperWallTimeMeasured": true,
       "currentContractMeasured": true,
-      "maxSeconds": 56.198,
-      "minSeconds": 56.198,
-      "meanSeconds": 56.198,
-      "medianSeconds": 56.198,
+      "maxSeconds": 73.113,
+      "minSeconds": 73.113,
+      "meanSeconds": 73.113,
+      "medianSeconds": 73.113,
       "limitations": [
         "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+      ],
+      "historicalMeasurements": [
+        {
+          "measurementStatus": "measured",
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "local-linux-canonical",
+              "head": "42af404c22a3c4015a009bf6b910556617128591",
+              "artifactSha256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+              "sourceDirty": false,
+              "runId": "168a07be-0a75-4423-93fb-6f59f3c034c1",
+              "startedAt": "2026-12-26T08:27:08.414Z",
+              "completedAt": "2026-12-26T08:28:04.612Z",
+              "seconds": 56.198,
+              "status": "passed",
+              "producer": {
+                "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+              },
+              "commandInputs": [
+                {
+                  "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+                  "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+                },
+                {
+                  "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+                  "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+                },
+                {
+                  "path": "prototypes/corridor/tools/verify-hfix2e-hold.mjs",
+                  "sha256": "8d423203b0ffd52cc61ef3d4a7d67163e5c0fe510e18e489aecdea6f2efe3030"
+                },
+                {
+                  "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+                  "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+                },
+                {
+                  "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+                  "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+                },
+                {
+                  "path": "scripts/build-reading-module.mjs",
+                  "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+                },
+                {
+                  "path": "scripts/ci/command-check-contracts.mjs",
+                  "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+                },
+                {
+                  "path": "scripts/ci/framework-receipt.mjs",
+                  "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+                },
+                {
+                  "path": "scripts/ci/framework-rosters.mjs",
+                  "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+                },
+                {
+                  "path": "scripts/ci/gate-evidence.mjs",
+                  "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+                },
+                {
+                  "path": "scripts/ci/run-batch3-gate.mjs",
+                  "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+                },
+                {
+                  "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                  "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+                },
+                {
+                  "path": "scripts/ci/verification-admission.mjs",
+                  "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+                },
+                {
+                  "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+                  "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+                },
+                {
+                  "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+                  "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+                },
+                {
+                  "path": "scripts/ci/vh-batch3-rosters.json",
+                  "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+                },
+                {
+                  "path": "scripts/ci/vh-deck-report-contracts.mjs",
+                  "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+                },
+                {
+                  "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                  "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+                  "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2c-rosters.json",
+                  "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+                  "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+                },
+                {
+                  "path": "scripts/ci/vh-hfix2d-roster.json",
+                  "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                  "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+                },
+                {
+                  "path": "scripts/ci/vh-learning-rosters.mjs",
+                  "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+                },
+                {
+                  "path": "scripts/ci/vh-media-report-contracts.mjs",
+                  "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+                },
+                {
+                  "path": "scripts/ci/vh-misc-report-contracts.mjs",
+                  "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+                },
+                {
+                  "path": "scripts/ci/vh-python-report-contracts.mjs",
+                  "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+                },
+                {
+                  "path": "scripts/ci/vh-retained-report-contracts.mjs",
+                  "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-reading-row-roster.json",
+                  "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-report-contracts.mjs",
+                  "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+                },
+                {
+                  "path": "scripts/ci/vh-visual-rosters.mjs",
+                  "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+                },
+                {
+                  "path": "scripts/ci/vh-voice-report-contracts.mjs",
+                  "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+                },
+                {
+                  "path": "scripts/ci/vh-voice-rosters.mjs",
+                  "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+                },
+                {
+                  "path": "scripts/corridor-assets.mjs",
+                  "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+                },
+                {
+                  "path": "scripts/release/version.mjs",
+                  "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+                },
+                {
+                  "path": "scripts/resolve-corridor-site.mjs",
+                  "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+                },
+                {
+                  "path": "scripts/serve-corridor-dev.mjs",
+                  "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+                },
+                {
+                  "path": "scripts/verify-release-gates.mjs",
+                  "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit"
+                }
+              },
+              "invocation": {
+                "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+                "args": ["scripts/ci/run-hfix2e-hold-gate.mjs"],
+                "cwd": "/home/ubuntu/repos/Bunki-proof-42af404c2",
+                "env": {
+                  "KAIRO_BROWSER": "webkit",
+                  "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/site",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ARTIFACT_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_BINDING_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PRACTICE_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "5623ac695c12ae5b5a0ea91c950c3d3ec6524b92d3590189016372a554ddb9d7",
+                  "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit",
+                  "KAIRO_GATE_RUN_ID": "168a07be-0a75-4423-93fb-6f59f3c034c1"
+                },
+                "instrumentation": "none"
+              },
+              "evidenceReceiptSha256": "4cba127c35bdeed28c55831941c2a96989575bf78e7bcdb0b2f42bf9cb849fbb",
+              "attemptReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit.attempt.json",
+                "sha256": "d57c0833dbe12ec7b7c2976f4d2c504d0fef8bdb4dae0346f9530fae210f64dd"
+              },
+              "batteryReceipt": {
+                "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/battery.json",
+                "sha256": "4bde46cd2734a42c58368578992a8995e3cc30b1f3e32962ae8114a7fa8d0f00"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/home/ubuntu/.dharma/bunki-ci-42af404c2/words/hfix2e-hold-webkit/hfix2e-hold-webkit/lane-admission.json",
+                  "sha256": "5347f7513cf0266504b506ff997ae375aa235bc39e7300793244f5238e78d5eb",
+                  "bytes": 4529636
+                }
+              ],
+              "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+            }
+          ],
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "currentContract": {
+            "sourceHeadAtAudit": "42af404c22a3c4015a009bf6b910556617128591",
+            "producer": "scripts/ci/run-hfix2e-hold-gate.mjs",
+            "producerSha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15",
+            "command": ["node", "scripts/ci/run-hfix2e-hold-gate.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-hold-webkit"
+            },
+            "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+                "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+              },
+              {
+                "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+                "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+              },
+              {
+                "path": "prototypes/corridor/tools/verify-hfix2e-hold.mjs",
+                "sha256": "8d423203b0ffd52cc61ef3d4a7d67163e5c0fe510e18e489aecdea6f2efe3030"
+              },
+              {
+                "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+                "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+              },
+              {
+                "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+                "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+              },
+              {
+                "path": "scripts/build-reading-module.mjs",
+                "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+              },
+              {
+                "path": "scripts/ci/command-check-contracts.mjs",
+                "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+              },
+              {
+                "path": "scripts/ci/framework-receipt.mjs",
+                "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+              },
+              {
+                "path": "scripts/ci/framework-rosters.mjs",
+                "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+              },
+              {
+                "path": "scripts/ci/gate-evidence.mjs",
+                "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+              },
+              {
+                "path": "scripts/ci/run-batch3-gate.mjs",
+                "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+              },
+              {
+                "path": "scripts/ci/run-hfix2e-hold-gate.mjs",
+                "sha256": "2d850d8afa54ac331da03dfc86f2a73e3816344850039575f3b33555da728c15"
+              },
+              {
+                "path": "scripts/ci/verification-admission.mjs",
+                "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+              },
+              {
+                "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+                "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+              },
+              {
+                "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+                "sha256": "79958c5bc8753281e351ae394b372e79c5c928e5744d08019a7dd456e92b6f7d"
+              },
+              {
+                "path": "scripts/ci/vh-batch3-rosters.json",
+                "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+              },
+              {
+                "path": "scripts/ci/vh-deck-report-contracts.mjs",
+                "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+              },
+              {
+                "path": "scripts/ci/vh-existing-report-contracts.mjs",
+                "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+                "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2c-rosters.json",
+                "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+                "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+              },
+              {
+                "path": "scripts/ci/vh-hfix2d-roster.json",
+                "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+              },
+              {
+                "path": "scripts/ci/vh-learning-report-contracts.mjs",
+                "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+              },
+              {
+                "path": "scripts/ci/vh-learning-rosters.mjs",
+                "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+              },
+              {
+                "path": "scripts/ci/vh-media-report-contracts.mjs",
+                "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+              },
+              {
+                "path": "scripts/ci/vh-misc-report-contracts.mjs",
+                "sha256": "298920f60d8a5d446612bae873486f1835e66fb26764bfdbcbf903f77058d0e7"
+              },
+              {
+                "path": "scripts/ci/vh-python-report-contracts.mjs",
+                "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+              },
+              {
+                "path": "scripts/ci/vh-retained-report-contracts.mjs",
+                "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+              },
+              {
+                "path": "scripts/ci/vh-visual-reading-row-roster.json",
+                "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+              },
+              {
+                "path": "scripts/ci/vh-visual-report-contracts.mjs",
+                "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+              },
+              {
+                "path": "scripts/ci/vh-visual-rosters.mjs",
+                "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+              },
+              {
+                "path": "scripts/ci/vh-voice-report-contracts.mjs",
+                "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+              },
+              {
+                "path": "scripts/ci/vh-voice-rosters.mjs",
+                "sha256": "f8f9d0a73ec762c79a4f26e80c8fb32220c84d91fe653ddff0476adb3b0ac34a"
+              },
+              {
+                "path": "scripts/corridor-assets.mjs",
+                "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+              },
+              {
+                "path": "scripts/release/version.mjs",
+                "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+              },
+              {
+                "path": "scripts/resolve-corridor-site.mjs",
+                "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+              },
+              {
+                "path": "scripts/serve-corridor-dev.mjs",
+                "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+              },
+              {
+                "path": "scripts/verify-release-gates.mjs",
+                "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
+              }
+            ]
+          },
+          "wrapperWallTimeMeasured": true,
+          "currentContractMeasured": false,
+          "maxSeconds": 56.198,
+          "minSeconds": 56.198,
+          "meanSeconds": 56.198,
+          "medianSeconds": 56.198,
+          "limitations": [
+            "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+          ],
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
+        }
       ]
     },
     {
       "name": "hfix2e-x10-kt3",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "6fed1a2d-4f08-40a6-8c03-001ff7d32782",
+          "startedAt": "2026-12-26T11:15:04.490Z",
+          "completedAt": "2026-12-26T11:16:27.337Z",
+          "seconds": 82.847,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+              "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
+              "sha256": "a9ecddb19c69685112f60582c48c49b5257efbad5f262d48d1936dda4ba7ba5f"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+              "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3/hfix2e-x10-kt3"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3/hfix2e-x10-kt3",
+              "KAIRO_GATE_RUN_ID": "6fed1a2d-4f08-40a6-8c03-001ff7d32782"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "71b1e4a204282184219d76e8524e0b8d32bfc1ef422b49290ab4a237b7650c79",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3/hfix2e-x10-kt3.attempt.json",
+            "sha256": "2d58e0eb60769d34e4ba8ac23ec34522eb146d4dfde89347aae6cfdbc249ab34"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3/battery.json",
+            "sha256": "c17824d78a43186bc5fb81f06e51fc46bc932b32904f6e64def16690076560a1"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3/hfix2e-x10-kt3/lane-admission.json",
+              "sha256": "65c5ace91fc7fd386e08f4183389fa43d342a4d31121a721f8593b47ef4c5987",
+              "bytes": 4529785
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
         "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
         "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
         "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
@@ -19006,7 +20166,7 @@
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
@@ -19014,7 +20174,7 @@
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
@@ -19022,7 +20182,7 @@
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
-            "sha256": "96307cda7e6506a0b334f56f049751579a9f2e19ae991f013155f9c600cb4c4c"
+            "sha256": "a9ecddb19c69685112f60582c48c49b5257efbad5f262d48d1936dda4ba7ba5f"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -19034,11 +20194,11 @@
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -19046,7 +20206,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -19062,15 +20222,15 @@
           },
           {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -19078,7 +20238,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -19102,19 +20262,19 @@
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -19122,15 +20282,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -19142,96 +20302,36 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2e-x10-kt3"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
-            "candidateSha256": "071ea8f22750d01e5ae9396621eedcf176507e50ee0a7fbcc55fb8f253601c9d",
-            "currentFileSha256": "96307cda7e6506a0b334f56f049751579a9f2e19ae991f013155f9c600cb4c4c",
-            "currentCommittedSha256": "071ea8f22750d01e5ae9396621eedcf176507e50ee0a7fbcc55fb8f253601c9d",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
-            "candidateSha256": "fe19d3d7420f1a152b2b29e3623a9f48ca5d156731c25cf121ed3b7af981fef0",
-            "currentFileSha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2",
-            "currentCommittedSha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "candidateSha256": "7416e35d9bf223c0521f08b82a8f3e7e500ef3142290242970cc96ef48a72723",
-            "currentFileSha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd",
-            "currentCommittedSha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-voice-rosters.mjs",
-            "candidateSha256": "76aa897b7df4562b9f8c723e9ab370e564bbf1351e642358e1a68cbf02952a7b",
-            "currentFileSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "currentCommittedSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/corridor-assets.mjs",
-            "candidateSha256": "67c4f870ee3e099433b36633afe03a2ab409bb4a6f98e0497a892f4477133837",
-            "currentFileSha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7",
-            "currentCommittedSha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
+      "currentContractMeasured": true,
+      "wrapperWallTimeMeasured": true,
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -19465,24 +20565,255 @@
             }
           ]
         }
-      ]
+      ],
+      "maxSeconds": 82.847,
+      "minSeconds": 82.847,
+      "meanSeconds": 82.847,
+      "medianSeconds": 82.847
     },
     {
-      "name": "hfix2b",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "name": "hfix2e-x10-kt3-webkit",
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "a6b9bee5-ebea-4fba-8c80-63bf0aa1c963",
+          "startedAt": "2026-12-26T11:16:42.410Z",
+          "completedAt": "2026-12-26T11:18:00.488Z",
+          "seconds": 78.078,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+              "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
+              "sha256": "a9ecddb19c69685112f60582c48c49b5257efbad5f262d48d1936dda4ba7ba5f"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+              "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3-webkit/hfix2e-x10-kt3-webkit"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3-webkit/hfix2e-x10-kt3-webkit",
+              "KAIRO_GATE_RUN_ID": "a6b9bee5-ebea-4fba-8c80-63bf0aa1c963"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "56b27b3db4efc8a8acb070ec7ba150cb0d3e2ae7203d78e03dfd2d5b30106638",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3-webkit/hfix2e-x10-kt3-webkit.attempt.json",
+            "sha256": "6f138056c9babf6472f6e03ac58355e178141156bd3789f6af369004d189fd24"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3-webkit/battery.json",
+            "sha256": "7f0213bdc8efe902c08d027d3c5d4972f80b1351c7ed98a9f664d3265276f145"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2e-x10-kt3-webkit/hfix2e-x10-kt3-webkit/lane-admission.json",
+              "sha256": "2b2b66615616810d58286ffc3ba6bfd49b755108a28a7248805dee894b1c90f2",
+              "bytes": 4529781
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
+      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
-        "producer": "scripts/ci/run-hfix2b-gate.mjs",
-        "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
-        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+        "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+        "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+        "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
         "environment": {
-          "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/hfix2b"
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3-webkit"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
@@ -19490,35 +20821,15 @@
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
-          },
-          {
-            "path": "prototypes/corridor/data/share_alike/words.json",
-            "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
             "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
           },
           {
-            "path": "prototypes/corridor/tools/gloss-text.mjs",
-            "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
-          },
-          {
-            "path": "prototypes/corridor/tools/record-fixture-support.mjs",
-            "sha256": "4d43840f16a14fa128cd33cc727f474c7a5f3f76516e2af8ecc252bf9514fa2d"
-          },
-          {
-            "path": "prototypes/corridor/tools/record-test-support.mjs",
-            "sha256": "d8c05e0015f4e9e1d0a23df79be50882668e259f187cd2d6574e52990f7e57d3"
-          },
-          {
-            "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
-            "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
-          },
-          {
-            "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
-            "sha256": "7040e93f7f0f8fd624fdc4194488935ef277cb6b56998dd379083a7c01c7e439"
+            "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
+            "sha256": "a9ecddb19c69685112f60582c48c49b5257efbad5f262d48d1936dda4ba7ba5f"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -19529,16 +20840,12 @@
             "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
           },
           {
-            "path": "prototypes/drift/data/wbig.json",
-            "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
-          },
-          {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -19546,7 +20853,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -19557,20 +20864,20 @@
             "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
           },
           {
-            "path": "scripts/ci/run-hfix2b-gate.mjs",
-            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
           },
           {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -19578,7 +20885,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -19602,19 +20909,19 @@
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -19622,15 +20929,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -19642,61 +20949,495 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2b"
-        }
+        ]
       },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [
+      "wrapperWallTimeMeasured": true,
+      "currentContractMeasured": true,
+      "maxSeconds": 78.078,
+      "minSeconds": 78.078,
+      "meanSeconds": 78.078,
+      "medianSeconds": 78.078,
+      "limitations": [
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+      ]
+    },
+    {
+      "name": "hfix2b",
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "a9200192-cf3e-4c88-ae4c-15b7e05401e5",
+          "startedAt": "2026-12-26T11:06:29.664Z",
+          "completedAt": "2026-12-26T11:09:22.387Z",
+          "seconds": 172.723,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/data/share_alike/words.json",
+              "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
+            },
+            {
+              "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+              "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+            },
+            {
+              "path": "prototypes/corridor/tools/gloss-text.mjs",
+              "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+            },
+            {
+              "path": "prototypes/corridor/tools/record-fixture-support.mjs",
+              "sha256": "e2f647625b86bdc1d8e39d40a3b03d897ddd54662408b279658b4d846f49e881"
+            },
+            {
+              "path": "prototypes/corridor/tools/record-test-support.mjs",
+              "sha256": "78f62876c3a273d01669c11ba3b355937856f898f7472a9a5479b1d842309606"
+            },
+            {
+              "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+              "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
+              "sha256": "a198ea7ac9ebaa1bae80beeeb3d7356c9ab679cce86d16500efbe9cccd9f2336"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "prototypes/drift/data/wbig.json",
+              "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2b-gate.mjs",
+              "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b/hfix2b"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b/hfix2b",
+              "KAIRO_GATE_RUN_ID": "a9200192-cf3e-4c88-ae4c-15b7e05401e5"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "ec3c9dc9f3bec793f3bcd445e704d533142e3783028a200ec511b9def6424dd8",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b/hfix2b.attempt.json",
+            "sha256": "588e1d43932ff38ebc7b01a97908975ca7168a1d407d4f15144d46a13060fc4b"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b/battery.json",
+            "sha256": "c176a9d088890a2e8ad16590eaddb82599d7d75cbab302c4a960474c9979ce80"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b/hfix2b/lane-admission.json",
+              "sha256": "396a7d9a6d007e67d1a466f3a574f47ff6c59957d86393e93dfc2b47d6770646",
+              "bytes": 4530463
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
+      "currentContract": {
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+        "producer": "scripts/ci/run-hfix2b-gate.mjs",
+        "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2b"
+        },
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+            "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+          },
+          {
+            "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+          },
+          {
+            "path": "prototypes/corridor/data/share_alike/words.json",
+            "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
+          },
+          {
+            "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+            "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+          },
+          {
+            "path": "prototypes/corridor/tools/gloss-text.mjs",
+            "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+          },
+          {
+            "path": "prototypes/corridor/tools/record-fixture-support.mjs",
+            "sha256": "e2f647625b86bdc1d8e39d40a3b03d897ddd54662408b279658b4d846f49e881"
+          },
+          {
+            "path": "prototypes/corridor/tools/record-test-support.mjs",
+            "sha256": "78f62876c3a273d01669c11ba3b355937856f898f7472a9a5479b1d842309606"
+          },
+          {
+            "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+            "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
+            "sha256": "a198ea7ac9ebaa1bae80beeeb3d7356c9ab679cce86d16500efbe9cccd9f2336"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+            "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+            "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+          },
+          {
+            "path": "prototypes/drift/data/wbig.json",
+            "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
+          },
+          {
+            "path": "scripts/build-reading-module.mjs",
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+          },
+          {
+            "path": "scripts/ci/command-check-contracts.mjs",
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+          },
+          {
+            "path": "scripts/ci/framework-receipt.mjs",
+            "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+          },
+          {
+            "path": "scripts/ci/framework-rosters.mjs",
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+          },
+          {
+            "path": "scripts/ci/gate-evidence.mjs",
+            "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+          },
+          {
+            "path": "scripts/ci/run-batch3-gate.mjs",
+            "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+          },
+          {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          },
+          {
+            "path": "scripts/ci/verification-admission.mjs",
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+          },
+          {
+            "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+          },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+          },
+          {
+            "path": "scripts/ci/vh-batch3-rosters.json",
+            "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+          },
+          {
+            "path": "scripts/ci/vh-deck-report-contracts.mjs",
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+          },
+          {
+            "path": "scripts/ci/vh-existing-report-contracts.mjs",
+            "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+            "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-rosters.json",
+            "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+            "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-roster.json",
+            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+          },
+          {
+            "path": "scripts/ci/vh-media-report-contracts.mjs",
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+          },
+          {
+            "path": "scripts/ci/vh-misc-report-contracts.mjs",
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+          },
+          {
+            "path": "scripts/ci/vh-python-report-contracts.mjs",
+            "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+          },
+          {
+            "path": "scripts/ci/vh-retained-report-contracts.mjs",
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+          },
+          {
+            "path": "scripts/ci/vh-visual-reading-row-roster.json",
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+          },
+          {
+            "path": "scripts/ci/vh-visual-report-contracts.mjs",
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+          },
+          {
+            "path": "scripts/ci/vh-visual-rosters.mjs",
+            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+          },
+          {
+            "path": "scripts/ci/vh-voice-report-contracts.mjs",
+            "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+          },
+          {
+            "path": "scripts/ci/vh-voice-rosters.mjs",
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+          },
+          {
+            "path": "scripts/corridor-assets.mjs",
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+          },
+          {
+            "path": "scripts/release/version.mjs",
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+          },
+          {
+            "path": "scripts/resolve-corridor-site.mjs",
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+          },
+          {
+            "path": "scripts/serve-corridor-dev.mjs",
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+          },
+          {
+            "path": "scripts/verify-release-gates.mjs",
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
           }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
+      "currentContractMeasured": true,
+      "wrapperWallTimeMeasured": true,
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -20203,6 +21944,470 @@
             }
           ]
         }
+      ],
+      "maxSeconds": 172.723,
+      "minSeconds": 172.723,
+      "meanSeconds": 172.723,
+      "medianSeconds": 172.723
+    },
+    {
+      "name": "hfix2b-webkit",
+      "measurementStatus": "measured",
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "local-linux-canonical",
+          "head": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+          "artifactSha256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+          "sourceDirty": false,
+          "runId": "028c6822-aa3e-4fbc-a854-e4f7f46034a2",
+          "startedAt": "2026-12-26T11:09:42.059Z",
+          "completedAt": "2026-12-26T11:11:37.600Z",
+          "seconds": 115.541,
+          "status": "passed",
+          "producer": {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          },
+          "commandInputs": [
+            {
+              "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+              "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+            },
+            {
+              "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+              "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+            },
+            {
+              "path": "prototypes/corridor/data/share_alike/words.json",
+              "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
+            },
+            {
+              "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+              "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+            },
+            {
+              "path": "prototypes/corridor/tools/gloss-text.mjs",
+              "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+            },
+            {
+              "path": "prototypes/corridor/tools/record-fixture-support.mjs",
+              "sha256": "e2f647625b86bdc1d8e39d40a3b03d897ddd54662408b279658b4d846f49e881"
+            },
+            {
+              "path": "prototypes/corridor/tools/record-test-support.mjs",
+              "sha256": "78f62876c3a273d01669c11ba3b355937856f898f7472a9a5479b1d842309606"
+            },
+            {
+              "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+              "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
+            },
+            {
+              "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
+              "sha256": "a198ea7ac9ebaa1bae80beeeb3d7356c9ab679cce86d16500efbe9cccd9f2336"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+              "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+            },
+            {
+              "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+              "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+            },
+            {
+              "path": "prototypes/drift/data/wbig.json",
+              "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
+            },
+            {
+              "path": "scripts/build-reading-module.mjs",
+              "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+            },
+            {
+              "path": "scripts/ci/command-check-contracts.mjs",
+              "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+            },
+            {
+              "path": "scripts/ci/framework-receipt.mjs",
+              "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+            },
+            {
+              "path": "scripts/ci/framework-rosters.mjs",
+              "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+            },
+            {
+              "path": "scripts/ci/gate-evidence.mjs",
+              "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+            },
+            {
+              "path": "scripts/ci/run-batch3-gate.mjs",
+              "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+            },
+            {
+              "path": "scripts/ci/run-hfix2b-gate.mjs",
+              "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+            },
+            {
+              "path": "scripts/ci/verification-admission.mjs",
+              "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+            },
+            {
+              "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+              "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+              "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+            },
+            {
+              "path": "scripts/ci/vh-batch3-rosters.json",
+              "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+            },
+            {
+              "path": "scripts/ci/vh-deck-report-contracts.mjs",
+              "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+            },
+            {
+              "path": "scripts/ci/vh-existing-report-contracts.mjs",
+              "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+              "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2c-rosters.json",
+              "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+              "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+            },
+            {
+              "path": "scripts/ci/vh-hfix2d-roster.json",
+              "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            },
+            {
+              "path": "scripts/ci/vh-learning-report-contracts.mjs",
+              "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+            },
+            {
+              "path": "scripts/ci/vh-learning-rosters.mjs",
+              "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+            },
+            {
+              "path": "scripts/ci/vh-media-report-contracts.mjs",
+              "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+            },
+            {
+              "path": "scripts/ci/vh-misc-report-contracts.mjs",
+              "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+            },
+            {
+              "path": "scripts/ci/vh-python-report-contracts.mjs",
+              "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+            },
+            {
+              "path": "scripts/ci/vh-retained-report-contracts.mjs",
+              "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+            },
+            {
+              "path": "scripts/ci/vh-visual-reading-row-roster.json",
+              "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+            },
+            {
+              "path": "scripts/ci/vh-visual-report-contracts.mjs",
+              "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+            },
+            {
+              "path": "scripts/ci/vh-visual-rosters.mjs",
+              "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+            },
+            {
+              "path": "scripts/ci/vh-voice-report-contracts.mjs",
+              "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+            },
+            {
+              "path": "scripts/ci/vh-voice-rosters.mjs",
+              "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+            },
+            {
+              "path": "scripts/corridor-assets.mjs",
+              "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+            },
+            {
+              "path": "scripts/release/version.mjs",
+              "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+            },
+            {
+              "path": "scripts/resolve-corridor-site.mjs",
+              "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+            },
+            {
+              "path": "scripts/serve-corridor-dev.mjs",
+              "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+            },
+            {
+              "path": "scripts/verify-release-gates.mjs",
+              "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+            }
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b-webkit/hfix2b-webkit"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["scripts/ci/run-hfix2b-gate.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-17c18ae59",
+            "env": {
+              "KAIRO_BROWSER": "webkit",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ARTIFACT_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_BINDING_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PRACTICE_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_PUBLISHER_SITE_SHA256": "db3726ef9f136c35451248053312a76597fc384498197644fbf064dada200439",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b-webkit/hfix2b-webkit",
+              "KAIRO_GATE_RUN_ID": "028c6822-aa3e-4fbc-a854-e4f7f46034a2"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "7919d90b59707ff559df222516230b6fce77316d0175f539acbf101ab6ce793e",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b-webkit/hfix2b-webkit.attempt.json",
+            "sha256": "6323b6dd7c95377ae08875846f08892335650321f22a77534fbb5ebcfc715bee"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b-webkit/battery.json",
+            "sha256": "f703cfd0eb2d2945885740f267bebfe33467e8bd65e1d6965d76d11484f4ca5c"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-17c18ae59/current/hfix2b-webkit/hfix2b-webkit/lane-admission.json",
+              "sha256": "2393e626a2a689afad0598ab4f417ecfc4b2fab185788ed2a2e90cbe3827569a",
+              "bytes": 4530461
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
+        }
+      ],
+      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+      "currentContract": {
+        "sourceHeadAtAudit": "17c18ae591e42d922bebf1a3824ca73c823c8951",
+        "producer": "scripts/ci/run-hfix2b-gate.mjs",
+        "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2b-webkit"
+        },
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/bunki-desktop/lib/artifact.cjs",
+            "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
+          },
+          {
+            "path": "prototypes/bunki-desktop/lib/static-host.cjs",
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
+          },
+          {
+            "path": "prototypes/corridor/data/share_alike/words.json",
+            "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
+          },
+          {
+            "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
+            "sha256": "4d9c5f415207d66b091e2612b37547b761ee314c431c3cf61a505a9339660a60"
+          },
+          {
+            "path": "prototypes/corridor/tools/gloss-text.mjs",
+            "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+          },
+          {
+            "path": "prototypes/corridor/tools/record-fixture-support.mjs",
+            "sha256": "e2f647625b86bdc1d8e39d40a3b03d897ddd54662408b279658b4d846f49e881"
+          },
+          {
+            "path": "prototypes/corridor/tools/record-test-support.mjs",
+            "sha256": "78f62876c3a273d01669c11ba3b355937856f898f7472a9a5479b1d842309606"
+          },
+          {
+            "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+            "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
+            "sha256": "a198ea7ac9ebaa1bae80beeeb3d7356c9ab679cce86d16500efbe9cccd9f2336"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
+            "sha256": "6ce2be64bf20ee8fcd4b4dd068f1256f317980de59749380a25a5e4688d9a738"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-word-grammar-contracts.mjs",
+            "sha256": "7afd28e522554863d8e9d33fa0e35bf9d90a11ac21e64221e07fa9696f34ff68"
+          },
+          {
+            "path": "prototypes/drift/data/wbig.json",
+            "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
+          },
+          {
+            "path": "scripts/build-reading-module.mjs",
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
+          },
+          {
+            "path": "scripts/ci/command-check-contracts.mjs",
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
+          },
+          {
+            "path": "scripts/ci/framework-receipt.mjs",
+            "sha256": "c81d90422f0e828a877bd0ecaf571cb7e87bb8e6b12a15b69ffa921f8530bee1"
+          },
+          {
+            "path": "scripts/ci/framework-rosters.mjs",
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
+          },
+          {
+            "path": "scripts/ci/gate-evidence.mjs",
+            "sha256": "90dd82cfd493acab60d24cd545a6172c4cfff733fe925255057b08025abb4020"
+          },
+          {
+            "path": "scripts/ci/run-batch3-gate.mjs",
+            "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
+          },
+          {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          },
+          {
+            "path": "scripts/ci/verification-admission.mjs",
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+          },
+          {
+            "path": "scripts/ci/vh-assessment-report-contracts.mjs",
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
+          },
+          {
+            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
+          },
+          {
+            "path": "scripts/ci/vh-batch3-rosters.json",
+            "sha256": "e47a52d3ad65984e6b2145443c19a11bcefc2e7173dbc1d94f1a7c041a9b43a8"
+          },
+          {
+            "path": "scripts/ci/vh-deck-report-contracts.mjs",
+            "sha256": "8ab7c5b63001ef8a57ef0452b43cd353c1dc7b999fd30f694de7a08a038edfe9"
+          },
+          {
+            "path": "scripts/ci/vh-existing-report-contracts.mjs",
+            "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
+            "sha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2c-rosters.json",
+            "sha256": "27afa9b0e1f19e8fe7e1a2f61cd4ac44a61479f16e816b6bee95511bd6300bef"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-report-contracts.mjs",
+            "sha256": "d8c4be5cf1932fbdadf5911200b4cb2351a2293857a29b60ada00bbe1ae11a64"
+          },
+          {
+            "path": "scripts/ci/vh-hfix2d-roster.json",
+            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
+          },
+          {
+            "path": "scripts/ci/vh-media-report-contracts.mjs",
+            "sha256": "b1769185c692af13a993c166a1ef4767499f344240be860cfd67864931957641"
+          },
+          {
+            "path": "scripts/ci/vh-misc-report-contracts.mjs",
+            "sha256": "84c38bbfc50fcd29a11e2300c78858ab87e5fcc95686f9381df96d1904a02e98"
+          },
+          {
+            "path": "scripts/ci/vh-python-report-contracts.mjs",
+            "sha256": "b3eba87f18794d6460ab59d903e9693efce26ffde98e14c9fb07aa553bcdbe69"
+          },
+          {
+            "path": "scripts/ci/vh-retained-report-contracts.mjs",
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
+          },
+          {
+            "path": "scripts/ci/vh-visual-reading-row-roster.json",
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
+          },
+          {
+            "path": "scripts/ci/vh-visual-report-contracts.mjs",
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+          },
+          {
+            "path": "scripts/ci/vh-visual-rosters.mjs",
+            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+          },
+          {
+            "path": "scripts/ci/vh-voice-report-contracts.mjs",
+            "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+          },
+          {
+            "path": "scripts/ci/vh-voice-rosters.mjs",
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
+          },
+          {
+            "path": "scripts/corridor-assets.mjs",
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
+          },
+          {
+            "path": "scripts/release/version.mjs",
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
+          },
+          {
+            "path": "scripts/resolve-corridor-site.mjs",
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
+          },
+          {
+            "path": "scripts/serve-corridor-dev.mjs",
+            "sha256": "cbc24727666d0faca09f069f1e5835c7858bb0b340f74693e2933663a02badcf"
+          },
+          {
+            "path": "scripts/verify-release-gates.mjs",
+            "sha256": "9c4b6c265b02b9497948fabd27686bcafd333e3e01424a88a90a1357b9f1a70a"
+          }
+        ]
+      },
+      "wrapperWallTimeMeasured": true,
+      "currentContractMeasured": true,
+      "maxSeconds": 115.541,
+      "minSeconds": 115.541,
+      "meanSeconds": 115.541,
+      "medianSeconds": 115.541,
+      "limitations": [
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ]
     },
     {
