@@ -1,4 +1,4 @@
-/* global document, window, URL, process */
+/* global document, window, URL, process, requestAnimationFrame */
 // The journal's door: 書く stands right beside 話す in the row of rooms, in both layouts, but only in a build that
 // carries the journal. A press goes to the journal's own page, and the way back leads to the row it was pressed in.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,6 +30,20 @@ beforeAll(async () => {
   put(
     'with/journal/index.html',
     '<!doctype html><meta charset="utf-8"><title>日記</title><h1>日記</h1>',
+  );
+  put(
+    'with/row.html',
+    `<!doctype html><meta charset="utf-8"><title>row</title><main></main><script type="module">
+    import { askForJournal, studyDoors } from './modules/study-doors.mjs';
+    const el = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+    const high = () => Object.assign(el('div', ''), { style: 'height:3000px' });
+    window.draw = () => {
+      const doors = studyDoors({ el, tx: (ja) => ja, bi: () => false, due: 0, counts: {}, places: false, guided: '', speaks: true, room: 'dojo', go: {} });
+      window.scrollTo(0, 0);
+      document.querySelector('main').replaceChildren(high(), ...[doors.speak, doors.write].filter(Boolean), high());
+    };
+    askForJournal(window.draw);
+    </script>`,
   );
   sites.without = await serve(join(folder, 'site'), APP);
   sites.with = await serve(join(folder, 'with'), join(folder, 'site'), APP);
@@ -106,6 +120,30 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     },
     30_000,
   );
+
+  it('stays in view while the room draws itself again, and lets go at the first touch', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${sites.with.origin}/row.html?room=dojo#write`);
+      const seen = () =>
+        page.evaluate(async () => {
+          const door = document.querySelector('[data-study-door="write"]');
+          await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+          const { top, bottom } = door.getBoundingClientRect();
+          return top >= 0 && bottom <= window.innerHeight && document.activeElement === door;
+        });
+      await page.locator('[data-study-door="write"]').waitFor();
+      expect(await seen()).toBe(true);
+      expect(new URL(page.url()).hash + new URL(page.url()).search).toBe('');
+      await page.evaluate(() => window.draw());
+      expect(await seen()).toBe(true);
+      await page.keyboard.press('Shift');
+      await page.evaluate(() => window.draw());
+      expect(await seen()).toBe(false);
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
 
   it.each([
     ['current', 'mac'],

@@ -34,17 +34,30 @@ function toJournal(room) {
   try { history.replaceState(history.state, '', back); } catch { /* the way back then opens the app's first page */ }
   location.assign(at(`index.html?from=${room}`));
 }
-/** Back from the journal: the door comes into view, and the address forgets it, so a later reload is as ever. */
+let arriving = false; // back from the journal, and the room is still drawing itself
+/** From the first drawing of the door until its reader does something, and for three seconds at most. */
+function arrive() {
+  arriving = true;
+  const hand = new AbortController();
+  const done = () => { arriving = false; hand.abort(); };
+  for (const type of ['pointerdown', 'touchstart', 'wheel', 'keydown'])
+    window.addEventListener(type, done, { capture: true, passive: true, signal: hand.signal });
+  setTimeout(done, 3000);
+  // the address forgets the door, so a later reload is as ever
+  const here = new URL(location.href);
+  here.searchParams.delete('room');
+  here.hash = '';
+  try { history.replaceState(history.state, '', here); } catch { /* it stays in the address */ }
+}
+/** Back from the journal the door comes into view, also when late counts draw the room again from its top. */
 function welcome(door) {
-  if (location.hash !== LEFT) return;
+  if (!arriving && location.hash !== LEFT) return;
   requestAnimationFrame(() => {
-    if (!door.isConnected || location.hash !== LEFT) return;
+    if (!door.isConnected) return;
+    if (location.hash === LEFT) arrive();
+    if (!arriving) return;
     door.scrollIntoView({ block: 'center' });
     door.focus({ preventScroll: true });
-    const here = new URL(location.href);
-    here.searchParams.delete('room');
-    here.hash = '';
-    try { history.replaceState(history.state, '', here); } catch { /* it stays in the address */ }
   });
 }
 
