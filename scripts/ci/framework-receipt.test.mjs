@@ -360,7 +360,7 @@ function vitest(mode) {
   const focused = mode === 'only' ? '.only' : '';
   writeFileSync(
     spec,
-    `import{test,expect}from${JSON.stringify(api)};test${focused}('keep',()=>expect(1).toBe(1));test('other',()=>expect(2).toBe(2));\n`,
+    `import{test,expect}from${JSON.stringify(api)};test${focused}('keep',()=>expect(1).toBe(1));test('other',()=>expect(2).toBe(${mode === 'failed' ? 3 : 2}));\n`,
   );
   writeFileSync(
     config,
@@ -402,6 +402,15 @@ test('real Vitest focus and testNamePattern controls cannot promote partial exec
     assert.equal(receipt.fullAcceptance, false, mode);
     assert.throws(() => requireFrameworkReceipt(receipt, 'vitest'));
   }
+});
+test('a failed Vitest case keeps what it said and where, a passed one keeps neither', () => {
+  const { status, receipt } = vitest('failed');
+  assert.notEqual(status, 0);
+  assert.equal(receipt.fullAcceptance, false);
+  const [kept, failed] = receipt.completed;
+  assert.deepEqual([kept.status, 'said' in kept], ['passed', false]);
+  assert.equal(failed.status, 'failed');
+  assert.match(failed.said[0], /^expected 2 to be 3.* · case\.test\.mjs:1$/u);
 });
 
 const universe = (files, patterns) => ({
