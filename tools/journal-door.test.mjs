@@ -1,4 +1,4 @@
-/* global document, window, URL, process, requestAnimationFrame */
+/* global document, window, URL, process, requestAnimationFrame, setTimeout */
 // The journal's door: 書く stands right beside 話す in the row of rooms, in both layouts, but only in a build that
 // carries the journal. A press goes to the journal's own page, and the way back leads to the row it was pressed in.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
