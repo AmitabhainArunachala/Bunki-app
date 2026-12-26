@@ -1,7 +1,7 @@
 /** Scheduling weights can outlive a producer. Only matching observations certify its current contract. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { batteryGates, batteryInvocations } from '../verify-release-gates.mjs';
 import { gateEvidenceDeclaration, requireApprovedInvocation } from './gate-evidence.mjs';
@@ -49,6 +49,12 @@ function requireCurrentSample(gate, contract, sample) {
     'wrong evidence location',
   );
   const out = dirname(env.KAIRO_EVIDENCE_DIR);
+  assert.equal(sample.batteryReceipt.path, join(out, 'battery.json'), 'wrong battery receipt');
+  assert.equal(
+    sample.attemptReceipt.path,
+    join(out, `${gate.name}.attempt.json`),
+    'wrong attempt receipt',
+  );
   const actual = batteryInvocations(
     out,
     {
@@ -64,9 +70,21 @@ function requireCurrentSample(gate, contract, sample) {
   assert(sample.invocation.cwd?.startsWith('/'), 'missing execution directory');
   const { KAIRO_GATE_RUN_ID, ...injected } = sample.invocation.env;
   assert.equal(KAIRO_GATE_RUN_ID, sample.runId, 'executed run ID differs');
+  const declaration = gateEvidenceDeclaration(actual, root, out);
+  const paths = new Set(sample.proofReceipts.map((receipt) => receipt.path));
+  assert.equal(paths.size, sample.proofReceipts.length, 'duplicate proof receipt');
+  if (declaration.path) assert(paths.has(declaration.path), 'missing declared proof receipt');
+  for (const path of paths) {
+    assert(
+      path === declaration.path ||
+        path === join(out, `${gate.name}.stdout.json`) ||
+        (path === resolve(path) && path.startsWith(`${env.KAIRO_EVIDENCE_DIR}/`)),
+      'proof receipt outside gate',
+    );
+  }
   const instrumentation = requireApprovedInvocation(
     { ...actual, command: declared.command },
-    gateEvidenceDeclaration(actual, root, out),
+    declaration,
     { ...sample.invocation, env: injected },
     sample.invocation.cwd,
   );

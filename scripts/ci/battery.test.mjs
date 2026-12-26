@@ -800,6 +800,9 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
   // original machine's checkout, site or evidence directory.
   const archived = clone(measured);
   for (const sample of archived.samples) {
+    const original = dirname(sample.declaredInvocation.env.KAIRO_EVIDENCE_DIR);
+    for (const file of [sample.attemptReceipt, sample.batteryReceipt, ...sample.proofReceipts])
+      file.path = file.path.replace(original, '/archived-run/proofs');
     for (const { env } of [sample.declaredInvocation, sample.invocation]) {
       env.KAIRO_SITE_DIR = '/archived-run/site';
       env.KAIRO_ASSESSMENT_SITE_DIR = env.KAIRO_SITE_DIR;
@@ -823,6 +826,10 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
     (row) => (row.samples[0].invocation.env.KAIRO_GATE_RUN_ID = 'different-run'),
     (row) => (row.samples[0].artifactSha256 = '0'.repeat(64)),
     (row) => (row.samples[0].proofReceipts = []),
+    (row) => (row.samples[0].proofReceipts[0].path += '.old'),
+    (row) => row.samples[0].proofReceipts.push(row.samples[0].proofReceipts[0]),
+    (row) => (row.samples[0].attemptReceipt.path = '/other/srs-conformance.attempt.json'),
+    (row) => (row.samples[0].batteryReceipt.path = '/other/battery.json'),
     (row) => (row.samples[0].attemptReceipt = null),
     (row) => (row.samples[0].batteryReceipt.path = ''),
     (row) => (row.maxSeconds = 1),
