@@ -19832,7 +19832,7 @@ async function emptyRecordForAdoption(snapshot, migrationId) {
   const same = (a, b) => canonicalRecordJson(a) === canonicalRecordJson(b);
   const docs = snapshot.documents;
   if (!Array.isArray(docs) || (docs.length !== 2 &&
-    !recordControllerModule.hasOnlyFirstJourney(snapshot, migrationId, recordInstallation.policy.binding))) return false;
+    !recordControllerModule.hasOnlyFirstJourney(snapshot, migrationId, recordInstallation.policy.binding, endOfStudyDay))) return false;
   const record = docs.find((row) => row.collection === 'learner-record' && row.id === 'current')?.value;
   const archive = docs.find((row) => row.collection === 'learner-archive' && row.id === 'current')?.value;
   const empty = { ...DEFAULT_LEARNER_RECORD, driftState: {
