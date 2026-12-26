@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
 import { runInNewContext } from 'node:vm';
 import {
+  pagePair,
   prepareReadingLight,
   verifyLightAnchor,
 } from '../../prototypes/corridor/modules/reading-light.mjs';
@@ -139,6 +140,7 @@ function fixture(view = 'reader') {
       if (stack.length) stack[0].returnFocus = d.id;
     },
     restoreDialogInvoker: noop,
+    finishClampedReturn: noop,
     closeWorldPicker: noop,
     stopReadAloud: noop,
     ensureArticle: async (d) => d,
@@ -174,6 +176,7 @@ function fixture(view = 'reader') {
     cancelExcerptPlayback: noop,
     playNarratedExcerpt: (q, b, id) => heard.push([q, id]),
     load: async () => ({
+      pagePair,
       prepareReadingLight,
       verifyLightAnchor,
       projectEncounterEvidence,
@@ -281,6 +284,41 @@ test('ordinary source to a comparison then bridge essay and exact return, no aud
   opt.listen(row.target, find('page-light-read-target'));
   await settle();
   assert.equal(heard.length, 1);
+});
+test('a particle page opens its own pair of lines, and Back returns to that page and that row', async () => {
+  const files = new Map(
+    JSON.parse(read('data/articles/index.json')).articles.map((row) => [row.id, row.file]),
+  );
+  const pair = pagePair('room-exit').choices[0];
+  for (const { passage } of [pair.origin, pair.target])
+    if (!stories.some((story) => story.id === passage))
+      stories.push(JSON.parse(read('data/articles/' + files.get(passage))));
+  for (const view of ['grammar', 'search', 'reader', 'shelf']) {
+    const { api, S, stack, main, options, window, heard } = fixture(view);
+    stack.splice(0, stack.length, { t: 'particle', id: 'wo' });
+    const door = api.pageLightDoor({ pair: 'room-exit' }, 'compare');
+    assert.equal(door.id, 'page-light-room-exit');
+    main.append(door);
+    door.click();
+    await settle();
+    assert.equal(S.view, 'page-light');
+    const opt = options();
+    assert.equal(opt.intent, 'compare');
+    assert.equal(opt.leaves.length, 1);
+    assert.equal(opt.leaves[0].origin.quote, pair.origin.quote);
+    assert.equal(opt.leaves[0].target.quote, pair.target.quote);
+    assert.equal(heard.length, 0);
+    window.scrollY = 9;
+    opt.onClose();
+    assert.equal(S.view, view);
+    assert.equal(S.stack[0].id, 'wo');
+    assert.equal(S.stack[0].returnFocus, 'page-light-room-exit');
+    assert.equal(window.scrollY, 412);
+  }
+  for (const view of ['review', 'tests', 'mock', 'lessons', 'guided']) {
+    const { api } = fixture(view);
+    assert.equal(api.pageLightDoor({ pair: 'room-exit' }, 'compare'), null, view);
+  }
 });
 test('mute personal or test paths, wrong token, stale epochs and deferred actions', async () => {
   let { api, S, node, ctx, open, options, heard, hits } = fixture();
