@@ -1245,6 +1245,145 @@ export function sentenceTeSense(token, near) {
   return null;
 }
 
+// Bound forms are notes, not standalone dictionary words. Where the guide
+// already distinguishes ～者 from 者, keep its exact sound and wording.
+const BOUND_FORMS = new Map([
+  ['大～', ['だい', '大きな・程度が強い', 'large · major']],
+  ['全～', ['ぜん', '全部の', 'all · the whole']],
+  ['新～', ['しん', '新しい', 'new']],
+  ['不～', ['ふ', 'そうでない', 'not · un-']],
+  ['約～', ['やく', 'およそ', 'about · approximately']],
+  ['第～', ['だい', '順番を表す']],
+  ['再～', ['さい', 'もう一度']],
+  ['両～', ['りょう', '両方の']],
+  ['～人', ['にん', '人数を数える', 'counter for people']],
+  ['～日', ['か', '日付・日数']],
+  ['～歳', ['さい', '年齢']],
+  ['～位', ['い', '順位']],
+  ['～目', ['め', '順番を表す']],
+  ['～者', ['しゃ', 'その役割の人']],
+  ['～員', ['いん', 'その一員・職員']],
+  ['～達', ['たち', 'その人と仲間', 'a group of people · plural']],
+  ['～党', ['とう', '政党', 'political party']],
+  ['～用', ['よう', 'そのために使う', 'for use in …']],
+  ['～店', ['てん', '店', 'shop · store']],
+  ['～氏', ['し', '名前に付ける敬称', 'respectful title after a name']],
+  ['～的', ['てき', 'その性質をもつ', 'having the qualities of …']],
+  ['～性', ['せい', '性質・傾向', 'quality · tendency']],
+  ['～化', ['か', 'そうなる・そうする']],
+  ['～中', ['ちゅう', 'その間・その最中', 'during · in the middle of']],
+  ['～後', ['ご', 'そのあと', 'after · later']],
+  ['～内', ['ない', 'その中・範囲内']],
+  ['～所', ['しょ', '場所・施設']],
+  ['～国', ['こく', '国']],
+  ['～戦', ['せん', '試合・戦い']],
+  ['～車', ['しゃ', '車の種類']],
+  ['～庁', ['ちょう', '行政の機関']],
+  ['～省', ['しょう', '国の行政機関']],
+  ['～場', ['じょう', 'そのための場所']],
+  ['～館', ['かん', '建物・施設']],
+  ['～力', ['りょく', '力・能力']],
+]);
+const NUMBER_VALUES = new Map([
+  ['一', '1'], ['二', '2'], ['三', '3'], ['四', '4'], ['五', '5'], ['六', '6'], ['七', '7'], ['八', '8'], ['九', '9'],
+  ['十', '10'], ['百', '100'], ['千', '1,000'], ['万', '10,000'], ['億', '100,000,000'], ['兆', '1,000,000,000,000'],
+]);
+
+export function sentencePartNote(tokens, at, dict) {
+  const t = tokens[at], left = tokens[at - 1], right = tokens[at + 1];
+  if (!t || t.c || !t.r || t.s !== t.b || t.seq || t.sense || t.senseName || t.te) return null;
+  const number = part => part?.p === '名詞' && /^[\p{Nd}一二三四五六七八九十百千万億兆]+$/u.test(part.s);
+  if (t.p === '名詞') {
+    const entry = dict?.[t.s];
+    // Avoid splitting a longer name such as 日本通運 into place names.
+    const place = !['名詞', '接頭辞'].includes(left?.p) &&
+      (!['名詞', '接尾辞'].includes(right?.p) || ['人', '語', '都', '府', '市', '駅'].includes(right.s));
+    if (place && t.s === '日本' && ['にっぽん', 'にほん'].includes(t.r)) return ['国の名前', 'Japan'];
+    if (entry?.r !== t.r || !entry.m?.[0]) return null;
+    if (place && ['東京', '大阪', '京都'].includes(t.s) && entry.p === 'noun') return ['地名', entry.m[0]];
+    const value = NUMBER_VALUES.get(t.s);
+    if (value && /^numeric\b/u.test(entry.p) && (number(left) || number(right) ||
+        left?.s === '第' || (right?.p === '接尾辞' && /^(人|円|枚|本|回|歳|個|軒|位|年|度)$/u.test(right.s)))) return [value, entry.m[0]];
+    return null;
+  }
+  const prefix = t.p === '接頭辞';
+  if (prefix ? !['名詞', '形状詞'].includes(right?.p) : t.p !== '接尾辞' || !['名詞', '代名詞', '接尾辞', '形状詞'].includes(left?.p)) return null;
+  const form = prefix ? t.s + '～' : '～' + t.s;
+  if (form === '～人' && t.r === 'じん' && left.p === '名詞' && left.s === '日本' &&
+      ['にほん', 'にっぽん'].includes(left.r) && !left.senseName) return ['その国の人', 'person from that country'];
+  if (form === '～目' && !['番', '回', '度', '日', '年', '人', '周', '点'].includes(left.s)) return null;
+  if (['第～', '約～', '～日', '～歳', '～位', '～人'].includes(form) && !number(prefix ? right : left)) return null;
+  if (form === '新～' && /^(幹線|東京|大阪|京都|日本)$/u.test(right.s)) return null;
+  if (form === '～中' && !['午前', '期間', '授業', '休暇', '試合', '戦争', '戦時', '年度'].includes(left.s) &&
+      !(dict?.[left.s]?.r === left.r && dict?.[left.s]?.p?.includes('suru verb'))) return null;
+  // Keep the supplied reading. A か or にん in the data is not sufficient
+  // evidence for 17日, 二日酔い or 2人.
+  if (form === '～日' && (right?.s === '酔い' || !/^([2-9二三四五六七八九十]|10|14|20|24)$/u.test(left.s.normalize('NFKC')))) return null;
+  if (form === '～人' && /^[12一二]$/u.test(left.s.normalize('NFKC'))) return null;
+  const note = BOUND_FORMS.get(form);
+  if (!note || note[0] !== t.r) return null;
+  if (note[2]) return note.slice(1);
+  const core = dict?.[form], guide = QUICK_ENGLISH.get(form);
+  if (!guide || guide[0] !== core?.r || guide[1] !== core.m?.[0] || hira(core.r) !== t.r) return null;
+  return [note[1], learnerGlosses(form, core, dict)[0]];
+}
+
+// Match complete tokens, never a substring of a stem such as 見落とし.
+// The caller checks ownership of every part before consuming any of them.
+export function sentenceExpression(tokens, at) {
+  const left = tokens[at - 1], t = tokens[at], stem = tokens[at + 1], end = tokens[at + 2], after = tokens[at + 3];
+  if (!left || !stem || !['に', 'と', 'ため', 'で'].includes(t?.s)) return null;
+  const particle = (part, s) => part?.p === '助詞' && !part.c && part.s === s && part.b === s && part.r === s;
+  const verb = (s, b, r = s) => stem.p === '動詞' && stem.c && stem.s === s && stem.b === b && stem.r === r;
+  const grammar = (id, length = 3) => ({ id, length });
+  if (t.p === '助動詞' && !t.c && t.b === 'だ' && t.s === 'で' && t.r === 'で') {
+    if (verb('ある', 'ある')) return { length: 2, lemma: 'である', note: ['書き言葉の「だ」', 'is / are · formal'] };
+    if (verb('あろう', 'ある') && end?.s === '。') return { length: 2, lemma: 'である', note: ['推量', 'probably · conjecture'] };
+  }
+  if (t.p === '名詞' && t.c && t.s === 'ため' && t.b === 'ため' && t.r === 'ため' && particle(stem, 'に') &&
+      (particle(left, 'の') || ['動詞', '形容詞', '助動詞'].includes(left.p))) return grammar('tame', 2);
+  if (!['名詞', '代名詞', '接尾辞'].includes(left.p) && !particle(left, 'の')) return null;
+  if (particle(t, 'に')) {
+    if (left.s === 'これ' && left.r === 'これ' && verb('より', 'よる') && end?.s === '、') {
+      return { length: 2, lemma: 'による', note: ['原因・手段', 'due to · by means of'] };
+    }
+    if (verb('対し', '対する', 'たいし') && end?.s !== 'て' && end?.p !== '助動詞') return grammar('nitaishite', 2);
+    if (verb('関する', '関する', 'かんする') && end?.p === '名詞') return grammar('nikanshite', 2);
+    if (!['こと', '事'].includes(left.s) && ((verb('よる', 'よる') && particle(end, 'と') && after?.b !== 'する') ||
+        (verb('よれ', 'よる') && particle(end, 'ば')))) return grammar('niyoruto');
+  }
+  // Keep attached auxiliaries intact, including both spellings and all
+  // lemmas the existing てください link accepts.
+  if (!particle(end, 'て') || ['いる', 'くる', '来る', 'いく', '行く', 'しまう', 'くださる', '下さる',
+    'ください', '下さい', 'くれる', 'ほしい', '欲しい', 'もらう', 'みる'].includes(after?.b)) return null;
+  // Some article tokens tag に after a noun as a form of だ. Only the
+  // complete に対して with a noun on the left licenses that reading here.
+  if (left.p === '名詞' && !t.c && t.p === '助動詞' && t.b === 'だ' && t.s === 'に' &&
+      t.r === 'に' && verb('対し', '対する', 'たいし')) return grammar('nitaishite');
+  if (particle(t, 'に')) {
+    if (verb('対し', '対する', 'たいし')) return grammar('nitaishite');
+    if (verb('関し', '関する', 'かんし')) return grammar('nikanshite');
+    if (verb('とっ', 'とる') && left.s !== '手') return grammar('nitotte');
+    if (verb('よっ', 'よる')) {
+      const verbAt = tokens.slice(at + 3, at + 9).findIndex(part => !['名詞', '接尾辞', '助詞'].includes(part.p));
+      if (verbAt < 0) return null;
+      const action = tokens[at + 3 + verbAt], ending = tokens[at + 4 + verbAt];
+      if (action?.p === '動詞' && (['違う', '異なる', '変わる', '決まる'].includes(action.b) ||
+          (ending?.p === '助動詞' && ['れる', 'られる'].includes(ending.b)))) return grammar('ni-yotte');
+      if (action?.p === '動詞' && ['起こる', '生じる', '生ずる'].includes(action.b)) {
+        return { length: 3, lemma: 'によって', note: ['原因', 'due to'] };
+      }
+    }
+    // 位置について and 後について行く are physical actions.
+    if (verb('つい', 'つく') && !['位置', '後', 'あと', '身', '席'].includes(left.s) &&
+        ['話す', '説明', '討論', '議論', '考える', '調べる', '研究', '知る', '尋ねる', '述べる', 'の', 'は', 'も'].includes(after?.b)) return grammar('nitsuite');
+  }
+  // Require a role. Quotations, attempts (しようとして) and としても are different.
+  if (particle(t, 'と') && verb('し', 'する') && after?.s !== 'も' &&
+      /(?:医者|教師|学生|先生|代表|会長|社員|会社|弁護士|選手|専門家|記者|作家|友人|父親|母親)$/u.test(left.s)) return grammar('toshite');
+  return null;
+}
+
 // Match the words on both sides. The same に before 行く can mark a
 // destination (学校に) or the purpose of the trip (食べに).
 export function sentenceParticleUse(tokens, index) {

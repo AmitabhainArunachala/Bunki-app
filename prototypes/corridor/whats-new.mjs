@@ -20,6 +20,16 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'sentence-parts',
+    ja: '例文の中の「大」と「に対して」',
+    en: 'Small parts of a sentence',
+    lineJa: '「大混乱」の「大」がどんな意味を加えるか、例文で確かめてみてください。「に対して」のような表現からは、ひとまとまりで文法の説明を開けます。',
+    lineEn: 'See what 大 adds to 混乱 in this sentence. Expressions such as に対して now open a grammar explanation in one tap.',
+    go: '?read=aozora%3A002359-1&word=%E6%B7%B7%E4%B9%B1&pl=sentence-parts',
+    arrive: { press: '#sheet .example-open[aria-label*="通りは大混乱だった。"]' },
+    land: { see: '#sheet .sent-words > .sent-word-info:has(+ [data-word="混乱"])' },
+  },
+  {
     id: 'word-art',
     ja: 'ことばが見える絵',
     en: 'Pictures that say the word',

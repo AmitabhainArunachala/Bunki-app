@@ -9,6 +9,8 @@ import {
   directKureRequest,
   guidePhrasePattern,
   guidePhraseTokens,
+  sentenceExpression,
+  sentencePartNote,
   sentenceParticleUse,
   sharedWordRegister,
   wordSenseRef,
@@ -265,6 +267,7 @@ function draw(
     waitForSense,
     warmSense,
     pattern,
+    partDoors,
     entries = [],
   } = {},
 ) {
@@ -288,6 +291,8 @@ function draw(
     el,
     withEn: (n) => n,
     directKureRequest,
+    sentenceExpression,
+    sentencePartNote,
     sentenceParticleUse,
     sharedWordRegister,
     wordSenseRef,
@@ -347,6 +352,7 @@ function draw(
     readingTokenEntry: (t) => t,
     senseChoice: (t) => (waitForSense?.(t) ? { need: {} } : null),
     ensureSense: warmSense,
+    openSlip: (n, opts) => clicked.push({ n, opts, slip: true }),
     go: (n, opts) => clicked.push({ n, opts }),
   };
   vm.runInNewContext(render + '; renderSentenceWords', environment)(
@@ -363,6 +369,7 @@ function draw(
     },
     focus,
     pattern,
+    partDoors,
   );
   const rows = withClass(root, 'sent-words')[0]?.children || [];
   return { rows, clicked, root, focus };
@@ -1428,6 +1435,281 @@ function bankLine(id) {
     phraseShards.get(shard)[id % 2000][0].map((row) => Object.freeze(inflateForEnding(row))),
   );
 }
+
+test('a bound part explains this reading without becoming the standalone word', () => {
+  const dict = {
+    '～者': { r: '～しゃ', m: ['person'] },
+    混乱: { r: 'こんらん', m: ['disorder'] },
+    三: { r: 'さん', p: 'numeric', m: ['three'] },
+    東京: { r: 'とうきょう', p: 'noun', m: ['Tokyo'] },
+    人: { r: 'じん', p: 'suffix', m: ['-ian'] },
+    大: { r: 'おお', p: 'prefix', m: ['large'] },
+  };
+  const { rows, clicked } = draw(bankLine(6882), { dict, target: '混乱', targetOffset: 3 });
+  assert.deepEqual(rows.map(surface), ['通り', 'は', '大', '混乱', 'だった']);
+  assert.equal(text(rows[2], 'sent-word-read'), 'だい');
+  assert.match(text(rows[2], 'sent-word-en'), /large|major/u);
+  assert.equal(rows[2].click, undefined);
+  rows[3].click();
+  assert.equal(clicked[0].n.id, '混乱');
+  assert.equal(clicked[0].n.reading, 'こんらん');
+  const at = (id, part, ja = false) =>
+    draw(bankLine(id), { dict, ja }).rows.find((row) => surface(row) === part);
+  assert.match(text(at(11880, '大', true), 'sent-word-en'), /大き/u);
+  assert.match(text(at(14545, '者'), 'sent-word-en'), /person/u);
+  assert.match(text(at(17292, '者', true), 'sent-word-en'), /人/u);
+  assert.equal(text(at(3368, '東京'), 'sent-word-en'), 'Tokyo');
+  assert.match(text(at(15740, '三'), 'sent-word-en'), /three/u);
+  assert.match(text(at(15740, '人'), 'sent-word-en'), /people/u);
+  assert.equal(text(at(15740, '人'), 'sent-word-read'), 'にん');
+  assert.equal(at(15740, '人').click, undefined);
+  for (const change of [{ r: '' }, { r: 'もの' }, { b: '物' }, { seq: '7' }, { senseName: true }]) {
+    const wrong = { ...word('者', '者', 'しゃ', '接尾辞', false), ...change };
+    const last = draw([noun('支持', 'しじ'), wrong], { dict }).rows.at(-1);
+    assert.doesNotMatch(last.textContent, /person/u);
+    assert.equal(last.click, undefined);
+  }
+});
+
+test('time, counters and names do not borrow a tempting but incompatible meaning', () => {
+  const dict = { '～日': { r: '～か', m: ['counter for days'] } };
+  const line = (id) =>
+    draw(bankLine(id), { dict })
+      .rows.map((row) => text(row, 'sent-word-en'))
+      .join(' ');
+  assert.match(line(10299), /during/u); // 午前中
+  assert.match(line(13303), /number of days/u);
+  for (const id of [958, 10190, 13381]) assert.doesNotMatch(line(id), /during/u); // 体中・家中・国中
+  for (const id of [991, 35105]) assert.doesNotMatch(line(id), /number of days/u); // 二日酔い, 17日 read as か
+  assert.doesNotMatch(line(30620), /counter for people/u); // 2人 read as にん
+  assert.doesNotMatch(line(8693), /\bnew\b/u); // 新幹線
+  const japan = word('日本', '日本', 'にっぽん', '名詞', false);
+  assert.match(draw([japan, particle('に')]).rows[0].textContent, /Japan/u);
+  assert.doesNotMatch(draw([japan, noun('通運', 'つううん')]).rows[0].textContent, /Japan/u);
+  const person = word('人', '人', 'じん', '接尾辞', false);
+  assert.match(draw([japan, person]).rows.at(-1).textContent, /person from/u);
+  for (const r of ['ひのもと', '']) {
+    assert.doesNotMatch(draw([{ ...japan, r }, person]).rows.at(-1).textContent, /person from/u);
+  }
+});
+
+test('an expression keeps its printed form, reading and grammar door at the exact occurrence', () => {
+  for (const [id, spelling, key] of [
+    [6265, 'に対して', 'nitaishite'],
+    [11085, 'に対し', 'nitaishite'],
+    [14906, 'に関して', 'nikanshite'],
+    [19540, 'にとって', 'nitotte'],
+    [23069, 'によると', 'niyoruto'],
+    [35465, 'によれば', 'niyoruto'],
+    [11903, 'によって', 'ni-yotte'],
+    [25118, 'によって', 'ni-yotte'],
+    [14424, 'として', 'toshite'],
+    [8699, 'について', 'nitsuite'],
+    [3893, 'ために', 'tame'],
+  ]) {
+    const tokens = bankLine(id);
+    const { rows, clicked } = draw(tokens);
+    const row = rows.find((x) => surface(x) === spelling);
+    assert.ok(row, spelling);
+    if (id === 6265) {
+      assert.equal(text(row, 'sent-word-read'), 'にたいして');
+      assert.match(row.textContent, /toward/u);
+      assert.match(draw(tokens, { ja: true }).rows[1].textContent, /対象/u);
+    }
+    assert.equal(row.dataset.grammar, key);
+    row.click();
+    assert.deepEqual({ ...clicked[0].n }, { t: 'grammar', id: key });
+    assert.equal(clicked[0].opts.invoker, row);
+  }
+  const repeated = draw(bankLine(42496));
+  const sources = repeated.rows.filter((row) => row.dataset.grammar === 'niyoruto');
+  assert.deepEqual(
+    sources.map((row) => row.id),
+    ['sent-part-2', 'sent-part-11'],
+  );
+  sources[1].click();
+  assert.equal(repeated.clicked[0].opts.invoker, sources[1]);
+  const marked = draw(bankLine(42496), { target: 'よる', targetOffset: 3 });
+  assert.deepEqual(
+    marked.rows.filter((row) => row.dataset.grammar === 'niyoruto').map((row) => row.id),
+    ['sent-part-11'],
+  );
+});
+
+test('the printed particle in a joined phrase keeps its page, including the keyboard route', () => {
+  const source = corridorDeclarations('corridor.js', [
+    'calendarPlanForSentence',
+    'renderSentenceTokens',
+  ]);
+  const line = el('p', 'sent-reader');
+  line.classList = { contains: (name) => name === 'sent-reader' };
+  const menus = new Map();
+  const renderLine = vm.runInNewContext(source + ';renderSentenceTokens', {
+    ...calendar,
+    el,
+    document: { createTextNode: (t) => el('text', '', t) },
+    S: { dials: {} },
+    markTeFormAuxiliaries() {},
+    markSenseContext() {},
+    sentenceSource: () => null,
+    phoneticAnnotationIndices: () => new Set(),
+    wordRow: () => el('span'),
+    displayPairs: (t) => [{ t: t.s }],
+    wireReaderWordMenu: (span, door) => menus.set(span.id, door),
+    installProseWordRoving() {},
+    diveFromMini: () => false,
+    swallowClickUntil: 0,
+    openJapaneseLookup: () => assert.fail('a grouped particle opened a standalone word'),
+  });
+  const tokens = bankLine(42496);
+  const partDoors = new Map();
+  renderLine(line, tokens, { partDoors, targetLive: true });
+  const { clicked } = draw(tokens, { partDoors, target: 'よる', targetOffset: 3 });
+  assert.equal(menus.get('sent-token-2').target.kind, 'word');
+  assert.equal(menus.get('sent-token-12').target.kind, 'word');
+  for (const [at, id] of [
+    [11, 'ni'],
+    [13, 'to'],
+  ]) {
+    const span = withClass(line, 'sentence-tok').find((e) => e.id === 'sent-token-' + at);
+    const door = menus.get(span.id);
+    span.click({ detail: 1, stopPropagation() {} });
+    const hit = clicked.at(-1);
+    assert.ok(hit.slip);
+    assert.equal(hit.opts.anchor, span);
+    assert.deepEqual({ ...hit.n }, { t: 'particle', id });
+    assert.equal(door.save, null);
+    assert.equal(door.entryAvailable, true);
+    door.openEntry('keyboard');
+    assert.deepEqual({ ...clicked.at(-1).n }, { t: 'particle', id });
+    assert.equal(clicked.at(-1).opts.invoker, span);
+    assert.equal(clicked.at(-1).opts.instant, true);
+  }
+});
+
+test('an article example keeps the target and source index on both sides of the phrase', () => {
+  const article = JSON.parse(
+    readFileSync(
+      new URL('../prototypes/corridor/data/articles/archive/wikinews-7727.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const tokens = article.tokens.slice(64, 97);
+  const dict = {
+    混乱: { r: 'こんらん', m: ['disorder'] },
+    対する: { r: 'たいする', m: ['to face'] },
+  };
+  for (const at of [10, 27]) {
+    const menu = {};
+    const { rows, clicked } = draw(tokens, {
+      dict,
+      article: true,
+      target: tokens[at].b,
+      targetOffset: at,
+      partDoors: new Map([[9, { span: {}, menu }]]),
+    });
+    const group = rows.find((r) => r.dataset.grammar === 'nitaishite');
+    assert.equal(!!group, at === 27);
+    assert.equal(menu.target?.id, at === 27 ? 'ni' : undefined);
+    const row = rows.find((r) => r.id === 'sent-part-' + at);
+    row.click();
+    assert.equal(clicked[0].n.id, tokens[at].b);
+    assert.equal(clicked[0].n.from.index, 12 + at);
+  }
+  const cause = JSON.parse(
+    readFileSync(
+      new URL('../prototypes/corridor/data/articles/archive/wikinews-21410.json', import.meta.url),
+      'utf8',
+    ),
+  ).tokens.slice(653, 704);
+  const phrase = draw(cause, {
+    article: true,
+    target: '混乱',
+    targetOffset: 19,
+    dict: { によって: { r: 'によって', p: 'expression', m: ['according to', 'due to'] } },
+  });
+  const row = phrase.rows.find((r) => surface(r) === 'によって');
+  assert.ok(row);
+  assert.equal(text(row, 'sent-word-en'), 'due to');
+  row.click();
+  assert.equal(phrase.clicked[0].n.id, 'によって');
+});
+
+test('a selected verb, another reading or an attached ending keeps its own lookup', () => {
+  const tokens = bankLine(6265);
+  const dict = {
+    対する: { r: 'たいする', m: ['to face'] },
+    見落とす: { r: 'みおとす', m: ['to overlook'] },
+  };
+  const { rows, clicked } = draw(tokens, { dict, target: '対する', targetOffset: 2 });
+  assert.equal(surface(rows[2]), '対し');
+  rows[2].click();
+  assert.equal(clicked[0].n.id, '対する');
+  for (const change of [
+    { r: 'なおし' },
+    { b: '返す' },
+    { c: false },
+    { p: '名詞' },
+    { seq: '9' },
+    { sense: { seq: '9', k: 0 } },
+  ]) {
+    const parts = tokens.map((t, i) => (i === 2 ? { ...t, ...change } : t));
+    assert.ok(!draw(parts, { dict }).rows.some((row) => row.dataset.grammar === 'nitaishite'));
+  }
+  const verb = draw(bankLine(22035), { dict }).rows;
+  assert.equal(verb[6].dataset.word, '見落とす');
+  assert.equal(verb[7].dataset.grammar, 'teiru');
+  for (const [id, key] of [
+    [19278, 'toshite'],
+    [10411, 'toshite'],
+    [16043, 'nitsuite'],
+    [3480, 'ni-yotte'],
+    [4448, 'ni-yotte'],
+    [46198, 'niyoruto'],
+    [44373, 'niyoruto'],
+  ]) {
+    assert.ok(!draw(bankLine(id)).rows.some((row) => row.dataset.grammar === key), String(id));
+  }
+});
+
+test('an attached request or continuing action keeps its grammar link', () => {
+  const stem = [noun('相手', 'あいて'), particle('に'), verb('対し', '対する', 'たいし')];
+  for (const [ending, key] of [
+    [verb('ください', 'ください'), 'tekudasai'],
+    [verb('下さい', '下さる', 'ください'), 'tekudasai'],
+    [verb('ください', 'くださる'), 'tekudasai'],
+    [verb('いる', 'いる'), 'teiru'],
+  ]) {
+    const { rows, clicked } = draw([...stem, particle('て'), ending, quote]);
+    assert.equal(surface(rows[2]), '対し');
+    assert.equal(surface(rows[3]), 'て' + ending.s);
+    rows[3].click();
+    assert.equal(clicked[0].n.id, key);
+  }
+});
+
+test('formal である follows the copula, never the place particle', () => {
+  const dict = { である: { r: 'である', p: 'cop · godan verb', m: ['be', 'is'] } };
+  for (const [id, spelling] of [
+    [1688, 'である'],
+    [16679, 'であろう'],
+  ]) {
+    const { rows, clicked } = draw(bankLine(id), { dict });
+    const row = rows.find((r) => surface(r) === spelling);
+    assert.ok(row, spelling);
+    row.click();
+    assert.equal(clicked[0].n.id, 'である');
+    assert.equal(clicked[0].n.reading, 'である');
+    assert.match(row.textContent, id === 1688 ? /formal/u : /probably/u);
+  }
+  const separate = draw([noun('会場', 'かいじょう'), particle('で'), bankLine(1688).at(-2)], {
+    dict,
+  });
+  assert.deepEqual(separate.rows.map(surface), ['会場', 'で', 'ある']);
+  for (const id of [33156, 26294]) {
+    assert.ok(!draw(bankLine(id), { dict }).rows.some((r) => /probably/u.test(r.textContent)));
+  }
+});
 
 test('retry for a sentence inherits the reading surface on light and dark paper', () => {
   const css = readFileSync(
@@ -2722,7 +3004,7 @@ test('place labels need a place and a compatible predicate', () => {
   const house = noun('家', 'いえ'),
     station = noun('駅', 'えき'),
     ni = particle('に');
-  for (const [before, pt, after, expected] of [
+  for (const [before, pt, after, expected, expression] of [
     [house, ni, [verb('帰る', '帰る', 'かえる')], 'to'],
     [house, ni, [verb('住ん', '住む', 'すん')], 'at / in'],
     [
@@ -2753,6 +3035,7 @@ test('place labels need a place and a compatible predicate', () => {
       ni,
       [verb('よっ', 'よる'), particle('て'), verb('違う', '違う', 'ちがう')],
       'target · time · location-of-being',
+      'ni-yotte',
     ],
     [
       noun('学校', 'がっこう'),
@@ -2767,8 +3050,17 @@ test('place labels need a place and a compatible predicate', () => {
       'at / in',
     ],
   ]) {
-    const { rows } = draw([before, pt, ...after]);
+    const parts = [before, pt, ...after];
+    // The whole phrase has a grammar page. Selecting に itself still has
+    // to give the neutral particle reading, never a destination.
+    const { rows } = draw(parts, expression ? { target: pt.s, targetOffset: 1 } : {});
     assert.equal(text(rows[1], 'sent-word-en'), expected, before.s + pt.s + after[0].s);
+    if (expression) {
+      const joined = draw(parts).rows[1];
+      assert.equal(joined.dataset.grammar, expression);
+      assert.equal(surface(joined), 'によって');
+      assert.match(joined.textContent, /depending on/u);
+    }
   }
 });
 
