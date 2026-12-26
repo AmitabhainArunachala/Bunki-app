@@ -35510,8 +35510,11 @@ function speakBack() {
  * its up gets no click, and the tap was lost (WebKit). The press lands first, then the room is drawn if it still stands. */
 function drawStudyCounts() {
   if (S.view !== 'dojo' && S.view !== 'tests') return;
-  if (pressHeld) afterPressLands(drawStudyCounts);
-  else render();
+  if (pressHeld) return void afterPressLands(drawStudyCounts);
+  // the picker is replaced: the chosen deck stays under the keyboard's cursor
+  const focused = document.activeElement?.closest('.dojo-deck[data-deck]')?.dataset.deck;
+  render();
+  if (focused) document.querySelector(`.dojo-deck[data-deck="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 function learnTestCounts() {
   const mockCount = Array.isArray(D.mock) ? D.mock.length : null;
@@ -35572,13 +35575,7 @@ function learnDeckSummary(id) {
     .then((mod) => mod.summary(id))
     .then((got) => {
       deckSummaries[id] = got;
-      if (S.view === 'dojo') {
-        // Refreshing counts replaces the picker. Keep the chosen deck under the
-        // keyboard cursor if a slower deck finishes loading while it has focus.
-        const focused = document.activeElement?.closest('.dojo-deck[data-deck]')?.dataset.deck;
-        render();
-        if (focused) document.querySelector(`.dojo-deck[data-deck="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-      }
+      if (S.view === 'dojo') drawStudyCounts();
     })
     .catch(() => {})
     .finally(() => deckSummaryPending.delete(id));
