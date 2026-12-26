@@ -44,6 +44,8 @@ const VOICE_CAUSES = Object.freeze({
   'failed': voiceLineCause('C17', '読み上げられませんでした。もう一度タップしてください。', "This couldn't be read aloud. Tap to try again.", '音声エラー', 'voice error'),
   // C19: nothing is recorded of this, and no new recording can be made now
   'no-recording': voiceLineCause('C19', 'まだ録音がない', 'No recording yet', 'まだ録音がない', 'No recording yet'),
+  // C20: the voice's maker refused a sentence of a text read through; the rest was heard
+  'left-out': voiceLineCause('C20', '声にできない文をとばしました。', 'A sentence with no voice was passed over.', '一部声なし', 'partly without voice'),
   'no-voice-here': voiceLineCause('C18', 'このバージョンでは声を使えません。', "The voice isn't available in this version of the app."),
 });
 
@@ -64,6 +66,7 @@ const VOICE_CODE_CAUSE = Object.freeze({
   'upgrade-required': 'update',
   'not-in-release': 'no-new-sentences',
   'no-recording': 'no-recording',
+  'sentence-left-out': 'left-out', 'sentence-refused': 'failed',
   'nothing-to-say': 'nothing-to-read', 'not-japanese': 'nothing-to-read',
   'several-readings': 'several-readings',
   // the review card's control with no voice layer at all: the single-file build
@@ -74,7 +77,7 @@ const VOICE_CODE_CAUSE = Object.freeze({
  * a profile it does not hold, a sentence too long to split), or the client would not send it. The same text is refused
  * again, and nothing else reads it, so the line is its first sentence alone. */
 const VOICE_NO_TAP = Object.freeze(['speech-input-invalid', 'speech-input-not-normal', 'japanese-only', 'profile-not-approved',
-  'speech-input-too-large', 'not-speakable', 'server-missing']);
+  'speech-input-too-large', 'not-speakable', 'server-missing', 'sentence-refused']);
 
 /** C17's first sentence alone: a failure no press can help (and the Speak room's line kept with no reason of its own). */
 const VOICE_FAILED_NO_ACTION = voiceLinePair(VOICE_CAUSES.failed.ja.slice(0, VOICE_CAUSES.failed.ja.indexOf('。') + 1),
