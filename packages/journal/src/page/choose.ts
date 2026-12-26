@@ -1,8 +1,9 @@
 import type { Ask } from '../ask';
+import { aheadFor, comeAgain, grey, middle, phrases, veil, type Phrase } from '../fade';
 import { waiting } from '../record';
 import { opener, ownLead } from '../steps';
-import { passBranches, putRight, rest, sameWords, word, type Choice, type Branch } from '../tree';
-import type { Level, Mend } from '../types';
+import { passBranches, putRight, rest, sameWords, word, type Choice } from '../tree';
+import type { Branch, Level, Mend, Taken, Way } from '../types';
 import { desk, keep, keepPage, now } from './desk';
 import { both, el } from './dom';
 import { follow } from './line';
@@ -15,6 +16,8 @@ import { follow } from './line';
  */
 interface Turn {
   text: string;
+  /** how many pieces lay on the page then */
+  pieces: number;
   choices: Choice[];
 }
 
@@ -30,6 +33,10 @@ let trail: Turn[] = [];
 /** words typed by hand since the last piece was taken: only those can hold a slip */
 let typed = false;
 const letGo = new Set<string>();
+/** the pieces of earlier days, as they come back today */
+let past: Phrase[] = [];
+const before = (b: Branch): Phrase | undefined => past.find((p) => sameWords(p, b));
+const lessOf = (b: Branch): Taken['less'] => before(b)?.less ?? 0;
 
 let area: HTMLTextAreaElement | null = null;
 let ghost: HTMLElement | null = null;
@@ -62,6 +69,8 @@ function ask(
     weave: waiting(book, now().day)[0]?.point ?? null,
     used: how.used ?? [],
     typed: how.typed ?? false,
+    again: comeAgain(past, desk.page),
+    middle: middle(book),
   };
   const s: Stream = {
     raw: '',
@@ -92,7 +101,13 @@ function only(...keep: (Stream | null)[]): void {
 
 const sameLevel = (level: Level): Choice | undefined => choices.find((c) => c.level === level);
 
-function listen(s: Stream, before: Choice[]): void {
+/** A piece of an earlier day is that very piece again, or its open places would be somewhere else. */
+function asBefore(c: Choice): Choice {
+  const p = before(c);
+  return p ? { ...c, ja: p.ja, parts: p.parts, en: p.en } : c;
+}
+
+function listen(s: Stream, there: Choice[]): void {
   current = s;
   s.hear = () => {
     if (current !== s) return;
@@ -100,8 +115,11 @@ function listen(s: Stream, before: Choice[]): void {
     if (b.question && b.question.ja !== desk.lead?.ja) setQuestion(b.question);
     if (b.mend && typed && !letGo.has(b.mend.quote + b.mend.better)) mend = b.mend;
     // what already stands there stays where it is, and no column gets longer than three
-    const come = b.choices.filter((c) => !before.some((x) => sameWords(x, c)));
-    choices = before.map((c) => b.choices.find((x) => sameWords(x, c)) ?? c);
+    const come = b.choices.filter((c) => !there.some((x) => sameWords(x, c))).map(asBefore);
+    choices = there.map((c) => {
+      const same = b.choices.find((x) => sameWords(x, c));
+      return same && same.then.length > 0 ? { ...c, then: same.then } : c;
+    });
     for (const c of come)
       if (choices.filter((x) => x.level === c.level).length < 3) choices.push(c);
     silent = s.done && s.raw === '';
@@ -135,11 +153,11 @@ function setQuestion(q: { ja: string; en: string }): void {
   head?.replaceChildren(both(q.ja, q.en));
 }
 
-function grow(page: string, before: Choice[], used: string[] = []): void {
+function grow(page: string, there: Choice[], used: string[] = []): void {
   asking = false;
   root = page;
-  choices = before;
-  shown = before[0] ?? null;
+  choices = there;
+  shown = there[0] ?? null;
   silent = false;
   hidden = false;
   const key = keyOf(page);
@@ -149,23 +167,33 @@ function grow(page: string, before: Choice[], used: string[] = []): void {
     streams.set(key, s);
   }
   only(s);
-  listen(s, before);
+  listen(s, there);
 }
 
-/** The first question of a page is our own, so that it's there at once. */
+/**
+ * The first question of a page lies ready, so that it's there at once: the one that the last page
+ * left, with the pieces that can answer it, or one of our own.
+ */
 export function beginLead(): void {
+  past = phrases(desk.book, now().day);
+  let there: Choice[] = [];
   if (!desk.lead) {
-    desk.lead =
-      desk.page.asked.length === 0
-        ? opener(desk.book.pages.length, desk.book.level)
-        : { ...ownLead(desk.page.asked, desk.book.level) };
+    const { page, book } = desk;
+    const first = page.asked.length === 0;
+    const left = first && page.text === '' ? aheadFor(book, page) : null;
+    const own = first ? opener(book.pages.length, book.level) : ownLead(page.asked, book.level);
+    desk.lead = left ? { ...left, start: '', words: own.words } : { ...own };
+    there = (left?.fits ?? []).flatMap((ja) => {
+      const p = past.find((x) => x.ja === ja && !x.known);
+      return p ? [{ ja, parts: p.parts, en: p.en, level: p.level, then: [] }] : [];
+    });
     keepPage({ ...desk.page, asked: [...desk.page.asked, desk.lead.ja] });
   }
   head?.replaceChildren(both(desk.lead.ja, desk.lead.en));
   trail = [];
   mend = null;
   typed = desk.page.text !== '';
-  grow(desk.page.text, []);
+  grow(desk.page.text, there);
 }
 
 function another(): void {
@@ -208,13 +236,33 @@ function write(text: string): void {
 
 let changed = (): void => undefined;
 
-function take(c: Choice, and: Branch | null = null, written: string | null = null): void {
-  trail.push({ text: root, choices });
+/** Every piece on the page remembers how it came there. */
+function put(b: Branch, level: Level, by: Way, written = b.ja): Taken {
+  const less = lessOf(b);
+  return {
+    ...{ ja: b.ja, parts: b.parts, en: b.en, level, less },
+    put: written,
+    // typed to the end with nothing to go by but the question
+    way: by === 'along' && less === 3 ? 'own' : by,
+    open: before(b)?.open ?? null,
+    points: null,
+  };
+}
+
+/** Up the tree by one piece, or by two. `written` is the page when the piece was typed to its end. */
+function take(c: Choice, by: Way, and: Branch | null = null, written: string | null = null): void {
+  const n = desk.page.pieces.length;
+  trail.push({ text: root, choices, pieces: n });
   if (c.level !== desk.book.level) keep({ ...desk.book, level: c.level });
   const whole = root + c.ja;
   const next: Choice[] = (and ? [] : c.then).map((p) => ({ ...p, level: c.level, then: [] }));
-  if (and)
-    trail.push({ text: whole, choices: c.then.map((p) => ({ ...p, level: c.level, then: [] })) });
+  const pieces = [...desk.page.pieces, put(c, c.level, by, written?.slice(root.length))];
+  if (and) {
+    const others = c.then.map((p) => ({ ...p, level: c.level, then: [] }));
+    trail.push({ text: whole, choices: others, pieces: n + 1 });
+    pieces.push(put(and, c.level, by));
+  }
+  keepPage({ ...desk.page, pieces });
   typed = false;
   mend = null;
   const text = and ? whole + and.ja : (written ?? whole);
@@ -227,6 +275,7 @@ function backOne(): void {
   if (!t) return;
   typed = false;
   mend = null;
+  keepPage({ ...desk.page, pieces: desk.page.pieces.slice(0, t.pieces) });
   write(t.text);
   grow(t.text, t.choices);
 }
@@ -254,7 +303,9 @@ function match(): string | null {
   const since = text.slice(root.length);
   const fits = (c: Choice): boolean => rest(c, since) !== null;
   if (since === '') return shown?.ja ?? null;
-  if (!shown || !fits(shown)) shown = choices.find(fits) ?? shown;
+  if (!shown || !fits(shown))
+    // one that can be seen goes before one that can't
+    shown = choices.filter(fits).sort((a, b) => lessOf(a) - lessOf(b))[0] ?? shown;
   return shown && fits(shown) ? rest(shown, since) : null;
 }
 
@@ -264,7 +315,8 @@ export function typedOn(open: boolean): void {
   hidden = false;
   const left = match();
   const since = desk.page.text.slice(root.length);
-  if (left === '' && since !== '' && shown && !open) return take(shown, null, desk.page.text);
+  if (left === '' && since !== '' && shown && !open)
+    return take(shown, 'along', null, desk.page.text);
   if (left !== null && since !== '' && shown && ahead !== root + shown.ja) {
     // somebody is typing this one: what follows is fetched meanwhile
     ahead = root + shown.ja;
@@ -281,11 +333,11 @@ export function typedOn(open: boolean): void {
 function key(e: KeyboardEvent): void {
   if (e.isComposing || e.keyCode === 229 || !area || e.metaKey || e.ctrlKey || e.altKey) return;
   const end = area.selectionStart === area.value.length && area.selectionEnd === area.value.length;
-  const grey = !hidden && match();
-  if (!end || !grey || !shown) return;
+  const left = hidden ? null : match();
+  if (!end || !left || !shown) return;
   if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
     e.preventDefault();
-    take(shown);
+    take(shown, 'arrow');
   } else if (e.key === 'ArrowDown') {
     const since = desk.page.text.slice(root.length);
     const fit = choices.filter((c) => rest(c, since) !== null);
@@ -302,13 +354,22 @@ function key(e: KeyboardEvent): void {
 
 function printed(p: Branch): HTMLElement {
   const line = el('span', { className: 'piece', lang: 'ja' });
-  for (const x of p.parts)
-    line.append(
-      /\p{Script=Han}/u.test(x.ja) && x.kana !== x.ja
-        ? el('ruby', {}, x.ja, el('rt', {}, x.kana))
-        : x.ja,
-    );
+  const old = before(p);
+  const all = old?.less === 1 ? veil(p.ja, old.open ?? []) : p.ja;
+  let at = 0;
+  for (const x of p.parts) {
+    const read = /\p{Script=Han}/u.test(x.ja) && x.kana !== x.ja;
+    const ja = all.slice(at, (at += x.ja.length));
+    line.append(read ? el('ruby', {}, ja, el('rt', {}, x.kana)) : ja);
+  }
   return line;
+}
+
+/** What a choice shows of itself: of one that comes back, less each time. A press gives it whole. */
+function face(p: Branch): HTMLElement[] {
+  const less = lessOf(p);
+  const line = less > 1 ? el('span', { className: 'piece blank' }) : printed(p);
+  return [line, el('small', {}, less === 3 ? 'You know one for this' : p.en)];
 }
 
 /** A press must not take the cursor off the sheet. */
@@ -324,7 +385,7 @@ function card(c: Choice): HTMLElement {
     {
       className: c === shown && !hidden ? 'choice on' : 'choice',
       on: {
-        ...press(() => take(c)),
+        ...press(() => take(c, 'click')),
         // the mouse has to rest on it, so that it can cross others on its way down
         mouseenter: () => {
           window.clearTimeout(resting);
@@ -338,8 +399,7 @@ function card(c: Choice): HTMLElement {
         mouseleave: () => window.clearTimeout(resting),
       },
     },
-    printed(c),
-    el('small', {}, c.en),
+    ...face(c),
   );
 }
 
@@ -351,11 +411,15 @@ const ROWS: readonly [Level, string, string][] = [
 
 function drawTree(): void {
   if (!ghost || !box || !area) return;
-  const grey = hidden ? null : match();
+  const left = hidden ? null : match();
   const since = desk.page.text.startsWith(root) ? desk.page.text.slice(root.length) : null;
   ghost.replaceChildren(
     el('span', {}, desk.page.text),
-    grey ? el('b', {}, grey) : '',
+    left && shown
+      ? el('b', {}, grey({ open: null, less: 0, ...before(shown), ja: shown.ja }, left))
+      : '',
+    // of a piece that comes back without its words, the English says where the sentence is going
+    left && shown && since === '' && lessOf(shown) === 2 ? el('i', { lang: 'en' }, shown.en) : '',
     // a line that ends in a line break needs a letter to have its height
     '\u200b',
   );
@@ -407,7 +471,7 @@ function drawTree(): void {
     ),
   );
   const c = shown;
-  const then = c && !hidden && grey !== null ? c.then : [];
+  const then = c && !hidden && left !== null ? c.then : [];
   parts.push(
     el(
       'div',
@@ -416,9 +480,8 @@ function drawTree(): void {
       ...then.map((p) =>
         el(
           'button',
-          { className: 'choice', on: press(() => c && take(c, p)) },
-          printed(p),
-          el('small', {}, p.en),
+          { className: 'choice', on: press(() => c && take(c, 'click', p)) },
+          ...face(p),
         ),
       ),
     ),

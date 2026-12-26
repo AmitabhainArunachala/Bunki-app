@@ -26,6 +26,11 @@ function filled(b: Book): Book {
     looks: p.looks.map(look),
     more: p.more.map(look),
     mends: Array.isArray(p.mends) ? p.mends : [],
+    pieces: p.pieces ?? [],
+    halves: p.halves ?? [],
+    uses: p.uses ?? [],
+    ahead: p.ahead ?? null,
+    shows: p.shows ?? null,
   });
   return { ...emptyBook(), ...b, pages: b.pages.map(page) };
 }

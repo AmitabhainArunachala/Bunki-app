@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accepted,
+  accepts,
   dayAfter,
   emptyBook,
   finish,
@@ -9,6 +11,7 @@ import {
   mended,
   mendedOnTheWay,
   met,
+  metIn,
   open,
   ownDrill,
   parse,
@@ -45,11 +48,18 @@ const SLIPS = [
 const now = (day: string): { at: number; day: string } => ({ at: Date.parse(day), day });
 
 /** A page that has been looked at, with its slips noted. */
-function looked(text = TEXT, slips = SLIPS, day = '2026-12-26', from = emptyBook()): [Book, Page] {
+function looked(
+  text = TEXT,
+  slips = SLIPS,
+  day = '2026-12-26',
+  from = emptyBook(),
+  yes = true,
+): [Book, Page] {
   const o = open(from, new Date(`${day}T09:00:00`), `p${from.pages.length}`);
   const reply = pass(text, JSON.stringify({ slips }))!.reply;
   const page = receive({ ...o.page, text }, text, reply)!;
-  return [found(put(o.book, finish(page)), page, page.looks, now(day)), page];
+  const b = found(put(o.book, finish(page)), page, page.looks, now(day));
+  return [yes ? page.looks.reduce((x, l) => accepts(x, page, l, now(day)), b) : b, page];
 }
 const point = (b: Book, id: PointId): Standing =>
   standings(b).find((s) => s.point === id && s.key === `pattern:${id}`)!;
@@ -58,7 +68,7 @@ const right = (b: Book, id: PointId, day: string, how: Partial<Encounter> = {}):
 
 describe('what the journal notices', () => {
   it('notes a slip as a guess about a place, without the words themselves', () => {
-    const [b] = looked();
+    const [b] = looked(TEXT, SLIPS, '2026-12-26', emptyBook(), false);
     expect(b.notes).toHaveLength(2);
     expect(b.notes[0]).toEqual({
       form: 1,
@@ -82,8 +92,10 @@ describe('what the journal notices', () => {
     ];
     const day = now('2026-12-26');
     const after = mendedOnTheWay(b, { ...page, mends }, day);
-    expect(after.notes).toHaveLength(3);
-    expect(after.notes[2]).toMatchObject({
+    // said by the model, and taken by the learner
+    const added = after.notes.slice(b.notes.length);
+    expect(added.map((n) => 'by' in n && n.by)).toEqual(['model', 'learner']);
+    expect(added[0]).toMatchObject({
       on: 'pattern:o-object',
       place: { page: 'p0', range: [3, 6] },
     });
@@ -97,8 +109,8 @@ describe('what the journal notices', () => {
   it('only ever adds to the notes', () => {
     const [b] = looked();
     const after = right(b, 'i-adjective', '2026-12-27');
-    expect(after.notes.slice(0, 2)).toEqual(b.notes);
-    expect(after.notes.map((n) => n.n)).toEqual([1, 2, 3]);
+    expect(after.notes.slice(0, b.notes.length)).toEqual(b.notes);
+    expect(after.notes.map((n) => n.n)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('gives the same weak point one name, however often it is seen', () => {
@@ -126,6 +138,34 @@ describe('what the journal notices', () => {
     const kept = stand(page, 14);
     expect(mended(kept)).toContain('面白いでした');
     expect(standings(standsBy(b, kept, kept.looks[0]!, now('2026-12-26')))).toHaveLength(1);
+  });
+});
+
+describe('a proposal and a point', () => {
+  const guessed = (): [Book, Page] => looked(TEXT, SLIPS, '2026-12-26', emptyBook(), false);
+  const day = now('2026-12-26');
+
+  it('is nobody’s weak point until the learner has taken the mend', () => {
+    const [b, page] = guessed();
+    expect(b.notes).toHaveLength(2);
+    expect(standings(b)).toEqual([]);
+    const seen = metIn(b, page, page.looks[0]!, { as: 'mend', help: 'shown', right: false }, day);
+    expect(standings(seen)).toEqual([]);
+    const yes = accepts(seen, page, page.looks[0]!, day);
+    expect(standings(yes).map((s) => s.point)).toEqual(['i-adjective']);
+    expect(accepted(yes, page, page.looks[0]!)).toBe(true);
+    expect(accepted(yes, page, page.looks[1]!)).toBe(false);
+  });
+
+  it('is one as well when the learner wrote the right words, with or without a hint', () => {
+    const [b, page] = guessed();
+    const own = metIn(b, page, page.looks[1]!, { as: 'mend', help: 'hint', right: true }, day);
+    expect(standings(own)).toMatchObject([{ point: 'ni-de-place', met: 1, sure: 0, seen: 1 }]);
+  });
+
+  it('is gone when the learner meant it that way', () => {
+    const [b, page] = guessed();
+    expect(standings(standsBy(b, page, page.looks[0]!, day))).toEqual([]);
   });
 });
 

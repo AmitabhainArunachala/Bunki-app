@@ -284,6 +284,15 @@ blockquote small {
   font-family: var(--small);
   color: var(--soft);
 }
+.how {
+  margin-top: 0.6rem;
+  color: var(--soft);
+}
+.morrow {
+  min-height: 3.2rem;
+  font-size: 1.12rem;
+  color: var(--soft);
+}
 .asked {
   align-self: flex-start;
   padding: 0.7rem 1.2rem;
@@ -580,6 +589,11 @@ summary .both {
   font-weight: 400;
   color: rgb(29 78 126 / 0.5);
 }
+.ghost i {
+  font: 1rem/1 var(--small);
+  letter-spacing: 0;
+  color: rgb(29 78 126 / 0.65);
+}
 .along {
   font-family: var(--small);
   font-size: 0.8rem;
@@ -657,6 +671,11 @@ summary .both {
   font-family: var(--small);
   color: var(--soft);
   line-height: 1.35;
+}
+.choice .blank {
+  min-height: 1.65rem;
+  margin-right: 30%;
+  border-bottom: 1px solid var(--soft);
 }
 .coming {
   border: 1px solid var(--rule);

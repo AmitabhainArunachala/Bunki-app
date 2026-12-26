@@ -20,6 +20,8 @@ interface Desk {
   drill: Going | null;
   /** the point offered today has been done or put off */
   offered: boolean;
+  /** tomorrow's question is on its way */
+  coming: boolean;
 }
 
 export const desk = {
@@ -30,6 +32,7 @@ export const desk = {
   lead: null,
   drill: null,
   offered: false,
+  coming: false,
 } as unknown as Desk;
 
 export const shelf: Shelf = {

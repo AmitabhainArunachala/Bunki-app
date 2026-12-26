@@ -48,6 +48,62 @@ export interface Look extends Slip {
 
 export type Step = 'writing' | 'looking' | 'done';
 
+/** A few letters with the way they are typed before they're converted. Kana is typed as it stands. */
+export interface Part {
+  ja: string;
+  kana: string;
+}
+
+/** A stretch of a sentence that can come next. */
+export interface Branch {
+  ja: string;
+  /** the same words cut up, each kanji stretch with its own reading where one was given */
+  parts: Part[];
+  en: string;
+}
+
+/**
+ * How words came onto a page: a choice was clicked, the grey was taken with the arrow, it was typed
+ * along, or they came out of one's own head.
+ */
+export type Way = 'click' | 'arrow' | 'along' | 'own';
+
+/** The two halves: led by the choices, or alone (修行), where help comes only after the writing. */
+export type Half = 'led' | 'alone';
+
+/**
+ * How much of a piece is left to the writer: nothing; its particles and joining words; all but the
+ * English; everything but the question.
+ */
+export type Less = 0 | 1 | 2 | 3;
+
+/** A stretch of letters, from the first to behind the last. */
+export type Span = [number, number];
+
+/** A piece out of the tree that went onto a page, and how. */
+export interface Taken extends Branch {
+  level: Level;
+  /** the letters as they stand on the page, which can be kana where `ja` has kanji */
+  put: string;
+  way: Way;
+  less: Less;
+  /** its particles and joining words, as places in `ja`; null as long as nobody has said which */
+  open: Span[] | null;
+  /** the points of grammar in it; null as long as nobody has said which */
+  points: PointId[] | null;
+}
+
+/** The question the next page begins with. It grows out of the last line of this one. */
+export interface Ahead {
+  ja: string;
+  en: string;
+  /** pieces from earlier pages with which an answer can begin */
+  fits: string[];
+}
+
+/** 1 is N5 and 5 is N1. */
+export type Depth = 1 | 2 | 3 | 4 | 5;
+
 /** An offer to put right what was just typed. Nothing is changed unless it's taken. */
 export interface Mend {
   quote: string;
@@ -73,6 +129,15 @@ export interface Page {
   care: boolean;
   /** what was put right on the way, by taking an offer while writing */
   mends: Mend[];
+  /** the pieces of the tree that went onto the page, in the order they were put there */
+  pieces: Taken[];
+  /** in which half each sentence was written, as far as the half has been left */
+  halves: { text: string; half: Half }[];
+  /** the points of grammar that stand in the writer's own sentences, by where the sentence begins */
+  uses: { at: number; points: PointId[] }[];
+  ahead: Ahead | null;
+  /** how hard the Japanese is that the writer wrote alone, or null when there was none */
+  shows: Depth | null;
   /** the line the next session begins with */
   tomorrow: string | null;
 }
@@ -96,19 +161,25 @@ interface Noted {
   n: number;
   at: number;
   day: string;
-  on: `pattern:${PointId}`;
   place: { page: string; range: [number, number] };
 }
 
-/** Somebody said something about a stretch of a page: the model with a guess, or the learner. */
-export interface Judgment extends Noted {
+interface Pointed extends Noted {
+  on: `pattern:${PointId}`;
+}
+
+/**
+ * Somebody said something about a stretch of a page. What the model says is a proposal and counts
+ * for nothing until the learner has said the same, or has written the right words.
+ */
+export interface Judgment extends Pointed {
   kind: 'judgment';
   by: 'model' | 'learner';
   says: 'slip' | 'stands';
 }
 
 /** A point stood in front of the learner, who did something with it. */
-export interface Encounter extends Noted {
+export interface Encounter extends Pointed {
   kind: 'encounter';
   as: Form;
   help: 'none' | 'hint' | 'shown';
@@ -116,7 +187,18 @@ export interface Encounter extends Noted {
   right: boolean | null;
 }
 
-export type Note = Judgment | Encounter;
+/**
+ * A sentence went onto a page: in which half, and how. `way` is the least that the writer did in
+ * it. A page without such notes is from before they were kept, and nothing is known about it.
+ */
+export interface Written extends Noted {
+  kind: 'written';
+  half: Half;
+  way: Way;
+  pieces: { range: Span; way: Way; less: Less }[];
+}
+
+export type Note = Judgment | Encounter | Written;
 
 export type Level = 1 | 2 | 3;
 

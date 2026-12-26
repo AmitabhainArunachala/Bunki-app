@@ -236,7 +236,7 @@ describe('what the model is asked', () => {
     expect(said.match(/<<<PAGE/g)).toHaveLength(1);
   });
 
-  it('takes only its five questions from outside', () => {
+  it('takes only its six questions from outside', () => {
     expect(accept({ kind: 'look', page: TEXT })).toEqual({ kind: 'look', page: TEXT });
     const lead = {
       kind: 'lead',
@@ -248,7 +248,19 @@ describe('what the model is asked', () => {
       used: ['b', null],
       typed: 'yes',
     };
-    const taken = { ...lead, asked: ['a'], weave: null, used: ['b'], typed: false };
+    const plain = { weave: null, used: ['b'], typed: false, again: [], middle: 2 };
+    const taken = { ...lead, asked: ['a'], ...plain };
+    const close = {
+      kind: 'close',
+      page: 'x',
+      fits: [1],
+      open: ['a'],
+      own: 'b',
+      wants: 'x'.repeat(7),
+    };
+    const kept = { fits: [], open: ['a'], own: [], asked: [], wants: null };
+    expect(accept(close)).toEqual({ kind: 'close', page: 'x', ...kept });
+    expect(accept({ ...close, page: ' ' })).toBeNull();
     expect(accept(lead)).toEqual(taken);
     expect(accept({ ...lead, question: 'x'.repeat(81) })).toEqual({ ...taken, question: null });
     const drill = { kind: 'drill', page: 'x', point: 'wa-ga', as: 'gap', level: 1, used: [] };

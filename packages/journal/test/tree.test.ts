@@ -125,12 +125,21 @@ describe('what is asked for the choices', () => {
     weave: null,
     used: [],
     typed: false,
+    again: [],
+    middle: 2,
   } as const;
   it('asks for a question only when there is none, and for a slip only in typed words', () => {
-    const said = words({ ...ask, asked: [], used: [] });
+    const said = words({ ...ask, asked: [], used: [], again: [] });
     expect(said).toContain('?|');
     expect(said).not.toContain('!|');
-    const next = words({ ...ask, question: 'どこ？', asked: [], used: ['水'], typed: true });
+    const next = words({
+      ...ask,
+      question: 'どこ？',
+      asked: [],
+      used: ['水'],
+      again: [],
+      typed: true,
+    });
     expect(next).not.toContain('?|');
     expect(next).toContain('!|');
     expect(next).toContain('水');

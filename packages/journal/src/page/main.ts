@@ -1,9 +1,11 @@
+import { leaveHalf, notedOn, noteWritten, sayHow } from '../came';
+import { aheadFor, closed, closing } from '../fade';
 import { named } from '../points';
 import * as r from '../record';
 import * as s from '../session';
 import { lay, take } from '../store';
 import type { Encounter, Look, Page } from '../types';
-import { pass, passVerdict } from '../wall';
+import { pass, passClose, passVerdict } from '../wall';
 import {
   clock,
   desk,
@@ -232,8 +234,23 @@ function drawWriting(): (Node | null)[] {
       busy === 'look' ? 'Reading your page' : 'I’ve written it. Look together',
     ),
   );
+  // one short line can be the whole evening
+  const stop = el(
+    'button',
+    {
+      className: 'quiet',
+      on: {
+        click: () => {
+          leaveTree();
+          close();
+          draw();
+        },
+      },
+    },
+    both('今日はここまで', 'That’s it for today'),
+  );
   const ready = (): void => {
-    go.disabled = busy === 'look' || desk.page.text.trim() === '';
+    go.disabled = stop.disabled = busy === 'look' || desk.page.text.trim() === '';
   };
   // every letter is kept as it's typed, also in the middle of a word that isn't converted yet
   area.addEventListener('input', (e) => {
@@ -248,10 +265,17 @@ function drawWriting(): (Node | null)[] {
   requestAnimationFrame(grow);
   const tree = led ? hang(area, ready) : null;
   const from = back || desk.offered ? null : s.fromLastTime(desk.book, page);
+  const asks = aheadFor(desk.book, page);
   return [
     back,
     from
-      ? el('blockquote', { lang: 'ja' }, el('small', { lang: 'en' }, 'From last time'), from)
+      ? el(
+          'blockquote',
+          { lang: 'ja' },
+          el('small', { lang: 'en' }, 'From last time'),
+          from,
+          asks && !led ? el('p', { className: 'morrow' }, asks.ja) : null,
+        )
       : null,
     ways(),
     tree
@@ -265,7 +289,7 @@ function drawWriting(): (Node | null)[] {
       : area,
     tree?.box ?? null,
     desk.silent ? noAnswer() : null,
-    el('div', { className: 'foot end' }, go),
+    el('div', { className: 'foot end' }, stop, go),
     saved,
   ];
 }
@@ -361,6 +385,8 @@ function after(l: Look): Look | undefined {
 function onward(l: Look): HTMLElement {
   const next = after(l);
   const done = l.stands || l.again !== null;
+  // going on is a yes to the mend, and says so; before that it's only a proposal
+  const yes = !l.stands && !r.accepted(desk.book, desk.page, l);
   return el(
     'button',
     {
@@ -368,21 +394,90 @@ function onward(l: Look): HTMLElement {
       on: {
         click: () => {
           hiding = false;
+          if (yes) keep(r.accepts(desk.book, desk.page, l, now()));
           if (next) desk.chosen = next.at;
           else close();
           draw();
         },
       },
     },
-    next ? both('次へ', 'On to the next one') : both('おしまい', 'That was all'),
+    yes
+      ? next
+        ? both('直して、次へ', 'Mend it, and on to the next one')
+        : both('直して、おしまい', 'Mend it. That was all')
+      : next
+        ? both('次へ', 'On to the next one')
+        : both('おしまい', 'That was all'),
   );
 }
 
 function close(): void {
+  // a page that was never looked at still has what was put right on the way
+  if (desk.page.step === 'writing') keep(r.mendedOnTheWay(desk.book, desk.page, now()));
+  keepPage(leaveHalf(desk.page, desk.book.led ? 'led' : 'alone'));
+  keep(noteWritten(desk.book, desk.page, now()));
   keepPage(s.finish(desk.page));
   desk.chosen = null;
   window.scrollTo({ top: 0 });
+  void lookAhead();
 }
+
+const morrow = el('div', { className: 'morrow', attr: { role: 'status' } });
+let onAgain: HTMLButtonElement | null = null;
+
+/** Tomorrow's question grows out of today's last line. It stands at the end of the page in grey. */
+function drawMorrow(p: Page): HTMLElement {
+  const { ahead, tomorrow: line } = p;
+  morrow.replaceChildren(
+    ahead
+      ? both(`あした：「${ahead.ja}」`, ahead.en)
+      : desk.coming
+        ? both('あした：……', 'Tomorrow’s question is on its way')
+        : line
+          ? both(`あした：${line}`, 'Next time begins with this line')
+          : '',
+  );
+  if (onAgain) onAgain.disabled = desk.coming;
+  return morrow;
+}
+
+async function lookAhead(): Promise<void> {
+  const { page } = desk;
+  if (page.care || page.ahead || page.text.trim() === '') return;
+  const sent = closing(desk.book, page);
+  desk.coming = true;
+  drawMorrow(page);
+  const raw = await say({ kind: 'close', page: s.mended(page), ...sent });
+  desk.coming = false;
+  const got = raw === null ? null : passClose(raw, sent);
+  if (got) {
+    keep(closed(desk.book, page.id, got));
+    desk.page = desk.book.pages.find((p) => p.id === desk.page.id) ?? desk.page;
+  }
+  if (desk.page.id !== page.id || desk.reading !== null) return;
+  // somebody may be in danger: then there's no question, and the page says what matters more
+  if (got?.care) {
+    keepPage({ ...desk.page, care: true, tomorrow: null, step: 'looking', looks: [], more: [] });
+    draw();
+  } else drawMorrow(desk.page);
+}
+
+const leaveIt = (l: Look): HTMLElement =>
+  el(
+    'button',
+    {
+      className: 'quiet',
+      set: { type: 'button' },
+      on: {
+        click: () => {
+          keepPage(s.stand(desk.page, l.at));
+          keep(r.standsBy(desk.book, desk.page, l, now()));
+          draw();
+        },
+      },
+    },
+    both('このままでいい', 'I meant it this way. Leave it'),
+  );
 
 function slipOfPaper(l: Look): HTMLElement {
   const all = desk.page.looks;
@@ -441,21 +536,7 @@ function slipOfPaper(l: Look): HTMLElement {
       ),
       el('button', { className: 'small' }, both('これでどう？', 'Check mine')),
     ),
-    el(
-      'button',
-      {
-        className: 'quiet',
-        set: { type: 'button' },
-        on: {
-          click: () => {
-            keepPage(s.stand(desk.page, l.at));
-            keep(r.standsBy(desk.book, desk.page, l, now()));
-            draw();
-          },
-        },
-      },
-      both('このままでいい', 'I meant it this way. Leave it'),
-    ),
+    leaveIt(l),
   );
 }
 
@@ -505,6 +586,7 @@ function shown(l: Look, place: HTMLElement): HTMLElement {
           ),
       onward(l),
     ),
+    r.accepted(desk.book, desk.page, l) ? null : leaveIt(l),
   );
 }
 
@@ -811,6 +893,7 @@ function drawDone(p: Page): (Node | null)[] {
     right.append(by === 'writer' ? text : el('mark', { className: by }, text));
   const twice = all.some((x) => x.by !== 'writer');
   const back = p.care ? null : comingBack(p);
+  const how = p.care ? null : sayHow(notedOn(desk.book, p));
   return [
     el(
       'div',
@@ -826,6 +909,7 @@ function drawDone(p: Page): (Node | null)[] {
             : both('今日のページ', 'Your page'),
         ),
         right,
+        how ? el('p', { className: 'how' }, both(how.ja, how.en)) : null,
       ),
       twice
         ? el(
@@ -838,24 +922,21 @@ function drawDone(p: Page): (Node | null)[] {
     ),
     back,
     wordsMissing(),
-    p.tomorrow && !back
-      ? el(
-          'blockquote',
-          { lang: 'ja' },
-          el('small', { lang: 'en' }, 'Next time begins with'),
-          p.tomorrow,
-        )
-      : null,
+    desk.reading === null && !p.care ? drawMorrow(p) : null,
     desk.reading === null && !p.care ? habitLine() : null,
     el(
       'div',
       { className: 'foot end' },
       trial && desk.reading === null
-        ? el(
+        ? (onAgain = el(
             'button',
-            { className: 'plain trial', on: { click: tomorrow } },
+            {
+              className: 'plain trial',
+              set: { disabled: desk.coming },
+              on: { click: tomorrow },
+            },
             both('明日へ進む', 'Trial only: see what tomorrow looks like'),
-          )
+          ))
         : null,
       el(
         'button',
@@ -909,6 +990,7 @@ painted(() => {
   const shownPage = desk.reading ?? desk.page;
   const step = desk.reading ? 'done' : desk.page.step;
   document.body.dataset['step'] = step;
+  document.body.dataset['half'] = desk.book.led ? 'led' : 'alone';
   drawPicture(shownPage);
   const held = document.activeElement?.id === 'page';
   const cursor = document.querySelector<HTMLTextAreaElement>('#page')?.selectionStart ?? 0;
@@ -959,6 +1041,7 @@ async function start(): Promise<void> {
   if (desk.page.step === 'looking')
     desk.chosen = (desk.page.looks.find((l) => !l.shown) ?? desk.page.looks[0])?.at ?? null;
   settleIn();
+  if (desk.page.step === 'done') void lookAhead();
   window.addEventListener('pagehide', () => lay(shelf, desk.book));
   window.setInterval(() => {
     const m = desk.book.habit?.minutes;

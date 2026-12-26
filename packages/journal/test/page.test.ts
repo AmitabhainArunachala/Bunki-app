@@ -100,6 +100,20 @@ function branches(ask: Extract<Ask, { kind: 'lead' }>): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** The end of a page: a question for tomorrow, and where the gaps of a borrowed piece are. */
+const close = (ask: Extract<Ask, { kind: 'close' }>): string =>
+  JSON.stringify({
+    question: ['それから、どうしましたか。', '町で何を見ましたか。'].find(
+      (q) => !ask.asked.includes(q),
+    ),
+    en: 'What then?',
+    fits: ask.fits.map((_, i) => i + 1),
+    open: ask.open.map((x) => `${x.replace('友達と町へ', '友達{と}町{へ}')}|to-with`),
+    uses: ask.own.map(() => 'verb-past'),
+    shows: 'N3',
+    care: false,
+  });
+
 describe.each(engines)('the journal page in %s', (engine, type) => {
   let server: Server;
   let origin: string;
@@ -117,6 +131,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     if (ask.kind === 'drill')
       return '{"line":"旅行は楽しいでした。","en":"The trip was fun.","answer":"旅行は楽しかったです。","others":[],"why":"The ending changes."}';
     if (ask.kind === 'judge') return '{"fits":false,"why":"Not yet."}';
+    if (ask.kind === 'close') return close(ask);
     if (ask.kind === 'also') return '{"fits":true,"why":"It says the same thing."}';
     const known = Object.values(PAGES).find((p) => p.text === ask.page);
     const { slips = [], missing = [], care = false } = known ?? {};
@@ -162,6 +177,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
   }
   const together = () => button(/Look together/).click();
   const enough = () => button(/That’s it for today/).click();
+  const stop = enough;
   const onward = () => button(/a new page/).click();
 
   beforeAll(async () => {
@@ -220,7 +236,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await page.locator('#page').inputValue()).toBe('');
     // the two ways share one page: nothing is lost on the way from one to the other
     await button(/I was at home/).click();
-    await page.getByRole('radio', { name: /Write freely/ }).click();
+    await page.getByRole('radio', { name: /On my own/ }).click();
     expect(await page.locator('.tree').count()).toBe(0);
     expect(await page.locator('#page').inputValue()).toBe('家にいました。');
     await page.locator('#page').fill('');
@@ -285,7 +301,8 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     await sheet.press('End');
     await page.keyboard.type('を買いました。');
     await has('友達と町へ行って、本を買いました。');
-    await shows('家にいました。');
+    // the piece stayed in the column it stood in, so that is still the depth to go on with
+    await shows('友達と町へ行って、');
 
     // something of one's own: the choices follow it, and a slip is offered, not changed
     await page.keyboard.type('友達を会いました。');
@@ -312,7 +329,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await page.locator('.levels .choice').count()).toBeGreaterThan(0);
     silent = false;
     expect(await sheet.getAttribute('data-same')).toBe('yes');
-    await page.getByRole('radio', { name: /Write freely/ }).click();
+    await page.getByRole('radio', { name: /On my own/ }).click();
     await sheet.fill('');
     expect(errors).toEqual([]);
   }, 60_000);
@@ -368,7 +385,7 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
     expect(await page.locator('.mark').count()).toBe(3);
     for (let n = 0; n < 3; n += 1) {
       await button(/Show me/).click();
-      if (n < 2) await button(/On to the next one/).click();
+      if (n < 2) await button(/Mend it, and on to the next one/).click();
     }
     await button(/2 more, if you want them/).click();
     expect(await page.locator('.mark').count()).toBe(5);
@@ -482,6 +499,79 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
       { on: 'pattern:i-adjective', as: 'gap', help: 'hint', right: true },
       { on: 'pattern:i-adjective', as: 'mend', help: 'none', right: true },
     ]);
+  }, 60_000);
+
+  it('lets the grey fade from day to day, and keeps the two halves apart', async () => {
+    const sheet = page.locator('#page');
+    const grey = page.locator('.ghost b');
+    const line = () => page.locator('.how').textContent();
+    const tomorrow = async (): Promise<void> => {
+      await expect.poll(() => page.locator('.morrow').textContent()).toMatch(/「.+」/u);
+      const now = await page.evaluate(() => Date.now());
+      await context.clock.setSystemTime(now + 86_400_000);
+      await onward();
+      if (await page.locator('.drill').count()) await button(/Not today|today’s page/).click();
+    };
+    const shows = (text: string) => expect.poll(() => grey.allTextContents()).toEqual([text]);
+    const went = page.locator('.levels > div:nth-child(2) .choice').first();
+    await page.getByRole('radio', { name: /Lead me/ }).click();
+
+    // a click, and the page may end there
+    await button(/went to town/).click();
+    await expect.poll(() => sheet.inputValue()).toBe('友達と町へ行って、');
+    await stop();
+    expect(await line()).toContain('今日は一つ借りました。');
+    await shot('09-end');
+    await tomorrow();
+
+    // the next day the question that grew out of it, and the piece with its gaps, before any answer
+    await page.locator('.trunk .ask').getByText('町で何を見ましたか。').waitFor();
+    await expect.poll(() => went.locator('.piece').textContent()).toContain('＿');
+    expect(await went.locator('.piece').textContent()).toBe('友達ともだち＿町まち＿行いって、');
+    await sheet.focus();
+    await shows('友達＿町＿行って、');
+    await shot('10-gaps');
+    await page.keyboard.type('友達');
+    await shows('＿町＿行って、');
+    await page.keyboard.type('と町へ行って、本を買いました。');
+    await stop();
+    expect((await book()).notes.at(-1)).toMatchObject({
+      ...{ kind: 'written', half: 'led', way: 'along' },
+      pieces: [
+        { way: 'along', less: 1 },
+        { way: 'along', less: 0 },
+      ],
+    });
+    await tomorrow();
+
+    // then only the English; the arrow still gives all of it
+    await went.waitFor();
+    await expect.poll(() => went.textContent()).toBe('I went to town with a friend and');
+    await went.hover();
+    await expect.poll(() => page.locator('.ghost i').textContent()).toContain('went to town');
+    await shot('11-english');
+    await sheet.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => sheet.inputValue()).toBe('友達と町へ行って、');
+    expect((await book()).pages.at(-1)?.pieces).toMatchObject([{ way: 'arrow', less: 2 }]);
+
+    // the other half: nothing on it but the sheet, and what is written there is noted as such
+    await page.getByRole('radio', { name: /On my own/ }).click();
+    const before = asked.length;
+    expect(await page.locator('.tree, .ghost, .mend').count()).toBe(0);
+    await sheet.press('End');
+    await page.keyboard.type('帰りました。雨を降りました。');
+    await shot('12-alone');
+    await page.waitForTimeout(1200);
+    expect(asked.length).toBe(before);
+    await stop();
+    expect((await book()).notes.slice(-2)).toMatchObject([
+      { half: 'led', way: 'arrow' },
+      { half: 'alone', way: 'own', pieces: [] },
+    ]);
+    expect(await line()).toContain('今日は一つ借りて、一つは自分で。');
+    await tomorrow();
+    expect(errors).toEqual([]);
   }, 60_000);
 
   it('keeps the page when the browser closes in the middle of a word', async () => {

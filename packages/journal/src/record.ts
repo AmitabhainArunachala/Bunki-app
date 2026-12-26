@@ -1,6 +1,6 @@
 import { named, type PointId } from './points';
 import { sentenceAt } from './session';
-import type { Book, Encounter, Form, Look, Note, Page } from './types';
+import type { Book, Encounter, Form, Judgment, Look, Note, Page, Written } from './types';
 import { changed } from './wall';
 
 /** Days until a point is offered again, by how many days running it was right without help. */
@@ -8,6 +8,7 @@ const WAIT = [1, 2, 5, 12, 30];
 /** Each time in another form, and each time with more of it left to the learner. */
 const LADDER: readonly Form[] = ['gap', 'mend', 'turn', 'own'];
 
+type Pointed = Judgment | Encounter;
 type Added = Note extends infer N ? (N extends Note ? Omit<N, 'form' | 'n'> : never) : never;
 
 const add = (book: Book, notes: Added[]): Book => ({
@@ -18,7 +19,25 @@ const add = (book: Book, notes: Added[]): Book => ({
   ],
 });
 
-const about = (page: Page, l: Look): Pick<Note, 'on' | 'place'> => ({
+/** The page is closed, and every sentence on it is noted with how it came. */
+export const wrote = (
+  book: Book,
+  page: Page,
+  all: Pick<Written, 'half' | 'way' | 'pieces'>[],
+  ranges: [number, number][],
+  now: When,
+): Book =>
+  add(
+    book,
+    all.map((w, i) => ({
+      ...now,
+      ...w,
+      kind: 'written' as const,
+      place: { page: page.id, range: ranges[i]! },
+    })),
+  );
+
+const about = (page: Page, l: Look): Pick<Pointed, 'on' | 'place'> => ({
   on: `pattern:${l.point}`,
   place: { page: page.id, range: [l.at, l.at + l.quote.length] },
 });
@@ -50,8 +69,10 @@ export function mendedOnTheWay(book: Book, page: Page, now: When): Book {
     const at = page.text.lastIndexOf(m.better);
     if (at < 0) return [];
     const place = { page: page.id, range: [at, at + m.better.length] as [number, number] };
+    const note = { ...now, on: `pattern:${m.point}` as const, place, kind: 'judgment' as const };
     return [
-      { ...now, on: `pattern:${m.point}`, place, kind: 'judgment', by: 'model', says: 'slip' },
+      { ...note, by: 'model', says: 'slip' },
+      { ...note, by: 'learner', says: 'slip' },
     ];
   });
   return page.care || notes.length === 0 ? book : add(book, notes);
@@ -60,9 +81,22 @@ export function mendedOnTheWay(book: Book, page: Page, now: When): Book {
 export const standsBy = (book: Book, page: Page, l: Look, now: When): Book =>
   add(book, [{ ...now, ...about(page, l), kind: 'judgment', by: 'learner', says: 'stands' }]);
 
+/** The learner takes the mend: from now on it's a point of theirs, and it comes back. */
+export const accepts = (book: Book, page: Page, l: Look, now: When): Book =>
+  add(book, [{ ...now, ...about(page, l), kind: 'judgment', by: 'learner', says: 'slip' }]);
+
+/** Said so, or wrote the right words: both is a yes to the mend. */
+const isYes = (n: Note): boolean =>
+  n.kind === 'judgment'
+    ? n.by === 'learner' && n.says === 'slip'
+    : n.kind === 'encounter' && (n.as === 'mend' || n.as === 'again') && n.right === true;
+
+export const accepted = (book: Book, page: Page, l: Look): boolean =>
+  book.notes.some((n) => isYes(n) && n.place.page === page.id && n.place.range[0] === l.at);
+
 export const met = (
   book: Book,
-  where: Pick<Note, 'on' | 'place'>,
+  where: Pick<Pointed, 'on' | 'place'>,
   how: Pick<Encounter, 'as' | 'help' | 'right'>,
   now: When,
 ): Book => add(book, [{ ...now, on: where.on, place: where.place, kind: 'encounter', ...how }]);
@@ -80,7 +114,7 @@ export interface Standing {
   key: string;
   point: PointId;
   /** the last place it was seen in */
-  on: Note['on'];
+  on: Pointed['on'];
   place: Note['place'];
   /** in how many places */
   seen: number;
@@ -98,30 +132,36 @@ export function dayAfter(day: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-const pointOf = (n: Note): PointId => n.on.slice('pattern:'.length) as PointId;
+const pointOf = (n: Pointed): PointId => n.on.slice('pattern:'.length) as PointId;
 
-const keyOf = (n: Note): string =>
+const keyOf = (n: Pointed): string =>
   named(pointOf(n)).each ? `${n.on}@${n.place.page}:${n.place.range[0]}` : n.on;
 
 export function standings(book: Book): Standing[] {
   const all = new Map<string, Standing & { places: Set<string> }>();
+  const proposed = new Set<string>();
   for (const n of book.notes) {
+    if (n.kind === 'written') continue;
     const key = keyOf(n);
     const place = `${n.place.page}:${n.place.range[0]}`;
     const s = all.get(key);
     if (n.kind === 'judgment' && n.says === 'stands') {
+      proposed.delete(key + place);
       s?.places.delete(place);
       if (s?.places.size === 0) all.delete(key);
       continue;
     }
-    if (n.kind === 'judgment') {
+    if (n.kind === 'judgment' && n.by === 'model') proposed.add(key + place);
+    // a proposal alone is nobody's weak point
+    if (isYes(n) && proposed.delete(key + place)) {
       const places = s?.places ?? new Set<string>();
       places.add(place);
-      const base = { key, point: pointOf(n), on: n.on, place: n.place, seen: 0, met: s?.met ?? 0 };
-      all.set(key, { ...base, sure: 0, lastDay: n.day, from: '', next: 'gap', places });
+      const base = { key, point: pointOf(n), on: n.on, place: n.place, seen: 0 };
+      const times = (s?.met ?? 0) + (n.kind === 'encounter' ? 1 : 0);
+      all.set(key, { ...base, met: times, sure: 0, lastDay: n.day, from: '', next: 'gap', places });
       continue;
     }
-    if (!s) continue;
+    if (n.kind === 'judgment' || !s) continue;
     s.met += 1;
     // mending it a minute after it was found shows nothing yet; what counts is another day
     if (n.right === false) s.sure = Math.max(0, s.sure - 1);

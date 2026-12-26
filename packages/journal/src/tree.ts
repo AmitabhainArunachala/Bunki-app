@@ -1,19 +1,5 @@
 import { isPoint } from './points';
-import type { Level, Mend } from './types';
-
-/** A few letters with the way they are typed before they're converted. Kana is typed as it stands. */
-export interface Part {
-  ja: string;
-  kana: string;
-}
-
-/** A stretch of a sentence that can come next. */
-export interface Branch {
-  ja: string;
-  /** the same words cut up, each kanji stretch with its own reading where one was given */
-  parts: Part[];
-  en: string;
-}
+import type { Branch, Level, Mend, Part } from './types';
 
 export interface Choice extends Branch {
   level: Level;

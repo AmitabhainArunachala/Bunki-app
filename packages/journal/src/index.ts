@@ -1,4 +1,6 @@
 export * from './ask';
+export * from './came';
+export * from './fade';
 export * from './points';
 export * from './record';
 export * from './session';

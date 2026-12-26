@@ -41,6 +41,11 @@ export function open(book: Book, now: Date, id: string): { book: Book; page: Pag
     missing: [],
     care: false,
     mends: [],
+    pieces: [],
+    halves: [],
+    uses: [],
+    ahead: null,
+    shows: null,
     tomorrow: null,
   };
   return { book: { ...book, pages: [...book.pages, page] }, page };

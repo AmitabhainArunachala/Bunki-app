@@ -1,6 +1,7 @@
 import { isPoint, named, type PointId } from './points';
 import { HOLE, type Drill } from './record';
-import type { Form, Missing, Reply, Slip, Verdict } from './types';
+import type { Closed, Closing } from './fade';
+import type { Depth, Form, Missing, Reply, Slip, Span, Verdict } from './types';
 
 /**
  * The wall between the model and the page. What the model sends is a proposal. A quotation that
@@ -161,6 +162,47 @@ export function passDrill(raw: string, as: Form, point: PointId): Drill | null {
   if (as === 'mend')
     return holes === 0 && line !== answer ? { ...base, line, answer, others } : null;
   return null;
+}
+
+const pointsIn = (names: string | undefined): PointId[] =>
+  [...new Set((names ?? '').split(',').map((x) => x.trim()))].filter(isPoint);
+
+/**
+ * 天気{が}よかった{ので}、|wa-ga,link-sentences: the places in the line and what stands in it, or
+ * null when it isn't one of ours letter for letter.
+ */
+function opened(v: unknown, ours: string[]): [string, { open: Span[]; points: PointId[] }] | null {
+  if (typeof v !== 'string') return null;
+  const [line = '', names] = v.split('|');
+  const spans: Span[] = [];
+  let ja = '';
+  for (const [all, inside] of line.matchAll(/\{([ぁ-ゖ]{1,6})\}|[^{}]+|[{}]/gu)) {
+    if (all === '{' || all === '}') return null;
+    if (inside !== undefined) spans.push([ja.length, ja.length + inside.length]);
+    ja += inside ?? all;
+  }
+  const left = spans.reduceRight((s, [a, b]) => s.slice(0, a) + s.slice(b), ja);
+  const good = ours.includes(ja) && JAPANESE.test(left);
+  return good ? [ja, { open: spans, points: pointsIn(names) }] : null;
+}
+
+/** What comes back at the end of a page: tomorrow's question, and what may be left open next time. */
+export function passClose(raw: string, sent: Closing): Closed | null {
+  const v = read(raw);
+  if (!v) return null;
+  const care = v['care'] === true;
+  const ja = text(v, 'question', 45);
+  const en = text(v, 'en', 140);
+  const fits = list(v, 'fits').flatMap((n) => sent.fits[Number(n) - 1] ?? []);
+  const asks = !care && ja && en && JAPANESE.test(ja) && !sent.asked.includes(ja);
+  const grade = /^N([1-5])$/u.exec(String(v['shows']))?.[1];
+  return {
+    ahead: asks ? { ja, en, fits: [...new Set(fits)].slice(0, 3) } : null,
+    uses: sent.own.map((_, i) => pointsIn(String(list(v, 'uses')[i] ?? ''))),
+    open: new Map(list(v, 'open').flatMap((x) => [opened(x, sent.open)].filter((o) => o !== null))),
+    shows: grade && sent.own.length > 0 ? ((6 - Number(grade)) as Depth) : null,
+    care,
+  };
 }
 
 export function passVerdict(raw: string): Verdict | null {
