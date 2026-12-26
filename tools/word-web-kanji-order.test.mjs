@@ -241,6 +241,7 @@ function levelApp(level, extra = {}) {
       'lessonLaneIds',
       'lessonOrder',
       'decksInOrder',
+      'guidedDoorLine',
       'lessonsDeckRow',
     ]),
     corridorDeclarations('modules/library.mjs', ['shelfDailySix']),
@@ -504,6 +505,18 @@ test('the deck list: the deck at the level first; below N2, where no deck lies, 
   expect([...ids('N2')]).toEqual(['n2', 'n1', ...rest]);
   expect([...ids('N5')]).toEqual(['N5 words · in short lessons', '706 words', 'n2', 'n1', ...rest]);
   expect(ids('N3')[0]).toBe('N3 words · in short lessons');
+});
+
+test('the guided practice says it has N2 only when another level is chosen', () => {
+  const line = (level) => {
+    const run = room(level);
+    run('tx = (ja, en) => en');
+    return run('guidedDoorLine()');
+  };
+  expect(line('N5')).toContain('N2 only for now');
+  expect(line('N1')).toContain('N2 only for now');
+  expect(line('N2')).toBe(line(null));
+  expect(line(null)).not.toContain('N2');
 });
 
 test('the shelf’s six: nearest the level, no reading with a review open, none twice; no level, reviewed readings only', () => {
