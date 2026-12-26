@@ -16561,7 +16561,8 @@ function buildListenRow(p) {
     ? tx(...voiceShortOf('decode'))
     : narrationVoiceName());
   listenNote.id = 'listen-note';
-  if (live?.silent) { listenNote.title = live.line; listenRow.dataset.voiceSilent = live.silent; }
+  if (live?.line) listenNote.title = live.line;
+  if (live?.silent) listenRow.dataset.voiceSilent = live.silent;
   const rate = el('button', 'play-rate', `${readAloud.rate}×`);
   rate.type = 'button';
   rate.id = 'listen-rate';
