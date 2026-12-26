@@ -2674,6 +2674,10 @@ const WATCH = `(() => {
   window.__kpSeen = [];
   new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('kp-ghost')) window.__kpSeen.push({ cls: n.className, id: n.id, ids: n.querySelectorAll('[id]').length, hidden: n.getAttribute('aria-hidden'), inert: n.inert }); })
     .observe(document.body, { childList: true, subtree: true });
+  // the arriving card carries its class for 120 ms only: noted as it happens, never looked for afterwards
+  window.__kpArrived = 0;
+  new MutationObserver((list) => { for (const m of list) if (m.target.id === 'kp-card' && m.target.classList.contains('kp-arrive')) window.__kpArrived += 1; })
+    .observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
 })()`;
 
 function verifyLevels(decks) {
@@ -2947,7 +2951,7 @@ async function verifyVisual(browser, base) {
       ev('pointerdown', 100, 100); ev('pointermove', 160, 102); const mid = { transform: n.style.transform, swipe: n.dataset.swipe }; ev('pointermove', 230, 104); ev('pointerup', 230, 104); return mid; })()`);
     await o.page.waitForSelector('#kp-reveal');
     const advanced = await o.page.evaluate(`(() => { const i = document.querySelector('.kp-progress i'); return { seen: window.__kpSeen.length, count: document.querySelector('.kp-count').textContent, total: +document.querySelector('.kp-count').textContent.split('/')[1], rail: getComputedStyle(i).transform, width: i.getBoundingClientRect().width, track: i.parentElement.getBoundingClientRect().width,
-      arrive: document.getElementById('kp-card').classList.contains('kp-arrive'), log: JSON.parse(localStorage.getItem('bunki-cloze:kotoba-mine') || '{"log":[]}').log.length }; })()`);
+      arrive: window.__kpArrived > 0, log: JSON.parse(localStorage.getItem('bunki-cloze:kotoba-mine') || '{"log":[]}').log.length }; })()`);
     const moved = await o.page.evaluate(REDUCED_MOTION());
     await o.page.waitForTimeout(200);
     const settled = await o.page.evaluate(REDUCED_MOTION());

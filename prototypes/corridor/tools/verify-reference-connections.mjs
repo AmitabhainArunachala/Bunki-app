@@ -91,6 +91,7 @@ const entry = async (word = '学校', collection = 'jlpt:N5') => {
 const nodeIs = async (node) => page.waitForFunction((value) => document.querySelector('.sheet')?.dataset.node === value, node);
 const focusedText = () => page.evaluate(() => document.activeElement.textContent);
 const sheetScroll = () => page.locator('.sheet').evaluate((n) => n.scrollTop);
+const backAt = async (pressed) => { const now = await sheetScroll(); assert.ok(Math.abs(now - pressed) <= 3, `the page stands at ${now}, the press was at ${pressed}`); };
 const stable = async () => {
   // Two frames allow the sheet's explicit restore to settle, not a timed sleep.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -103,6 +104,17 @@ const press = async (door) => {
   }, { capture: true, once: true }));
   await door.click();
   return page.evaluate(() => window.__pressedAt);
+};
+/** Opens an example taken from this article: only such a sentence leads back to one. The bank's may stand before it, and it
+ * may wait in a fold (More examples, or the one for hard subjects), which a reader opens first. */
+const openArticleSentence = async (id) => {
+  await completeEntry();
+  const door = page.locator(`.sheet .example[data-passage=${JSON.stringify(id)}] .sent-door`).first();
+  for (const fold of await page.locator('.sheet .more-examples:not([open]) > summary').all()) {
+    if (await door.isVisible()) break;
+    await fold.click();
+  }
+  await door.click();
 };
 const capture = async (name) => { await stable(); if (shots) await page.screenshot({ path: resolve(shots, `${name}.png`) }); };
 // A word page takes its complete entry by drawing itself again when the bank's examples and the dictionary's senses
@@ -161,12 +173,12 @@ try {
     const part = page.locator('[data-component]').first(); const label = await part.innerText();
     await part.scrollIntoViewIfNeeded(); await stable(); const scroll = (await press(part)).sheet;
     await page.waitForSelector('.sheet[data-node^="radical:"]'); await capture('after-mobile-component');
-    const family = page.locator('.sheet .t-kanji').last(); const familyLabel = await family.textContent(); await family.click();
+    const family = page.locator('.sheet .radical-grid button').last(); const familyLabel = await family.textContent(); await family.click();
     await page.waitForSelector('.sheet[data-node^="kanji:"]'); await page.click('#sheet-back'); await stable();
     assert.equal(await focusedText(), familyLabel);
     await page.click('#sheet-back'); await nodeIs('kanji:学'); await stable();
     assert.equal((await focusedText()).replace(/\n/g, ''), label.replace(/\n/g, ''));
-    assert.ok(Math.abs(await sheetScroll() - scroll) <= 3);
+    await backAt(scroll);
     await page.click('#sheet-back'); await nodeIs('word:学校');
     assert.match(await focusedText(), /学/);
   });
@@ -177,7 +189,7 @@ try {
     await compound.scrollIntoViewIfNeeded(); await stable(); const scroll = (await press(compound)).sheet;
     await page.waitForSelector('.sheet[data-node^="word:"]'); await page.click('#sheet-back'); await nodeIs('kanji:人'); await stable();
     assert.equal(await page.locator('.compound').count(), count); assert.equal(await focusedText(), label);
-    assert.ok(Math.abs(await sheetScroll() - scroll) <= 3); await capture('after-expanded-compound-return');
+    await backAt(scroll); await capture('after-expanded-compound-return');
   });
   await check('canonical level chips open complete reference collections and return through browser Back', async () => {
     await entry(); await page.click('[data-reference-door="jlpt:N5"]');
@@ -216,7 +228,7 @@ try {
     await boot(); await page.locator('[data-passage="wikinews:1403"]').first().click(); await page.waitForSelector('#reader .tok');
     await page.click('#back'); await openShelfDoor(page, '#levels-link'); await page.click('[data-reference-collection="jlpt:N4"]');
     await page.fill('#reference-search', '世界'); await page.click('[data-entry-id="世界"]'); await nodeIs('word:世界');
-    await page.locator('.sent-door').first().click(); await page.waitForSelector('#sent-home');
+    await openArticleSentence('wikinews:1403'); await page.waitForSelector('#sent-home');
     const sentence = await page.locator('.sent-reader').innerText(); await page.click('#sent-home');
     await page.waitForSelector('#reader'); assert.ok((await page.locator('main').innerText()).includes('知床'));
     await capture('after-source-article'); await page.click('#source-entry-return');
@@ -346,7 +358,7 @@ try {
     await page.click('#chrome-search');
     await page.fill('#nav-search-input', word); await page.press('#nav-search-input', 'Enter');
     await nodeIs(`word:${word}`);
-    await page.locator('.sent-door').first().click();
+    await openArticleSentence(article.id);
     await page.waitForSelector('#sent-home');
     const sentence = await page.locator('.sent-reader').innerText();
     await page.click('#sent-home');
