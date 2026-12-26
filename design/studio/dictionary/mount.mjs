@@ -717,7 +717,7 @@ export function mount(host, word, app) {
       }
       face.append(one, two);
       const src = el('p', 'From ', 'small');
-      const cites = [...c.sources.map((s) => [s.source_type === 'ai_draft' ? `AI draft (${s.what})` : `${s.source} (${s.what}, ${s.license})`, s.url]), ...(c.picture ? [[`${c.picture.maker}, ${c.picture.title} (${c.picture.license})`, c.picture.url]] : [])];
+      const cites = [...c.sources.map((s) => [s.source_type === 'ai_draft' ? `Written for Bunki by AI (${s.what})` : `${s.source} (${s.what}, ${s.license})`, s.url]), ...(c.picture ? [[`${c.picture.maker}, ${c.picture.title} (${c.picture.license})`, c.picture.url]] : [])];
       cites.forEach(([t, u], i) => src.append(i ? ' · ' : '', u ? link(t, u) : t));
       const acts = el('div', '', 'acts');
       acts.append(button(had || said ? 'Save the change' : 'Save this card', 'go1', () => {
