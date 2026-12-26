@@ -199,7 +199,8 @@ const cut = (texts, out) => {
   });
 };
 
-describe('a day from folder to shelf', () => {
+// 1.6 seconds on a Mac, over the usual 5 on a shared runner that draws two browsers beside it
+describe('a day from folder to shelf', { timeout: 30_000 }, () => {
   let work;
   let days;
   const put = (path, value) => {
