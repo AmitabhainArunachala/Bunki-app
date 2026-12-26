@@ -184,6 +184,14 @@ jobs:
       - name: Validate the full schedule and list missing release timings
         if: ${{ !cancelled() }}
         run: node scripts/ci/battery.mjs plan --scope full --out "$RUNNER_TEMP/core-plan.json"
+      # The gate-evidence contract launches a real pytest child with the receipt plugin.
+      - uses: actions/setup-python@v5
+        if: ${{ !cancelled() }}
+        with:
+          python-version: '3.12'
+      - name: Install pytest for the release evidence contract
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install pytest==8.4.2
       - name: Check release, proof and retry contracts with complete Node test results
         if: ${{ !cancelled() }}
         run: >-

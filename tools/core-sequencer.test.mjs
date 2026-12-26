@@ -55,6 +55,8 @@ describe('the parts of next / core', () => {
     const required = jobs.walls.steps.filter((step) => !step['continue-on-error']);
     expect(required.some((step) => step.run?.includes('battery.mjs plan --scope full'))).toBe(true);
     const suite = required.find((step) => step.run?.includes('run-node-suite.mjs'));
+    const setup = required.slice(0, required.indexOf(suite));
+    expect(setup.some((step) => step.run?.includes('python3 -m pip install pytest=='))).toBe(true);
     expect(suite.run.split(' -- ')[1].trim().split(/\s+/u)).toEqual(
       expect.arrayContaining([
         'scripts/release/release.test.mjs',
