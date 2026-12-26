@@ -769,28 +769,33 @@ test('measured healthy canonical gate durations stay below half their selected t
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
   );
+  // Every gap is named in one run: a gate that never passed has no healthy duration, and only its own pass gives one.
+  const open = [];
   for (const original of batteryGates('/unused', {})) {
     const measured = timings.gates.find((g) => g.name === original.name);
-    assert(measured, `Missing scheduling measurement for ${original.name}`);
-    assert.notEqual(
-      measured.measurementStatus,
-      'unmeasured',
-      `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
-    );
-    assert(
-      Number.isFinite(measured.maxSeconds) && measured.maxSeconds > 0,
-      `Missing observed duration for ${original.name}`,
-    );
+    if (!measured) {
+      open.push(`Missing scheduling measurement for ${original.name}`);
+      continue;
+    }
+    if (measured.measurementStatus === 'unmeasured') {
+      open.push(
+        `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
+      );
+      continue;
+    }
+    if (!Number.isFinite(measured.maxSeconds) || !(measured.maxSeconds > 0)) {
+      open.push(`Missing observed duration for ${original.name}`);
+      continue;
+    }
     const selected = gateForShard(
       original,
       plan.shards.find((s) => s.gates.includes(original.name)),
       {},
     );
-    assert(
-      measured.maxSeconds * 1000 < selected.timeoutMs / 2,
-      `${original.name} healthy duration approaches timeout`,
-    );
+    if (!(measured.maxSeconds * 1000 < selected.timeoutMs / 2))
+      open.push(`${original.name} healthy duration approaches timeout`);
   }
+  assert.deepEqual(open, []);
 });
 
 test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {
