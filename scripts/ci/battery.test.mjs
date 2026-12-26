@@ -1261,6 +1261,8 @@ test('scheduling budgets bind all 217 actual descriptor ceilings and normalized 
     assert(shard.budget.jobTimeoutMinutes <= SCHEDULING_POLICY.hostedJobMinutes);
   }
   // Current slow gates retain their authoritative descriptor floors; no timing weight supplies a ceiling.
+  const unit = plan.shards.find((s) => s.gates.includes('vitest'));
+  assert(unit.budget.gateTimeouts.find((g) => g.name === 'vitest').timeoutMs > 2 * 47 * 60 * 1000);
   const long = plan.shards.find((s) => s.gates.includes('reading-truth-webkit'));
   assert(
     long.budget.gateTimeouts.find((g) => g.name === 'reading-truth-webkit').timeoutMs >=

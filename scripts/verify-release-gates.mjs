@@ -514,7 +514,10 @@ export function batteryGates(out, env = process.env) {
       requiredPath: tool('reading-position.test'),
     },
     node('reading-position-integration', tool('verify-record-reading-position')),
-    npm('vitest', 'test'),
+    // This gate runs the whole suite, including the shared-study browser checks.
+    // Run 51887804879 hit the 20 min default. The last unsplit core run
+    // (51808879720) took 47 min for this step. Keep the usual 2x headroom.
+    { ...npm('vitest', 'test'), timeoutMs: 100 * 60 * 1000 },
     {
       name: 'desktop-host',
       command: process.execPath,

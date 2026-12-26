@@ -155,6 +155,12 @@ function collectRtRules(file, decls) {
 function allowedRtRule(rule) {
   const key = `${rule.file}|${rule.selector}|${rule.prop}`;
   if (RT_ALLOWED.has(key) || /kp-sentence\.kp-enter :is\(\.kp-target, rt\)/.test(key)) return true;
+  // Compound dates lay out the base and its reading as separate flex items.
+  // Only the four layout declarations on that exact child may vary from global rt.
+  if (rule.file === 'rooms/motion.css' && rule.selector === 'ruby.calendar-reading > rt') {
+    const layout = { margin: '0', 'max-inline-size': '100%', 'white-space': 'normal', 'pointer-events': 'none' };
+    return rule.chain.length === 1 && rule.chain[0] === rule.selector && layout[rule.prop] === rule.value;
+  }
   const hidden = '#reader:not(.fg-always) rt.hidden-rt';
   const held = `${hidden}[data-touch-fading]`;
   const reduced = '@media (prefers-reduced-motion: reduce)';

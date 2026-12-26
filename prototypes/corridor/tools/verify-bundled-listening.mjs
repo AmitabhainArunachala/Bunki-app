@@ -1,13 +1,10 @@
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { exactReaderStage, renderedPassageSurfaces } from './reader-stage-support.mjs';
 /** Bundled reading and explicit text practice through normal controls, and the sentence
- * listening lock: the voice is Kore (Charon second), and the shipped catalog names no cue until the
- * locked clips are rendered, so the listening mode explains the absence with Kore/Charon in its
- * accessible description and requests nothing. Two controls (V, 2026-10-17) prove that check can see
- * a cue at all, since an empty catalog would pass it trivially: a catalog naming a cue in the locked
- * voice, served with real bytes, must be offered, fetched and bound — and so FAIL the lock check; the
- * same cue in the withdrawn Ami shape must still be refused and request nothing. (The old control
- * re-allowed Ami by rewriting a roster literal that V removed, so it had become a no-op.)
+ * listening lock. The shipped catalog offers no recordings. A synthetic catalog with a locked
+ * voice must still trigger our offered-control assertion. Its clips lack a current Japanese
+ * source binding, so confirmation must refuse them before a fetch or a write. The withdrawn
+ * Ami shape must be rejected even earlier, before the listening option appears.
  * Persistent profiles, real record output, no injected learner state or provider responses.
  * This is a scoped technical subjourney. */
 import { openShelfDoor } from './shelf-tools-support.mjs';
@@ -29,23 +26,7 @@ import { buildListeningCues, listeningSentences } from './build-listening-cues.m
 import { runtimeLock, voiceForRole } from './voice-lock.mjs';
 import { DEVICE_TUTOR, setUpDeviceTutor } from './tutor-fixture-support.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
+import { restoreExportedBackup } from './record-fixture-support.mjs';
 
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable staged KAIRO_SITE_DIR');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
@@ -112,12 +93,12 @@ const controlCatalogs = (() => {
 })();
 const listeningControls = '#sentence-choose-listening, #sentence-add-listening, #sentence-listening-start, #sentence-listening-play';
 async function listeningLocked(page, requested) {
+  assert.equal(await page.locator(listeningControls).count(), 0, 'No listening control is offered');
   const pending = page.locator('#sentence-listening-pending');
   await pending.waitFor({ timeout: 5000 });
   assert.equal(await pending.innerText(), 'No recording for this sentence');
   assert.equal(await pending.getAttribute('aria-description'), 'Approved voices: Sakura, Asahi, Aki, Takumi.',
     'The pending sentence keeps the locked voice provenance in its accessible description');
-  assert.equal(await page.locator(listeningControls).count(), 0, 'No listening control is offered');
   assert.deepEqual(requested.filter(path => path.startsWith('/audio/s/')), [], 'No sentence recording is requested');
 }
 async function ready(page) {
@@ -315,13 +296,13 @@ for (const engine of engines) for (const width of sizes) {
     const restarted = await snapshot('restarted'); unchanged(completed, restarted,
       ['taken', 'srs', 'revlog', 'sentencePractice', 'teacherContexts', 'teacherDrafts', 'readingSettings']);
     await page.locator('#sentence-practice-back').click();
+    await visitRecord(page);
     const pendingDownload = page.waitForEvent('download'); await page.locator('#export-store').click();
     const backup = await pendingDownload, backupPath = join(out, 'bundled-listening-backup.json'); await backup.saveAs(backupPath);
     assert.deepEqual(JSON.parse(readFileSync(backupPath)).record.sentencePractice, completed.sentencePractice);
     await close(); profile = 'profile-restored'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
-    await shelf(page); await visitRecord(page); const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-    await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupPath);
-      await page.waitForFunction(old => performance.timeOrigin !== old && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+    await shelf(page); await visitRecord(page);
+    await restoreExportedBackup(page, backupPath);
     // Warm the original source through its actual action before disconnecting.
     await openSaved(); await page.locator('.learning-source summary').click(); await page.locator('#learning-source-return').click(); await returned(page);
     await page.locator('#reader-source-back').click(); await page.locator('#sentence-production-text').waitFor();
@@ -385,17 +366,20 @@ for (const engine of engines) for (const [name, catalog] of [['locked-cue-offere
     await exactReaderStage(page, sourceToken(page), { word: WORD, index: INDEX, reading: 'まど', evidenceDir: OUT }); await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click();
     await page.locator('#sentence-practice-confirm').waitFor();
     if (name === 'locked-cue-offered-control') {
-      await page.locator('#sentence-choose-listening').check();
-      await page.locator('#sentence-practice-confirm').click(); await page.locator('#sentence-listening-start').waitFor();
-      let lockFailure = null;
-      try { await listeningLocked(page, requested); } catch (error) { lockFailure = error.message; }
-      assert(lockFailure, 'The lock check fails when a cue in the locked voice is offered');
-      const fetched = requested.filter(path => path.startsWith(`/audio/s/${CUE_VOICE}/`));
-      assert(fetched.length > 0, 'Confirming the listening mode fetched the locked voice\u2019s clip');
-      const record = await waitForAppRecord(page, value => value.sentencePractice?.entries?.some(entry => entry.plan.listeningCue));
-      const cue = record.sentencePractice.entries.find(entry => entry.plan.listeningCue).plan.listeningCue;
+      assert(requested.includes('/audio/sentence-cues.json'), 'The control catalog was consulted');
+      const { cue } = catalog.passages[MORNING].sentences.find(row => row.start <= INDEX && INDEX < row.end);
       assert.equal(cue.voice, CUE_VOICE); assert.equal(cue.model, LOCK.model); assert.equal(cue.speakerRole, 'example');
-      Object.assign(result, { lockFailure, fetched, boundCue: { voice: cue.voice, model: cue.model, path: cue.path } });
+      assert.equal(cue.sha256, hash(readFileSync(join(SITE, cue.path.replace(`audio/s/${CUE_VOICE}/`, 'audio/s/ami/')))));
+      const before = await readAppRecordSnapshot(page);
+      await page.locator('#sentence-choose-listening').check();
+      await assert.rejects(listeningLocked(page, requested), /No listening control is offered/);
+      await page.locator('#sentence-practice-confirm').click();
+      await page.locator('#sentence-practice-status').filter({ hasText: 'Practice could not be saved. Your text is kept here.' }).waitFor();
+      assert.equal(await page.locator('#sentence-listening-start, #sentence-listening-play').count(), 0);
+      const fetched = requested.filter(path => path.startsWith('/audio/s/'));
+      assert.deepEqual(fetched, [], 'An unbound clip must never be downloaded');
+      unchanged(before.record, (await readAppRecordSnapshot(page)).record, ['sentencePractice', 'taken', 'srs', 'revlog', 'stats', 'lists']);
+      Object.assign(result, { offered: true, rejectedBeforePlayback: true, fetched, unboundCue: cue });
     } else {
       await page.waitForTimeout(500);
       assert.equal(await page.locator('#sentence-choose-listening').count(), 0, 'A withdrawn-voice cue is never offered');

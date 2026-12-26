@@ -18,26 +18,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
-import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertFreshReviewAttempt, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
+import { restoreExportedBackup } from './record-fixture-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable, already built KAIRO_SITE_DIR');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
@@ -54,7 +39,8 @@ const verifyFiles = () => {
 };
 verifyFiles();
 const verifierSha256 = sha(readFileSync(new URL(import.meta.url)));
-const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs', 'navigation-runtime-support.mjs', 'save-memory-support.mjs'];
+const helperFiles = ['browser-audio-silence.mjs', 'record-test-support.mjs', 'navigation-runtime-support.mjs',
+  'save-memory-support.mjs', 'record-fixture-support.mjs', 'restore-journey-support.mjs'];
 const helperSha256 = Object.fromEntries(helperFiles.map(file => [file, sha(readFileSync(new URL(file, import.meta.url)))]));
 const requiredAssets = ['corridor.js', 'corridor.css', 'sentence-practice.mjs', 'teacher-context.mjs', 'modules/learning-core.mjs'];
 for (const path of requiredAssets) assert(artifactFiles.has(path), `Candidate omits ${path}`);
@@ -445,7 +431,7 @@ async function openSaved(fixture, entry) {
 async function startReview(fixture, entry) {
   const before = await readAppRecordSnapshot(fixture.page);
   await fixture.page.locator('#sentence-review-start').click(); await fixture.page.locator('#sentence-recall-answer').waitFor();
-  assert.deepEqual(await fixture.page.evaluate(() => window.__KAIRO_SRS__.session()), { queue: 1, ix: 0, deferred: 0 });
+  await assertFreshReviewAttempt(fixture.page);
   await faceDown(fixture, entry);
   retained(before, await readAppRecordSnapshot(fixture.page));
 }
@@ -475,8 +461,7 @@ async function againReturns(fixture, entry, session) {
   assert.equal(await page.locator('[data-review-wait]').count(), 0, 'Again holds no countdown');
   assert.match(await page.locator('#review-pause').innerText(), /^1 word is in a learning step \(the next is due in /u);
   assert.equal(await page.locator('#review-ahead').count(), 1, 'The close offers the step now, early');
-  assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.session()),
-    { queue: session.queue + 1, ix: session.ix + 1, deferred: session.deferred }, 'Again reinserts the card as the next item');
+  await assertFreshReviewAttempt(page, session);
 }
 async function answer(fixture, entry, text, { revealed = false, mustRepeat = false, label } = {}) {
   const page = fixture.page, before = await readAppRecordSnapshot(page);
@@ -611,9 +596,9 @@ async function exportUi(fixture) {
   return { before, after, file, backup };
 }
 async function importUi(fixture, file) {
-  await tray(fixture); const page = fixture.page, timeOrigin = await page.evaluate(() => performance.timeOrigin), start = fixture.assetLoads.length;
-  await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(file);
-    await page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+  await tray(fixture);
+  const start = fixture.assetLoads.length;
+  await restoreExportedBackup(fixture.page, file);
   await ready(fixture); await attestRuntime(fixture, start, 'actual-ui-import-reload');
 }
 
@@ -779,8 +764,10 @@ async function ordinary(fixture) {
   await close(fixture); fixture.profile = 'profile-recovery-point'; await launch(fixture);
   retained(checkpoint, await snapshot(fixture, 'closed-local-checkpoint-reopened'));
   await importUi(fixture, exported.file);
-  const restored = await snapshot(fixture, 'ordinary-ui-same-installation-restore'), expected = { ...exported.before.record };
-  assert.deepEqual(restored.record, expected, 'Restore recovers every exact portable root, including absent draft libraries');
+  await waitForAppRecord(fixture.page, record => record.m4Journey?.retired?.id === exported.before.record.m4Journey.id);
+  const restored = await snapshot(fixture, 'ordinary-ui-same-installation-restore');
+  assert.equal(restored.revision, checkpoint.revision + 2, 'Only the restore and journey retirement may write');
+  assertRestoredJourney({ checkpoint, after: restored, expectedRecord: exported.before.record, manifest });
   assert.deepEqual(restored.archive, exported.before.archive); authorityUnchanged(checkpoint, restored);
   assert(restored.record.sentencePractice.responses.length > checkpoint.record.sentencePractice.responses.length);
   assert(restored.record.sentencePractice.grades.length > checkpoint.record.sentencePractice.grades.length);

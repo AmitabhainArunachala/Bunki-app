@@ -5,6 +5,21 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 
+/** Sentence and source reviews start face down. Again queues a distinct attempt. */
+export async function assertFreshReviewAttempt(page, previous) {
+  const session = await page.evaluate(() => window.__KAIRO_SRS__.session());
+  assert.ok(session?.attemptId, 'Each review has an attempt ID');
+  assert.notEqual(session.attemptId, previous?.attemptId, 'Again must start a new attempt');
+  assert.deepEqual(session, {
+    queue: previous ? previous.queue + 1 : 1,
+    ix: previous ? previous.ix + 1 : 0,
+    deferred: previous?.deferred ?? 0,
+    attemptId: session.attemptId,
+    revealed: false,
+    promptMode: null,
+  });
+}
+
 export async function readAppRecordSnapshot(page) {
   // Playwright's object codec drops own __proto__ keys; cross as JSON text.
   const text = await page.evaluate(async () => {

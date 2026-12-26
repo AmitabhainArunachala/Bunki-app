@@ -188,20 +188,15 @@ async function snapshot(fixture, name) {
 
 async function shelf(page) {
   const view = await page.locator('body').getAttribute('data-view');
-  if (view === 'drift') {
-    await page.locator('#tab-read').click();
-  } else if (view !== 'shelf') {
+  if (view !== 'shelf') {
     assert.notEqual(view, 'review', 'Leave review with its explicit session control');
-    for (
-      let step = 0;
-      step < 4 && (await page.locator('body').getAttribute('data-view')) !== 'shelf';
-      step += 1
-    ) {
-      await page.locator('#back').click();
-      if ((await page.locator('body').getAttribute('data-view')) === 'drift') {
-        await page.locator('#tab-read').click();
-      }
+    if (view !== 'drift') {
+      // Each tutor visit can leave a reader and a word sheet on the Back stack.
+      const home = (await page.locator('#sheet').isVisible()) ? '#sheet-home' : '#bar-home';
+      await page.locator(home).click();
+      await page.waitForFunction(() => document.body.dataset.view === 'drift');
     }
+    await page.locator('#tab-read').click();
   }
   await page.waitForFunction(() => document.body.dataset.view === 'shelf');
   await openShelfTools(page);

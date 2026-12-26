@@ -276,7 +276,7 @@ try {
       assert.equal(fault.fired, 1, 'The real target restore transaction reached the quota fault');
       const after = await state(page);
       assert.deepEqual(after, before, 'The rejected transaction leaves record, archive, revision and source fences unchanged');
-      assert.match(await page.locator('#store-alert').textContent(), /record is protected|could not be confirmed/);
+      assert.match(await page.locator('#store-alert').textContent(), /We couldn’t confirm the import\. Reload to check your record\./);
       await page.reload();
       await page.waitForFunction(() => document.body.dataset.ready === '1');
       assert.deepEqual(await state(page), before, 'Reload does not replay the rejected restore');

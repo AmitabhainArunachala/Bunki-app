@@ -313,7 +313,9 @@ const ROWS = {
     try {
       await finder(page);
       await openEntry(page, '生');
-      const entryState = await page.locator('#sheet [data-kanji-readings]').getAttribute('data-kanji-readings', { timeout: 3000 }).catch(() => null);
+      const entry = page.locator('#sheet[data-node="kanji:生"] dl.kj-readings[data-kanji-readings="failed"]');
+      await entry.waitFor({ state: 'visible', timeout: 15000 });
+      const entryState = await entry.getAttribute('data-kanji-readings');
       const lesson = await strokeRoomReadings(page);
       const status = await page.locator('#stroke-readings-status').innerText({ timeout: 3000 }).catch(() => '');
       const retry = page.locator('#stroke-readings-retry');
