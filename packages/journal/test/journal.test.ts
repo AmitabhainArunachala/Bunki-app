@@ -11,8 +11,8 @@ import {
   mended,
   more,
   open,
-  ownQuestion,
-  OWN_QUESTIONS,
+  opener,
+  ownLead,
   pass,
   pieces,
   PLAIN_HINT,
@@ -182,6 +182,10 @@ describe('a session', () => {
           tries: [],
           shown: true,
           also: null,
+          again: null,
+          stands: false,
+          hintEn: '',
+          point: 'o-object' as const,
         },
       ],
       missing: [{ en: 'receipt', ja: 'レシート', reading: 'れしーと', kept: true }],
@@ -236,22 +240,57 @@ describe('what the model is asked', () => {
     expect(said.match(/<<<PAGE/g)).toHaveLength(1);
   });
 
-  it('takes only its three questions from outside', () => {
+  it('takes only its six questions from outside', () => {
     expect(accept({ kind: 'look', page: TEXT })).toEqual({ kind: 'look', page: TEXT });
-    expect(accept({ kind: 'question', page: '', asked: ['a', 3] })).toMatchObject({ asked: ['a'] });
+    const lead = {
+      kind: 'lead',
+      page: '',
+      question: 'どこ？',
+      asked: ['a', 3],
+      level: 2,
+      weave: 'nonsense',
+      used: ['b', null],
+      typed: 'yes',
+    };
+    const plain = { weave: null, used: ['b'], typed: false, again: [], middle: 2 };
+    const taken = { ...lead, asked: ['a'], ...plain };
+    const close = {
+      kind: 'close',
+      page: 'x',
+      fits: [1],
+      open: ['a'],
+      own: 'b',
+      wants: 'x'.repeat(7),
+    };
+    const kept = { fits: [], open: ['a'], own: [], asked: [], wants: null };
+    expect(accept(close)).toEqual({ kind: 'close', page: 'x', ...kept });
+    expect(accept({ ...close, page: ' ' })).toBeNull();
+    expect(accept(lead)).toEqual(taken);
+    expect(accept({ ...lead, question: 'x'.repeat(81) })).toEqual({ ...taken, question: null });
+    const drill = { kind: 'drill', page: 'x', point: 'wa-ga', as: 'gap', level: 1, used: [] };
+    expect(accept(drill)).toEqual(drill);
+    const judge = { kind: 'judge', page: 'x', point: 'wa-ga', task: 't', answer: '', tried: 'y' };
+    expect(accept(judge)).toEqual(judge);
     for (const v of [
       null,
       {},
       { kind: 'look', page: ' ' },
       { kind: 'run', page: 'x' },
+      { ...drill, point: 'toString' },
+      { ...drill, as: 'hear' },
+      { ...lead, level: 9 },
       { kind: 'look', page: 'x'.repeat(6001) },
     ])
       expect(accept(v)).toBeNull();
   });
 
-  it('has a question of its own when nobody answers', () => {
-    expect(ownQuestion([])).toBe(OWN_QUESTIONS[0]);
-    expect(ownQuestion([OWN_QUESTIONS[0]!])).toBe(OWN_QUESTIONS[1]);
-    expect(ownQuestion([...OWN_QUESTIONS])).not.toBe('');
+  it('has steps of its own when nobody answers, on every level', () => {
+    for (const level of [1, 2, 3] as const) {
+      const asked: string[] = [];
+      for (let n = 0; n < 5; n += 1) asked.push(ownLead(asked, level).ja);
+      expect(new Set(asked).size).toBe(5);
+      expect(ownLead(asked, level).ja).not.toBe('');
+      for (let n = 1; n < 9; n += 1) expect(opener(n, level).ja).not.toBe(opener(n + 1, level).ja);
+    }
   });
 });

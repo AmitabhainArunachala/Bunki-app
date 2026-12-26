@@ -1,4 +1,7 @@
-import type { Missing, Reply, Slip } from './types';
+import { isPoint, named, type PointId } from './points';
+import { HOLE, type Drill } from './record';
+import type { Closed, Closing } from './fade';
+import type { Depth, Form, Missing, Reply, Slip, Span, Verdict } from './types';
 
 /**
  * The wall between the model and the page. What the model sends is a proposal. A quotation that
@@ -8,6 +11,7 @@ const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const LONGEST = { quote: 120, better: 160, hint: 200, why: 300, word: 60 };
 /** Stands in for a hint that gives the answer away. The correction itself is not lost. */
 export const PLAIN_HINT = 'ここをもう一度読んでみてください。どこを変えますか。';
+export const PLAIN_HINT_EN = 'Read this bit once more. What would you change?';
 const MOST_SLIPS = 10;
 const MOST_WORDS = 12;
 
@@ -76,8 +80,17 @@ function slip(page: string, v: unknown): Slip | null {
   const why = text(v, 'why', LONGEST.why);
   if (!quote || !better || !hint || !why) return null;
   if (!page.includes(quote) || quote === better || !JAPANESE.test(better)) return null;
-  const told = tells(hint, better) || tells(hint, changed(quote, better));
-  return { quote, better, hint: told ? PLAIN_HINT : hint, why };
+  const answer = changed(quote, better);
+  const told = (h: string): boolean => tells(h, better) || tells(h, answer);
+  const en = text(v, 'hintEn', LONGEST.hint);
+  return {
+    quote,
+    better,
+    hint: told(hint) ? PLAIN_HINT : hint,
+    hintEn: en === null || told(en) ? PLAIN_HINT_EN : en,
+    why,
+    point: isPoint(v['point']) ? v['point'] : 'other',
+  };
 }
 
 function missing(page: string, v: unknown): Missing | null {
@@ -113,4 +126,91 @@ export function pass(page: string, raw: string): Passed | null {
   }
   const care = v['care'] === true;
   return { reply: { slips: care ? [] : slips, missing: care ? [] : words, care }, struck };
+}
+
+/** One step for somebody who wants to be led: a question, a start to write on from, and a few words. */
+export interface Lead {
+  ja: string;
+  en: string;
+  start: string;
+  words: Missing[];
+}
+
+/** An exercise out of the model's hand. What can't be solved or gives itself away never reaches the page. */
+export function passDrill(raw: string, as: Form, point: PointId): Drill | null {
+  const v = read(raw);
+  if (!v) return null;
+  const en = text(v, 'en', 200);
+  const why = text(v, 'why', LONGEST.why) ?? named(point).rule;
+  if (!en) return null;
+  const base = { as, en, why, mine: false };
+  if (as === 'own') {
+    const line = text(v, 'line', 60);
+    return line && JAPANESE.test(line) ? { ...base, line, answer: '', others: [] } : null;
+  }
+  const answer = text(v, 'answer', LONGEST.better);
+  if (!answer || !JAPANESE.test(answer)) return null;
+  const others = list(v, 'others')
+    .filter((o): o is string => typeof o === 'string' && o.length <= LONGEST.better)
+    .slice(0, 5);
+  if (as === 'turn') return { ...base, line: '', answer, others };
+  const line = text(v, 'line', LONGEST.better)?.replace(/[＿_]+/gu, HOLE) ?? '';
+  if (!JAPANESE.test(line)) return null;
+  const holes = line.split(HOLE).length - 1;
+  if (as === 'gap')
+    return holes === 1 && answer.length <= 12 ? { ...base, line, answer, others } : null;
+  if (as === 'mend')
+    return holes === 0 && line !== answer ? { ...base, line, answer, others } : null;
+  return null;
+}
+
+const pointsIn = (names: string | undefined): PointId[] =>
+  [...new Set((names ?? '').split(',').map((x) => x.trim()))].filter(isPoint);
+
+/**
+ * 天気{が}よかった{ので}、|wa-ga,link-sentences|a reason, about the weather: the places in the line,
+ * what stands in it and what it's for, or null when it isn't one of ours letter for letter.
+ */
+function opened(
+  v: unknown,
+  ours: string[],
+): [string, { open: Span[]; points: PointId[]; cue: string | null }] | null {
+  if (typeof v !== 'string') return null;
+  const [line = '', names, what = ''] = v.split('|');
+  const cue = /^[a-z][a-z ,’'-]{2,47}$/iu.test(what.trim()) ? what.trim() : null;
+  const spans: Span[] = [];
+  let ja = '';
+  for (const [all, inside] of line.matchAll(/\{([ぁ-ゖ]{1,6})\}|[^{}]+|[{}]/gu)) {
+    if (all === '{' || all === '}') return null;
+    if (inside !== undefined) spans.push([ja.length, ja.length + inside.length]);
+    ja += inside ?? all;
+  }
+  const left = spans.reduceRight((s, [a, b]) => s.slice(0, a) + s.slice(b), ja);
+  const good = ours.includes(ja) && JAPANESE.test(left);
+  return good ? [ja, { open: spans, points: pointsIn(names), cue }] : null;
+}
+
+/** What comes back at the end of a page: tomorrow's question, and what may be left open next time. */
+export function passClose(raw: string, sent: Closing): Closed | null {
+  const v = read(raw);
+  if (!v) return null;
+  const care = v['care'] === true;
+  const ja = text(v, 'question', 45);
+  const en = text(v, 'en', 140);
+  const fits = list(v, 'fits').flatMap((n) => sent.fits[Number(n) - 1] ?? []);
+  const asks = !care && ja && en && JAPANESE.test(ja) && !sent.asked.includes(ja);
+  const grade = /^N([1-5])$/u.exec(String(v['shows']))?.[1];
+  return {
+    ahead: asks ? { ja, en, fits: [...new Set(fits)].slice(0, 3) } : null,
+    uses: sent.own.map((_, i) => pointsIn(String(list(v, 'uses')[i] ?? ''))),
+    open: new Map(list(v, 'open').flatMap((x) => [opened(x, sent.open)].filter((o) => o !== null))),
+    shows: grade && sent.own.length > 0 ? ((6 - Number(grade)) as Depth) : null,
+    care,
+  };
+}
+
+export function passVerdict(raw: string): Verdict | null {
+  const v = read(raw);
+  if (typeof v?.['fits'] !== 'boolean' || typeof v['why'] !== 'string') return null;
+  return { fits: v['fits'], why: v['why'].trim().slice(0, LONGEST.why) };
 }

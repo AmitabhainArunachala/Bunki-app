@@ -284,6 +284,27 @@ blockquote small {
   font-family: var(--small);
   color: var(--soft);
 }
+.how {
+  margin-top: 0.6rem;
+  color: var(--soft);
+}
+.how .both,
+.morrow .both {
+  align-items: flex-start;
+}
+/* alone: ink instead of indigo, and the question stands small and grey over the empty sheet */
+[data-half='alone'] .ways .on {
+  background: var(--ink);
+}
+.quiet-ask {
+  font-size: 1.12rem;
+  color: var(--soft);
+}
+.morrow {
+  min-height: 3.2rem;
+  font-size: 1.12rem;
+  color: var(--soft);
+}
 .asked {
   align-self: flex-start;
   padding: 0.7rem 1.2rem;
@@ -462,6 +483,360 @@ mark.word {
   color: var(--ai);
 }
 
+/* where you are */
+.path {
+  display: grid;
+  gap: 0.7rem;
+}
+.path ol {
+  list-style: none;
+  display: flex;
+  gap: 0;
+}
+.path li {
+  flex: 1 1 0;
+  padding: 0.35rem 0.4rem 0.5rem 0;
+  border-top: 4px solid var(--rule);
+  color: var(--soft);
+}
+.path li .both,
+.path p .both,
+.hint .both,
+.ask .both,
+.about .both,
+.soft .both,
+.slip header .both,
+.back li .both,
+summary .both {
+  align-items: flex-start;
+}
+.path .past {
+  border-top-color: var(--ai);
+}
+.path .here {
+  border-top-color: var(--shu);
+  color: var(--ink);
+  font-weight: 600;
+}
+.path p small,
+.hint small,
+.ask small {
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+/* two ways in */
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 2px solid var(--ink);
+}
+.ways button {
+  min-height: 56px;
+  padding: 0.4rem 0.6rem;
+}
+.ways .on {
+  color: #fdf7e8;
+  background: var(--ai);
+}
+.ways button:not(.on):hover {
+  background: rgb(29 78 126 / 0.1);
+}
+.turns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  align-items: stretch;
+}
+.turns button {
+  min-height: 46px;
+  padding: 0.2rem 0.6rem;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+.turns button:disabled {
+  opacity: 0.35;
+}
+.turns .go {
+  margin-left: auto;
+}
+
+.trunk {
+  display: grid;
+  gap: 0.5rem;
+}
+.ask .both {
+  align-items: flex-start;
+}
+.ask {
+  font-size: 1.3rem;
+}
+/* the grey words lie exactly under the sheet, in the same letters, and give it its height */
+.sheet {
+  display: grid;
+}
+.sheet > * {
+  grid-area: 1 / 1;
+  min-height: calc(var(--line) * 2);
+}
+.sheet textarea {
+  height: 100%;
+  overflow: hidden;
+}
+.ghost {
+  padding: 0 0.2rem;
+  font-size: 1.32rem;
+  line-height: var(--line);
+  letter-spacing: 0.03em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  z-index: 1;
+}
+.ghost span {
+  color: transparent;
+}
+.ghost b {
+  font-weight: 400;
+  color: rgb(29 78 126 / 0.5);
+}
+.ghost i {
+  font: 1rem/1 var(--small);
+  letter-spacing: 0;
+  color: rgb(29 78 126 / 0.65);
+}
+.along {
+  font-family: var(--small);
+  font-size: 0.8rem;
+  color: var(--soft);
+}
+.along kbd {
+  font: inherit;
+  padding: 0 0.4em;
+  border: 1px solid var(--soft);
+  border-radius: 3px;
+}
+.taps {
+  display: none;
+}
+@media (hover: none) {
+  .taps {
+    display: inline;
+  }
+  .keys {
+    display: none;
+  }
+}
+.tree {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.7rem 1.1rem 0.4rem;
+  background: rgb(255 252 242 / 0.85);
+  border-top: 5px solid var(--ai);
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+.levels > div {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+.levels h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--soft);
+}
+.levels h3 .both {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5em;
+}
+.choice,
+.coming {
+  min-height: 56px;
+}
+.choice {
+  display: grid;
+  align-content: center;
+  padding: 0.25rem 0.6rem 0.35rem;
+  text-align: left;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.choice:hover {
+  border-color: var(--ai);
+}
+.choice.on {
+  border-color: var(--ai);
+  box-shadow: inset 4px 0 0 var(--ai);
+}
+.choice .piece {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.choice small,
+.mend small {
+  font-family: var(--small);
+  color: var(--soft);
+  line-height: 1.35;
+}
+.choice .blank {
+  min-height: 1.65rem;
+  margin-right: 30%;
+  border-bottom: 1px solid var(--soft);
+}
+.coming {
+  border: 1px solid var(--rule);
+  opacity: 0.5;
+  animation: coming 1.2s ease-in-out infinite alternate;
+}
+@keyframes coming {
+  to {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coming {
+    animation: none;
+  }
+}
+.then {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.6rem;
+  align-items: stretch;
+  min-height: 88px;
+  align-content: start;
+}
+.then > small {
+  flex: 1 0 100%;
+  font-family: var(--small);
+  font-size: 0.8rem;
+  color: var(--soft);
+}
+.then .choice {
+  border-style: dashed;
+  border-color: var(--soft);
+}
+.mend {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  border-left: 5px solid var(--shu);
+  background: var(--sheet);
+}
+.mend button:first-child {
+  display: grid;
+  flex: 1;
+  padding: 0.4rem 0.9rem;
+  text-align: left;
+}
+.mend b {
+  color: var(--shu);
+}
+.mend .leave {
+  min-height: 48px;
+  padding: 0 0.9rem;
+  color: var(--soft);
+}
+
+/* what comes back */
+.quiet {
+  min-height: 46px;
+  padding: 0.2rem 0;
+  color: var(--soft);
+  justify-self: center;
+}
+.quiet:hover {
+  color: var(--ink);
+}
+.soft,
+.about {
+  color: var(--soft);
+}
+.slip > .soft {
+  font-family: var(--small);
+  font-size: 0.82rem;
+}
+.about {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--rule);
+}
+.drill {
+  border-top: 5px solid var(--ai);
+}
+.drill header {
+  color: var(--ai);
+  font-weight: 600;
+}
+.drill form {
+  display: grid;
+  gap: 0.9rem;
+}
+.line {
+  font-size: 1.4rem;
+  line-height: 2;
+}
+.line .hole {
+  width: 4.5em;
+  font-size: 1em;
+  text-align: center;
+  border-bottom-color: var(--shu);
+}
+.line.faint {
+  color: var(--soft);
+  opacity: 0.75;
+}
+.line.faint i {
+  border-bottom: 2px solid var(--shu);
+}
+.whole {
+  min-height: calc(var(--line) * 2);
+}
+.mark.stands {
+  background-image: linear-gradient(var(--soft), var(--soft));
+}
+.back {
+  display: grid;
+  gap: 1rem;
+}
+.back h2 {
+  margin: 0;
+}
+.back ul {
+  list-style: none;
+  display: grid;
+}
+.back li {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr auto;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--rule);
+}
+.back li > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.then .soft {
+  font-family: var(--small);
+  font-size: 0.8rem;
+}
+summary {
+  min-height: 46px;
+  cursor: pointer;
+  color: var(--soft);
+}
+.trial {
+  border-style: dashed;
+}
+
 @media (max-width: 900px) {
   :root {
     --line: 2.35rem;
@@ -507,6 +882,29 @@ mark.word {
   }
   .foot button {
     flex: 1 1 auto;
+  }
+  .back li {
+    grid-template-columns: 1fr auto;
+  }
+  .back li > button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .path li {
+    font-size: 0.9rem;
+  }
+  .line {
+    font-size: 1.2rem;
+  }
+  .levels {
+    grid-template-columns: 1fr;
+  }
+  .tree {
+    padding-inline: 0.8rem;
+  }
+  .ways button {
+    padding-inline: 0.3rem;
+    font-size: 0.95rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
