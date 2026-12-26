@@ -566,6 +566,26 @@ test('the shelf’s six: nearest the level, no reading with a review open, none 
   expect(ids(at('N1', '2026-12-27'))).not.toEqual(ids(at('N1')));
 });
 
+test('the shelf’s list: the preview’s candidate readings take their level’s place too; no level, they close the list', () => {
+  const source = readFileSync(new URL('corridor.js', CORRIDOR), 'utf8');
+  const [lines] =
+    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(source);
+  const list = (lean) => {
+    const context = vm.createContext({ lean, storyLevel: (p) => ({ step: p.step }) });
+    vm.runInContext(
+      `const matches = ['N1','N5','N3'].map((step) => ({ step }));
+       const candidateMatches = ['N3','N5','N1'].map((step) => ({ step, new: 1 }));
+       ${lines}
+       globalThis.out = matches.map((p) => p.step + (p.new ? 'c' : ''));`,
+      context,
+    );
+    return [...context.out];
+  };
+  expect(list('N5')).toEqual(['N5', 'N5c', 'N3', 'N3c', 'N1', 'N1c']);
+  expect(list('N1')).toEqual(['N1', 'N1c', 'N3', 'N3c', 'N5', 'N5c']);
+  expect(list(null)).toEqual(['N1', 'N5', 'N3', 'N3c', 'N5c', 'N1c']);
+});
+
 test('Today’s stars: his misses first whatever the level, then the story’s words and the day word’s family nearest it', () => {
   const stars = (level, revlog = []) => {
     const run = room(level, { S: { taken: [], revlog, obslog: [] } });

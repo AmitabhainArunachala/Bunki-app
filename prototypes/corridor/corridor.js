@@ -7695,8 +7695,8 @@ function renderShelfBody(search = null) {
   // or another order is his own choice and stands as it is
   const lean = filters.sort === 'today' && !filters.jlpt ? learnerLevel() : null;
   const leanStep = (p) => { const n = Number(storyLevel(p).step.slice(1)); return n ? Math.abs(n - Number(lean.slice(1))) : 5; };
-  if (lean) matches.sort((a, b) => leanStep(a) - leanStep(b));
   matches.push(...candidateMatches); // PROTOTYPE library110-20261110
+  if (lean) matches.sort((a, b) => leanStep(a) - leanStep(b));
 
   const count=el('p','shelf-results-count',shelfTallyText(matches));count.setAttribute('role','status');controls.append(count);
   // unfiltered, the masthead already carries this same tally: the line stays for assistive tech only
