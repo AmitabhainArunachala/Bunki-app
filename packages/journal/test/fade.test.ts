@@ -54,6 +54,7 @@ const piece = (text: string, way: Way = 'click', less: Less = 0, gaps = GAPS as 
     less,
     open: gaps,
     points: gaps && ['link-sentences'],
+    cue: gaps && 'a reason, about the weather',
   } as Taken;
 };
 /** A finished page of an invented book. */
@@ -83,6 +84,18 @@ describe('the grey fades', () => {
     expect(only(once, '2026-12-21')).toMatchObject({ less: 1, open: GAPS, known: false });
     expect(only(twice, '2026-12-22').less).toBe(2);
     expect(only(thrice, '2026-12-23').less).toBe(3);
+  });
+
+  it('never shows less than the English of a piece for which there is no cue', () => {
+    const mute = (b: Book): Book => ({
+      ...b,
+      pages: b.pages.map((p) => ({ ...p, pieces: p.pieces.map((x) => ({ ...x, cue: null })) })),
+    });
+    expect(only(thrice, '2026-12-23').cue).toBe('a reason, about the weather');
+    expect(only(mute(thrice), '2026-12-23').less).toBe(2);
+    // and is asked about again until there is one
+    expect(closing(mute(thrice), pageOf(thrice)).open).toEqual(['天気がよかったので、']);
+    expect(closing(thrice, pageOf(thrice)).open).toEqual([]);
   });
 
   it('is the writer’s own after two days from the question alone, and stays away', () => {
@@ -149,7 +162,40 @@ describe('how a sentence came', () => {
       { half: 'led', way: 'own', pieces: [], place: { range: [25, 30] } },
     ]);
     expect(JSON.stringify(b.notes)).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/u);
-    expect(closing(b, pageOf(b)).own).toEqual(['寒かった。']);
+    // what was written on from a borrowed piece is one's own as well
+    expect(closing(b, pageOf(b)).own).toEqual(['散歩しました。', '寒かった。']);
+  });
+
+  it('gives a mixed sentence both: the borrowed piece, and the rest in the half it was written in', () => {
+    const { page } = open(emptyBook(), new Date('2026-12-20T09:00:00'), 'p');
+    const led = leaveHalf({ ...page, text: '天気がよかったので、', pieces: [piece(FINE)] }, 'led');
+    const text = '天気がよかったので、散歩しました。とても寒かったです。';
+    const p = leaveHalf({ ...led, text }, 'alone');
+    const b = noteWritten(put(emptyBook(), p), p, { at: 0, day: '2026-12-20' });
+    expect(b.notes).toMatchObject([
+      { half: 'led', way: 'click', own: [{ range: [10, 17], half: 'alone' }], changed: 0 },
+      { half: 'alone', way: 'own', own: [{ range: [17, 27], half: 'alone' }] },
+    ]);
+    expect(sayHow(notedOn(b, p))?.ja).toBe('今日は一つ借りて、二つは自分で。');
+    const all = leaveHalf({ ...led, text }, 'led');
+    const then = noteWritten({ ...b, notes: [] }, all, { at: 0, day: '2026-12-20' });
+    expect(then.notes[0]).toMatchObject({ own: [{ half: 'led' }] });
+  });
+
+  it('doesn’t call it writing when only a letter or two stand between two pieces', () => {
+    const b = day(emptyBook(), '2026-12-20', '天気がよかったので、もう本を読みました。', [
+      piece(FINE),
+      piece(READ),
+    ]);
+    expect(b.notes).toMatchObject([{ own: [] }]);
+    expect(sayHow(notedOn(b, pageOf(b)))?.ja).toBe('今日は二つ借りました。');
+  });
+
+  it('reads a note from before the pieces were told apart', () => {
+    const b = day(emptyBook(), '2026-12-20', `${TEXT}寒かった。`, [piece(FINE)]);
+    const old = JSON.parse(JSON.stringify(b)) as Book;
+    for (const n of old.notes) delete (n as { own?: unknown }).own;
+    expect(notedOn(old, pageOf(old)).map((n) => n.own.length)).toEqual([0, 1]);
   });
 
   it('knows kana typed along with a piece in kanji as that piece', () => {
@@ -167,7 +213,10 @@ describe('how a sentence came', () => {
       {},
       'alone',
     );
-    expect(notedOn(b, pageOf(b))).toMatchObject([{ way: 'click', half: 'led', pieces: [] }]);
+    expect(notedOn(b, pageOf(b))).toMatchObject([
+      { way: 'click', half: 'led', pieces: [], own: [], changed: 1 },
+    ]);
+    expect(sayHow(notedOn(b, pageOf(b)))?.ja).toBe('今日は一つ借りました。');
   });
 
   it('tells the two halves of one page apart, also a line begun in one and ended in the other', () => {
@@ -202,12 +251,14 @@ describe('how a sentence came', () => {
   });
 
   it('is said in one line, without a total', () => {
-    const say = (...ways: Way[]) => sayHow(ways.map((way) => ({ way })))?.ja;
+    const said = (way: Way) => ({ pieces: [{ range: [0, 1] as Span, way, less: 0 as Less }] });
+    const say = (...ways: Way[]) =>
+      sayHow(ways.map((way) => ({ ...said(way), own: [], changed: 0 })))?.ja;
     expect(say('click', 'arrow', 'along', 'own', 'own')).toBe('今日は三つ借りて、二つは自分で。');
     expect(say('own')).toBe('今日の一つは、自分で。');
     expect(say('own', 'own')).toBe('今日は二つ、ぜんぶ自分で。');
     expect(say('along')).toBe('今日は一つ借りました。');
-    expect(say(...Array<Way>(11).fill('own'))).toBe('今日は11文、ぜんぶ自分で。');
+    expect(say(...Array<Way>(11).fill('own'))).toBe('今日は11個、ぜんぶ自分で。');
   });
 });
 
@@ -228,14 +279,23 @@ describe('the end of a page', () => {
   it('takes the gaps only from a line that is ours letter for letter', () => {
     const gaps = said({
       open: [
-        '天気{が}よかった{ので}、|wa-ga, nonsense',
+        '天気{が}よかった{ので}、|wa-ga, nonsense|a reason, about the weather',
         '静{か}で。',
         '{静}かで、',
         '静か{で、',
         7,
       ],
     }).open;
-    expect([...gaps]).toEqual([['天気がよかったので、', { open: GAPS, points: ['wa-ga'] }]]);
+    expect([...gaps]).toEqual([
+      [
+        '天気がよかったので、',
+        { open: GAPS, points: ['wa-ga'], cue: 'a reason, about the weather' },
+      ],
+    ]);
+    for (const cue of ['', '|', '|理由', `|${'long '.repeat(20)}`])
+      expect(
+        said({ open: [`天気{が}よかった{ので}、|wa-ga${cue}`] }).open.get(sent.fits[0]!)?.cue,
+      ).toBeNull();
     expect(said({ open: ['{しずかで}'] }).open.size).toBe(0);
   });
 
@@ -262,7 +322,7 @@ describe('the end of a page', () => {
     b = day(b, '2026-12-22', '寒い。帰った。');
     const got = said({
       shows: 'N4',
-      open: ['天気{が}よかった{ので}、|wa-ga'],
+      open: ['天気{が}よかった{ので}、|wa-ga|a reason'],
       uses: ['i-adjective'],
     });
     b = closed(b, '2026-12-22', got);

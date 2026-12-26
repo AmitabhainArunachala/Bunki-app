@@ -23,7 +23,7 @@ const add = (book: Book, notes: Added[]): Book => ({
 export const wrote = (
   book: Book,
   page: Page,
-  all: Pick<Written, 'half' | 'way' | 'pieces'>[],
+  all: Pick<Written, 'half' | 'way' | 'pieces' | 'own' | 'changed'>[],
   ranges: [number, number][],
   now: When,
 ): Book =>

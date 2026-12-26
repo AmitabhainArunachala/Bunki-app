@@ -168,12 +168,16 @@ const pointsIn = (names: string | undefined): PointId[] =>
   [...new Set((names ?? '').split(',').map((x) => x.trim()))].filter(isPoint);
 
 /**
- * 天気{が}よかった{ので}、|wa-ga,link-sentences: the places in the line and what stands in it, or
- * null when it isn't one of ours letter for letter.
+ * 天気{が}よかった{ので}、|wa-ga,link-sentences|a reason, about the weather: the places in the line,
+ * what stands in it and what it's for, or null when it isn't one of ours letter for letter.
  */
-function opened(v: unknown, ours: string[]): [string, { open: Span[]; points: PointId[] }] | null {
+function opened(
+  v: unknown,
+  ours: string[],
+): [string, { open: Span[]; points: PointId[]; cue: string | null }] | null {
   if (typeof v !== 'string') return null;
-  const [line = '', names] = v.split('|');
+  const [line = '', names, what = ''] = v.split('|');
+  const cue = /^[a-z][a-z ,’'-]{2,47}$/iu.test(what.trim()) ? what.trim() : null;
   const spans: Span[] = [];
   let ja = '';
   for (const [all, inside] of line.matchAll(/\{([ぁ-ゖ]{1,6})\}|[^{}]+|[{}]/gu)) {
@@ -183,7 +187,7 @@ function opened(v: unknown, ours: string[]): [string, { open: Span[]; points: Po
   }
   const left = spans.reduceRight((s, [a, b]) => s.slice(0, a) + s.slice(b), ja);
   const good = ours.includes(ja) && JAPANESE.test(left);
-  return good ? [ja, { open: spans, points: pointsIn(names) }] : null;
+  return good ? [ja, { open: spans, points: pointsIn(names), cue }] : null;
 }
 
 /** What comes back at the end of a page: tomorrow's question, and what may be left open next time. */

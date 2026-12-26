@@ -37,20 +37,32 @@ const restOf = (text: string, piece: Taken): boolean => {
   return false;
 };
 
-/** The half is left, or the page is closed: the sentences that are new since then belong to it. */
+/** The half is left, or the page is closed: what is new since then belongs to it. */
 export function leaveHalf(page: Page, half: Half): Page {
-  const was = (text: string): Half | undefined =>
-    page.halves.find((h) => h.text === text)?.half ??
-    // begun with the choices and finished alone is still a led sentence
-    page.halves.find((h) => h.half === 'led' && !ENDED.test(h.text) && text.startsWith(h.text))
-      ?.half;
-  return {
-    ...page,
-    halves: sentences(page.text).map((text) => ({ text, half: was(text) ?? half })),
-  };
+  const halves = sentences(page.text).map((text): Page['halves'][number] => {
+    const same = page.halves.find((h) => h.text === text);
+    if (same) return same;
+    // begun in one half and written on in another
+    const begun = page.halves.find((h) => !ENDED.test(h.text) && text.startsWith(h.text));
+    const before = begun
+      ? (begun.alone ?? (begun.half === 'alone' ? [0, begun.text.length] : null))
+      : null;
+    const from = before?.[0] ?? begun?.text.length ?? 0;
+    const alone: Span | null = half === 'alone' ? [from, text.length] : before;
+    const all = alone?.[0] === 0 && alone[1] === text.length;
+    return { text, half: all ? 'alone' : 'led', alone };
+  });
+  return { ...page, halves };
 }
 
-export type Came = Pick<Written, 'half' | 'way' | 'pieces'> & { range: Span; text: string };
+export type Came = Pick<Written, 'half' | 'way' | 'pieces' | 'own' | 'changed'> & {
+  range: Span;
+  text: string;
+};
+
+/** More than a particle between two pieces: a word in kanji or katakana, or three letters. */
+const isWritten = (text: string): boolean =>
+  /[\p{Script=Han}\p{Script=Katakana}]|\p{Script=Hiragana}{3}/u.test(text);
 
 /** Each sentence with its half and how it came. The least that the writer did in it counts. */
 export function cameBy(page: Page): Came[] {
@@ -69,8 +81,23 @@ export function cameBy(page: Page): Came[] {
     const changed = gone.filter((p) => restOf(text, p));
     const ways = [...pieces, ...changed].map((p) => p.way);
     const way = RANK.find((w) => ways.includes(w)) ?? 'own';
-    const half = ways.length > 0 ? 'led' : (page.halves[i]?.half ?? 'led');
-    return { text, range: [at, end], half, way, pieces };
+    const was = page.halves[i];
+    const half = ways.length > 0 ? 'led' : (was?.half ?? 'led');
+    const [a0, a1] = was?.alone ?? (was?.half === 'alone' ? [0, text.length] : [0, 0]);
+    const own = (range: Span): Came['own'][number] => ({
+      range,
+      half: range[0] >= at + a0 && range[1] <= at + a1 ? 'alone' : 'led',
+    });
+    // of a sentence with a changed piece in it nobody can say which part is whose
+    const rest =
+      ways.length === 0 ? [own([at, end])] : changed.length > 0 ? [] : between(here, at, end);
+    return { text, range: [at, end], half, way, pieces, own: rest, changed: changed.length };
+
+    function between(all: Placed[], start: number, stop: number): Came['own'] {
+      const edges = [start, ...all.flatMap((p) => [p.at, p.end]), stop];
+      const gaps = edges.flatMap((x, k): Span[] => (k % 2 === 0 ? [[x, edges[k + 1]!]] : []));
+      return gaps.filter(([x, z]) => isWritten(page.text.slice(x, z))).map(own);
+    }
   });
 }
 
@@ -79,7 +106,7 @@ export const noteWritten = (book: Book, page: Page, now: When): Book => {
   return wrote(
     book,
     page,
-    all.map(({ half, way, pieces }) => ({ half, way, pieces })),
+    all.map(({ half, way, pieces, own, changed }) => ({ half, way, pieces, own, changed })),
     all.map((c) => c.range),
     now,
   );
@@ -87,10 +114,18 @@ export const noteWritten = (book: Book, page: Page, now: When): Book => {
 
 /** The sentences of a closed page as they were noted, or none for a page of which nothing is known. */
 export const notedOn = (book: Book, page: Page): (Written & { text: string })[] =>
-  book.notes.flatMap((n) =>
-    n.kind === 'written' && n.place.page === page.id
-      ? [{ ...n, text: page.text.slice(...n.place.range) }]
-      : [],
+  book.notes.flatMap((n) => {
+    if (n.kind !== 'written' || n.place.page !== page.id) return [];
+    const whole = n.way === 'own' && n.pieces.length === 0;
+    const { own = whole ? [{ range: n.place.range, half: n.half }] : [], changed = 0 } =
+      n as Partial<Written>;
+    return [{ ...n, own, changed, text: page.text.slice(...n.place.range) }];
+  });
+
+/** What the writer wrote on a closed page without a piece, stretch by stretch. */
+export const ownOn = (book: Book, page: Page): { at: number; text: string; half: Half }[] =>
+  notedOn(book, page).flatMap((n) =>
+    n.own.map(({ range, half }) => ({ at: range[0], text: page.text.slice(...range), half })),
   );
 
 /** How often in each way; `alone` is one's own in the half without help. */
@@ -111,21 +146,20 @@ export function tally(book: Book): Tally {
     c[how] += 1;
     all.set(key, c);
   }
-  for (const page of book.pages)
-    for (const n of notedOn(book, page)) {
-      for (const { range, way } of n.pieces) {
-        const piece = page.pieces.find((p) => p.put === page.text.slice(...range));
-        if (!piece) continue;
-        count(out.pieces, piece.ja, way);
-        for (const id of piece.points ?? []) count(out.points, id, way);
-        for (const j of JOINTS) if (piece.ja.includes(j)) count(out.joints, j, way);
-      }
-      if (n.way !== 'own' || n.pieces.length > 0) continue;
-      const how = n.half === 'alone' ? 'alone' : 'own';
-      const uses = page.uses.find((u) => u.at === n.place.range[0])?.points ?? [];
-      for (const id of uses) count(out.points, id, how);
-      for (const j of JOINTS) if (n.text.includes(j)) count(out.joints, j, how);
+  for (const page of book.pages) {
+    for (const { range, way } of notedOn(book, page).flatMap((n) => n.pieces)) {
+      const piece = page.pieces.find((p) => p.put === page.text.slice(...range));
+      if (!piece) continue;
+      count(out.pieces, piece.ja, way);
+      for (const id of piece.points ?? []) count(out.points, id, way);
+      for (const j of JOINTS) if (piece.ja.includes(j)) count(out.joints, j, way);
     }
+    for (const { at, text, half } of ownOn(book, page)) {
+      const how = half === 'alone' ? 'alone' : 'own';
+      for (const id of page.uses.find((u) => u.at === at)?.points ?? []) count(out.points, id, how);
+      for (const j of JOINTS) if (text.includes(j)) count(out.joints, j, how);
+    }
+  }
   return out;
 }
 
@@ -139,23 +173,29 @@ export function wants(book: Book): string | null {
 
 const NUMBERS = ['一つ', '二つ', '三つ', '四つ', '五つ', '六つ', '七つ', '八つ', '九つ'];
 const WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-const ja = (n: number): string => NUMBERS[n - 1] ?? `${n}文`;
+const ja = (n: number): string => NUMBERS[n - 1] ?? `${n}個`;
 const en = (n: number): string => WORDS[n - 1] ?? String(n);
 
-/** One quiet line at the end of a page. No total, and nothing to keep up. */
-export function sayHow(all: Pick<Came, 'way'>[]): { ja: string; en: string } | null {
-  const own = all.filter((c) => c.way === 'own').length;
-  const lent = all.length - own;
-  if (all.length === 0) return null;
+/**
+ * One quiet line at the end of a page. It goes by the pieces and by what was written between them,
+ * so that a mixed sentence says both. No total, and nothing to keep up.
+ */
+export function sayHow(
+  all: Pick<Came, 'pieces' | 'own' | 'changed'>[],
+): { ja: string; en: string } | null {
+  let own = 0;
+  let lent = 0;
+  for (const c of all) {
+    const alone = c.pieces.filter((p) => p.way === 'own').length;
+    own += c.own.length + alone;
+    lent += c.pieces.length - alone + c.changed;
+  }
+  if (lent + own === 0) return null;
   if (lent === 0)
     return own === 1
-      ? { ja: '今日の一つは、自分で。', en: 'One sentence today, and it’s your own.' }
-      : { ja: `今日は${ja(own)}、ぜんぶ自分で。`, en: `${en(own)} sentences today, all your own.` };
-  if (own === 0)
-    return {
-      ja: `今日は${ja(lent)}借りました。`,
-      en: `${en(lent)} borrowed today.`,
-    };
+      ? { ja: '今日の一つは、自分で。', en: 'One today, and it’s your own.' }
+      : { ja: `今日は${ja(own)}、ぜんぶ自分で。`, en: `${en(own)} today, all your own.` };
+  if (own === 0) return { ja: `今日は${ja(lent)}借りました。`, en: `${en(lent)} borrowed today.` };
   return {
     ja: `今日は${ja(lent)}借りて、${ja(own)}は自分で。`,
     en: `${en(lent)} borrowed today, ${en(own).toLowerCase()} your own.`,

@@ -91,6 +91,8 @@ export interface Taken extends Branch {
   open: Span[] | null;
   /** the points of grammar in it; null as long as nobody has said which */
   points: PointId[] | null;
+  /** what one says it for, in a few words of English that don't give it away; null while unsaid */
+  cue: string | null;
 }
 
 /** The question the next page begins with. It grows out of the last line of this one. */
@@ -131,8 +133,11 @@ export interface Page {
   mends: Mend[];
   /** the pieces of the tree that went onto the page, in the order they were put there */
   pieces: Taken[];
-  /** in which half each sentence was written, as far as the half has been left */
-  halves: { text: string; half: Half }[];
+  /**
+   * In which half each sentence was written, as far as the half has been left. `alone` is the part of
+   * it that was written in the half without help.
+   */
+  halves: { text: string; half: Half; alone?: Span | null }[];
   /** the points of grammar that stand in the writer's own sentences, by where the sentence begins */
   uses: { at: number; points: PointId[] }[];
   ahead: Ahead | null;
@@ -196,6 +201,10 @@ export interface Written extends Noted {
   half: Half;
   way: Way;
   pieces: { range: Span; way: Way; less: Less }[];
+  /** what the writer wrote between and after the pieces, or the whole sentence */
+  own: { range: Span; half: Half }[];
+  /** borrowed pieces that were written over in part, so that they have no place of their own */
+  changed: number;
 }
 
 export type Note = Judgment | Encounter | Written;

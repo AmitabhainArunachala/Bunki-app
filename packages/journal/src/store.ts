@@ -26,7 +26,7 @@ function filled(b: Book): Book {
     looks: p.looks.map(look),
     more: p.more.map(look),
     mends: Array.isArray(p.mends) ? p.mends : [],
-    pieces: p.pieces ?? [],
+    pieces: (p.pieces ?? []).map((x) => ({ ...x, cue: x.cue ?? null })),
     halves: p.halves ?? [],
     uses: p.uses ?? [],
     ahead: p.ahead ?? null,

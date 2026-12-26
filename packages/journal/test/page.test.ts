@@ -108,7 +108,9 @@ const close = (ask: Extract<Ask, { kind: 'close' }>): string =>
     ),
     en: 'What then?',
     fits: ask.fits.map((_, i) => i + 1),
-    open: ask.open.map((x) => `${x.replace('友達と町へ', '友達{と}町{へ}')}|to-with`),
+    open: ask.open.map(
+      (x) => `${x.replace('友達と町へ', '友達{と}町{へ}')}|to-with|an outing, and with whom`,
+    ),
     uses: ask.own.map(() => 'verb-past'),
     shows: 'N3',
     care: false,
@@ -569,7 +571,33 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
       { half: 'led', way: 'arrow' },
       { half: 'alone', way: 'own', pieces: [] },
     ]);
-    expect(await line()).toContain('今日は一つ借りて、一つは自分で。');
+    // the rest of the borrowed sentence, and the sentence after it
+    expect(await line()).toContain('今日は一つ借りて、二つは自分で。');
+    await tomorrow();
+
+    // written out from its English, it comes back with nothing but what it's for
+    await page.getByRole('radio', { name: /Lead me/ }).click();
+    await went.waitFor();
+    await sheet.focus();
+    await page.keyboard.type('友達と町へ行って、');
+    await stop();
+    await tomorrow();
+    const empty = page.locator('.levels .choice', { hasText: 'an outing, and with whom' });
+    await empty.waitFor();
+    expect(await empty.textContent()).toBe('an outing, and with whom');
+    await shot('13-cue');
+    // one touch brings the English back where it stands and takes nothing, the next one takes all
+    const stands = await empty.boundingBox();
+    await empty.click();
+    const back = page.locator('.levels .choice', { hasText: 'I went to town with a friend and' });
+    await back.waitFor();
+    expect(await back.boundingBox()).toEqual(stands);
+    expect(await sheet.inputValue()).toBe('');
+    await expect.poll(() => page.locator('.ghost i').textContent()).toContain('went to town');
+    await back.click();
+    await expect.poll(() => sheet.inputValue()).toBe('友達と町へ行って、');
+    expect((await book()).pages.at(-1)?.pieces).toMatchObject([{ way: 'click', less: 2 }]);
+    await stop();
     await tomorrow();
     expect(errors).toEqual([]);
   }, 60_000);

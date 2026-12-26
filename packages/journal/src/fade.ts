@@ -1,4 +1,4 @@
-import { notedOn, standing, wants } from './came';
+import { ownOn, standing, wants } from './came';
 import type { PointId } from './points';
 import { dayAfter } from './record';
 import { sameWords } from './tree';
@@ -14,6 +14,7 @@ import type { Ahead, Book, Branch, Depth, Less, Level, Page, Span, Taken } from 
 export interface Phrase extends Branch {
   level: Level;
   open: Span[] | null;
+  cue: string | null;
   less: Less;
   known: boolean;
   /** the last day it was used on */
@@ -27,6 +28,7 @@ export function phrases(book: Book, day: string): Phrase[] {
   interface Used {
     piece: Taken;
     open: Span[] | null;
+    cue: string | null;
     /** the days on which it was written out by hand although some of it was missing */
     days: Set<string>;
     /** written alone: once in the half without help, or on two days in the other one */
@@ -36,29 +38,32 @@ export function phrases(book: Book, day: string): Phrase[] {
   const all: Used[] = [];
   for (const page of book.pages) {
     if (page.day >= day) continue;
-    for (const n of notedOn(book, page)) {
-      if (n.way !== 'own' || n.pieces.length > 0) continue;
+    for (const { text, half } of ownOn(book, page))
       for (const u of all) {
         const words = bare(u.piece.ja);
-        if (words.length > 3 && n.text.includes(words))
-          u.alone.set(page.day, n.half === 'alone' ? 2 : 1);
+        if (words.length > 3 && text.includes(words))
+          u.alone.set(page.day, Math.max(half === 'alone' ? 2 : 1, u.alone.get(page.day) ?? 0));
       }
-    }
     for (const { piece } of standing(page)) {
       let u = all.find((x) => sameWords(x.piece, piece));
-      if (!u) all.push((u = { piece, open: null, days: new Set(), alone: new Map(), last: '' }));
+      if (!u) {
+        u = { piece, open: null, cue: null, days: new Set(), alone: new Map(), last: '' };
+        all.push(u);
+      }
       u.last = page.day;
       if (piece.ja === u.piece.ja) u.open ??= piece.open;
+      u.cue ??= piece.cue;
       if (piece.less > 0 && (piece.way === 'along' || piece.way === 'own')) u.days.add(page.day);
       if (piece.way === 'own') u.alone.set(page.day, 1);
     }
   }
-  return all.map(({ piece: { ja, parts, en, level }, open, days, alone, last }) => {
+  return all.map(({ piece: { ja, parts, en, level }, open, cue, days, alone, last }) => {
     const known = [...alone.values()].reduce((a, b) => a + b, 0) > 1;
-    const step = Math.min(3, 1 + days.size) as Less;
+    // an empty line has to say what it's for: without a cue the English stays
+    const step = Math.min(cue === null ? 2 : 3, 1 + days.size) as Less;
     // without anything to leave open the first step is skipped; not known yet, it comes back whole
     const less = known || open === null ? 0 : step === 1 && open.length === 0 ? 2 : step;
-    return { ja, parts, en, level, open, less, known, last };
+    return { ja, parts, en, level, open, cue, less, known, last };
   });
 }
 
@@ -104,7 +109,7 @@ export function aheadFor(book: Book, page: Page): Ahead | null {
 export interface Closing {
   /** pieces of earlier days with which tomorrow's answer might begin */
   fits: string[];
-  /** pieces whose gaps and points nobody has named yet */
+  /** pieces whose gaps, points or cue nobody has named yet */
   open: string[];
   /** the sentences written without help */
   own: string[];
@@ -113,18 +118,17 @@ export interface Closing {
   wants: string | null;
 }
 
-const ownOn = (book: Book, page: Page) =>
-  notedOn(book, page)
-    .filter((n) => n.way === 'own' && n.pieces.length === 0)
-    .slice(0, 12);
+/** As many as are sent, and as come back. */
+const someOwn = (book: Book, page: Page) => ownOn(book, page).slice(0, 12);
+const unsaid = (p: Taken): boolean => p.open === null || p.cue === null;
 
 export function closing(book: Book, page: Page): Closing {
   const tomorrow = phrases(book, dayAfter(page.day, 1));
-  const put = book.pages.flatMap((p) => p.pieces).filter((p) => p.open === null);
+  const put = book.pages.flatMap((p) => p.pieces).filter(unsaid);
   return {
     fits: comeAgain(tomorrow, { ...page, text: '' }),
     open: [...new Set(put.map((p) => p.ja))].slice(-12),
-    own: ownOn(book, page).map((n) => n.text),
+    own: someOwn(book, page).map((n) => n.text),
     asked: [aheadFor(book, page)?.ja ?? '', ...page.asked].filter(Boolean).slice(-6),
     wants: wants(book),
   };
@@ -132,7 +136,7 @@ export function closing(book: Book, page: Page): Closing {
 
 export interface Closed {
   ahead: Ahead | null;
-  open: Map<string, { open: Span[]; points: PointId[] }>;
+  open: Map<string, Pick<Phrase, 'cue'> & { open: Span[]; points: PointId[] }>;
   /** the points in each of the writer's own sentences, in their order */
   uses: PointId[][];
   shows: Depth | null;
@@ -143,9 +147,9 @@ export interface Closed {
 export const closed = (book: Book, id: string, c: Closed): Book => ({
   ...book,
   pages: book.pages.map((p) => {
-    const pieces = p.pieces.map((x) => (x.open ? x : { ...x, ...c.open.get(x.ja) }));
+    const pieces = p.pieces.map((x) => (unsaid(x) ? { ...x, ...c.open.get(x.ja) } : x));
     if (p.id !== id) return { ...p, pieces };
-    const uses = ownOn(book, p).map((n, i) => ({ at: n.place.range[0], points: c.uses[i] ?? [] }));
+    const uses = someOwn(book, p).map(({ at }, i) => ({ at, points: c.uses[i] ?? [] }));
     return { ...p, pieces, uses, ahead: c.ahead, shows: c.shows };
   }),
 });

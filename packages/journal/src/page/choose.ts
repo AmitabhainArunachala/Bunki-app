@@ -33,10 +33,15 @@ let trail: Turn[] = [];
 /** words typed by hand since the last piece was taken: only those can hold a slip */
 let typed = false;
 const letGo = new Set<string>();
+/** Empty lines that were touched to have their English back. */
+const looked = new Set<string>();
 /** the pieces of earlier days, as they come back today */
 let past: Phrase[] = [];
 const before = (b: Branch): Phrase | undefined => past.find((p) => sameWords(p, b));
-const lessOf = (b: Branch): Taken['less'] => before(b)?.less ?? 0;
+const lessOf = (b: Branch): Taken['less'] => {
+  const p = before(b);
+  return p?.less === 3 && looked.has(p.ja) ? 2 : (p?.less ?? 0);
+};
 
 let area: HTMLTextAreaElement | null = null;
 let ghost: HTMLElement | null = null;
@@ -224,6 +229,7 @@ export function leaveTree(): void {
   mend = null;
   trail = [];
   letGo.clear();
+  looked.clear();
 }
 
 /* Going up the tree, and back. */
@@ -251,6 +257,7 @@ function put(b: Branch, level: Level, by: Way, written = b.ja): Taken {
     way: by === 'along' && less === 3 ? 'own' : by,
     open: before(b)?.open ?? null,
     points: null,
+    cue: before(b)?.cue ?? null,
   };
 }
 
@@ -374,8 +381,20 @@ function printed(p: Branch): HTMLElement {
 function face(p: Branch): HTMLElement[] {
   const less = lessOf(p);
   const line = less > 1 ? el('span', { className: 'piece blank' }) : printed(p);
-  return [line, el('small', {}, less === 3 ? 'You know one for this' : p.en)];
+  return [line, el('small', {}, less === 3 ? hint(p) : p.en)];
 }
+
+/** Of a piece that comes back without its words: what it says, or at last only what it's for. */
+const hint = (p: Branch): string => (lessOf(p) === 3 ? (before(p)?.cue ?? p.en) : p.en);
+
+/** The first touch of an empty line brings its English back, the next one takes all of it. */
+const orLook = (p: Branch, go: () => void) => (): void => {
+  if (lessOf(p) < 3) return go();
+  looked.add(before(p)?.ja ?? p.ja);
+  const c = choices.find((x) => x.ja === p.ja);
+  if (c) [shown, hidden] = [c, false];
+  drawTree();
+};
 
 /** A press must not take the cursor off the sheet. */
 const press = (go: () => void) => ({
@@ -390,7 +409,7 @@ function card(c: Choice): HTMLElement {
     {
       className: c === shown && !hidden ? 'choice on' : 'choice',
       on: {
-        ...press(() => take(c, 'click')),
+        ...press(orLook(c, () => take(c, 'click'))),
         // the mouse has to rest on it, so that it can cross others on its way down
         mouseenter: () => {
           window.clearTimeout(resting);
@@ -423,8 +442,8 @@ function drawTree(): void {
     left && shown
       ? el('b', {}, grey({ open: null, less: 0, ...before(shown), ja: shown.ja }, left))
       : '',
-    // of a piece that comes back without its words, the English says where the sentence is going
-    left && shown && since === '' && lessOf(shown) === 2 ? el('i', { lang: 'en' }, shown.en) : '',
+    // of a piece that comes back without its words, this says where the sentence is going
+    left && shown && since === '' && lessOf(shown) > 1 ? el('i', { lang: 'en' }, hint(shown)) : '',
     // a line that ends in a line break needs a letter to have its height
     '\u200b',
   );
@@ -485,7 +504,7 @@ function drawTree(): void {
       ...then.map((p) =>
         el(
           'button',
-          { className: 'choice', on: press(() => c && take(c, 'click', p)) },
+          { className: 'choice', on: press(orLook(p, () => c && take(c, 'click', p))) },
           ...face(p),
         ),
       ),
