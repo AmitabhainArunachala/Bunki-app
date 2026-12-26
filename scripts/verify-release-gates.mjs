@@ -242,8 +242,11 @@ function timeoutMs(value = DEFAULT_TIMEOUT_MS) {
 // The CI planner uses exactly the same default and validation as the child runner.
 export { timeoutMs as gateTimeoutMs };
 
-// Every entry is required. Deleting a verifier or corpus must fail, not skip.
-export function batteryGates(out, env = process.env) {
+const tool = (file) => `prototypes/corridor/tools/${file}.mjs`;
+
+// A retained invocation carries its own paths and revision. Reconstructing
+// its command must never open a site from another runner.
+export function batteryInvocations(out, env, gitSha) {
   const node = (name, file, args = [], report) => ({
     name,
     command: process.execPath,
@@ -256,7 +259,6 @@ export function batteryGates(out, env = process.env) {
     command: 'npm',
     args: ['run', script, ...args],
   });
-  const tool = (file) => `prototypes/corridor/tools/${file}.mjs`;
   const report = (gate, type, name = 'verification-report.json') => ({
     path: join(out, gate, name),
     type,
@@ -342,9 +344,7 @@ export function batteryGates(out, env = process.env) {
         ...node(name, tool('verify-hfix2d'), [], { ...report(name, 'hfix2d'), engine }),
         env: {
           KAIRO_BROWSER: engine,
-          KAIRO_EXPECT_GITSHA: env.KAIRO_SITE_DIR
-            ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')).gitSha
-            : '',
+          KAIRO_EXPECT_GITSHA: gitSha,
         },
       };
     }),
@@ -948,6 +948,36 @@ export function batteryGates(out, env = process.env) {
   ].map((gate) => ({
     ...gate,
     ...(gate.name === 'drift-fast' ? { report: report('drift-fast', 'drift', 'report.json') } : {}),
+    // a gate that runs longer than the battery's default carries its own floor; the battery's own timeout still rules the
+    // rest, and a longer one raises every gate
+    timeoutMs: Math.max(timeoutMs(env.KAIRO_BATTERY_TIMEOUT_MS), gate.timeoutMs || 0),
+    env: {
+      ...(env.KAIRO_SITE_DIR
+        ? { KAIRO_SITE_DIR: env.KAIRO_SITE_DIR, KAIRO_ASSESSMENT_SITE_DIR: env.KAIRO_SITE_DIR }
+        : {}),
+      ...(env.KAIRO_VERIFIED_ARTIFACT_SHA256
+        ? {
+            KAIRO_VERIFIED_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_BINDING_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_PRACTICE_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_ASSESSMENT_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+            KAIRO_PUBLISHER_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
+          }
+        : {}),
+      KAIRO_BROWSER: 'chromium',
+      ...gate.env,
+      KAIRO_EVIDENCE_DIR: join(out, gate.name),
+    },
+  }));
+}
+
+// Every entry is required. Only live execution can supply the site and
+// source pins used to admit a gate's reports.
+export function batteryGates(out, env = process.env) {
+  const site = env.KAIRO_SITE_DIR ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')) : null;
+  return batteryInvocations(out, env, site ? site.gitSha : '').map((gate) => ({
+    ...gate,
     ...([
       'practice',
       'publisher',
@@ -993,11 +1023,7 @@ export function batteryGates(out, env = process.env) {
               'hfix2d',
               ...BATCH3_REPORT_TYPES,
             ].includes(gate.report.type)
-              ? {
-                  siteIdentity: env.KAIRO_SITE_DIR
-                    ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json'))
-                    : null,
-                }
+              ? { siteIdentity: site }
               : {}),
             ...([
               'hfix2c',
@@ -1013,9 +1039,7 @@ export function batteryGates(out, env = process.env) {
             ...(gate.report.type === 'standalone-journey'
               ? {
                   siteDir: env.KAIRO_SITE_DIR ? resolve(env.KAIRO_SITE_DIR) : null,
-                  sourceAssetSha256: env.KAIRO_SITE_DIR
-                    ? json(join(env.KAIRO_SITE_DIR, 'build-identity.json')).sourceAssetSha256
-                    : null,
+                  sourceAssetSha256: site ? site.sourceAssetSha256 : null,
                   builderSha256: createHash('sha256')
                     .update(readFileSync(resolve(ROOT, tool('build-standalone'))))
                     .digest('hex'),
@@ -1070,27 +1094,6 @@ export function batteryGates(out, env = process.env) {
           },
         }
       : {}),
-    // a gate that runs longer than the battery's default carries its own floor; the battery's own timeout still rules the
-    // rest, and a longer one raises every gate
-    timeoutMs: Math.max(timeoutMs(env.KAIRO_BATTERY_TIMEOUT_MS), gate.timeoutMs || 0),
-    env: {
-      ...(env.KAIRO_SITE_DIR
-        ? { KAIRO_SITE_DIR: env.KAIRO_SITE_DIR, KAIRO_ASSESSMENT_SITE_DIR: env.KAIRO_SITE_DIR }
-        : {}),
-      ...(env.KAIRO_VERIFIED_ARTIFACT_SHA256
-        ? {
-            KAIRO_VERIFIED_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_ARTIFACT_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_BINDING_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_PRACTICE_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_ASSESSMENT_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-            KAIRO_PUBLISHER_SITE_SHA256: env.KAIRO_VERIFIED_ARTIFACT_SHA256,
-          }
-        : {}),
-      KAIRO_BROWSER: 'chromium',
-      ...gate.env,
-      KAIRO_EVIDENCE_DIR: join(out, gate.name),
-    },
   }));
 }
 

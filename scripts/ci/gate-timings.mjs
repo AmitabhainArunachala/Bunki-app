@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { batteryGates } from '../verify-release-gates.mjs';
+import { batteryGates, batteryInvocations } from '../verify-release-gates.mjs';
+import { gateEvidenceDeclaration, requireApprovedInvocation } from './gate-evidence.mjs';
 import { digest } from './verification-admission.mjs';
 
 const root = fileURLToPath(new globalThis.URL('../../', import.meta.url));
@@ -47,22 +48,29 @@ function requireCurrentSample(gate, contract, sample) {
     env.KAIRO_SITE_DIR && basename(env.KAIRO_EVIDENCE_DIR) === gate.name,
     'wrong evidence location',
   );
-  const actual = batteryGates(dirname(env.KAIRO_EVIDENCE_DIR), {
-    KAIRO_SITE_DIR: env.KAIRO_SITE_DIR,
-    KAIRO_VERIFIED_ARTIFACT_SHA256: sample.artifactSha256,
-  }).find((g) => g.name === gate.name);
+  const out = dirname(env.KAIRO_EVIDENCE_DIR);
+  const actual = batteryInvocations(
+    out,
+    {
+      KAIRO_SITE_DIR: env.KAIRO_SITE_DIR,
+      KAIRO_VERIFIED_ARTIFACT_SHA256: sample.artifactSha256,
+    },
+    sample.head,
+  ).find((g) => g.name === gate.name);
   assert.equal(basename(declared.command), basename(actual.command), 'wrong runtime');
   assert.deepEqual(declared.args, actual.args, 'sample arguments differ');
   assert.deepEqual(env, actual.env, 'sample environment differs');
   assert.equal(declared.cwd, actual.cwd || '.', 'sample working directory differs');
-  assert.equal(sample.invocation.command, declared.command, 'executed runtime differs');
-  assert.deepEqual(sample.invocation.args, declared.args, 'executed arguments differ');
   assert(sample.invocation.cwd?.startsWith('/'), 'missing execution directory');
-  assert.deepEqual(
-    sample.invocation.env,
-    { KAIRO_BROWSER: 'chromium', ...env, KAIRO_GATE_RUN_ID: sample.runId },
-    'executed environment differs',
+  const { KAIRO_GATE_RUN_ID, ...injected } = sample.invocation.env;
+  assert.equal(KAIRO_GATE_RUN_ID, sample.runId, 'executed run ID differs');
+  const instrumentation = requireApprovedInvocation(
+    { ...actual, command: declared.command },
+    gateEvidenceDeclaration(actual, root, out),
+    { ...sample.invocation, env: injected },
+    sample.invocation.cwd,
   );
+  assert.equal(sample.invocation.instrumentation, instrumentation, 'instrumentation differs');
 }
 
 export function requireTiming(gate, row, timeoutMs) {

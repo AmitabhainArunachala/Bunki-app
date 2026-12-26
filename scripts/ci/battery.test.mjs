@@ -796,6 +796,19 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
   const measured = timings.gates.find((g) => g.name === gate.name);
   const check = (row) => requireTiming(gate, row, gate.timeoutMs);
   check(measured);
+  // A fresh runner has the retained invocation, but no access to the
+  // original machine's checkout, site or evidence directory.
+  const archived = clone(measured);
+  for (const sample of archived.samples) {
+    for (const { env } of [sample.declaredInvocation, sample.invocation]) {
+      env.KAIRO_SITE_DIR = '/archived-run/site';
+      env.KAIRO_ASSESSMENT_SITE_DIR = env.KAIRO_SITE_DIR;
+      env.KAIRO_EVIDENCE_DIR = join('/archived-run/proofs', gate.name);
+    }
+  }
+  check(archived);
+  archived.samples[0].declaredInvocation.env.KAIRO_ASSESSMENT_SITE_DIR = '/different/site';
+  assert.throws(() => check(archived), /environment differs/);
   for (const mutate of [
     (row) => (row.measurementStatus = 'unmeasured'),
     (row) => (row.currentContract.declaredFileInputs[0].sha256 = '0'.repeat(64)),
@@ -806,6 +819,8 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
     (row) => (row.samples[0].completedAt = row.samples[0].startedAt),
     (row) => (row.samples[0].commandInputs = []),
     (row) => row.samples[0].invocation.args.push('--only'),
+    (row) => (row.samples[0].invocation.instrumentation = 'run-node-suite'),
+    (row) => (row.samples[0].invocation.env.KAIRO_GATE_RUN_ID = 'different-run'),
     (row) => (row.samples[0].artifactSha256 = '0'.repeat(64)),
     (row) => (row.samples[0].proofReceipts = []),
     (row) => (row.samples[0].attemptReceipt = null),
@@ -817,6 +832,20 @@ test('scheduling evidence binds the measured interval, producer, inputs and invo
     assert.throws(() => check(row));
   }
   assert.throws(() => requireTiming(gate, measured, measured.maxSeconds * 2000), /timeout/);
+});
+
+test('measured Node suites require the exact runner and receipt path', () => {
+  const timings = JSON.parse(
+    readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
+  );
+  const gate = batteryGates('/unused', {}).find((g) => g.name === 'gloss-text');
+  const measured = timings.gates.find((g) => g.name === gate.name);
+  requireTiming(gate, measured, gate.timeoutMs);
+  const sample = measured.samples[0];
+  sample.invocation.args[2] = '/unrelated/node-suite.json';
+  assert.throws(() => requireTiming(gate, measured, gate.timeoutMs), /arguments differ/);
+  sample.invocation.args = sample.declaredInvocation.args;
+  assert.throws(() => requireTiming(gate, measured, gate.timeoutMs), /arguments differ/);
 });
 
 test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {

@@ -2682,49 +2682,158 @@
     },
     {
       "name": "kanji-world-encounter",
-      "measurementStatus": "measured-local-review",
+      "measurementStatus": "measured",
       "sampleCount": 1,
       "samples": [
         {
-          "source": "no-mistakes-review-r2-2026-10-30",
-          "seconds": 9.855,
+          "source": "local-linux-canonical",
+          "head": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
+          "artifactSha256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+          "sourceDirty": false,
+          "runId": "9eb6873c-84ee-4fed-ba2c-ea576f2ff800",
+          "startedAt": "2026-12-26T10:50:19.805Z",
+          "completedAt": "2026-12-26T10:51:19.921Z",
+          "seconds": 60.116,
           "status": "passed",
-          "startedAt": "2026-10-29T15:33:55.087Z",
-          "completedAt": "2026-10-29T15:34:04.982Z",
-          "head": "5003737c4a31dc6753093b9ce2fb6587c34cfe62",
-          "sourceDirty": true,
-          "artifactSha256": "ce086e47a297153a7604a2400a76ef6dac5fe7d0ed8414f4093a01fa3a639892",
           "producer": {
             "path": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
-            "sha256": "14f202776456648f770d6c504e89ef3806b2ebdd4d158a9b4d83682a283151a4"
+            "sha256": "7b77f8d8b50f94d70d49ab587ee9b4ca54a1a290906d33eb64c3eb2ad64dfd91"
           },
+          "commandInputs": [
+            {
+              "path": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
+              "sha256": "7b77f8d8b50f94d70d49ab587ee9b4ca54a1a290906d33eb64c3eb2ad64dfd91"
+            }
+          ],
           "declaredInvocation": {
-            "command": "node",
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
             "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "cwd": ".",
             "env": {
-              "KAIRO_BROWSER": "chromium"
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BINDING_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PRACTICE_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PUBLISHER_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/kanji-world-encounter/kanji-world-encounter"
             }
           },
-          "measurementBasis": "Completed PASS wall interval of the chromium verifier on a Mac review worktree against a fresh immutable build; not a GitHub runner observation."
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-3ab2cb6df",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BINDING_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PRACTICE_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PUBLISHER_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/kanji-world-encounter/kanji-world-encounter",
+              "KAIRO_GATE_RUN_ID": "9eb6873c-84ee-4fed-ba2c-ea576f2ff800"
+            },
+            "instrumentation": "none"
+          },
+          "evidenceReceiptSha256": "f9be138baef942b79e124619f5621243a9e758ae68ff9c1ed5ee3660f51a445c",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/kanji-world-encounter/kanji-world-encounter.attempt.json",
+            "sha256": "1c1a72a0e6d3ae6465f3fa3f91353e2c49d14a94e507b7f913f7921bb73b831d"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/kanji-world-encounter/battery.json",
+            "sha256": "c987aa1b98cd69e370b295951fbe5f7f9c88bc978984b94b4be5a20aa2de9d62"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/kanji-world-encounter/kanji-world-encounter/verification-report.json",
+              "sha256": "e382ade388ba26d6e7edf45b97683c5d17674eee97fdb97d88a5894939fcff1a",
+              "bytes": 2345
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
         }
       ],
       "currentContract": {
+        "sourceHeadAtAudit": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
         "producer": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
-        "producerSha256": "14f202776456648f770d6c504e89ef3806b2ebdd4d158a9b4d83682a283151a4",
+        "producerSha256": "7b77f8d8b50f94d70d49ab587ee9b4ca54a1a290906d33eb64c3eb2ad64dfd91",
         "command": ["node", "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/kanji-world-encounter"
-        }
+        },
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
+            "sha256": "7b77f8d8b50f94d70d49ab587ee9b4ca54a1a290906d33eb64c3eb2ad64dfd91"
+          }
+        ]
       },
       "currentContractMeasured": true,
-      "maxSeconds": 9.855,
-      "minSeconds": 9.855,
-      "medianSeconds": 9.855,
-      "meanSeconds": 9.855,
+      "maxSeconds": 60.116,
+      "minSeconds": 60.116,
+      "medianSeconds": 60.116,
+      "meanSeconds": 60.116,
       "limitations": [
-        "One local Chromium sample on a Mac review worktree; a FULL battery sample should replace it and it is not a future bound."
-      ]
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
+      ],
+      "historicalMeasurements": [
+        {
+          "measurementStatus": "measured-local-review",
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "no-mistakes-review-r2-2026-10-30",
+              "seconds": 9.855,
+              "status": "passed",
+              "startedAt": "2026-10-29T15:33:55.087Z",
+              "completedAt": "2026-10-29T15:34:04.982Z",
+              "head": "5003737c4a31dc6753093b9ce2fb6587c34cfe62",
+              "sourceDirty": true,
+              "artifactSha256": "ce086e47a297153a7604a2400a76ef6dac5fe7d0ed8414f4093a01fa3a639892",
+              "producer": {
+                "path": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
+                "sha256": "14f202776456648f770d6c504e89ef3806b2ebdd4d158a9b4d83682a283151a4"
+              },
+              "declaredInvocation": {
+                "command": "node",
+                "args": ["prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+                "env": {
+                  "KAIRO_BROWSER": "chromium"
+                }
+              },
+              "measurementBasis": "Completed PASS wall interval of the chromium verifier on a Mac review worktree against a fresh immutable build; not a GitHub runner observation."
+            }
+          ],
+          "currentContract": {
+            "producer": "prototypes/corridor/tools/verify-kanji-world-encounter.mjs",
+            "producerSha256": "14f202776456648f770d6c504e89ef3806b2ebdd4d158a9b4d83682a283151a4",
+            "command": ["node", "prototypes/corridor/tools/verify-kanji-world-encounter.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/kanji-world-encounter"
+            }
+          },
+          "currentContractMeasured": false,
+          "maxSeconds": 9.855,
+          "minSeconds": 9.855,
+          "medianSeconds": 9.855,
+          "meanSeconds": 9.855,
+          "limitations": [
+            "One local Chromium sample on a Mac review worktree; a FULL battery sample should replace it and it is not a future bound."
+          ],
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
+        }
+      ],
+      "wrapperWallTimeMeasured": true
     },
     {
       "name": "hfix2d",
@@ -15805,81 +15914,23 @@
       "sampleCount": 1,
       "samples": [
         {
-          "source": "FULL4",
-          "seconds": 2.81,
+          "source": "local-linux-canonical",
+          "head": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
+          "artifactSha256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+          "sourceDirty": false,
+          "runId": "20569f0a-f0d5-4505-8f6e-a5be2b158e86",
+          "startedAt": "2026-12-26T10:49:46.690Z",
+          "completedAt": "2026-12-26T10:49:48.027Z",
+          "seconds": 1.337,
           "status": "passed",
-          "startedAt": "2026-10-25T05:25:36.363Z",
-          "completedAt": "2026-10-25T05:25:39.173Z",
-          "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-          "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-          "runId": "5448afcd-5106-4850-a6cc-8944a23ca5e8",
-          "attempt": 1,
-          "attemptReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text.attempt.json",
-            "sha256": "bc80ec133f4dca491afcc67a0e93f7b1721fbdad54598e543472d25ae8d98ff0"
-          },
-          "batteryReceipt": {
-            "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/battery.json",
-            "sha256": "edd000609461d7f2fe464a9239e8731e05ed1da67b8776c3f7b316c58a9a2567"
-          },
-          "proofReceipts": [
-            {
-              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text/node-suite.json",
-              "sha256": "c625bc913973f7930dad72a3afbe376774982d5232b1300bdb71f8f0c68286e2"
-            }
-          ],
-          "declaredInvocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
-            "cwd": ".",
-            "env": {
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text"
-            }
-          },
-          "invocation": {
-            "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
-            "args": [
-              "scripts/ci/run-node-suite.mjs",
-              "--out",
-              "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text/node-suite.json",
-              "--",
-              "prototypes/corridor/tools/test-gloss-text.mjs"
-            ],
-            "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
-            "env": {
-              "KAIRO_BROWSER": "chromium",
-              "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
-              "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
-              "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text",
-              "KAIRO_GATE_RUN_ID": "5448afcd-5106-4850-a6cc-8944a23ca5e8"
-            },
-            "instrumentation": "run-node-suite"
-          },
-          "evidenceReceiptSha256": "5e196b05286b72e5ba009ebc74d2d8c315bca9d277c4c5ae618bc74de507765c",
           "producer": {
             "path": "prototypes/corridor/tools/test-gloss-text.mjs",
-            "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+            "sha256": "c48077ebde55700866b2a402bcddcd1f025836b23627a2272e1b5048576b187a"
           },
-          "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
           "commandInputs": [
             {
               "path": "prototypes/corridor/data/share_alike/words.json",
-              "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+              "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
             },
             {
               "path": "prototypes/corridor/tools/gloss-text.mjs",
@@ -15887,34 +15938,92 @@
             },
             {
               "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
-              "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
+              "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
             },
             {
               "path": "prototypes/corridor/tools/test-gloss-text.mjs",
-              "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+              "sha256": "c48077ebde55700866b2a402bcddcd1f025836b23627a2272e1b5048576b187a"
             },
             {
               "path": "prototypes/drift/data/wbig.json",
-              "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
+              "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
             }
-          ]
+          ],
+          "declaredInvocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
+            "cwd": ".",
+            "env": {
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BINDING_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PRACTICE_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PUBLISHER_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/gloss-text"
+            }
+          },
+          "invocation": {
+            "command": "/home/ubuntu/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node",
+            "args": [
+              "scripts/ci/run-node-suite.mjs",
+              "--out",
+              "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/gloss-text/node-suite.json",
+              "--",
+              "prototypes/corridor/tools/test-gloss-text.mjs"
+            ],
+            "cwd": "/home/ubuntu/repos/Bunki-proof-3ab2cb6df",
+            "env": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_ASSESSMENT_SITE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/site",
+              "KAIRO_VERIFIED_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ARTIFACT_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_BINDING_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PRACTICE_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_ASSESSMENT_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_PUBLISHER_SITE_SHA256": "75870509beeae86ee7d0278bede473e4f3ea6c3e91f8273b1a3575f62d0e77e1",
+              "KAIRO_EVIDENCE_DIR": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/gloss-text",
+              "KAIRO_GATE_RUN_ID": "20569f0a-f0d5-4505-8f6e-a5be2b158e86"
+            },
+            "instrumentation": "run-node-suite"
+          },
+          "evidenceReceiptSha256": "1e48ac9bfd4b28a1a4a596ce9bd09e39b899652de6e6031a07fa62f0071c470a",
+          "attemptReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/gloss-text.attempt.json",
+            "sha256": "21f4bd4c381ff734eed70d25a4ea6db079b691f3dbeb7c28131453f5d2e9cf04"
+          },
+          "batteryReceipt": {
+            "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/battery.json",
+            "sha256": "c09fc4c0e81572cb859269ec2d607ea34694b5cdcaa0d93dac7e528455f0dd9c"
+          },
+          "proofReceipts": [
+            {
+              "path": "/home/ubuntu/.dharma/bunki-ci-3ab2cb6df/recheck/gloss-text/gloss-text/node-suite.json",
+              "sha256": "926dcf7eff79e52dc7c4a0fe346b075d57b73256130c9a8ed9302de52f89d574",
+              "bytes": 5983
+            }
+          ],
+          "measurementBasis": "Wall interval of the complete canonical gate in a selected-gates run on Linux, with clean source and verified artifact before and after."
         }
       ],
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "3ab2cb6dfd90f67c0ba275280cebc1b0e12514d7",
         "producer": "prototypes/corridor/tools/test-gloss-text.mjs",
-        "producerSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
+        "producerSha256": "c48077ebde55700866b2a402bcddcd1f025836b23627a2272e1b5048576b187a",
         "command": ["node", "prototypes/corridor/tools/test-gloss-text.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/gloss-text"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the scheduled evidence root. Actual paths are recorded with the measurement.",
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/data/share_alike/words.json",
-            "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+            "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
           },
           {
             "path": "prototypes/corridor/tools/gloss-text.mjs",
@@ -15922,75 +16031,27 @@
           },
           {
             "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
-            "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
+            "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
           },
           {
             "path": "prototypes/corridor/tools/test-gloss-text.mjs",
-            "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+            "sha256": "c48077ebde55700866b2a402bcddcd1f025836b23627a2272e1b5048576b187a"
           },
           {
             "path": "prototypes/drift/data/wbig.json",
-            "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
-          }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "gloss-text"
-        }
-      },
-      "currentInputComparison": {
-        "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ],
-        "focusedConsumedPathComparison": [
-          {
-            "path": "prototypes/corridor/tools/test-gloss-text.mjs",
-            "candidateSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
-            "currentCommittedSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/tools/gloss-text.mjs",
-            "candidateSha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd",
-            "currentCommittedSha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
-            "candidateSha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8",
-            "currentCommittedSha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/data/share_alike/words.json",
-            "candidateSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
-            "currentCommittedSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/drift/data/wbig.json",
-            "candidateSha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277",
-            "currentCommittedSha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277",
-            "materialized": true
+            "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
           }
         ]
       },
       "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
       "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+        "One local Linux sample under concurrent load. Hosted runners may differ. Release admission requires a separate complete run on the candidate."
       ],
       "currentContractMeasured": true,
-      "maxSeconds": 2.81,
-      "minSeconds": 2.81,
-      "medianSeconds": 2.81,
-      "meanSeconds": 2.81,
+      "maxSeconds": 1.337,
+      "minSeconds": 1.337,
+      "medianSeconds": 1.337,
+      "meanSeconds": 1.337,
       "wrapperWallTimeMeasured": true,
       "historicalMeasurements": [
         {
@@ -16094,6 +16155,200 @@
               ]
             }
           ]
+        },
+        {
+          "measurementStatus": "measured",
+          "sampleCount": 1,
+          "samples": [
+            {
+              "source": "FULL4",
+              "seconds": 2.81,
+              "status": "passed",
+              "startedAt": "2026-10-25T05:25:36.363Z",
+              "completedAt": "2026-10-25T05:25:39.173Z",
+              "head": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+              "artifactSha256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+              "runId": "5448afcd-5106-4850-a6cc-8944a23ca5e8",
+              "attempt": 1,
+              "attemptReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text.attempt.json",
+                "sha256": "bc80ec133f4dca491afcc67a0e93f7b1721fbdad54598e543472d25ae8d98ff0"
+              },
+              "batteryReceipt": {
+                "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/battery.json",
+                "sha256": "edd000609461d7f2fe464a9239e8731e05ed1da67b8776c3f7b316c58a9a2567"
+              },
+              "proofReceipts": [
+                {
+                  "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text/node-suite.json",
+                  "sha256": "c625bc913973f7930dad72a3afbe376774982d5232b1300bdb71f8f0c68286e2"
+                }
+              ],
+              "declaredInvocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": ["prototypes/corridor/tools/test-gloss-text.mjs"],
+                "cwd": ".",
+                "env": {
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text"
+                }
+              },
+              "invocation": {
+                "command": "/opt/homebrew/Cellar/node@22/22.23.3/bin/node",
+                "args": [
+                  "scripts/ci/run-node-suite.mjs",
+                  "--out",
+                  "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text/node-suite.json",
+                  "--",
+                  "prototypes/corridor/tools/test-gloss-text.mjs"
+                ],
+                "cwd": "/Users/dhyana/worktrees/Bunki-app/full4-packet_20261025",
+                "env": {
+                  "KAIRO_BROWSER": "chromium",
+                  "KAIRO_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_ASSESSMENT_SITE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/site-FULL4-d5fb136e-20261025-01-a",
+                  "KAIRO_VERIFIED_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ARTIFACT_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_BINDING_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PRACTICE_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_ASSESSMENT_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_PUBLISHER_SITE_SHA256": "d5322b5d1da3cf17995005b03945da26834e9e8eb6fb7a9f469b2ba7d3188798",
+                  "KAIRO_EVIDENCE_DIR": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/owned-FULL4-d5fb136e-20261025-01-native/C/gloss-text/attempt-1/gloss-text",
+                  "KAIRO_GATE_RUN_ID": "5448afcd-5106-4850-a6cc-8944a23ca5e8"
+                },
+                "instrumentation": "run-node-suite"
+              },
+              "evidenceReceiptSha256": "5e196b05286b72e5ba009ebc74d2d8c315bca9d277c4c5ae618bc74de507765c",
+              "producer": {
+                "path": "prototypes/corridor/tools/test-gloss-text.mjs",
+                "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+              },
+              "measurementBasis": "Completed PASS native attempt wall interval; excludes supervisor admission/settlement and is not a future bound or current-artifact acceptance.",
+              "commandInputs": [
+                {
+                  "path": "prototypes/corridor/data/share_alike/words.json",
+                  "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+                },
+                {
+                  "path": "prototypes/corridor/tools/gloss-text.mjs",
+                  "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+                },
+                {
+                  "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+                  "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
+                },
+                {
+                  "path": "prototypes/corridor/tools/test-gloss-text.mjs",
+                  "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+                },
+                {
+                  "path": "prototypes/drift/data/wbig.json",
+                  "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
+                }
+              ]
+            }
+          ],
+          "currentContract": {
+            "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+            "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+            "producer": "prototypes/corridor/tools/test-gloss-text.mjs",
+            "producerSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
+            "command": ["node", "prototypes/corridor/tools/test-gloss-text.mjs"],
+            "environment": {
+              "KAIRO_BROWSER": "chromium",
+              "KAIRO_EVIDENCE_DIR": "/unused/gloss-text"
+            },
+            "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+            "declaredFileInputs": [
+              {
+                "path": "prototypes/corridor/data/share_alike/words.json",
+                "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+              },
+              {
+                "path": "prototypes/corridor/tools/gloss-text.mjs",
+                "sha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd"
+              },
+              {
+                "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+                "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
+              },
+              {
+                "path": "prototypes/corridor/tools/test-gloss-text.mjs",
+                "sha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825"
+              },
+              {
+                "path": "prototypes/drift/data/wbig.json",
+                "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
+              }
+            ],
+            "sourceAudit": {
+              "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
+              "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
+              "gate": "gloss-text"
+            }
+          },
+          "currentInputComparison": {
+            "status": "CURRENT_PRODUCER_CANDIDATE_REBIND_REQUIRED",
+            "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
+            "changedInputs": [],
+            "limits": [
+              "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
+              "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
+            ],
+            "focusedConsumedPathComparison": [
+              {
+                "path": "prototypes/corridor/tools/test-gloss-text.mjs",
+                "candidateSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
+                "currentCommittedSha256": "5d201934abe2ea30e3e6f85d15dc3abc10709a9eafbf39c2a118c2c9fb7aa825",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/tools/gloss-text.mjs",
+                "candidateSha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd",
+                "currentCommittedSha256": "62c8c80b765d8a2c9f4af286d73ac5c2c9c04af5e3c127f33191c5520149e0bd",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
+                "candidateSha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8",
+                "currentCommittedSha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/corridor/data/share_alike/words.json",
+                "candidateSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
+                "currentCommittedSha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
+                "materialized": true
+              },
+              {
+                "path": "prototypes/drift/data/wbig.json",
+                "candidateSha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277",
+                "currentCommittedSha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277",
+                "materialized": true
+              }
+            ]
+          },
+          "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
+          "limitations": [
+            "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
+            "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
+            "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+          ],
+          "currentContractMeasured": false,
+          "maxSeconds": 2.81,
+          "minSeconds": 2.81,
+          "medianSeconds": 2.81,
+          "meanSeconds": 2.81,
+          "wrapperWallTimeMeasured": true,
+          "historicalReason": "Observed before the current producer and its inputs were rebuilt and measured."
         }
       ]
     },
