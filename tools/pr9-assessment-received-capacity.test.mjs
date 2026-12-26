@@ -1153,7 +1153,7 @@ capacityTest(
 );
 
 // The journey as the app itself writes it on the first launch: its own writer, with its own study day.
-async function firstLaunch(start, migrationId) {
+async function firstLaunch(start, migrationId, markers = new Map()) {
   const record = {};
   const lifecycle = createLifecycle({
     port: {
@@ -1165,7 +1165,14 @@ async function firstLaunch(start, migrationId) {
         return { outcome: 'published', acknowledged: true };
       },
     },
-    device: { read: () => undefined, write: () => true, remove: () => true },
+    device: {
+      read: (key) => markers.get(key),
+      write: (key, value) => {
+        markers.set(key, value);
+        return true;
+      },
+      remove: (key) => markers.delete(key),
+    },
     buildId: 'a'.repeat(40) + '/' + 'b'.repeat(64),
     core: studyDays,
     clock: () => start.getTime(),
@@ -1173,8 +1180,25 @@ async function firstLaunch(start, migrationId) {
     validateCapture: (entries) => entries,
   });
   await lifecycle.ready;
-  return record.m4Journey;
+  return { record, lifecycle };
 }
+
+capacityTest(
+  'Journey holds and off-day markers turn over at 4 AM, including after midnight',
+  async () => {
+    for (const hour of [0, 3, 4, 23]) {
+      const start = new Date(2026, 11, 24, hour, 30);
+      const day = hour < 4 ? '2026-12-23' : '2026-12-24';
+      const markers = new Map();
+      const { migration } = adoptionFixture(undefined, start);
+      const { lifecycle } = await firstLaunch(start, migration, markers);
+      assert.equal(lifecycle.holdAtDeadline(null).held, true);
+      assert.equal(markers.get('bunki-journey:hold').day, day);
+      await lifecycle.setSwitch(false);
+      assert.equal(markers.get('bunki-journey:off-day'), day);
+    }
+  },
+);
 
 capacityTest(
   'A browser that has only been opened takes a backup, at any hour it was opened',
@@ -1182,7 +1206,8 @@ capacityTest(
     for (const hour of [0, 2, 3, 4, 10, 23]) {
       const start = new Date(2026, 11, 24, hour, 30);
       const { migration } = adoptionFixture(undefined, start);
-      const written = await firstLaunch(start, migration);
+      const { record } = await firstLaunch(start, migration);
+      const written = record.m4Journey;
       assert.ok(written, `the first journey is written at ${hour}:30`);
       const { snapshot } = adoptionFixture((root) => Object.assign(root, written), start);
       assert.equal(await canAdopt(snapshot, migration, scope, true), true, `opened at ${hour}:30`);

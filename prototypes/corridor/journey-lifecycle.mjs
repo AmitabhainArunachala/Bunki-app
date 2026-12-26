@@ -113,6 +113,9 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
  function preDispatchRefusal(operation,error){const a=attempts.get(operation);
   return a&&a.state==='refused-before-dispatch'&&a.error===error?Object.freeze({action:a.action,collection:a.collection,source:a.source,reason:a.reason}):null;}
  const dayEnd=t=>core.endOfDay(new Date(t));
+ // The app's scheduler rolls at 04:00. A hold until 03:59 still belongs to
+ // the previous study day. Older calendar-day ports provide only endOfDay.
+ const markerDay=t=>core.dayOf?.(new Date(t))??dayKey(t);
  const current=()=>port.snapshot();
  const quality=s=>{const q=classify(s);return q==='valid'&&!s.daily.events.every(e=>
   (e.raw.about==null||core.validItem(e.raw.about))&&(e.raw.at==null||Number.isFinite(e.raw.at)))?'malformed-raw':q;};
@@ -120,12 +123,12 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
  const inspect=()=>({phase,on,holdUntil,root:root&&cp(root),diagnostics:cp(diagnostics)});
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&dayKey(new Date(d+'T12:00:00').getTime())===d;
  const markerEnd=d=>dayEnd(new Date(d+'T12:00:00').getTime());
- function markOff(){const day=dayKey(clock());if(day===offDay)return;
+ function markOff(){const day=markerDay(clock());if(day===offDay)return;
   try{const prior=device.read(MARKERS.off),target=validDay(prior)&&prior>day?prior:day;
    insist(device.write(MARKERS.off,target)===true,'device-write-failed');offDay=day;}
   catch{diagnostics.push('off-marker-unavailable');}
  }
- function markHold(reason){try{const prior=device.read(MARKERS.hold),day=dayKey(Math.max(clock(),holdUntil));
+ function markHold(reason){try{const prior=device.read(MARKERS.hold),day=markerDay(Math.max(clock(),holdUntil));
    if(prior&&validDay(prior.day)&&prior.day>day)return true; // never shorten future doubt
    return device.write(MARKERS.hold,{day,journeyId:root?.id??'unavailable',reason})===true;}
   catch{return false;}}
@@ -133,7 +136,7 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
   let off,hold;try{off=device.read(MARKERS.off);hold=device.read(MARKERS.hold);}catch{return {doubt:'device-read-unavailable'};}
   if(off!==undefined&&!validDay(off))return {doubt:'off-marker-invalid'};
   if(hold!==undefined&&(!object(hold)||!validDay(hold.day)||!text(hold.journeyId)||!text(hold.reason)))return {doubt:'hold-marker-invalid'};
-  const today=dayKey(clock());
+  const today=markerDay(clock());
   if(off&&off>=today)return {doubt:off===today?'off-day':'clock-reversal',until:Math.max(markerEnd(off),hold&&validDay(hold.day)?markerEnd(hold.day):-Infinity)};
   if(hold&&hold.day>=today)return {doubt:hold.day===today?'help-write-hold':'clock-reversal',until:markerEnd(hold.day)};
   return {expiredHold:hold!==undefined};
