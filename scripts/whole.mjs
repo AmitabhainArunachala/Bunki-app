@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // One command makes the whole app: the new street, this repository's site and the folder that joins them with the sky.
 //
-//   node scripts/whole.mjs --sky <private sky folder> --out <new folder> [--street <folder>] [--app <folder>]
+//   node scripts/whole.mjs --sky <private sky folder> --out <new folder> [--street <folder>] [--entries <folder>] [--app <folder>]
 //
 // --sky     the private sky's folder: owners/, recordings/ (map.json and the clips) and voice-route.json
 // --street  the new street's source, with its build-app.mjs and its installed packages (left out: street/ in the sky)
+// --entries the finished word entries, see scripts/build-whole.mjs (left out: every word opens its page as before)
 // --app     a checkout of this repository, installed (left out: the one this script stands in)
 // --out     where scripts/build-corridor-site.mjs may write: under ~/.dharma, or in bunki-builds on another disk
 //
@@ -63,7 +64,7 @@ function commitOf(name, folder) {
   return commit;
 }
 
-export async function makeWhole({ app = HERE, sky, street, out, say = () => {} }) {
+export async function makeWhole({ app = HERE, sky, street, entries, out, say = () => {} }) {
   street ??= sky && join(sky, 'street');
   const folders = { app, sky, street };
   for (const [name, path] of Object.entries({ ...folders, out }))
@@ -121,6 +122,7 @@ export async function makeWhole({ app = HERE, sky, street, out, say = () => {} }
       sky,
       street: join(parts, 'street'),
       streetSource: street,
+      entries,
       out: join(parts, 'whole'),
       link: ['site', 'street'], // these two were made for this build and go away with their folder
     });
@@ -154,7 +156,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const opt = {};
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i += 2)
-    if (/^--(?:app|sky|street|out)$/u.test(args[i]) && args[i + 1])
+    if (/^--(?:app|sky|street|entries|out)$/u.test(args[i]) && args[i + 1])
       opt[args[i].slice(2)] = args[i + 1];
     else opt.bad = args[i];
   if (opt.bad || !opt.sky || !opt.out) {
