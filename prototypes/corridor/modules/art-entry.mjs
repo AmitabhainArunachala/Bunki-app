@@ -1,4 +1,4 @@
-/* global document, fetch, requestIdleCallback, setTimeout */
+/* global document, fetch, requestAnimationFrame, requestIdleCallback, setTimeout */
 /**
  * The art entry of a word, standing in the word's own page under the page's bar.
  *
@@ -28,6 +28,12 @@ const STYLE = `
   overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important;
 }
 html:has(#sheet:is([data-art='on'], [data-art='opening'])) > body > .cut-word { display: none; } /* the app's travelling word has no headline to land on here */
+/* From 768 px the entry brings one bar of its own under the app's. The app's stands to the window's edges like the entry
+   under it, and the path of rooms stays back: Back and Home are in the bar, the word is on the page. */
+@media (min-width: 768px) {
+  #sheet:is([data-art='on'], [data-art='opening']) > .scale-thread { display: none !important; }
+  html:not(#\\#):not(#\\#) #sheet:is([data-art='on'], [data-art='opening']) > .sheet-bar { padding-inline: 24px !important; }
+}
 .ws-actions-row > .sheet-art-toggle { margin-inline-start: auto; min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--color-muted, currentColor); text-decoration: underline; text-underline-offset: 4px; }
 .ws-actions-row > .sheet-art-toggle:is(:hover, :focus-visible) { color: var(--color-ink, currentColor); }
 `;
@@ -142,10 +148,15 @@ export function createArtEntries({
       openWide: true,
       keep,
       known,
+      can: (reading) => Boolean(voice[reading]) || reading === hit.reading, // the word itself always sounds (say)
       say(reading, by) {
         const id = voice[reading];
         if (id) say({ lines: [clip(reading)], word: hit.word, button: by });
-        return !!id;
+        if (id || reading !== hit.reading) return !!id;
+        // no recording of its own: the word's sound is the one the app has for every word (voice-layer.mjs)
+        const own = host.closest('#sheet')?.querySelector(':scope > .voice-say[data-voice-say="entry-headword"]');
+        own?.click();
+        return !!own;
       },
       // all of it: the same button pressed again is the app's own stop
       hearAll: Object.keys(voice).length ? (lines, by, onLine, onEnd) => {
@@ -186,7 +197,11 @@ export function createArtEntries({
     if (at.shadowRoot) { now('on'); return; }
     now('opening');
     const word0 = here.get(hit.slug);
-    if (sure && word0 && parts) { draw(at, hit, node, word0); now('on'); return; }
+    if (sure && word0 && parts) {
+      // the page's bar and paper first, the entry in the next frame: together they would hold one frame up
+      requestAnimationFrame(() => { draw(at, hit, node, word0); now('on'); });
+      return;
+    }
     load(hit).then((w) => {
       if (!sure) return; // the redraw that brings the number draws it
       draw(at, hit, node, w);

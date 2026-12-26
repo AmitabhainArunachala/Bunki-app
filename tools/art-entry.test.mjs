@@ -495,6 +495,44 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     60_000,
   );
 
+  it('says the word in the app’s own voice when its entry has no recordings, and nothing else can be pressed for sound', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.evaluate(() => {
+          window.__own = 0;
+          document.addEventListener(
+            'click',
+            (e) => {
+              if (e.target.closest?.('[data-voice-say="entry-headword"]')) window.__own += 1;
+            },
+            true,
+          );
+        });
+        await page.locator('#sheet > .art-entry #word').click();
+        await expect.poll(() => page.evaluate(() => window.__own)).toBe(1);
+        const { asked, device } = await page.evaluate(() => window.__sounds);
+        expect(asked.filter((s) => s.includes('/word-entries/'))).toEqual([]);
+        expect(device).toBe(0);
+      },
+      {
+        route: async (r) => {
+          const url = r.request().url();
+          if (url.endsWith('/word-entries/index.json')) {
+            const own = structuredClone(index);
+            for (const e of own.entries) e.sound = null;
+            return r.fulfill({ json: own });
+          }
+          if (!url.endsWith('/inu/entry.json')) return r.continue();
+          const body = await (await r.fetch()).json();
+          return r.fulfill({ json: { ...body, voice: {} } });
+        },
+      },
+    );
+  }, 60_000);
+
   it('stays silent when a recording is not in an approved voice', async () => {
     await visit(
       'phone',
