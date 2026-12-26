@@ -25,7 +25,7 @@ async function open(mutant=false){
  await context.route('**/*',r=>new URL(r.request().url()).origin===host.origin?r.continue():r.abort());
  const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>report.errors.push(String(e)));
  if(mutant)await page.route('**/corridor.js',async r=>{const response=await r.fetch(),original=await response.text();
-  const seam='async function emptyRecordForAdoption(snapshot) {';assert.equal(original.split(seam).length,2);
+  const seam='async function emptyRecordForAdoption(snapshot, migrationId) {';assert.equal(original.split(seam).length,2);
   const body=original.replace(seam,seam+'\n  return true; // deliberate activity-blind control');
   report.mutations.push({original:hash(original),served:hash(body)});await r.fulfill({response,body});});
  await page.goto(host.origin+'/index.html?entry=shelf&ui=bi');await ready(page);

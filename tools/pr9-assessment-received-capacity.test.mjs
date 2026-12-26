@@ -86,6 +86,7 @@ const runtime = await build({
       export { exportOperationJournal } from './packages/persistence/src/replication/backup.ts';
       ${previewSource}
       import * as recordControllerModule from './prototypes/corridor/record-controller.mjs';
+      import { endOfStudyDay } from './prototypes/corridor/modules/study-day.mjs';
       const DRAFT_KEY = 'fixture-drafts', DEFAULT_LEARNER_RECORD = { v: 1, taken: [] };
       const sessionStorage = { getItem: () => null }, localStorage = { length: 0 };
       const document = { querySelectorAll: () => [] };
@@ -1026,12 +1027,14 @@ capacityTest(
 
 // Use the real empty-device decision. Recompute even the receipt hashes for
 // changed roots, so a refusal cannot rely on a conveniently stale checksum.
-function adoptionFixture(change = () => {}) {
+function adoptionFixture(change = () => {}, localStart = null) {
   const digest = (x) => encodeLocalJson(x).sha256;
   const migration = 'fixture:installation';
   const generation = digest([migration, scope, 'origin']);
-  const occurredAt = '2026-11-17T12:34:56.789Z';
-  const dayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+  const occurredAt = localStart?.toISOString() ?? '2026-11-17T12:34:56.789Z';
+  const dayEnd = localStart
+    ? new Date(2026, 10, localStart.getHours() < 4 ? 17 : 18, 4).getTime() - 1
+    : new Date(occurredAt).setHours(23, 59, 59, 999);
   const root = {
     version: 1,
     protocol: 'journey-r2',
@@ -1101,6 +1104,26 @@ function adoptionFixture(change = () => {}) {
     },
   };
 }
+
+capacityTest(
+  'An empty browser accepts its first journey either side of the 04:00 study boundary',
+  async () => {
+    for (const start of [new Date(2026, 10, 17, 3, 59, 59, 999), new Date(2026, 10, 17, 4)]) {
+      const { migration, snapshot } = adoptionFixture(undefined, start);
+      assert.equal(await canAdopt(snapshot, migration, scope, true), true);
+      for (const change of [
+        (root) => {
+          root.dayEnd += 1;
+          root.guard.until = root.dayEnd;
+        },
+        (root) => root.daily.visits++,
+      ]) {
+        const changed = adoptionFixture(change, start);
+        assert.equal(await canAdopt(changed.snapshot, migration, scope, true), false);
+      }
+    }
+  },
+);
 
 capacityTest(
   'Empty device adoption recognizes only the automatic first journey with its exact receipt',
