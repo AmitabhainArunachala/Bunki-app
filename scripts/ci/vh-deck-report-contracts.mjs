@@ -1392,7 +1392,7 @@ export const EXPERIENCE_CASES = Object.freeze([
   'E03-browse-no-debt',
   'E04-palette-roster',
   'E04-return',
-  'E05-one-tap-meaning',
+  'E05-tap-ladder-meaning',
   'E06-pre-capture-no-debt',
   'E06-explicit-enrollment-label',
   'E06-capture',
