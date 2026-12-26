@@ -14,6 +14,7 @@
  *   node scripts/prototype/learner-walk.mjs --site <built site>   serves that folder itself (or KAIRO_SITE_DIR)
  *   node scripts/prototype/learner-walk.mjs --base <url>          checks an address that is already served
  *   ... --shots <dir>     where the screenshots and results.json go (outside the checkout)
+ *   ... --engine webkit   run with WebKit (default: chromium)
  *   ... --only phone      one viewport only (phone | desktop)
  *   ... --main-only       skip the backup and sound walks
  *
@@ -26,7 +27,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback) => {
@@ -36,6 +37,9 @@ const arg = (name, fallback) => {
 const SITE = arg('--site', process.argv.includes('--base') ? '' : process.env.KAIRO_SITE_DIR || '');
 const ONLY = arg('--only', '');
 const MAIN_ONLY = process.argv.includes('--main-only');
+const ENGINE = arg('--engine', 'chromium');
+if (!['chromium', 'webkit'].includes(ENGINE)) throw new Error(`Unknown browser: ${ENGINE}`);
+if (ONLY && !['phone', 'desktop'].includes(ONLY)) throw new Error(`Unknown viewport: ${ONLY}`);
 // Screenshots and results never land in the checkout: a run must leave the source tree as it found it.
 const SHOTS = resolve(
   arg(
@@ -167,30 +171,54 @@ async function fresh(browser, device, url = BASE) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const log = { errors: [], warnings: [], failed: [], bad: [], external: [], dialogs: [] };
+  // WebKit may start a prefetch after goto is called but before the next
+  // document commits. Track both that interval and the document of origin.
+  const requests = new WeakMap();
+  let documentId = 0;
+  let departing = false;
+  const navigate = async (address) => {
+    departing = true;
+    try {
+      await page.goto(address, { waitUntil: 'commit' });
+    } finally {
+      departing = false;
+    }
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 });
+  };
   page.on('console', (m) => {
     const row = `${m.text().slice(0, 300)}${m.location()?.url ? ` @ ${m.location().url.replace(ORIGIN, '')}` : ''}`;
     if (m.type() === 'error') log.errors.push(`console: ${row}`);
     else if (m.type() === 'warning') log.warnings.push(row);
   });
   page.on('pageerror', (e) => log.errors.push(`uncaught: ${String(e.message || e).slice(0, 300)}`));
+  page.on('framenavigated', (frame) => {
+    if (departing && frame === page.mainFrame()) documentId++;
+  });
   page.on('requestfailed', (r) => {
-    // A dropped request is not a failed one. Two things drop requests here. The report sheet reads
-    // only the head of build-identity.json and lets the rest go, by design. And the app asks for
-    // /data/articles/senses.json on every load; when the walk opens the address again before the
-    // answer has arrived, the browser drops that request. On a slow runner that failed
-    // sound-article (next / core run 42773527715). A file that is missing or broken still fails
-    // its check: it arrives as an HTTP status or a console error. Drops are kept in results.json.
-    if (r.failure()?.errorText === 'net::ERR_ABORTED') {
+    const error = r.failure()?.errorText;
+    // The report sheet cancels the stream after reading the build header.
+    // A new navigation can also drop article loads from the preceding page.
+    // Keep HTTP, network and console errors in the results in both cases.
+    const headerRead =
+      r.url() === `${BASE}build-identity.json` &&
+      r.resourceType() === 'fetch' &&
+      !r.headers().range &&
+      r.existingResponse()?.status() === 200;
+    const leftPage = requests.has(r) && (departing || requests.get(r) !== documentId);
+    const cancelled = ENGINE === 'webkit' ? 'Load request cancelled' : 'net::ERR_ABORTED';
+    if (error === cancelled && (headerRead || leftPage)) {
       aborted.push(r.url().replace(ORIGIN, ''));
       return;
     }
-    log.failed.push(`${r.failure()?.errorText} ${r.url().replace(ORIGIN, '')}`);
+    log.failed.push(`${error} ${r.url().replace(ORIGIN, '')}`);
   });
   page.on('response', (r) => {
     if (r.status() >= 400) log.bad.push(`${r.status()} ${r.url().replace(ORIGIN, '')}`);
   });
   page.on('request', (r) => {
     const u = new URL(r.url());
+    if (u.origin === ORIGIN && !r.isNavigationRequest()) requests.set(r, documentId);
     if (u.origin !== ORIGIN && !['data:', 'blob:', 'about:'].includes(u.protocol))
       log.external.push(r.url().slice(0, 160));
   });
@@ -202,9 +230,8 @@ async function fresh(browser, device, url = BASE) {
   const press = (target) =>
     (typeof target === 'string' ? page.locator(target).first() : target)[touch ? 'tap' : 'click']();
   const started = Date.now();
-  await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 });
-  return { context, page, log, press, device, readyMs: Date.now() - started };
+  await navigate(url);
+  return { context, page, log, press, navigate, device, readyMs: Date.now() - started };
 }
 
 const problems = (log, from = {}) => [
@@ -295,8 +322,7 @@ async function check(session, name, expected, fn) {
 // Back to the first screen, as a learner who opens the address again.
 async function toSky(session) {
   const { page } = session;
-  await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 45000 });
+  await session.navigate(BASE);
   await page.locator('#ginga-symbol').waitFor();
 }
 // Today's record drawer (tighten pass, 2026-11-10): the backup row sits inside a closed row at the foot of Today,
@@ -310,16 +336,20 @@ async function openRecord(session) {
   await page.waitForTimeout(400);
 }
 async function toTab(session, tab) {
-  const { page, press } = session;
   await toSky(session);
+  await tabFromHome(session, tab);
+}
+async function tabFromHome(session, tab) {
+  const { page, press } = session;
   await press('#home-review');
   await page.locator(`#tab-${tab}`).waitFor();
   await press(`#tab-${tab}`);
   await sleep(page, 1500);
 }
-async function openFirstArticle(session) {
+// A fresh session is already home. Reloading immediately interrupts WebKit's
+// first service worker install while it is fetching the package identity.
+async function openShelfFromHome(session) {
   const { page, press } = session;
-  await toSky(session);
   await press('#tab-read');
   await page.locator('.shelf-open').first().waitFor();
 }
@@ -373,7 +403,7 @@ async function mainWalk(browser, device) {
 
   let reached = { article: false, box: false };
   await check(session, 'article', 'an article opens from the bookshelf', async (row) => {
-    await openFirstArticle(session);
+    await openShelfFromHome(session);
     row.shots.push(await shot(page, `shelf-${device}`));
     const count = await page.locator('.shelf-open').count();
     const title = (await page.locator('.shelf-open').first().innerText())
@@ -575,10 +605,7 @@ async function mainWalk(browser, device) {
     'shared-study',
     'the shared study engine opens at ?sharedStudy=preview (extra)',
     async (row) => {
-      await page.goto(`${BASE}?sharedStudy=preview&deck=n2&ui=en`, { waitUntil: 'load' });
-      await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
-        timeout: 45000,
-      });
+      await session.navigate(`${BASE}?sharedStudy=preview&deck=n2&ui=en`);
       const frame = page.frameLocator('iframe').first();
       await frame.locator('body').waitFor();
       await page.waitForFunction(
@@ -612,7 +639,7 @@ async function backupWalk(browser) {
   let exported = null;
   await check(a, 'backup-export', 'the app can export the learner record', async (row) => {
     const { page, press } = a;
-    await openFirstArticle(a);
+    await openShelfFromHome(a);
     await press(page.locator('.shelf-open').first());
     await settleReader(page, press);
     await page.locator('#mini-take').waitFor();
@@ -689,7 +716,7 @@ async function backupWalk(browser) {
     async (row) => {
       const { page, press, log } = b;
       if (!exported) throw new Error('no exported file to import');
-      await toTab(b, 'today');
+      await tabFromHome(b, 'today');
       await openRecord(b);
       // Today's saved-word count: on the bar's bookmark, or (gate frame, 2026-11-10) on the Today tab while the tabs
       // show; the bar keeps no bookmark there, so reading #tray alone waited 20 s for a control that is not drawn
@@ -776,7 +803,7 @@ async function soundWalk(browser) {
     const narrated = Object.entries(narration?.articles || {})
       .filter(([, v]) => v?.clips?.length)
       .map(([id]) => id);
-    await openFirstArticle(session);
+    await openShelfFromHome(session);
     await press(page.locator('.shelf-open').first());
     await settleReader(page, press);
     await page.keyboard.press('Escape');
@@ -790,7 +817,8 @@ async function soundWalk(browser) {
     let said = `first article: listen control ${ordinary ? 'shown' : 'absent'}; articles with a recording: ${narrated.length}`;
     if (narrated.length) {
       const title = (index?.articles || []).find((x) => x.id === narrated[0])?.title || '';
-      await openFirstArticle(session);
+      await toSky(session);
+      await openShelfFromHome(session);
       // the whole title: its first six characters also begin another article ("第2次高市内閣が始動" beside
       // "第2次高市内閣 (改造)"), and the shelf's daily order decides which of the two comes first
       const item = page.locator('.shelf-open').filter({ hasText: title }).first();
@@ -832,7 +860,8 @@ async function soundWalk(browser) {
   });
 
   await check(session, 'sound-card', 'what a review card plays', async (row) => {
-    await openFirstArticle(session);
+    await toSky(session);
+    await openShelfFromHome(session);
     await press(page.locator('.shelf-open').first());
     await page.locator('.reader .tok.content').first().waitFor();
     // save the first word through its box (three taps open it when the demonstration has already been shown)
@@ -901,7 +930,10 @@ async function soundWalk(browser) {
   await session.context.close();
 }
 
-const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
+const browser =
+  ENGINE === 'webkit'
+    ? await webkit.launch({ headless: true })
+    : await chromium.launch({ headless: true, args: ['--mute-audio'] });
 const started = new Date();
 let identity;
 try {
@@ -912,8 +944,17 @@ try {
     .then((t) => ({
       gitSha: /"gitSha":\s*"([a-f0-9]{40})"/.exec(t)?.[1],
       buildId: /"buildId":\s*"([^"]+)"/.exec(t)?.[1],
+      artifactSha256: /"artifactSha256":\s*"([a-f0-9]{64})"/.exec(t)?.[1],
     }));
-  console.log(`Checking ${BASE}  build ${identity.buildId}  commit ${identity.gitSha}\n`);
+  if (
+    SITE &&
+    process.env.KAIRO_VERIFIED_ARTIFACT_SHA256 &&
+    identity.artifactSha256 !== process.env.KAIRO_VERIFIED_ARTIFACT_SHA256
+  )
+    throw new Error('The learner walk is serving a different artifact from the verified build');
+  console.log(
+    `Checking ${BASE} with ${ENGINE}  build ${identity.buildId}  commit ${identity.gitSha}\n`,
+  );
   for (const device of ['phone', 'desktop'])
     if (!ONLY || ONLY === device) await mainWalk(browser, device);
   if (!MAIN_ONLY && (!ONLY || ONLY === 'phone')) {
@@ -925,8 +966,42 @@ try {
   await host?.close();
 }
 const failed = results.filter((row) => !row.pass);
+const mainChecks = [
+  'home',
+  'article',
+  'lookup',
+  'kanji',
+  'cards',
+  'rajomon',
+  'tutor',
+  'build-identity',
+  'about',
+  'shared-study',
+];
+const phoneChecks = [
+  'backup-export',
+  'deck-backup',
+  'backup-import',
+  'sound-article',
+  'sound-card',
+  'sound-voice-room',
+  'sound-total',
+];
+const expected = (ONLY ? [ONLY] : Object.keys(DEVICES)).flatMap((device) =>
+  mainChecks.map((name) => `${device}/${name}`),
+);
+if (!MAIN_ONLY && ONLY !== 'desktop') expected.push(...phoneChecks.map((name) => `phone/${name}`));
+const completed = new Set(results.map((row) => `${row.viewport}/${row.check}`));
+const missing = expected.filter((name) => !completed.has(name));
+const complete = results.length === expected.length && missing.length === 0;
+if (!complete)
+  console.error(
+    `FAIL  ${ENGINE} expected ${expected.length} checks, got ${results.length}. Missing: ${missing.join(', ')}`,
+  );
 const summary = {
   base: BASE,
+  engine: ENGINE,
+  complete,
   ...identity,
   started: started.toISOString(),
   finished: new Date().toISOString(),
@@ -940,4 +1015,4 @@ writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify(summary, null, 2)}\
 console.log(
   `\n${summary.passed} passed, ${summary.failed} failed. Screenshots and results.json: ${SHOTS}`,
 );
-process.exitCode = failed.length ? 1 : 0;
+process.exitCode = failed.length || !complete ? 1 : 0;

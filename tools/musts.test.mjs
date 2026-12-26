@@ -10,6 +10,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
@@ -206,7 +207,19 @@ describe('M9 · everything works on both the Mac and the iPhone', () => {
     expect(source('index.html')).toMatch(/viewport-fit=cover/u);
     expect(source('corridor.css')).toMatch(/env\(safe-area-inset-bottom/u);
   });
-  it.todo('the learner walk in the iPhone’s own browser engine, in the merge gate');
+  it('the learner walk in the iPhone’s own browser engine, in the merge gate', () => {
+    const { jobs } = parse(source('../../.github/workflows/next-core.yml'));
+    expect(jobs.core.needs).toContain('part');
+    expect(jobs.part.strategy.matrix.include.some(({ part }) => part === 'walk')).toBe(true);
+    const step = jobs.part.steps.find(({ run }) =>
+      run?.includes('learner-walk.mjs --engine webkit'),
+    );
+    expect(step.if).toBe("${{ !cancelled() && matrix.part == 'walk' }}");
+    expect(step['continue-on-error']).toBeUndefined();
+    expect(step.run).toContain('core-step.sh run walk-webkit');
+    expect(step.run).toContain('--site "$KAIRO_SITE_DIR"');
+    expect(step.run).not.toMatch(/--only|--main-only/u);
+  });
 });
 
 describe('M10 · the level slider changes the whole app: the universe, the Wall, the articles, the tests', () => {

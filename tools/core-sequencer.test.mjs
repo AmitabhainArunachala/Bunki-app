@@ -50,6 +50,34 @@ describe('the parts of next / core', () => {
     expect(jobs.core.if).toBe('${{ always() }}');
   });
 
+  it('checks the same clean build before and after every unit part and both learner walks', () => {
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const steps = jobs.part.steps;
+    const verify =
+      'scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean';
+    const checks = steps.filter((step) => step.run?.includes(verify));
+    expect(checks).toHaveLength(2);
+    const [build, after] = checks;
+    expect(build.id).toBe('build');
+    expect(build.run).toContain('KAIRO_VERIFIED_ARTIFACT_SHA256=$digest');
+    expect(after.if).toBe("${{ !cancelled() && steps.build.outcome == 'success' }}");
+    expect(after['continue-on-error']).toBeUndefined();
+    expect(after.run).toContain(
+      'test "$(jq -er .artifactSha256 "$CORE_OUT/artifact-after.json")" = "$KAIRO_VERIFIED_ARTIFACT_SHA256"',
+    );
+    const runs = steps
+      .slice(steps.indexOf(build) + 1, steps.indexOf(after))
+      .map((step) => step.run)
+      .join('\n');
+    for (const command of [
+      '--shard=',
+      'learner-walk.mjs --engine chromium',
+      'learner-walk.mjs --engine webkit',
+      'scripts/ci/smoke.sh',
+    ])
+      expect(runs).toContain(command);
+  });
+
   it('checks the release plan and runs the proof contracts on next without allowing skipped tests', () => {
     const { jobs } = parse(read('.github/workflows/next-core.yml'));
     const required = jobs.walls.steps.filter((step) => !step['continue-on-error']);
