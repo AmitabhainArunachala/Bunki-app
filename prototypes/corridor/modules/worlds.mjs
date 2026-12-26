@@ -6,7 +6,7 @@ import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
-import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
+import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, pageLightDoor, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
@@ -1655,6 +1655,42 @@ function wwRecentre(node, section, invoker) {
   setTimeout(swap, motionMs('--motion-standard', 200));
 }
 
+// Grammar and particle pages: the pairs of lines (encounter-pairs.mjs) that show this one at work, by the two forms set
+// side by side. The pair itself loads with its room, when the button is pressed.
+const PAGE_PAIRS = Object.freeze({
+  ga: [['reader-opens', '画面が開く', '『古事記』を開く']],
+  wo: [['room-exit', '部屋で', '部屋を'], ['search-place', '場所で', '場所を']],
+  ni: [['offer', '参拝者の', '参拝者に'], ['going-home', '家へ', '家に']],
+  de: [['quiet-greeting', '声を', '声で'], ['room-exit', '部屋で', '部屋を']],
+  to: [['ask', '話し言葉で聞く', 'と生徒が聞いた']],
+  no: [['water-sound', '水の音', '水を飲んで']],
+  e: [['going-home', '家へ', '家に']],
+  'to-joken': [['reading-result', '読むこと', '読むと'], ['clock-photo', '見ると', '見ながら']],
+  nagara: [['listen-while', '聞く', '聞きながら'], ['clock-photo', '見ると', '見ながら']],
+  rareru: [['asked', '聞く', '聞かれた']],
+  tai: [['want-to-go', '行く', '行きたい']],
+  mashou: [['spring-invitation', '会うと', '会いましょう']],
+  'age-kure-morau': [['teach-tell', '教える', '教えてくれる']],
+  kigasuru: [['kigasuru', '気がしました', '気になる']],
+});
+
+function comparisonDoors(sheet, id) {
+  const rows = el('div', 'entry-rows');
+  for (const [pair, ...forms] of PAGE_PAIRS[id] || []) {
+    const row = pageLightDoor({ pair }, 'compare');
+    if (!row) return;
+    const shown = el('span', 'row-word', forms.join(' · '));
+    shown.lang = 'ja';
+    const stack = el('span', 'row-stack');
+    stack.append(shown);
+    row.className = 'entry-row compound';
+    row.setAttribute('aria-label', `${row.textContent}: ${shown.textContent}`);
+    row.replaceChildren(stack, el('span', 'row-go', '›'));
+    rows.append(row);
+  }
+  if (rows.children.length) sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '読み比べる'), 'compare passages', 'en-inline'), 'g-pair'), rows);
+}
+
 function renderParticleNode(sheet, node) {
   const pt = PARTICLES.find((x) => x.id === node.id);
   if (!pt) {
@@ -1687,6 +1723,7 @@ function renderParticleNode(sheet, node) {
     if (bi()) line.append(el('p', 'example-en', ex.en));
     sheet.append(line);
   }
+  comparisonDoors(sheet, pt.id);
   if (pt.see && GRAMMARS().some((g) => g.id === pt.see)) {
     sheet.append(withEn(el('p', 'eyebrow', '文法へ'), 'related grammar', 'en-inline'));
     const g = GRAMMARS().find((x) => x.id === pt.see);
@@ -1724,6 +1761,7 @@ function renderGrammarNode(sheet, node) {
     sheet.append(secEyebrow(withEn(el('p', 'eyebrow', '使い分け'), 'usage', 'en-inline'), 'g-use'));
     sheet.append(el('p', 'sem-note grammar-note', g.note));
   }
+  comparisonDoors(sheet, g.id);
   // related patterns: the neighbours at the same level, each a door to its own page
   const all = GRAMMARS();
   const here = all.findIndex((x) => x.id === g.id);

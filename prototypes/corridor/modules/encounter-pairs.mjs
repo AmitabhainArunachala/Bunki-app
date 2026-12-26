@@ -308,6 +308,594 @@ const NOTES = [
       "reading": "うんえい",
       "level": "N2"
     }
+  },
+  {
+    "key": "listen-while",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "鳥の声を聞きながら、何をした？",
+      "What did the writer do while listening to the birds?"
+    ],
+    "note": [
+      "ノートに書きました。「聞きながら」の後に、同時にするもう一つの動作を続けます。音楽を聞きながら歩きます。",
+      "The writer took notes. Put the main action after 聞きながら. 音楽を聞きながら歩きます means “I walk while listening to music.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "鳥の声を聞きながら、今日したいことをノートに書きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "聞き",
+      "word": "聞く",
+      "reading": "きき",
+      "level": "N5",
+      "phrase": "聞きながら"
+    }
+  },
+  {
+    "key": "asked",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "友達に聞かれた。質問したのは誰？",
+      "Who asked “Do you believe in it?”"
+    ],
+    "note": [
+      "「信じているの？」と質問したのは友達です。「友達に聞いた」に変えると、質問したのは自分です。",
+      "My friend asked me, “Do you believe in it?” Change 聞かれた to 聞いた and the roles switch. 友達に聞いた means “I asked my friend.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-gratitude-week",
+      "quote": "友達に「信じているの？」と聞かれた。",
+      "nth": 0,
+      "count": 1,
+      "offset": 13,
+      "surface": "聞か",
+      "word": "聞く",
+      "reading": "きか",
+      "level": "N3",
+      "phrase": "聞かれた"
+    }
+  },
+  {
+    "key": "ask",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "生徒は何と聞いた？",
+      "What did the student ask?"
+    ],
+    "note": [
+      "「では、書いてあることは本当に起きたのですか」と聞きました。質問をそのまま伝えるときは、最後に「と」をつけます。",
+      "The student asked whether the events really happened. Use と after the exact words of a question. 「何時ですか」と聞きました means “I asked what time it was.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-kojiki-book",
+      "quote": "「では、書いてあることは本当に起きたのですか」と生徒が聞いた。",
+      "nth": 0,
+      "count": 1,
+      "offset": 27,
+      "surface": "聞い",
+      "word": "聞く",
+      "reading": "きい",
+      "level": "N3",
+      "phrase": "聞いた"
+    }
+  },
+  {
+    "key": "offer",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "話している人、受け取る人",
+      "Who talks? Who receives?"
+    ],
+    "note": [
+      "「参拝者の雑談」では参拝者が話しています。「参拝者にふるまう」では、参拝者が大根をいただきます。",
+      "In 参拝者の雑談 the visitors are chatting. In 参拝者にふるまう the に tells you who gets the food."
+    ],
+    "left": {
+      "passage": "bunki-essay-n2-feel-jingu-musubi",
+      "quote": "参拝者の雑談、維持管理の現実、撮影機材、編集作業などは、完成した静かな像の外に置かれやすい。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2",
+      "phrase": "参拝者の"
+    },
+    "right": {
+      "passage": "bunki-read-n2-shoten-ganesha",
+      "quote": "元日から供えられた大根をふろふきにして、御神酒と一緒に参拝者にふるまうのだ。",
+      "nth": 0,
+      "count": 1,
+      "offset": 27,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2",
+      "phrase": "参拝者に"
+    }
+  },
+  {
+    "key": "kigasuru",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "気がする、気になる",
+      "A feeling or a worry?"
+    ],
+    "note": [
+      "「見えるような気がする」は、そう感じること。「試験が気になる」は、試験のことが頭から離れないことです。",
+      "見えるような気がする means “I feel as if I can see it.” Try 試験が気になる when an exam is on your mind."
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-letter",
+      "quote": "それでも、その三行を読むと、知らない人の春が見えるような気がしました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 28,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N4",
+      "phrase": "気がしました"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-nakaima-diary",
+      "quote": "来週の試験も気になる。",
+      "nth": 0,
+      "count": 1,
+      "offset": 6,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N3",
+      "phrase": "気になる"
+    }
+  },
+  {
+    "key": "search-place",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "場所で？　場所を？",
+      "Where did you look?"
+    ],
+    "note": [
+      "「場所で」は何かが起きた所です。「同じ場所を三回探した」では、なくした物を探して、その場所を三回調べました。",
+      "場所で sets the scene. In 同じ場所を三回探した, を marks the place you searched three times for something you lost."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "知っている場所で言葉に再会すると、少し自分の言葉になったように感じました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 5,
+      "surface": "場所",
+      "word": "場所",
+      "reading": "ばしょ",
+      "level": "N5",
+      "phrase": "場所で"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-bicycle",
+      "quote": "私は同じ場所を三回探しました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "場所",
+      "word": "場所",
+      "reading": "ばしょ",
+      "level": "N4",
+      "phrase": "場所を"
+    }
+  },
+  {
+    "key": "clock-photo",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "見たらわかった？　見ながら調べた？",
+      "At a glance or side by side?"
+    ],
+    "note": [
+      "時計を見ると、時刻がわかりました。写真を見ながら調べるときは、写真を見ることと調べることを同時にしています。",
+      "時計を見ると introduces what you found out when you looked. 写真を見ながら means you kept looking at the photo as you searched."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-station",
+      "quote": "時計を見ると、七時五十分でした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "見る",
+      "word": "見る",
+      "reading": "みる",
+      "level": "N5",
+      "phrase": "見ると"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "家に帰ってから、撮った写真を見ながら言葉を調べました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 14,
+      "surface": "見",
+      "word": "見る",
+      "reading": "み",
+      "level": "N4",
+      "phrase": "見ながら"
+    }
+  },
+  {
+    "key": "teach-tell",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "教えるのは人だけ？",
+      "Can a small detail teach you?"
+    ],
+    "note": [
+      "「技術を教える」のは先生や教材です。「観察が教えてくれる」なら、よく見たおかげで、次に何を読めばいいかがわかります。",
+      "技術を教える means to teach a skill. In 観察が教えてくれる, looking closely gives you a clue about what to read next."
+    ],
+    "left": {
+      "passage": "bunki-graded-n3-musubi-visual",
+      "quote": "作業する手や素材が映っても、一つの技術を最初から最後まで教える教材ではない。",
+      "nth": 0,
+      "count": 1,
+      "offset": 28,
+      "surface": "教える",
+      "word": "教える",
+      "reading": "おしえる",
+      "level": "N3"
+    },
+    "right": {
+      "passage": "bunki-essay-n2-mountain",
+      "quote": "そうした小さな観察が、次に読むべきものを教えてくれる。",
+      "nth": 0,
+      "count": 1,
+      "offset": 20,
+      "surface": "教え",
+      "word": "教える",
+      "reading": "おしえ",
+      "level": "N2",
+      "phrase": "教えてくれる"
+    }
+  },
+  {
+    "key": "water-sound",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "「雨」と「音」をどうつなぐ？",
+      "How do you say “the sound of rain”?"
+    ],
+    "note": [
+      "「雨の音」です。「水の音」と同じように、二つの名詞を「の」でつなぎます。飲むものには「を」。水を飲む、お茶を飲む。",
+      "雨の音. Use の to join two nouns, as in 水の音. Use を for what you drink. 水を飲む means “drink water.” Try お茶を飲む for tea."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-kitchen",
+      "quote": "水の音も聞こえます。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "水",
+      "word": "水",
+      "reading": "みず",
+      "level": "N5",
+      "phrase": "水の音"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "私は水を飲んで、近くのパン屋へ歩きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 2,
+      "surface": "水",
+      "word": "水",
+      "reading": "みず",
+      "level": "N5",
+      "phrase": "水を飲んで"
+    }
+  },
+  {
+    "key": "want-to-go",
+    "relation": "usage",
+    "page": true,
+    "title": [
+      "「また行きたい」を丁寧に言うと？",
+      "How would you say “I want to go back” politely?"
+    ],
+    "note": [
+      "「また行きたいです」。「行きます」の「ます」を「たいです」に変えます。「聞きます」なら「聞きたいです」。",
+      "また行きたいです. Replace ます in 行きます with たいです. Try it with 聞きます. 聞きたいです means “I want to listen.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bicycle",
+      "quote": "取りに行く道で、私は「盗む」という言葉をもう一度確かめました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "行く",
+      "word": "行く",
+      "reading": "いく",
+      "level": "N4",
+      "phrase": "行く"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "「ここへもう一度行きたい」「この景色は朝がいい」。",
+      "nth": 0,
+      "count": 1,
+      "offset": 8,
+      "surface": "行き",
+      "word": "行く",
+      "reading": "いき",
+      "level": "N4",
+      "phrase": "行きたい"
+    }
+  },
+  {
+    "key": "room-exit",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "部屋で読む。出るときは？",
+      "You read in the room. How do you say you leave it?"
+    ],
+    "note": [
+      "「部屋を出る」です。読む場所は「部屋で」、出ていく場所は「部屋を」。店なら「店を出る」です。",
+      "部屋を出る means “leave the room.” で marks where you read. With 出る, を marks the place you leave. Try 店を出る for leaving a shop."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-kitchen",
+      "quote": "私は隣の部屋で日本語の本を読んでいます。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "部屋",
+      "word": "部屋",
+      "reading": "へや",
+      "level": "N5",
+      "phrase": "部屋で"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-neighbour",
+      "quote": "毎朝、六時に部屋を出ます。",
+      "nth": 0,
+      "count": 1,
+      "offset": 6,
+      "surface": "部屋",
+      "word": "部屋",
+      "reading": "へや",
+      "level": "N5",
+      "phrase": "部屋を"
+    }
+  },
+  {
+    "key": "going-home",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "「家へ帰る」の「へ」を「に」にしてもいい？",
+      "Can you also say 家に帰る?"
+    ],
+    "note": [
+      "はい。家へ帰る、家に帰る、どちらも言えます。「へ」は向かう方向、「に」は帰る先を示します。ここでは「へ」を「え」と読みます。",
+      "Both work. 家へ points the way home. 家に names home as the destination. Read the particle へ as え."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "家へ帰る道で、昨日は分からなかった日本語の言葉を思い出しました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "家",
+      "word": "家",
+      "reading": "いえ",
+      "level": "N5",
+      "phrase": "家へ"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "家に帰ってから調べると、同じ言葉が別の記事にも出てきました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "家",
+      "word": "家",
+      "reading": "いえ",
+      "level": "N4",
+      "phrase": "家に"
+    }
+  },
+  {
+    "key": "reader-opens",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "「開く」の前に「を」が付くのは、画面？　本？",
+      "Which sentence tells us what someone opens?"
+    ],
+    "note": [
+      "「『古事記』を開く」です。本を開くのは読む人。「画面が開く」では、画面のほうが開きます。ここではどちらも「ひらく」です。",
+      "In 『古事記』を開く, the reader opens the book. In 画面が開く, the screen opens. Look just before ひらく for を or が."
+    ],
+    "left": {
+      "passage": "bunki-graded-n3-feel-jingu-forest",
+      "quote": "画面が開くと、先に届くのは説明ではなく、深い緑の気配である。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "開く",
+      "word": "開く",
+      "reading": "ひらく",
+      "level": "N3",
+      "phrase": "開くと"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-zoka-sanjin-morning",
+      "quote": "朝の図書館で『古事記』を開くと、最初の場面は意外なほど短い。",
+      "nth": 0,
+      "count": 1,
+      "offset": 12,
+      "surface": "開く",
+      "word": "開く",
+      "reading": "ひらく",
+      "level": "N3",
+      "phrase": "開くと"
+    }
+  },
+  {
+    "key": "reading-result",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "三行を読むと、何が見える気がした？",
+      "What do the three lines bring to mind?"
+    ],
+    "note": [
+      "知らない人の春です。「読むと」の後に、読んで感じたことが続きます。もう一つの文では、「全部読むこと」ができなかったのです。",
+      "One reader can almost see a stranger’s spring. 読むと introduces what happens on reading. In the other story, 全部読むこと means “reading it all.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "説明を全部読むことはできませんでしたが、地名と季節の言葉は分かりました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 5,
+      "surface": "読む",
+      "word": "読む",
+      "reading": "よむ",
+      "level": "N4",
+      "phrase": "読むこと"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-letter",
+      "quote": "それでも、その三行を読むと、知らない人の春が見えるような気がしました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 10,
+      "surface": "読む",
+      "word": "読む",
+      "reading": "よむ",
+      "level": "N4",
+      "phrase": "読むと"
+    }
+  },
+  {
+    "key": "spring-invitation",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "「また春に会う」を誘いのことばにすると？",
+      "Invite someone to meet again in spring."
+    ],
+    "note": [
+      "「また春に会いましょう」。会いますの「ます」を「ましょう」に替えて誘います。古本屋の文で何度も出会うのは、同じことばです。",
+      "また春に会いましょう means “Let’s meet again in spring.” Swap ます in 会います for ましょう. In the bookshop story, the writer keeps meeting the same word."
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "しかし、違う場所で何度も会うと、その言葉は少しずつ道になります。",
+      "nth": 0,
+      "count": 1,
+      "offset": 12,
+      "surface": "会う",
+      "word": "会う",
+      "reading": "あう",
+      "level": "N4",
+      "phrase": "会うと"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-letter",
+      "quote": "「元気にしています」「桜がきれいでした」「また春に会いましょう」。",
+      "nth": 0,
+      "count": 1,
+      "offset": 25,
+      "surface": "会い",
+      "word": "会う",
+      "reading": "あい",
+      "level": "N4",
+      "phrase": "会いましょう"
+    }
+  },
+  {
+    "key": "quiet-greeting",
+    "relation": "contrast",
+    "page": true,
+    "title": [
+      "小さい声（　）「おはようございます」と言いました。",
+      "Which fits the gap, を or で?"
+    ],
+    "note": [
+      "「小さい声で」です。「声で」はどんな声で言ったか、「鳥の声を」は何を聞いたかを示します。",
+      "Say 小さい声で to tell how you spoke. In 鳥の声を聞く, を points to what you heard, the birdsong."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "鳥の声を聞きながら、今日したいことをノートに書きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 2,
+      "surface": "声",
+      "word": "声",
+      "reading": "こえ",
+      "level": "N5",
+      "phrase": "声を"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-neighbour",
+      "quote": "私も小さい声で「おはようございます」と言いました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 5,
+      "surface": "声",
+      "word": "声",
+      "reading": "こえ",
+      "level": "N5",
+      "phrase": "声で"
+    }
   }
 ];
 
@@ -357,8 +945,8 @@ function bothEligible(eligible, source, target) {
 /** Candidate origins for a general reading, never evidence. Each still
  * needs the exact original and an independently admissible destination. */
 export function readingStarts() {
-  return NOTES.flatMap(({ left, right }) =>
-    left.passage === right.passage ? [] : [withIndex(left), withIndex(right)]);
+  return NOTES.flatMap(({ page, left, right }) =>
+    page || left.passage === right.passage ? [] : [withIndex(left), withIndex(right)]);
 }
 
 /** Other witnesses of this exact occurrence, in authored order, without titles or notes. */
@@ -367,6 +955,7 @@ export function partnerHints(origin, mode) {
     if (!MODES.has(mode) || !isObject(origin)) return [];
     const hints = [];
     for (const note of NOTES) {
+      if (note.page) continue;
       if (sameIdentity(origin, note.left)) {
         hints.push({ key: note.key, passage: note.right.passage });
       } else if (sameIdentity(origin, note.right)) {
@@ -377,6 +966,17 @@ export function partnerHints(origin, mode) {
   } catch {
     return [];
   }
+}
+
+/** What a grammar or particle page opens: one chosen pair, still to be proved on both originals like any other. */
+export function pagePair(key) {
+  const note = NOTES.find((entry) => entry.page && entry.key === key);
+  if (note === undefined) return null;
+  const origin = withIndex(note.left);
+  const { word, reading, passage } = origin;
+  const choice = Object.freeze({ key, relation: note.relation,
+    origin: Object.freeze(origin), target: Object.freeze(withIndex(note.right)) });
+  return { source: { word, reading, passage }, choices: Object.freeze([choice]), active: choice };
 }
 
 /** The pair for one key, or null when either witness is absent, stale or no longer eligible. */

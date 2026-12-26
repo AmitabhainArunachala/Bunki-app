@@ -4,6 +4,7 @@ import { articleOccurrences, makeOccurrence, resolveOccurrence } from './second-
 import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal } from './encounter-library.mjs';
 import { readingLeaves, resumeReadingLeaves } from './reading-leaves.mjs';
 import { automaticExampleLine } from './word-examples.mjs';
+export { pagePair } from './encounter-pairs.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);

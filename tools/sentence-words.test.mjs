@@ -3123,6 +3123,7 @@ test('motion and time distinguish the use of a particle and open that use first'
         tx: (j, e) => (ja ? j : e),
         bi: () => !ja,
         withEn: (n) => n,
+        comparisonDoors() {},
       },
     );
     for (const [tokens, at, use, labelJa, labelEn] of cases) {
@@ -3264,6 +3265,7 @@ test('each particle keeps its cited form, translated example and existing gramma
       withEn: (n) => n,
       GRAMMARS: () => [{ id: 'wa-ga', p: 'は・が', mJa: '話題と主語', mEn: 'topic and subject' }],
       go: (n) => visited.push(n.id),
+      comparisonDoors() {},
     });
     for (const pt of PARTICLES) {
       const sheet = el('div');
@@ -3357,4 +3359,91 @@ test('a written は or へ and its spoken reading both find the particle among t
       }
     }
   }
+});
+
+test('a grammar or particle page opens its own comparison of two lines, and no other place offers it', async () => {
+  const PAIRS = await import('../prototypes/corridor/modules/encounter-pairs.mjs');
+  const { pagePair, prepareReadingLight } =
+    await import('../prototypes/corridor/modules/reading-light.mjs');
+  const corridor = (file) =>
+    readFileSync(new URL('../prototypes/corridor/' + file, import.meta.url), 'utf8');
+  const particles = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
+  );
+  const ids = [...particles, ...grammar].map((page) => page.id);
+  const index = JSON.parse(corridor('data/articles/index.json')).articles;
+  const catalog = index.map((row) => ({ ...row }));
+  const rows = new Map(catalog.map((row) => [row.id, row]));
+  const getArticle = (entry) => {
+    const row = rows.get(typeof entry === 'string' ? entry : entry.id);
+    return row && { ...JSON.parse(corridor('data/articles/' + row.file)), ...row };
+  };
+  const source = corridorDeclarations('modules/worlds.mjs', [
+    'PAGE_PAIRS',
+    'comparisonDoors',
+    'secEyebrow',
+  ]);
+  const pages = vm.runInNewContext(source + ';PAGE_PAIRS');
+  const offered = new Set();
+  for (const [id, pairs] of Object.entries(pages)) {
+    assert.ok(ids.includes(id), id);
+    for (const ja of [true, false]) {
+      const asked = [];
+      const doors = vm.runInNewContext(source + ';comparisonDoors', {
+        el,
+        withEn: (n) => n,
+        pageLightDoor: (from, intent) => {
+          asked.push([from.pair, intent]);
+          return el('button', 'grammar-link', ja ? '読み比べる' : 'Compare passages');
+        },
+      });
+      const sheet = el('div');
+      doors(sheet, id);
+      assert.deepEqual(
+        asked,
+        Array.from(pairs, ([pair]) => [pair, 'compare']),
+      );
+      const rows = withClass(sheet, 'entry-row');
+      assert.equal(sheet.children[0].dataset.sec, 'g-pair');
+      assert.deepEqual(
+        rows.map((row) => [text(row, 'row-word'), row.attributes['aria-label']]),
+        Array.from(pairs, ([, left, right]) => [
+          `${left} · ${right}`,
+          `${ja ? '読み比べる' : 'Compare passages'}: ${left} · ${right}`,
+        ]),
+      );
+    }
+    for (const [key, left, right] of pairs) {
+      offered.add(key);
+      const chosen = pagePair(key);
+      assert.ok(chosen, key);
+      const [leaf, ...more] = await prepareReadingLight({
+        mode: 'explore',
+        intent: 'compare',
+        source: chosen.source,
+        catalog,
+        getArticle,
+        allowed: (passage) => rows.has(passage),
+        current: () => true,
+        resume: { ...chosen, intent: 'compare', revealed: false, personalized: false },
+      });
+      assert.ok(leaf, `${key}: both lines still stand in their articles`);
+      assert.equal(more.length, 0);
+      assert.ok(leaf.title.every(Boolean) && leaf.note.every(Boolean), key);
+      const lines = [leaf.origin.quote, leaf.target.quote];
+      assert.ok(lines[0].includes(left) && lines[1].includes(right), `${key}: ${left} · ${right}`);
+      for (const origin of [leaf.origin, leaf.target])
+        assert.ok(!PAIRS.partnerHints(origin, 'explore').some((hint) => hint.key === key), key);
+    }
+  }
+  const written = corridor('modules/encounter-pairs.mjs');
+  const kept = [
+    ...written.matchAll(/"key": "([^"]+)",\n {4}"relation": "[^"]+",\n {4}"page": true/gu),
+  ];
+  assert.deepEqual(kept.map(([, key]) => key).sort(), [...offered].sort());
+  assert.equal(PAIRS.readingStarts().length, 14);
+  // refused by the room it stands in (a lesson, a test): no button at all
+  const none = el('div');
+  vm.runInNewContext(source + ';comparisonDoors', { el, pageLightDoor: () => null })(none, 'wo');
+  assert.equal(none.children.length, 0);
 });

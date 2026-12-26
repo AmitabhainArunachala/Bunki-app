@@ -23,6 +23,9 @@ function el(tag, name) {
     closest() {
       return this.parent;
     },
+    remove() {
+      this.removed = true;
+    },
     append(...nodes) {
       for (const n of nodes) {
         n.parent = this;
@@ -64,6 +67,18 @@ test('The original image and open state survive delayed text redraw without a se
   assert.equal(again.dataset.fullPrint, 'false');
   close.click();
   assert.equal(view({ pic: { src: 'second.webp' } }).dataset.fullPrint, 'false');
+});
+test('A print that cannot load takes its frame away, and a redraw never keeps the broken one', () => {
+  const view = reader();
+  const first = view(a);
+  const [img] = first.children;
+  img.error();
+  assert.equal(first.removed, true);
+  const again = view(a);
+  assert.notEqual(again.children[0], img);
+  assert.equal(again.children[0].src, 'data/paper.webp');
+  again.children[0].error();
+  assert.equal(again.removed, true);
 });
 test('A rewrite uses the original print, in the active language, or has no empty door', () => {
   const view = reader(false);

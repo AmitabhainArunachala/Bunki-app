@@ -313,6 +313,16 @@ export const ROWS = Object.freeze([
     land: { room: true, see: '.today-plan' },
   },
   {
+    id: 'grammar-pairs',
+    ja: '二つの文を並べて見る、文法と助詞のページ',
+    en: 'Two lines side by side, on grammar and particle pages',
+    lineJa: '「部屋で」と「部屋を」、「聞く」と「聞きながら」。14の文法と助詞のページの例文の下に「読み比べる」が加わりました。記事の中の二つの文が並び、違いが短く説明されます。文法の一覧から「〜ながら」を開いてみてください。',
+    lineEn: '部屋で or 部屋を? 聞く or 聞きながら? Under the examples on 14 grammar and particle pages, Compare passages sets two lines from the articles side by side and says in a sentence or two what changes. Open 〜ながら in the grammar list to try it.',
+    go: '?room=search&pl=grammar-pairs',
+    arrive: { press: '#words-grammar' },
+    land: { see: 'main [data-glevel][aria-pressed="true"]' },
+  },
+  {
     id: 'level-rooms',
     ja: 'レッスンも単語帳も、選んだレベルから',
     en: 'Lessons and decks start at your level',
