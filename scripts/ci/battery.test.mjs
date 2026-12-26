@@ -18,6 +18,7 @@ import {
   createPlan,
   createRetryPlan,
   digest,
+  failureLines,
   failureSummary,
   gateForShard,
   withRunnerSignals,
@@ -441,6 +442,35 @@ test('real canonical runGates rejects command failure, missing file, timeout, in
   assert.equal(interrupted.exitCode, 130);
 });
 
+test('failure annotations retain browser cases and the assertion before a long diff', () => {
+  const log = [
+    'webkit/branch/W7-hold: FAIL Error: the hold opened no strip',
+    '\u001B[31mAssertionError [ERR_ASSERTION]: missing gate\u001B[0m',
+    'x'.repeat(20000),
+    "operator: 'strictEqual',",
+    'Node.js v22',
+  ].join('\n');
+  assert.deepEqual(failureLines(log), [
+    'webkit/branch/W7-hold: FAIL Error: the hold opened no strip',
+    'AssertionError [ERR_ASSERTION]: missing gate',
+  ]);
+  assert.deepEqual(failureLines('first\nsecond\n'), ['first', 'second']);
+});
+test('failure summary links first and retry observations to their own jobs', () => {
+  const f = withRetry();
+  const first = f.receipts.find((r) => r.shardId === 'practice-history');
+  const text = failureSummary({ ...f, error: new Error('other shard failed') });
+  const row = text.split('\n').find((line) => line.startsWith('| practice-history |'));
+  assert(
+    row.includes(
+      `[REPORTED FAILED](https://github.com/${identity.repository}/actions/runs/42/job/${first.jobId})`,
+    ),
+  );
+  assert(
+    row.includes(`[PASSED](https://github.com/${identity.repository}/actions/runs/42/job/999)`),
+  );
+  assert.equal(text.split('job/999)').length, 2);
+});
 test('failure summary retains expected rows, cancelled/missing shards, retry durations and slow ten without proof', () => {
   const f = withRetry();
   const row = f.receipts.pop();

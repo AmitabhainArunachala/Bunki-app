@@ -1,7 +1,7 @@
 /** Deterministic scheduling and fail-closed admission around the canonical runner. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
@@ -15,6 +15,7 @@ import {
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { batteryGates, gateTimeoutMs, runGates, verifyArtifact } from '../verify-release-gates.mjs';
 import { supplementalGates } from './supplemental.mjs';
 import { requireGateAttemptEvidence } from './verification-admission.mjs';
@@ -490,6 +491,19 @@ export async function withRunnerSignals(run, emitter = process) {
     emitter.removeListener('SIGINT', interrupt);
   }
 }
+// Node often ends an assertion log with the operator and Node version. Find the
+// failing case or exception even when the diff pushes it outside the log tail.
+export function failureLines(log) {
+  const lines = stripVTControlCharacters(log)
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const failures = lines.filter((line) =>
+    /^(?:FAIL\b|not ok\b|[✗✖]|\w*Error(?: \[[^\]]+\])?:)|:\s*FAIL\b|"failure":\s*"/u.test(line),
+  );
+  return failures.length ? failures.slice(0, 6) : lines.slice(-4);
+}
+
 export async function executeShard({
   plan,
   shardId,
@@ -605,17 +619,18 @@ export async function executeShard({
         const log = readFileSync(gate.log, 'utf8');
         const tail = log.slice(-16384);
         console.log(`::group::${gate.name} failure log (last 16 KiB)`);
+        // A failing verifier can print literal workflow commands in its diff.
+        const delimiter = randomUUID();
+        console.log(`::stop-commands::${delimiter}`);
         console.log(tail);
+        console.log(`::${delimiter}::`);
         console.log('::endgroup::');
         // The failing checks' own lines (from the whole log: a verifier prints them as it goes), or
         // else the log's last lines, as annotations: they reach a reader who can see the check run but
         // not the job log or its artifacts.
-        const lines = log.split('\n');
-        const failing = lines.filter((line) => /^\s*(FAIL\b|not ok\b|✗)/u.test(line)).slice(0, 6);
-        const shown = failing.length ? failing : lines.filter((line) => line.trim()).slice(-4);
-        for (const line of shown)
+        for (const line of failureLines(log))
           console.log(
-            `::error title=Gate ${gate.name} ${failing.length ? 'check' : 'log'}::${line.trim().slice(0, 400).replace(/[\r%]/gu, ' ')}`,
+            `::error title=Gate ${gate.name}::${line.slice(0, 400).replaceAll('%', '%25').replaceAll('\r', '%0D')}`,
           );
       }
     }
@@ -1036,7 +1051,9 @@ export function failureSummary({ plan, receipts = [], jobs = [], error, phase = 
             : job?.conclusion === 'skipped'
               ? 'skipped'
               : 'missing',
-        jobId: two?.jobId || one?.jobId,
+        jobId: one?.jobId,
+        retryStatus: retry?.status,
+        retryJobId: retry && two.jobId,
       });
     }
   }
@@ -1047,12 +1064,18 @@ export function failureSummary({ plan, receipts = [], jobs = [], error, phase = 
     '',
     'Rows below are diagnostic observations; admission failed.',
     '',
-    '| gate | shard | seconds | result | retry seconds | evidence |',
+    '| gate | shard | seconds | first result | retry seconds | retry result |',
     '| --- | --- | ---: | --- | ---: | --- |',
   ];
+  const resultLink = (status, jobId) => {
+    const label = safe(status).toUpperCase();
+    return jobId && /^\d+$/u.test(jobId)
+      ? `[${label}](https://github.com/${plan.identity.repository}/actions/runs/${plan.identity.runId}/job/${jobId})`
+      : label;
+  };
   for (const row of rows)
     lines.push(
-      `| ${safe(row.name)} | ${safe(row.shard)} | ${row.seconds?.toFixed(2) || '—'} | ${safe(row.status).toUpperCase()} | ${row.retrySeconds?.toFixed(2) || '—'} | ${row.jobId ? `[job](https://github.com/${plan.identity.repository}/actions/runs/${plan.identity.runId}/job/${safe(row.jobId)})` : 'missing'} |`,
+      `| ${safe(row.name)} | ${safe(row.shard)} | ${row.seconds?.toFixed(2) || '—'} | ${resultLink(row.status, row.jobId)} | ${row.retrySeconds?.toFixed(2) || '—'} | ${resultLink(row.retryStatus || '—', row.retryJobId)} |`,
     );
   lines.push(
     '',
