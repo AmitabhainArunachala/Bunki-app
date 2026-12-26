@@ -103,7 +103,7 @@ function storyAccent(p) {
 
 function storyPictureSource(p) {
   const pic = p.picture;
-  if (!pic || typeof pic.src !== 'string' || !/^articles\/pictures\/[\w.-]+\.(webp|jpe?g|png|avif)$/u.test(pic.src)) return null;
+  if (!pic || typeof pic.src !== 'string' || !/^(?:articles|\.\.\/api\/day-articles\/\d{4}-\d\d-\d\d)\/pictures\/[\w.-]+\.(webp|jpe?g|png|avif)$/u.test(pic.src)) return null;
   if (window.__CORRIDOR_STANDALONE__ === true) return null;
   return pic;
 }

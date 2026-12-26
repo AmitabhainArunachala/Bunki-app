@@ -302,7 +302,7 @@ const ARTICLE_KANA = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・＝]+$/u;
 const ARTICLE_FIELDS = new Set(['Buddh', 'chem']);
 const articleGlossBare = (gloss) => gloss.toLowerCase().replace(/\([^)]*\)/gu, ' ').replace(/\s+/gu, ' ').trim().replace(/^(?:the|an?|to) /u, '');
 
-const articleEntries = ARTICLE_WORDS.map(([id, word, reading, pos, tags, meanings, note, see]) => {
+const articleEntry = ([id, word, reading, pos, tags, meanings, note, see]) => {
   const written = ARTICLE_KANA.test(word) ? [] : [word];
   const kana = written.length ? reading.split(',') : [word];
   const senses = meanings.split(' // ').map((sense) => sense.split('; '));
@@ -319,7 +319,8 @@ const articleEntries = ARTICLE_WORDS.map(([id, word, reading, pos, tags, meaning
       sense.map((gloss) => [gloss, null, null]),
     ])],
   };
-});
+};
+const articleEntries = ARTICLE_WORDS.map(articleEntry);
 
 /** The rows for the dictionary worker, in rising order of number, all above JMdict's. */
 export const articleWordRows = () => articleEntries.map((entry) => entry.row);
@@ -345,11 +346,27 @@ function addArticleCut(text, answer) {
     articleCuts.get(piece).push({ pieces, at, read: reads[at], article, answer });
   });
 }
-for (const [id, word, reading, , , , , , pieces = []] of ARTICLE_WORDS) {
-  for (const text of pieces) addArticleCut(text, { s: word, b: word, r: ARTICLE_KANA.test(word) ? word : reading.split(',')[0], seq: id });
+function cutArticleWords(words, ways) {
+  for (const [id, word, reading, , , , , , pieces = []] of words) {
+    for (const text of pieces) addArticleCut(text, { s: word, b: word, r: ARTICLE_KANA.test(word) ? word : reading.split(',')[0], seq: id });
+  }
+  for (const [text, word, reading, seq] of ways) addArticleCut(text, { s: word, b: word, r: reading, seq });
+  for (const list of articleCuts.values()) list.sort((a, b) => b.pieces.length - a.pieces.length);
 }
-for (const [text, word, reading, seq] of ARTICLE_WAYS) addArticleCut(text, { s: word, b: word, r: reading, seq });
-for (const list of articleCuts.values()) list.sort((a, b) => b.pieces.length - a.pieces.length);
+cutArticleWords(ARTICLE_WORDS, ARTICLE_WAYS);
+
+/** The words and ways of a day's articles (day-articles.mjs), in the shape of the lists above. Their numbers begin at
+ * 91000000, so the lists above can grow; a number already here keeps its word. Called before the dictionary worker
+ * starts, which wants the rows in rising order. All of it is read before any of it is taken. */
+export function addDayWords(words = [], ways = []) {
+  const here = new Set(articleEntries.map(({ row }) => row[0]));
+  const fresh = words.filter(([id]) => !here.has(id));
+  if (fresh.some(([id, word, reading, , , meanings]) => !/^9[1-9]\d{6}$/u.test(id) || !word || !meanings || (!reading && !ARTICLE_KANA.test(word))) ||
+      ways.some((way) => way.length !== 4 || !way.every(Boolean))) throw new Error('A word of the day is not whole');
+  articleEntries.push(...fresh.map(articleEntry));
+  articleEntries.sort((a, b) => a.row[0] - b.row[0]);
+  cutArticleWords(fresh, ways);
+}
 
 /** The whole word a printed piece belongs to (フレー|デ|フォート|・|ドーム), the longest first, or null. `near` is the
  * reader's view of the sentence (senseNeighbours). A particle or an auxiliary keeps its own card. */

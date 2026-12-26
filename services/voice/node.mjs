@@ -63,6 +63,28 @@ export function withRecordings(store, dir) {
   return { ...store, get: async (key) => (await store.get(key)) || files.get(key) };
 }
 
+/** The clips of the day folders (services/day-articles/node.mjs) stand with the host's own: found and named, never written. */
+export function withDayClips(store, dirs) {
+  const days = dirs.map(diskClipStore);
+  return {
+    ...store,
+    async get(key) {
+      const own = await store.get(key);
+      if (own) return own;
+      for (const day of days) {
+        const clip = await day.get(key);
+        if (clip) return clip;
+      }
+      return null;
+    },
+    async names() {
+      if (!store.names) return null;
+      const all = await Promise.all([store, ...days].map((one) => one.names()));
+      return [...new Set(all.flat())];
+    },
+  };
+}
+
 /** One JSON line per new clip asked of fal: what it cost, never its text or the key. */
 export function fileLedger(path) {
   return async (row) => {
@@ -108,6 +130,7 @@ async function sendWeb(response, req, res) {
  * `serve(req, res)` answers it (the speak route and /api/voice-route.json). `hosts`, when given, is the set of Host values the route answers
  * (the static host checks Host itself). `synthesize` stands in for fal in tests. `recordings`: the address of the list of
  * recordings the host serves as files, passed on in the route's answer; `recordingsDir`: the folder they lie in.
+ * `dayArticles`, `dayClips`: the address of the host's day folders, passed on the same way, and the folders of their clips.
  */
 export function createNodeVoice({
   falKey = null,
@@ -119,11 +142,15 @@ export function createNodeVoice({
   guard = createLoopGuard(),
   recordings = null,
   recordingsDir = null,
+  dayArticles = null,
+  dayClips = [],
 } = {}) {
-  const kept = cacheDir ? diskClipStore(cacheDir) : memoryClipStore();
+  const own = cacheDir ? diskClipStore(cacheDir) : memoryClipStore();
+  const kept = dayClips.length ? withDayClips(own, dayClips) : own;
   const route = createSpeakRoute({
     falKey: () => falKey,
     recordings,
+    dayArticles,
     store: recordingsDir ? withRecordings(kept, recordingsDir) : kept,
     record: ledgerPath ? fileLedger(ledgerPath) : () => {},
     guard,

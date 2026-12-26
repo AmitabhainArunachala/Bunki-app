@@ -24,6 +24,7 @@ import { VOICE_SLOW, installReadSelection } from './read-selection.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
+import { neverHeard } from './day-articles.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
 import { createVoiceLevel } from './voice-level.mjs';
@@ -1926,7 +1927,7 @@ export function installVoiceLayer(host) {
         if (have && !manualOnly && !storedControl && !deaf) continue;
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
-        if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
+        if (!plan?.sentences?.length || plan.sentences.some((one) => neverHeard(one.text, spokenText))) { if (have) dropMark(have); continue; }
         // an address with no voice: a mark only where all of it can be heard (of a kanji's readings, any of them)
         if (deaf && !(rule.id === 'kanji-reading' ? audible(plan.sentences, plan.voiceKey).length
           : wholeHeard(inOneBreath(plan.sentences, plan.voiceKey), plan.voiceKey))) { if (have) dropMark(have); continue; }

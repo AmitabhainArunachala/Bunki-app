@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody } from './modules/article-source.mjs';
+import { bindArticleBody } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -4188,7 +4188,7 @@ function ensureDictionaryIndex() {
         installDictionaryIndex(index, { mode: 'main' });
         return index;
       })
-    : startDictionaryWorker()
+    : Promise.all([startDictionaryWorker(), dayArticles()])
         .then(() =>
           dictionaryWorkerRequest('init', {
             indexUrl: new URL(DICTIONARY_INDEX_PATH, document.baseURI).href,
@@ -4627,11 +4627,10 @@ function installLibraryVisibility(articleIndex) {
 }
 
 /** PROTOTYPE library110-20261110 — remove with data/articles/library-candidates/ once John has chosen.
- * The unadmitted library candidates ride their own index: the shipped catalogue (data/articles/index.json) is untouched
- * and nothing here admits, installs or activates a row. A candidate stands on the bookshelf after the shelf's own
- * readings and opens in the reader, tagged 候補 / candidate in both. It stays outside every other discovery surface
- * (the gate below) and is never bulk-prefetched. Neither the single-file build nor an installed app that starts
- * offline carries it: the candidate set is not part of the worker's offline install, so it is not asked for there. */
+ * The unadmitted candidates ride their own index: the shipped catalogue is untouched and nothing here admits, installs or
+ * activates a row. A candidate stands after the shelf's own readings, tagged 候補 / candidate.
+ * It stays outside every other discovery surface and is never bulk-prefetched.
+ * Neither the single-file build nor an app that starts offline carries it. */
 async function installLibraryCandidates() {
   D.libraryCandidates = [];
   if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
@@ -4656,7 +4655,7 @@ async function firstAsked(path) {
   return early || fetch(path);
 }
 async function boot() {
-  configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
+  void dayArticles(); configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
   // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
   { const level = learnerLevel(); if (level) window.__DRIFT__?.setLevel?.(level); }
   const params = new URLSearchParams(location.search);
@@ -4844,7 +4843,7 @@ async function boot() {
     return { ...p, titleEn };
   });
   registerEnglishEditions(D.passages);
-  await installLibraryCandidates(); // PROTOTYPE library110-20261110
+  await installLibraryCandidates(); await installDayArticles(D);
   D.passageSources = articleIndex.sources.proprietary_safe;
   D.articleSources = articleIndex.sources;
   D.kanken = kanken.levels;
@@ -5017,7 +5016,7 @@ async function boot() {
  * tokens, paragraph starts) arrives from its own file on first open; a quiet
  * background queue warms the rest so search, examples, and the entry field
  * reach full strength without blocking the first paint. */
-const bundledArticle = (p) => window.__CORRIDOR_BUNDLE__?.[`articles/${p.file.replace(/\.json$/, '')}`];
+const bundledArticle = (p) => p.dayBody?.() ?? window.__CORRIDOR_BUNDLE__?.[`articles/${p.file.replace(/\.json$/, '')}`];
 
 async function ensureArticle(p) {
   if (!p || p.tokens) return p;
@@ -5077,7 +5076,7 @@ async function ensureArticleEnglish(p) {
   if (p._english) return p._english;
   if (!p.file || window.__CORRIDOR_STANDALONE__ === true) { p.english = []; return p.english; }
   const file = p.file;
-  p._english = fetch(`data/articles/en/${file}`)
+  p._english = (p.dayEnglish?.() ?? fetch(`data/articles/en/${file}`))
     .then((res) => { if (!res.ok) throw Object.assign(new Error(String(res.status)), { status: res.status }); return res.json(); })
     .then((body) => {
       if (p.file !== file) return [];
@@ -17287,14 +17286,14 @@ function renderReader(main) {
   };
   fact('出典', 'source', learnerSourceLabel(p) || p.source);
   if (readingTitle(p) !== p.title) fact('原題', 'original title', p.title);
-  if (hasEnglishEdition(p)) fact('英訳', 'English', tx('Bunki の試訳', 'Draft translation by Bunki'));
+  if (hasEnglishEdition(p)) fact('英訳', 'English', englishCredit(p, tx));
   if (shelfDay(p)) fact('日付', 'date', dateStamp(shelfDay(p), 'shelf-date'));
   const lv = levelPhrase(p.grading);
   fact('レベル', 'level', levelChip(p), el('span', 'level-note', bi() ? ` ${lv.level}${lv.note}` : ` ${lv.ja}${lv.noteJa}`));
   const licence = p.licenceUrl ? el('a', 'inline-link', p.licence) : el('span', null, p.licence);
   if (p.licenceUrl) { licence.href = p.licenceUrl; licence.rel = 'noreferrer'; licence.target = '_blank'; }
   fact('利用条件', 'licence', licence);
-  about.append(facts);
+  about.append(facts, ...dayArticleFoot(p, { el, tx }));
 
   if (p.truncated) {
     const note = el('div', 'note');
