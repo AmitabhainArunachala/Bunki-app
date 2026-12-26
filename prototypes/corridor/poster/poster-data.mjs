@@ -1209,27 +1209,32 @@ export function buildPosterData(host) {
         let detail = reps > 0
           ? `Enrolled · Learning (${reps} rep${reps === 1 ? '' : 's'})`
           : 'Enrolled in Review (0 reps yet)';
+        let detailJa = reps > 0 ? `復習中・学習の初め（${reps}回）` : '復習に入っています（まだ0回）';
 
         if (suspended) {
           status = 'paused';
           score = Math.max(16, Math.min(80, Math.round(stability * 2)));
           detail = `Paused in Review (${reps} rep${reps === 1 ? '' : 's'})`;
+          detailJa = `復習を休止中（${reps}回）`;
         } else if (isServableDue) {
           status = 'due';
           score = Math.min(70, 25 + Math.round(Math.min(stability, 20) * 2));
           detail = `Due for review now (${reps} rep${reps === 1 ? '' : 's'})`;
+          detailJa = `いま復習の時です（${reps}回）`;
         } else if (days >= 21 || stability >= 21) {
           status = 'mastered';
           score = Math.min(100, 82 + Math.round(Math.min(days, 90) * 0.2));
           detail = `Strong memory · next in ${days}d`;
+          detailJa = `よく覚えています・次は${days}日後`;
         } else if (days >= 4 || stability >= 4) {
           status = 'growing';
           score = Math.min(80, 48 + Math.round(days * 1.5));
           detail = `Growing · next in ${days}d`;
+          detailJa = `定着してきました・次は${days}日後`;
         }
 
         const tierKey = status === 'paused' ? 'learning' : status;
-        it.kanjiStudy = { enrolled: true, status, isServableDue, reps, stability, days, score, canEnroll, detail };
+        it.kanjiStudy = { enrolled: true, status, isServableDue, reps, stability, days, score, canEnroll, detail, detailJa };
         it.srsTier = tierKey;
         it.srsTierMeta = tierById[tierKey];
         it.srsScore = score;
@@ -1250,9 +1255,16 @@ export function buildPosterData(host) {
           : relatedWords.studiedCount > 0
           ? `Seen in ${relatedWords.studiedCount} studied word${relatedWords.studiedCount === 1 ? '' : 's'} · kanji not enrolled`
           : 'Not enrolled in kanji review';
+        const detailJa = status === 'saved-unstarted'
+          ? '保存済み（復習はまだ始めていません）'
+          : status === 'archived-history'
+          ? '復習から外しました（これまでの記録は残っています）'
+          : relatedWords.studiedCount > 0
+          ? `学習した${relatedWords.studiedCount}語に出ています・この漢字は復習に入っていません`
+          : '復習に入っていません';
         if (status === 'saved-unstarted') counts.savedUnstarted += 1;
         if (relatedWords.studiedCount > 0) counts.wordSeen += 1;
-        it.kanjiStudy = { enrolled: false, status, isServableDue: false, reps: 0, stability: 0, days: 0, score: 0, canEnroll, detail };
+        it.kanjiStudy = { enrolled: false, status, isServableDue: false, reps: 0, stability: 0, days: 0, score: 0, canEnroll, detail, detailJa };
         it.srsTier = 'unseen';
         it.srsTierMeta = tierById.unseen;
         it.srsScore = 0;
