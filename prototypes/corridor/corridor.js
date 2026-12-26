@@ -39008,7 +39008,10 @@ function renderWordNode(sheet, node, owner = sheet) {
     }
   }
   const listed = (c) => D.kanji[c] || D.wallChars?.has?.(c);
-  const parts = caption && captionKanji(caption, listed, kanjiReadingsInWord);
+  // Bundled alternatives such as 足; 脚 each take the complete reading.
+  const forms = caption || (legacy?.w === label && rec?.k === legacy.k && shownReading === legacy.r && label.includes('; ')
+    ? { word: label.replaceAll('; ', '・'), reading: shownReading } : null);
+  const parts = forms && captionKanji(forms, listed, kanjiReadingsInWord);
   // The offline list records membership (職業 stores 業, 職). Read each occurrence in print order.
   const members = (rec?.k?.length ? rec.k : [...label]).filter(listed);
   const rowChars = parts?.chars || (members.every(c => label.includes(c)) ? [...label].filter(c => members.includes(c)) : []);

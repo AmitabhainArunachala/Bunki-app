@@ -49,13 +49,14 @@ function show(
     sense,
     details = [],
     index = details,
+    legacy,
     wordsWithKanjiAs = () => [],
   } = {},
 ) {
   const node = { id: word, t: 'word', seq, sense, reading: unresolved ? 'くう' : rec.r };
   const sheet = el('article');
   const fn = vm.runInNewContext(read + '\n' + render + ';renderWordNode', {
-    D: { dict, kanji, words: {}, kanjiWords: {} },
+    D: { dict, kanji, words: legacy ? { [word]: legacy } : {}, kanjiWords: {} },
     S: { lang },
     el,
     document: { createTextNode: (textContent) => ({ textContent }) },
@@ -334,6 +335,15 @@ test('the bundled 職業 entry matches readings and related words in printed ord
     ['職', 'ショク'],
     ['業', 'ギョウ'],
   ]);
+});
+
+test('the bundled 足 and 脚 spellings each start at the beginning of あし', () => {
+  const word = '足; 脚';
+  const legacy = load('words').words[word];
+  const rec = { head: word, r: legacy.r, k: legacy.k, m: [legacy.g] };
+  const page = show(word, { legacy, rec });
+  assert.deepEqual(page.find('row-glyph'), ['足', '脚']);
+  assert.deepEqual(page.find('row-sound'), ['あし', 'あし']);
 });
 
 test('an isolated kanji keeps each reading and meaning once in the word list', () => {
