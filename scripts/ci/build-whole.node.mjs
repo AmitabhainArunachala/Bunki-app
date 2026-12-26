@@ -418,6 +418,84 @@ test('word entries that would open an empty page are refused', async () => {
   }
 });
 
+/** The journal's page in a folder of its own, for a site that has the shut door to it. */
+function journalOf(w, more = {}) {
+  w.lay('site/journal/door.json', '{"v":1,"open":false}');
+  const files = {
+    'door.json': '{ "v": 1, "open": true }',
+    'index.html': '<!doctype html><title>journal</title>',
+    'page.js': 'export const page = 1;',
+    'page.css': '',
+    'img/kyoto.webp': 'a print',
+    'img/.DS_Store': '',
+    ...more,
+  };
+  for (const [path, body] of Object.entries(files))
+    if (body !== null) w.lay(`journal/${path}`, body);
+  return join(w.root, 'journal');
+}
+
+test('the journal’s page takes the place of the shut door, and the offline worker knows it', async () => {
+  const w = world();
+  try {
+    const journal = journalOf(w);
+    const id = await buildWhole({ site: w.site, sky: w.sky, journal, out: w.out });
+    const laid = id.files.filter((f) => f.path.startsWith('journal/'));
+    assert.deepEqual(
+      laid.map((f) => [f.path, f.part]),
+      ['door.json', 'img/kyoto.webp', 'index.html', 'page.css', 'page.js'].map((name) => [
+        `journal/${name}`,
+        'journal',
+      ]),
+    );
+    const read = (path) => readFileSync(join(w.out, path));
+    assert.equal(JSON.parse(read('journal/door.json')).open, true);
+    assert.deepEqual(id.journal, { files: 5, pageSha256: sha(read('journal/page.js')) });
+    // the worker answers the journal's address with the journal only when its list names the page
+    const { entries: known } = await workerOf(read('sw.js').toString()).validateRelease(
+      new Response(read('build-identity.json')),
+      new Response(read('sw.js')),
+    );
+    for (const { path } of laid)
+      assert.equal(known.get(`https://example.test/${path}`)?.sha256, sha(read(path)), path);
+    const offline = JSON.parse(read('whole-offline.json'));
+    assert.ok(offline.shell.some(([path]) => path === 'journal/index.html'));
+
+    // without the folder the door stays shut
+    const plain = join(w.root, 'plain');
+    assert.equal((await buildWhole({ site: w.site, sky: w.sky, out: plain })).journal, null);
+    assert.equal(JSON.parse(readFileSync(join(plain, 'journal/door.json'), 'utf8')).open, false);
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('a journal that is not its page alone, or that nothing would open, is refused', async () => {
+  for (const [what, more, spoil] of [
+    ['holds more than its page: book.json', { 'book.json': '{"v":1,"pages":[]}' }],
+    ['holds more than its page: img/me.jpg', { 'img/me.jpg': '' }],
+    ['holds more than its page: old/book.json', { 'old/book.json': '' }],
+    ['the journal’s page.js', { 'page.js': null }],
+    ['the journal’s door.json', { 'door.json': null }],
+    ['does not open its door', { 'door.json': '{"v":1,"open":false}' }],
+    ['older than its door', {}, (w) => rmSync(join(w.site, 'journal/door.json'))],
+  ]) {
+    const w = world();
+    try {
+      const journal = journalOf(w, more);
+      spoil?.(w);
+      await assert.rejects(
+        buildWhole({ site: w.site, sky: w.sky, journal, out: w.out }),
+        (e) => e.message.includes(what),
+        what,
+      );
+      assert.ok(!readdirSync(w.root).some((name) => name.startsWith('out')), what);
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  }
+});
+
 test('clips in a voice the app no longer agrees to stay out; the site keeps them', async () => {
   const w = world();
   try {
