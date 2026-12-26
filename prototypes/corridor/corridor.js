@@ -44151,6 +44151,9 @@ function roomTransition(change) {
       // the departing picture gives up the name before the arriving one takes it: one name, one element
       if (hero?.img.isConnected) clearStoryHero({ id: hero.id, img: hero.img });
       if (hero) {
+        // The picture travels before the dock observer's next frame. Wrap
+        // the new room's tabs before the browser captures the first frame.
+        if (activeRoomTransition === transition) sizePrimaryTabs(document.getElementById('primary-tabs'));
         hero.arrived = storyHeroArriving(hero);
         if (hero.arrived) nameStoryHero(hero.arrived, hero.id);
       }
@@ -45902,6 +45905,30 @@ const PLACES_TABS = [
 ];
 /** The tab table of the layout in use. */
 let primaryDockObserver;
+function sizePrimaryTabs(nav) {
+  if (!nav?.getBoundingClientRect().width) return;
+  const style = getComputedStyle(nav);
+  const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  // One row gives every station an equal column, so the widest name decides whether the row fits: the sum
+  // alone let 「SRS学習室」 run into 「今日」 and 「読む」 at phone width.
+  const stations = [...nav.querySelectorAll('.primary-tab')];
+  let widest = 0;
+  const required = stations.reduce((sum, button) => {
+    const label = button.querySelector('.primary-tab-label');
+    const counts = [...button.querySelectorAll('.station-due, .station-kept')]
+      .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
+    const need = Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
+    widest = Math.max(widest, need);
+    return sum + need;
+  }, 0);
+  const wrapped = String(Math.max(required, widest * stations.length) > available);
+  if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
+  // A sheet temporarily hides the bar; keep its last measured clearance
+  // so opening the sheet does not move the room beneath it.
+  const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
+  if (document.body.style.getPropertyValue('--primary-tabs-height') !== height)
+    document.body.style.setProperty('--primary-tabs-height', height);
+}
 /** Keep the report rail above live room controls, including wrapped labels. */
 function observePrimaryDocks() {
   if (primaryDockObserver) return;
@@ -45916,29 +45943,7 @@ function observePrimaryDocks() {
       for (const node of watched) if (!nodes.has(node)) { resize.unobserve(node); watched.delete(node); }
       for (const node of nodes) if (!watched.has(node)) { resize.observe(node); watched.add(node); }
       const nav = document.getElementById('primary-tabs');
-      if (nav?.getBoundingClientRect().width) {
-        const style = getComputedStyle(nav);
-        const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        // One row gives every station an equal column, so the widest name decides whether the row fits: the sum
-        // alone let 「SRS学習室」 run into 「今日」 and 「読む」 at phone width.
-        const stations = [...nav.querySelectorAll('.primary-tab')];
-        let widest = 0;
-        const required = stations.reduce((sum, button) => {
-          const label = button.querySelector('.primary-tab-label');
-          const counts = [...button.querySelectorAll('.station-due, .station-kept')]
-            .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
-          const need = Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
-          widest = Math.max(widest, need);
-          return sum + need;
-        }, 0);
-        const wrapped = String(Math.max(required, widest * stations.length) > available);
-        if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
-        // A sheet temporarily hides the bar; keep its last measured clearance
-        // so opening the sheet does not move the room beneath it.
-        const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
-        if (document.body.style.getPropertyValue('--primary-tabs-height') !== height)
-          document.body.style.setProperty('--primary-tabs-height', height);
-      }
+      sizePrimaryTabs(nav);
       const navHeight = nav?.getBoundingClientRect().height || 0;
       let clearance = 0;
       if (document.body.classList.contains('has-primary-tabs')) {
