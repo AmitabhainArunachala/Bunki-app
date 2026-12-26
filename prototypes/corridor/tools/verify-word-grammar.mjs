@@ -935,7 +935,8 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   }
   }
   const word=page.locator(`#reader .tok[data-index="${index}"][data-prose-label="${G6_ORIGIN.word}"]`);
-  await word.waitFor();await word.scrollIntoViewIfNeeded();await delay(300);
+  // 総理 stands alone only near the top of the story: brought to the upper third of the glass, its line is one scrolled to
+  await word.waitFor();await word.evaluate(n=>scrollBy({top:n.getBoundingClientRect().top-innerHeight*.3,behavior:'instant'}));await delay(300);
   const occurrence=await word.elementHandle();
   assert(occurrence && await occurrence.evaluate(n=>n.isConnected));
   // Ladder · the reading, the English, then the stage: one observed rung per activation, by the same modality
