@@ -173,8 +173,12 @@ for (const engine of engines) {
       await browser?.close();
     });
 
-    async function learner() {
-      const context = await browser.newContext({ viewport: GLASS, serviceWorkers: 'block' });
+    async function learner(viewport = GLASS) {
+      const context = await browser.newContext({
+        viewport,
+        hasTouch: viewport.width < 600,
+        serviceWorkers: 'block',
+      });
       await context.addInitScript(silence);
       // nothing leaves the machine: the app's own files only
       await context.route('**/*', (route) =>
@@ -183,6 +187,112 @@ for (const engine of engines) {
       const page = await context.newPage();
       return { context, page };
     }
+
+    // A locator would scroll Grammar out from behind the bottom bar, hiding a real missed tap.
+    for (const [level, key, arrival] of [
+      ['N1', '残酷', 'before the tap'],
+      ['N5', '病気', 'after Back'],
+    ]) {
+      test(`Grammar stays under the finger when an example arrives ${arrival} · ${level}`, async () => {
+        const { context, page } = await learner({ width: 393, height: 659 });
+        let release;
+        const held = new Promise((resolve) => {
+          release = resolve;
+        });
+        try {
+          await page.addInitScript(
+            ({ level, key }) => {
+              localStorage.setItem('kairo-exam-level-v1', level);
+              window.sessionStorage.setItem(
+                'bunki-word-web-walk',
+                JSON.stringify([{ type: 'word', key, why: 'looked' }]),
+              );
+            },
+            { level, key },
+          );
+          await page.route(
+            /\/data\/(?:articles\/shelf-links|proprietary_safe\/examples\/s-\d+)\.json(?:\?|$)/,
+            async (route) => {
+              await held;
+              await route.fallback();
+            },
+          );
+          await page.goto(`${origin}/?room=search&ui=bi`);
+          const tabs = page.locator('#primary-tabs');
+          await tabs.waitFor({ state: 'visible' });
+          const grammar = page.locator('#words-grammar');
+          const point = await grammar.evaluate(async (door) => {
+            await document.fonts.ready;
+            door.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const r = door.getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          });
+          const checkPlace = async () => {
+            const bar = await tabs.boundingBox();
+            expect(point.y).toBeLessThan(bar.y);
+            const hit = await grammar.evaluate((door, { x, y }) => {
+              const r = door.getBoundingClientRect();
+              return {
+                live: door.contains(document.elementFromPoint(x, y)),
+                y: r.y + r.height / 2,
+              };
+            }, point);
+            expect(hit.live).toBe(true);
+            expect(Math.abs(hit.y - point.y)).toBeLessThanOrEqual(2);
+          };
+          const arrive = async () => {
+            release();
+            await page.locator('.ww-pass').first().waitFor();
+          };
+          const open = async () => {
+            await checkPlace();
+            await page.touchscreen.tap(point.x, point.y);
+            const chip = page.locator('main [data-glevel][aria-pressed="true"]');
+            await chip.waitFor({ state: 'visible' });
+            expect(await chip.getAttribute('data-glevel')).toBe(level);
+          };
+          await checkPlace();
+          expect(await page.locator('.ww-pass').count()).toBe(0);
+          if (arrival === 'before the tap') await arrive();
+          await open();
+          await page.locator('#back').tap();
+          await page.locator('#words-grammar:focus').waitFor();
+          if (arrival === 'after Back') await arrive();
+          expect(await grammar.evaluate((door) => document.activeElement === door)).toBe(true);
+          await open();
+        } finally {
+          release();
+          await context.close();
+        }
+      }, 30000);
+    }
+
+    test('Back reveals Grammar when it opened from off screen on a short phone', async () => {
+      const { context, page } = await learner({ width: 393, height: 659 });
+      try {
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        // A preview can open Grammar without first bringing the button on screen.
+        const door = page.locator('#words-grammar');
+        await door.evaluate((e) => e.focus({ preventScroll: true }));
+        expect((await door.boundingBox()).y).toBeGreaterThan(659);
+        await page.keyboard.press('Enter');
+        const chip = page.locator('main [data-glevel][aria-pressed="true"]');
+        await chip.waitFor({ state: 'visible' });
+        const level = await chip.getAttribute('data-glevel');
+        await page.locator('#back').tap();
+        const button = page.locator('#words-grammar:focus');
+        await button.waitFor({ state: 'visible' });
+        const box = await button.boundingBox();
+        expect(box.y + box.height / 2).toBeLessThan(
+          (await page.locator('#primary-tabs').boundingBox()).y,
+        );
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await chip.waitFor({ state: 'visible' });
+        expect(await chip.getAttribute('data-glevel')).toBe(level);
+      } finally {
+        await context.close();
+      }
+    }, 30000);
 
     /** Open the article and tap content words until one opens its slip; returns the word and when it was tapped. */
     async function tapWord(page) {

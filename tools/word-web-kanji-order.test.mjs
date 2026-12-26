@@ -56,6 +56,7 @@ test('a late example cannot replace a word under a finger before its hold commit
     wwPassages: () => [{}],
     renderWordWeb: () => ({}),
   });
+  vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
   vm.runInContext(
     corridorDeclarations('corridor.js', ['wireWordWebHold', 'wwWatchPassages']),
     host,
