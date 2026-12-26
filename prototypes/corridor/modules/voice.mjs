@@ -84,6 +84,8 @@ function paintListenProgress(fraction = 0) {
 const liveListenRows = new WeakMap();
 
 export function bindListenRow(row, binding) {
+  // the whole line behind the note's short form: why the voice is silent, or that a sentence was passed over
+  if (binding.line) binding.listenNote.title = binding.line;
   liveListenRows.set(row, binding);
 }
 
