@@ -45902,6 +45902,7 @@ function observePrimaryDocks() {
         }, 0);
         const wrapped = String(Math.max(required, widest * stations.length) > available);
         if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
+        buildPrimaryTabs.wrapped = wrapped;
         // A sheet temporarily hides the bar; keep its last measured clearance
         // so opening the sheet does not move the room beneath it.
         const height = `${Math.ceil(nav.getBoundingClientRect().height)}px`;
@@ -45952,6 +45953,8 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
   if (!show) return;
   const bar = el('nav', 'primary-tabs');
   bar.id = 'primary-tabs';
+  // a new bar stands as the last one was measured, one row or two: no frame of a room change shows six names in one row
+  if (buildPrimaryTabs.wrapped) bar.dataset.wrapped = buildPrimaryTabs.wrapped;
   bar.setAttribute('aria-label', tx('主な入口', 'Main destinations'));
   // on the first screen the drift's words recede above the tabs, as they did above the lone Today door
   if (sky) bar.setAttribute('data-drift-chrome', '');

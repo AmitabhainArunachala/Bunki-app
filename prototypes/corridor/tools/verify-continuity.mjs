@@ -61,7 +61,21 @@ const timing = [];
 const VT_HOOK = () => {
   const start = document.startViewTransition?.bind(document);
   if (!start) return;
-  document.startViewTransition = (cb) => { const vt = start(cb); window.__vt = vt; window.__vtCount = (window.__vtCount || 0) + 1; return vt; };
+  // The tab bar's height as the room change is asked for, and again the moment the app has put the new room on the page,
+  // before any animation frame: the first frame of the change. The app's own update still runs as it is, and returns
+  // what it returned.
+  const tabsHeight = () => document.getElementById('primary-tabs')?.getBoundingClientRect().height ?? null;
+  document.startViewTransition = (cb) => {
+    const before = tabsHeight();
+    const note = () => { window.__tabsThroughChange = { before, after: tabsHeight() }; };
+    const vt = start(typeof cb !== 'function' ? cb : () => {
+      const out = cb();
+      if (out && typeof out.then === 'function') return out.then((value) => { note(); return value; });
+      note();
+      return out;
+    });
+    window.__vt = vt; window.__vtCount = (window.__vtCount || 0) + 1; return vt;
+  };
 };
 const QUIET = () => { try { localStorage.setItem('kairo-tip-reader-v1', '1'); } catch { /* storage refused */ } };
 
@@ -334,6 +348,11 @@ try {
       await tapCard(page, id);
       const frozen = await page.evaluate(() => window.__frozen);
       assert.equal(frozen, 'ready', `the room change's transition did not run: ${frozen}`);
+      // A new tab bar stands as the last one was measured, so the arriving room's bar is as high in the first frame of
+      // the change as the departing room's was: six names never stand in one row for a frame (390 px, both engines).
+      const tabsThrough = await page.evaluate(() => window.__tabsThroughChange);
+      assert(tabsThrough && tabsThrough.before > 0 && tabsThrough.before === tabsThrough.after,
+        `the tab bar keeps its height through the first frame of a room change: ${JSON.stringify(tabsThrough)}`);
       const state = await transitionState(page);
       const to = await rectOf(page, '#app > main .reader-picture-img');
       assert(to, 'the reader shows no picture');
