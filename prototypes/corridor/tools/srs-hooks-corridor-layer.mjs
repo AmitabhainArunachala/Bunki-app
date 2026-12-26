@@ -13,6 +13,7 @@ import ts from 'typescript';
 import { createRadicalVisits } from '../modules/radical-room.mjs';
 
 export const READER_TICKET_NAMES = [
+  'readerLineAway', 'returnToReaderLine',
   'readerTicket', 'readerTicketGeneration', 'readerTicketIntent',
   'readerTicketNotice', 'readerTicketPlacement', 'readerTicketFeedback',
   'readerTicketFeedbackNode', 'readerTicketArrival', 'readerTicketArrivalQueued',
