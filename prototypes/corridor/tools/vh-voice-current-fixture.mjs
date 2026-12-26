@@ -44,7 +44,9 @@ const narrationSource = between('const readAloud =', '/* -----------------------
 const recordedSource = between('let recManifest;', '/** F · the listen door');
 const barSource = between('function buildListenRow(', '/* G5 · LAYERS');
 // G3 moved these declarations into modules; keep exercising their actual bodies.
-const voiceHelpersSource = between('function voiceForRole(', 'function refreshListenRow(', voiceSource);
+// The VM runs a script. Keep the authored listen-row registry and binding function.
+const voiceHelpersSource = between('function voiceForRole(', 'function refreshListenRow(', voiceSource)
+  .replace('export function bindListenRow(', 'function bindListenRow(');
 const wordHelpersSource = between('function wordClipKey(', 'function openSlip(', wordSource);
 const controlSource = between('function enhanceJapaneseProse(', '/* Save is one tap');
 const settle = () => new Promise(resolve => setImmediate(resolve));
