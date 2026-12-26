@@ -1032,6 +1032,8 @@ const CASES = {
     try {
       await enter(page);
       await startTalk(page);
+      // While the opening plays the ring says Speaking, even with Bridge selected.
+      await until(page, "s.phase === 'listening' && s.take", 20000);
       await page.locator('[data-foot="bridge"]').click();
       await until(page, "s.mode === 'bridge'");
       const label = () => page.locator('.speak-enso-label').textContent();
