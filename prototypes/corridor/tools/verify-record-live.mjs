@@ -420,6 +420,12 @@ try {
     );
     const results = [];
     const errors = [];
+    const cutLoads = [];
+    // Safari's engine names a load that starts while the page is leaving as a page error of "access control checks".
+    // The app asks for its picture list in an idle moment, and a reload can fall into just that moment. Access control
+    // is only asked between two origins, so on a file of this very origin the sentence means the leaving, nothing else.
+    const cutByReload = (message) => engine === 'webkit'
+      && message.includes(`/${new URL(origin).host}/`) && /^\S+ due to access control checks\.?$/.test(message);
     const network = [];
     const startedAt = new Date().toISOString();
     const newContext = async (name) => {
@@ -430,7 +436,8 @@ try {
         acceptDownloads: true,
       });
       context.setDefaultTimeout(15_000);
-      context.on('page', (page) => page.on('pageerror', (error) => errors.push({ name, message: error.message })));
+      context.on('page', (page) => page.on('pageerror', (error) => (cutByReload(error.message) ? cutLoads : errors)
+        .push({ name, message: error.message, stack: error.stack || null })));
       await context.route('**/*', (route) => {
         const requested = new URL(route.request().url());
         if (requested.origin === origin) return route.continue();
@@ -460,7 +467,8 @@ try {
             timer = setTimeout(() => reject(new Error('Actual app journey timed out')), 80_000);
           }),
         ]);
-        assert.equal(errors.filter((error) => error.name === name).length, 0, 'Journey has no uncaught page errors');
+        const uncaught = errors.filter((error) => error.name === name);
+        assert.equal(uncaught.length, 0, `Journey has no uncaught page errors: ${JSON.stringify(uncaught)}`);
         await fullPageScreenshot(page, resolve(caseOut, 'completed.png'));
         results.push({ name, status: 'passed', elapsedMs: Date.now() - start, ...details });
       } catch (error) {
@@ -735,12 +743,18 @@ try {
           await page.keyboard.press('Enter');
           await page.locator('#vocabulary-list-popover.is-drawer').waitFor();
           await page.locator('#sheet #sheet-take[aria-expanded="true"]').waitFor();
+          // Save's drawer lies over the page: one Back folds the drawer alone, the next one leaves the page
           await page.locator(await entryCloseSelector(page)).click();
+          await page.locator('#vocabulary-list-popover').waitFor({ state: 'detached' });
+          assert.equal(await page.locator('#sheet').count(), 1, 'Folding the drawer leaves the word page open');
+          await page.locator(await entryCloseSelector(page)).click();
+          await page.locator('#sheet').waitFor({ state: 'detached' });
           await deliverHeldResponse(page, examples);
           assert.equal(await page.locator('#sheet').count(), 0, 'A late response never reopens a dismissed entry');
           assert.deepEqual(await disk(page), initial, 'Cancelled activation and late responses write no learner evidence');
           details.outsideReleaseUnblockedRefresh = true;
           details.keyboardActivationWorks = true;
+          details.drawerFoldsBeforeThePage = true;
           details.dismissedEntryRemainsClosed = true;
         } finally {
           examples.release();
@@ -994,7 +1008,7 @@ try {
         artifactSha256: artifact.artifactSha256, verifierSha256,
         runtimeAssets: ['corridor.js', 'drift-layer.js', 'record-app.mjs', 'record-host.mjs', 'record-controller.mjs', 'record-binding.mjs', 'modules/record-core.mjs'].map((path) => manifest.files.find((file) => file.path === path)),
         results, failures: results.filter((result) => result.status !== 'passed').length,
-        pageErrors: errors, blockedExternalRequests: network, externalRequestsSent: 0,
+        pageErrors: errors, loadsCutByReload: cutLoads, blockedExternalRequests: network, externalRequestsSent: 0,
         limitation: 'Synthetic isolated origins and desktop browser input; no live operator data, physical mobile gesture, cross-device sync or live provider acceptance.',
       };
       writeFileSync(resolve(engineOut, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);

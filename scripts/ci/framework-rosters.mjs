@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { digest, exactIds } from './verification-admission.mjs';
 import { requireFrameworkReceipt } from './framework-receipt.mjs';
 
@@ -107,11 +108,25 @@ export function discoverUniverse(root, universe) {
 }
 
 export function requireUniverse(root, universe) {
-  exactIds(
-    universe.files,
-    discoverUniverse(root, universe),
-    `Reviewed ${universe.name || 'framework'} discovery universe`,
+  const found = discoverUniverse(root, universe);
+  const missing = universe.files.filter((file) => !found.includes(file));
+  const unlisted = found.filter((file) => !universe.files.includes(file));
+  const label = `Reviewed ${universe.name || 'framework'} discovery universe`;
+  assert(
+    !missing.length && !unlisted.length,
+    `${label} differs: ${JSON.stringify({ missing, unlisted })}`,
   );
+  exactIds(universe.files, found, label);
+}
+
+// Check discovery before launching the battery. The manifest is always reviewed in source control.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const [name, universe] of Object.entries(manifest.universes)) {
+    requireUniverse(process.cwd(), { ...universe, name });
+    console.log(`${name}: ${universe.files.length} reviewed files`);
+  }
+  const vitest = frameworkGateRoster('vitest');
+  exactIds(vitest.universe.files, vitest.files, 'Full Vitest file roster');
 }
 
 export function rootRelativePath(root, path, label = 'Framework path') {
@@ -130,7 +145,10 @@ export function rootRelativePath(root, path, label = 'Framework path') {
   return posix(lexical);
 }
 
-export function requireFrameworkFiles(receipt, { root, files, universe, excludedWholeFiles = [] }) {
+export function requireFrameworkFiles(
+  receipt,
+  { root, files, universe, scheduledFiles = files, excludedWholeFiles = [] },
+) {
   assert(Array.isArray(files) && files.length > 0, 'Empty independent framework file roster');
   requireUniverse(root, universe);
   for (const file of files)
@@ -143,7 +161,7 @@ export function requireFrameworkFiles(receipt, { root, files, universe, excluded
     );
   const local = (label) => (path) => rootRelativePath(root, path, label);
   exactIds(
-    files,
+    scheduledFiles,
     receipt.scheduledFiles.map(local('Scheduled framework file')),
     'Independent framework scheduled files',
   );

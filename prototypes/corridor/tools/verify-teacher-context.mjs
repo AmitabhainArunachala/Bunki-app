@@ -5,6 +5,7 @@
  * request is aborted. These checks do not establish live teaching acceptance.
  */
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
+import { renderedPassageSurfaces } from './reader-stage-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ import {
 } from '../../../scripts/resolve-corridor-site.mjs';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
-import { setUpDeviceTutorForContext } from './tutor-fixture-support.mjs';
+import { openTutorConnection, setUpDeviceTutorForContext } from './tutor-fixture-support.mjs';
 
 assert(
   process.env.KAIRO_SITE_DIR && isAbsolute(process.env.KAIRO_SITE_DIR),
@@ -187,20 +188,15 @@ async function snapshot(fixture, name) {
 
 async function shelf(page) {
   const view = await page.locator('body').getAttribute('data-view');
-  if (view === 'drift') {
-    await page.locator('#tab-read').click();
-  } else if (view !== 'shelf') {
+  if (view !== 'shelf') {
     assert.notEqual(view, 'review', 'Leave review with its explicit session control');
-    for (
-      let step = 0;
-      step < 4 && (await page.locator('body').getAttribute('data-view')) !== 'shelf';
-      step += 1
-    ) {
-      await page.locator('#back').click();
-      if ((await page.locator('body').getAttribute('data-view')) === 'drift') {
-        await page.locator('#tab-read').click();
-      }
+    if (view !== 'drift') {
+      // Each tutor visit can leave a reader and a word sheet on the Back stack.
+      const home = (await page.locator('#sheet').isVisible()) ? '#sheet-home' : '#bar-home';
+      await page.locator(home).click();
+      await page.waitForFunction(() => document.body.dataset.view === 'drift');
     }
+    await page.locator('#tab-read').click();
   }
   await page.waitForFunction(() => document.body.dataset.view === 'shelf');
   await openShelfTools(page);
@@ -231,24 +227,10 @@ async function openReading(page, { title = TITLE, index = 9, word = '窓' } = {}
   await page.locator(`#reader .tok[data-index="${index}"][data-word="${word}"]`).waitFor();
   await settled(page, '#reader');
   assert.equal(await page.locator('h1.view-title').textContent(), title);
-  const tokens = await page.locator('#reader .tok[data-index]').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const word = (node.querySelector('.tok-word') || node).cloneNode(true);
-      word.querySelectorAll('rt, rp, .tok-en').forEach((ruby) => ruby.remove());
-      return {
-        index: Number(node.dataset.index),
-        word: node.dataset.word || null,
-        text: word.textContent,
-      };
-    }),
-  );
-  assert(tokens.length > 25, 'Actual article tokens have loaded');
-  assert(
-    tokens.every((token, index) => token.index === index),
-    'Reading token coordinates are complete',
-  );
-  assert.equal(tokens[index].text, word);
-  return { passageId, title, tokens };
+  const surfaces = await renderedPassageSurfaces(page, SITE, passageId);
+  assert(surfaces.length > 25, 'Actual article tokens have loaded');
+  assert.equal(surfaces[index], word);
+  return { passageId, title, surfaces };
 }
 
 async function holdEntry(page, index, word) {
@@ -283,7 +265,7 @@ function coherent(context, source, index, word) {
   assert.equal(context.unit, 'token-index');
   assert.equal(context.sourceId, source.passageId);
   assert.equal(context.index, index, 'Original encounter coordinate is retained');
-  const surfaces = source.tokens.map((token) => token.text);
+  const { surfaces } = source;
   assert.equal(
     context.sourceDigest,
     hash(LEGACY_JOINED_SOURCE_DIGEST ? surfaces.join('') : JSON.stringify(surfaces)),
@@ -291,10 +273,7 @@ function coherent(context, source, index, word) {
   );
   assert.equal(
     context.quote,
-    source.tokens
-      .slice(context.start, context.end)
-      .map((token) => token.text)
-      .join(''),
+    surfaces.slice(context.start, context.end).join(''),
     'Saved quote agrees with the rendered original token span',
   );
   assert.deepEqual(context.target, { type: 'word', id: word });
@@ -399,7 +378,7 @@ async function chooseContext(page, context) {
 }
 
 async function configureProvider(page) {
-  await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+  await openTutorConnection(page);
   await page.locator('#ai-base-url').fill(FAKE_ORIGIN);
   await page.locator('#ai-model-input').fill(FAKE_MODEL);
   await page.locator('#ai-key-input').fill(FAKE_KEY);

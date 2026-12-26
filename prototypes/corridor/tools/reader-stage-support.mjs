@@ -1,8 +1,40 @@
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+
+// The reader can join several source tokens into one word. Check the rendered text and
+// every source coordinate before using the original token boundaries for a saved quote.
+export async function renderedPassageSurfaces(page, site, passageId) {
+  const articles = resolve(site, 'data/articles');
+  const catalog = JSON.parse(readFileSync(resolve(articles, 'index.json'), 'utf8'));
+  const entry = catalog.articles.find(article => article.id === passageId);
+  assert(entry && basename(entry.file) === entry.file, 'Expected a bundled passage');
+  const body = JSON.parse(readFileSync(resolve(articles, entry.file), 'utf8'));
+  assert.equal(body.id, passageId);
+  const surfaces = body.tokens.map(token => token.s);
+  const rendered = await page.locator('#reader .tok[data-index]').evaluateAll(nodes =>
+    nodes.map(node => {
+      const copy = (node.querySelector('.tok-word') || node).cloneNode(true);
+      copy.querySelectorAll('rt, rp, .tok-en').forEach(el => el.remove());
+      return {
+        start: Number(node.dataset.index),
+        end: Number(node.dataset.indexEnd ?? node.dataset.index),
+        text: copy.textContent,
+      };
+    }),
+  );
+  let next = 0;
+  for (const { start, end, text } of rendered) {
+    assert.equal(start, next, 'Reading token coordinates are contiguous');
+    assert(Number.isInteger(end) && end >= start && end < surfaces.length);
+    assert.equal(text, surfaces.slice(start, end + 1).join(''), `Rendered tokens ${start}–${end}`);
+    next = end + 1;
+  }
+  assert.equal(next, surfaces.length, 'Reading token coordinates are complete');
+  return surfaces;
+}
 const calls = [];
 const save = (out) => {
   mkdirSync(out, { recursive: true });

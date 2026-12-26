@@ -921,3 +921,19 @@ html body:not(#\#):not(#\#) .kanji-course-actions > button {
   flex: 0 1 auto;
   margin: 0;
 }
+
+/* ---- the foot of a day's article (modules/day-articles.mjs): its sources and an answer; no other article has it ---- */
+.day-foot { margin: var(--s4, 24px) 0; font-size: var(--type-chrome); line-height: 1.7; }
+.day-foot .day-note { margin: 0 0 var(--s3, 16px); }
+.day-foot .day-head { margin: 0 0 8px; font: inherit; font-weight: 700; color: var(--text); }
+.day-foot .day-sources { margin: 0 0 20px; padding: 0; list-style: none; }
+.day-foot .day-sources li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.day-foot .day-sources small { color: var(--text-2); }
+.day-foot .day-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.day-foot .day-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 0 0 24px; }
+.day-foot figure { margin: 0; }
+.day-foot img { display: block; width: 100%; height: auto; border-radius: 6px; margin: 0 0 8px; }
+.day-foot .day-button { min-height: 44px; padding: 0 18px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.day-foot .day-button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 14%, transparent); }
+.day-foot .day-remark { display: block; box-sizing: border-box; width: 100%; min-height: 76px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.day-foot .day-said { min-height: 1.7em; margin: 6px 0 0; }

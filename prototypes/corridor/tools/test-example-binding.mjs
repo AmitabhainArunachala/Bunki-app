@@ -30,7 +30,8 @@ function setup(){
     },
   });
   const h={D,kataToHira:kana,tokenReading:t=>t.r,READER_KANA:/^[ぁ-ん]+$/u,
-    exampleOwnRows:()=>[],dictionaryRowBySeq:()=>null,
+    articleEnglish:exec(app,'articleEnglish'),exampleReadingStem:exec(dict,'exampleReadingStem',{kataToHira:kana}),
+    exampleKanji:exec(dict,'exampleKanji'),exampleOwnRows:()=>[],dictionaryRowBySeq:()=>null,
     learnerSourceLabel:p=>p.title,readerRenderedTokens:p=>p.tokens.map((token,index)=>({token,index})),glossaryCrossRefPlan:()=>null};
   h.exampleIdentity=exec(dict,'exampleIdentity',h);
   h.exampleTokenIsWord=exec(dict,'exampleTokenIsWord',h);

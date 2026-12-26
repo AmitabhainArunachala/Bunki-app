@@ -421,7 +421,9 @@ async function playerJohnRoute(browser, engine, { mutate = null } = {}) {
           await page.waitForTimeout(700);
           await page.screenshot({ path: join(OUT, `${engine}-player-early-card.png`) });
         }
-        out.counts = [...(out.counts || []), ((await shownText(page.locator('.kp-count'))) || '').trim()];
+        // Outgoing frames keep their painted counter, but only the live card retains its ID.
+        const counter = page.locator('.kp-study:has(#kp-card) .kp-top-study > .kp-count');
+        out.counts = [...(out.counts || []), (await counter.innerText()).trim()];
         const a = await answer(page);
         out.ahead.push(a);
         if (a.label !== a.promised) out.labelsHonest = false;

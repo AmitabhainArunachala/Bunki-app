@@ -4,7 +4,7 @@
  * SINCE moves to it and every row leaves. A row is one change a person can open, in plain words, with what to try there.
  *
  *   go      this page's address from its `?` on. `pl=<id>` runs the row's `arrive` once the page is up.
- *   arrive  what the Go still has to press or open to stand on the changed thing itself.
+ *   arrive  what the Go still has to press or open to stand on the changed thing itself; `show` only brings it into view.
  *   land    what must be on the screen then. scripts/prototype/preview-gate.mjs presses every Go on the built site
  *           and looks for it. `room` says the thing is inside the Study Room's own page.
  *   needs   'voice' where the address must have a voice server. Without one the row is not offered as something to try;
@@ -19,6 +19,26 @@ export const SINCE = Object.freeze({
 });
 
 export const ROWS = Object.freeze([
+  {
+    id: 'words-grammar',
+    ja: '文法から戻ったときの位置',
+    en: 'Back from Grammar',
+    lineJa: '「戻る」で単語のページに戻ると、「文法」は開いたときと同じ位置にあります。上に例文が加わっても、もう一度同じところを押せます。',
+    lineEn: 'Go back to Words and tap Grammar again in the same spot, even if examples have appeared above it.',
+    go: '?room=search&pl=words-grammar',
+    arrive: { press: '#words-grammar' },
+    land: { see: 'main [data-glevel][aria-pressed="true"]' },
+  },
+  {
+    id: 'sentence-parts',
+    ja: '例文の中の「大」と「に対して」',
+    en: 'Small parts of a sentence',
+    lineJa: '「大混乱」の「大」がどんな意味を加えるか、例文で確かめてみてください。「に対して」のような表現からは、ひとまとまりで文法の説明を開けます。',
+    lineEn: 'See what 大 adds to 混乱 in this sentence. Expressions such as に対して now open a grammar explanation in one tap.',
+    go: '?read=aozora%3A002359-1&word=%E6%B7%B7%E4%B9%B1&pl=sentence-parts',
+    arrive: { press: '#sheet .example-open[aria-label*="通りは大混乱だった。"]' },
+    land: { see: '#sheet .sent-words > .sent-word-info:has(+ [data-word="混乱"])' },
+  },
   {
     id: 'word-art',
     ja: 'ことばが見える絵',
@@ -92,6 +112,45 @@ export const ROWS = Object.freeze([
     lineEn: 'Tap a word: the words that belong with it open round it, and each thread says why, such as a kanji they share. Where its kanji stand beside it, tap one for the words written with it. A tap on the empty sky goes back one step.',
     go: '?skydir=star7',
     land: { see: '#bunki-sky' },
+  },
+  {
+    id: 'word-web-hold',
+    ja: 'ことばを長押しする',
+    en: 'Hold a word in the word web',
+    lineJa: '「元気」とつながることばを長押しすると、例文が届いても指の下のことばが動かず、メニューが開きます。',
+    lineEn: 'Hold a word linked to 元気 to open its menu. The word stays under your finger even when a new example arrives.',
+    go: '?room=search&pl=word-web-hold',
+    arrive: { open: 'word-web', word: '元気' },
+    land: { see: '.ww-plate .ww-node' },
+  },
+  {
+    id: 'practice-return',
+    ja: '練習を開いたところに戻る',
+    en: 'Back to the reading practice button',
+    lineJa: '「季節」の「節」で、文の読みの練習を開いてください。「もどる」を押すと、練習を開いたボタンが見える位置に戻ります。',
+    lineEn: 'On the page for 節 in 季節, open reading practice and press Back. The button you used is in view again.',
+    go: '?read=bunki-graded-n3-river&word=%E5%AD%A3%E7%AF%80&pl=practice-return',
+    arrive: { press: '#sheet [data-kanjirow="節"]' },
+    land: { see: '#source-kanji-practice' },
+  },
+  {
+    id: 'film-examples',
+    ja: '映像をめぐる文章からの用例',
+    en: 'Examples from the film essays',
+    lineJa: '「現す」の用例を見てください。映像についての文章からも、本文と同じ表記で例文を読めます。',
+    lineEn: 'Open 現す and look at its examples. Sentences from the film essays now use the same Japanese captions you see when reading.',
+    go: '?read=bunki-essay-n1-silent-god-theology&word=%E7%8F%BE%E3%81%99',
+    land: { see: '#sheet .headword[data-examples="ready"]' },
+  },
+  {
+    id: 'single-reading',
+    ja: '同じ読みは一度だけ',
+    en: 'One reading per kanji',
+    lineJa: '「本」のページで「この語の漢字」を見てください。同じ読みや意味は一度だけ出ます。',
+    lineEn: 'Open 本 and look under Kanji in this word. Each reading and meaning appears once.',
+    go: '?read=bunki-graded-n4-letter&word=%E6%9C%AC&pl=single-reading',
+    arrive: { show: true },
+    land: { see: '#sheet [data-kanjirow="本"] .row-main' },
   },
   {
     id: 'backup-restore',

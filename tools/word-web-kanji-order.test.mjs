@@ -1,4 +1,4 @@
-/* global URL */
+/* global URL, Event, EventTarget */
 /** John saw 職業 drawn with ぎょう on the left and しょく on the right: words.json lists many words' kanji out of
  * reading order (業 before 職). Builder C made the word web hang a word's kanji in reading order (wwKanjiOf); this
  * guards it over every such word in the data (owed repair 5, 2026-11-10: proved on the screen, kept by this test).
@@ -23,6 +23,55 @@ vm.runInContext(
   web,
 );
 const kanjiOf = (word) => [...vm.runInContext('wwKanjiOf', web)(word)];
+
+test('a late example cannot replace a word under a finger before its hold commits', () => {
+  const button = new EventTarget();
+  button.dataset = {};
+  const section = {
+    isConnected: true,
+    classList: { contains: () => false },
+    contains: () => false,
+    dataset: { wwCentre: 'word:元気' },
+    querySelector: (selector) =>
+      selector === '[data-ww-holding]' && button.dataset.wwHolding ? button : null,
+    replaceWith: () => {
+      section.isConnected = false;
+    },
+  };
+  const timers = new Map();
+  const host = vm.createContext({
+    window: new EventTarget(),
+    document: { activeElement: null, getElementById: () => null },
+    warmSealStripFaces() {},
+    GESTURE: { RING_MS: 150, MENU_MS: 650 },
+    setTimeout(callback, delay) {
+      timers.set(delay, callback);
+      return delay;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    wwTrail: () => [{ type: 'word', key: '元気' }],
+    D: { exampleDesk: { ready: () => true } },
+    sealStrip: null,
+    sealPending: null,
+    wwPassages: () => [{}],
+    renderWordWeb: () => ({}),
+  });
+  vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+  vm.runInContext(
+    corridorDeclarations('corridor.js', ['wireWordWebHold', 'wwWatchPassages']),
+    host,
+  );
+  host.wireWordWebHold(button, () => ({ t: 'word', id: '健康' }));
+  host.wwWatchPassages(section, 0);
+  const touch = (type) =>
+    button.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch', pointerId: 41 }));
+  touch('pointerdown');
+  timers.get(1800)();
+  expect(section.isConnected).toBe(true);
+  touch('pointercancel');
+  timers.get(1800)();
+  expect(section.isConnected).toBe(false);
+});
 
 test('職業 and the words stored out of order hang their kanji in reading order, the first on the left', () => {
   expect(D.words['職業'].k).toEqual(['業', '職']);

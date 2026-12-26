@@ -1687,14 +1687,15 @@ export const SPEAK_CHECK_NAMES = Object.freeze({
   S2: [
     'with no key, entering makes no request and says why in one line',
     'with no key, the ensō is drawn open',
-    "entering makes only the opening line's requests: its text, then its voice",
-    'no audio leaves the phone on entry',
+    'entering with a key sends no conversation or voice request',
     'nothing plays before his first tap',
     'the device voice is never asked',
     // INT-VH (merge 2): Hfix-1A item 5 — Speak's bar carries no Save (no word is staged there)
     'one top bar and no Save in it (no word is staged there), the ensō, the scene head',
     'nothing animates at rest',
     'the ring is at rest, unpressed',
+    'the first tap requests only the opening text, then its voice',
+    'no audio leaves the phone to request the opening',
     'his first tap unlocks the voice and plays her opening',
     'still no device voice after a line was spoken',
   ],
@@ -1747,14 +1748,14 @@ export const SPEAK_CHECK_NAMES = Object.freeze({
     'the look back names his planted words with their reasons',
   ],
   S9: [
-    "every voice request names the lock's model",
+    'every voice request uses the approved speech profile',
     'every line in a one-person scene is said by Kore',
     'a reading trap is said in kana (令和8年 → ねん)',
     'the device voice is never asked',
-    "with V's lock in the app, the room voices in the lock's model, not its own pin",
+    'the archive uses the app model, not its own pin, and playback keeps the approved profile',
     'a two-person scene uses Charon only for the second character',
-    'a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device',
-    'model not found: "Kore\'s voice is being replaced", and the voice stops',
+    'a failed voice shows the reason, never Charon or the device',
+    'a missing voice route stops speech for this page and leaves one visible notice',
     'after the model is gone, no voice is asked again',
   ],
   S10: [
@@ -1852,9 +1853,7 @@ export const SPEAK_MUTANT_SPEC = Object.freeze({
       S9: 'device voice is never asked',
     },
     downstream: {
-      S9: [
-        'a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device',
-      ],
+      S9: ['a failed voice shows the reason, never Charon or the device'],
     },
   },
   'charon-main': {
@@ -1864,9 +1863,9 @@ export const SPEAK_MUTANT_SPEC = Object.freeze({
     },
     downstream: {
       S9: [
-        "with V's lock in the app, the room voices in the lock's model, not its own pin",
+        'the archive uses the app model, not its own pin, and playback keeps the approved profile',
         'a two-person scene uses Charon only for the second character',
-        'a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device',
+        'a failed voice shows the reason, never Charon or the device',
       ],
     },
   },
@@ -2025,7 +2024,7 @@ export const SPEAK_MUTANT_SPEC = Object.freeze({
     },
   },
   'token-dropped': {
-    file: 'corridor.js',
+    file: 'modules/voice.mjs',
     witness: {
       S5: 'whole token he touched',
     },

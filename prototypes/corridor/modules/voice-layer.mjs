@@ -24,6 +24,7 @@ import { VOICE_SLOW, installReadSelection } from './read-selection.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
+import { neverHeard } from './day-articles.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
 import { createVoiceLevel } from './voice-level.mjs';
@@ -1100,7 +1101,7 @@ export function installVoiceLayer(host) {
   function remapReader() {
     const p = host.passage();
     if (!p || p.id !== reader.pid) return false;
-    const fresh = articleSentences(p);
+    const fresh = sentencesToRead(p);
     if (fresh.length !== reader.sentences.length || fresh.some((sentence, i) => sentence.text !== reader.sentences[i].text)) return false;
     fresh.forEach((sentence, i) => { reader.sentences[i].els = sentence.els; reader.sentences[i].breaks = sentence.breaks; });
     return true;
@@ -1170,6 +1171,8 @@ export function installVoiceLayer(host) {
     }
     return rows;
   }
+  /** What a read of the article says: a line the voice's maker refused is left out, and the read goes on behind it. */
+  const sentencesToRead = (p) => articleSentences(p).filter((one) => !neverHeard(one.text, spokenText));
   function articleSentences(p) {
     const manual = typeof manualPassage !== 'undefined' && manualPassage;
     const tokens = readerTokens(p, manual);
@@ -1262,7 +1265,7 @@ export function installVoiceLayer(host) {
     reader.title = String(readingTitle(p) || '');
     // which read this is, on the page: a read that goes on keeps its number (the checks read it)
     doc.documentElement.dataset.readSession = String(++readSessions);
-    reader.sentences = articleSentences(p);
+    reader.sentences = sentencesToRead(p);
     // The first clip can still be pending when this article is closed again.
     // Never let the new passage inherit the last passage's sentence number.
     const startAt = Math.max(0, Math.min(from | 0, reader.sentences.length - 1));
@@ -1362,7 +1365,7 @@ export function installVoiceLayer(host) {
       const y = here && reader.yielding ? reader.yielding : null;
       const active = here && (readerActive() || !!y);
       const state = y ? (y.resume ? 'playing' : 'paused') : active ? reader.session.state : 'idle';
-      const plan = active ? reader.sentences : articleSentences(p);
+      const plan = active ? reader.sentences : sentencesToRead(p);
       const narrated = !!plan[0]?.recorded;
       // A private recorded-only preview says once when its inventory does not cover the whole plan, so the bar never
       // offers a read that would have to ask the broker for a sentence the preview does not carry.
@@ -1803,7 +1806,7 @@ export function installVoiceLayer(host) {
     { id: 'coach', find: '.ai-answer', at: 'append',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('conv', `coach-${sheetNode(node).id || host.view()}`) }) },
     { id: 'speak-line', find: '.speak-script > li.speak-line:not([data-who="me"]) .speak-said', at: 'append',
-      read: (node) => ({ sentences: japaneseSentences(shownText(node.querySelector('.speak-text'))),
+      read: (node) => ({ sentences: japaneseSentences(node.dataset.speakReading || shownText(node.querySelector('.speak-text'))),
         voiceKey: speakLineKey(node.closest('.speak-line')?.dataset.voiceKey, node.closest('.speak-script')?.dataset.session || 'speak') }) },
   ];
   /* What a press would say is brought near before it, in silence: the turns of the speakers now on the screen, first
@@ -1840,7 +1843,7 @@ export function installVoiceLayer(host) {
       }
       const p = wanted.length < AHEAD_CLIPS && host.view?.() === 'reader' ? host.passage?.() : null;
       if (p) {
-        const plan = articleSentences(p), next = plan[reader.pid === p.id ? reader.index : 0];
+        const plan = sentencesToRead(p), next = plan[reader.pid === p.id ? reader.index : 0];
         if (next && !next.recorded) wanted.push({ text: next.text, voiceKey: voiceKeyOf('article', p.id) });
       }
       const sign = JSON.stringify(wanted);
@@ -1926,7 +1929,7 @@ export function installVoiceLayer(host) {
         if (have && !manualOnly && !storedControl && !deaf) continue;
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
-        if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
+        if (!plan?.sentences?.length || plan.sentences.some((one) => neverHeard(one.text, spokenText))) { if (have) dropMark(have); continue; }
         // an address with no voice: a mark only where all of it can be heard (of a kanji's readings, any of them)
         if (deaf && !(rule.id === 'kanji-reading' ? audible(plan.sentences, plan.voiceKey).length
           : wholeHeard(inOneBreath(plan.sentences, plan.voiceKey), plan.voiceKey))) { if (have) dropMark(have); continue; }

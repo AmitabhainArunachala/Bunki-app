@@ -4,11 +4,11 @@ import { shapeTails } from '../data/share_alike/shape-tails.mjs';
 import { wordKanjiContext } from '../corridor.js';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
-import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
+import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
+import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { aboveLearnerLevel, learnerLevel, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
@@ -103,7 +103,7 @@ function storyAccent(p) {
 
 function storyPictureSource(p) {
   const pic = p.picture;
-  if (!pic || typeof pic.src !== 'string' || !/^articles\/pictures\/[\w.-]+\.(webp|jpe?g|png|avif)$/u.test(pic.src)) return null;
+  if (!pic || typeof pic.src !== 'string' || !/^(?:articles|\.\.\/api\/day-articles\/\d{4}-\d\d-\d\d)\/pictures\/[\w.-]+\.(webp|jpe?g|png|avif)$/u.test(pic.src)) return null;
   if (window.__CORRIDOR_STANDALONE__ === true) return null;
   return pic;
 }
@@ -1142,6 +1142,7 @@ function wwSaveTrail() {
   try { sessionStorage.setItem(WW_WALK_KEY, JSON.stringify(wordWeb.trail || [])); } catch { /* per-viewer convenience only */ }
 }
 
+/** Walk to a node: a node already on the walk cuts the walk back to it. */
 function wwPush(node) {
   const trail = wwTrail();
   const at = trail.findIndex((n) => n.type === node.type && n.key === node.key);
@@ -1160,6 +1161,22 @@ function wwKanjiOf(w) {
     .sort((a, b) => (word.indexOf(a) + 1 || Infinity) - (word.indexOf(b) + 1 || Infinity));
 }
 
+let wwPartIndex = null;
+
+/** part → every kanji whose own parts list names it (the full family in the bundle). */
+function wwPartMembers(p) {
+  if (!wwPartIndex) {
+    wwPartIndex = new Map();
+    for (const [c, k] of Object.entries(D.kanji)) {
+      for (const part of k.parts || []) {
+        let set = wwPartIndex.get(part);
+        if (!set) wwPartIndex.set(part, (set = new Set()));
+        set.add(c);
+      }
+    }
+  }
+  return wwPartIndex.get(p) || new Set();
+}
 function wwParts(c) {
   const parts = [...new Set(D.kanji[c]?.parts || [])].filter((p) => p !== c);
   const sets = parts.map(wwPartMembers);
@@ -2045,9 +2062,11 @@ function renderSentenceNode(sheet, node) {
   sheet.append(focus);
   const line = el('p', 'sent-reader');
   line.lang = 'ja';
+  const partDoors = new Map();
   // on its own page the sentence is ALL reader: the highlighted word keeps
   // its mark but joins the ladder like every neighbour
   renderSentenceTokens(line, node.tokens, {
+    partDoors,
     example: node.bank || Number.isInteger(node.start) ? node : null,
     targetId: node.target || null,
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
@@ -2116,11 +2135,11 @@ function renderSentenceNode(sheet, node) {
   const hint = el('p', 'sent-hint', tx('タップで読みと意味。長押しで保存。', 'Tap for reading and meaning. Hold to save.'));
   hint.dataset.japaneseLookup = 'off';
   sheet.append(hint);
-  renderSentenceWords(sheet, node, focus, pattern);
+  renderSentenceWords(sheet, node, focus, pattern, partDoors);
 }
 
 /** The surface and its pronunciation stay in sentence order. Only a verified entry gets a link. */
-function renderSentenceWords(sheet, node, focus = null, pattern = null) {
+function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoors = null) {
   const tokens = node.tokens || [];
   const source = sentenceSource(tokens, node.passage, node.start);
   const p = source && D.passages.find((entry) => entry.id === source.passage);
@@ -2129,7 +2148,26 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null) {
   const selected = (t) => Number.isInteger(node.targetOffset)
     ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
   const featured = focus && tokens.find(selected);
-  const free = (t) => !p && !node.passage && !t.seq && !t.sense && !t.senseName && !selected(t) && t.s !== node.target;
+  const unmarked = (t) => !t.seq && !t.sense && !t.senseName && !selected(t);
+  const free = (t) => !p && !node.passage && unmarked(t) && t.s !== node.target;
+  const expression = (at) => {
+    if (!tokens[at]?.r) return null;
+    const match = sentenceExpression(tokens, at);
+    if (!match) return null;
+    const end = at + match.length - 1;
+    // A marked occurrence may have an identical neighbour. Protect only
+    // the selected one when the sentence names its exact position.
+    const available = Number.isInteger(node.targetOffset) ? unmarked : free;
+    if (!tokens.slice(at, end + 1).every((part, i) => available(part) && !part.te && !part.readerChoice &&
+        !node.readerView?.groups?.has(at + i))) return null;
+    if (match.lemma) {
+      const core = D.dict?.[match.lemma];
+      return core?.r === match.lemma && core.p?.startsWith(match.lemma === 'である' ? 'cop' : 'expression') ?
+        { end, lemma: match.lemma, lead: tx(...match.note) } : null;
+    }
+    const grammar = GRAMMARS().find(g => g.id === match.id);
+    return grammar ? { end, grammar, lead: tx(grammar.mJa, grammar.mEn) } : null;
+  };
   // Only show a register supported by every sense of one matching dictionary entry.
   // JMdict row 12 is the per-sense tag table, with usage codes at offset 2.
   const register = (records, door) => {
@@ -2265,6 +2303,8 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null) {
   // Without an entry, show only grammar supported by the token and its neighbours.
   const help = (t, at, surface) => {
     if (filled(at)) return tx('満ちている', 'full');
+    const part = t.r && surface === t.s && sentencePartNote(tokens, at, D.dict);
+    if (part) return tx(...part);
     if (t.p === '助動詞') {
       if (t.b === 'だ' && surface === 'だった') return tx('過去', 'was / were · past');
       if (t.b === 'です' && surface === 'でした') return tx('丁寧な過去', 'was / were · polite past');
@@ -2295,7 +2335,8 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null) {
     const t = joined || tokens[i];
     if (!lexical(t)) continue;
     const next = tokens[i + 1];
-    const link = teLink(index);
+    const phrase = expression(index);
+    const link = phrase || teLink(index);
     // Identify the role independently of the dictionary cache. A cold lookup
     // must not briefly teach the main verb “give” or open that entry.
     const request = !p && !node.passage && t.s === 'くれ' && directKureRequest(t, offset => tokens[index + offset]);
@@ -2306,13 +2347,13 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null) {
     let polite = false;
     if (joined) {
       i = joined.readerSourceEnd - source.index;
-    } else if (link?.grammar) {
+    } else if (link?.grammar || link?.lemma) {
       i = link.end;
     } else if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
         (t.s === 'だっ' || t.s === 'でし') && next?.p === '助動詞' && !next.c && next.s === 'た' && next.b === 'た') {
       i++;
     } else if (t.p === '動詞' || t.p === '形容詞') {
-      while (tokens[i + 1]?.p === '助動詞' && !tokens[i + 1].c && lexical(tokens[i + 1])) {
+      while (tokens[i + 1]?.p === '助動詞' && !tokens[i + 1].c && lexical(tokens[i + 1]) && !expression(i + 1)) {
         const ending = tokens[++i];
         if (ending.b === 'ます') polite = true;
       }
@@ -2422,8 +2463,27 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null) {
       return row;
     };
     if (link) {
-      const openPattern = link.grammar ? (invoker) => go({ t: 'grammar', id: link.grammar.id }, { invoker }) : null;
-      rows.append(makeRow(link.lead, link.grammar?.p, openPattern));
+      // When a phrase takes the row, the printed particle still opens its
+      // own page. Keep one action for taps and the keyboard at this occurrence.
+      if (phrase && partDoors) group.forEach((part, offset) => {
+        const printed = partDoors.get(index + offset);
+        if (!printed || (part.p !== '助詞' && !(part.s === 'に' && link.grammar?.id === 'nitaishite'))) return;
+        const pt = PARTICLES.find(item => item.p === part.s && item.r === part.r);
+        if (!pt) return;
+        const { span, menu } = printed;
+        const page = { t: 'particle', id: pt.id };
+        Object.assign(menu, {
+          target: { kind: 'particle', id: pt.id }, entryAvailable: true, save: null,
+          quickLook: mode => openSlip(page, {
+            anchor: span, focus: mode === 'keyboard',
+            look: { label: part.s, reading: part.r, gloss: surface + ' · ' + link.lead },
+          }),
+          openEntry: mode => go(page, { invoker: span, instant: mode === 'keyboard' }),
+        });
+      });
+      const openPattern = link.grammar ? (invoker) => go({ t: 'grammar', id: link.grammar.id }, { invoker })
+        : link.lemma ? (invoker) => go({ t: 'word', id: link.lemma, reading: link.lemma }, { invoker }) : null;
+      rows.append(makeRow(link.lead, link.grammar?.p || link.lemma, openPattern));
       continue;
     }
     if (particle) {

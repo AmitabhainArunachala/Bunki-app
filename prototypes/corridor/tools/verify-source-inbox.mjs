@@ -16,24 +16,8 @@ import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
-import { setUpDeviceTutor } from './tutor-fixture-support.mjs';
+import { restoreExportedBackup } from './record-fixture-support.mjs';
+import { openTutorConnection, setUpDeviceTutor } from './tutor-fixture-support.mjs';
 
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable staged KAIRO_SITE_DIR');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
@@ -262,9 +246,7 @@ for (const engine of engines) for (const width of sizes) {
     assert.deepEqual(backup.record.teacherContexts, saved.record.teacherContexts);
     result.observations.push({ source, topic, backupFile, backupSha256: hash(readFileSync(backupFile)), captureCreatesReviews: false });
     // Restore the unchanged app-generated backup using the normal import control.
-    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-    await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupFile);
-      await page.waitForFunction((old) => performance.timeOrigin !== old && document.body.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+    await restoreExportedBackup(page, backupFile);
     await frontDoor(page);
     const restored = await readAppRecordSnapshot(page); assert.deepEqual(restored.record.sourceInbox, saved.record.sourceInbox);
     await page.locator(`[data-source-capture="${source.id}"]`).click(); await page.locator('#source-reader-body').waitFor();
@@ -291,7 +273,7 @@ for (const engine of engines) for (const width of sizes) {
     // ensure the refusal is enforced beyond the absent-key/disabled-UI state.
     await page.locator(`[data-source-capture="${source.id}"]`).click(); await selectWord(page);
     await page.locator('#source-context-open').click(); await page.locator('#chat-input').waitFor();
-    await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+    await openTutorConnection(page);
     await page.locator('#ai-base-url').fill('https://source-capture.synthetic.invalid');
     await page.locator('#ai-model-input').fill('synthetic-capture-policy-check');
     await page.locator('#ai-key-input').fill('synthetic-fixture-not-a-real-credential');

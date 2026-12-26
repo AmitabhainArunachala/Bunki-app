@@ -15,7 +15,7 @@ import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
-import { setUpDeviceTutor } from './tutor-fixture-support.mjs';
+import { openTutorConnection, setUpDeviceTutor } from './tutor-fixture-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
@@ -193,7 +193,7 @@ async function tutor(page) {
   await openShelfDoor(page, '#ai-link'); await page.locator('#chat-input').waitFor();
 }
 async function configure(page, model = FAKE_MODEL) {
-  await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+  await openTutorConnection(page);
   await page.locator('#ai-base-url').fill(FAKE_ORIGIN); await page.locator('#ai-model-input').fill(model);
   await page.locator('#ai-key-input').fill(FAKE_KEY); await page.locator('#ai-key-save').click();
   await page.locator('#chat-input').waitFor();
@@ -412,7 +412,7 @@ for (const engine of engines) for (const width of sizes) {
       await close(); profileName = 'restored-profile'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
       await openLists(page); const oldTime = await page.evaluate(() => performance.timeOrigin);
       await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupFile);
-        await page.waitForFunction((old) => performance.timeOrigin !== old && document.body.dataset.ready === '1', oldTime, { timeout: 30000 }); });
+        await page.waitForFunction((old) => performance.timeOrigin !== old && document.body?.dataset.ready === '1', oldTime, { timeout: 30000 }); });
       await tutor(page); await configure(page, `${FAKE_MODEL}-changed`);
       assert.deepEqual(await deviceApprovals(page), {}); assert.equal(await page.locator('#chat-send').isDisabled(), true);
       assert.equal(await page.locator('#chat-input').inputValue(), laterQuestion);

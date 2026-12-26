@@ -199,7 +199,7 @@ export function unitFixture(suite, engine) {
   if (suite === 'hfix2b') {
     const details = [
       '1 rows, 0 still cut',
-      'to pick up; to adopt',
+      JSON.stringify('to pick up, to take up; to take away'),
       '1 glosses, 0 at the cap, 0 unproven',
       '16 of 16 repaired',
       '5 of 5 saved words lit (5 stars mounted): synthetic unit sample',

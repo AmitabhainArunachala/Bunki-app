@@ -2265,6 +2265,13 @@ describe('5. modules/lexical-relations.mjs — V14 exact parity & reading-aware 
     expect(atsui?.hasOfficialIji).toBe(true);
     expect(atsui?.sameNative.find((n) => n.text === '暑い')?.officialMeans).toBeTruthy();
 
+    // The offline index knows 年 as とし. Never give a saved ねん card those sound matches.
+    const year = resolver.getWordRelationsBySurface('年', 'とし');
+    expect(year?.soundsSame.some((row) => row.text === '都市')).toBe(true);
+    expect(resolver.getWordRelationsBySurface('年', 'トシ')).toBe(year);
+    expect(resolver.getWordRelationsBySurface('年', 'ねん')).toBeNull();
+    expect(resolver.getWordRelationsBySurface('年')).toBe(year);
+
     // Cross-check edge-by-edge (including kanji `reason`/`note` with `radPart`) against frozen V14 when present
     const v14Path = join(homedir(), '.dharma/bunki/sky-lab-vnext/src/lexical-relations.js');
     if (existsSync(v14Path)) {

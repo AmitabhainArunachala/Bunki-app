@@ -224,7 +224,11 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER)('an entry in a br
       });
       const hear = page.locator('#hear');
       await hear.click();
-      await expect.poll(() => page.evaluate(() => window.__said.length)).toBeGreaterThan(1);
+      // Wait for the second real playback event. Starting the decoder and
+      // playing the first recording can take longer than Vitest's default 1 s.
+      await expect
+        .poll(() => page.evaluate(() => window.__said.length), { timeout: 5_000 })
+        .toBeGreaterThan(1);
       await page.locator('#entry .sents .ja').first().click();
       await page.locator('.gloss').waitFor();
       expect(await hear.getAttribute('aria-pressed')).toBe('true');

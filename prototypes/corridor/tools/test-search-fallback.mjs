@@ -158,9 +158,10 @@ check('fallback entries with no deep written counterpart remain present without 
 });
 check('written, kana, romaji and whole glossary searches return the exact fallback while deep data is unavailable', () => {
   const outputs = {};
-  for (const query of ['原典', 'げんてん', 'genten', 'original, source']) {
+  const gloss = 'original text, source';
+  for (const query of ['原典', 'げんてん', 'genten', gloss]) {
     const result = actual.search(query).find((entry) => entry.t === 'word' && entry.id === '原典');
-    assert.ok(result, query); assert.equal(result.r, 'げんてん'); assert.equal(result.g, 'original, source'); assert.ok(!result.seq);
+    assert.ok(result, query); assert.equal(result.r, 'げんてん'); assert.equal(result.g, gloss); assert.ok(!result.seq);
     outputs[query] = visible([result])[0];
   }
   return outputs;

@@ -517,6 +517,7 @@ test('Hfix2b oracle JSON inputs are mandatory source pins, not only static impor
   assert.deepEqual(BATCH3_DYNAMIC_SOURCES.hfix2b, [
     'prototypes/drift/data/wbig.json',
     'prototypes/corridor/data/share_alike/words.json',
+    'prototypes/corridor/tools/word-corrections.json',
   ]);
   for (const path of BATCH3_DYNAMIC_SOURCES.hfix2b) {
     const f = sample('hfix2b', 'webkit');

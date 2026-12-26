@@ -23,7 +23,8 @@ mkdirSync(out, { recursive: true });
 const evidence = mkdtempSync(resolve(out, 'run-'));
 const files = ['record-app.mjs', 'record-host.mjs', 'source-inbox.mjs', 'assessment-finalization.mjs',
   'assessment-v2-controller.mjs', 'assessment-learning.mjs', 'assessment-received.mjs', 'assessment-enrichment.mjs',
-  'assessment-cloze.mjs', 'assessment-question-practice.mjs', 'sentence-practice.mjs', 'teacher-context.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs'];
+  'assessment-cloze.mjs', 'assessment-question-practice.mjs', 'sentence-practice.mjs', 'modules/article-source.mjs',
+  'modules/word-examples.mjs', 'teacher-context.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs'];
 const assets = new Map(files.map((name) => [name, readFileSync(resolve(root, 'prototypes/corridor', name))]));
 for (const module of buildCorridorModules(root)) assets.set(module.path, module.bytes);
 const originalHost = assets.get('record-host.mjs').toString();

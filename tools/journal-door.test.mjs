@@ -215,7 +215,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await door.scrollIntoViewIfNeeded();
           await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
         }
-        // the press scrolls to the door by itself, and tries again when the room draws itself once more under it
+        // the press scrolls by itself, and finds the new door when the room draws itself again
         await door.click();
         await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
         expect(await page.locator('h1').textContent()).toBe('日記');
