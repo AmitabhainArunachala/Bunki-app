@@ -27,6 +27,7 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
+import { askForJournal, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -4806,6 +4807,7 @@ async function boot() {
     S.view = 'settings';
   }
 
+  if (speakAvailable()) askForJournal(() => { if (['dojo', 'tests'].includes(S.view)) render(); });
   render();
 
   // The standalone single-file build embeds the bundles instead of serving
@@ -35594,16 +35596,15 @@ function mockLengthsRow() {
   return lengths.childNodes.length ? lengths : null;
 }
 
-/** The study hall's doors, by id: the same seven rooms and the same entries as ever. */
+/** The study hall's doors, by id (modules/study-doors.mjs); what each one opens is here. */
 function studyHallDoors() {
+  const room = placesLayout() ? 'tests' : 'dojo';
+  const inside = (view, before) => (event) => {
+    keepDoorReturn(view, event?.currentTarget, { late: true }); before?.(); S.view = view; render(); window.scrollTo(0, 0);
+  };
   const due = !sharedStudyActive() && S.taken.length && scheduler ? todayQueue().order.length : 0;
-  const { tests: readyTests, sections: readySections, written: readyWritten } = learnTestCounts();
-  // the reference library, named in the layout under test for what it holds
-  const levelsName = placesLayout()
-    ? ['JLPT・漢検の一覧', 'JLPT & Kanken lists', tx('級ごとの語・漢字・文法', 'Words, kanji and grammar by level')]
-    : ['参考書庫', 'reference library', tx('JLPT・漢検の一覧', 'JLPT and Kanji Kentei lists')];
-  const defs = [
-    ['review', '復習', 'Review cards', due ? tx(`${due} 枚 待っている`, `${due} card${due === 1 ? '' : 's'} waiting`) : tx('待っている札はない', 'none waiting'), () => {
+  return studyDoors({ el, tx, bi, due, counts: learnTestCounts(), places: placesLayout(), guided: guidedDoorLine(), speaks: speakAvailable(), room, go: {
+    review: () => {
       // the layout under test: the saved words are reviewed from Review itself
       if (placesLayout()) {
         if (due) startReview();
@@ -35611,43 +35612,15 @@ function studyHallDoors() {
       }
       readerTicketDeparture('tray');
       keepScroll(); S.stack = []; S.trayFrom = { view: 'dojo', scroll: 0 }; S.view = 'tray'; render(); window.scrollTo(0, 0);
-    }],
-    ['mock', 'JLPT 模試・練習', 'JLPT tests & practice', readyTests
-      ? tx(`${readyTests}組 · 級と長さを選ぶ`, `${readyTests} tests · choose a level and length`)
-      : readyWritten ? tx(`筆記テスト ${readyWritten}組`, `${readyWritten} written test${readyWritten === 1 ? '' : 's'}`)
-      : readySections ? tx(`${readySections}組の練習`, `${readySections} practice set${readySections === 1 ? '' : 's'} · practice sets available`)
-        : tx('以前の練習', 'Earlier practice exercises'), openAssessmentDoor],
-    ['guided', '案内つきの練習', 'Guided test practice', guidedDoorLine(),
-      () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
-    ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
-    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), (event) => {
-      keepDoorReturn('lessons', event?.currentTarget, { late: true }); S.view = 'lessons'; render(); window.scrollTo(0, 0);
-    }],
-    ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved'), (event) => {
-      keepDoorReturn('sentence-practice', event?.currentTarget, { late: true }); S.view = 'sentence-practice'; render(); window.scrollTo(0, 0);
-    }],
-    ['probe', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved'), () => {
-      S.focusMode = 'yomi'; render(); window.scrollTo(0, 0);
-    }],
-    ['levels', ...levelsName, (event) => {
-      keepDoorReturn('levels', event?.currentTarget, { late: true });
-      pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
-    }],
-  ];
-  const doors = {};
-  // every door in sentence case, as the places are named (tighten pass: both layouts)
-  const cap = (text) => (bi() ? text.replace(/^[a-z]/, (c) => c.toUpperCase()) : text);
-  for (const [id, ja, en, sub, go] of defs) {
-    const b = el('button', 'study-door');
-    b.type = 'button';
-    b.dataset.studyDoor = id;
-    b.append(el('span', 'study-door-t', cap(tx(ja, en))));
-    b.append(el('span', 'study-door-sub', cap(sub)));
-    b.addEventListener('click', go);
-    doors[id] = b;
-  }
-  doors.due = due;
-  return doors;
+    },
+    mock: openAssessmentDoor,
+    guided: () => openGuidedRoom(room),
+    speak: (event) => openSpeakRoom(room, null, event?.currentTarget),
+    lessons: inside('lessons'),
+    sentence: inside('sentence-practice'),
+    probe: () => { S.focusMode = 'yomi'; render(); window.scrollTo(0, 0); },
+    levels: inside('levels', () => { pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); }),
+  } });
 }
 
 /** A numbered block head (A's numbered sections, C's 01 in the gutter): the
@@ -35733,7 +35706,7 @@ function renderStudyHall(main, doors) {
   practice.append(doors.guided);
   renderFocusSitting(practice, '02', true);
   practice.append(doors.sentence, doors.lessons);
-  if (doors.speak) practice.append(doors.speak);
+  practice.append(...[doors.speak, doors.write].filter(Boolean));
   practice.append(paperQuestDoor('learn'));
   focus.append(practice);
 
@@ -35857,7 +35830,7 @@ function renderTests(main) {
   guided.append(learnHead('02', '練習', 'Practice', ''));
   const guidedList = el('div', 'learn-more-list');
   guidedList.append(doors.guided, doors.sentence, doors.lessons);
-  if (doors.speak) guidedList.append(doors.speak);
+  guidedList.append(...[doors.speak, doors.write].filter(Boolean));
   guided.append(guidedList);
 
   const more = el('section', 'learn-section learn-more');

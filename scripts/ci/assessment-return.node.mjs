@@ -158,7 +158,7 @@ function build() {
 
 test('active callers use one implementation and restore paths do not inherit old doors', () => {
   assert.match(source, /mock\.addEventListener\('click', openAssessmentDoor\)/);
-  assert.match(source, /Earlier practice exercises'\), openAssessmentDoor\]/);
+  assert.match(fn(source, 'studyHallDoors'), /\bmock: openAssessmentDoor,/);
   assert.match(source, /onMock: openAssessmentDoor,/);
   assert.match(
     fn(source, 'createAssessmentRoom'),

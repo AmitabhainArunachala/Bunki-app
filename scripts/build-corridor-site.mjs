@@ -172,6 +172,7 @@ try {
     'modules/word-guide.mjs',
     'modules/word-art.mjs',
     'modules/kanji-in-word.mjs',
+    'modules/study-doors.mjs',
     'modules/kanji-example-words.mjs',
     'modules/example-compounds.mjs',
     'reading-controller.mjs',

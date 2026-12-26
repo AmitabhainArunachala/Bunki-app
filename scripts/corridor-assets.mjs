@@ -63,6 +63,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'print-look.mjs',
   // the words that have an art entry (modules/art-entry.mjs), and those entries
   'word-entries',
+  // whether this build carries the journal (modules/study-doors.mjs): here it does not
+  'journal',
   'look-seal.js',
   'corridor.js',
   'device-voice.mjs',
