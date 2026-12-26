@@ -210,10 +210,21 @@ async function lastPressMs(page) {
 // counter held until the full dictionary answers). The walk opens one story by id — the index's own first row, as
 // verify-corridor addresses its first text — never by shelf position.
 const FIRST_ID = JSON.parse(readFileSync(resolve(CORRIDOR_DIR, 'data/articles/index.json'), 'utf8')).articles[0].id;
+// The shelf of 2026-11-23 (0a1cbfaeb) sets a reading that was opened and not finished under 続きから / Continue as well,
+// above the list of articles, which still holds every article but today's six (cf86cca29). This walk leaves its story
+// unfinished, so the door is the story's one row in that list (a second row there stops the walk, as a second card did
+// before), and the only other card the story may have is its one row under Continue.
+const FIRST_DOOR = `#shelf-reading-results [data-shelf-section="articles"] .shelf-item[data-passage="${FIRST_ID}"]:not([data-recommendation]) .shelf-open`;
 async function openReader(page, base) {
   await page.goto(`${base}/index.html?entry=shelf`, { waitUntil: 'load' });
   await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30_000 });
-  await page.locator(`.shelf-item[data-passage="${FIRST_ID}"]:not([data-recommendation]) .shelf-open`).click();
+  await page.locator(FIRST_DOOR).waitFor();
+  const elsewhere = await page.evaluate((id) => [...document.querySelectorAll('.shelf-item:not([data-recommendation])')]
+    .filter((card) => card.dataset.passage === id && !card.closest('[data-shelf-section="articles"]'))
+    .map((card) => card.closest('[data-shelf-section]')?.dataset.shelfSection ?? 'outside every section'), FIRST_ID);
+  assert(elsewhere.length === 0 || (elsewhere.length === 1 && elsewhere[0] === 'continue'),
+    `Beside its row in the list, ${FIRST_ID} may stand once under Continue and nowhere else: ${JSON.stringify(elsewhere)}`);
+  await page.locator(FIRST_DOOR).click();
   await page.waitForSelector('#reader .tok.content');
   await page.waitForFunction('document.querySelectorAll("#reader .tok.content").length > 10');
 }
