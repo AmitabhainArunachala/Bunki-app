@@ -192,6 +192,20 @@ test('budgeted deterministic partition covers every original and supplemental ga
   assert(e.gates.includes('e2e-build'));
   assert(e.gates.indexOf('e2e-build') < e.gates.indexOf('e2e'));
 });
+test('the eleventh slow gate gets a free lane before the first ten fill up', () => {
+  const { requiredNames, shards } = createPlan({ identity });
+  const slow = shards
+    .filter((s) => s.id.startsWith('balanced-'))
+    .flatMap((s) => s.gates)
+    .filter((name) => name !== 'e2e-build' && name !== 'e2e')
+    .slice(0, 11);
+  const timings = {
+    gates: requiredNames.map((name) => ({ name, maxSeconds: slow.includes(name) ? 120 : 1 })),
+  };
+  const plan = createPlan({ identity, timings });
+  const lanes = plan.shards.filter((s) => s.gates.some((name) => slow.includes(name)));
+  assert.equal(lanes.length, 11);
+});
 test('partition rejects deletion even with recomputed digest', () => {
   const f = fixture();
   f.plan.shards[0].gates.pop();

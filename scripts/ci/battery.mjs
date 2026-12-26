@@ -23,6 +23,7 @@ import { plannedProofContract } from './gate-evidence.mjs';
 import { parse as parseYaml } from 'yaml';
 import {
   budgetFits,
+  minimumShardCount,
   scheduledBudget,
   requireScheduledBudget,
   shardMatrix,
@@ -247,8 +248,9 @@ export function createPlan({
       units.push(
         group.sort((a, b) => (a.name === 'e2e-build' ? -1 : b.name === 'e2e-build' ? 1 : 0)),
       );
-    const balanced = Array.from({ length: 10 }, () => []),
-      seconds = Array(10).fill(0);
+    const count = Math.max(10, minimumShardCount(budgetsFor(rest)));
+    const balanced = Array.from({ length: count }, () => []),
+      seconds = Array(count).fill(0);
     for (const unit of units.sort(
       (a, b) =>
         b.reduce((s, g) => s + weight(g.name), 0) - a.reduce((s, g) => s + weight(g.name), 0) ||
