@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { readAuthoredCorridor } from '../../prototypes/corridor/tools/authored-corridor-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -66,8 +68,11 @@ function fixture(name) {
       runId: 'run-id',
       browser: { engine: 'Chromium', version: '26.6' },
     });
-  if (name === 'storage-integ')
+  if (name === 'storage-integ') {
+    context.root = fileURLToPath(new globalThis.URL('../../', import.meta.url));
+    const authored = readAuthoredCorridor(context.root + 'prototypes/corridor');
     Object.assign(report, {
+      sourceFiles: authored.files,
       format: 'kairo-schema-policy-verification',
       version: 2,
       status: 'PASS',
@@ -75,6 +80,7 @@ function fixture(name) {
       checkNames: names,
       failures: [],
     });
+  }
   if (name === 'record-integrity')
     Object.assign(report, {
       suite: 'record-integrity',
@@ -150,6 +156,16 @@ test('reviewed rosters retain source and browser coverage', () => {
   assert.equal(MISC_CASES.storage.length, 37);
   assert.equal(MISC_CASES.sync.length, 24);
   assert.equal(MISC_CASES.writing.length, 51);
+});
+test('storage integrity rejects missing and altered imported sources', () => {
+  const name = 'storage-integ';
+  const { report, context } = fixture(name);
+  const imported = report.sourceFiles.find((file) => file.path === 'modules/return.mjs');
+  assert.ok(imported);
+  imported.sha256 = A;
+  assert.equal(validateMiscReport(name, report, context).passed, false);
+  report.sourceFiles = report.sourceFiles.filter((file) => file !== imported);
+  assert.equal(validateMiscReport(name, report, context).passed, false);
 });
 for (const name of Object.keys(miscReportContracts))
   test(`${name}: valid complete fixture; missing proof and identity fail`, () => {

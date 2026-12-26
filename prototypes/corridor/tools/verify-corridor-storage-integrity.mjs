@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { REVIEW_EXIT_NAMES, liftCorridor } from './srs-hooks-corridor-layer.mjs';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import * as fsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import * as srsCore from '../modules/srs-days.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
@@ -207,15 +208,18 @@ function fakeDocument() {
 
 // This is the real legacy decoder/hydrator, read-only migration-input work.
 // It deliberately excludes removed saveStore/writeStore and all active host code.
-const alertNames = [...REVIEW_EXIT_NAMES, 'protectOpenStudy'];
-const legacySchemaBlock = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots') + '\n' + definitions('storeEnvelope');
+const authored = readAuthoredCorridor(fileURLToPath(new URL('../', import.meta.url)));
+const reviewExitProgram = liftCorridor(authored.source, REVIEW_EXIT_NAMES);
+const schema = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots');
+const alertProgram = [reviewExitProgram, definitions('protectOpenStudy'), schema].join('\n');
+const legacySchemaBlock = schema + '\n' + definitions('storeEnvelope');
 const document = fakeDocument();
 // SAVE · the record root saveMemory is validated by its own module (modules/save-places.mjs), imported by corridor.js
 const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory, owns,
   tx: (_ja, en) => en, window: {}, crypto: webcrypto, recordWritable: () => false,
   recordApp: null, recordInstallation: null, recordEpoch: 1, recordDeparted: false, staleTab: false, storeSealed: false, queueMicrotask,
   el: (tag, cls, text) => { const node = document.createElement(tag); node.className = cls || ''; node.textContent = text || ''; return node; } });
-vm.runInContext(liftCorridor(source, alertNames) + '\n' + legacySchemaBlock + '\n;globalThis.__storeApi = { loadStore, hydrateStore, storeEnvelope, syncStoreAlert, safelySyncStoreAlert, validStoreEnvelope, setOwnRecordValue, srsParamsProblem, FSRS_WEIGHT_BOUNDS };', storeContext);
+vm.runInContext(alertProgram + '\n' + definitions('storeEnvelope') + '\n;globalThis.__storeApi = { loadStore, hydrateStore, storeEnvelope, syncStoreAlert, safelySyncStoreAlert, validStoreEnvelope, setOwnRecordValue, srsParamsProblem, FSRS_WEIGHT_BOUNDS };', storeContext);
 const storeApi = storeContext.__storeApi;
 
 
@@ -670,7 +674,7 @@ verified('alert-layout-failure-stays-isolated-and-retryable', () => {
 });
 
 
-function noticeAlertFixture(bytes = source, kind = 'legacy') {
+function noticeAlertFixture(bytes, kind = 'legacy') {
   const doc = fakeDocument();
   doc.querySelector = () => null;
   const ctx = vm.createContext({ S: state(), document: doc, localStorage: storage(), tx: (_ja, en) => en, validSaveMemory, owns,
@@ -681,8 +685,7 @@ function noticeAlertFixture(bytes = source, kind = 'legacy') {
     el: (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls || ''; n.textContent = text || ''; return n; },
   });
   ctx.recordWritable = epoch => (epoch === undefined || epoch === ctx.recordEpoch) && !ctx.S.storeReadOnly;
-  const schema = betweenIn(bytes, "const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots');
-  vm.runInContext(liftCorridor(bytes, [...alertNames, 'scaleTokenFingerprint']) + '\n' + schema, ctx);
+  vm.runInContext(bytes + '\n' + definitions('scaleTokenFingerprint'), ctx);
   const main = doc.createElement('main'), button = doc.createElement('button');
   button.textContent = 'original'; main.append(button); doc.body.append(main); button.isConnected = true;
   const rv = { pending: {}, queue: [], ix: 0 }; ctx.S = state({ view: 'review', review: rv });
@@ -727,17 +730,17 @@ function noticeThrowOracle(bytes, kind) {
   assert.equal(ctx.localStorage.attempts, 0); assert.equal(ctx.localStorage.writes, 0);
 }
 for (const kind of ['legacy', 'ticket']) {
-  verified(`ticket-storage-${kind}-actual-notice-retirement-zero-writes`, () => noticeRetirementOracle(source, kind));
-  verified(`ticket-storage-${kind}-throw-isolation-layout-retry`, () => noticeThrowOracle(source, kind));
+  verified(`ticket-storage-${kind}-actual-notice-retirement-zero-writes`, () => noticeRetirementOracle(alertProgram, kind));
+  verified(`ticket-storage-${kind}-throw-isolation-layout-retry`, () => noticeThrowOracle(alertProgram, kind));
   for (const mutation of ['omitted', 'no-op', 'unisolated']) {
     verified(`ticket-storage-${kind}-${mutation}-control`, () => {
       const name = kind === 'legacy' ? 'syncReviewExitNotice' : 'readerTicketSync';
       const original = definitions('safelySyncStoreAlert');
       const line = `  reviewExitUi(${name});`;
       assert(original.includes(line));
-      const changed = mutation === 'no-op' ? source.replace(`function ${name}() {`, `function ${name}() { return;`)
-        : source.replace(original, original.replace(line, mutation === 'omitted' ? '  /* omitted notifier */' : `  ${name}();`));
-      assert.notEqual(changed, source);
+      const changed = mutation === 'no-op' ? alertProgram.replace(`function ${name}() {`, `function ${name}() { return;`)
+        : alertProgram.replace(original, original.replace(line, mutation === 'omitted' ? '  /* omitted notifier */' : `  ${name}();`));
+      assert.notEqual(changed, alertProgram);
       assert.throws(() => mutation === 'unisolated' ? noticeThrowOracle(changed, kind) : noticeRetirementOracle(changed, kind),
         error => error.code === 'ERR_ASSERTION', 'control fails an observed UI assertion, not a missing-symbol/setup exception');
     });
@@ -1540,7 +1543,7 @@ verified('standard-review-serves-exactly-today-queue-and-names-the-held-back', (
     srsKey: (type, id) => type + ':' + id, render: () => {},
     // a DOM focus helper startReview calls after rendering; no scheduling effect
     focusKanjiReadingReview: () => {} });
-  vm.runInContext(liftCorridor(source, REVIEW_EXIT_NAMES) + '\n' + definitions('startReview'), context);
+  vm.runInContext(reviewExitProgram + '\n' + definitions('startReview'), context);
   context.startReview(); assert.equal(context.S.review.queue.length, 5); assert.equal(context.S.review.deferred, 3);
   assert.equal(pool.length, 8); assert.equal(context.S.review.declared, null); assert.equal(context.S.view, 'review');
   assert.equal(context.S.review.scope, null); assert.equal(calls[0], null);
@@ -1556,6 +1559,7 @@ mkdirSync(evidenceDir, { recursive: true });
 const report = {
   format: 'kairo-schema-policy-verification', version: 2, status: failures.length ? 'FAIL' : 'PASS', checks: checks.length, checkNames: checks, failures,
   sourceSha256: createHash('sha256').update(source).digest('hex'),
+  sourceFiles: authored.files,
   observations,
   verifierSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'),
   scope: 'Actual legacy input decoder, schema/hydration, alert behavior, current async action reducers and scheduler policies; controlled acknowledgments are not browser durability evidence',
