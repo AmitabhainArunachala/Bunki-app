@@ -369,4 +369,14 @@ export const ROWS = Object.freeze([
     go: '?room=dojo',
     land: { see: '[data-learn-section="decks"]' },
   },
+  {
+    id: 'archive-level',
+    ja: '古いニュースにも、レベルに近い記事',
+    en: 'Older news near your level',
+    lineJa: 'レベルを選んでいると、古いニュースのいちばん上に、そのレベルに近い記事が新しい順に六本まで並びます。近い記事が三本より少ないレベルでは出ません。その下は今までどおり、新しい年からです。',
+    lineEn: 'With a level chosen, older news opens with up to six articles near it, the newest first. Where fewer than three are near, the row stays away. The list below still runs from the newest year.',
+    go: '?room=shelf&pl=archive-level',
+    arrive: { press: '#archive-link' },
+    land: { see: '.shelf-archive .archive-year' },
+  },
 ]);
