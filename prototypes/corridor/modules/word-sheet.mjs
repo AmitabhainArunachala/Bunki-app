@@ -1502,8 +1502,8 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
 
   // Persistent sticky familiarity & contextual action footer — ALWAYS last child of #sheet
   const latestEncounter = matchingEncounters[0] || null;
-  // the footer is the page's one question about the word; an answer he gave before it asked ("I know this" / "Not yet",
-  // on the line under the reading) stands in it too
+  // the footer is the page's one question about the word; an answer the record already holds
+  // (the line under the reading carries it) stands in it too
   const said = sheet.querySelector(':scope > #depth-basis')?.dataset.said;
   const stickyFooter = renderStickyWordFooter(
     doc,

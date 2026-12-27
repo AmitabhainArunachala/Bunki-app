@@ -30151,12 +30151,8 @@ function correctionPatch(latest, node, value, now) {
   else base.said = { value, at: now, cursor: Array.isArray(latest.revlog) ? latest.revlog.length : 0 };
   return { met: { ...(root || {}), version: 1, entries: copyRecordWith(entries, key, base) } };
 }
-function correctDepth(node, value, now = Date.now()) {
-  if (personalHost || !recordWritable()) return Promise.resolve(false);
-  return commitStorePatch((latest) => correctionPatch(latest, node, value, now));
-}
 /** The word page asks once, in its footer: "Know it" is said here as known, the other two as not-yet. The answer that
- * already stands is left as it is (pressed again, correctDepth would take it back). */
+ * already stands is left as it is (correctionPatch would take it back). */
 function alsoSayDepth(node, kind) {
   if (personalHost || !recordWritable()) return Promise.resolve(false);
   const value = kind === 'known' ? 'known' : 'not-yet', line = document.getElementById('depth-basis');
@@ -30270,7 +30266,7 @@ if (typeof window !== 'undefined') window.__KAIRO_DEPTH__ = Object.freeze({
  * basis line says in words what it shows. */
 
 /* ----- the page names the basis: one quiet line under the reading — the days he met it, its review state, the reading —
- * and his two words, "I know this" and "Not yet" (Fugu R3.3). A dot is "familiar" at most, never "mastered". */
+ * (Fugu R3.3). The page's footer alone asks how well he knows it. A dot is "familiar" at most, never "mastered". */
 const DEPTH_NAMES = { unmet: ['はじめて', 'New to you'], met: ['出会った', 'Met'], again: ['再会', 'Seen again'],
   recalled: ['思い出せる', 'Recalled'], owned: ['なじみ', 'Familiar'] };
 function renderDepthBasis(sheet, node, reading = '') {
@@ -30286,23 +30282,7 @@ function renderDepthBasis(sheet, node, reading = '') {
   const words = document.createTextNode('');
   said.append(depthDot(shown), words);
   line.append(said);
-  const word = (id, ja, en, value) => {
-    const button = el('button', 'depth-word', tx(ja, en));
-    button.type = 'button';
-    button.id = id;
-    button.dataset.said = value;
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      await correctDepth(shown, value);
-      button.disabled = false;
-      refresh();
-    });
-    return button;
-  };
-  const known = word('depth-known', '知っている', 'I know this', 'known');
-  const notYet = word('depth-not-yet', 'まだ', 'Not yet', 'not-yet');
   line.depthNode = shown;
-  if (!studySurfaceReady()) line.append(known, notYet); // else the page's footer asks (modules/word-sheet.mjs)
   /** The line follows the confirmed record: the painter calls it after every save, in place (no node is added). */
   const refresh = () => {
     const result = wordDepth(shown);
@@ -30312,7 +30292,6 @@ function renderDepthBasis(sheet, node, reading = '') {
     const text = depthBasisParts(result).join(' · ') +
       (result.otherKept ? tx(' · この綴りは別の読みで保存', ' · this spelling is kept in another reading') : '');
     if (words.nodeValue !== text) words.nodeValue = text;
-    for (const button of [known, notYet]) button.setAttribute('aria-pressed', String(result.said === button.dataset.said));
     if (result.said) line.dataset.said = result.said; else delete line.dataset.said;
   };
   line.depthRefresh = refresh;

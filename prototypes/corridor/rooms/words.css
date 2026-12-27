@@ -1397,23 +1397,6 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
   color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent);
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis .depth-basis-said { flex: 1 1 100%; color: inherit; }
-/* the two answers: two quiet words of the block's ink on one line, a hairline between; the pressed one is underlined */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word {
-  min-height: 44px; min-width: 0; margin: 0; padding: 0 var(--space-4) 0 0;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  font: 500 var(--type-label)/1.2 var(--font-ui); letter-spacing: 0.02em;
-  color: color-mix(in srgb, var(--color-lacquer-ink) 72%, transparent);
-  text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px;
-}
-/* they stand only where the page has no footer asking the same thing. The footer needs a moment to load: they wait that
-   long before they show, so a page never flashes a question it is about to ask elsewhere */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word { animation: depth-word-wait 0.8s step-end; }
-@keyframes depth-word-wait { from { visibility: hidden; } to { visibility: visible; } }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > #depth-not-yet { margin-left: 0; padding: 0 0 0 var(--space-4); border-left: var(--stroke-hairline) solid color-mix(in srgb, var(--color-lacquer-ink) 30%, transparent); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='true'] { color: var(--color-lacquer-ink); text-decoration-color: currentColor; }
-@media (hover: hover) {
-  html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis > .depth-word[aria-pressed='false']:hover { color: var(--color-lacquer-ink); }
-}
 
 /* ---- the sections, in their order: meaning, examples, kanji, practice, the rest, sources ---- */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow {
