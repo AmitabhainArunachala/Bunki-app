@@ -300,7 +300,7 @@ async function toSky(session) {
   await page.locator('#ginga-symbol').waitFor();
 }
 // Today's record drawer (tighten pass, 2026-11-10): the backup row sits inside a closed row at the foot of Today,
-// "Your record and backup"; a learner opens it first. A build without the drawer has nothing to open.
+// "Your progress and backup"; a learner opens it first. A build without the drawer has nothing to open.
 async function openRecord(session) {
   const { page, press } = session;
   const row = page.locator('#today-record:not([open]) > summary');
@@ -645,7 +645,7 @@ async function backupWalk(browser) {
     );
     const inFile = JSON.stringify(exported).includes('bunki-cloze');
     notes.backup = {
-      where: 'Today tab, the "Your record and backup" row at its foot; also Me → Settings → Backup',
+      where: 'Today tab, the "Your progress and backup" row at its foot; also Me → Settings → Backup',
       labels,
       file: download.suggestedFilename(),
       format: exported.format,

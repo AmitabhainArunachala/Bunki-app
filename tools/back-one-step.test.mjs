@@ -30,7 +30,13 @@ const WALK = [
 const OWN = [
   ...['keepNavigationReturn', 'returnFromNavigation', 'keepDoorReturn', 'returnThroughDoor'],
   ...['leavePaperQuestForTab', 'back', 'backToSky', 'stepOutOfDialog', 'enterTab'],
-  ...['openSearchPage', 'closeWorldPicker', 'leaveSentencePractice', 'canWalkBack'],
+  ...[
+    'skyReadPending',
+    'openSearchPage',
+    'closeWorldPicker',
+    'leaveSentencePractice',
+    'canWalkBack',
+  ],
   ...['syncWalkSentinel', 'resumeWalkEntry', 'openAssessmentDoor', 'assessmentLeaveVisit'],
   ...['leaveAssessmentDoor', 'takeWalkStep', 'startReview'],
 ];

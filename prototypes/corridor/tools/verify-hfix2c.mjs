@@ -1,4 +1,4 @@
-/** Hfix-2c: native Undo/coach/layout/review rows and every numeric date card.
+/** Hfix-2c: native Undo/grades/layout/review rows and every numeric date card.
  * Each process pins one built artifact. Controls change served bytes with page.route;
  * a timeout is a harness failure, never a caught control. KT fixtures stay explicit; real
  * Kanji-trust data must complete and repaint without a learner-record write.
@@ -61,7 +61,7 @@ async function newPage(group, width = 390, height = 844) {
   if (mode === 'control') {
     if (group === 'X20') await routeFile(page, 'editorial.css', s => s + '\n#app .kp .kp-study > #kp-undo { pointer-events: none !important; }\n', 'Undo label loses its own pointer target');
     if (group === 'X4-return') await routeFile(page, 'decks/player/mount.js', s => replaceOne(s, "foldSeatGap: face.querySelector('.kp-folds')?.style.marginTop || '',", "foldSeatGap: '',"), 'lose transient fold spacing on remount');
-    if (group === 'X8') await routeFile(page, 'decks/player/mount.js', s => replaceOne(s, 'if (!ctx.prefs.againCoachSeen)', 'if (!ctx.prefs.ruleSeen)'), 'old coach flag');
+    if (group === 'X8') await routeFile(page, 'decks/player/mount.js', s => replaceOne(s, '  return bar;\n}\n\nfunction reveal() {', "  bar.append(el('p', 'kp-rule', 'If the answer was new to you, choose Again'));\n  return bar;\n}\n\nfunction reveal() {"), 'a rule back under the grades');
     if (group === 'X4') await routeFile(page, 'decks/player/mount.js', s => replaceOne(replaceOne(replaceOne(s, 'if (!fitsEdges(dy)) {', 'if (false) {'), 'rBottom - d <= bottomLimit + 0.5 || rTop - d >= dockTop - 0.5', '!(rTop - d < barTop - 0.5 && rBottom - d > barTop + 0.5)'), 'return row.bottom - lift <= bottom + 0.5 || row.top - lift >= dockTop - 0.5;', 'return !(row.top - lift < barTop - 0.5 && row.bottom - lift > barTop + 0.5);'), 'restore old edge conditions; scheduling and coach untouched');
     if (group === 'readings') for (const d of ['kotoba-mine', 'kotoba-mcd']) for (const f of ['deck.json', 'tokens.json']) await routeFile(page, `decks/${d}/${f}`, s => {
       const data = JSON.parse(s);
@@ -120,21 +120,22 @@ async function undoRows() {
     } finally { await next.context.close(); }
   }
 }
+/** The bar holds the four grades and nothing else (A119): on a new deck, and where an earlier version kept its hint flags. */
 async function coachRows() {
-  for (const deck of ['n2', 'n1', 'senmon', 'mcd', 'kotoba']) for (const action of ['dismiss','grade']) {
+  const held = page => page.locator('.kp-grades > *').evaluateAll(nodes => nodes.map(n => n.id || n.textContent));
+  const grades = JSON.stringify(['kp-grade-again', 'kp-grade-hard', 'kp-grade-good', 'kp-grade-easy']);
+  for (const deck of ['n2', 'n1', 'senmon', 'mcd', 'kotoba']) for (const who of ['new', 'returning']) {
     const { context, page } = await newPage('X8');
     try {
-      await deckStart(page, deck, { ruleSeen: true, againCoachSeen: undefined, sittings: 8 });
+      await deckStart(page, deck, who === 'new' ? { ruleSeen: undefined, againCoachSeen: undefined, sittings: 0 } : { ruleSeen: true, againCoachSeen: false, sittings: 8 });
       await page.locator('#kp-reveal').click(); await resting(page);
-      const first = await page.locator('#kp-rule').count();
-      await page.screenshot({ path: join(OUT, 'shots', `coach-${deck}-${action}.png`) });
-      const before = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /^bunki-cloze:[^:]+$/.test(k))));
-      if (action === 'grade') { await page.locator('#kp-grade-good').click(); await page.locator('#kp-reveal').waitFor(); }
-      else if (first) await page.locator('#kp-rule-dismiss').click();
-      const after = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /^bunki-cloze:[^:]+$/.test(k))));
+      const first = await held(page);
+      await page.screenshot({ path: join(OUT, 'shots', `grades-${deck}-${who}.png`) });
+      await page.locator('#kp-grade-good').click(); await page.locator('#kp-reveal').waitFor();
+      const logs = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => /^bunki-cloze:[^:]+$/.test(k)).map(([, value]) => JSON.parse(value).log?.length || 0));
       await page.reload(); await page.locator('#kp-start').click(); await page.locator('#kp-reveal').click(); await resting(page);
-      const later = await page.locator('#kp-rule').count();
-      check('X8', `${deck}/${action}: old seen flag gets coach, retirement survives reload`, first === 1 && later === 0 && (action === 'dismiss' ? JSON.stringify(before) === JSON.stringify(after) : Object.values(after).some(value => JSON.parse(value).log?.length === 1)), { first, later, ledgerUnchanged: JSON.stringify(before) === JSON.stringify(after) });
+      const later = await held(page);
+      check('X8', `${deck}/${who}: only the four grades stand in the bar, before and after a reload`, JSON.stringify(first) === grades && JSON.stringify(later) === grades && logs.includes(1), { first, later, logs });
     } finally { await context.close(); }
   }
 }
