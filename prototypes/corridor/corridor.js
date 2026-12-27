@@ -45501,7 +45501,7 @@ function enterTab(tab, invoker, fromSky) {
   if (fromSky && skyReadPending(tab)) return;
   closeWorldPicker();
   S.navOpen = false;
-  if (fromSky && !S.driftDepth && tab.view === 'shelf' && scaleSource()) return scaleIn();
+  if (fromSky && !S.driftDepth && tab.view === 'shelf' && scaleSource() && scaleIn()) return;
   S.tabRoot = fromSky ? null : tab.view;
   if (tab.view === 'search') { openSearchPage(); return; }
   const from = S.view === 'tray' ? S.trayFrom : { view: S.view, scroll: Math.round(window.scrollY) };
