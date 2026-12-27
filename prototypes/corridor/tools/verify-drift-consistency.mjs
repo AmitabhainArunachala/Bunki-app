@@ -277,50 +277,46 @@ const wordProbe = (label, requiredClass = null) => `(() => {
   }
   return { exists: false };
 })()`;
-const aimWord = async (label, requiredClass = null, requiredGlossed = null) => {
-  let previous = null;
-  let last = { exists: false, aimable: false, reason: 'not found' };
-  for (let attempt = 0; attempt < 6; attempt++) {
-    last = await page.evaluate(`(() => {
-      const target = ${JSON.stringify(label)};
-      const requiredClass = ${JSON.stringify(requiredClass)};
-      const requiredGlossed = ${JSON.stringify(requiredGlossed)};
-      const matchingLabel = [...document.querySelectorAll('#drift-layer .word')]
-        .filter((el) => (el.querySelector('.base')?.textContent ?? '') === target);
-      const candidates = matchingLabel
-        .filter((el) => !requiredClass || el.classList.contains(requiredClass))
-        .filter((el) => requiredGlossed == null || el.classList.contains('glossed') === requiredGlossed);
+// Both samples must belong to the same hit-owned occurrence on the same rung.
+const aimWord = (label, requiredClass = null, requiredGlossed = null, requiredRung = null) =>
+  page.evaluate(async ({ label, requiredClass, requiredGlossed, requiredRung }) => {
+    const { document } = globalThis;
+    let previous = null, last;
+    for (let sample = 0; sample < 6; sample++) {
+      const matching = [...document.querySelectorAll('#drift-layer .word')]
+        .filter((el) => el.querySelector('.base')?.textContent === label);
+      const candidates = matching.filter((el) =>
+        (!requiredClass || el.classList.contains(requiredClass)) &&
+        (requiredGlossed == null || el.classList.contains('glossed') === requiredGlossed) &&
+        (!requiredRung || el.dataset.ladderRung === requiredRung));
+      let point = null;
       for (const el of candidates) {
         const r = el.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const y = r.top + r.height / 2;
-        const style = getComputedStyle(el);
-        const hit = document.elementFromPoint(x, y)?.closest?.('.word') ?? null;
-        const visible = r.width > 0 && r.height > 0 && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight;
-        const interactive =
-          style.display !== 'none' &&
-          style.visibility !== 'hidden' &&
-          style.pointerEvents !== 'none' &&
-          Number(style.opacity) >= 0.12;
-        if (visible && interactive && hit === el) return { exists: true, aimable: true, x, y };
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const style = globalThis.getComputedStyle(el);
+        const visible = r.width > 0 && r.height > 0 && x >= 0 && x < globalThis.innerWidth && y >= 0 && y < globalThis.innerHeight;
+        const interactive = style.display !== 'none' && style.visibility !== 'hidden' &&
+          style.pointerEvents !== 'none' && Number(style.opacity) >= 0.12;
+        if (visible && interactive && document.elementFromPoint(x, y)?.closest('.word') === el) {
+          point = { el, x, y };
+          break;
+        }
       }
-      if (!matchingLabel.length) return { exists: false, aimable: false, reason: 'not found' };
-      return {
-        exists: true,
+      if (point && previous?.el === point.el &&
+          Math.hypot(point.x - previous.x, point.y - previous.y) <= 2.5) {
+        return { exists: true, aimable: true, x: point.x, y: point.y };
+      }
+      previous = point;
+      last = {
+        exists: matching.length > 0,
         aimable: false,
-        reason: candidates.length ? 'not safely hit-owned' : 'required state not found',
+        reason: point ? 'still moving' : !matching.length ? 'not found' :
+          candidates.length ? 'not safely hit-owned' : 'required state not found',
       };
-    })()`);
-    if (last.aimable) {
-      if (previous && Math.hypot(last.x - previous.x, last.y - previous.y) <= 2.5) return last;
-      previous = last;
-    } else {
-      previous = null;
+      if (sample < 5) await new Promise((resolve) => globalThis.setTimeout(resolve, 120));
     }
-    await page.waitForTimeout(120);
-  }
-  return { ...last, aimable: false, reason: last.aimable ? 'still moving' : last.reason };
-};
+    return last;
+  }, { label, requiredClass, requiredGlossed, requiredRung });
 const worldProbe = `(() => ({
   bloomCentre: document.querySelector('#drift-layer .word.bctr')?.querySelector('.base')?.textContent ?? null,
   sats: document.querySelectorAll('#drift-layer .word.bsat').length,
@@ -346,15 +342,20 @@ const assertFirstHostedAnswer = (label, before, node, state) => {
 };
 const finishHostedVisit = async (label) => {
   const before = await readAppRecordSnapshot(page);
-  let node = await page.evaluate(wordProbe(label));
+  // Edge families glide toward the centre by 7% per frame. Observe that glide
+  // finishing before the original six aiming samples, without a second gesture.
+  if (SCALE_NAVIGATION === 'hosted') await settledSky(label);
+  let node = await page.evaluate(wordProbe(label, 'bctr'));
   if (node.rung === 'reading') {
-    const aim = await aimWord(label); assert(aim.aimable, `Reading occurrence ${label} remains reachable`);
+    const aim = await aimWord(label, 'bctr', null, 'reading');
+    assert(aim.aimable, `Reading occurrence ${label} remains reachable: ${aim.reason}`);
     await tapAt(aim.x, aim.y); await page.locator('#mini').waitFor();
   }
-  node = await page.evaluate(wordProbe(label));
+  node = await page.evaluate(wordProbe(label, 'bctr'));
   const stage = await page.evaluate(worldProbe);
   assert.equal(node.rung, 'stage'); assert.equal(stage.slip, label); assert(stage.meaning?.trim());
-  const aim = await aimWord(label); assert(aim.aimable, `Stage occurrence ${label} remains reachable`);
+  const aim = await aimWord(label, 'bctr', null, 'stage');
+  assert(aim.aimable, `Stage occurrence ${label} remains reachable: ${aim.reason}`);
   await tapAt(aim.x, aim.y); await page.locator('#sheet').waitFor();
   assert.equal(await page.locator('#mini').count(), 0);
   assert.equal(await page.locator('#sheet').getAttribute('data-node'), `word:${label}`);
@@ -383,7 +384,7 @@ const scaleSurfaceFacts = () => page.evaluate(() => ({
   mini: !!document.getElementById('mini'), sheet: !!document.getElementById('sheet'),
   centre: document.querySelector('#drift-layer .word.bctr .base')?.textContent || null,
 }));
-const beginScaleSpread = async (label) => {
+const settledSky = async (label) => {
   // Observe the existing inertia/glide until it actually rests; never freeze
   // physics or set a camera. Equality through the crossing remains exact.
   const stability = [], stabilityStarted = Date.now();
@@ -395,15 +396,19 @@ const beginScaleSpread = async (label) => {
     equalSamples = isDeepStrictEqual(next.place, facts.place) ? equalSamples + 1 : 0;
     facts = next;
   }
-  assert(equalSamples >= 2, 'natural camera reaches a stable precondition within four seconds');
+  assert(equalSamples >= 2 && facts.place?.camera, 'natural camera reaches a stable precondition within four seconds');
+  assert.equal(facts.centre, label, 'the original held centre is current');
+  return { facts, stability, stabilityDurationMs: Date.now() - stabilityStarted };
+};
+const beginScaleSpread = async (label) => {
+  const { facts, stability, stabilityDurationMs } = await settledSky(label);
   assert(facts.view === 'drift' && facts.active && !facts.inert && facts.ready && !facts.mini && !facts.sheet,
     'G6 spread starts in the admitted visible sky, without pending judgment or a stage');
   assert.equal(facts.place?.path, '[]', 'surface scale contract is not a private dive');
-  assert.equal(facts.centre, label, 'the original held centre is current');
   const occurrence = await page.evaluateHandle(label => [...document.querySelectorAll('#drift-layer .word.bctr')]
     .find(n => n.querySelector('.base')?.textContent === label), label);
   assert(occurrence.asElement(), 'capture the actual held DOM occurrence');
-  return { facts, occurrence, stability, stabilityDurationMs:Date.now()-stabilityStarted, record: await readAppRecordSnapshot(page) };
+  return { facts, occurrence, stability, stabilityDurationMs, record: await readAppRecordSnapshot(page) };
 };
 const returnScaleSpread = async (word, before, scope) => {
   await page.waitForFunction(() => document.body.dataset.view === 'shelf', null, { timeout: 5000 });
@@ -413,7 +418,8 @@ const returnScaleSpread = async (word, before, scope) => {
   await file(word, 'scale-shelf', 'native surface spread enters the shelf and retains the exact sky place',
     arrived ? 'ok' : 'misfired', JSON.stringify({scope, before: before.facts, stability:before.stability, stabilityDurationMs:before.stabilityDurationMs, shelf}), {state:'scale', scope});
   assert(arrived, 'native spread must take the intended scale edge without resetting the sky');
-  const inverse = page.locator('.scale-thread[data-scale="shelf"] [data-scale-out]');
+  // The phone shelf's Back button is the visible inverse of a sky spread.
+  const inverse = page.locator('body[data-view="shelf"] #back[data-bar-back]');
   assert.equal(await inverse.count(), 1, 'one real visible shelf-to-sky inverse');
   assert(await inverse.isVisible() && await inverse.isEnabled(), 'native inverse is reachable');
   assert(await inverse.evaluate(n => {const r=n.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===n||n.contains(hit);}), 'inverse owns its native hit');
