@@ -1413,6 +1413,61 @@ html[data-room='reader'] #mini.is-compact .mini-gloss { font-size: var(--type-bo
   white-space: nowrap;
 }
 
+/* The cut keeps its 32px fade. Let the head give back a few pixels before
+   moving the article, and leave all of the type and tap targets intact. */
+#mini.is-compact.is-cut .mini-head { padding-block: 4px; }
+
+/* Save and the brush can stand beside a multi-row kanji grid on a short
+   screen. Leave the full line for an open chooser or a saved-place note. */
+@media (max-height: 640px) {
+  #mini.is-compact.is-cut { display: block; }
+  #mini.is-compact.is-cut > .mini-actions:not(.is-saved, .is-note):has(+ .mini-web .mini-kanji-row + .mini-kanji-row) {
+    float: left;
+    flex-flow: column nowrap;
+    padding: 10px 8px;
+    max-width: 42%;
+  }
+  #mini.is-compact.is-cut .mini-actions:has(+ .mini-web .mini-kanji-row + .mini-kanji-row) .mini-marks { margin-inline-start: 0; }
+  #mini.is-compact.is-cut .mini-web { padding-inline: 8px 10px; }
+  #mini.is-compact.is-cut .mini-band-head { height: auto; min-height: 44px; gap: 4px; }
+  #mini.is-compact.is-cut .mini-sentence-wrap { clear: both; }
+}
+
+/* Copy occupies the first 44px. Wrap the first gloss line clear of it,
+   then let the next line use the space below it. */
+@media (max-height: 640px) and (max-width: 360px) {
+  html body:not(#\#):not(#\#) #mini.is-compact.is-cut .mini-head > .mini-copy { top: 22px; }
+  #mini.is-compact.is-cut .mini-head { padding-inline-start: 12px; }
+  #mini.is-compact.is-cut .mini-head:has(> .mini-copy) .mini-gloss {
+    flex-basis: calc(100% + 56px);
+    margin-inline-end: -56px;
+  }
+  #mini.is-compact.is-cut .mini-head:has(> .mini-copy) .mini-gloss::before {
+    content: '';
+    float: right;
+    width: 56px;
+    height: 1em;
+  }
+}
+
+/* On the shortest screens put the heading alongside plain tiles.
+   Rows with keywords or readings still get the full width. */
+@media (max-height: 550px) {
+  #mini.is-compact.is-cut > .mini-actions:not(.is-saved, .is-note):has(+ .mini-web .mini-kanji-row + .mini-kanji-row) {
+    padding-block: 0;
+    gap: 0;
+  }
+  #mini.is-compact.is-cut .mini-web:has(.mini-kanji-row + .mini-kanji-row):not(:has(.mini-kanji-readings, .mini-kanji-meaning)) {
+    grid-template-columns: minmax(44px, 1fr) auto;
+  }
+  #mini.is-compact.is-cut .mini-web:has(.mini-kanji-row + .mini-kanji-row):not(:has(.mini-kanji-readings, .mini-kanji-meaning)) .mini-band-head {
+    grid-area: 1 / 2;
+    flex-direction: column;
+    justify-content: center;
+  }
+  #mini.is-compact.is-cut .mini-cards { grid-column: 1 / -1; }
+}
+
 /* press: the house's one press rule (editorial.css) answers the finger; focus is a clear ring */
 #mini :is(button, [tabindex]):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 #mini .mini-head :is(button):focus-visible { outline-color: var(--mini-gold); }
