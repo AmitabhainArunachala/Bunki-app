@@ -36611,7 +36611,8 @@ function renderProbe(main) {
           let patch = {};
           if (!ok && !latest.taken.some((row) => row.t === 'word' && row.id === it.w)) {
             try {
-              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { promote: false, start: false });
+              // M6 · a missed word is a card at once, as every other save: it waits in Today, not graded
+              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { start: true });
             } catch (error) {
               if (error?.code !== 'word-identity-conflict') throw error;
             }
