@@ -48,9 +48,17 @@ try {
       const page = await context.newPage();
       page.setDefaultTimeout(30_000);
       console.log(`Tour ${id} / ${world}`);
+      let offline = false;
+      const probes = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.origin === host.origin && url.pathname === '/api/voice-route.json') {
+          probes.push({ offline, method: request.method(), body: request.postDataBuffer() !== null, query: !!url.search });
+        }
+      });
       page.on('pageerror', (error) => errors.push(`${id}/${world}: ${error.message}`));
       page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(`${id}/${world}: ${message.text()}`);
+        if (message.type() === 'error') errors.push(`${id}/${world}: ${message.text()} ${message.location().url?.split('?')[0] || ''}`);
       });
       page.on('response', (response) => {
         if (response.status() >= 400) console.log(`HTTP ${response.status()} ${response.url()}`);
@@ -120,6 +128,7 @@ try {
       // so whether this tour passed depended on timing. The offline visit below
       // is still a fresh navigation under the installed worker.
       await page.goto('about:blank');
+      offline = true;
       await context.setOffline(true);
       await page.goto(`${host.origin}/index.html?deck=${id}`, { waitUntil: 'load' });
       await page.locator('#kp-start').waitFor();
@@ -128,6 +137,8 @@ try {
       await page.locator('#kp-card .kp-tok').first().waitFor();
       assert(await page.locator('#kp-card rt').count() > 0);
       assert((await page.locator('#kp-card .kp-def').textContent()).trim());
+      assert.deepEqual(probes, [{ offline: false, method: 'GET', body: false, query: false }],
+        `${id}/${world}: discover the host once online and never offline`);
       report.tours.push({ id, world, furigana: true, defJa: true, englishFolds: true, tapToDefine: true, offline: true });
       await context.close();
     }

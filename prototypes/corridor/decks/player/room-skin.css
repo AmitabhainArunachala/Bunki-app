@@ -113,6 +113,8 @@
 :root[data-room-skin] #app>:is(.app-header,.qa-banner,nav,footer){display:none!important}
 /* the save line waits in the menu; in a room paired with his own record it stays, with its Sync button, on the screens */
 :root[data-room-skin] #app>.shared-status:not(:has(>.sync-now:not([hidden]))){display:none!important}
+/* no sentence about the app itself on a card (A119): pressing a word shows that it can be pressed */
+:root[data-room-skin] #app [data-back-lookup-hint]{display:none!important}
 :root[data-room-skin] #app>.shared-status{width:min(100%,640px);padding:8px 20px 0}
 :root[data-room-skin] #app:not(:has([data-focus],[data-finish])):has(>.shared-status>.sync-now:not([hidden]))>main{padding-top:0}
 :root[data-room-skin] #app:not(:has([data-focus])):not(:has([data-finish])){padding-top:var(--room-bar)}

@@ -30,7 +30,13 @@ const WALK = [
 const OWN = [
   ...['keepNavigationReturn', 'returnFromNavigation', 'keepDoorReturn', 'returnThroughDoor'],
   ...['leavePaperQuestForTab', 'back', 'backToSky', 'stepOutOfDialog', 'enterTab'],
-  ...['openSearchPage', 'closeWorldPicker', 'leaveSentencePractice', 'canWalkBack'],
+  ...[
+    'skyReadPending',
+    'openSearchPage',
+    'closeWorldPicker',
+    'leaveSentencePractice',
+    'canWalkBack',
+  ],
   ...['syncWalkSentinel', 'resumeWalkEntry', 'openAssessmentDoor', 'assessmentLeaveVisit'],
   ...['leaveAssessmentDoor', 'takeWalkStep', 'startReview'],
 ];
@@ -148,6 +154,7 @@ function app(view = 'drift') {
       querySelector: () => dialog,
       querySelectorAll: () => (dialog ? [dialog] : []),
     },
+    openDialogs: () => (dialog ? [dialog] : []),
     history: {
       get state() {
         return entries[at].state ?? null;

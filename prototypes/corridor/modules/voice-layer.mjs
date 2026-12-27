@@ -1567,6 +1567,15 @@ export function installVoiceLayer(host) {
   const sameSound = (a, b) => kanaOnly(a).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96)) ===
     kanaOnly(b).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
+  function kanjiReads(readings, voiceKey) {
+    const each = [...new Set(readings.map(kanaOnly))].filter(Boolean).map((text) => ({ text }));
+    // the character's own recording says its main readings in one breath, in its own order; the others follow where they
+    // can be made or are held here
+    const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
+    const rest = main ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text)) &&
+      (client.makesNew?.() !== false || seam.known(one.text, voiceKey) === true)) : [];
+    return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
+  }
   function authoredQuotePlan(node) {
     const page = doc.defaultView;
     if (!manualPassage || previewClient.manualPassage !== true || page?.isSecureContext !== true ||
@@ -1740,12 +1749,11 @@ export function installVoiceLayer(host) {
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',
       read: (node) => {
-        const each = [...node.querySelectorAll('.reading-item')].map((item) => ({ text: kanaOnly(shownText(item)) })).filter((s) => s.text), voiceKey = sheetKey(node);
-        // the character's own recording says its main readings in one breath; the others follow where they can be made
-        const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
-        const rest = main && client.makesNew?.() !== false ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text))) : [];
-        return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
+        return kanjiReads([...node.querySelectorAll('.reading-item')].map((item) => shownText(item)), sheetKey(node));
       } },
+    // A saved kanji's card, on both sides: the readings its answer prints, as the kanji's own page says them; none is picked for it.
+    { id: 'review-kanji', find: '.review-face > .review-front[data-kanji-say]', at: 'after', appOnly: true, onCard: true,
+      read: (node) => kanjiReads(node.dataset.kanjiSay.split('・'), voiceKeyOf('word', shownText(node))) },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
     { id: 'phrase', find: '#sheet .use-phrase > p.use-ja', at: 'before',
@@ -1906,6 +1914,21 @@ export function installVoiceLayer(host) {
     const head = sheet.querySelector(':scope > h2.headword') || node;
     const after = head.nextElementSibling?.matches?.('p.reading, p.word-lead') ? head.nextElementSibling : head;
     after.after(note);
+  }
+  /** The mark an example has, for a sentence that stands where no rule looks (the designed word page draws in a tree of its
+   * own). Null where nothing of it could be heard. */
+  function lineMark(text, word) {
+    const plan = { sentences: japaneseSentences(text), voiceKey: voiceKeyOf('word', word || text) };
+    if (!plan.sentences.length || plan.sentences.some((one) => neverHeard(one.text, spokenText))) return null;
+    if (voiceless() && !wholeHeard(inOneBreath(plan.sentences, plan.voiceKey), plan.voiceKey)) return null;
+    if (isStoredPreview && !hasRecording(plan.voiceKey, plan.sentences)) return null;
+    const mark = makeMark({ id: 'example' }, false);
+    turnOf.set(mark, () => plan);
+    mark.addEventListener('click', (event) => {
+      event.stopPropagation();
+      speakFrom(mark, { ...plan, onNote: (line) => { mark.title = line || mark.getAttribute('aria-label'); noteBeside(mark, line); } });
+    });
+    return mark;
   }
   function mountMarks(root = doc) {
     // A quote can predate this async layer. Recheck its original playback path before adding any generic mark.
@@ -2579,6 +2602,7 @@ export function installVoiceLayer(host) {
     /** The article is being read, or its read has given way to a word and takes itself up again. */
     articleOn: () => readerBusy(),
     mount: mountMarks,
+    lineMark,
     rates: SPEEDS,
   };
   announce(layer, doc.defaultView);

@@ -172,6 +172,58 @@ const SHELF = [
 ];
 const shelf = () => ({ passages: SHELF.map((p) => ({ ...p })) });
 
+describe('host discovery when the network indicator is off', () => {
+  it.each([
+    ['http://127.0.0.1:4321', false, true],
+    ['http://localhost:4321', false, true],
+    ['http://[::1]:4321', false, true],
+    ['https://example.org', false, false],
+    ['https://localhost.example.org', false, false],
+    ['https://example.org', true, true],
+  ])('shares the route at %s when onLine is %s', async (origin, onLine, reachable) => {
+    const item = row('bridge');
+    const day = { day: '2026-01-05', articles: [item], words: [], ways: [] };
+    const list = { schemaVersion: 1, kind: DAY_KIND, days: [day] };
+    const path = '/api/day-articles/2026-01-05/bridge.json';
+    const replies = new Map([
+      [
+        '/api/voice-route.json',
+        { voice: true, recordings: 'api/recordings/index.json', dayArticles: DAY_LIST },
+      ],
+      [
+        '/api/recordings/index.json',
+        { schemaVersion: 1, edition: 'bridge', model: 'test', voices: ['reader'], rows: '' },
+      ],
+      ['/' + DAY_LIST, list],
+      [path, { text: TEXT }],
+    ]);
+    const page = openPage(origin, async (address) =>
+      Response.json(replies.get(new URL(address).pathname)),
+    );
+    vi.stubGlobal('location', new URL(origin));
+    vi.stubGlobal('navigator', { onLine });
+    if (!reachable) {
+      page.stores.set(
+        'bunki-day-articles',
+        new Map([
+          [origin + '/' + DAY_LIST, JSON.stringify(list)],
+          [origin + path, JSON.stringify({ text: 'kept' })],
+        ]),
+      );
+    }
+    const { installDayArticles } = await visit();
+    const { appVoiceEndpoint } = await import('../prototypes/corridor/modules/voice-client.mjs');
+    const voice = appVoiceEndpoint();
+    const D = shelf();
+    await Promise.all([installDayArticles(D), voice.recordings.ready()]);
+    expect(await voice.available()).toBe(reachable);
+    expect(voice.recordings.edition).toBe(reachable ? 'bridge' : null);
+    const article = D.passages.find((p) => p.id === item.id);
+    expect(await article.dayBody()).toEqual({ text: reachable ? TEXT : 'kept' });
+    expect(page.asked.sort()).toEqual(reachable ? [...replies.keys()].sort() : []);
+  });
+});
+
 describe('a host with no day folder', () => {
   it('leaves the shelf exactly as it was and is asked for nothing more', async () => {
     const host = await openHost();

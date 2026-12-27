@@ -116,6 +116,34 @@ describe('finding a picture', () => {
       throw new Error('offline');
     });
     expect(wordArtReady()).toBe(false);
+
+    // A pending navigation may start on either side of the idle callback.
+    vi.resetModules();
+    const page = await import('../prototypes/corridor/modules/word-art.mjs');
+    const fetch = vi.fn(async (_url, { signal }) => {
+      if (!signal) return globalThis.Response.json({ words });
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const gone = new globalThis.AbortController();
+      gone.abort();
+      await page.warmWordArt(gone.signal);
+      expect(fetch).not.toHaveBeenCalled();
+      const leaving = new globalThis.AbortController();
+      const warming = page.warmWordArt(leaving.signal);
+      expect(fetch).toHaveBeenCalledWith('word-art/index.json', { signal: leaving.signal });
+      leaving.abort();
+      await warming;
+      expect(page.wordArtReady()).toBe(false);
+      await page.loadWordArt();
+      expect(page.wordArtReady()).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('asks for nothing where the app is opened from a file', async () => {

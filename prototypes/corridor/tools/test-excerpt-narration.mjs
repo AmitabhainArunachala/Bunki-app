@@ -74,6 +74,7 @@ const cardSource = definitions([
   'cardVoiceStatus',
   'deviceVoiceMessage',
   'speakCardReading',
+  'reviewKanjiReadings',
   'reviewVoiceTarget',
   'appendReviewVoice',
   'autoSpeakReviewFace',

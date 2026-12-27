@@ -80,7 +80,7 @@ const names = new Set([
   'advanceReviewSession', 'resetAssessmentQuestionReview', 'commitReviewAction', 'commitDrillGrade', 'commitStandardGrade',
   'renderReview', 'renderReviewUndo', 'renderProbe', 'renderLessons', 'renderSrsPrefs',
   // the review face's audio row: appended by the actual renderReview, a no-op audio boundary here
-  'appendReviewVoice', 'reviewVoiceTarget', 'appendReviewFrontVoice', 'reviewVoiceMark',
+  'appendReviewVoice', 'reviewKanjiReadings', 'reviewVoiceTarget', 'appendReviewFrontVoice', 'reviewVoiceMark',
   // the review's next card by the app's one schedule owner (srs-core.mjs, given to the sandbox below)
   'reviewNextStep', 'reviewPauseTimer', 'srsWordAnswerIdentity',
   'reviewCounts', 'srsCardKind', 'SRS_KINDS',
@@ -1396,7 +1396,8 @@ async function browserChecks() {
           const captures = after.taken.filter((row) => row.t === 'word' && row.id === word);
           assert.equal(captures.length, 1);
           assert(Number.isFinite(captures[0].started), 'The missed word is a card at once');
-          assert(await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
+          // the app takes the card into today's list once its save is confirmed, a moment after it stands on disk
+          await page.waitForFunction((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word, { timeout: 5000 });
           assert.equal(after.obslog.filter((row) => row[1] === 'probe' && row[2] === 'word:' + word).length, 1);
           assert.equal(after.taken.length, before.taken.length + 1); assert.deepEqual(after.srs, before.srs); assert.deepEqual(after.revlog, before.revlog);
         });

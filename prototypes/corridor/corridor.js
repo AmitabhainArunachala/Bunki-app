@@ -4,7 +4,7 @@ import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
-import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions } from './modules/lookup-rows.mjs';
+import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
@@ -18,7 +18,7 @@ import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/v
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
 import { followUpdates } from './modules/app-update.mjs';
-import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
+import { owns, loadForPage, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
@@ -26,18 +26,19 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
-import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
+import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
+import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
-import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
+import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -3928,14 +3929,9 @@ addEventListener('focusout', (event) => {
 }, { capture: true });
 
 
-/** Hfix-1A (W-2, W-1) · the app's own data loads. The page abandons them itself when it goes (pagehide): a load the
- * navigation would cut became a page error in WebKit ("… examples/manifest.json due to access control checks", R3's
- * reading-truth); abandoned, it is an AbortError its caller already answers. A network failure is asked again once,
- * a moment later (a phone's network drops one request; W-1 saw a dict shard fail so under load), and only then counts;
- * an HTTP answer is an answer, never asked again. */
+/** Hfix-1A (W-2, W-1) · WebKit can cut requests before pagehide. Retire the page's data loads and optional imports
+ * at beforeunload too. Only a network error gets one retry, never an HTTP response or an abort. */
 let pageLoads = new AbortController();
-// WebKit cancels in-flight loads before pagehide while the next document is pending (departArticlePrefetch's note): the
-// page lets go at beforeunload too
 addEventListener('beforeunload', () => pageLoads.abort(), { capture: true });
 addEventListener('pagehide', () => pageLoads.abort());
 addEventListener('pageshow', () => { if (pageLoads.signal.aborted) pageLoads = new AbortController(); });
@@ -4578,10 +4574,9 @@ function barBack(id, cls, onBack, logged = false) {
   return button;
 }
 
-/** Home: the universe, in one press from any depth. Every bar carries it beside Back, the ribbon's 宙 is the same
- * door, and the Living World's bar has it too (John, 2026-12-17: "extremely hard to renavigate back to the universe
- * view or home screen from deep in there, have to hit back button a few times"). */
+/** Home and 宙 reach the universe in one press from any depth (John, 2026-12-17). */
 function goUniverse() {
+  const focusRead = S.view === 'drift' && S.driftDepth > 0 && keyboardActivated();
   if (S.view === 'reader' && S.passageId) {
     clearTimeout(readerPosTimer);
     void saveReaderPosition(S.passageId, Math.round(window.scrollY));
@@ -4599,7 +4594,7 @@ function goUniverse() {
   S.tabRoot = null;
   S.view = 'drift';
   if (S.driftDepth > 0) window.bunkiDriftSurface?.();
-  roomTransition(() => { render(); window.scrollTo(0, 0); });
+  roomTransition(() => { render(); window.scrollTo(0, 0); if (focusRead) focusScaleControl('#tab-read'); });
   syncWalkSentinel();
 }
 function barHome(id) {
@@ -5000,9 +4995,9 @@ async function boot() {
   if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
-  if (!sharedBootDeferredRefs) bootKanjiPoster();
+  if (!sharedBootDeferredRefs) bootKanjiPoster(pageLoads.signal);
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
-  whenIdle(() => loadWordArt(), { after: 600, timeout: 2000 }); // so that a word opens with its picture's space already kept
+  whenIdle(() => warmWordArt(pageLoads.signal), { after: 600, timeout: 2000 });
 }
 
 /* ----------------------------------------------- lazy article loading
@@ -5754,6 +5749,14 @@ export function skyHomeForVisit() {
     return true;
   };
 }
+function showScaleShelf(view) {
+  S.view = view; S.tabRoot = null;
+  withoutRoomTransition(render);
+  window.scrollTo(0, view === 'archive' ? S.archiveScroll : S.shelfScroll);
+  const door = view === 'archive' && S.scaleVisit?.passageId
+    ? `.archive-row[data-passage="${globalThis.CSS.escape(S.scaleVisit.passageId)}"]` : '.scale-article-return';
+  focusScaleControl(`${door}, #app .scale-thread [data-scale-in]`, S.scaleVisit, ['#tab-read']);
+}
 function scaleOut() {
   const target = scaleOutTarget();
   if (!target || !scaleNavigationAllowed()) return false;
@@ -5799,10 +5802,7 @@ function scaleOut() {
     void saveReaderPosition(S.passageId, Math.round(window.scrollY));
     retireScaleDestination();
     S.dialogInvoker = null;
-    S.view = scaleShelfView(); S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, S.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(scaleShelfView());
   } else if (scale === 'shelf') {
     keepScroll();
     const home = S.scaleVisit;
@@ -5812,8 +5812,7 @@ function scaleOut() {
     retireScaleDestination();
     S.view = 'drift'; S.tabRoot = null;
     withoutRoomTransition(render);
-    // The live sky hides Drift's article button and has no rail. Prefer the real
-    // article star when painted. Read is its keyboard route on a live ground.
+    // On the live sky Read replaces the hidden article and rail.
     focusScaleControl('#drift-layer button[data-article-id], #app .scale-thread [data-scale-in]',
       S.scaleVisit, ['#tab-read', '#ginga-symbol']);
   }
@@ -5833,10 +5832,7 @@ function scaleIn(target = {}) {
       sentence: null, word: null, skyPlace: place || null, returnRequest: null, returnJob: null };
     retireScaleTransients();
     S.dialogInvoker = null;
-    S.view = scaleShelfView(D.passages.find(article => article.id === id)); S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, S.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(scaleShelfView(D.passages.find(article => article.id === id)));
     return true;
   }
   if (scale === 'shelf') {
@@ -5943,10 +5939,7 @@ function returnToScaleBead(bead) {
     replaceScalePages([], { paint: false });
     S.dialogInvoker = null;
     if (S.view !== bead.view) retireScaleDestination();
-    S.view = bead.view; S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, bead.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(bead.view);
     return true;
   }
   if (bead.scale === 'room' && bead.view === S.view) {
@@ -6443,7 +6436,7 @@ function backToSky() {
  * own `cancel` (the trip into the sky takes its own step back there). The Living World's rooms have a Back of their own.
  * The sky's own dialogs, open over the bare sky, are counted in its depth and close by it (bunkiDriftSurface). */
 function stepOutOfDialog() {
-  const open = [...document.querySelectorAll('dialog[open]')];
+  const open = openDialogs();
   // the report lies over everything, wherever its root stands in the page, and over any depth of the sky
   const report = open.find((dialog) => dialog.closest('#bunki-reports-root'));
   if (!report && S.view === 'drift' && !S.stack.length && S.driftDepth > 0) return false;
@@ -11087,7 +11080,7 @@ document.addEventListener(
   (ev) => {
     miniDiveOnAnchor = null;
     menuFoldPending?.();
-    const target = ev.target;
+    const target = pressedIn(ev, ladderVisit?.anchor || miniAnchor);
     // SAVE · a saved place's panel (Show) belongs to what opened it: a press in it closes neither the strip nor the box
     if (sealPending || (sealStrip && !sealStrip.strip.contains(target) && !target.closest?.('#save-place-panel'))) closeSealStrip();
     const pop = document.getElementById('vocabulary-list-popover');
@@ -11349,7 +11342,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
   const printed = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String(context.surface || '')) ? context.surface : text;
   return activateWordLadder(anchor, { surface: printed, reading: context.surfaceReading || token.r,
     reveal: context.reveal, clearReveal: context.clearReveal, readingVisible: context.readingVisible,
-    gloss: () => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context),
+    gloss: context.gloss || (() => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context)),
     restore: context.restore, openStage: () => {
   const mini = showMini(anchor, token, (modality) => {
     // An unresolved spelling must not reopen lookup(text)'s rejected first row.
@@ -11357,8 +11350,8 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     // the slip's headword is the cut's source; the slip itself leaves inside the cut (enterWord)
     go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard',
       inheritSourceContext: context.inheritSourceContext !== false });
-  }, { record, entryAvailable: !!record || hasKanjiEntry, from: context.from || null, sentence: context.sentence?.() || null,
-    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null });
+  }, { record, entryAvailable: context.entry !== false && (!!record || hasKanjiEntry), from: context.from || null, sentence: context.sentence?.() || null,
+    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null, look: context.look, save: context.save });
   // G1 · a page opened while the lookup was answering keeps a word below it from floating a card over it
   if (!mini) return;
   japaneseLookupMini = { mini, anchor };
@@ -13877,11 +13870,6 @@ function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'wi
  * a scrolling surface (a page), or null: a word that does not scroll (a fixed surface), a word inside a card, or no word set
  * in text (the sky, the Words room and the deck keep their cards where they are). */
 /** A card in a scrolling page moves as its word does, and is hidden where the text is (under the page's bar, past its foot). */
-// a scroll inside a page (any scroller but the window, whose cards ride in its own layer) carries its word's card along
-if (typeof document !== 'undefined') document.addEventListener('scroll', (event) => {
-  const card = standingSlip();
-  if (card?._seat && event.target === card._seat.scroller) travelSlip(card);
-}, { capture: true, passive: true });
 
 /* A press held down (a mouse button, a pen, a finger before its tap lands) keeps what it rests on under it until its
  * release: a card reveals its focus after the release, never during the press. A press in a card moves the focus where it
@@ -16207,7 +16195,7 @@ function speakCardReading(text, btn, word = '', { automatic = false, withSentenc
     onNote: (line, flag) => cardVoiceStatus(btn?.isConnected || !btn?.id ? btn : document.getElementById(btn.id) || btn, line, flag || null) });
 }
 
-/** Use only the answer on this face; never infer one of a kanji's several readings. */
+/** Use only the answer on this face; never infer one of a kanji's several readings (review-kanji says them all). */
 function reviewVoiceTarget(item, back = null) {
   if (item.t === 'sentence') {
     const plan = sentencePracticeModule?.selectSentencePractice(S.sentencePractice, item.id)?.plan;
@@ -16215,12 +16203,7 @@ function reviewVoiceTarget(item, back = null) {
     if (plan.kind === 'kanji-reading') return { text: plan.readingCue.token.r, word: plan.readingCue.token.s };
     return { text: plan.origin.text, word: plan.origin.text };
   }
-  if (item.t === 'kanji') {
-    const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
-    const readings = [...new Set([...(display?.on || []), ...(display?.kun || [])])];
-    if (display?.readingsState !== 'complete' || readings.length !== 1 || !/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(readings[0])) return null;
-    return { text: readings[0], word: item.label };
-  }
+  if (item.t === 'kanji') return ((one) => one ? { text: one, word: item.label } : null)(reviewKanjiReadings(item).one);
   return { text: back?.reading || item.label, word: item.label, entrySeq: item.entrySeq || null };
 }
 
@@ -16281,10 +16264,7 @@ function appendReviewVoice(row, target) {
 function appendReviewFrontVoice(face, item, { printed, blanked }) {
   let reading = '', readings = [];
   if (item.t === 'word') reading = reviewCardBack(item)?.reading || '';
-  else if (item.t === 'kanji') {
-    const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
-    readings = display?.readingsState === 'complete' ? [...(display.on || []), ...(display.kun || [])] : [];
-  }
+  else if (item.t === 'kanji') readings = [reviewKanjiReadings(item).one];
   // the decision is the voice layer's (modules/card-audio.mjs, loaded beside the app): without the layer there is no voice and no control
   const target = voiceLayer?.frontVoice?.({ kind: item.t, printed, blanked, label: item.label, reading, readings });
   if (!target) return;
@@ -18842,7 +18822,7 @@ function renderTodayRecord() {
   fold.id = 'today-record';
   fold.open = S.todayRecordOpen || S.todayDetailHeld;
   const row = el('summary', 'today-detail-toggle today-record-toggle');
-  row.append(el('span', 'today-record-name', tx('記録とバックアップ', 'Your record and backup')), el('i', 'today-detail-caret'));
+  row.append(el('span', 'today-record-name', tx('記録とバックアップ', 'Your progress and backup')), el('i', 'today-detail-caret'));
   fold.append(row);
   fold.addEventListener('toggle', () => {
     if (!fold.isConnected) return;
@@ -20568,9 +20548,10 @@ const KANJI_JOURNEY_DAY_FULL = Object.freeze(['event-bound', 'attempt-bound', 'v
  * served build's identity (lastWriterBuild); without one the journey cannot start, and course reviews refuse while practice
  * continues */
 async function adoptJourney(epoch, app) {
-  kanjiJourneyModule ||= import('./journey-lifecycle.mjs').catch((err) => { console.warn('journey unavailable', err); return null; });
-  const module = await kanjiJourneyModule;
-  if (!module || !srsCore || epoch !== recordEpoch || app !== recordApp || typeof app?.journeyAuthority !== 'function') return;
+  const module = await (kanjiJourneyModule ||= loadForPage(pageLoads.signal, () => import('./journey-lifecycle.mjs'))
+    .catch((err) => { console.warn('journey unavailable', err); return null; }));
+  if (!module) { kanjiJourneyModule = null; return; }
+  if (!srsCore || epoch !== recordEpoch || app !== recordApp || typeof app?.journeyAuthority !== 'function') return;
   let buildId = 'journey-off';
   if (JOURNEY_WRITES) {
     const served = await maintenanceServedBuild();
@@ -20987,9 +20968,10 @@ const KANJI_QUEST_FAILED = Object.freeze({ create: 'Q-20', complete: 'Q-22', end
 /** ON, once the owner's lifecycle is ready: this owner's quest memory, then one try at retiring quests already done (§2.3). A run
  * lives only in this page's memory, so a quest present at load restarts its set (Q-15, once) */
 async function kanjiQuestAdopt(journey) {
-  kanjiQuestModule ||= import('./m4-quest.mjs').catch((err) => { console.warn('quests unavailable', err); return null; });
-  const module = await kanjiQuestModule;
-  if (!module || kanjiJourney !== journey || journey.epoch !== recordEpoch) return;
+  const module = await (kanjiQuestModule ||= loadForPage(pageLoads.signal, () => import('./m4-quest.mjs'))
+    .catch((err) => { console.warn('quests unavailable', err); return null; }));
+  if (!module) { kanjiQuestModule = null; return; }
+  if (kanjiJourney !== journey || journey.epoch !== recordEpoch) return;
   const present = module.quests(journey.lifecycle.inspect().root);
   journey.quest = { module, state: module.createQuestState(), restarted: present.some((goal) => goal.status === 'unfinished'), toldHold: false };
   await module.recoverCompleted(journey.lifecycle, journey.quest.state, { owned: kanjiQuestOwner(journey) });
@@ -34099,6 +34081,7 @@ function renderReview(main) {
   face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
   const clozeWithheld = Boolean(item.t === 'word' && !rv.revealed && rv._clozeWithheld);
+  const said = item.t === 'kanji' ? reviewKanjiReadings(item) : null, kanjiSay = said && !said.one ? said.all.join('・') : '';
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
   } else if (item.t === 'sentence') {
@@ -34139,6 +34122,7 @@ function renderReview(main) {
     front.dataset.len = wordLen;
     face.append(front);
     if (!rv.revealed && !clozeWithheld && ['word', 'kanji'].includes(item.t)) face.dataset.printedPrompt = 'true';
+    if (kanjiSay) front.dataset.kanjiSay = kanjiSay; // its speaker (voice-layer.mjs, review-kanji)
   }
   // voice on the front (John, 2026-11-11): only where the asked word is printed on this face. A word asked inside its
   // sentence has the word blanked out (`cloze`), and there the hidden answer is never spoken.
@@ -34196,7 +34180,7 @@ function renderReview(main) {
         : tx('全ての読みは現在表示できません。確認できる読みを表示しています。', 'The complete reading set is unavailable. Showing the available readings.')));
       row.append(readings);
     } else if (backc.reading) row.append(el('div', 'review-reading', backc.reading));
-    appendReviewVoice(row, reviewVoiceTarget(item, backc));
+    if (!kanjiSay) appendReviewVoice(row, reviewVoiceTarget(item, backc));
     if (row.childNodes.length) face.append(row);
     // 語義 — one sense decides the grade; the next two whisper on one line
     // (SuperMemo's minimum-information rule; the crowding was four italic
@@ -38712,13 +38696,10 @@ function resolveReaderChoice(node) {
     else choice.state = 'moved';
     refreshWordSheet(node);
   };
-  ensureDictionaryRowsForForm(choice.form || choice.b || choice.s).then(
+  readerChoiceRows(choice).then(
     (rows) => settle(() => {
-      const match = readerChoiceMatch(choice, rows);
-      const matching = match.rows;
-      choice.by = match.by;
-      choice.key = match.key;
-      choice.mismatch = match.mismatch || null;
+      const { rows: matching, ...match } = readerChoiceMatch(choice, rows);
+      Object.assign(choice, { mismatch: null }, match);
       // a reading mismatch is only ever offered, even as one candidate
       if (matching.length === 1 && !match.mismatch) {
         node.seq = matching[0].seq;
@@ -38730,7 +38711,7 @@ function resolveReaderChoice(node) {
         choice.state = 'choose';
         choice.total = matching.length;
         choice.candidates = matching.slice(0, READER_CHOICE_MAX);
-      } else {
+      } else if (!readerChoiceNamed(node)) {
         choice.state = 'none';
         choice.formRows = rows.length;
       }
@@ -40094,6 +40075,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       tx, go, provider: VOICE_LOCK.narration, known: () => todayKnownWords(), voice: () => voiceLayer, hush: retireCardSpeech,
       quiet: () => { stopReadAloud(); stopRecAudio(); stopSentenceListening(); },
       redraw: () => { const top = S.stack.at(-1); if (top?.t === 'word') refreshWordSheet(top); },
+      ...wordTouches({ diveFromSlip, openJapaneseLookup, ensureJapaneseLookupRows, japaneseLookupRecord }), moved: pageMoved,
     });
   }).catch(() => {});
 }
@@ -41009,16 +40991,15 @@ function posterHost() {
 }
 
 let posterReady = null;
-function bootKanjiPoster() {
+function bootKanjiPoster(signal) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
-  return posterReady ||= import('./poster/poster-app.mjs')
-    .then(async (mod) => {
-      // The Wall snapshots the host for its filters and games. A failed reference
-      // load leaves radicals unclassified until its own SKIP index arrives.
-      if (referenceExtraTask) await referenceExtraTask;
-      return mod.mountKanjiPoster(posterHost());
-    })
-    .then(poster => (mountedWall = poster))
+  return posterReady ||= loadForPage(signal, async () => {
+    const mod = await import('./poster/poster-app.mjs');
+    // The Wall snapshots the host for its filters and games.
+    if (referenceExtraTask) await referenceExtraTask;
+    return mod;
+  }).then(mod => mod ? mod.mountKanjiPoster(posterHost()) : null)
+    .then(poster => poster ? (mountedWall = poster) : (posterReady = null))
     .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
 }
 
@@ -42533,8 +42514,7 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
   if (!strokes) return null;
   const prior = inkOwners.get(word);
   if (prior) { prior.end('replaced'); prior.dispose(); }
-  const per = inkStrokeMs(strokes), total = per * strokes;
-  const wet = [];
+  const per = inkStrokeMs(strokes), total = per * strokes, wet = [];
   // the word stays one child of its band while it writes: one span holding its characters, whose text is the word's
   const written = el('span', 'ink-word');
   for (const { ch, paths } of chars) {
@@ -42622,7 +42602,8 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
     if (ink.ended) return;
     if (!word.isConnected) { ink.end('replaced'); return; }
     word.dataset.ink = 'writing';
-    ink.startedAt = (document.timeline?.currentTime ?? performance.now()) - elapsed;
+    const start = document.timeline?.currentTime;
+    ink.startedAt = (start ?? performance.now()) - elapsed;
     const keyframes = [{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.97, opacity: 1, offset: 0.03 },
       { strokeDashoffset: 0, opacity: 1 }];
     ink.anims = wet.map((path, index) => path.animate(keyframes,
@@ -42633,6 +42614,8 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
         { duration: total * 0.4, delay: total * 0.6 - elapsed, fill: 'both', easing: 'ease-out' }));
       delete reading.dataset.inkHeld;
     }
+    // Start the strokes and reading on the same frame the redraw clock remembers.
+    if (start != null) for (const animation of ink.anims) animation.startTime = start;
     Promise.all(ink.anims.map((animation) => animation.finished)).then(() => ink.end('written'), () => {});
     onBegin?.(ink);
   };
@@ -45168,16 +45151,13 @@ function renderSearchPage(main) {
       return;
     }
     if (!q) { results.textContent = ''; return; }
-    const found = searchResults(q).slice(0, 24);
-    // nothing found says so; under it, the words the search probably meant (searchNearMisses), as ordinary rows
-    const hits = found.length ? found : searchNearMisses(q);
-    const message = found.length ? '' : hits.length
-      ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
-      : tx('見つからない。', 'Nothing found.');
-    presentResults({ el, results, input, hits, message, open(node, options) {
+    const found = searchResults(q).slice(0, 24); // asks the full dictionary: only after this can it be known to be opening
+    const opening = dictionaryComposing || dictionaryQueryOpening(q);
+    presentResults({ el, results, input, ...searchAnswer({ tx, found, opening, near: () => searchNearMisses(q) }), open(node, options) {
       S.navQ = input.value;
       go(node, options);
     } });
+    enter.answered(q, opening);
   };
   skipOpener.addEventListener('click', () => {
     const state = skipState();
@@ -45218,12 +45198,7 @@ function renderSearchPage(main) {
     }
     paint();
   });
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') {
-      const first = results.querySelector('.nav-search-row, .skip-hit');
-      if (first) first.click();
-    }
-  });
+  const enter = firstRowOnEnter(input, results, dictionaryQueryOpening);
   wrap.append(input, lensRow, hint, skipOpener, results);
   // a surviving session repaints in place — same query, same rows
   if (S.navQ) {
@@ -45417,18 +45392,16 @@ function buildGateMenu(root, over = false) {
       void saveReaderPosition(S.passageId, Math.round(window.scrollY));
     }
   };
-  // the five places of the layout in use, as its tab bar names them, each with a plain line of what is inside, only where
-  // the tabs do not stand under the menu (a word's own page, the sky — which hides its tabs while the gate stands open —
-  // or a focused stage): where they stand over an ordinary room, the menu does not name them a second time
+  // The menu repeats the tab destinations when it hides the tab bar.
   const due = S.taken.length && scheduler ? todayQueue().order.length : 0;
   const places = el('div', 'nav-stations');
   const tabsStand = over && primaryTabsShown();
   for (const tab of tabsStand ? [] : primaryTabs()) {
     const row = navStation(`nav-${tab.id}`, [tab.ja, tab.en], placeLines(due)[tab.id], () => {
       if (S.view === tab.view && !S.stack.length) { closeGateMenu(); return; }
+      if (!over && skyReadPending(tab)) return;
       const go = () => enterTab(tab, row, !over);
-      if (tab.view === 'search') go();
-      else roomTransition(go);
+      if (tab.view === 'search') go(); else roomTransition(go);
     }, { count: tab.due ? due : 0 });
     row.dataset.tab = tab.id;
     // the bookshelf's door, by the class every walk presses
@@ -45501,10 +45474,13 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   station.addEventListener('click', onClick);
   return station;
 }
-/** Into a tab's room, from the first screen or from another room: Back returns to the place the tab was pressed. */
+// Check both the press and the delayed room transition.
+function skyReadPending(tab) { return tab.view === 'shelf' && window.__DRIFT__?.canNavigate?.() === false; }
 function enterTab(tab, invoker, fromSky) {
+  if (fromSky && skyReadPending(tab)) return;
   closeWorldPicker();
   S.navOpen = false;
+  if (fromSky && !S.driftDepth && tab.view === 'shelf' && scaleSource() && scaleIn()) return;
   S.tabRoot = fromSky ? null : tab.view;
   if (tab.view === 'search') { openSearchPage(); return; }
   const from = S.view === 'tray' ? S.trayFrom : { view: S.view, scroll: Math.round(window.scrollY) };
@@ -45879,11 +45855,9 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
         url.searchParams.set('ui', S.lang);
         location.assign(url); return;
       }
-      if (S.view === tab.view) return;
-      // from the first screen a tab is a door: its room keeps Back to the sky, as the lone Today door's did
+      if (S.view === tab.view || (sky && skyReadPending(tab))) return;
       const navigate = () => enterTab(tab, button, sky);
-      if (tab.view === 'search') navigate();
-      else roomTransition(navigate);
+      if (tab.view === 'search') navigate(); else roomTransition(navigate);
     });
     bar.append(button);
   }
@@ -47190,7 +47164,7 @@ function render() {
     if (sharedBootDeferredRefs) {
       sharedBootDeferredRefs = false;
       void loadReferenceExtra();
-      bootKanjiPoster();
+      bootKanjiPoster(pageLoads.signal);
       void ensureKkld();
     }
     if (sharedPrefetchSuspended) {

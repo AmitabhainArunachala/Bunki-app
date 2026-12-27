@@ -128,6 +128,7 @@ const SHELL = [
   'modules/study-day.mjs',
   'modules/app-update.mjs',
   'modules/art-entry.mjs',
+  'modules/entry-words.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
@@ -248,6 +249,7 @@ const SHELL = [
   'decks/player/shared-frame.html',
   'decks/player/shared-frame.mjs',
   // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
+  'decks/player/card-keys.mjs',
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
   'modules/grammar-definition.mjs',
@@ -1018,9 +1020,10 @@ const otherGenerations = () =>
 async function reusedFont(url, entry) {
   const names = await otherGenerations().catch(() => []);
   for (const name of names) {
+    // drainGeneration can delete this name after keys(). A scoped match misses
+    // without creating an empty replacement or searching another installation.
     const reused = await caches
-      .open(name)
-      .then((source) => source.match(url))
+      .match(url, { cacheName: name })
       .then((hit) => hit && verifiedResponse(hit, entry))
       .catch(() => undefined);
     if (reused) return reused;

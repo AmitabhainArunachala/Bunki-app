@@ -25,8 +25,9 @@ test('paired reader module stays in the supported static corridor closure', () =
   assert.ok(imports(root).includes('./modules/pinned-word-study.mjs'));
   assert.ok(!/\bimport\s*\(/.test(helper));
 });
-// The seventh, Study's interface-language module, draws the SRS Study Room's own lines; it is not paired-only.
-test('unpaired frame still links against its seven entry dependencies', () => {
+// The seventh, Study's interface-language module, draws the SRS Study Room's own lines; it is not paired-only. The eighth
+// keeps a key pressed under a layer from the room's card; every other frame links it and never calls it.
+test('unpaired frame still links against its eight entry dependencies', () => {
   assert.deepEqual(
     imports(frame).sort(),
     [
@@ -37,6 +38,7 @@ test('unpaired frame still links against its seven entry dependencies', () => {
       '../../vendor/shared-study-engine/client/player/dictionary.mjs',
       '../../shared-study-presentation.mjs',
       '../../shared-study-content.mjs',
+      './card-keys.mjs',
     ].sort(),
   );
 });

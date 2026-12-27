@@ -155,3 +155,40 @@ export function guardResultPress(results, refresh) {
     pending = true;
   };
 }
+
+// What stands under a query: its rows, or why there are none. Until the full
+// dictionary has answered, an empty list says that it is opening; "nothing
+// found", with the words the search probably meant, is said only after that.
+export function searchAnswer({ tx, found, opening, near }) {
+  if (found.length) return { hits:found, message:'' };
+  if (opening) return { hits:[], message:tx('辞書の奥をひらいています…', 'Opening the rest of the dictionary…') };
+  const hits = near();
+  return { hits, message:hits.length
+    ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
+    : tx('見つからない。', 'Nothing found.') };
+}
+// Enter opens the first row. Pressed before the full dictionary has answered,
+// it waits for that word's first row; typing on or leaving the field takes it
+// back, and a guess is never opened unasked.
+export function firstRowOnEnter(input, results, isOpening) {
+  let waiting = null;
+  const forget = () => { waiting = null; };
+  input.addEventListener('input', forget, true);
+  input.addEventListener('blur', forget);
+  input.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter') return;
+    const first = results.querySelector('.nav-search-row, .skip-hit');
+    const q = input.value.trim();
+    if (first) first.click();
+    else if (q && isOpening(q)) waiting = q;
+  });
+  return {
+    answered(q, opening) {
+      if (waiting == null || opening) return;
+      const first = results.querySelector('.nav-search-row');
+      const mine = waiting === q && input.ownerDocument.activeElement === input;
+      forget();
+      if (mine && first && first.dataset.near == null) first.click();
+    },
+  };
+}
