@@ -115,7 +115,7 @@ async function until(check) {
  *  return a promise a cache write waits on. */
 function loadWorker(
   existing,
-  { source = SW, network, stores: shared, beforePut, scope = SCOPE, windows } = {},
+  { source = SW, network, stores: shared, beforePut, afterKeys, scope = SCOPE, windows } = {},
 ) {
   const handlers = {};
   const record = {
@@ -211,11 +211,26 @@ function loadWorker(
       }
     },
     caches: {
+      match: async (key, { cacheName } = {}) => {
+        if (cacheName !== undefined)
+          return stores
+            .get(cacheName)
+            ?.get(key.url ?? key)
+            ?.clone();
+        for (const store of stores.values()) {
+          const response = store.get(key.url ?? key);
+          if (response) return response.clone();
+        }
+      },
       open: async (name) => {
         if (!stores.has(name)) stores.set(name, new Map());
         return handle(name, stores.get(name));
       },
-      keys: async () => [...stores.keys()],
+      keys: async () => {
+        const names = [...stores.keys()];
+        afterKeys?.(stores);
+        return names;
+      },
       delete: async (key) => {
         record.deleted.push(key);
         return stores.delete(key);
@@ -626,6 +641,30 @@ describe('sw.js bundled fonts (R5-19)', () => {
     await held;
     expect(await second.stored(cacheName, FONT_A)).toBe(text(FONT_A));
     expect(second.record.fetched).not.toContain(FONT_A);
+
+    // A fill can finish draining the previous generation between keys() and
+    // the lookup. Never revive the name or use a neighboring scope's copy.
+    const neighbor = 'neighbor-reader-v1';
+    const fonts = { [FONT_A]: bodies.get(FONT_A) };
+    let retire = false;
+    const racing = loadWorker(
+      { [previous]: fonts, [neighbor]: fonts },
+      {
+        source,
+        network: serve(),
+        afterKeys(stores) {
+          if (!retire) return;
+          retire = false;
+          stores.delete(previous);
+        },
+      },
+    );
+    await racing.run('install');
+    retire = true;
+    expect(await (await racing.request(FONT_A)).text()).toBe(text(FONT_A));
+    expect(racing.stores.has(previous)).toBe(false);
+    expect(await racing.stored(neighbor, FONT_A)).toBe(text(FONT_A));
+    expect(racing.record.fetched.filter((path) => path === FONT_A)).toEqual([FONT_A]);
   });
 });
 

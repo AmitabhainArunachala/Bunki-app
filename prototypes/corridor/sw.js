@@ -1018,9 +1018,10 @@ const otherGenerations = () =>
 async function reusedFont(url, entry) {
   const names = await otherGenerations().catch(() => []);
   for (const name of names) {
+    // drainGeneration can delete this name after keys(). A scoped match misses
+    // without creating an empty replacement or searching another installation.
     const reused = await caches
-      .open(name)
-      .then((source) => source.match(url))
+      .match(url, { cacheName: name })
       .then((hit) => hit && verifiedResponse(hit, entry))
       .catch(() => undefined);
     if (reused) return reused;

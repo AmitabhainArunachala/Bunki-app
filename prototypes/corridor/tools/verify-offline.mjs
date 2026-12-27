@@ -970,6 +970,12 @@ try {
         (await app.locator('meta[name="offline-fixture-release"]').count()) === 0,
       );
 
+      // app-update.mjs asks a waiting worker to take over on a lone window's
+      // return. Keep a second real, controlled window open during the reload:
+      // this is when the update must wait and both clients must stay on A.
+      const resident = await newPage(base, `${APP}?entry=shelf&ui=bi`);
+      await resident.locator('body[data-ready="1"]').waitFor({ timeout: 15000 });
+      const controlled = await resident.evaluate(() => !!navigator.serviceWorker.controller);
       state.online = true;
       state.failingPath = null;
       await context.setOffline(false);
@@ -984,7 +990,7 @@ try {
       );
       check(
         'complete update waits while an old app window is open',
-        (await update(probe, APP)) === 'installed',
+        (await update(probe, APP)) === 'installed' && controlled,
       );
       check(
         'checking an already waiting update retains the same candidate',
@@ -998,17 +1004,25 @@ try {
       );
       await app.reload({ waitUntil: 'domcontentloaded' });
       await ready(app, 'open app still uses its complete installed version');
+      const stillWaiting = await probe.evaluate(async (scope) => {
+        const registration = await navigator.serviceWorker.getRegistration(scope);
+        return registration.waiting === window.__offlineCandidate &&
+          registration.waiting?.state === 'installed' && registration.active?.state === 'activated';
+      }, APP);
+      const residentIdentity = await fetchOutcome(resident, `${base}${APP}build-identity.json`);
+      const oldManifest = await fetchOutcome(app, `${base}${APP}data/manifest.json`);
       check(
         'waiting update does not mix new HTML into an old client',
-        (await app.locator('meta[name="offline-fixture-release"]').count()) === 0,
+        (await app.locator('meta[name="offline-fixture-release"]').count()) === 0 && stillWaiting,
       );
       check(
         'waiting update keeps old JavaScript and boot data together',
         (await app.evaluate(() => globalThis.__KAIRO_FIXTURE_GENERATION__ === undefined)) &&
-          (await fetchOutcome(app, `${base}${APP}data/manifest.json`)).sha256 ===
-            INITIAL.entries.get('data/manifest.json').sha256,
+          oldManifest.sha256 === INITIAL.entries.get('data/manifest.json').sha256 &&
+          residentIdentity.sha256 === hash(INITIAL.files.get('build-identity.json')),
       );
       await app.close();
+      await resident.close();
       app = null;
       await until(
         () =>
