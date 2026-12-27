@@ -1,9 +1,19 @@
-/** Pure receipt-consumer tests. Synthetic fixtures are never runtime acceptance evidence. */
+/** Source and receipt checks. Synthetic fixtures are never runtime acceptance evidence. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { contrastExpectedCases } from './vh-existing-report-contracts.mjs';
 import { hfix2e2Tally, runHfix2eSweep } from '../../prototypes/corridor/tools/hfix2e-sweep.mjs';
 import {
@@ -49,6 +59,28 @@ try {
   )
     throw error;
 }
+test('C7 checks the loaded stylesheets even when every target label passes', () => {
+  // Run the sweep's own source check without starting its browser or allowing a second parser to drift.
+  const site = fileURLToPath(new URL('../../prototypes/corridor/', import.meta.url));
+  const sweep = readFileSync(join(site, 'tools/verify-contrast-sweep.mjs'), 'utf8');
+  const audits = sweep.match(/^function sourceAudit\(\) \{[\s\S]*?^\}/gmu);
+  assert.equal(audits?.length, 1);
+  const rows = runInNewContext(`${audits[0]}\nsourceAudit()`, {
+    site,
+    existsSync,
+    readFileSync,
+    resolve,
+  });
+  assert(rows.length > 0);
+  assert.deepEqual(
+    Array.from(
+      rows.filter((r) => r.ok !== true),
+      (r) => `${r.file}:${r.line} ${r.why}`,
+    ),
+    [],
+  );
+});
+
 // Build a healthy synthetic successor. The frozen X19 sample intentionally contains an unrelated red.
 function syntheticSweep(raw, engine) {
   const observedCases = ['source/C7'];

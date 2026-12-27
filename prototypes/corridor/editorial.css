@@ -6048,6 +6048,7 @@ body .sheet .entry-row .word-kanji-sound,
 :is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
   color: inherit;
   font-weight: 650;
+  /* bokashi: atenashi — the kanji key — brush of gold under the shared meaning */
   background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
