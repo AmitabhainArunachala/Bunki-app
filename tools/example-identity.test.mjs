@@ -597,6 +597,66 @@ test('a kana word two entries share is proved by nothing but a tag of the articl
   assert.deepEqual(keptSentences(IRU, 'test:tag', 2), [null, null]);
 });
 
+test('the word a tap opens keeps its sentence in whatever form the text has it, with the examples in and before', () => {
+  const R = readerPlaces();
+  for (const [id, at, word, text] of [
+    // joined from pieces, the first of them no content word: 日本 語, 無 意味
+    [NEWS, 353, '日本語', '日本語'],
+    ['bunki-essay-n2-testimony-literacy', 352, '無意味', '無意味'],
+    // the card's dictionary form is not the tokenizer's: 思い出せ(る) is 思い出す
+    ['bunki-essay-n2-notebook', 52, '思い出す', '思い出せ'],
+    // a kana form whose sound changed: ごろ is ころ, づけ is つける, なくっ is ない
+    ['wikinews:12024', 167, 'ころ', 'ごろ'],
+    ['bunki-essay-n2-zoka-as-one', 509, 'つける', 'づけ'],
+    ['aozora:049966-2', 892, 'ない', 'なくっ'],
+    // a kanji word whose first sound changed after another word: 影 法師 (ぼうし), 第一 歩 (ぽ)
+    ['aozora:000628', 2653, '法師', '法師'],
+    ['bunki-graded-n3-zoka-sanjin-morning', 699, '歩', '歩'],
+  ]) {
+    const card = R.card(id, at);
+    assert.deepEqual([card.offered, card.word.id], [true, word], `${id} ${at}`);
+    for (const kept of keptSentences(card.word, id, at))
+      assert.ok(kept?.includes(text), `${word} at ${id} ${at}: ${kept}`);
+  }
+});
+
+test('a piece tapped in a sentence that is drawn apart keeps that sentence, as it did', () => {
+  // Outside the reader a sentence still shows 株式 and 会社 as two words. A learner who taps one of them there reads that
+  // sentence at that moment, so its card keeps it, until those sentences are drawn as the reader draws them
+  const R = readerPlaces();
+  const PRESS = 'env:press-press_05585';
+  R.article(PRESS);
+  assert.equal(R.rowAt(PRESS, 60).token.s, '株式会社');
+  assert.equal(R.card(PRESS, 60).word.id, '株式会社');
+  for (const kept of keptSentences({ id: '株式会社' }, PRESS, 60))
+    assert.ok(kept?.includes('株式会社'), kept);
+  // the word a tap on the piece opens, as the app makes it from the piece's own token (会社 is read がいしゃ here)
+  const { passage } = R.article(PRESS);
+  for (const [piece, at] of [
+    ['株式', 60],
+    ['会社', 61],
+  ]) {
+    const word = R.reader.readerEntryNode(passage.tokens[at], at, passage);
+    assert.equal(word.id, piece);
+    // asked at the piece's own place, with the examples in and before (keptSentences asks at the drawn word's place)
+    for (const desk of [true, false]) {
+      R.D.exampleDesk = desk ? {} : undefined;
+      try {
+        const kept = R.reader.ownSentenceExample({ ...word, from: { passage: PRESS, index: at } });
+        assert.ok(
+          kept?.tokens
+            .map((part) => part.s)
+            .join('')
+            .includes('株式会社'),
+          `${piece} at ${at}, examples ${desk ? 'in' : 'to come'}`,
+        );
+      } finally {
+        R.D.exampleDesk = {};
+      }
+    }
+  }
+});
+
 test('a card is offered "this sentence" only where its word stands', () => {
   const R = readerPlaces();
   const may = R.reader.wordMayKeepSentence;

@@ -38822,9 +38822,7 @@ function ownSentenceExample(node) {
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
   // Keep the navigation origin, but use its sentence only for the exact
   // occurrence the learner opened. A different reading needs its own examples.
-  const raw = p.tokens[index];
-  if (!node.id || !raw?.c) return null;
-  if (!wordStandsAt(node, p, index)) return null;
+  if (!node.id || !wordStandsAt(node, p, index)) return null;
   const ends = (token) => ['。', '！', '？'].includes(token.s);
   let start = index;
   while (start > 0 && !ends(p.tokens[start - 1])) start -= 1;

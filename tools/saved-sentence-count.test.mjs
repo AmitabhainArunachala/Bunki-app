@@ -24,8 +24,8 @@ const browsers = !!(process.env.CI || process.env.BUNKI_BROWSER);
 // The ceilings. A change may bring a number down, and then lowers its ceiling here; none may go up. New articles add
 // places: a word of theirs that loses its sentence is mended or tagged, not waved through.
 const CEILING = {
-  lost: 193, // Save is offered and keeps no sentence
-  early: 43, // … only while the examples are still to come
+  lost: 0, // Save is offered and keeps no sentence
+  early: 0, // … only while the examples are still to come
   noSave: 1482, // the card offers no Save at all
   rivals: 0, // several entries, each chosen by its number, would all keep the one sentence
 };
@@ -40,7 +40,8 @@ const where = (place) => {
       .slice(Math.max(0, from), to)
       .map((token) => token.s)
       .join('');
-  return `${place.id} ${place.index}: ${around(place.index - 6, place.index)}【${place.shown}】${around(place.index + 1, place.index + 6)}`;
+  const end = R.rowAt(place.id, place.index).token.readerSourceEnd ?? place.index;
+  return `${place.id} ${place.index}: ${around(place.index - 6, place.index)}【${place.shown}】${around(end + 1, end + 6)}`;
 };
 
 describe('the sentence a saved word keeps, counted over every article', () => {
@@ -52,17 +53,20 @@ describe('the sentence a saved word keeps, counted over every article', () => {
     expect(places.length).toBe(tally.words);
   });
 
-  it('no more words than before lose their sentence', () => {
-    const lost = places.filter((place) => place.state === 'lost');
+  // A word whose card offers Save keeps the sentence it was tapped in. A place that shows up here is a word the reader
+  // opens and the rule (wordStandsAt, modules/dictionary.mjs) does not find standing there: mend the rule, or where an
+  // article's text is at fault, the text. The message names the article, the place and the word.
+  it('no word that offers Save loses its sentence, with the examples in or before', () => {
+    const lost = places.filter((place) => place.state === 'lost' || place.state === 'early');
     expect(
-      { lost: tally.lost, 'lost before the examples are in': tally.lost + tally.early },
-      `such as ${lost
-        .slice(0, 8)
-        .map((place) => `${place.shown} (${place.id} ${place.index})`)
-        .join(', ')}`,
+      { lost: tally.lost, 'only before the examples are in': tally.early },
+      `the sentence is lost at:\n  ${lost
+        .slice(0, 12)
+        .map((place) => `${where(place)}\n    the card is ${place.word} (${place.state})`)
+        .join('\n  ')}\n`,
     ).toEqual({
       lost: expect.toSatisfy((n) => n <= CEILING.lost),
-      'lost before the examples are in': expect.toSatisfy((n) => n <= CEILING.lost + CEILING.early),
+      'only before the examples are in': expect.toSatisfy((n) => n <= CEILING.early),
     });
   });
 
@@ -101,10 +105,9 @@ function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** `n` places in that state (and, for a card without Save, with that reason), each a different word, in the seed's
- * order. */
-function sample(state, n, chance, why = null) {
-  const pool = places.filter((place) => place.state === state && (!why || place.why === why));
+/** `n` places in that state and of that kind, each a different word, in the seed's order. */
+function sample(state, n, chance, kind = () => true) {
+  const pool = places.filter((place) => place.state === state && kind(place));
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(chance() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -112,16 +115,29 @@ function sample(state, n, chance, why = null) {
   const seen = new Set();
   return pool.filter((place) => !seen.has(place.word) && seen.add(place.word)).slice(0, n);
 }
-// kept, lost, without Save: a few on every run; SAVED_SENTENCE_SAMPLE=20,10,10 asks for the long walk
-const [KEPT, LOST, NO_SAVE] = (process.env.SAVED_SENTENCE_SAMPLE || '4,2,2').split(',').map(Number);
+// Three kinds, a few of each on every run; SAVED_SENTENCE_SAMPLE=20,10,10 asks for the long walk. The first: words the
+// token itself proves. The second: words that stand by the reader's joining or by its door alone (`by`), the places
+// that lost their sentence until the rule asked the reader. The third: cards without Save.
+const [PROVED, BY_THE_READER, NO_SAVE] = (process.env.SAVED_SENTENCE_SAMPLE || '4,2,2')
+  .split(',')
+  .map(Number);
 const chance = seeded(20261227);
+const JOINED = Math.ceil(BY_THE_READER / 2);
 // of the cards without Save about a third are words read in their text as no entry we ship is read (神 as しん)
 const READ_OTHERWISE = Math.max(1, Math.round(NO_SAVE / 3));
 const SAMPLE = [
-  ...sample('kept', KEPT, chance),
-  ...sample('lost', LOST, chance),
-  ...sample('no save', NO_SAVE - READ_OTHERWISE, chance, 'not in the quick dictionary'),
-  ...sample('no save', READ_OTHERWISE, chance, 'no entry read this way'),
+  ...sample('kept', PROVED, chance, (place) => !place.by),
+  ...sample('kept', JOINED, chance, (place) => place.by === 'joined'),
+  ...sample('kept', BY_THE_READER - JOINED, chance, (place) => place.by === 'door'),
+  ...sample('lost', 2, chance),
+  ...sample('early', 2, chance),
+  ...sample(
+    'no save',
+    NO_SAVE - READ_OTHERWISE,
+    chance,
+    (place) => place.why === 'not in the quick dictionary',
+  ),
+  ...sample('no save', READ_OTHERWISE, chance, (place) => place.why === 'no entry read this way'),
 ];
 
 let folder;
@@ -227,7 +243,13 @@ describe.skipIf(!browsers).each([
   }
 
   it.each(
-    SAMPLE.map((place) => [`${place.shown} (${place.id} ${place.index})`, place.state, place]),
+    SAMPLE.map((place) => [
+      `${place.shown} (${place.id} ${place.index})`,
+      place.by
+        ? `${place.state} by the reader's ${place.by === 'door' ? 'door' : 'joining'}`
+        : place.state,
+      place,
+    ]),
   )(
     '%s: %s',
     async (_label, _state, place) => {

@@ -2923,27 +2923,33 @@ function exampleHoldsWord(tokens, identity) {
  * that spelling stands by its spelling. */
 function wordStandsAt(node, p, index) {
   const raw = p.tokens[index];
-  if (!D.exampleDesk && !(node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id)) return true;
-  const door = raw.sense?.seq || raw.seq ? null : readingToken(raw);
-  if (door?.seq && node.id === door.b && String(node.seq ?? '') === String(door.seq) &&
-      kataToHira(String(node.reading || '')) === kataToHira(String(door.r || tokenReading(door)))) return true;
-  const sense = door?.sense;
-  const decided = sense?.seq && (sense.entries === 1 || sense.left === 1 || (sense.why || []).some((why) => /^(?:sidecar:|phrase$|expression$)/u.test(why)));
-  const entry = door?.seq ?? (decided ? sense.seq : null);
-  const placed = (token) => (token === raw && entry ? { ...raw, seq: String(entry) } : token);
-  const identity = exampleIdentity(node.id, node);
-  if (!D.exampleDesk) return exampleTokenIsWord(placed(S.passageId === p.id ? readerTokenAt(p.id, index) : raw), identity);
-  // A passage coordinate belongs to the word that was actually touched.
-  // A related spelling opened from the same sheet must not inherit it.
-  let found = placed(raw);
-  if (!exampleTokenIsWord(found, identity) && (identity.selected || found.s !== node.id)) {
-    found = placed(readerRenderedTokens(p, glossaryCrossRefPlan(p)).find(row => row.index === index)?.token);
-    if (!exampleTokenIsWord(found, identity)) return false;
-  }
-  const seq = node.seq ?? node.sense?.seq, liveSeq = found.sense?.seq ?? found.seq;
-  if (seq && liveSeq && String(seq) !== String(liveSeq)) return false;
-  if (node.sense?.k != null && found.sense?.k != null && node.sense.k !== found.sense.k) return false;
-  return !(node.reading && found.r && found.s === found.b && kataToHira(node.reading) !== kataToHira(found.r));
+  if (!D.exampleDesk && !(node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id)) return !!raw.c;
+  const same = (a, b) => kataToHira(String(a || '')) === kataToHira(String(b || ''));
+  const stands = (at) => {
+    if (!at.c) return false;
+    const door = at.sense?.seq || at.seq ? null : readingToken(at), sense = door?.sense;
+    if (door && node.id === door.b) {
+      const read = door.r || tokenReading(door);
+      if (door.seq ? String(node.seq ?? '') === String(door.seq) && same(node.reading, read)
+        // Where the door names no entry, it opens the quick dictionary's word, and that word as the card shows and saves
+        // it stands there, in whatever form the text has it: 思い出せ is 思い出す, 中学生 ごろ is ころ, 影 法師 (ぼうし) is 法師.
+        : !node.seq && D.dict?.[door.b] && !door.unfit && (!node.reading || same(node.reading, read)) &&
+          (!node.sense?.seq || !sense?.seq || (String(node.sense.seq) === String(sense.seq) && (node.sense.k ?? sense.k) === sense.k))) return true;
+    }
+    const decided = sense?.seq && (sense.entries === 1 || sense.left === 1 || (sense.why || []).some((why) => /^(?:sidecar:|phrase$|expression$)/u.test(why)));
+    const entry = door?.seq ?? (decided ? sense.seq : null);
+    const found = entry ? { ...at, seq: String(entry) } : at;
+    if (!exampleTokenIsWord(found, exampleIdentity(node.id, node))) return false;
+    const seq = node.seq ?? node.sense?.seq, liveSeq = found.sense?.seq ?? found.seq;
+    if (seq && liveSeq && String(seq) !== String(liveSeq)) return false;
+    if (node.sense?.k != null && found.sense?.k != null && node.sense.k !== found.sense.k) return false;
+    return !(node.reading && found.r && found.s === found.b && !same(node.reading, found.r));
+  };
+  // The word at a place is the word the reader draws there: one token, or the pieces it joined into one (日本 語, 無 意味).
+  // A sentence shown outside the reader still draws such pieces apart, and a piece tapped there (株式 in 株式 会社) keeps
+  // that sentence as it did, until those sentences are drawn as the reader draws them.
+  const drawn = readerRenderedTokens(p, glossaryCrossRefPlan(p)).find((row) => row.index === index)?.token;
+  return (drawn?.readerSourceEnd > index && stands(drawn)) || stands(raw);
 }
 /** Whether a card of this word may carry the sentence at `from`; its context picker asks before it offers "this
  * sentence". The word has to stand there (wordStandsAt): 要る opened at 禁止されて いる is not given that sentence back.
@@ -2951,7 +2957,7 @@ function wordStandsAt(node, p, index) {
 function wordMayKeepSentence(node, from, savedFrom = null) {
   const index = Number(from?.index), p = D.passages?.find((entry) => entry.id === from?.passage);
   if (!p?.tokens) return !!savedFrom && savedFrom.passage === from?.passage && Number(savedFrom.index) === index;
-  return !!node.id && !!p.tokens[index]?.c && wordStandsAt({ ...node, from }, p, index);
+  return !!node.id && !!p.tokens[index] && wordStandsAt({ ...node, from }, p, index);
 }
 
 function bankExamplesFor(id, node = null, { includeSensitive = false } = {}) {

@@ -111,7 +111,7 @@ export function makeReaderPlaces() {
     corridorDeclarations('modules/word-entry.mjs', FROM_WORD_ENTRY),
     corridorDeclarations('modules/capture.mjs', ['readerQuickRecord']),
     `return { wordSaveFacts, markSenseContext, markTeFormAuxiliaries, readerRenderedTokens, glossaryCrossRefPlan, readingToken,
-      readerEntryNode, ownSentenceExample, lookup, senseRecord,
+      readerEntryNode, ownSentenceExample, lookup, senseRecord, exampleIdentity, exampleTokenIsWord,
       wordMayKeepSentence: typeof wordMayKeepSentence === 'function' ? wordMayKeepSentence : null };`,
   ].join('\n');
   const reader = new Function(...Object.keys(env), source)(...Object.values(env));
@@ -212,7 +212,11 @@ export function makeReaderPlaces() {
 /** From the learner's side: every word the reader draws and wires for a tap (a content word, joined from pieces or
  * not; wireTokenGestures), the card that tap raises, and what its Save would do. `state` of a place: 'no save' (the
  * card offers none, `why` says why), 'kept' (Save keeps the sentence), 'lost' (it does not), 'early' (it does not only
- * while the examples are still to come). `rivals` at a place: several entries that would each keep its sentence. */
+ * while the examples are still to come). `rivals` at a place: several entries that would each keep its sentence. `by`
+ * marks the two kinds of place where the word is not proved by its token: 'joined' (the reader joins it from pieces,
+ * the first of them no content word: 日本 語) and 'door' (neither the token nor the word drawn there has the card's
+ * spelling, reading and sense, and no entry is numbered; the word stands because the reader's door opens it there:
+ * 思い出せ is 思い出す, ごろ is ころ, 影 法師 read ぼうし is 法師). */
 export function savedSentenceCount(R = readerPlaces()) {
   const tally = {
     articles: 0,
@@ -240,6 +244,11 @@ export function savedSentenceCount(R = readerPlaces()) {
       };
       if (card.offered) {
         tally.save += 1;
+        const raw = R.article(id).passage.tokens[row.index];
+        const identity = R.reader.exampleIdentity(card.word.id, card.word);
+        const proves = (token) => R.reader.exampleTokenIsWord(token, identity);
+        if (!raw.c) place.by = 'joined';
+        else if (!card.word.seq && !proves(raw) && !proves(row.token)) place.by = 'door';
         const on = !!R.keeps(card.word, id, row.index);
         place.state = !on
           ? 'lost'
