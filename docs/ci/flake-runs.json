@@ -1,32 +1,4 @@
 {
-  "45561291448/48": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:30Z"
-  },
-  "45540654234/50": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:36Z"
-  },
-  "45536024187/50": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:41Z"
-  },
-  "45530015627/49": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:44Z"
-  },
-  "45534312507/50": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:38Z"
-  },
-  "45556583530/49": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:32Z"
-  },
-  "45529931717/25": {
-    "result": "observed",
-    "startedAt": "2026-12-12T08:55:45Z"
-  },
   "45561291448/49": {
     "result": "observed",
     "startedAt": "2026-12-12T16:58:42Z"
@@ -3762,5 +3734,21 @@
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-26T19:08:43Z",
     "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "49090289262/37": {
+    "result": "observed",
+    "startedAt": "2026-12-27T09:13:24Z"
+  },
+  "50461978856/24": {
+    "result": "observed",
+    "startedAt": "2026-12-27T09:12:34Z"
+  },
+  "51024324762/16": {
+    "result": "observed",
+    "startedAt": "2026-12-27T09:12:21Z"
+  },
+  "51041152712/16": {
+    "result": "observed",
+    "startedAt": "2026-12-27T09:12:17Z"
   }
 }
