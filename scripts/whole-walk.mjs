@@ -4,7 +4,7 @@
  *
  *   URL=http://127.0.0.1:4173/ node scripts/whole-walk.mjs                  two sizes, two engines, one after another
  *   URL=... SIZE=393x659 ENGINE=webkit node scripts/whole-walk.mjs          one of the four
- *   PATHS=a,c      only these paths      TRACE=1    every step with its time
+ *   PATHS=a,c      only these paths (each must be available and named once)      TRACE=1    every step with its time
  *   OUT=<folder>   a picture of every place, and of the screen at the moment something went wrong
  *   WITHOUT_SKY=1  the app's own rooms alone, for a build that carries no new sky: the paths begin in Today, and those
  *                  that need the sky, the street or the mountains are left out
@@ -551,6 +551,7 @@ class Walk {
       );
     this.page = await this.context.newPage();
     const at = (url) => url.replace(this.url, '/').slice(0, 90);
+    this.page.on('crash', () => this.trouble.add(`${this.place}: page crashed`));
     this.page.on('pageerror', (e) =>
       this.trouble.add(`${this.place}: page error ${oneLine(e, 140)}`),
     );
@@ -603,6 +604,16 @@ class Walk {
   find(what) {
     return this.ask((q) => window.__eyes.find(q), what);
   }
+  async picture(options) {
+    try {
+      const bytes = await this.page.screenshot(options);
+      if (!bytes?.length) throw new Fault('missing picture');
+      return bytes;
+    } catch (error) {
+      this.trouble.add(`${this.place}: ${oneLine(error, 140)}`);
+      return null;
+    }
+  }
   async shot(name) {
     if (!this.out || (this.slow > 1 && !name.startsWith('fault'))) return;
     const number = String((this.shots += 1)).padStart(2, '0');
@@ -614,7 +625,7 @@ class Walk {
       scale: 'css',
       timeout: 5000 * this.slow,
     };
-    await this.page.screenshot(how).catch(() => {});
+    await this.picture(how);
   }
   async ground() {
     return tone(
@@ -697,6 +708,7 @@ class Walk {
       list.forEach((text) => map.set(text, [...new Set([...(map.get(text) || []), place])]));
     add(this.wrong, wrong);
     add(this.aged, aged);
+    this.audited = true;
     await this.shot(place);
   }
   /** The sky stands, with all its stars. (The slow computer needs minutes for the last of them: there the walk goes on
@@ -881,8 +893,9 @@ async function film(w, bad) {
   const camera = (async () => {
     for (; watching; await sleep(15)) {
       const at = Date.now() - from;
-      const shot = await w.page.screenshot({ clip, scale: 'css', timeout: 4000 }).catch(() => null);
-      if (shot) band.push([at, shot]);
+      const shot = await w.picture({ clip, scale: 'css', timeout: 4000 });
+      if (!shot) break;
+      band.push([at, shot]);
     }
   })();
   const sky = await w.stands().finally(() => {
@@ -1430,18 +1443,20 @@ const walks = {
     await look2('after a reload ', ['today', 'study']);
   },
 
-  async i(w, bad) {
-    for (const [text, places] of w.wrong) bad(`${text} [${places.slice(0, 3).join(', ')}]`);
-    for (const text of w.trouble) bad(text);
+  async i(w) {
+    // When no earlier path has checked a screen, check the opening screen.
+    if (!w.audited) {
+      await w.home();
+      await w.audit('the first screen');
+    }
   },
 
-  async j(w, bad) {
+  async j(w) {
     await w.home();
     await w.menu();
     await w.touch({ sel: '#night-rooms [data-door=ginga-symbol]' }, 'All destinations in the menu');
     await w.nap(600);
     await w.audit('all destinations');
-    for (const [text, places] of w.aged) bad(`${text} [${places.slice(0, 3).join(', ')}]`);
   },
 };
 
@@ -1464,6 +1479,18 @@ async function walk(options, paths) {
         w.log('it stopped at', JSON.stringify({ ...where, names: names.length }));
         await w.shot(`fault ${key}`);
       }
+      // Include faults found after i, or on a subset that does not request i.
+      const last = key === paths.at(-1);
+      if (key === 'i' || last) {
+        for (const [text, places] of w.wrong)
+          faults.push(`${text} [${places.slice(0, 3).join(', ')}]`);
+        for (const text of w.trouble) faults.push(text);
+        w.wrong.clear();
+        w.trouble.clear();
+      }
+      if (last && !w.rooms)
+        for (const [text, places] of w.aged)
+          faults.push(`${text} [${places.slice(0, 3).join(', ')}]`);
       if (faults.length) failed += 1;
       const seconds = Math.round((Date.now() - start) / 1000);
       console.log(
@@ -1471,8 +1498,14 @@ async function walk(options, paths) {
       );
     }
   } finally {
-    await Promise.race([w.browser?.close().catch(() => {}), sleep(5000)]);
+    await Promise.race([
+      w.browser?.close(),
+      sleep(5000).then(() => {
+        throw new Fault('browser did not close within 5 s');
+      }),
+    ]);
   }
+  if (w.trouble.size) throw new Fault([...w.trouble].join(' | '));
   const seconds = Math.round((Date.now() - w.t0) / 1000);
   console.log(
     `${w.tag} ${failed ? `${failed} of ${paths.length} paths failed` : `all ${paths.length} paths ok`} in ${seconds} s`,
@@ -1496,18 +1529,21 @@ async function main() {
     console.error('need URL=http://… (a finished whole app)');
     return 2;
   }
+  const rooms = WITHOUT_SKY === '1';
+  const slow = SLOW === '1' ? 4 : Math.max(1, Number(SLOW) || 1);
+  const available = Object.keys(PATHS).filter(
+    (key) => (!rooms || PATHS[key][1]) && (slow === 1 || key !== 'f'),
+  );
+  const wanted = only?.split(',').map((key) => key.trim());
+  const paths = wanted ? available.filter((key) => wanted.includes(key)) : available;
+  if (!paths.length || (wanted && paths.length !== wanted.length)) {
+    console.error(`Invalid PATHS: choose one or more of ${available.join(',')}, each only once`);
+    return 2;
+  }
   process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1'; // a picture shows the screen as it stands, without waiting for a font
   const need = createRequire(import.meta.url);
   const tools = { playwright: need('playwright'), PNG: need('pngjs').PNG };
   if (OUT) mkdirSync(OUT, { recursive: true });
-  const rooms = WITHOUT_SKY === '1';
-  const slow = SLOW === '1' ? 4 : Math.max(1, Number(SLOW) || 1);
-  const paths = Object.keys(PATHS).filter(
-    (key) =>
-      (!rooms || PATHS[key][1]) &&
-      (slow === 1 || key !== 'f') &&
-      (!only || only.split(',').includes(key)),
-  );
   let failed = 0;
   let broken = false;
   for (const size of SIZE ? [SIZE] : SIZES)

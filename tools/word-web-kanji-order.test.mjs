@@ -837,32 +837,31 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
 });
 
 test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
+  // as the app builds it: the graded words first, the easiest level first, then the shorter ones
+  const rank = (w) => (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
+  const listed = [
+    ...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)]),
+  ];
+  const kanjiWords = {};
+  const source = [
+    corridorDeclarations('corridor.js', ['livingWorldHost']),
+    corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
+    corridorDeclarations('modules/learner.mjs', [
+      'listedLevelNumber',
+      'levelDistance',
+      'nearLevelFirst',
+    ]),
+  ].join('\n');
   const under = (level, ch, limit) => {
-    // as the app builds it: the graded words first, the easiest level first, then the shorter ones
-    const rank = (w) =>
-      (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
-    const kanjiWords = {
-      [ch]: [...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)])]
-        .filter((w) => w.includes(ch))
-        .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)),
-    };
+    kanjiWords[ch] ??= listed
+      .filter((w) => w.includes(ch))
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
     const context = vm.createContext({
       D: { ...D, kanjiWords },
       learnerGlosses,
       learnerLevel: () => level,
     });
-    vm.runInContext(
-      [
-        corridorDeclarations('corridor.js', ['livingWorldHost']),
-        corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
-        corridorDeclarations('modules/learner.mjs', [
-          'listedLevelNumber',
-          'levelDistance',
-          'nearLevelFirst',
-        ]),
-      ].join('\n'),
-      context,
-    );
+    vm.runInContext(source, context);
     return [...vm.runInContext('livingWorldHost()', context).findWords(ch, limit)];
   };
   const level = (word) => D.words[word]?.jlpt ?? (Number(D.dict[word].jlpt?.slice(1)) || null);
@@ -879,4 +878,120 @@ test('the Living World: the words under a kanji stand nearest the level first; n
   // the same words, each with its reading and meaning, in another order
   const all = (want) => under(want, '生', 999).map((row) => JSON.stringify(row));
   expect(all('N1').sort()).toEqual(all(null).sort());
+});
+
+/** The real page of the older news over the real archive, with the smallest page that keeps what is put on it. */
+function olderNews(level, { articles, open = [] } = {}) {
+  const NEAR = ['BAND_LEVEL', 'NOT_NEAR_LEVEL', 'nearArchive', 'archiveNear', 'archiveRow'];
+  const el = (tag, cls, text) => ({
+    tag,
+    cls: cls || '',
+    text,
+    kids: [],
+    dataset: {},
+    append(...kids) {
+      this.kids.push(...kids.filter(Boolean));
+    },
+    setAttribute() {},
+    addEventListener() {},
+  });
+  const context = vm.createContext({
+    D: { archive: articles || json('data/articles/archive-index.json').articles },
+    S: { archiveYears: new Set(open), readDone: {} },
+    ROOM_NAMES: { rooms: { archive: ['記事の書庫', 'Older news'] } },
+    el,
+    bi: () => true,
+    tx: (ja, en) => en,
+    owns: (object, key) => Object.hasOwn(object, key),
+    learnerLevel: () => level,
+    shelfPageHead: (page) => page.append(el('header', 'head')),
+  });
+  vm.runInContext(
+    [
+      corridorDeclarations('corridor.js', ['ISO_DAY', 'shelfDay', 'renderArchive']),
+      corridorDeclarations('modules/drift.mjs', ['byNewest']),
+      corridorDeclarations('modules/library.mjs', ['levelPhrase', ...NEAR], NEAR),
+      corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']),
+    ].join('\n'),
+    context,
+  );
+  const main = el('main');
+  vm.runInContext('renderArchive', context)(main);
+  const all = (node) => [node, ...node.kids.flatMap((kid) => (kid.kids ? all(kid) : []))];
+  const parts = main.kids[0].kids;
+  const near = parts.find((node) => node.dataset.nearLevel);
+  const rows = (node) => all(node).filter((one) => one.dataset.passage);
+  return {
+    parts: parts.map((node) => (node === near ? 'near' : node.cls)),
+    near: near && { level: near.dataset.nearLevel, rows: rows(near) },
+    title: near && all(near).find((node) => node.tag === 'h2')?.text,
+    list: rows(parts.at(-1)),
+    years: all(parts.at(-1))
+      .map((node) => node.dataset.year)
+      .filter(Boolean),
+  };
+}
+
+test('older news: a row of at most three near the chosen level stands above the list, which stays newest first', () => {
+  const archive = json('data/articles/archive-index.json').articles;
+  const bands = ['上級', '中級後半', '中級前半', '初級後半', '初級前半'];
+  const step = (id) => {
+    const { band } = archive.find((a) => a.id === id).grading.signals.jreadability;
+    return bands.findIndex((name) => band.startsWith(name)) + 1;
+  };
+  const dates = (ids) => ids.map((id) => archive.find((a) => a.id === id).date);
+  for (const [level, steps] of [
+    ['N1', [1, 1, 1]],
+    ['N2', [2, 2, 2]],
+    ['N3', [3, 3, 3]],
+    ['N4', [4, 3, 3]],
+  ]) {
+    const page = olderNews(level);
+    expect(page.parts, level).toEqual(['head', 'near', 'shelf-sec']);
+    expect(page.title).toBe('Near your level');
+    const ids = page.near.rows.map((row) => row.dataset.passage);
+    expect([page.near.level, ids.map(step)]).toEqual([level, steps]);
+    const nearest = dates(ids.filter((id) => step(id) === steps.at(-1)));
+    expect(nearest).toEqual([...nearest].sort().reverse());
+    const open = archive.filter((a) => step(a.id) === steps.at(-1) && !KEPT_OUT.includes(a.id));
+    const newest = dates(open.map((a) => a.id)).sort();
+    expect(nearest[0]).toBe(newest.at(-1));
+  }
+  // the same card as in the list: an article that stands in both is drawn alike
+  const { near, list } = olderNews('N2', { open: ['2026', '2025'] });
+  const twin = list.find((row) => row.dataset.passage === near.rows[0].dataset.passage);
+  expect(JSON.stringify(near.rows[0])).toBe(JSON.stringify(twin));
+});
+
+// swimsuit and gravure stories, crimes against people, bare result tables
+const KEPT_OUT = [45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map(
+  (id) => `wikinews:${id}`,
+);
+
+test('older news: some stories never stand in the row near the level, and all of them stay in the list', () => {
+  for (const level of ['N1', 'N2', 'N3', 'N4']) {
+    const ids = olderNews(level).near.rows.map((row) => row.dataset.passage);
+    expect(
+      ids.filter((id) => KEPT_OUT.includes(id)),
+      level,
+    ).toEqual([]);
+  }
+  const list = olderNews('N3', { open: ['2026'] }).list.map((row) => row.dataset.passage);
+  expect(KEPT_OUT.filter((id) => !list.includes(id))).toEqual([]);
+});
+
+test('older news: no level, or fewer than three articles within a step of it, and the page is as it was', () => {
+  const before = olderNews(null, { open: ['2026'] });
+  expect([before.parts, before.near]).toEqual([['head', 'shelf-sec'], undefined]);
+  // two of the 686 are at N5 or N4
+  expect(olderNews('N5').near).toBeUndefined();
+  const three = json('data/articles/archive-index.json').articles.slice(0, 2);
+  expect(olderNews('N1', { articles: three }).near).toBeUndefined();
+  for (const level of ['N1', 'N3', 'N5']) {
+    const page = olderNews(level, { open: ['2026'] });
+    expect(page.years).toEqual(before.years);
+    expect(page.list.map((row) => row.dataset.passage)).toEqual(
+      before.list.map((row) => row.dataset.passage),
+    );
+  }
 });
