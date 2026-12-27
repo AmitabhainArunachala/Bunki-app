@@ -370,6 +370,15 @@ export const ROWS = Object.freeze([
     land: { see: '[data-learn-section="decks"]' },
   },
   {
+    id: 'level-shelf',
+    ja: '本棚のやさしい版',
+    en: 'Easier versions on the bookshelf',
+    lineJa: 'N3を選ぶと、やさしいN3版のある記事は、本棚でもN3の記事と一緒に並び、カードからそのままN3版が開きます。もとの記事は、記事の中の切り替えで読めます。もとの記事を一度開くと、カードはもとの記事に戻ります。',
+    lineEn: 'Choose N3, and an article that has an easier N3 version stands with the N3 ones on the bookshelf, and its card opens that version. The original is one tap away inside the article. Once you have opened the original, the card shows the original again.',
+    go: '?room=shelf',
+    land: { see: '#shelf-reading-results .story-lead' },
+  },
+  {
     id: 'archive-level',
     ja: '古いニュースにも、レベルに近い記事',
     en: 'Older news near your level',
