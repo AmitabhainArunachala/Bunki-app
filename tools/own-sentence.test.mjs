@@ -1,0 +1,191 @@
+/* global URL, document, window, process */
+// A word saved from an article keeps the sentence it was tapped in, and only that word does. The place is settled from
+// the article and its grammar: after the te-form a kana いる is 居る (済んで い ます, 禁止 さ れ て いる). Two failures,
+// opposite to each other, were found on 2026-12-27:
+//   - い in 済んでいます was saved as 居る without its sentence (no `ctx`, `from` null), with not a word about it;
+//   - at れている the learner can open 要る "to be needed" from the list of entries read いる, and that card kept the
+//     sentence, which is 居る's.
+// Each is walked the way a learner does it: the article, the word, Save, and the app opened again.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { serve } from '../design/studio/dictionary/check.mjs';
+import { waitForAppRecord } from '../prototypes/corridor/tools/record-test-support.mjs';
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const IRU = '1577980'; // 居る, the auxiliary after the te-form
+const NEEDED = '1546640'; // 要る "to be needed", read いる too
+const CURVE = { id: 'bunki-read-n2-forgetting-curve', index: 431, sentence: '済んでいます' };
+const NEWS = { id: 'wikinews:1403', index: 350, sentence: '禁止されている' };
+
+let folder;
+let site;
+beforeAll(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'own-sentence-'));
+  for (const file of buildCorridorModules(REPO)) {
+    const path = join(folder, file.path.replace(/^\/+/, ''));
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.bytes);
+  }
+  writeFileSync(
+    join(folder, 'build-identity.json'),
+    '{"schemaVersion":1,"product":"KAIRO","files":[]}',
+  );
+  site = await serve(folder, join(REPO, 'prototypes/corridor'));
+}, 120_000);
+afterAll(async () => {
+  await site?.close();
+  if (folder && existsSync(folder)) rmSync(folder, { recursive: true, force: true });
+});
+
+describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
+  ['chromium', chromium, ['--mute-audio']],
+  ['webkit', webkit, []],
+])('a word saved from an article, %s', (name, engine, args) => {
+  let browser;
+  beforeAll(async () => {
+    browser = await engine.launch({ headless: true, args });
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  /** A learner with an empty record of their own, on a phone. */
+  async function learner() {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    await context.addInitScript(() => {
+      window.localStorage.setItem('kairo-ui-lang', 'en');
+      window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      window.localStorage.setItem('kairo-word-ladder-demo-v1', '1');
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    return { context, page, errors };
+  }
+  const read = async (page, article) => {
+    await page.goto(`${site.origin}/index.html?read=${encodeURIComponent(article.id)}`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    await page.locator(`#reader .tok[data-index="${article.index}"]`).waitFor();
+  };
+  /** The word's card: a tap for the reading, one for the English, one for the card; then the card as it settles. */
+  async function card(page, article) {
+    const word = page.locator(`#reader .tok[data-index="${article.index}"]`);
+    await word.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    for (let tap = 0; tap < 3 && !(await page.locator('#mini').count()); tap += 1) {
+      const rung = await word.getAttribute('data-ladder-rung');
+      await word.tap();
+      await page.waitForFunction(
+        ([index, rung]) =>
+          document.getElementById('mini') ||
+          document.querySelector(`#reader .tok[data-index="${index}"]`).dataset.ladderRung !== rung,
+        [article.index, rung],
+      );
+    }
+    await page.locator('#mini #mini-take:not([disabled])').waitFor();
+    await page.waitForFunction(
+      () => document.querySelector('#mini')?.getAttribute('aria-busy') !== 'true',
+    );
+    return (
+      await page.locator('#mini .mini-word').evaluate((n) => n.childNodes[0].textContent)
+    ).trim();
+  }
+  /** The sentence the word's page shows as the word's own, from the article it was opened in ('' when it shows none). */
+  const ownSentence = (page) =>
+    page.evaluate(() => {
+      const line = document.querySelector('#sheet .example[data-own] .example-ja');
+      if (!line) return '';
+      const copy = line.cloneNode(true);
+      for (const extra of copy.querySelectorAll('rt, rp, .tok-en, .tok-state')) extra.remove();
+      return copy.textContent.replace(/\s+/gu, '');
+    });
+  const row = (record) => (record.taken || []).find((r) => r.t === 'word' && r.id === 'いる');
+  const saved = (page) =>
+    waitForAppRecord(page, (record) => !!row(record), {
+      description: 'the いる card',
+      timeout: 15_000,
+    });
+
+  it('い in 済んでいます is saved as 居る with the sentence it stands in, and has it after the app is opened again', async () => {
+    const { context, page, errors } = await learner();
+    try {
+      await read(page, CURVE);
+      expect(await card(page, CURVE)).toBe('いる');
+      await page.locator('#mini #mini-take').click();
+      await page.locator('#mini #mini-review').click();
+      const kept = row(await saved(page));
+      expect(
+        { entry: kept.entrySeq, from: kept.from, ctx: kept.ctx },
+        'the card as Save wrote it',
+      ).toEqual({
+        entry: IRU,
+        from: { passage: CURVE.id, index: CURVE.index },
+        ctx: { p: CURVE.id, i: CURVE.index, scope: 'sent' },
+      });
+
+      // the app opened again: the same card, and the word's page leads with that sentence
+      await read(page, CURVE);
+      expect(row(await saved(page)).ctx).toEqual({ p: CURVE.id, i: CURVE.index, scope: 'sent' });
+      expect(await card(page, CURVE)).toBe('いる');
+      await page.locator('#mini .mini-word').click();
+      await page
+        .locator(`#sheet .dictionary-homograph[data-dictionary-entry="${NEEDED}"]`)
+        .waitFor();
+      expect(await ownSentence(page), 'the sentence of its own on the page of 居る').toContain(
+        CURVE.sentence,
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+
+  it('要る opened from the list at れている is saved without that sentence, which is 居る’s', async () => {
+    const { context, page, errors } = await learner();
+    try {
+      await read(page, NEWS);
+      expect(await card(page, NEWS)).toBe('いる');
+      await page.locator('#mini .mini-word').click();
+      const other = page.locator(`#sheet .dictionary-homograph[data-dictionary-entry="${NEEDED}"]`);
+      await other.first().waitFor();
+      expect(await ownSentence(page), 'the sentence of its own on the page of 居る').toContain(
+        NEWS.sentence,
+      );
+      await other.first().click();
+      await page
+        .locator(`#sheet .dictionary-homograph.active[data-dictionary-entry="${NEEDED}"]`)
+        .waitFor();
+      expect
+        .soft(await ownSentence(page), 'the page of 要る shows no sentence as its own')
+        .toBe('');
+      await page.locator('#sheet-take').click();
+      await page.locator('#vocabulary-list-popover #mini-review').click();
+      const kept = row(await saved(page));
+      expect(
+        { entry: kept.entrySeq, from: kept.from ?? null, ctx: kept.ctx ?? null },
+        'the card as Save wrote it',
+      ).toEqual({ entry: NEEDED, from: null, ctx: null });
+
+      await read(page, NEWS);
+      const again = row(await saved(page));
+      expect({ entry: again.entrySeq, ctx: again.ctx ?? null }).toEqual({
+        entry: NEEDED,
+        ctx: null,
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+});

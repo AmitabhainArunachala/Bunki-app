@@ -2911,6 +2911,37 @@ function exampleHoldsWord(tokens, identity) {
   return Array.isArray(tokens) && tokens.some((token) => exampleTokenIsWord(token, identity));
 }
 
+/** Whether a word is the one that stands at a place in an article. The place is settled once, from the article and its
+ * grammar, never from the entry a learner goes on to open there: its word is the entry the article names for the token,
+ * or else the one the reader's own door names (readingToken: a kana いる after the te-form is 居る, 済んで い ます). So a
+ * sentence belongs to its own word (い saved as 居る keeps it: the word the door itself opens stands there) and to no
+ * other (要る "to be needed", opened from the entries read いる at 禁止されて いる, does not). Where neither settles the
+ * place, a word that names an entry or a reading has to be proved by the token (spelling, reading, sense): the same
+ * spelling alone proves nothing, and no sentence is better than a wrong one. Only the quick dictionary's own word of
+ * that spelling stands by its spelling. */
+function wordStandsAt(node, p, index) {
+  const raw = p.tokens[index];
+  if (!D.exampleDesk && !(node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id)) return true;
+  const door = raw.sense?.seq || raw.seq ? null : readingToken(raw);
+  if (door?.seq && node.id === door.b && String(node.seq ?? '') === String(door.seq) &&
+      kataToHira(String(node.reading || '')) === kataToHira(String(door.r || tokenReading(door)))) return true;
+  const entry = door?.seq ?? door?.sense?.seq;
+  const placed = (token) => (token === raw && entry ? { ...raw, seq: String(entry) } : token);
+  const identity = exampleIdentity(node.id, node);
+  if (!D.exampleDesk) return exampleTokenIsWord(placed(S.passageId === p.id ? readerTokenAt(p.id, index) : raw), identity);
+  // A passage coordinate belongs to the word that was actually touched.
+  // A related spelling opened from the same sheet must not inherit it.
+  let found = placed(raw);
+  if (!exampleTokenIsWord(found, identity) && (identity.selected || found.s !== node.id)) {
+    found = placed(readerRenderedTokens(p, glossaryCrossRefPlan(p)).find(row => row.index === index)?.token);
+    if (!exampleTokenIsWord(found, identity)) return false;
+  }
+  const seq = node.seq ?? node.sense?.seq, liveSeq = found.sense?.seq ?? found.seq;
+  if (seq && liveSeq && String(seq) !== String(liveSeq)) return false;
+  if (node.sense?.k != null && found.sense?.k != null && node.sense.k !== found.sense.k) return false;
+  return !(node.reading && found.r && found.s === found.b && kataToHira(node.reading) !== kataToHira(found.r));
+}
+
 function bankExamplesFor(id, node = null, { includeSensitive = false } = {}) {
   const banked = D.exampleBank?.get(id);
   if (!banked?.length) return [];
@@ -3553,4 +3584,4 @@ function displayKunReading(reading) {
   return dot < 0 ? value : `${value.slice(0, dot)}（${value.slice(dot + 1)}）`;
 }
 
-export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, dictionaryFormHeadword, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };
+export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, dictionaryFormHeadword, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, wordStandsAt, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };

@@ -62,6 +62,7 @@ const terms = new Set([
   'たまる',
   '自動車',
   '節約',
+  'いる',
 ]);
 const byForm = new Map([...terms].map((k) => [k, []]));
 const bySeq = new Map();
@@ -85,8 +86,17 @@ const D = {
   passages: [],
 };
 const S = {};
-const env = { D, S, learnerSourceLabel: (p) => p.id, isBareReading: () => false };
-const api = runInNewContext(
+// These tests have no reader beside them: a place is what its token says (its tag, spelling, reading and sense).
+const env = {
+  D,
+  S,
+  learnerSourceLabel: (p) => p.id,
+  isBareReading: () => false,
+  readingToken: (token) => token,
+  glossaryCrossRefPlan: () => null,
+};
+/** The app's own declarations these tests run, with whatever a test adds, as one script. */
+const lifted = (...more) =>
   [
     corridorDeclarations('corridor.js', [
       'KATA_TO_HIRA_OFFSET',
@@ -127,9 +137,17 @@ const api = runInNewContext(
       'readerTokenAt',
       'readerJoinedToken',
       'exampleOrder',
+      'wordStandsAt',
+      'READER_COMPOUND_POS',
+      'readerCompoundEnd',
+      'readerRenderedTokens',
     ]),
+    ...more,
+  ].join('\n');
+const api = runInNewContext(
+  lifted(
     '({inflateExampleToken,exampleIdentity,exampleTokenIsWord,bankExamplesFor,wordExamples,exampleOrder,ownSentenceExample})',
-  ].join('\n'),
+  ),
   env,
 );
 const bank = (file) => data('proprietary_safe/examples/' + file);
@@ -384,6 +402,145 @@ test('a saved word and an encounter only carry the context of the occurrence act
     p.tokens[0] = { ...token('同形語のテスト', 'てすと'), c: false };
     assert.equal(api.ownSentenceExample({ t: 'word', id: '同形語のテスト', from }), null);
   } finally {
+    D.passages = [];
+  }
+});
+
+test('a place neither the article nor the grammar settles gives its sentence to no chosen entry, with the example desk too', () => {
+  const study = entry('ならう', 'ならう', '1333070');
+  const copy = entry('ならう', 'ならう', '1599680');
+  const plain = token('ならう', 'ならう', 'ならう', '動詞');
+  D.passages = [
+    { id: 'bare', tokens: [plain, token('。', '')] },
+    { id: 'tagged', tokens: [{ ...plain, seq: copy.seq }, token('。', '')] },
+  ];
+  try {
+    for (const desk of [undefined, {}]) {
+      D.exampleDesk = desk;
+      const bare = { passage: 'bare', index: 0 };
+      // no sentence is better than a wrong one: the same spelling proves nothing
+      assert.equal(api.ownSentenceExample({ ...study, from: bare }), null);
+      assert.equal(api.ownSentenceExample({ ...copy, from: bare }), null);
+      const tagged = { passage: 'tagged', index: 0 };
+      assert.equal(api.ownSentenceExample({ ...copy, from: tagged }).targetOffset, 0);
+      assert.equal(api.ownSentenceExample({ ...study, from: tagged }), null);
+    }
+  } finally {
+    delete D.exampleDesk;
+    D.passages = [];
+  }
+});
+
+test('the word at a place is settled by the article and its grammar, never by the entry opened from it', () => {
+  // the reader's own door, as the app draws it (the sense rules add nothing to a kana いる)
+  const reader = runInNewContext(
+    lifted(
+      corridorDeclarations('corridor.js', [
+        'TE_FORM_AUXILIARY',
+        'TE_FORM_NOTE',
+        'markTeFormAuxiliaries',
+      ]),
+      corridorDeclarations('modules/dictionary.mjs', [
+        'kanaIru',
+        'readingForm',
+        'readingAsksIndex',
+        'dictionaryAnsweredForm',
+        'dictionaryRowsReadAs',
+        'narrowLemmaEntries',
+        'dictionaryShardNumber',
+        'dictionaryShardId',
+        'teFormSenseGlosses',
+        'teFormAnswer',
+        'readingTokenEntry',
+        'readingToken',
+      ]),
+      '({ownSentenceExample,markTeFormAuxiliaries,readingToken,dictionaryShardId})',
+    ),
+    { ...env, senseDoor: (_token, door) => door },
+  );
+  const article = (id, file) => {
+    const tokens = data('articles/' + file).tokens;
+    reader.markTeFormAuxiliaries(tokens);
+    return { id, tokens };
+  };
+  const curve = article('bunki-read-n2-forgetting-curve', 'bunki-read-n2-forgetting-curve');
+  const news = article('wikinews:1403', 'wikinews-1403');
+  const iru = entry('いる', 'いる', '1577980'); // 居る, the auxiliary after the te-form
+  const needed = entry('いる', 'いる', '1546640'); // 要る "to be needed"
+  const senses = data('share_alike/dict-v2/' + reader.dictionaryShardId(iru.seq)).entries.find(
+    (row) => String(row[0]) === iru.seq,
+  );
+  assert.ok(senses, 'the dictionary holds the senses of 居る');
+  const spelled = (example) => example.tokens.map((t) => t.s).join('');
+  D.passages = [curve, news];
+  D.dictionaryDetails = new Map([[iru.seq, senses]]);
+  try {
+    for (const desk of [undefined, {}]) {
+      D.exampleDesk = desk;
+      for (const [p, at, s, text] of [
+        [curve, 431, 'い', '済んでいます'],
+        [news, 350, 'いる', '禁止されている'],
+      ]) {
+        const from = { passage: p.id, index: at };
+        assert.equal(p.tokens[at].s, s);
+        assert.equal(
+          p.tokens[at].seq ?? p.tokens[at].sense,
+          undefined,
+          'the article names no entry here',
+        );
+        // before the full dictionary has opened the door names no entry: neither has the sentence
+        D.dictionaryIndex = null;
+        try {
+          assert.equal(reader.readingToken(p.tokens[at]).seq, undefined);
+          assert.equal(reader.ownSentenceExample({ ...iru, from }), null);
+          assert.equal(reader.ownSentenceExample({ ...needed, from }), null);
+        } finally {
+          D.dictionaryIndex = index;
+        }
+        // after the te-form a kana いる is 居る: the sentence is 居る's, whichever entry is opened from there
+        const door = reader.readingToken(p.tokens[at]);
+        assert.equal(door.seq, iru.seq);
+        assert.ok(door.te?.length, 'the door is the auxiliary after the te-form');
+        const own = reader.ownSentenceExample({ ...iru, from });
+        assert.ok(own, `居る keeps its sentence at ${p.id} ${at}`);
+        assert.equal(own.tokens[own.targetOffset], p.tokens[at]);
+        assert.ok(spelled(own).includes(text), spelled(own));
+        assert.equal(reader.ownSentenceExample({ ...needed, from }), null);
+      }
+      // and so at every kana いる of these two articles: the word the reader opens there has its sentence, 要る none
+      let places = 0;
+      for (const p of [curve, news]) {
+        p.tokens.forEach((word, at) => {
+          if (word.b !== 'いる' || !/^[ぁ-ん]+$/u.test(word.s)) return;
+          const from = { passage: p.id, index: at };
+          const door = reader.readingToken(word);
+          assert.equal(door.seq, iru.seq, `${p.id} ${at}`);
+          const opened = { t: 'word', id: door.b, seq: door.seq, reading: door.r, from };
+          assert.ok(reader.ownSentenceExample(opened), `${p.id} ${at} ${word.s}`);
+          assert.equal(reader.ownSentenceExample({ ...needed, from }), null, `${p.id} ${at}`);
+          places += 1;
+        });
+      }
+      assert.ok(places >= 2, `${places} places`);
+      // an entry the article itself names for the token comes before the reader's door (which reads every kana いる as 居る)
+      const money = {
+        id: 'money',
+        tokens: [
+          token('金', 'かね'),
+          { ...token('が', 'が'), c: false, p: '助詞' },
+          { ...token('いる', 'いる', 'いる', '動詞'), seq: needed.seq },
+          { ...token('。', ''), c: false },
+        ],
+      };
+      D.passages = [curve, news, money];
+      const from = { passage: 'money', index: 2 };
+      assert.equal(reader.readingToken({ ...money.tokens[2], seq: undefined }).seq, iru.seq);
+      assert.equal(reader.ownSentenceExample({ ...needed, from }).targetOffset, 2);
+      assert.equal(reader.ownSentenceExample({ ...iru, from }), null);
+    }
+  } finally {
+    delete D.exampleDesk;
+    D.dictionaryDetails = new Map();
     D.passages = [];
   }
 });
