@@ -1,4 +1,4 @@
-/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone */
+/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone, setTimeout */
 // A word's art entry inside the app: it opens in the word's own page, from an article and from its address, speaks through
 // the app's own voice, writes nothing itself, gives way to the old page on one touch, and when anything about it is missing
 // the page is as it always was. The entry's content is invented (design/studio/dictionary/sample.mjs).
@@ -465,6 +465,40 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         await page.evaluate(() => document.querySelector('#sheet').dataset.art ?? null),
       ).toBeNull();
     });
+  }, 60_000);
+
+  it('keeps the page’s own text when the dictionary fails before the entry has arrived', async () => {
+    const late = async (route) => {
+      if (route.request().url().endsWith('/entry.json'))
+        await new Promise((r) => setTimeout(r, 2500));
+      if (!route.request().url().endsWith('/index.json')) return route.continue();
+      const only = structuredClone(index); // the one entry of its spelling: drawn before the dictionary has given its number
+      only.entries[0].sole = true;
+      return route.fulfill({ json: only });
+    };
+    await visit(
+      'phone',
+      async (page, open) => {
+        let refused = 0;
+        await page.route(/\/dict[^?]*\/[0-9a-f]{2}\.json/u, (r) => {
+          refused += 1;
+          return r.fulfill({ status: 503 });
+        });
+        const came = page.waitForResponse((r) => r.url().endsWith('/inu/entry.json'));
+        await open('犬');
+        await came;
+        await page.waitForTimeout(900);
+        expect(refused).toBeGreaterThan(0);
+        const seen = await page.evaluate(() => {
+          const sheet = document.querySelector('#sheet');
+          const art = Boolean(sheet.querySelector(':scope > .art-entry')?.shadowRoot);
+          return { said: sheet.dataset.art ?? null, art, text: sheet.innerText.trim().length };
+        });
+        expect(seen.said === 'on').toBe(seen.art);
+        if (!seen.art) expect(seen.text).toBeGreaterThan(20);
+      },
+      { route: late },
+    );
   }, 60_000);
 
   const other = (change) => (route) => {
