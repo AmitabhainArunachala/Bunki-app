@@ -30,24 +30,48 @@ function node(name, parent = null) {
 }
 const read = (path) =>
   readFileSync(new URL(`../prototypes/corridor/${path}`, import.meta.url), 'utf8');
-function room({ keep = true } = {}) {
+/** a screen of its own: what lies on it, the last on top. A point off the screen shows nothing, as in a browser. */
+function screenOf(document, size, ground) {
+  const lying = [];
+  document.defaultView = size;
+  document.elementFromPoint = (x, y) => {
+    if (x < 0 || y < 0 || x >= size.innerWidth || y >= size.innerHeight) return null;
+    const on = ({ left, top, width, height }) =>
+      x >= left && x < left + width && y >= top && y < top + height;
+    return lying.findLast((one) => on(one.box))?.node ?? ground(on);
+  };
+  document.querySelectorAll = () => lying.filter((one) => one.layer).map((one) => one.node);
+  return (node, box, { layer = false, under = false } = {}) => {
+    node.getBoundingClientRect = () => box;
+    lying[under ? 'unshift' : 'push']({ node, box, layer });
+    return node;
+  };
+}
+const FULL = { left: 0, top: 0, width: 393, height: 852 };
+function room({ keep = true, frameBox = FULL, screen = FULL } = {}) {
   const document = node('document');
   document.documentElement = node('html', document);
   document.body = node('body', document.documentElement);
   const root = node('app', document.body);
   const card = node('card', root);
   const box = node('engine box', root);
+  const scrim = node('scrim', document.body);
   const sheet = node('sheet', document.body);
   const row = node('button in the sheet', sheet);
-  const outer = { over: () => null };
-  const frame = {
-    size: { left: 0, top: 0, width: 393, height: 852 },
-    getBoundingClientRect: () => frame.size,
-    ownerDocument: { elementFromPoint: (x, y) => outer.over(y / 852) ?? frame },
+  const app = node('app document');
+  const frame = node('frame', app);
+  Object.assign(frame, { size: frameBox, ownerDocument: app });
+  frame.getBoundingClientRect = () => frame.size;
+  const win = {
+    document,
+    frameElement: frame,
+    innerWidth: frameBox.width,
+    innerHeight: frameBox.height,
   };
-  const win = { document, frameElement: frame, innerWidth: 393, innerHeight: 852 };
-  const inner = { over: () => null };
-  document.elementFromPoint = (x, y) => inner.over(y / 852) ?? card;
+  const inRoom = screenOf(document, win, () => card);
+  const inApp = screenOf(app, { innerWidth: screen.width, innerHeight: screen.height }, (on) =>
+    on(frame.size) ? frame : app,
+  );
   if (keep) keepCardKeys({ win, root });
   const engine = [];
   document.addEventListener('keydown', (event) => engine.push(event.key));
@@ -73,7 +97,22 @@ function room({ keep = true } = {}) {
     for (const at of path) if (!stopped) turn(at, false);
     return event;
   };
-  return { win, root, card, box, sheet, row, frame, inner, outer, engine, press, document };
+  return {
+    win,
+    root,
+    card,
+    box,
+    scrim,
+    sheet,
+    row,
+    app,
+    frame,
+    inRoom,
+    inApp,
+    engine,
+    press,
+    document,
+  };
 }
 /** the engine's own key handler, cut from its file, with a Today that Enter starts and a card that is turned and graded */
 function engineOn(r) {
@@ -109,9 +148,16 @@ function engineOn(r) {
   r.document.addEventListener('keydown', engine.onKey);
   return did;
 }
+const openSheet = (r) => {
+  r.inRoom(r.scrim, FULL);
+  r.inRoom(r.sheet, { left: 0, top: 452, width: 393, height: 400 }, { layer: true });
+};
+const CORNER = { left: 300, top: 12, width: 80, height: 60 };
 const LAYERS = {
-  "the room's own sheet": (r) => (r.inner.over = () => r.sheet),
-  'a dialog or page of the app': (r) => (r.outer.over = () => ({ name: 'dialog' })),
+  "the room's own sheet": openSheet,
+  'a narrow panel of the room': (r) => r.inRoom(r.sheet, CORNER, { layer: true }),
+  'a small dialog of the app': (r) => r.inApp(node('dialog', r.app), CORNER, { layer: true }),
+  'a page of the app': (r) => r.inApp(node('page', r.app), FULL),
   'a room put away': (r) => (r.frame.size = { left: 0, top: 0, width: 0, height: 0 }),
 };
 
@@ -138,7 +184,7 @@ describe('the card in the Study Room gets a key only when one sees it', () => {
     const walk = ({ keep, sheet, on = (r) => r.document.body }) => {
       const r = room({ keep });
       const did = engineOn(r);
-      if (sheet) r.inner.over = () => r.sheet;
+      if (sheet) openSheet(r);
       for (const key of ['Enter', ' ', '3']) r.press(key, on(r));
       return did;
     };
@@ -162,34 +208,68 @@ describe('the card in the Study Room gets a key only when one sees it', () => {
 
   it("the engine's own boxes keep their keys", () => {
     const r = room();
-    r.inner.over = () => r.box;
+    r.inRoom(r.box, FULL, { layer: true });
     r.press('3');
     expect(r.engine).toEqual(['3']);
   });
 
   it('a button of the layer still takes Enter and Space, and the engine hears neither', () => {
     const r = room();
-    r.inner.over = () => r.sheet;
+    openSheet(r);
     for (const key of ['Enter', ' ']) expect(r.press(key, r.row).prevented).toBe(false);
     expect(r.engine).toEqual([]);
   });
 
   it('Tab and the shortcuts of the browser keep their own work under a layer', () => {
     const r = room();
-    r.inner.over = () => r.sheet;
+    openSheet(r);
     expect(r.press('Tab').prevented).toBe(false);
     expect(r.press('r', r.document.body, { metaKey: true }).prevented).toBe(false);
     expect(r.engine).toEqual([]);
   });
 
-  it('a small thing on the glass covers nothing; more than half does', () => {
-    const r = room();
-    const small = { name: 'toast' };
-    r.outer.over = (part) => (part > 0.7 ? small : null);
-    expect(cardInSight(r)).toBe(true);
-    r.outer.over = (part) => (part > 0.4 ? small : null);
-    expect(cardInSight(r)).toBe(false);
+  it('a small thing that is no layer covers nothing; more than half does', () => {
+    const lay = (top) => {
+      const r = room();
+      r.inApp(node('line', r.app), { left: 0, top, width: 393, height: 852 - top });
+      return cardInSight(r);
+    };
+    expect(lay(600)).toBe(true);
+    expect(lay(400)).toBe(false);
   });
+
+  it('a layer left standing under the room, or off the screen, holds nothing', () => {
+    const r = room();
+    r.app.querySelectorAll = () => [under, away];
+    const under = node('dialog', r.app);
+    under.getBoundingClientRect = () => CORNER;
+    const away = node('dialog', r.app);
+    away.getBoundingClientRect = () => ({ left: 0, top: 900, width: 393, height: 400 });
+    expect(cardInSight(r)).toBe(true);
+  });
+
+  const SCREENS = {
+    'a frame taller than the window, at its top': [1280, 700, 0, 1600],
+    'a frame taller than the window, scrolled to its end': [1280, 700, -900, 1600],
+    'a low window': [1280, 320, 0, 852],
+    'the smallest phone, 320 wide': [320, 568, 0, 568],
+  };
+  for (const [name, [width, height, top, tall]] of Object.entries(SCREENS))
+    it(`${name}: nothing open, every key arrives; a sheet over it, none`, () => {
+      const at = {
+        screen: { left: 0, top: 0, width, height },
+        frameBox: { left: 0, top, width, height: tall },
+      };
+      for (const key of KEYS) {
+        const bare = room(at);
+        expect(bare.press(key).prevented).toBe(false);
+        expect(bare.engine).toEqual([key]);
+        const covered = room(at);
+        covered.inApp(node('page', covered.app), at.screen);
+        covered.press(key);
+        expect(covered.engine).toEqual([]);
+      }
+    });
 
   it('the page opened by itself, outside the app, keeps its keys', () => {
     const r = room();
