@@ -439,7 +439,7 @@ async function waitForVerifiedFontFill(page, base, scope, names) {
   const expected = [...INITIAL.entries]
     .filter(([path]) => /^fonts\/[^/]+\.woff2$/.test(path))
     .map(([path, entry]) => ({ url: `${base}${scope}${path}`, ...entry }));
-  if (expected.length !== 451) throw new Error(`Healthy font fixture changed: ${expected.length}`);
+  if (expected.length !== 452) throw new Error(`Healthy font fixture changed: ${expected.length}`);
   const started = Date.now();
   await until(
     () => page.evaluate(async ({ expected, names }) => {
