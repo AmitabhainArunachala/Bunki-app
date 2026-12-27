@@ -4578,10 +4578,9 @@ function barBack(id, cls, onBack, logged = false) {
   return button;
 }
 
-/** Home: the universe, in one press from any depth. Every bar carries it beside Back, the ribbon's 宙 is the same
- * door, and the Living World's bar has it too (John, 2026-12-17: "extremely hard to renavigate back to the universe
- * view or home screen from deep in there, have to hit back button a few times"). */
+/** Home and 宙 reach the universe in one press from any depth (John, 2026-12-17). */
 function goUniverse() {
+  const focusRead = S.view === 'drift' && S.driftDepth > 0 && keyboardActivated();
   if (S.view === 'reader' && S.passageId) {
     clearTimeout(readerPosTimer);
     void saveReaderPosition(S.passageId, Math.round(window.scrollY));
@@ -4599,7 +4598,7 @@ function goUniverse() {
   S.tabRoot = null;
   S.view = 'drift';
   if (S.driftDepth > 0) window.bunkiDriftSurface?.();
-  roomTransition(() => { render(); window.scrollTo(0, 0); });
+  roomTransition(() => { render(); window.scrollTo(0, 0); if (focusRead) focusScaleControl('#tab-read'); });
   syncWalkSentinel();
 }
 function barHome(id) {
@@ -5754,6 +5753,14 @@ export function skyHomeForVisit() {
     return true;
   };
 }
+function showScaleShelf(view) {
+  S.view = view; S.tabRoot = null;
+  withoutRoomTransition(render);
+  window.scrollTo(0, view === 'archive' ? S.archiveScroll : S.shelfScroll);
+  const door = view === 'archive' && S.scaleVisit?.passageId
+    ? `.archive-row[data-passage="${CSS.escape(S.scaleVisit.passageId)}"]` : '.scale-article-return';
+  focusScaleControl(`${door}, #app .scale-thread [data-scale-in]`, S.scaleVisit, ['#tab-read']);
+}
 function scaleOut() {
   const target = scaleOutTarget();
   if (!target || !scaleNavigationAllowed()) return false;
@@ -5799,10 +5806,7 @@ function scaleOut() {
     void saveReaderPosition(S.passageId, Math.round(window.scrollY));
     retireScaleDestination();
     S.dialogInvoker = null;
-    S.view = scaleShelfView(); S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, S.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(scaleShelfView());
   } else if (scale === 'shelf') {
     keepScroll();
     const home = S.scaleVisit;
@@ -5812,8 +5816,7 @@ function scaleOut() {
     retireScaleDestination();
     S.view = 'drift'; S.tabRoot = null;
     withoutRoomTransition(render);
-    // The live sky hides Drift's article button and has no rail. Prefer the real
-    // article star when painted. Read is its keyboard route on a live ground.
+    // On the live sky Read replaces the hidden article and rail.
     focusScaleControl('#drift-layer button[data-article-id], #app .scale-thread [data-scale-in]',
       S.scaleVisit, ['#tab-read', '#ginga-symbol']);
   }
@@ -5833,10 +5836,7 @@ function scaleIn(target = {}) {
       sentence: null, word: null, skyPlace: place || null, returnRequest: null, returnJob: null };
     retireScaleTransients();
     S.dialogInvoker = null;
-    S.view = scaleShelfView(D.passages.find(article => article.id === id)); S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, S.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(scaleShelfView(D.passages.find(article => article.id === id)));
     return true;
   }
   if (scale === 'shelf') {
@@ -5943,10 +5943,7 @@ function returnToScaleBead(bead) {
     replaceScalePages([], { paint: false });
     S.dialogInvoker = null;
     if (S.view !== bead.view) retireScaleDestination();
-    S.view = bead.view; S.tabRoot = null;
-    withoutRoomTransition(render);
-    window.scrollTo(0, bead.view === 'archive' ? S.archiveScroll : S.shelfScroll);
-    focusScaleControl('.scale-article-return, #app .scale-thread [data-scale-in]');
+    showScaleShelf(bead.view);
     return true;
   }
   if (bead.scale === 'room' && bead.view === S.view) {
@@ -45541,10 +45538,11 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   station.addEventListener('click', onClick);
   return station;
 }
-/** Into a tab's room, from the first screen or from another room: Back returns to the place the tab was pressed. */
+/** Read follows the retained visit, as a spread does. Other tabs open a detour. */
 function enterTab(tab, invoker, fromSky) {
   closeWorldPicker();
   S.navOpen = false;
+  if (fromSky && !S.driftDepth && tab.view === 'shelf' && scaleSource()) return scaleIn();
   S.tabRoot = fromSky ? null : tab.view;
   if (tab.view === 'search') { openSearchPage(); return; }
   const from = S.view === 'tray' ? S.trayFrom : { view: S.view, scroll: Math.round(window.scrollY) };

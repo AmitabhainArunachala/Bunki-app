@@ -3045,6 +3045,7 @@ test('registry restoration claims execute actual legacy returns after focus and 
       'scaleNavigationAllowed',
       'replaceScalePages',
       'focusScaleControl',
+      'showScaleShelf',
       'returnToScaleBead',
       'focusProseWord',
     ]
