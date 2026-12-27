@@ -60,8 +60,9 @@ const PRODUCER_PINS = Object.freeze({
   // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
   [`${P}build-standalone.mjs`]: '9cfc4f7b742b3763862a126cbdd53dcd12bb732436cdd89f6317e12ef50c6954',
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
+  // 2026-12-27: 現在の生 is せい, 'life'; the added reading and sense check read by someone other than its author.
   [`${P}verify-sense-truth.mjs`]:
-    'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
+    '4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d',
   [`${P}sense-grok-case.mjs`]: 'c9e641ce44634e2bf003d2c6a3a84c6539b0f5e25235e38e15596454d5fcbc67',
   [`${P}vh-voice-contracts.mjs`]:
     '9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e',
