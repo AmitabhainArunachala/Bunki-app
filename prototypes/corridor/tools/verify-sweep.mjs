@@ -37,12 +37,13 @@
  */
 /* global window, document, getComputedStyle, NodeFilter, innerWidth, innerHeight, localStorage */
 import assert from 'node:assert/strict';
+import { nativeHeading } from './native-shelf-proof.mjs';
 import { sweepExpectedIds } from '../../../scripts/ci/vh-visual-report-contracts.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { blockRosterHolds, scopeResult, shelfContract, shelfEvidence, shelfOrderCollection, shelfOrderVerdict, sweepSelection } from './vh-visual-contracts.mjs';
 import console from 'node:console';
 import process from 'node:process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
@@ -122,7 +123,7 @@ window.__SWEEP__ = {
   rows: () => D.passages.filter((p) => !String(p.file || '').startsWith('archive/')).map((p) => ({
     id: p.id, review: Object.hasOwn(p, 'review') ? p.review : null, pending: !!p.pendingVerification,
     sourceLabel: p.sourceLabel || '', learnerLabel: learnerSourceLabel(p), attribution: p.attribution || '', licence: p.licence || '',
-    title: p.title || '', titleEn: p.titleEn || '', context: p.context?.ja ?? null, authorLevel: p.authorLevel || null,
+    title: p.title || '', titleEn: p.titleEn || '', context: p.context?.ja ?? null, authorLevel: p.authorLevel || null, candidate: !!p.libraryCandidate,
     jlpt: p.readingFacets?.jlpt || null, addedAt: p.addedAt || null, lane: p.lane || null, date: p.date || '',
     folded: !!(p.adaptation?.basedOn && D.passages.some((x) => x.id === p.adaptation.basedOn && !String(x.file || '').startsWith('archive/'))),
     hidden: [p.authoring?.humanApproval, p.authoring?.writtenBy, p.authoring?.chosenBy].filter((v) => typeof v === 'string' && v),
@@ -159,17 +160,17 @@ window.__SWEEP__ = {
     removeMini(); S.stack = []; S.shelfFilters = { sort: 'today', topic: '', jlpt: level, grade: '', text: '' }; S.view = 'shelf'; render(); window.scrollTo(0, 0);
   },
   shelfCards: () => [...document.querySelectorAll('#shelf-reading-results .shelf-item')].map((n) => ({
-    id: n.dataset.passage, band: n.dataset.recommendation || '',
+    id: n.dataset.passage, band: n.dataset.recommendation || '', candidate: !!n.querySelector('.library-candidate-tag'),
     step: n.querySelector('.level-chip')?.dataset.level || '', chip: (n.querySelector('.level-chip')?.textContent || '').trim(),
   })),
   pageText: () => document.body.innerText,
-  openRow: async (id) => {
+  openRow: async (id, title) => {
     S.stack = []; S.strokes = null; closeVocabularyListPopover(); removeMini();
     const p = D.passages.find((x) => x.id === id);
     await ensureArticle(p);
     openPassage(id);
     const card = () => document.querySelector('#app main .reader-card');
-    for (let i = 0; i < 200 && !(S.view === 'reader' && card()?.querySelector('h1.view-title')?.textContent === p.title); i += 1)
+    for (let i = 0; i < 200 && !(S.view === 'reader' && card()?.querySelector('h1.view-title')?.textContent === title); i += 1)
       await new Promise((done) => requestAnimationFrame(done));
     const c = card();
     const kids = c ? [...c.children] : [];
@@ -441,6 +442,15 @@ const QUEUE_ORIGINALS = JSON.parse(readFileSync(resolve(REPO, 'docs/content/feed
 const ORIGINALS = QUEUE_ORIGINALS.map((row) => row.id);
 const SOURCE_SHELF_ROWS = JSON.parse(readFileSync(resolve(resolveCorridorSite(), 'data/articles/index.json'), 'utf8')).articles;
 const VH_SHELF_CONTRACT = shelfContract(SOURCE_SHELF_ROWS, QUEUE_ORIGINALS);
+// PROTOTYPE library110-20261110 (48b425b32): a served copy's shelf also lists the texts that wait for a choice — the rows of
+// data/articles/library-candidates/index.json in the built site — after the shelf's own readings, each tagged 候補 /
+// candidate; a built site without that file lists none. The roster holds both sets, each exact; the drops, the series and
+// the daily turn are the shelf's own readings' ("whose order they never touch").
+const CANDIDATE_INDEX = resolve(resolveCorridorSite(), 'data/articles/library-candidates/index.json');
+const CANDIDATES = existsSync(CANDIDATE_INDEX) ? JSON.parse(readFileSync(CANDIDATE_INDEX, 'utf8')).candidateRows : [];
+const CANDIDATE_IDS = CANDIDATES.map((row) => row.id);
+const SHELF_CONTRACT = { ...VH_SHELF_CONTRACT, expectedIds: [...VH_SHELF_CONTRACT.expectedIds, ...CANDIDATE_IDS] };
+const sameSet = (expected, seen) => expected.length === seen.length && new Set(seen).size === seen.length && expected.every((id) => seen.includes(id));
 const ORIGINAL_ROWS = new Map(QUEUE_ORIGINALS.map((row) => [row.id, row]));
 // the drops, newest first, each the hand-chosen rows of one addedAt day
 const DROP_DAYS = [...new Set(QUEUE_ORIGINALS.map((row) => row.addedAt))].sort().reverse();
@@ -464,6 +474,9 @@ const APART = [['bunki-read-n3-transistor-class', 'bunki-read-n3-honda-quarter']
   ['bunki-read-n3-transistor-class', 'bunki-read-n1-neocognitron'], ['bunki-read-n2-sleep-memory', 'bunki-read-n2-forgetting-curve'],
   // N2 · Kimi (FIXES-batch-3): the rule of 72 is also taught in N's Honda dialogue; keep the two apart
   ['bunki-read-n3-rule-of-72', 'bunki-read-n3-honda-quarter']];
+// 581be2e51: verify the printed heading against the packaged index, independently of the open page.
+const SHELF_TITLES = new Map([...SOURCE_SHELF_ROWS, ...CANDIDATES].map(row => [row.id, nativeHeading(row).ja]));
+const shownTitle = (row) => SHELF_TITLES.get(row.id);
 const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 async function shelfRowsAndCards(page, engine, lang) {
   const label = `${engine} ${lang} · N`;
@@ -476,7 +489,7 @@ async function shelfRowsAndCards(page, engine, lang) {
   const hidden = [...new Set(rows.flatMap((row) => row.hidden))];
   const drop = rows.filter((row) => ORIGINALS.includes(row.id)).map((row) => row.id);
   // the shelf as drawn on four days running — the daily turn's four offsets — every card in DOM order, today's six included
-  const collection = await shelfOrderCollection(page, VH_SHELF_CONTRACT, SOURCE_SHELF_ROWS, { engine, lang, days: [0, 1, 2, 3].map((n) => plusDays(day, n)),
+  const collection = await shelfOrderCollection(page, SHELF_CONTRACT, SOURCE_SHELF_ROWS, { engine, lang, days: [0, 1, 2, 3].map((n) => plusDays(day, n)),
     controls: MODE === 'verify' && !NEGATIVE, visit: async (d) => {
       await page.evaluate((x) => window.__SWEEP__.shelfOn(x), d);
       return page.evaluate(() => window.__SWEEP__.shelfCards());
@@ -491,7 +504,7 @@ async function shelfRowsAndCards(page, engine, lang) {
   await page.evaluate(() => window.__SWEEP__.shelfOn(null));
   const walked = [];
   for (const row of rows) {
-    const seen = await page.evaluate((id) => window.__SWEEP__.openRow(id), row.id);
+    const seen = await page.evaluate(([id, title]) => window.__SWEEP__.openRow(id, title), [row.id, shownTitle(row)]);
     walked.push({ row, seen });
   }
   await page.evaluate(() => window.__SWEEP__.visit('shelf'));
@@ -503,7 +516,9 @@ async function shelfRowsAndCards(page, engine, lang) {
   check(`${label} the shelf's hand-chosen articles are the queue's (${ORIGINALS.length}, in ${DROPS.length} drops: ${DROPS.map((ids, i) => `${DROP_DAYS[i]} ${ids.length}`).join(', ')})`,
     drop.length === ORIGINALS.length && ORIGINALS.length > 0 && DROPS.length >= 2, `${drop.length} of ${ORIGINALS.length}`, `S02/${label}`);
   // N2 · the series the shelf holds, from the rows alone; a series with a member in the newest drop gathers there
-  const seriesRows = rows.filter((row) => !row.folded && seriesOf(row));
+  const seriesRows = rows.filter((row) => !row.folded && !row.candidate && seriesOf(row));
+  // the rows the page holds as waiting for a choice are the built site's candidate rows, no more and no fewer
+  const heldCandidates = sameSet(CANDIDATE_IDS, rows.filter((row) => row.candidate).map((row) => row.id));
   const series = [...new Set(seriesRows.map((row) => seriesOf(row).key))].map((key) => seriesRows.filter((row) => seriesOf(row).key === key))
     .filter((group) => group.length > 1);
   const bookOrder = (a, b) => (seriesOf(a).work === seriesOf(b).work ? seriesOf(a).cut - seriesOf(b).cut
@@ -522,10 +537,15 @@ async function shelfRowsAndCards(page, engine, lang) {
     // the drops stand first, the newest whole (with what its series pulled in), then each older one whole; then the rest
     let at = 0;
     const drawnBlocks = blocks.map((block) => { const got = ids.slice(at, at + block.length); at += block.length; return got; });
-    const vhEvidence = shelfEvidence({ ...VH_SHELF_CONTRACT, ids });
+    const vhEvidence = shelfEvidence({ ...SHELF_CONTRACT, ids });
     const blocksOk = blocks.every((block, i) => blockRosterHolds(block, drawnBlocks[i])) && vhEvidence.blocks;
-    check(`${label} ${d}: N.exact-roster every non-folded shelf row appears exactly once`,
-      vhEvidence.roster, JSON.stringify(ids), `S03/${label}/${shelves.findIndex(row => row.day === d)}`);
+    // the cards wearing the tag are exactly the texts that wait for a choice, each once, and all of them follow the last
+    // of the shelf's own readings
+    const tagged = all.filter((c) => c.candidate).map((c) => c.id);
+    const firstTagged = all.findIndex((c) => c.candidate);
+    const candidatesHold = heldCandidates && sameSet(CANDIDATE_IDS, tagged) && (firstTagged < 0 || all.slice(firstTagged).every((c) => c.candidate));
+    check(`${label} ${d}: N.exact-roster every non-folded shelf row appears exactly once, and after them each text that waits for a choice (${CANDIDATE_IDS.length}), tagged, exactly once`,
+      vhEvidence.roster && candidatesHold, `${tagged.length} of ${CANDIDATE_IDS.length} tagged, the first at ${firstTagged} · ${JSON.stringify(ids)}`, `S03/${label}/${shelves.findIndex(row => row.day === d)}`);
     const adjustedDrop = blocks.flat();
     const firstOther = ids.findIndex((id) => !adjustedDrop.includes(id));
     const lastDrop = Math.max(...adjustedDrop.map((id) => ids.indexOf(id)));
@@ -639,7 +659,7 @@ async function shelfRowsAndCards(page, engine, lang) {
   const rowTrouble = [];
   for (const { row, seen } of walked) {
     const problems = [];
-    if (seen.title !== row.title) problems.push('not opened');
+    if (!shownTitle(row) || seen.title !== shownTitle(row)) problems.push('not opened');
     if (seen.chips.length !== 1 || (levelOf(row) && seen.chips[0] !== levelOf(row))) problems.push(`level ${seen.chips.join('/')}`);
     if (row.context) {
       const [line] = seen.contexts;

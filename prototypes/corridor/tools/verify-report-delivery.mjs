@@ -14,7 +14,7 @@
  *   4. when the browser blocks the window, the report is saved with a working
  *      "Send to GitHub" link (the path for reports saved by earlier versions);
  *   5. "Copy report text" copies the same issue text (Chromium only);
- *   6. no console errors, and no request to the host's /api/ (Hfix-1B, H0-4).
+ *   6. no console errors, and no report traffic to the host's /api/ (Hfix-1B, H0-4).
  * and for the relay (services/report-relay):
  *   7. the setup link, pasted in Settings (as in a home-screen app) or opened in
  *      the browser, sets up the device and leaves the address; an opened link
@@ -95,6 +95,35 @@ const scenario = async (name, body) => {
   }
 };
 
+// The static host also serves a discovery file shared by the day shelf and
+// speech. Require its exact, bodyless read once per document. A duplicate,
+// a query or any other API call (including /api/config) is still a failure.
+function observeHostApi(context, page, origin) {
+  const visits = [], unexpected = [];
+  let openingSheet = false;
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== origin) return;
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) visits.push(false);
+    if (!url.pathname.startsWith('/api/')) return;
+    if (!openingSheet && visits.at(-1) === false && request.frame() === page.mainFrame() &&
+        request.method() === 'GET' && request.resourceType() === 'fetch' &&
+        url.href === `${origin}/api/voice-route.json` && request.postDataBuffer() === null &&
+        !request.headers().authorization) {
+      visits[visits.length - 1] = true;
+      return;
+    }
+    unexpected.push(`${request.method()} ${url.pathname}`);
+  });
+  return {
+    beforeOpen() { openingSheet = true; },
+    result: (expected) => [
+      openingSheet && visits.length === expected && visits.every(Boolean) && !unexpected.length,
+      `discovery reads ${visits.filter(Boolean).length}/${visits.length} visits, expected ${expected}. Unexpected: ${unexpected.join(' | ') || 'none'}`,
+    ],
+  };
+}
+
 // An opened setup link waits in Settings, naming its host; Set up stores it and reloads.
 async function acceptSetupLink(page) {
   await page.goto(setupLink().replace('index.html?', 'index.html?entry=shelf&'), { waitUntil: 'load' });
@@ -104,9 +133,10 @@ async function acceptSetupLink(page) {
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30_000 });
 }
 
-async function openSheet(page, beforeProbe, locale = 'en') {
+async function openSheet(page, beforeProbe, locale = 'en', beforeOpen) {
   await page.goto(`${host.origin}/index.html?entry=shelf&ui=${locale === 'ja' ? 'ja' : 'bi'}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30_000 });
+  beforeOpen?.();
   await page.locator('#bunki-report-bug').click();
   await page.locator('#br-actual').waitFor();
   if (beforeProbe) await beforeProbe();
@@ -133,6 +163,17 @@ const issueOf = (address) => {
   return { base: `${url.origin}${url.pathname}`, title: url.searchParams.get('title') || '', body: url.searchParams.get('body') || '', labels: url.searchParams.get('labels'), length: address.length };
 };
 
+
+// A late hostBuild replaces the form once, even with the service probe held.
+// Let the real build reach the draft before planting faults in that DOM.
+async function waitForReportBuild(page) {
+  if (!/^[a-f0-9]{40}$/.test(identity.gitSha)) return; // an unversioned copy has no build to adopt
+  await page.waitForFunction(({ gitSha, artifactSha256 }) => {
+    const text = document.querySelector('#br-form #br-exact')?.textContent;
+    const build = text && JSON.parse(text).context?.build;
+    return build?.git_sha === gitSha && build.artifact_sha256 === artifactSha256;
+  }, { gitSha: identity.gitSha, artifactSha256: identity.artifactSha256 });
+}
 
 async function observeCopy(page, options = {}) {
   const button = page.locator('#br-form .br-primary');
@@ -181,15 +222,12 @@ try {
       //   answer rather than a fault, so only there is it excused in the console.
       // · holdRelay (Hfix-1B's "relay answering late", in VH-1's held form): a relay set up on this device whose config is held
       //   until released, then passed through to the relay.
-      // · asked (Hfix-1B): every request to this host's /api/.
+      // · hostApi (Hfix-1B): account for every request to this host's /api/.
       const fresh = async ({ blockWindows = false, holdProbe = false, holdRelay = false } = {}) => {
         let releaseProbe = () => {}, releaseRelay = () => {};
         const probe = new Promise(done => { releaseProbe = done; });
         const relayAnswer = new Promise(done => { releaseRelay = done; });
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-        // every request to this host's /api/ (Hfix-1B, H0-4: a device not set up asks no service there)
-        const asked = [];
-        context.on('request', (request) => { const url = new URL(request.url()); if (url.origin === host.origin && url.pathname.startsWith('/api/')) asked.push(`${request.method()} ${url.pathname}`); });
         if (holdProbe) await context.addInitScript(() => { window.__BUNKI_MAINTENANCE_URL__ = location.origin; });
         if (holdProbe) await context.route(`${host.origin}/api/config`, async (route) => {
           await probe;
@@ -204,6 +242,7 @@ try {
         if (engine === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: host.origin });
         if (blockWindows) await context.addInitScript(() => { window.open = () => null; });
         const page = await context.newPage();
+        const hostApi = observeHostApi(context, page, host.origin);
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         // Hfix-1B (H0-4): no exception for the host's /api/config on a page that declares no service (the sheet no longer asks
@@ -212,7 +251,7 @@ try {
           const url = message.location()?.url || '';
           if (message.type() === 'error' && !/favicon\.ico$/.test(url) && !(holdProbe && /\/api\/config$/.test(url))) errors.push(message.text());
         });
-        return { context, page, errors, asked, releaseProbe, releaseRelay };
+        return { context, page, errors, hostApi, releaseProbe, releaseRelay };
       };
 
       // Q's approved Send/送る copy, real held probe, and public disclosure under Details.
@@ -222,6 +261,7 @@ try {
           await openSheet(page,async()=>{
             const state=await observeCopy(page,{locale,pending:true});
             check(`${engine}/${locale}/pending-copy`,Object.values(state.assertions).every(Boolean),JSON.stringify(state));
+            await waitForReportBuild(page);
             await copyControl(page,{name:'fallback-advertised-before-probe',engine,locale,options:{locale,pending:true},kills:['delivery'],mutate:button=>button.evaluate(node=>{node.dataset.delivery='github';})});
             releaseProbe();
           },locale);
@@ -322,11 +362,11 @@ try {
         }
         // Hfix-1B (H0-4), rewritten on purpose: this row pinned the old probe (the host's /api/config, answered late, with
         // GitHub held back until its 404). A device not set up now asks no service: its first frame offers the prefilled
-        // page, and the host's /api/ is never asked. The hold for a service that may still answer is kept where a service
+        // page, and the sheet never asks this host's /api/. The hold for a service that may still answer is kept where a service
         // can exist: a page that declares one (above) and a relay set up on this device (the "relay answering late" scenario).
-        const { context, page, errors, asked } = await fresh({ blockWindows: true });
+        const { context, page, errors, hostApi } = await fresh({ blockWindows: true });
         let firstLabel = '';
-        await openSheet(page, async () => { firstLabel = await page.locator('#br-form .br-primary').getAttribute('data-delivery'); });
+        await openSheet(page, async () => { firstLabel = await page.locator('#br-form .br-primary').getAttribute('data-delivery'); }, 'en', hostApi.beforeOpen);
         check(`${engine} · with no service set up, the sheet offers the prefilled GitHub page from its first frame`,
           firstLabel === 'github', `first frame: ${firstLabel}`);
         await page.locator('#br-actual').fill('Saved while the window was blocked.');
@@ -349,7 +389,7 @@ try {
         const listed = await page.locator('.br-report-list .br-status').first().textContent();
         check(`${engine} · My reports lists it as opened on GitHub`, listed === 'Opened on GitHub', listed);
         check(`${engine} · with no service set up, the sheet asked this host's /api/ nothing (open, save, send, list)`,
-          asked.length === 0, asked.join(' | '));
+          ...hostApi.result(1));
         check(`${engine} · no console errors (blocked window)`, errors.length === 0 && declaredErrors.length === 0, [...declaredErrors, ...errors].join(' | '));
         await context.close();
       });
@@ -486,9 +526,10 @@ try {
       //      INT-VH: the relay's config is held until the pending sheet is read (VH-1's held form of a late answer, as its own
       //      held probe replaced a 2.5 s delay), then released; the rows and their predicates are Hfix-1B's
       await scenario(`${engine} · relay answering late`, async () => {
-        const { context, page, errors, asked, releaseRelay } = await fresh({ holdRelay: true });
+        const { context, page, errors, hostApi, releaseRelay } = await fresh({ holdRelay: true });
         try {
           await acceptSetupLink(page);
+          hostApi.beforeOpen();
           await page.locator('#bunki-report-bug').click();
           await page.locator('#br-actual').waitFor();
           const pending = await page.locator('#br-form .br-primary').getAttribute('data-delivery');
@@ -496,7 +537,7 @@ try {
           releaseRelay();
           const ready = await page.waitForFunction(() => document.querySelector('#br-form .br-primary')?.textContent === 'Send report', null, { timeout: 15_000 }).then(() => true, () => false);
           check(`${engine} · once the relay answers, the sheet sends reports itself`, ready, await sheetState(page));
-          check(`${engine} · the relay is asked; this host's /api/ is not`, asked.length === 0, asked.join(' | '));
+          check(`${engine} · the relay is asked; this host's /api/ is not`, ...hostApi.result(2));
           check(`${engine} · no console errors (relay answering late)`, errors.length === 0, errors.join(' | '));
         } finally {
           releaseRelay();

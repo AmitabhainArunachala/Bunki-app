@@ -34,6 +34,7 @@ import { SPEAK_PROFILE } from './nihongo-speech/audio/speak-keys.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isVoiceKey, normaliseSpeechText, voiceSeed } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
 import { hostOffline, hostRoutes } from './host.mjs';
+import { VOICE_GAIN_DB } from './voice-level.mjs';
 
 const CODE = /^[A-F0-9]{12}$/;
 const LEARNER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -217,6 +218,8 @@ export function createDeviceTokenStore(env = globalThis) {
 }
 
 /* ------------------------------------------------------------------ the recordings a host carries as files */
+// Host lists may outlive a voice. Keep their indices intact for both the seed and numbered rows.
+const recordingVoice = (id) => typeof id === 'string' && Object.hasOwn(VOICE_GAIN_DB, id);
 const SIDES = /[〜～…\s]+/gu;
 /** A reading as it sounds: コピー and こぴー are one, and so are ～そく and そく. */
 const sounds = (text) => text.replace(SIDES, '').replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
@@ -254,7 +257,9 @@ export function createRecordings(list, at) {
   const { rows, voices, model, sentences = '', others = '', edition = '' } = list || {};
   if (list?.schemaVersion !== 1 || typeof rows !== 'string' || typeof model !== 'string' || !Array.isArray(voices) || !voices.length) return null;
   const voiceOf = (voiceKey) => parseInt(sha256(voiceSeed(voiceKey)).slice(0, 8), 16) % voices.length;
+  const rowVoice = (row) => row[2] ? Number(row[2]) : null;
   const file = (spoken, voice) => {
+    if (!recordingVoice(voices[voice])) return null;
     const name = sha256(JSON.stringify([spoken, voices[voice], model]));
     return { name, url: new URL(`${name}.mp3`, at).href, voiceId: voices[voice], key: `recording ${edition}|${name}` };
   };
@@ -268,16 +273,21 @@ export function createRecordings(list, at) {
     const said = (row) => row[0] || label;
     const row = mine.find((one) => said(one) === reading) || mine.find((one) => sounds(said(one)) === sounds(reading)) ||
       (mine.length === 1 && PATTERN.test(label) && bare(label) === bare(reading) ? mine[0] : null);
-    return row ? { spoken: row[1] === '=' ? said(row) : row[1] || asWritten(label), voice: row[2] ? Number(row[2]) : null } : null;
+    return row ? { spoken: row[1] === '=' ? said(row) : row[1] || asWritten(label), voice: rowVoice(row) } : null;
   }
   function sentenceOf(text, own, every) {
     for (let i = 0; i < (every ? voices.length : 1); i += 1) {
-      const voice = (own + i) % voices.length, plain = file(text, voice), start = plain.name.slice(0, 8);
+      const voice = (own + i) % voices.length, plain = file(text, voice);
+      if (!plain) continue;
+      const start = plain.name.slice(0, 8);
       const line = others.indexOf(`\n${start}|`);
       if (line >= 0) {
         const [, from, many, kana, other] = others.slice(line + 1, (others.indexOf('\n', line + 1) + 1 || others.length + 1) - 1).split('|');
         const whose = other ? Number(other) : voice;
-        if (whose === own || every) return file(from ? text.slice(0, from) + kana + text.slice(Number(from) + Number(many)) : text, whose);
+        if (whose === own || every) {
+          const corrected = file(from ? text.slice(0, from) + kana + text.slice(Number(from) + Number(many)) : text, whose);
+          if (corrected) return corrected;
+        }
         continue;
       }
       if (named(sentences, start)) return plain;
@@ -288,8 +298,9 @@ export function createRecordings(list, at) {
     edition,
     together(voiceKey, readings) {
       if (!isVoiceKey(voiceKey) || !voiceKey.startsWith('word:')) return '';
-      const printed = new Set(readings.map(sounds));
-      const fits = rowsAt(voiceKey.slice(5)).map((row) => row[0]).filter((said) => said.includes('、') && said.split('、').every((one) => printed.has(sounds(one))));
+      const printed = new Set(readings.map(sounds)), own = voiceOf(voiceKey);
+      const fits = rowsAt(voiceKey.slice(5)).filter((row) => recordingVoice(voices[rowVoice(row) ?? own]))
+        .map((row) => row[0]).filter((said) => said.includes('、') && said.split('、').every((one) => printed.has(sounds(one))));
       return fits.sort((a, b) => b.split('、').length - a.split('、').length)[0] || '';
     },
     find({ text, reading = '', voiceKey, word = '', single = false, any = false, lone = false } = {}) {
@@ -298,7 +309,7 @@ export function createRecordings(list, at) {
       const row = label ? rowOf(label, reading || text) : null;
       if (row) {
         const voice = row.voice ?? (word ? voiceOf(`word:${word}`) : own);
-        return row.spoken && voices[voice] && (voice === own || single || any || lone) ? file(row.spoken, voice) : null;
+        return row.spoken && (voice === own || single || any || lone) ? file(row.spoken, voice) : null;
       }
       return sentenceOf(text, own, any || single || text === label);
     },
@@ -396,7 +407,7 @@ export function appVoiceEndpoint(env = globalThis) {
     kept(text, voiceKey) {
       if (!shelf.kept || makesNew()) return null;
       const { names, voices, model } = shelf.kept, voice = voices[parseInt(sha256(voiceSeed(voiceKey)).slice(0, 8), 16) % voices.length];
-      return named(names, sha256(JSON.stringify([text, voice, model])).slice(0, 8));
+      return recordingVoice(voice) && named(names, sha256(JSON.stringify([text, voice, model])).slice(0, 8));
     },
     /** One recording's bytes. A recording that was corrected keeps its name, so the browser asks whether it is the same. */
     async load(file, { signal } = {}) {

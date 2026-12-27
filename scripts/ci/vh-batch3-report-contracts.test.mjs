@@ -1,6 +1,7 @@
 /** Source and receipt checks. Synthetic fixtures are never runtime acceptance evidence. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -956,6 +957,45 @@ test('E2 baseline admission rejects caller pins, old heads, reversed hash order 
       mutate(f);
       assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
     }
+});
+test('X13 reverses the dock while preserving the covered-reader guard in the baseline', () => {
+  const head = '9fab67468d595dd365488db3936739f9f68179f0';
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const parent = join(homedir(), '.dharma', 'bunki', 'vh-batch3-consumer-tests');
+  mkdirSync(parent, { recursive: true });
+  const out = mkdtempSync(join(parent, 'base-reader-'));
+  const dir = join(out, 'e2-base');
+  try {
+    execFileSync(process.execPath, [E2_BASE_TOOL, '--head', head, '--out', dir], { cwd: root });
+    const css = readFileSync(join(dir, 'editorial.css'), 'utf8');
+    const guard = '#app > main[inert]:has(~ #sheet) > #layers-mark { display: none; }';
+    assert.equal(css.split(guard).length, 2);
+    assert(
+      css.includes(
+        "body.has-primary-tabs[data-view='reader'] .layers-mark { bottom: calc(var(--nav-clearance) + 8px); }",
+      ),
+    );
+    assert(!css.includes('/* Hfix-2e2 · X-13'));
+    const baseline = JSON.parse(readFileSync(join(dir, 'base.json'), 'utf8'));
+    for (const file of E2_BASE_FILES)
+      writeFileSync(
+        join(out, file.split('/').at(-1)),
+        execFileSync('git', ['show', `${head}:${file}`], { cwd: root, maxBuffer: 1 << 25 }),
+      );
+    const pins = {
+      suite: 'hfix2e2',
+      identity: { gitSha: head },
+      rootDir: root,
+      siteDir: out,
+      sources: { [E2_BASE_TOOL]: sha },
+      baseline,
+    };
+    readBatch3Base(out, pins);
+    writeFileSync(join(dir, 'editorial.css'), css.replace(guard, ''));
+    assert.throws(() => readBatch3Base(out, pins), /Foreign E2 baseline editorial.css/u);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 test('E2 base files are checked against independent expected bytes, not a self-consistent caller manifest', () => {
   const parent = join(homedir(), '.dharma', 'bunki', 'vh-batch3-consumer-tests');

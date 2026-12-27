@@ -1,12 +1,16 @@
 {
   "schemaVersion": 1,
   "sourceOnly": true,
-  "sourceHead": "e0267fbbc17731a2eaf965e99467a096f988a2e1",
-  "sourceSha256": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c",
+  "sourceHead": "a185361ec45efe11f9474bce9c900c2e40b47bca",
+  "sourceSections": {
+    "narration": "17a4f07596db7f15a91f7facd689255bd4965f57d9d6d8e14956a4216e956436",
+    "recorded": "bf64e6f1f8a2017abeef0b6f042694687a54f45fc4a563c3afb6642cc8cba3ca",
+    "bar": "65b76078f431dd8cca3f7a87fc355a13666e31bace85284b4b0c0bf095da4ad3",
+    "prose": "6272ea0f189df10a9a7ad2d47ce9668542618020b627710819ab88c0ee8e0d36",
+    "voice": "02bc5c583f84513a282b9ed2161697b2e75724d9476af7034e641f23be6f6b26",
+    "word": "b47f6468584babaa9edb5ca723784a1d54d5fea10bbca694838c11adbf162faa"
+  },
   "sourcePins": {
-    "prototypes/corridor/corridor.js": "c52836a9374677e62f02b4dc6ae3ad52bfb7253c240c3b9b6c9d19729e553d6c",
-    "prototypes/corridor/modules/voice.mjs": "99ba68a256a8d8ceb12d65ee4ee8a0e40d35b79fd9f3827f8631c3a9d2d6b12a",
-    "prototypes/corridor/modules/word-entry.mjs": "a91dd69989174fcb6c0b6a68623b30e58e9edc9787df82f75f5e1d4b0cc0bd45",
     "prototypes/corridor/device-voice.mjs": "1ec444fbd02b45498ecbfd13dce244bb193895e438f9a52a06881a2b1599d436",
     "prototypes/corridor/modules/voice-lines.mjs": "5e9446b68cd522db0888f3b34a5c0783bcdda9acaca5a68a0b08e8894c52a33b",
     "prototypes/corridor/modules/card-audio.mjs": "6d1e1fca39f9cde1a38cada3092643f8a9c4f1833060d8de1248c6e93e578bc8",
@@ -14,8 +18,10 @@
     "prototypes/corridor/audio/voice-lock.json": "6af9d7debb063e4804b32df4fdbe92cac883aebf77b24c2dd216af2d3d8e0ed1",
     "prototypes/corridor/tools/test-approved-voice.mjs": "76fb7efe5ba79dc765f0ff77d1a38e42fecd93c8efb8999ecc03a8ed41fa38aa",
     "scripts/ci/vh-voice-report-contracts.mjs": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a",
-    "scripts/ci/vh-voice-rosters.mjs": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66",
-    "scripts/ci/verification-admission.mjs": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
+    "scripts/ci/vh-voice-rosters.mjs": "dfb1dec1fbf1089fa5fc5cec2c1adc7b4460bfa3ef9c9b64e92be8d152ab1ee0",
+    "scripts/ci/verification-admission.mjs": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590",
+    "prototypes/corridor/tools/vh-voice-current-fixture.mjs": "ba98587eb6c0baf468bad39bb2d8fe3341ae052bcbb42c97c79c2d0e18e4882a",
+    "prototypes/corridor/tools/vh-voice-sections.mjs": "8aed46d2fb85c9cf93669086569bfbda0b98b675ed1d2a2b42a211a4e7857ddc"
   },
   "controls": [
     {
@@ -27,7 +33,8 @@
       "to": "cardVoiceStatus(btn, '', 'current-source-required');",
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
-      "expectedMutationSha256": "3370ab0a0ce5dca5b56e36503c3700ff5fbf42389e28235efdbcc7966bc22cb0"
+      "section": "recorded",
+      "expectedSectionSha256": "113d1b6d97ddec5211ae4d9ac367215bed1818bb34fda4fc112fe2e7d72d3817"
     },
     {
       "id": "missing-word-copy-loses-locked-voice",
@@ -38,7 +45,8 @@
       "to": "cardVoiceStatus(btn, tx(...voiceLineOf('failed')), 'current-source-required');",
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
-      "expectedMutationSha256": "a889c124a84b2115d200e7ee490f98fbf31c7a49d53c18bfdfadcd8f27e0b41c"
+      "section": "recorded",
+      "expectedSectionSha256": "a4aaceaf8b1f51305b9ac706fbd56575e158dc38b098a11abc954bd6595bf2f1"
     },
     {
       "id": "card-unavailable-title-omitted",
@@ -49,7 +57,8 @@
       "to": "  void reason;",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "39f42300b18bea3a38b94573e90d051d9be4a6e9403f62f3627e23cf849ad3fe"
+      "section": "recorded",
+      "expectedSectionSha256": "210bb1db7f9e0e9309a4b334f5bf20715336e15a5944363e5b918884a51e2700"
     },
     {
       "id": "card-retry-retains-error-title",
@@ -60,7 +69,8 @@
       "to": "  if (reason) btn.title = reason;",
       "originalOperatorRetained": false,
       "semantics": "Current live title behavior; redundant old operator superseded",
-      "expectedMutationSha256": "659e1b870e87a3dc13fb484ee2b72fb27777f80981c1f49bb7136f079b02e038"
+      "section": "recorded",
+      "expectedSectionSha256": "80983825c42d7ca7696a6714e9db2381f99bb4744d8900987a703123c699b529"
     },
     {
       "id": "card-subsequent-error-title-stale",
@@ -71,7 +81,8 @@
       "to": "  if (btn.title !== 'stale failure sentinel') btn.title = reason;",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "c1cb4ea4409e4ccb0adf18cfb03e67ca0f168de20e9188168b3e2fb64aa4d071"
+      "section": "recorded",
+      "expectedSectionSha256": "0729dadd49262d7bc6be30330b6a98d90a95092e657af3cfba08669262f3eac3"
     },
     {
       "id": "pending-quote-creates-listen-control",
@@ -82,7 +93,8 @@
       "to": "for (const quote of root.querySelectorAll('blockquote.sentence-original'))",
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
-      "expectedMutationSha256": "559d0a9139d8a0ed12a3fd233f0dbf5aaa89f9cad9fad2ee62f3d3456ac3af69"
+      "section": "prose",
+      "expectedSectionSha256": "e594d1a7e9f53a7a5da6a617b975bc0a3912c2e81cd10a3a0a88ca69af2bd20f"
     }
   ],
   "fixture": "prototypes/corridor/tools/test-vh-voice-current-controls.mjs",

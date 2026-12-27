@@ -356,7 +356,7 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
   z-index: 1;
 }
 /* after a reading, a tutor's words or a quote it follows the text on its line */
-.voice-say:is([data-voice-say='kanji-reading'], [data-voice-say='card-example'], [data-voice-say='review-front-passage'], [data-voice-say='tutor-turn'], [data-voice-say='coach'], [data-voice-say='speak-line'], [data-voice-say='quoted-sentence']) {
+.voice-say:is([data-voice-say='kanji-reading'], [data-voice-say='card-example'], [data-voice-say='review-front-passage'], [data-voice-say='review-question'], [data-voice-say='tutor-turn'], [data-voice-say='coach'], [data-voice-say='speak-line'], [data-voice-say='quoted-sentence']) {
   display: inline-grid;
   vertical-align: middle;
   margin: -10px 0 -10px 4px;

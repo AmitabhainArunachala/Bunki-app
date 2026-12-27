@@ -11,6 +11,8 @@ const fn = (n) => {
   assert.ok(i >= 0);
   return source.slice(i, source.indexOf('\n}', i) + 2);
 };
+// The app's own declaration, with the value it starts from.
+const guideLine = source.match(/^let readerGuideLine = [^\n]+$/mu)?.[0];
 function reader(opts = {}) {
   let writes = 0,
     looks = 0;
@@ -44,19 +46,27 @@ function reader(opts = {}) {
     S: { view: 'reader', passageId: 'example', stack: [], scaleVisit: null },
     learningSourceVisit: null,
     readingVisits: 3,
+    recordEpoch: 4,
     targetedReadingVisit: -1,
     setTimeout: (f) => timers.push(f),
     freshWordLadderRecord: () => true,
     ...opts,
   };
-  const demo = runInNewContext(fn('demonstrateWordLadder') + '\ndemonstrateWordLadder', ctx);
-  demo(root, { append() {} });
+  assert.ok(guideLine);
+  const demo = runInNewContext(
+    guideLine + '\n' + fn('demonstrateWordLadder') + '\ndemonstrateWordLadder',
+    ctx,
+  );
+  const holder = { dataset: {}, append() {} };
+  demo(root, holder);
   for (let f of timers) f();
   assert.deepEqual(
     [looks, writes],
     [0, 0],
     'The page must stay readable until the learner chooses the example',
   );
+  // The line above the text is kept free only where the example is offered.
+  assert.equal(holder.dataset.guideLine, trigger ? 'true' : undefined);
   return {
     ctx,
     run() {

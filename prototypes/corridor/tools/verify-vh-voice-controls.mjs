@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
+import { voiceSections, sectionPins } from './vh-voice-sections.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const sourcePath = resolve(here, '../corridor.js');
@@ -21,7 +22,16 @@ assert.equal(digest(readFileSync(join(root, plan.fixture))), assertionContract.f
 const runId = process.env.KAIRO_GATE_RUN_ID || randomUUID();
 const out = resolveCorridorEvidence();
 assert(!process.env.KAIRO_CORRIDOR_SOURCE, 'voice mutation parent must start with the real source');
-assert.equal(digest(source), plan.sourceSha256, 'current source identity');
+// Pin only what this source-only VM executes. Still bind each phase to its
+// complete input and verify that all three real files survive the run intact.
+const readHelpers = () => ['voice', 'word-entry'].map((name) =>
+  readFileSync(resolve(here, '../modules', name + '.mjs'), 'utf8'));
+const helpers = readHelpers();
+const inspect = (text) => voiceSections(text, ...helpers);
+const original = inspect(source);
+assert.deepEqual(sectionPins(original), plan.sourceSections, 'current voice sections');
+assert.equal(controls.length, 6, 'all six voice controls');
+assert.deepEqual(controls.map((c) => c.id).sort(), Object.keys(assertionContract.byControl).sort(), 'reviewed voice controls');
 function matchesIntendedAssertion(output, control) {
   const expected = assertionContract.byControl[control.id];
   try {
@@ -63,7 +73,11 @@ for (const control of controls) {
   const dir = join(out, runId, control.id); mkdirSync(dir, { recursive: true });
   assert.equal(source.split(control.from).length, 2, `${control.id}: exact unique source anchor`);
   const mutant = source.replace(control.from, control.to);
-  assert.equal(digest(mutant), control.expectedMutationSha256, `${control.id}: reviewed mutation identity`);
+  const { section, expectedSectionSha256 } = control;
+  assert.equal(original[section].split(control.from).length, 2, 'anchor belongs to the reviewed section');
+  assert.notEqual(expectedSectionSha256, plan.sourceSections[section], 'mutation must change its section');
+  const changed = { ...plan.sourceSections, [section]: expectedSectionSha256 };
+  assert.deepEqual(sectionPins(inspect(mutant)), changed, control.id + ': reviewed mutation identity');
   const phases = [];
   for (const phase of ['baseline', 'mutant', 'restore']) {
     const nonce = randomUUID(), input = join(dir, `${phase}-${nonce}.js`);
@@ -73,6 +87,7 @@ for (const control of controls) {
     const pattern = `^${control.test.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
     const child = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${pattern}`, join(root, plan.fixture)], {
       env: { ...process.env, KAIRO_CORRIDOR_SOURCE: input, VH_SIX_PHASE_RECEIPT: childReceipt,
+        VH_SIX_EXPECT_SECTIONS: JSON.stringify(phase === 'mutant' ? changed : plan.sourceSections),
         VH_SIX_EXPECT_INPUT_SHA256: inputDigest, VH_SIX_CONTROL_ID: control.id },
       encoding: 'utf8', timeout: plan.phaseTimeoutMs, maxBuffer: 4 * 1024 * 1024,
     });
@@ -86,6 +101,7 @@ for (const control of controls) {
     const ok = completed && (phase === 'mutant' ? child.status === 1 && tests[0][1] === 'not ok' && intended : child.status === 0 && tests[0][1] === 'ok');
     phases.push({ phase, nonce, input, tap, tapSha256: digest(output), childReceipt, childReceiptSha256: digest(readFileSync(childReceipt)), digest: digest(readFileSync(input)), exit: child.status, signal: child.signal, error: child.error?.message || null, completed, intended, ok });
   }
+  assert.deepEqual(readHelpers().map(digest), helpers.map(digest), 'voice helper files changed during the run');
   const restored = digest(readFileSync(sourcePath)) === digest(source) && phases[0].digest === phases[2].digest;
   const status = restored && phases.every((p) => p.ok) ? 'caught' : phases.every((p) => p.completed) ? 'not-caught' : 'not-run';
   rows.push({ control: control.id, sourceAnchor: control.from, matches: 1, sourceSha256: digest(source), mutationSha256: digest(mutant), witness: control.witness, phases, restored, status });
@@ -94,6 +110,7 @@ for (const control of controls) {
 const fullAcceptance = rows.length === controls.length && rows.every((row) => row.status === 'caught');
 writeFileSync(join(out, 'verify-vh-voice-controls.json'), `${JSON.stringify({ schemaVersion: 1, runId,
   sourceSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: here, encoding: 'utf8' }).trim(), sourceSha256: digest(source), verifierSha256: digest(readFileSync(fileURLToPath(import.meta.url))),
+  sourceSections: plan.sourceSections, helperSha256: helpers.map(digest),
   sourceOnly: true, nativeInputExecuted: false, scope: 'mechanics-only; no shipped media availability or voice-quality claim', expectedCases: controls.map((c) => c.id), observedCases: rows.map((r) => r.control),
   selectedPassed: fullAcceptance, fullAcceptance, rows }, null, 2)}\n`);
 process.exitCode = fullAcceptance ? 0 : 1;
