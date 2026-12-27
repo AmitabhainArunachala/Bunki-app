@@ -2998,6 +2998,33 @@ test('RTM obsolete completion without the active-job fence detaches a newer tick
       placementCallbackOracle(bytes, { stage: 'correction', next: 'ticket', order: 'during' }),
   ));
 
+test('archive focus escapes the retained passage ID with the browser CSS API', () => {
+  const visit = { passageId: 'essay:"life"' };
+  let focused;
+  // A local binding must not shadow the CSS API on the browser global.
+  vm.runInNewContext(`const CSS = {};\n${actualFunction('showScaleShelf')}\nshowScaleShelf('archive');`, {
+    CSS: {
+      escape(id) {
+        assert.equal(id, visit.passageId);
+        return String.raw`essay\:\"life\"`;
+      },
+    },
+    S: { scaleVisit: visit, archiveScroll: 117 },
+    render() {},
+    withoutRoomTransition: (render) => render(),
+    window: { scrollTo: (x, y) => assert.deepEqual([x, y], [0, 117]) },
+    focusScaleControl(selector, source, fallbacks) {
+      assert.equal(source, visit);
+      assert.deepEqual([...fallbacks], ['#tab-read']);
+      focused = selector;
+    },
+  });
+  assert.equal(
+    focused,
+    String.raw`.archive-row[data-passage="essay\:\"life\""], #app .scale-thread [data-scale-in]`,
+  );
+});
+
 test('registry restoration claims execute actual legacy returns after focus and selection change', () => {
   const { context: c } = app();
   const originalSelection = { start: 40, end: 42 };

@@ -5753,7 +5753,7 @@ function showScaleShelf(view) {
   withoutRoomTransition(render);
   window.scrollTo(0, view === 'archive' ? S.archiveScroll : S.shelfScroll);
   const door = view === 'archive' && S.scaleVisit?.passageId
-    ? `.archive-row[data-passage="${CSS.escape(S.scaleVisit.passageId)}"]` : '.scale-article-return';
+    ? `.archive-row[data-passage="${globalThis.CSS.escape(S.scaleVisit.passageId)}"]` : '.scale-article-return';
   focusScaleControl(`${door}, #app .scale-thread [data-scale-in]`, S.scaleVisit, ['#tab-read']);
 }
 function scaleOut() {
