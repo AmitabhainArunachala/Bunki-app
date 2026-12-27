@@ -313,6 +313,16 @@ function sample(img, box, step = 1) {
   for (let y = box.top; y < box.bottom; y += step) for (let x = box.left; x < box.right; x += step) out.push(pixel(img, x * DPR + DPR / 2, y * DPR + DPR / 2));
   return out;
 }
+/** C1 also checks every device-pixel centre in the text band. A thin rule can fall entirely
+ * between the CSS samples. A cropped capture must never borrow the nearest edge pixel. */
+function textPixels(img, band) {
+  const edge = (css) => Math.ceil(css * DPR - 0.5);
+  const left = edge(band.left), right = edge(band.right), top = edge(band.top), bottom = edge(band.bottom);
+  if (left < 0 || top < 0 || right > img.width || bottom > img.height || img.px.length !== img.width * img.height * 3) return [];
+  const out = [];
+  for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) out.push(pixel(img, x, y));
+  return out;
+}
 function extremes(list, trim = 0.02) {
   const sorted = list.map((c) => ({ c, y: luminance(c) })).sort((a, b) => a.y - b.y);
   const cut = sorted.length >= 50 ? Math.floor(sorted.length * trim) : 0;
@@ -903,11 +913,14 @@ function readRun(t, lines, shot, at) {
   for (const l of lines) {
     const q = l.rect;
     const h = q.bottom - q.top, band = { left: q.left + 0.5, right: q.right - 0.5, top: q.top + h * 0.2, bottom: q.bottom - h * 0.2 };
+    const pixels = textPixels(shot, band);
+    if (!pixels.length) return { unresolved: { ...record, line: l.line, why: 'missing text band pixels' } };
     const under = sample(shot, band, Math.max(1, Math.min(2, (band.right - band.left) / 40)));
-    if (!under.length) continue;
+    // Keep the original sample and its 2% trim independent. A denser census cannot dilute a failure.
     const { dark, light } = extremes(under);
+    const all = extremes(pixels);
     let worst = Infinity, pair = null;
-    for (const bg of [dark, light]) {
+    for (const bg of [dark, light, all.dark, all.light]) {
       const ink = over({ ...fg, a: fg.a * t.opacity }, bg), r = ratio(ink, bg);
       if (r < worst) { worst = r; pair = { fg: hex(fg), bg: hex(bg) }; }
     }

@@ -677,6 +677,7 @@ export function batteryGates(out, env = process.env) {
     ]),
     node('drift-layer-generated', tool('build-drift-layer'), ['--check']),
     node('drift-practice-priorities', tool('test-drift-practice-priorities')),
+    // Only the drift-fast adapter can certify its full schedule, counts, seed and artifact.
     npm('drift-fast', 'verify:drift:fast', [
       '--',
       '--out',
@@ -948,7 +949,6 @@ export function batteryGates(out, env = process.env) {
     },
   ].map((gate) => ({
     ...gate,
-    ...(gate.name === 'drift-fast' ? { report: report('drift-fast', 'drift', 'report.json') } : {}),
     ...([
       'practice',
       'publisher',
@@ -1037,6 +1037,8 @@ export function batteryGates(out, env = process.env) {
               : {}),
             ...(['drift-hunt', 'native'].includes(gate.report.type) ? { engine: 'chromium' } : {}),
             ...([
+              'publisher',
+              'tutor-quiz',
               'drift-hunt',
               'shelf-search',
               'record-note-views',
@@ -1883,6 +1885,34 @@ const STANDALONE_RECORD_MODULES = [
   './help-relevance.mjs',
   './journey-lifecycle.mjs',
 ];
+const PUBLISHER_CASES = {
+  contracts: [
+    'empty-library-strict-shape-and-owned-immutability',
+    'complete-credits-rights-text-and-pending-editorial-survive-json',
+    'exact-receipt-dedup-keeps-body-and-transport-revisions',
+    'link-fallback-denied-rights-and-false-approval-cannot-be-saved',
+    'selection-is-exact-three-ids-and-cannot-bind-a-foreign-reply',
+    'tampered-text-blocks-credits-digests-and-unknown-fields-reject',
+    'accessors-cycles-prototypes-sparse-arrays-and-json-overflow-reject',
+    'port-unavailable-has-no-read-or-storage-side-effects',
+    'duplicate-reads-share-promise-and-only-two-distinct-reads-start',
+    'bad-or-foreign-native-reply-preserves-prior-success-and-retry-is-explicit',
+    'rejected-transport-settles-busy-without-leaking-provider-error-text',
+    'valid-publisher-link-is-visible-transport-fallback-without-body-admission',
+  ],
+  ui: [
+    'selected-original-saves-exact-text-all-credits-and-no-learning-debt',
+    'save-pressed-before-the-reading-lands-is-still-done',
+    'open-pressed-before-the-reading-lands-is-still-done',
+    'bad-foreign-and-link-native-results-never-publish-a-new-saved-body',
+    'new-source-version-preserves-earlier-body-and-renders-markup-as-text',
+    'quota-failure-cannot-open-unsaved-body-or-falsely-mark-finished',
+    'changed-legacy-fence-during-native-read-cannot-mutate-the-active-record',
+    'saved-original-reopens-after-offline-reload-without-native-read',
+    'full-export-restore-keeps-all-original-versions-and-unknown-root',
+    'phone-reader-links-and-controls-fit-and-meet-44px-targets',
+  ],
+};
 const PRACTICE_HISTORY_CASES = [
   'two-completed-attempts-and-failed-save-actions',
   'saved-form-survives-changed-upstream-and-no-set-fetch-reload',
@@ -2622,39 +2652,72 @@ function requireCompleteReport({
       assert.deepEqual(value.externalRequests, []);
       assert.equal(value.pass, true);
     }
-  } else if (type === 'publisher') {
-    assert.equal(value.format, 'kairo-publisher-reading-verification');
+  } else if (type === 'publisher' || type === 'tutor-quiz') {
+    const publisher = type === 'publisher';
+    const digest = /^[a-f0-9]{64}$/u;
     assert.equal(value.v, 1);
-    assert(['contracts', 'ui'].includes(mode));
-    assert.equal(value.mode, mode);
-    assert.match(artifactSha256 || '', /^[a-f0-9]{64}$/u);
-    assert.equal(value.artifact?.sha256, artifactSha256);
-    if (mode === 'ui') {
-      assert.equal(value.observations?.runtime?.engine, engine);
-      assert.equal(value.observations?.runtime?.protocol, 'https');
-      assert.equal(value.observations?.runtime?.offlineFault, offlineFault);
+    assert.match(runId || '', /\S/u, 'Missing gate attempt');
+    assert.equal(value.runId, runId, 'Receipt belongs to another attempt');
+    assert.match(artifactSha256 || '', digest);
+    assert.match(sourceSha256 || '', digest);
+    assert.equal(
+      publisher ? value.artifact?.sha256 : value.artifactSha256,
+      artifactSha256,
+      'Receipt belongs to another artifact',
+    );
+    assert.equal(
+      publisher ? value.sources?.[0]?.sha256 : value.verifierSha256,
+      sourceSha256,
+      'Receipt belongs to another verifier',
+    );
+    if (publisher) {
+      assert.equal(value.format, 'kairo-publisher-reading-verification');
+      assert(['contracts', 'ui'].includes(mode));
+      assert.equal(value.mode, mode);
+      requireNamedCases(value.results, PUBLISHER_CASES[mode]);
+      if (mode === 'ui') {
+        const runtime = value.observations?.runtime;
+        assert.equal(runtime?.engine, engine);
+        assert.match(runtime.version || '', /\S/u, 'Missing browser version');
+        assert.equal(runtime.protocol, 'https');
+        assert.equal(runtime.offlineFault, offlineFault);
+        for (const { name, detail } of value.results) {
+          assert(
+            detail &&
+              typeof detail === 'object' &&
+              !Array.isArray(detail) &&
+              Object.keys(detail).length,
+            `Missing observation: ${name}`,
+          );
+          const action = /^(save|open)-pressed-/u.exec(name)?.[1];
+          if (action) {
+            assert.equal(detail.action, action, `Wrong press result: ${name}`);
+            assert.match(detail.text || '', /\S/u, `Missing observation: ${name}`);
+          }
+        }
+      } else {
+        assert.match(
+          value.observations?.synthetic?.exactTextSha256 || '',
+          digest,
+          'Missing publisher text digest',
+        );
+      }
+      assert.equal(value.passed, PUBLISHER_CASES[mode].length);
+      assert.equal(value.failed, 0);
+    } else {
+      assert.equal(value.format, 'kairo-tutor-quiz-storage-verification');
+      assert.equal(value.engine, engine);
+      assert.match(value.version || '', /\S/u, 'Missing browser version');
+      requireNamedCases(value.results, ['answer', 'next', 'close', 'discard', 'generate']);
+      for (const row of value.results)
+        assert.match(row.storedBeforeSha256 || '', digest, `Missing observation: ${row.name}`);
+      assert.deepEqual(value.errors, []);
+      assert.deepEqual(value.external, []);
     }
-    const count = mode === 'ui' ? 8 : 12;
     assert(
-      Array.isArray(value.results) && value.results.length === count,
-      'Publisher coverage incomplete',
+      value.results.every((row) => !row.error && !row.reason),
+      'Receipt reported a row error',
     );
-    assert(value.results.every((row) => row.pass === true));
-    assert.equal(value.passed, count);
-    assert.equal(value.failed, 0);
-  } else if (type === 'tutor-quiz') {
-    assert.equal(value.format, 'kairo-tutor-quiz-storage-verification');
-    assert.equal(value.v, 1);
-    assert.equal(value.engine, engine);
-    assert.match(artifactSha256 || '', /^[a-f0-9]{64}$/u);
-    assert.equal(value.artifactSha256, artifactSha256);
-    assert(
-      Array.isArray(value.results) && value.results.length === 5,
-      'Tutor quiz coverage incomplete',
-    );
-    assert(value.results.every((row) => row.pass === true));
-    assert.deepEqual(value.errors, []);
-    assert.deepEqual(value.external, []);
   } else if (type === 'practice') {
     assert.equal(value.format, 'kairo-practice-history-ui-verification');
     assert.equal(value.v, 1);
@@ -2674,20 +2737,6 @@ function requireCompleteReport({
     requireNamedCases(value.results, PRACTICE_HISTORY_CASES);
     assert.equal(value.passed, PRACTICE_HISTORY_CASES.length);
     assert.equal(value.failed, 0);
-  } else if (type === 'drift') {
-    assert.equal(value.gate?.status, 'pass');
-    assert.equal(value.gate?.exitCode, 0);
-    assert(Array.isArray(value.cases) && value.cases.length > 0);
-    assert(value.cases.every((row) => row.outcome === 'ok'));
-    assert.equal(value.totals?.total, value.cases.length);
-    assert.equal(value.totals?.violations, 0);
-    assert.equal(value.totals?.pageErrors, 0);
-    assert.equal(value.fatalError, null);
-    assert.equal(value.coverage?.matrix?.completedWords, value.coverage?.matrix?.requestedWords);
-    assert.equal(value.coverage?.chain?.completedHops, value.coverage?.chain?.requestedHops);
-    for (const seed of value.coverage.fuzz.seedsRequested) {
-      assert.equal(value.coverage.fuzz.completedBySeed[seed], value.coverage.fuzz.gesturesPerSeed);
-    }
   } else {
     throw new Error(`Unknown receipt contract: ${type}`);
   }

@@ -29,6 +29,7 @@ export function supplementalGates(out) {
         'scripts/ci/ledger.test.mjs',
         'scripts/ci/verification-admission.test.mjs',
         'scripts/ci/gate-evidence.test.mjs',
+        'scripts/ci/whole-walk.node.mjs',
         'scripts/ci/framework-receipt.test.mjs',
         'scripts/ci/gate-roster-coverage.test.mjs',
         'scripts/ci/vh-assessment-report-contracts.test.mjs',
