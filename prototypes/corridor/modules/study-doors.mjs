@@ -13,6 +13,15 @@ const at = (file) => new URL(`journal/${file}`, document.baseURI).href;
 
 let carried = null; // null until it was asked
 let left = false; // the door was pressed on this very page
+const turns = new Set();
+/** Runs `draw` in a turn of its own, once however often it was asked for. An answer that lands while a press is being
+ * told to its listeners runs between two of them, before the app knows that a finger is down. */
+export function inItsOwnTurn(draw) {
+  if (turns.has(draw)) return;
+  turns.add(draw);
+  setTimeout(() => { turns.delete(draw); draw(); });
+}
+
 /** Asks once whether this build carries the journal; `arrived` draws the row again when it does. */
 export function askForJournal(arrived) {
   if (carried !== null) return;
