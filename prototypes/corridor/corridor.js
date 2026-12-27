@@ -34086,6 +34086,7 @@ function renderReview(main) {
   face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
   const clozeWithheld = Boolean(item.t === 'word' && !rv.revealed && rv._clozeWithheld);
+  const said = item.t === 'kanji' ? reviewKanjiReadings(item) : null, kanjiSay = said && !said.one ? said.all.join('・') : '';
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
   } else if (item.t === 'sentence') {
@@ -34126,8 +34127,7 @@ function renderReview(main) {
     front.dataset.len = wordLen;
     face.append(front);
     if (!rv.revealed && !clozeWithheld && ['word', 'kanji'].includes(item.t)) face.dataset.printedPrompt = 'true';
-    const said = item.t === 'kanji' ? reviewKanjiReadings(item) : null;
-    if (said?.all.length && !said.one) front.dataset.kanjiSay = said.all.join('・'); // its speaker (voice-layer.mjs, review-kanji)
+    if (kanjiSay) front.dataset.kanjiSay = kanjiSay; // its speaker (voice-layer.mjs, review-kanji)
   }
   // voice on the front (John, 2026-11-11): only where the asked word is printed on this face. A word asked inside its
   // sentence has the word blanked out (`cloze`), and there the hidden answer is never spoken.
@@ -34185,7 +34185,7 @@ function renderReview(main) {
         : tx('全ての読みは現在表示できません。確認できる読みを表示しています。', 'The complete reading set is unavailable. Showing the available readings.')));
       row.append(readings);
     } else if (backc.reading) row.append(el('div', 'review-reading', backc.reading));
-    if (!face.querySelector('[data-kanji-say]')) appendReviewVoice(row, reviewVoiceTarget(item, backc));
+    if (!kanjiSay) appendReviewVoice(row, reviewVoiceTarget(item, backc));
     if (row.childNodes.length) face.append(row);
     // 語義 — one sense decides the grade; the next two whisper on one line
     // (SuperMemo's minimum-information rule; the crowding was four italic
