@@ -60,6 +60,10 @@
 .paper-quest .pq-head h2 .pq-en {
   font: 500 1.25rem/1.4 var(--pq-mincho);
 }
+.paper-quest .pq-head h2 .pq-level {
+  font: 400 max(15px, var(--type-label, 0.8125rem))/1.5 var(--font-ui, system-ui, sans-serif);
+  color: var(--color-muted, inherit);
+}
 .paper-quest .pq-status {
   margin: 0.8em 0;
   font-weight: 500;

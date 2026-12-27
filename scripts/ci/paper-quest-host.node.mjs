@@ -219,6 +219,11 @@ test('every door and the first page name the level the three stories really have
   open();
   await turn();
   assert.ok(find(named), 'the first page');
+  assert.match(find(named).className, /\bpq-level\b/u, 'a quiet line, not part of the name');
+  assert.match(
+    read('rooms/paper-quest.css'),
+    /\.pq-head h2 \.pq-level \{[^}]*font: 400 [^}]*--color-muted/u,
+  );
 });
 
 test('three doors, real source, focus, route, search context and no changed selection', async () => {
