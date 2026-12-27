@@ -4,7 +4,7 @@
  * both when unset), at 390×844 and 320 wide, in English and 日本語:
  *   G8   Guided opens: a warm open under 1 s; a cold one under 1 s or with its quiet progress line on screen;
  *   G12  the reader's Save fits its bar whole: one line, nothing cut, the bar inside the phone, the touched word named
- *        (shown when it fits, always in its accessible name), the longest word on the shelf included;
+ *        (marked in the text, always in its accessible name), the longest word on the shelf included;
  *   G2/3 Japanese breaks only between words: the shelf's titles and ledes, a reader (body, title card, foot), a deck's
  *        front (no doors) and back: never inside a token, a number, a katakana word or before a word's kana ending;
  *   G10  a deck's answer is never under its grade bar: what the answer says stands above the bar when it shows, no fold
@@ -89,7 +89,6 @@ window.__COMB__ = {
 // the negative controls: the defect put back, as CSS over the page or as the base's own lines served in place of the fix
 const NEG_CSS = {
   breaks: `:is(.ja-words, .ja-flow) { word-break: normal !important; } .ja-unit, #reader span.tok.plain, #app .kp-sentence :is(.kp-w, .kp-tok) { white-space: normal !important; }`,
-  save: `#app > .chrome button.save-one.chrome-keep { flex: none !important; width: 52px !important; } #app > .chrome .chrome-keep .save-bar-word { display: inline !important; }`,
   safe: `#bunki-reports-root .br-heading { padding-top: 18px !important; } body.has-primary-tabs:has(#app :is(.kp-study, .kp-done)) .kp-grades { bottom: env(safe-area-inset-bottom, 0px) !important; }`,
   sky: `#drift-layer :is(#sky, #fx) { -webkit-mask-image: none !important; mask-image: none !important; } .sky-edge { display: none !important; }`,
   web: `html:is([data-room='search'], [data-room='word-web']) .ww-plate { height: 404px !important; } html:is([data-room='search'], [data-room='word-web']) .ww-plate-in { position: absolute !important; inset: 0 !important; height: auto !important; } html:is([data-room='search'], [data-room='word-web']) .ww-legend { position: absolute !important; left: 12px !important; right: 12px !important; bottom: 9px !important; padding: 0 !important; } #search-lenses > .kdx-lens[data-out] { opacity: 1 !important; }`,
@@ -98,6 +97,10 @@ const NEG_CSS = {
   labels: `html:is([data-room='search'], [data-room='word-web']) .ww-cap { max-width: 92px !important; translate: none !important; }`,
 };
 const NEG_SOURCE = {
+  // Override the phone rule inside its layer. An unlayered important rule never took effect.
+  save: [['bars.css',
+    '& > #chrome-keep > .save-bar-word { display: none !important; }',
+    '& > #chrome-keep { flex: none !important; width: 52px !important; } & > #chrome-keep > .save-bar-word { display: inline !important; }']],
   card: [['corridor.js', 'function anchorBox(anchor) {', 'function anchorBox(anchor) { return anchor.getBoundingClientRect();']],
   parts: [['modules/worlds.mjs', 'function mainParts(c) {\n  const k = D.kanji[c];', "function mainParts(c) {\n  if (c === '総') return ['糸', '忩', '公'];\n  const k = D.kanji[c];"]],
   hook: [['modules/drift.mjs', 'function todayIsRadical(part, c) {', 'function todayIsRadical(part, c) { return true;']],
@@ -282,14 +285,21 @@ try {
               const bands = [];
               for (const r of glyphs) { const b = bands.find((x) => r.top < x.bottom - 1 && r.bottom > x.top + 1); if (b) { b.top = Math.min(b.top, r.top); b.bottom = Math.max(b.bottom, r.bottom); } else bands.push({ top: r.top, bottom: r.bottom }); }
               const wordEl = keep.querySelector('.save-bar-word');
+              const marked = [...document.querySelectorAll('#reader .tok-current')];
+              const ink = marked[0]?.querySelector(':scope > .tok-word');
+              const underlined = !!ink && window.__I__.shown(ink) && getComputedStyle(ink).boxShadow.includes('inset');
               return { vw, wide: document.scrollingElement.scrollWidth - innerWidth, overflow: chrome.scrollWidth - chrome.clientWidth, outside: doors.filter((r) => r.left < -0.5 || r.right > vw + 0.5).length,
                 cut: keep.scrollWidth - keep.clientWidth, lines: bands.length, text: keep.innerText.replace(/\s+/g, ' ').trim(), label: keep.getAttribute('aria-label') || '',
-                word: wordEl?.textContent || '', wordShown: !!wordEl && window.__I__.shown(wordEl) };
+                word: wordEl?.textContent || '', wordShown: !!wordEl && window.__I__.shown(wordEl),
+                marks: marked.map(node => Number(node.dataset.index)), underlined };
             });
-            const named = !word || (bar.word === word && bar.label.includes(word));
-            const shownAt390 = !(word === '総理' && width === 390) || bar.wordShown;
-            check(`G12 · ${tag} · the bar's Save fits whole, ${state}`, bar.overflow <= 1 && bar.wide <= 1 && bar.outside === 0 && bar.cut <= 0.5 && bar.lines === 1 && named && shownAt390,
-              `"${bar.text}" (${bar.label}) · cut ${bar.cut.toFixed(1)} · lines ${bar.lines} · bar overflow ${bar.overflow} · page ${bar.wide} px past the glass · doors outside ${bar.outside}${word ? ` · word ${word} shown ${bar.wordShown}` : ''}`, `C02/${tag}/${state}`);
+            // Since 856ebce05 the phone shows only the verb. The visible word is the one
+            // underlined in the passage. Require its exact occurrence, including the long spelling.
+            const named = index === null || (!!word && bar.word === word && bar.label.includes(word) &&
+              bar.marks.length === 1 && bar.marks[0] === index && bar.underlined);
+            const compact = !bar.wordShown && bar.text === (lang === 'ja' ? '保存' : 'Save');
+            check(`G12 · ${tag} · the bar's Save fits whole, ${state}`, bar.overflow <= 1 && bar.wide <= 1 && bar.outside === 0 && bar.cut <= 0.5 && bar.lines === 1 && named && compact,
+              `"${bar.text}" (${bar.label}) · cut ${bar.cut.toFixed(1)} · lines ${bar.lines} · bar overflow ${bar.overflow} · page ${bar.wide} px past the glass · doors outside ${bar.outside}${word ? ` · word ${word} in bar ${bar.wordShown} · marked ${bar.marks} · underline ${bar.underlined}` : ''}`, `C02/${tag}/${state}`);
           }
           await context.close();
         }
