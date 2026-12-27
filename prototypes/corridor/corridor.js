@@ -4,7 +4,7 @@ import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
-import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions } from './modules/lookup-rows.mjs';
+import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
@@ -26,8 +26,9 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
+import { pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
@@ -11079,7 +11080,7 @@ document.addEventListener(
   (ev) => {
     miniDiveOnAnchor = null;
     menuFoldPending?.();
-    const target = ev.target;
+    const target = pressedIn(ev, ladderVisit?.anchor || miniAnchor);
     // SAVE · a saved place's panel (Show) belongs to what opened it: a press in it closes neither the strip nor the box
     if (sealPending || (sealStrip && !sealStrip.strip.contains(target) && !target.closest?.('#save-place-panel'))) closeSealStrip();
     const pop = document.getElementById('vocabulary-list-popover');
@@ -11341,7 +11342,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
   const printed = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String(context.surface || '')) ? context.surface : text;
   return activateWordLadder(anchor, { surface: printed, reading: context.surfaceReading || token.r,
     reveal: context.reveal, clearReveal: context.clearReveal, readingVisible: context.readingVisible,
-    gloss: () => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context),
+    gloss: context.gloss || (() => inlineWordGloss(anchor, english, SENSE_LATER.get(anchor), text, context)),
     restore: context.restore, openStage: () => {
   const mini = showMini(anchor, token, (modality) => {
     // An unresolved spelling must not reopen lookup(text)'s rejected first row.
@@ -11349,8 +11350,8 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     // the slip's headword is the cut's source; the slip itself leaves inside the cut (enterWord)
     go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard',
       inheritSourceContext: context.inheritSourceContext !== false });
-  }, { record, entryAvailable: !!record || hasKanjiEntry, from: context.from || null, sentence: context.sentence?.() || null,
-    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null });
+  }, { record, entryAvailable: context.entry !== false && (!!record || hasKanjiEntry), from: context.from || null, sentence: context.sentence?.() || null,
+    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null, look: context.look, save: context.save });
   // G1 · a page opened while the lookup was answering keeps a word below it from floating a card over it
   if (!mini) return;
   japaneseLookupMini = { mini, anchor };
@@ -13869,11 +13870,6 @@ function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'wi
  * a scrolling surface (a page), or null: a word that does not scroll (a fixed surface), a word inside a card, or no word set
  * in text (the sky, the Words room and the deck keep their cards where they are). */
 /** A card in a scrolling page moves as its word does, and is hidden where the text is (under the page's bar, past its foot). */
-// a scroll inside a page (any scroller but the window, whose cards ride in its own layer) carries its word's card along
-if (typeof document !== 'undefined') document.addEventListener('scroll', (event) => {
-  const card = standingSlip();
-  if (card?._seat && event.target === card._seat.scroller) travelSlip(card);
-}, { capture: true, passive: true });
 
 /* A press held down (a mouse button, a pen, a finger before its tap lands) keeps what it rests on under it until its
  * release: a card reveals its focus after the release, never during the press. A press in a card moves the focus where it
@@ -40086,6 +40082,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       tx, go, provider: VOICE_LOCK.narration, known: () => todayKnownWords(), voice: () => voiceLayer, hush: retireCardSpeech,
       quiet: () => { stopReadAloud(); stopRecAudio(); stopSentenceListening(); },
       redraw: () => { const top = S.stack.at(-1); if (top?.t === 'word') refreshWordSheet(top); },
+      ...wordTouches({ diveFromSlip, openJapaneseLookup, ensureJapaneseLookupRows, japaneseLookupRecord }), moved: pageMoved,
     });
   }).catch(() => {});
 }
@@ -45161,16 +45158,13 @@ function renderSearchPage(main) {
       return;
     }
     if (!q) { results.textContent = ''; return; }
-    const found = searchResults(q).slice(0, 24);
-    // nothing found says so; under it, the words the search probably meant (searchNearMisses), as ordinary rows
-    const hits = found.length ? found : searchNearMisses(q);
-    const message = found.length ? '' : hits.length
-      ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
-      : tx('見つからない。', 'Nothing found.');
-    presentResults({ el, results, input, hits, message, open(node, options) {
+    const found = searchResults(q).slice(0, 24); // asks the full dictionary: only after this can it be known to be opening
+    const opening = dictionaryComposing || dictionaryQueryOpening(q);
+    presentResults({ el, results, input, ...searchAnswer({ tx, found, opening, near: () => searchNearMisses(q) }), open(node, options) {
       S.navQ = input.value;
       go(node, options);
     } });
+    enter.answered(q, opening);
   };
   skipOpener.addEventListener('click', () => {
     const state = skipState();
@@ -45211,12 +45205,7 @@ function renderSearchPage(main) {
     }
     paint();
   });
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') {
-      const first = results.querySelector('.nav-search-row, .skip-hit');
-      if (first) first.click();
-    }
-  });
+  const enter = firstRowOnEnter(input, results, dictionaryQueryOpening);
   wrap.append(input, lensRow, hint, skipOpener, results);
   // a surviving session repaints in place — same query, same rows
   if (S.navQ) {

@@ -1907,6 +1907,21 @@ export function installVoiceLayer(host) {
     const after = head.nextElementSibling?.matches?.('p.reading, p.word-lead') ? head.nextElementSibling : head;
     after.after(note);
   }
+  /** The mark an example has, for a sentence that stands where no rule looks (the designed word page draws in a tree of its
+   * own). Null where nothing of it could be heard. */
+  function lineMark(text, word) {
+    const plan = { sentences: japaneseSentences(text), voiceKey: voiceKeyOf('word', word || text) };
+    if (!plan.sentences.length || plan.sentences.some((one) => neverHeard(one.text, spokenText))) return null;
+    if (voiceless() && !wholeHeard(inOneBreath(plan.sentences, plan.voiceKey), plan.voiceKey)) return null;
+    if (isStoredPreview && !hasRecording(plan.voiceKey, plan.sentences)) return null;
+    const mark = makeMark({ id: 'example' }, false);
+    turnOf.set(mark, () => plan);
+    mark.addEventListener('click', (event) => {
+      event.stopPropagation();
+      speakFrom(mark, { ...plan, onNote: (line) => { mark.title = line || mark.getAttribute('aria-label'); noteBeside(mark, line); } });
+    });
+    return mark;
+  }
   function mountMarks(root = doc) {
     // A quote can predate this async layer. Recheck its original playback path before adding any generic mark.
     const deaf = voiceless();
@@ -2579,6 +2594,7 @@ export function installVoiceLayer(host) {
     /** The article is being read, or its read has given way to a word and takes itself up again. */
     articleOn: () => readerBusy(),
     mount: mountMarks,
+    lineMark,
     rates: SPEEDS,
   };
   announce(layer, doc.defaultView);

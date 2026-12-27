@@ -27,7 +27,7 @@ import console from 'node:console';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright-core';
-import { readAppRecordSnapshot, readAppRecord, waitForAppRecord, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
+import { readAppRecordSnapshot, readAppRecord, waitForAppRecord, waitForJourneyStart, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
 import { collectBootScripts, eagerBootClosure } from './offline-boot-closure.mjs';
 
@@ -555,6 +555,7 @@ async function launchReceived(peer, { offline = false, routeSetup } = {}) {
   await boot(peer.page);
   await peer.page.waitForFunction(() => typeof window.__receivedPracticeTransport?.handle === 'function');
   assert.equal(await peer.page.locator('#store-alert').isVisible(), false);
+  await waitForJourneyStart(peer.page); // the start's own write, before receivedNative reads the record twice in a row
 }
 async function closeReceived(peer) {
   if (!peer.context) return;
@@ -583,7 +584,7 @@ async function receivedNative(peer, label) {
       return { snapshot, views, immutable: Object.isFrozen(views) && views.every(view => Object.isFrozen(view) && Object.isFrozen(view.headAttempts)), copiedHandleRejected };
     } finally { await store.close(); }
   });
-  assert.equal(saved.revision, value.snapshot.revision); assert(value.immutable && value.copiedHandleRejected);
+  assert.equal(saved.revision, value.snapshot.revision, `${label}: nothing is written between the two readings`); assert(value.immutable && value.copiedHandleRejected);
   assert.deepEqual(saved.record, value.snapshot.documents.find(row => row.collection === 'learner-record' && row.id === 'current').value);
   assert.deepEqual({ accountId: saved.installation.binding.accountId, learnerId: saved.installation.binding.learnerId }, receivedScope);
   assert.equal(value.snapshot.replica.projection.scheduling, 'not-computed');
