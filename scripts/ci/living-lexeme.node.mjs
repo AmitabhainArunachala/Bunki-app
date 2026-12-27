@@ -35,7 +35,14 @@ const hostSource = corridorDeclarations(
   ],
   extra,
 );
-const cueSource = corridorDeclarations('modules/word-entry.mjs', ['entryCueReading']);
+const cueSource =
+  corridorDeclarations('modules/word-entry.mjs', ['entryCueReading']) +
+  corridorDeclarations('modules/worlds.mjs', ['livingWords']) +
+  corridorDeclarations('modules/learner.mjs', [
+    'listedLevelNumber',
+    'levelDistance',
+    'nearLevelFirst',
+  ]);
 
 function fixture() {
   const D = {
@@ -60,6 +67,7 @@ function fixture() {
     D,
     S,
     learnerGlosses,
+    learnerLevel: () => null,
     kanjiReferenceRows: () => null,
     radicalInKanji: () => null,
     beginnerWords: () => [],
