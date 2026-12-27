@@ -1,4 +1,4 @@
-/* global document, window, process, getComputedStyle, URL */
+/* global document, window, process, getComputedStyle, URL, console */
 // Notes in the head. Found on the build of 2026-12-27: on a deck's front page, and on a Mac beside Look's open panel,
 // the head showed Look and the report sign in the new form and Notes as the old stamp (試 in a box, a small caption
 // under it, cut by the head's line). The head's rule for Notes waited for the app to pin it to the head, and in those
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { lookAgain, saidAgain } from '../scripts/prototype/second-try.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CORRIDOR = join(REPO, 'prototypes/corridor');
@@ -108,11 +109,25 @@ function notesAsItStands() {
 describe.skipIf(!BROWSERS).each([
   ['chromium', chromium, ['--mute-audio']],
   ['webkit', webkit, []],
-])('Notes in the head, %s', (_name, engine, args) => {
+])('Notes in the head, %s', (name, engine, args) => {
   let browser;
   beforeAll(async () => {
     browser = await engine.launch({ headless: true, args });
   }, 60_000);
+  /**
+   * One case, with the one second try the test browser gets when it itself gives up on opening a page
+   * (scripts/prototype/second-try.mjs): said in the log at once, a fresh browser, the whole case again. A case here
+   * takes 5 to 9 s. Nothing else gets a second try.
+   */
+  const withOneSecondTry = (where, look) =>
+    lookAgain(
+      look,
+      async () => {
+        await browser.close().catch(() => {});
+        browser = await engine.launch({ headless: true, args });
+      },
+      () => console.log(saidAgain([`${where} · ${name}`])),
+    );
   afterAll(async () => {
     await browser?.close();
   });
@@ -161,34 +176,40 @@ describe.skipIf(!BROWSERS).each([
     ['a Mac', MAC],
   ])(
     'on a deck’s front page Notes is the word in its usual place, on %s',
-    async (_where, size) => {
-      const { context, page, errors } = await visitor(size);
-      try {
-        const usual = await usualNotes(page);
-        await open(page, '?deck=n2');
-        await page.waitForFunction(() => document.documentElement.dataset.room === 'deckplay');
-        expect(await page.evaluate(notesAsItStands), 'Notes on the deck’s front page').toEqual(
-          usual,
-        );
-        expect(errors).toEqual([]);
-      } finally {
-        await context.close();
-      }
-    },
+    (where, size) =>
+      withOneSecondTry(`a deck’s front page on ${where}`, async () => {
+        const { context, page, errors } = await visitor(size);
+        try {
+          const usual = await usualNotes(page);
+          await open(page, '?deck=n2');
+          await page.waitForFunction(() => document.documentElement.dataset.room === 'deckplay');
+          expect(await page.evaluate(notesAsItStands), 'Notes on the deck’s front page').toEqual(
+            usual,
+          );
+          expect(errors).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      }),
     120_000,
   );
 
-  it('on a Mac, beside Look’s open panel, Notes stays the word in its usual place', async () => {
-    const { context, page, errors } = await visitor(MAC);
-    try {
-      const usual = await usualNotes(page);
-      await page.locator('#bunki-look-seal').click();
-      await page.locator('.world-picker').waitFor();
-      await page.waitForTimeout(500);
-      expect(await page.evaluate(notesAsItStands), 'Notes beside Look’s panel').toEqual(usual);
-      expect(errors).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  }, 120_000);
+  it(
+    'on a Mac, beside Look’s open panel, Notes stays the word in its usual place',
+    () =>
+      withOneSecondTry('Look’s open panel on a Mac', async () => {
+        const { context, page, errors } = await visitor(MAC);
+        try {
+          const usual = await usualNotes(page);
+          await page.locator('#bunki-look-seal').click();
+          await page.locator('.world-picker').waitFor();
+          await page.waitForTimeout(500);
+          expect(await page.evaluate(notesAsItStands), 'Notes beside Look’s panel').toEqual(usual);
+          expect(errors).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      }),
+    120_000,
+  );
 });
