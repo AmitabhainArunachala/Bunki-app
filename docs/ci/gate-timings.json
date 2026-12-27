@@ -10,7 +10,8 @@
     "VH-1 additions use only retained measured evidence. Missing current-contract timings remain explicitly unmeasured and require FULL measurement; no default or estimate is labeled measured.",
     "Type-ruby retains one 594-second, 26-row, both-engine historical command only under historicalSamples. The newer current contract is unmeasured. Separate-engine timings are never summed into a combined command.",
     "The two record-depth producer intervals now live under historicalMeasurements because current producer bytes and receipt obligations changed.",
-    "Legacy rows without currentContract remain historical CI scheduling observations, not certification that current bytes were measured."
+    "Legacy rows without currentContract remain historical CI scheduling observations, not certification that current bytes were measured.",
+    "GitHub batteries 51887804879, 51941963326 and 51994770833 supply samples only for gates that passed there with the producer bytes of 740891eed; gates that never passed stay unmeasured."
   ],
   "sources": [
     {
@@ -2557,8 +2558,65 @@
     },
     {
       "name": "kanji-trust-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+        "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
+        "command": ["node", "prototypes/corridor/tools/verify-kanji-trust.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/kanji-trust-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-kanji-trust.mjs",
+            "sha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-07",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
+          "startedAt": "2026-12-26T11:54:48.187Z",
+          "completedAt": "2026-12-26T11:58:21.832Z",
+          "seconds": 213.645,
+          "status": "passed",
+          "evidenceReceiptSha256": "066c1961afc8e584e1f2163c67c498b98eab34f8810130b4c1b7e6a4e4677157",
+          "shardReceiptSha256": "ba20ec62eed514eca8c0ddf8f13b3af09ddd6db40dbd8bdbd210e8c393abbfb9"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-07",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "c526aa7bf647a46bba28199e1edb8ab82377b6d0a2edc8a57b3b422561ac9d8a",
+          "startedAt": "2026-12-26T19:22:21.919Z",
+          "completedAt": "2026-12-26T19:25:42.394Z",
+          "seconds": 200.475,
+          "status": "passed",
+          "evidenceReceiptSha256": "3b4ce40ba0e5e0db9dfdcd5fd31ae0fea4faa65f45ee061a32fcb4f044b03213",
+          "shardReceiptSha256": "9996055deb03fc58e0e8b3743c1300504f20c3bd3b6df421b1f9b1f1452709eb"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "producerBytesParent": "cc6109314d090dad2fa1679b377c127f0592545e",
         "producerBytesBasis": "Kanji-trust merged onto the Ink integration; producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-kanji-trust.mjs",
@@ -2576,13 +2634,11 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "historicalMeasurements": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures this canonical gate on the pinned combined artifact.",
-      "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "currentContractMeasured": true,
+      "maxSeconds": 213.645,
+      "minSeconds": 200.475,
+      "meanSeconds": 207.06,
+      "medianSeconds": 207.06
     },
     {
       "name": "kanji-world-encounter",
@@ -3331,8 +3387,52 @@
     },
     {
       "name": "hfix2c-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-hfix2c.mjs",
+        "producerSha256": "23ff684a2bf9d9895367796874baea194a535abd49f7b97cc7e60843fa514df1",
+        "command": ["node", "prototypes/corridor/tools/verify-hfix2c.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "HFIX2C_MODE": "branch",
+          "HFIX2C_CASE": "",
+          "HFIX2C_BASE": "",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2c-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2c.mjs",
+            "sha256": "23ff684a2bf9d9895367796874baea194a535abd49f7b97cc7e60843fa514df1"
+          }
+        ]
+      },
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-15",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "23ff684a2bf9d9895367796874baea194a535abd49f7b97cc7e60843fa514df1",
+          "startedAt": "2026-12-26T11:48:21.877Z",
+          "completedAt": "2026-12-26T11:51:17.169Z",
+          "seconds": 175.292,
+          "status": "passed",
+          "evidenceReceiptSha256": "902f436f3bdd32bc3b2941e6e323e59d386a0bbc7776810614f5d594fb214fa8",
+          "shardReceiptSha256": "1638dc7a5314704a6f8ee08cdd3e9cc9bbdd8bcd562ff17607bd7020957c6b5e"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "producerBytesParent": "acc86828db2559ed9f2234a9b9bdde5620ec65b2",
         "producerBytesBasis": "WEAVE integration consumer/producer bytes pinned by SHA-256; no timing is attributed to the parent.",
         "producer": "prototypes/corridor/tools/verify-hfix2c.mjs",
@@ -3353,13 +3453,11 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "historicalMeasurements": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures this exact complete lane command on the final combined artifact; targeted contrast retains its explicit three-state scope.",
-      "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "currentContractMeasured": true,
+      "maxSeconds": 175.292,
+      "minSeconds": 175.292,
+      "meanSeconds": 175.292,
+      "medianSeconds": 175.292
     },
     {
       "name": "hfix2c-contrast",
@@ -4535,8 +4633,67 @@
     },
     {
       "name": "hfix2a-item-a-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
+        "producerSha256": "2c7e06738c1f90ff320157a420b8b529c8cbb3bea2766f99fb005ea140aa5388",
+        "command": ["node", "prototypes/corridor/tools/verify-hfix2a-item-a.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "HFIX2A_MODE": "branch",
+          "HFIX2A_CASE": "",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2a-item-a-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
+            "sha256": "2c7e06738c1f90ff320157a420b8b529c8cbb3bea2766f99fb005ea140aa5388"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "2c7e06738c1f90ff320157a420b8b529c8cbb3bea2766f99fb005ea140aa5388",
+          "startedAt": "2026-12-26T11:48:26.042Z",
+          "completedAt": "2026-12-26T11:49:13.157Z",
+          "seconds": 47.115,
+          "status": "passed",
+          "evidenceReceiptSha256": "6b95d2440578f16dfc6530b3b02b2c1d92a2b8e12497117f19ec1d5aeac25521",
+          "shardReceiptSha256": "3722f893e422e5145c7b4c5e55fd95e9ce496efc7eac28ab0450e40735eedea7"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "2c7e06738c1f90ff320157a420b8b529c8cbb3bea2766f99fb005ea140aa5388",
+          "startedAt": "2026-12-26T19:18:40.135Z",
+          "completedAt": "2026-12-26T19:19:33.070Z",
+          "seconds": 52.935,
+          "status": "passed",
+          "evidenceReceiptSha256": "5f58440d868b1e7d76a4bf0004b31dcc4d28ca618c555a66a88159894fa7c217",
+          "shardReceiptSha256": "a1169cea636264b8f9e35c59e968b9266f49cd48e796874a5731fce4c0b0e744"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "producerBytesParent": "445fc4f37413b4f5960d65f1264af87816806362",
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a-item-a.mjs",
@@ -4556,13 +4713,11 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "historicalMeasurements": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures this complete canonical branch-mode gate on the pinned combined artifact.",
-      "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      "currentContractMeasured": true,
+      "maxSeconds": 52.935,
+      "minSeconds": 47.115,
+      "meanSeconds": 50.025,
+      "medianSeconds": 50.025
     },
     {
       "name": "later-encounters-contracts",
@@ -8510,8 +8665,68 @@
     },
     {
       "name": "teacher-drafts-integration",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+        "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
+        "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "KAIRO_EVIDENCE_DIR": "/unused/teacher-drafts-integration"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
+            "sha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7"
+          },
+          {
+            "path": "prototypes/corridor/corridor.js",
+            "sha256": "780065fc7fc58d4c81c6490faf122cd5a755b191cca022f363901675096452ad"
+          },
+          {
+            "path": "scripts/ci/vh-existing-report-contracts.mjs",
+            "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
+          "startedAt": "2026-12-26T11:56:33.593Z",
+          "completedAt": "2026-12-26T12:00:30.852Z",
+          "seconds": 237.259,
+          "status": "passed",
+          "evidenceReceiptSha256": "499daf6a90bef089b7d0cbf8674766a803143ba6a0d6b7300302f396acf0a565",
+          "shardReceiptSha256": "3722f893e422e5145c7b4c5e55fd95e9ce496efc7eac28ab0450e40735eedea7"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "a4ec4835dc8da1a03c76eb9f782a3c7c6eb7045b0118b9697be0212b65a1abf7",
+          "startedAt": "2026-12-26T19:27:44.605Z",
+          "completedAt": "2026-12-26T19:31:54.529Z",
+          "seconds": 249.924,
+          "status": "passed",
+          "evidenceReceiptSha256": "4a41390650f552420a535a3ba41b8ecb333b385d2947d3da925364d2161a766a",
+          "shardReceiptSha256": "a1169cea636264b8f9e35c59e968b9266f49cd48e796874a5731fce4c0b0e744"
+        }
+      ],
       "historicalMeasurements": [
         {
           "sampleCount": 5,
@@ -8649,8 +8864,11 @@
           ]
         }
       ],
-      "measurementStatus": "unmeasured",
-      "currentContract": {
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
@@ -8674,57 +8892,13 @@
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
             "sha256": "f08bfc60ea8f563c58ea4f362656243a8b0313788f75fff79e9e76c29646ca8d"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "teacher-drafts-integration"
-        }
-      },
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
-      ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "candidateSha256": "ff8d3afc59120b770b09cea5461ba3a0e0134fdfedd18ea69ed2cdbbb8634f5e",
-            "currentFileSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "candidateSource": "candidate git object; actual read/import identified by source review"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
-        "producer": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
-        "producerSha256": "425200dba444995d1c78426920792816a854ea40c350670c9ad893aa8607cba6",
-        "command": ["node", "prototypes/corridor/tools/verify-teacher-drafts.mjs"],
-        "environment": {
-          "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/teacher-drafts-integration"
-        },
-        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
-        "declaredFileInputs": [
-          {
-            "path": "prototypes/corridor/tools/verify-teacher-drafts.mjs",
-            "sha256": "425200dba444995d1c78426920792816a854ea40c350670c9ad893aa8607cba6"
-          }
-        ]
-      },
-      "currentContractMeasured": false
+      "currentContractMeasured": true,
+      "maxSeconds": 249.924,
+      "minSeconds": 237.259,
+      "meanSeconds": 243.592,
+      "medianSeconds": 243.592
     },
     {
       "name": "teaching-context",
@@ -9188,54 +9362,75 @@
     },
     {
       "name": "record-depth",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
-        "producerSha256": "2c8ea0cd53a9021e78f44ab6965d15575dd638ca6c33f781b0ade251c107e5ec",
+        "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
         "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/record-depth"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
           {
+            "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+            "sha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a"
+          },
+          {
             "path": "prototypes/corridor/corridor.js",
-            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+            "sha256": "780065fc7fc58d4c81c6490faf122cd5a755b191cca022f363901675096452ad"
           },
           {
             "path": "prototypes/corridor/editorial.css",
-            "sha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada"
-          },
-          {
-            "path": "prototypes/corridor/tools/verify-record-depth.mjs",
-            "sha256": "2c8ea0cd53a9021e78f44ab6965d15575dd638ca6c33f781b0ade251c107e5ec"
+            "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "record-depth"
-        }
+        ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
+          "startedAt": "2026-12-26T11:52:40.869Z",
+          "completedAt": "2026-12-26T11:56:33.591Z",
+          "seconds": 232.722,
+          "status": "passed",
+          "evidenceReceiptSha256": "6b405462380581d0d9248930b7d78e6b0c704acb294d8a84b9ccdc81abed9254",
+          "shardReceiptSha256": "3722f893e422e5145c7b4c5e55fd95e9ce496efc7eac28ab0450e40735eedea7"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
+          "startedAt": "2026-12-26T19:23:19.207Z",
+          "completedAt": "2026-12-26T19:27:44.604Z",
+          "seconds": 265.397,
+          "status": "passed",
+          "evidenceReceiptSha256": "cc5d683798e0e4f51c904d7f93992bac0a35e9e55c0ae35259f322b09afeba95",
+          "shardReceiptSha256": "a1169cea636264b8f9e35c59e968b9266f49cd48e796874a5731fce4c0b0e744"
+        }
       ],
       "historicalMeasurements": [
         {
@@ -9422,83 +9617,76 @@
           ]
         }
       ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "candidateSha256": "ff8d3afc59120b770b09cea5461ba3a0e0134fdfedd18ea69ed2cdbbb8634f5e",
-            "currentFileSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "candidateSource": "W2 T1: native browser executes served app source/style",
-            "candidateBlob": "a25e888168ad60c535c0f0769051db2d37131579",
-            "currentBlob": "4951ecb7ed4b0c19e7045874641a74e6434a5b14",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/editorial.css",
-            "candidateSha256": "ff06b12d253f31ca31afb9e64553bcd92fd48e8abe533a28262c291338fca83e",
-            "currentFileSha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada",
-            "currentCommittedSha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada",
-            "candidateSource": "W2 T1: native browser executes served app source/style",
-            "candidateBlob": "3c39fb0849ff1909c851fa0f813d050ed63042c3",
-            "currentBlob": "69f81b853cdc2c13f081d38e2b9a992eafabd126",
-            "materialized": true
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ]
-      },
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
       "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
-        "producerSha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4",
+        "producerSha256": "2c8ea0cd53a9021e78f44ab6965d15575dd638ca6c33f781b0ade251c107e5ec",
         "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/record-depth"
         },
-        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
         "declaredFileInputs": [
           {
+            "path": "prototypes/corridor/corridor.js",
+            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+          },
+          {
+            "path": "prototypes/corridor/editorial.css",
+            "sha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada"
+          },
+          {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
-            "sha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4"
+            "sha256": "2c8ea0cd53a9021e78f44ab6965d15575dd638ca6c33f781b0ade251c107e5ec"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
           }
         ]
       },
-      "currentContractMeasured": false,
-      "unmeasuredReason": "The gate executes served corridor.js/editorial.css changed after its FULL3 observation. Historical PASS does not measure the current complete command."
+      "currentContractMeasured": true,
+      "maxSeconds": 265.397,
+      "minSeconds": 232.722,
+      "meanSeconds": 249.06,
+      "medianSeconds": 249.06
     },
     {
       "name": "speak",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
-        "producerSha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128",
+        "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
         "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/speak"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
           {
+            "path": "prototypes/corridor/tools/verify-speak.mjs",
+            "sha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9"
+          },
+          {
             "path": "prototypes/corridor/speak-core.mjs",
-            "sha256": "40ae01427f44f7c19f2eb408dcca1b3a9b8ca303ef5073c53ce17a1651706947"
+            "sha256": "6adfd283d876a23cf9ece3c06b96de91554e98e8f897e00743c9f80388ca9e63"
           },
           {
             "path": "prototypes/corridor/tools/speak-mock-partner.mjs",
-            "sha256": "3bbee6a9eb925059eea6c41497dfd1e9b4c069681cd3da6d54ffa7df41c57dba"
-          },
-          {
-            "path": "prototypes/corridor/tools/verify-speak.mjs",
-            "sha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128"
+            "sha256": "0858f247ed7c08ca40c10306ef2da30171455ce18a587239399786376471f8e9"
           },
           {
             "path": "prototypes/corridor/tools/vh-voice-contracts.mjs",
@@ -9510,61 +9698,45 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "speak"
-        }
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
-      ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-voice-rosters.mjs",
-            "candidateSha256": "76aa897b7df4562b9f8c723e9ab370e564bbf1351e642358e1a68cbf02952a7b",
-            "currentFileSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "currentCommittedSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
-        "producer": "prototypes/corridor/tools/verify-speak.mjs",
-        "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
-        "environment": {
-          "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/speak"
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-03",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T11:51:06.115Z",
+          "completedAt": "2026-12-26T11:55:12.047Z",
+          "seconds": 245.932,
+          "status": "passed",
+          "evidenceReceiptSha256": "bd8f00947db144666f68e857da1b7bc3564a1e8680207a28ecd4b7b50a89b5c9",
+          "shardReceiptSha256": "11d534100b3bd4df419e00ed77f2c22d420256da7eb84b99705ec8ef982e6f79"
         },
-        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
-        "declaredFileInputs": [
-          {
-            "path": "prototypes/corridor/tools/verify-speak.mjs",
-            "sha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc"
-          }
-        ]
-      },
-      "currentContractMeasured": false,
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-03",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T19:23:23.634Z",
+          "completedAt": "2026-12-26T19:27:10.947Z",
+          "seconds": 227.313,
+          "status": "passed",
+          "evidenceReceiptSha256": "28a5f2f927af312e8155512a6d546f6bff0e608f8c66f735ba68ef0c39aeb673",
+          "shardReceiptSha256": "0ab4779b3d8b401e4959df41d50186bab059d65a0d76f35fa268f959691d9d06"
+        }
+      ],
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -9666,20 +9838,20 @@
             }
           ]
         }
-      ]
-    },
-    {
-      "name": "speak-negatives",
-      "measurementStatus": "unmeasured",
-      "currentContract": {
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
         "producerSha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128",
-        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives"
+          "KAIRO_EVIDENCE_DIR": "/unused/speak"
         },
         "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
         "declaredFileInputs": [
@@ -9707,45 +9879,22 @@
             "path": "scripts/ci/vh-voice-rosters.mjs",
             "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "speak-negatives"
-        }
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
-      ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-voice-rosters.mjs",
-            "candidateSha256": "76aa897b7df4562b9f8c723e9ab370e564bbf1351e642358e1a68cbf02952a7b",
-            "currentFileSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "currentCommittedSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+      "currentContractMeasured": true,
+      "maxSeconds": 245.932,
+      "minSeconds": 227.313,
+      "meanSeconds": 236.623,
+      "medianSeconds": 236.623
+    },
+    {
+      "name": "speak-negatives",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
-        "producerSha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc",
+        "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
         "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
@@ -9755,11 +9904,65 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-speak.mjs",
-            "sha256": "fdb0c6273c6562a36604f5c16d60890704c18073f774846eec45c7f67c483bfc"
+            "sha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9"
+          },
+          {
+            "path": "prototypes/corridor/speak-core.mjs",
+            "sha256": "6adfd283d876a23cf9ece3c06b96de91554e98e8f897e00743c9f80388ca9e63"
+          },
+          {
+            "path": "prototypes/corridor/tools/speak-mock-partner.mjs",
+            "sha256": "0858f247ed7c08ca40c10306ef2da30171455ce18a587239399786376471f8e9"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-voice-contracts.mjs",
+            "sha256": "9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e"
+          },
+          {
+            "path": "scripts/ci/vh-voice-report-contracts.mjs",
+            "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+          },
+          {
+            "path": "scripts/ci/vh-voice-rosters.mjs",
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           }
         ]
       },
-      "currentContractMeasured": false,
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-14",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T12:07:16.388Z",
+          "completedAt": "2026-12-26T12:25:51.485Z",
+          "seconds": 1115.097,
+          "status": "passed",
+          "evidenceReceiptSha256": "c0a5375ba90bc2d4da802962dd4b878162bd554054770ee376d8fec722cb3ba8",
+          "shardReceiptSha256": "74cb8e68995833874ce33e954e529a3aff234040be35128264fab9bdd4ab0867"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-14",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T19:34:13.334Z",
+          "completedAt": "2026-12-26T19:51:40.586Z",
+          "seconds": 1047.252,
+          "status": "passed",
+          "evidenceReceiptSha256": "8895331b791d8821806a769c94aef07f1d4385ccc3f2524926fd368874182f5d",
+          "shardReceiptSha256": "3988f277a307e41c2926d72040d71932f53c775a547b8301d0f189566a391f08"
+        }
+      ],
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -10113,30 +10316,38 @@
             }
           ]
         }
-      ]
-    },
-    {
-      "name": "vh-sense-controls",
-      "measurementStatus": "unmeasured",
-      "currentContract": {
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
         "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
-        "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
-        "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
-        "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+        "producer": "prototypes/corridor/tools/verify-speak.mjs",
+        "producerSha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128",
+        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/vh-sense-controls"
+          "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives"
         },
         "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
         "declaredFileInputs": [
           {
-            "path": "prototypes/corridor/tools/verify-sense-truth.mjs",
-            "sha256": "315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6"
+            "path": "prototypes/corridor/speak-core.mjs",
+            "sha256": "40ae01427f44f7c19f2eb408dcca1b3a9b8ca303ef5073c53ce17a1651706947"
           },
           {
-            "path": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
-            "sha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70"
+            "path": "prototypes/corridor/tools/speak-mock-partner.mjs",
+            "sha256": "3bbee6a9eb925059eea6c41497dfd1e9b4c069681cd3da6d54ffa7df41c57dba"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-speak.mjs",
+            "sha256": "b008e93c9c56b7db30c72227069e9ff4813aa193278e43a7ee624a96ab730128"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-voice-contracts.mjs",
+            "sha256": "9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e"
           },
           {
             "path": "scripts/ci/vh-voice-report-contracts.mjs",
@@ -10146,43 +10357,20 @@
             "path": "scripts/ci/vh-voice-rosters.mjs",
             "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "vh-sense-controls"
-        }
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
-      ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-voice-rosters.mjs",
-            "candidateSha256": "76aa897b7df4562b9f8c723e9ab370e564bbf1351e642358e1a68cbf02952a7b",
-            "currentFileSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "currentCommittedSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+      "currentContractMeasured": true,
+      "maxSeconds": 1115.097,
+      "minSeconds": 1047.252,
+      "meanSeconds": 1081.175,
+      "medianSeconds": 1081.175
+    },
+    {
+      "name": "vh-sense-controls",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
         "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
         "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
@@ -10195,10 +10383,72 @@
           {
             "path": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
             "sha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-sense-truth.mjs",
+            "sha256": "db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d"
+          },
+          {
+            "path": "scripts/ci/vh-voice-report-contracts.mjs",
+            "sha256": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a"
+          },
+          {
+            "path": "scripts/ci/vh-voice-rosters.mjs",
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           }
         ]
       },
-      "currentContractMeasured": false,
+      "sampleCount": 3,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-05",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T03:44:53.452Z",
+          "completedAt": "2026-12-26T03:46:08.396Z",
+          "seconds": 74.944,
+          "status": "passed",
+          "evidenceReceiptSha256": "46c5e4d9cdb748bb24a607f99d0066282c1c3efc4a6cb4e73c943f7078f64e76",
+          "shardReceiptSha256": "01cff27c8d044b8c97930f2a03528aed0ff8a9b19b540b6d49ac36ff55e9e888"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-06",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T11:45:09.647Z",
+          "completedAt": "2026-12-26T11:46:33.615Z",
+          "seconds": 83.968,
+          "status": "passed",
+          "evidenceReceiptSha256": "50c0b9c1260a84619d5759bb44b70f4ad064c0f30f7c34f3f0b9f5c7b9bef962",
+          "shardReceiptSha256": "f9ee1f129fde88a963de9a248e245764f45b609e1618d8bd063d721dad84927b"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-06",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T19:22:23.136Z",
+          "completedAt": "2026-12-26T19:23:49.194Z",
+          "seconds": 86.058,
+          "status": "passed",
+          "evidenceReceiptSha256": "fb0c2c026449d54f13b728e97f4b27c9de356cadf0d940d03707c832f886cddf",
+          "shardReceiptSha256": "86dd5c5fbd5b8634cf9cb698a8cc5b112a37ef5d80d2fc979acd2d8b152af53f"
+        }
+      ],
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -10340,94 +10590,43 @@
             }
           ]
         }
-      ]
-    },
-    {
-      "name": "reader-doors",
-      "measurementStatus": "unmeasured",
-      "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
-        "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
-        "producerSha256": "87ff55a16785b1e12ed0fe90d5c9bcb7900c4684826fc3584fe534a1827363d7",
-        "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
-        "environment": {
-          "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/reader-doors"
-        },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
-        "declaredFileInputs": [
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
-          },
-          {
-            "path": "prototypes/corridor/editorial.css",
-            "sha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada"
-          },
-          {
-            "path": "prototypes/corridor/tools/verify-reader-doors.mjs",
-            "sha256": "87ff55a16785b1e12ed0fe90d5c9bcb7900c4684826fc3584fe534a1827363d7"
-          },
-          {
-            "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
-          },
-          {
-            "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
-          }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "reader-doors"
-        }
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
       ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/corridor.js",
-            "candidateSha256": "ff8d3afc59120b770b09cea5461ba3a0e0134fdfedd18ea69ed2cdbbb8634f5e",
-            "currentFileSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "currentCommittedSha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c",
-            "candidateSource": "W2 T1: native browser executes served app source/style",
-            "candidateBlob": "a25e888168ad60c535c0f0769051db2d37131579",
-            "currentBlob": "4951ecb7ed4b0c19e7045874641a74e6434a5b14",
-            "materialized": true
-          },
-          {
-            "path": "prototypes/corridor/editorial.css",
-            "candidateSha256": "ff06b12d253f31ca31afb9e64553bcd92fd48e8abe533a28262c291338fca83e",
-            "currentFileSha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada",
-            "currentCommittedSha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada",
-            "candidateSource": "W2 T1: native browser executes served app source/style",
-            "candidateBlob": "3c39fb0849ff1909c851fa0f813d050ed63042c3",
-            "currentBlob": "69f81b853cdc2c13f081d38e2b9a992eafabd126",
-            "materialized": true
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ]
-      },
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 86.058,
+      "minSeconds": 74.944,
+      "meanSeconds": 81.657,
+      "medianSeconds": 83.968,
       "previousContract": {
         "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
+        "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+        "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "KAIRO_EVIDENCE_DIR": "/unused/vh-sense-controls"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
+            "sha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reader-doors",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
-        "producerSha256": "ecc9623b42270b0ce02411495503e94c2cedf8ed5e8a94b93a3d5149db999c5a",
+        "producerSha256": "6c6d505c0f777597c851cb27731803c7e7187c5aa8f95148a22cb6d07a59576d",
         "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
@@ -10437,11 +10636,45 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-reader-doors.mjs",
-            "sha256": "ecc9623b42270b0ce02411495503e94c2cedf8ed5e8a94b93a3d5149db999c5a"
+            "sha256": "6c6d505c0f777597c851cb27731803c7e7187c5aa8f95148a22cb6d07a59576d"
+          },
+          {
+            "path": "prototypes/corridor/corridor.js",
+            "sha256": "780065fc7fc58d4c81c6490faf122cd5a755b191cca022f363901675096452ad"
+          },
+          {
+            "path": "prototypes/corridor/editorial.css",
+            "sha256": "62b3db3c160c160a32c1bf99ba8ff09792f7a40d8775d7c57c218112691c2605"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           }
         ]
       },
-      "currentContractMeasured": false,
+      "sampleCount": 1,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-12",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "6c6d505c0f777597c851cb27731803c7e7187c5aa8f95148a22cb6d07a59576d",
+          "startedAt": "2026-12-26T19:23:33.818Z",
+          "completedAt": "2026-12-26T19:55:55.348Z",
+          "seconds": 1941.53,
+          "status": "passed",
+          "evidenceReceiptSha256": "3f5ab16ba97e383b7dea64f70cfe888c4ae07ddece7f18451601415a78378912",
+          "shardReceiptSha256": "2a2c7d347e72bf43dd3a3498ed0899c0394b212940ceae9e9908942695076f43"
+        }
+      ],
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -10540,7 +10773,49 @@
           ]
         }
       ],
-      "unmeasuredReason": "The gate executes served corridor.js/editorial.css changed after its FULL3 observation. Historical PASS does not measure the current complete command."
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
+        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "producer": "prototypes/corridor/tools/verify-reader-doors.mjs",
+        "producerSha256": "87ff55a16785b1e12ed0fe90d5c9bcb7900c4684826fc3584fe534a1827363d7",
+        "command": ["node", "prototypes/corridor/tools/verify-reader-doors.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "KAIRO_EVIDENCE_DIR": "/unused/reader-doors"
+        },
+        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/corridor.js",
+            "sha256": "a36ae39cdfee8030abd5fb27ef81fa521251d8c14b7815971bba88f4a2129f7c"
+          },
+          {
+            "path": "prototypes/corridor/editorial.css",
+            "sha256": "24272120f6c13f05f7431b3f70a367e5a88c445fbae242c972689df1e1298ada"
+          },
+          {
+            "path": "prototypes/corridor/tools/verify-reader-doors.mjs",
+            "sha256": "87ff55a16785b1e12ed0fe90d5c9bcb7900c4684826fc3584fe534a1827363d7"
+          },
+          {
+            "path": "scripts/ci/vh-learning-report-contracts.mjs",
+            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+          },
+          {
+            "path": "scripts/ci/vh-learning-rosters.mjs",
+            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+          }
+        ]
+      },
+      "currentContractMeasured": true,
+      "maxSeconds": 1941.53,
+      "minSeconds": 1941.53,
+      "meanSeconds": 1941.53,
+      "medianSeconds": 1941.53
     },
     {
       "name": "reading-truth",
@@ -10575,74 +10850,12 @@
     },
     {
       "name": "comb-0",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
-        "producerSha256": "e1ed5e35946e18be7791e26eff866e681688a70fc4b9d346a8570a5a6796d661",
-        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
-        "environment": {
-          "KAIRO_BROWSER": "chromium",
-          "KAIRO_EVIDENCE_DIR": "/unused/comb-0"
-        },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
-        "declaredFileInputs": [
-          {
-            "path": "prototypes/corridor/tools/verify-comb-0.mjs",
-            "sha256": "e1ed5e35946e18be7791e26eff866e681688a70fc4b9d346a8570a5a6796d661"
-          },
-          {
-            "path": "prototypes/corridor/tools/vh-visual-contracts.mjs",
-            "sha256": "9bd777eaebe70051a9da19bef5cc36a59ed8116cea36af0418d365a6764353d2"
-          },
-          {
-            "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
-          },
-          {
-            "path": "scripts/ci/vh-visual-rosters.mjs",
-            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
-          }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "comb-0"
-        }
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
-      ],
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/tools/vh-visual-contracts.mjs",
-            "candidateSha256": "041ab1045d6a73046fb5e12bbc42f16e4ace04df1157c70e3324cbc554209c33",
-            "currentFileSha256": "9bd777eaebe70051a9da19bef5cc36a59ed8116cea36af0418d365a6764353d2",
-            "currentCommittedSha256": "9bd777eaebe70051a9da19bef5cc36a59ed8116cea36af0418d365a6764353d2",
-            "candidateSource": "candidate git object; actual read/import identified by source review"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
-        ]
-      },
-      "previousContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
-        "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
-        "producerSha256": "7a41f868b552c5c88673eed8b8a364b608b4ca16034c70e86265b935092b1dd7",
+        "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
         "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
         "environment": {
           "KAIRO_BROWSER": "chromium",
@@ -10652,11 +10865,73 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-comb-0.mjs",
-            "sha256": "7a41f868b552c5c88673eed8b8a364b608b4ca16034c70e86265b935092b1dd7"
+            "sha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-visual-contracts.mjs",
+            "sha256": "9bd777eaebe70051a9da19bef5cc36a59ed8116cea36af0418d365a6764353d2"
+          },
+          {
+            "path": "scripts/ci/vh-visual-report-contracts.mjs",
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
+          },
+          {
+            "path": "scripts/ci/vh-visual-rosters.mjs",
+            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
           }
         ]
       },
-      "currentContractMeasured": false,
+      "sampleCount": 3,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-08",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+          "startedAt": "2026-12-26T03:23:39.524Z",
+          "completedAt": "2026-12-26T03:32:14.092Z",
+          "seconds": 514.568,
+          "status": "passed",
+          "evidenceReceiptSha256": "a76c2449d378e0b8fd63cd9464632b7f5728ec69ddb9479877ad804d1f93828e",
+          "shardReceiptSha256": "cd5d0fc3d7ccec67a03668b78368e1f409e9c9abd7950a8daab4659645aa77af"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+          "startedAt": "2026-12-26T11:41:17.072Z",
+          "completedAt": "2026-12-26T11:49:47.832Z",
+          "seconds": 510.76,
+          "status": "passed",
+          "evidenceReceiptSha256": "01fb9423b7da7d1b3b22c07f95df34fa6e5ecba9ade7dff06629e05549e5e79f",
+          "shardReceiptSha256": "f4bbf585c7255450b6b6a62ed3b5a9dc6864c0e23a3685215600b364123d0ff5"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+          "startedAt": "2026-12-26T19:14:34.195Z",
+          "completedAt": "2026-12-26T19:25:18.357Z",
+          "seconds": 644.162,
+          "status": "passed",
+          "evidenceReceiptSha256": "3a628027969c0bb84472eeb612c4ac4fe9fbf0104d445b2a6b01e1f9a8651d31",
+          "shardReceiptSha256": "fde6981c731e536f144e452c8a2a8659699271b036e025bd23da40035ae4dbe7"
+        }
+      ],
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -10750,7 +11025,46 @@
             }
           ]
         }
-      ]
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
+        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
+        "producerSha256": "e1ed5e35946e18be7791e26eff866e681688a70fc4b9d346a8570a5a6796d661",
+        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "chromium",
+          "KAIRO_EVIDENCE_DIR": "/unused/comb-0"
+        },
+        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-comb-0.mjs",
+            "sha256": "e1ed5e35946e18be7791e26eff866e681688a70fc4b9d346a8570a5a6796d661"
+          },
+          {
+            "path": "prototypes/corridor/tools/vh-visual-contracts.mjs",
+            "sha256": "9bd777eaebe70051a9da19bef5cc36a59ed8116cea36af0418d365a6764353d2"
+          },
+          {
+            "path": "scripts/ci/vh-visual-report-contracts.mjs",
+            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+          },
+          {
+            "path": "scripts/ci/vh-visual-rosters.mjs",
+            "sha256": "1e19b87c6ecb0f36d92bb33fca2e5d8d079269ace12e609cbe574af889842ffd"
+          }
+        ]
+      },
+      "currentContractMeasured": true,
+      "maxSeconds": 644.162,
+      "minSeconds": 510.76,
+      "meanSeconds": 556.497,
+      "medianSeconds": 514.568
     },
     {
       "name": "sweep",
@@ -11156,12 +11470,12 @@
     },
     {
       "name": "record-depth-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
-        "producerSha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4",
+        "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
         "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
         "environment": {
           "KAIRO_BROWSER": "webkit",
@@ -11171,17 +11485,44 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-record-depth.mjs",
-            "sha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4"
+            "sha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a"
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-07",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
+          "startedAt": "2026-12-26T11:58:21.834Z",
+          "completedAt": "2026-12-26T12:01:04.300Z",
+          "seconds": 162.466,
+          "status": "passed",
+          "evidenceReceiptSha256": "0d8cc3c6202a328ca9edd06bb7d4a26785d4a075e3c4d5e3a4fd79babb838e9e",
+          "shardReceiptSha256": "ba20ec62eed514eca8c0ddf8f13b3af09ddd6db40dbd8bdbd210e8c393abbfb9"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-07",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "aa39edef880d4a2f721fce34869cc645e54f85cfdb12d9602eae63c2df1e880a",
+          "startedAt": "2026-12-26T19:25:42.396Z",
+          "completedAt": "2026-12-26T19:28:13.901Z",
+          "seconds": 151.505,
+          "status": "passed",
+          "evidenceReceiptSha256": "f145f8a677372d984bd74c18675978bae9a3573d222dd59124dcb6253e5d16f7",
+          "shardReceiptSha256": "9996055deb03fc58e0e8b3743c1300504f20c3bd3b6df421b1f9b1f1452709eb"
+        }
       ],
       "historicalMeasurements": [
         {
@@ -11248,7 +11589,33 @@
           "historicalReason": "Retained real observations predate the current producer and admission contract; never a current-command timing."
         }
       ],
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only."
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
+        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
+        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "producer": "prototypes/corridor/tools/verify-record-depth.mjs",
+        "producerSha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4",
+        "command": ["node", "prototypes/corridor/tools/verify-record-depth.mjs", "--controls"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/record-depth-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-record-depth.mjs",
+            "sha256": "cc9fb9bad6e3c13d2a178bf7adce03cb80cea3dd06aa93ac62aad69795cc99b4"
+          }
+        ]
+      },
+      "currentContractMeasured": true,
+      "maxSeconds": 162.466,
+      "minSeconds": 151.505,
+      "meanSeconds": 156.986,
+      "medianSeconds": 156.986
     },
     {
       "name": "speak-webkit",
@@ -11283,8 +11650,65 @@
     },
     {
       "name": "speak-negatives-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-speak.mjs",
+        "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+        "command": ["node", "prototypes/corridor/tools/verify-speak.mjs", "--negatives"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/speak-negatives-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-speak.mjs",
+            "sha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-13",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T12:09:12.409Z",
+          "completedAt": "2026-12-26T12:32:00.395Z",
+          "seconds": 1367.986,
+          "status": "passed",
+          "evidenceReceiptSha256": "9030235c19af021c8afc0dd1c408c146044985ce45ff2f6acadb4fa7ca448709",
+          "shardReceiptSha256": "09014092cccd6a2a33027ff1bf5cc6fd14ec6eff76ff55c7c921a6332f96f5ef"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-13",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "4b820680c7cc3939b6209c6b11892b4dabd6802438fb55fc72b2d6f66b8eeeb9",
+          "startedAt": "2026-12-26T19:42:46.649Z",
+          "completedAt": "2026-12-26T20:04:21.607Z",
+          "seconds": 1294.958,
+          "status": "passed",
+          "evidenceReceiptSha256": "448e46e04f6dc54652172c42a75ad99ea55ecb3779ca4b90b4240cd581b72ac9",
+          "shardReceiptSha256": "7da8d69fef220030626e39a7d40eb26f04bdcf3772fb5670f65828d5f9d80ce9"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-speak.mjs",
@@ -11302,22 +11726,18 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only.",
-      "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
-      ]
+      "currentContractMeasured": true,
+      "maxSeconds": 1367.986,
+      "minSeconds": 1294.958,
+      "meanSeconds": 1331.472,
+      "medianSeconds": 1331.472
     },
     {
       "name": "vh-sense-controls-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "prototypes/corridor/tools/verify-vh-sense-controls.mjs",
         "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
         "command": ["node", "prototypes/corridor/tools/verify-vh-sense-controls.mjs"],
@@ -11333,15 +11753,66 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only.",
+      "sampleCount": 3,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-04",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T04:08:29.193Z",
+          "completedAt": "2026-12-26T04:10:16.568Z",
+          "seconds": 107.375,
+          "status": "passed",
+          "evidenceReceiptSha256": "d996518aa66c77df7a76d161d4cf4461ec424018bb6e95bbb2cdc80161c0b539",
+          "shardReceiptSha256": "d68b34679073029fc125d63e8025d567464d063672076dccbf6786c7953a5f07"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T12:00:50.349Z",
+          "completedAt": "2026-12-26T12:02:45.597Z",
+          "seconds": 115.248,
+          "status": "passed",
+          "evidenceReceiptSha256": "cb119eb8bd28563d963369f9600dcf250889edce7156d1ffa47d31b075150e74",
+          "shardReceiptSha256": "f4bbf585c7255450b6b6a62ed3b5a9dc6864c0e23a3685215600b364123d0ff5"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "46531e69bf78ddb5557eabeeb3a42f36ee62b6747c1037eed17d28fd9b7cdf70",
+          "startedAt": "2026-12-26T19:46:54.042Z",
+          "completedAt": "2026-12-26T19:49:45.011Z",
+          "seconds": 170.969,
+          "status": "passed",
+          "evidenceReceiptSha256": "8eacd7a10efc32bb0ab0a045ac4b27fc3dbc01b4e14e84a0269fb0b6554cec58",
+          "shardReceiptSha256": "fde6981c731e536f144e452c8a2a8659699271b036e025bd23da40035ae4dbe7"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
       "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
-      ]
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 170.969,
+      "minSeconds": 107.375,
+      "meanSeconds": 131.197,
+      "medianSeconds": 115.248
     },
     {
       "name": "reader-doors-webkit",
@@ -11407,8 +11878,65 @@
     },
     {
       "name": "comb-0-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
+        "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+        "command": ["node", "prototypes/corridor/tools/verify-comb-0.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/comb-0-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-comb-0.mjs",
+            "sha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-07",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+          "startedAt": "2026-12-26T03:25:26.233Z",
+          "completedAt": "2026-12-26T03:33:27.687Z",
+          "seconds": 481.454,
+          "status": "passed",
+          "evidenceReceiptSha256": "7788baebf46617b17235a0a5d4ef9ad1ec1f11b868825216ef8a38973fb647eb",
+          "shardReceiptSha256": "144736f965c620482f0b98eab6339df5aabd07895500e342ef168d6180068bdb"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "774895415961bbb3a2f460a4fa8c788a4861fada096860f50893c25ed9d13a84",
+          "startedAt": "2026-12-26T11:49:47.835Z",
+          "completedAt": "2026-12-26T11:58:29.034Z",
+          "seconds": 521.199,
+          "status": "passed",
+          "evidenceReceiptSha256": "c6a0e3636803e623f6f25ec8e4516f2ccc58a00f8392416bf890e0fbda35418e",
+          "shardReceiptSha256": "f4bbf585c7255450b6b6a62ed3b5a9dc6864c0e23a3685215600b364123d0ff5"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "previousContract": {
         "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
         "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
         "producer": "prototypes/corridor/tools/verify-comb-0.mjs",
@@ -11426,15 +11954,11 @@
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only.",
-      "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
-      ]
+      "currentContractMeasured": true,
+      "maxSeconds": 521.199,
+      "minSeconds": 481.454,
+      "meanSeconds": 501.327,
+      "medianSeconds": 501.327
     },
     {
       "name": "sweep-webkit",
@@ -15767,12 +16291,10 @@
     },
     {
       "name": "hfix2e-contrast",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "scripts/ci/run-hfix2e-contrast-gate.mjs",
         "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
         "command": ["node", "scripts/ci/run-hfix2e-contrast-gate.mjs"],
@@ -15780,15 +16302,19 @@
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-contrast"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-contrast-gate.mjs",
+            "sha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9"
+          },
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
             "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
@@ -15796,15 +16322,15 @@
           },
           {
             "path": "prototypes/corridor/tools/record-test-support.mjs",
-            "sha256": "d8c05e0015f4e9e1d0a23df79be50882668e259f187cd2d6574e52990f7e57d3"
+            "sha256": "2583114b073ae16981338facbdd078bd674eafa4eec6c499694d5c24f5b7733a"
           },
           {
             "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
-            "sha256": "9121705d0b29ac0b9f81bb0335fd071a19aebfd57abcaa94085c0e0a6e597570"
+            "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
           },
           {
             "path": "prototypes/corridor/tools/verify-contrast-sweep.mjs",
-            "sha256": "5983c829831398a902c65dc86fe55fce14d79f84e28b2eecee0d937a623a3dd3"
+            "sha256": "5e2ab3778b8b726870dedf4c6bb64128bc34fe0a01e977adae5595af19d55960"
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2e-contrast.mjs",
@@ -15824,11 +16350,11 @@
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -15836,7 +16362,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -15847,20 +16373,16 @@
             "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
           },
           {
-            "path": "scripts/ci/run-hfix2e-contrast-gate.mjs",
-            "sha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9"
-          },
-          {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -15868,7 +16390,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "075d8846c8a50df58e0221cd32518ddc81c02f728fe8ccdd40f43884ecd09992"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -15888,23 +16410,23 @@
           },
           {
             "path": "scripts/ci/vh-hfix2d-roster.json",
-            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            "sha256": "ada2b07689b29e58a7812e70419528faa6ad6c048f97360a4f0b5c8f76058d54"
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "3b39b4ce599d10150d69f69f14a0f1f4fbee8ff3b8ebe19f570b7242f9e88c3f"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "64b8503e841b93acb11c9aecdee1ed856e3b8eaa294e812c7b36221d5bd44755"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -15912,15 +16434,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -15932,61 +16454,81 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "3d34c9b8f75764101900e4a21971b76c7026f42ee163b34d7074f40a49ccd771"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2e-contrast"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+      "sampleCount": 3,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-01",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
+          "startedAt": "2026-12-26T03:38:18.057Z",
+          "completedAt": "2026-12-26T03:42:57.884Z",
+          "seconds": 279.827,
+          "status": "passed",
+          "evidenceReceiptSha256": "8ea480748b75ff45fad02947e7f2b99cf6ded722fc567d237fa7094a6ba1448b",
+          "shardReceiptSha256": "ed0b21250fd6fc93fb6e2ad6e1ac7b9d81a88a513f83e36189af852f648133e4"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-03",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
+          "startedAt": "2026-12-26T11:45:31.596Z",
+          "completedAt": "2026-12-26T11:50:16.754Z",
+          "seconds": 285.158,
+          "status": "passed",
+          "evidenceReceiptSha256": "3f593579f31a88cf223f1ebeca2328916466a681722cea1c1c467f9244b07c5d",
+          "shardReceiptSha256": "11d534100b3bd4df419e00ed77f2c22d420256da7eb84b99705ec8ef982e6f79"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-03",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
+          "startedAt": "2026-12-26T19:18:30.734Z",
+          "completedAt": "2026-12-26T19:22:35.720Z",
+          "seconds": 244.986,
+          "status": "passed",
+          "evidenceReceiptSha256": "6a2c4de11ada2351080238dc7ce64a15b74883748fecc6cf934bb656f3d0d99a",
+          "shardReceiptSha256": "0ab4779b3d8b401e4959df41d50186bab059d65a0d76f35fa268f959691d9d06"
+        }
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -16477,16 +17019,23 @@
             }
           ]
         }
-      ]
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 285.158,
+      "minSeconds": 244.986,
+      "meanSeconds": 269.99,
+      "medianSeconds": 279.827
     },
     {
       "name": "hfix2e-examples",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "scripts/ci/run-hfix2e-examples-gate.mjs",
         "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
         "command": ["node", "scripts/ci/run-hfix2e-examples-gate.mjs"],
@@ -16494,23 +17043,27 @@
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-examples"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+          },
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
             "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/shelf-tools-support.mjs",
-            "sha256": "9121705d0b29ac0b9f81bb0335fd071a19aebfd57abcaa94085c0e0a6e597570"
+            "sha256": "1f51694031323379be57f1e673b288345645e227f654d6245ce0d161dc3ec0f6"
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2e-examples.mjs",
-            "sha256": "fc8668eb88f2fc9f00b6894d85c6280af5cc0e99ede9ab4bd419b597a3bce2d9"
+            "sha256": "96e66116e9413940d462ec3405c2254e83eb3b14e809f27fd0b965a59450684c"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -16522,11 +17075,11 @@
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -16534,7 +17087,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -16545,20 +17098,16 @@
             "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
           },
           {
-            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
-            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
-          },
-          {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -16566,7 +17115,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "075d8846c8a50df58e0221cd32518ddc81c02f728fe8ccdd40f43884ecd09992"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -16586,23 +17135,23 @@
           },
           {
             "path": "scripts/ci/vh-hfix2d-roster.json",
-            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            "sha256": "ada2b07689b29e58a7812e70419528faa6ad6c048f97360a4f0b5c8f76058d54"
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "3b39b4ce599d10150d69f69f14a0f1f4fbee8ff3b8ebe19f570b7242f9e88c3f"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "64b8503e841b93acb11c9aecdee1ed856e3b8eaa294e812c7b36221d5bd44755"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -16610,15 +17159,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -16630,61 +17179,65 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "3d34c9b8f75764101900e4a21971b76c7026f42ee163b34d7074f40a49ccd771"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2e-examples"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-13",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+          "startedAt": "2026-12-26T12:06:17.866Z",
+          "completedAt": "2026-12-26T12:08:09.286Z",
+          "seconds": 111.42,
+          "status": "passed",
+          "evidenceReceiptSha256": "a64ae7e01e7e06a48e7fcdaa3b26c909724021438671e8851eebfae768e3bda6",
+          "shardReceiptSha256": "09014092cccd6a2a33027ff1bf5cc6fd14ec6eff76ff55c7c921a6332f96f5ef"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-13",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+          "startedAt": "2026-12-26T19:39:17.884Z",
+          "completedAt": "2026-12-26T19:40:57.131Z",
+          "seconds": 99.247,
+          "status": "passed",
+          "evidenceReceiptSha256": "dea3b1f37ef86348b5b544097589051871c1f279a5683bf57d476b0079eb1860",
+          "shardReceiptSha256": "7da8d69fef220030626e39a7d40eb26f04bdcf3772fb5670f65828d5f9d80ce9"
+        }
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -17143,7 +17696,16 @@
             }
           ]
         }
-      ]
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 111.42,
+      "minSeconds": 99.247,
+      "meanSeconds": 105.334,
+      "medianSeconds": 105.334
     },
     {
       "name": "hfix2e-hold",
@@ -18406,12 +18968,10 @@
     },
     {
       "name": "hfix2e-x10-kt3",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
         "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
         "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
@@ -18419,15 +18979,19 @@
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+          },
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
             "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
@@ -18435,7 +18999,7 @@
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
-            "sha256": "96307cda7e6506a0b334f56f049751579a9f2e19ae991f013155f9c600cb4c4c"
+            "sha256": "a9ecddb19c69685112f60582c48c49b5257efbad5f262d48d1936dda4ba7ba5f"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -18447,11 +19011,11 @@
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -18459,7 +19023,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -18470,20 +19034,16 @@
             "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
           },
           {
-            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
-            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
-          },
-          {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -18491,7 +19051,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "075d8846c8a50df58e0221cd32518ddc81c02f728fe8ccdd40f43884ecd09992"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -18511,23 +19071,23 @@
           },
           {
             "path": "scripts/ci/vh-hfix2d-roster.json",
-            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            "sha256": "ada2b07689b29e58a7812e70419528faa6ad6c048f97360a4f0b5c8f76058d54"
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "3b39b4ce599d10150d69f69f14a0f1f4fbee8ff3b8ebe19f570b7242f9e88c3f"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "64b8503e841b93acb11c9aecdee1ed856e3b8eaa294e812c7b36221d5bd44755"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -18535,15 +19095,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -18555,96 +19115,65 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "3d34c9b8f75764101900e4a21971b76c7026f42ee163b34d7074f40a49ccd771"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2e-x10-kt3"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "f0e4891d459bd45af6066063d163a0a5bcff32c6",
-        "changedInputs": [
-          {
-            "path": "prototypes/corridor/tools/verify-hfix2e-x10-kt3.mjs",
-            "candidateSha256": "071ea8f22750d01e5ae9396621eedcf176507e50ee0a7fbcc55fb8f253601c9d",
-            "currentFileSha256": "96307cda7e6506a0b334f56f049751579a9f2e19ae991f013155f9c600cb4c4c",
-            "currentCommittedSha256": "071ea8f22750d01e5ae9396621eedcf176507e50ee0a7fbcc55fb8f253601c9d",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-hfix2c-report-contracts.mjs",
-            "candidateSha256": "fe19d3d7420f1a152b2b29e3623a9f48ca5d156731c25cf121ed3b7af981fef0",
-            "currentFileSha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2",
-            "currentCommittedSha256": "26f984ae05c2c81227c0fb75f4a1b312e39c42311e34d808eba626f9642c12b2",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "candidateSha256": "7416e35d9bf223c0521f08b82a8f3e7e500ef3142290242970cc96ef48a72723",
-            "currentFileSha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd",
-            "currentCommittedSha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/ci/vh-voice-rosters.mjs",
-            "candidateSha256": "76aa897b7df4562b9f8c723e9ab370e564bbf1351e642358e1a68cbf02952a7b",
-            "currentFileSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "currentCommittedSha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd",
-            "candidateSource": "progress.pins.sourcePins"
-          },
-          {
-            "path": "scripts/corridor-assets.mjs",
-            "candidateSha256": "67c4f870ee3e099433b36633afe03a2ab409bb4a6f98e0497a892f4477133837",
-            "currentFileSha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7",
-            "currentCommittedSha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-05",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+          "startedAt": "2026-12-26T03:36:37.035Z",
+          "completedAt": "2026-12-26T03:37:13.332Z",
+          "seconds": 36.297,
+          "status": "passed",
+          "evidenceReceiptSha256": "711ced56eb90904e52960f6b9d2cf1268731ae22062e2f2b1fe0f6e212771bfb",
+          "shardReceiptSha256": "01cff27c8d044b8c97930f2a03528aed0ff8a9b19b540b6d49ac36ff55e9e888"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-11",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+          "startedAt": "2026-12-26T12:06:45.606Z",
+          "completedAt": "2026-12-26T12:07:33.632Z",
+          "seconds": 48.026,
+          "status": "passed",
+          "evidenceReceiptSha256": "e71222a2959b2172b8588e05edcd30c3466de4e4e825f52494fe45b6825b6494",
+          "shardReceiptSha256": "edd2e678461263d493f5bdeeeff095da8846421ead96f24c998ce7fe142e58dd"
+        }
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -18878,16 +19407,23 @@
             }
           ]
         }
-      ]
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 48.026,
+      "minSeconds": 36.297,
+      "meanSeconds": 42.162,
+      "medianSeconds": 42.162
     },
     {
       "name": "hfix2b",
-      "measurementStatus": "unmeasured",
-      "sampleCount": 0,
-      "samples": [],
+      "measurementStatus": "measured",
       "currentContract": {
-        "sourceHeadAtAudit": "f1d59b30c40984ec0f5c2f33c0718b37f1e93686",
-        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative. No new run or timing is attributed to this head.",
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
         "producer": "scripts/ci/run-hfix2b-gate.mjs",
         "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
         "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
@@ -18895,19 +19431,23 @@
           "KAIRO_BROWSER": "chromium",
           "KAIRO_EVIDENCE_DIR": "/unused/hfix2b"
         },
-        "pathPlaceholder": "/unused is an evidence-output placeholder. Actual measured command, environment, artifact and source-bound identity are retained in each sample.",
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
         "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          },
           {
             "path": "prototypes/bunki-desktop/lib/artifact.cjs",
             "sha256": "f651c68cab3f2a748e597d28b926b86c139c14f49f96bded18b550427de8fd5d"
           },
           {
             "path": "prototypes/bunki-desktop/lib/static-host.cjs",
-            "sha256": "887253f58db0b386035b96b0b437911b33d154fd7a9b43fefb1814827fc2210a"
+            "sha256": "619b0a2af6ac7051818c28c42de040a5082d89491677cdcfd35324d14b296f10"
           },
           {
             "path": "prototypes/corridor/data/share_alike/words.json",
-            "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b"
+            "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
           },
           {
             "path": "prototypes/corridor/tools/browser-audio-silence.mjs",
@@ -18919,19 +19459,19 @@
           },
           {
             "path": "prototypes/corridor/tools/record-fixture-support.mjs",
-            "sha256": "4d43840f16a14fa128cd33cc727f474c7a5f3f76516e2af8ecc252bf9514fa2d"
+            "sha256": "cd1aef4a1f6172a69fd85dbaeeb59654686fde2e405acfabc22f8cdce53999fe"
           },
           {
             "path": "prototypes/corridor/tools/record-test-support.mjs",
-            "sha256": "d8c05e0015f4e9e1d0a23df79be50882668e259f187cd2d6574e52990f7e57d3"
+            "sha256": "2583114b073ae16981338facbdd078bd674eafa4eec6c499694d5c24f5b7733a"
           },
           {
             "path": "prototypes/corridor/tools/repair-drift-glosses.mjs",
-            "sha256": "82a6fcc81df1cb39f07d6b32c38df17db8e9c30fb180d63d9ade9cf17a9e39b8"
+            "sha256": "9de7f0c92559c09cfa9e31f9c4ec15f8819811de6f2f224ad7a07db7f7a6447e"
           },
           {
             "path": "prototypes/corridor/tools/verify-hfix2b.mjs",
-            "sha256": "7040e93f7f0f8fd624fdc4194488935ef277cb6b56998dd379083a7c01c7e439"
+            "sha256": "a198ea7ac9ebaa1bae80beeeb3d7356c9ab679cce86d16500efbe9cccd9f2336"
           },
           {
             "path": "prototypes/corridor/tools/vh-word-grammar-candidate-roster.json",
@@ -18943,15 +19483,15 @@
           },
           {
             "path": "prototypes/drift/data/wbig.json",
-            "sha256": "cd21316538833aa2f3623be889bc0bc75d30da7ea27af9f2cc6d5c22fda6a277"
+            "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
           },
           {
             "path": "scripts/build-reading-module.mjs",
-            "sha256": "dc9a5627ee4ea0ea402e5ed91f40e590cbaaf91fa1541984199fd24bf1fa7898"
+            "sha256": "375b469da09c3d409a83cd55131557115e1279f5ea9ca149b1b94946c6670caa"
           },
           {
             "path": "scripts/ci/command-check-contracts.mjs",
-            "sha256": "4e6de13a3760fdc8989f5762cab923ca68812c35f1db44f33e325a02e99fc21d"
+            "sha256": "30f0477556fde14508d8f0ff5791ae1983c5bd38c01c6456ada9cdabe25a8f19"
           },
           {
             "path": "scripts/ci/framework-receipt.mjs",
@@ -18959,7 +19499,7 @@
           },
           {
             "path": "scripts/ci/framework-rosters.mjs",
-            "sha256": "d72ea6711a289f346b6dae18e27cf0c62bccf6e1381b4571eb6cabd911de171a"
+            "sha256": "4f2c5bf89b365634eebb06f9e01be46cfc79993eee4244757528c7fbcd236ca6"
           },
           {
             "path": "scripts/ci/gate-evidence.mjs",
@@ -18970,20 +19510,16 @@
             "sha256": "3f7daacee31a7f8d1f0a07eddb37cea3a188f6a8608b38852e9cb4c8ba7eb272"
           },
           {
-            "path": "scripts/ci/run-hfix2b-gate.mjs",
-            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
-          },
-          {
             "path": "scripts/ci/verification-admission.mjs",
-            "sha256": "32c6d13e71e7397d01253fbbee3a62bc331b4364cb7d8f7c2c1042e91c7f41b9"
+            "sha256": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
           },
           {
             "path": "scripts/ci/vh-assessment-report-contracts.mjs",
-            "sha256": "0591f10e5b6aa6ca7e4cddd0ca9a110e56662e4d5e7ad3b693cb4c2be0b82522"
+            "sha256": "9d5db33c8d6e6a6d0bc2bb4c4fc71a823911d2ea12cc564584c5798cd06b27d4"
           },
           {
             "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "sha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b"
+            "sha256": "3999451f201621bc8a414cf3df965dd6622fae10d198b92d04781365c6c3d591"
           },
           {
             "path": "scripts/ci/vh-batch3-rosters.json",
@@ -18991,7 +19527,7 @@
           },
           {
             "path": "scripts/ci/vh-deck-report-contracts.mjs",
-            "sha256": "760ae7cbc415621075f52604087ec2dd618677700571b9729e5b61b2bd59a5ab"
+            "sha256": "075d8846c8a50df58e0221cd32518ddc81c02f728fe8ccdd40f43884ecd09992"
           },
           {
             "path": "scripts/ci/vh-existing-report-contracts.mjs",
@@ -19011,23 +19547,23 @@
           },
           {
             "path": "scripts/ci/vh-hfix2d-roster.json",
-            "sha256": "67a917494010d78e8c90550dcedfb5e734d17becf918cafe6c9e407c04d269af"
+            "sha256": "ada2b07689b29e58a7812e70419528faa6ad6c048f97360a4f0b5c8f76058d54"
           },
           {
             "path": "scripts/ci/vh-learning-report-contracts.mjs",
-            "sha256": "da9f9826242b44f4d1e4fbeafdd259b354cf40c302872730fb21f504e7762efb"
+            "sha256": "10c380ee44677bff895902bb2a73c010266266d9dd794f5122f1dbb680ed7267"
           },
           {
             "path": "scripts/ci/vh-learning-rosters.mjs",
-            "sha256": "f005622086fbf562e13ab4a2142320787890b389f01cfb8030363160fcf675f8"
+            "sha256": "ee388d1d3af386e404e166750de8e51951def43255a610d8a27a6b3bdd0b0912"
           },
           {
             "path": "scripts/ci/vh-media-report-contracts.mjs",
-            "sha256": "6ce3de88375f2b00b879508b5836664b493946ff29905e000bbcc5919dfa02a2"
+            "sha256": "3b39b4ce599d10150d69f69f14a0f1f4fbee8ff3b8ebe19f570b7242f9e88c3f"
           },
           {
             "path": "scripts/ci/vh-misc-report-contracts.mjs",
-            "sha256": "058bb983b832757f2da4f9324fae09ebd7387208467c936a3e8c418758e78abd"
+            "sha256": "64b8503e841b93acb11c9aecdee1ed856e3b8eaa294e812c7b36221d5bd44755"
           },
           {
             "path": "scripts/ci/vh-python-report-contracts.mjs",
@@ -19035,15 +19571,15 @@
           },
           {
             "path": "scripts/ci/vh-retained-report-contracts.mjs",
-            "sha256": "0800efd867303dad3d2c61613154bf9e217613d06aca54852bd097b3c712e670"
+            "sha256": "32f7b418408dd4f05214a05f29e508bd14a5b8578fbce39f0bdd1035bdf88116"
           },
           {
             "path": "scripts/ci/vh-visual-reading-row-roster.json",
-            "sha256": "3d1cf2568f4d8d7e63722a6475baa9fae7d6829f3abb0cae8890525a91868dc3"
+            "sha256": "830024d25d9ff5e77f2dd8c82bcb35822a37ede6fee987e1f00fd7a305e8f0ff"
           },
           {
             "path": "scripts/ci/vh-visual-report-contracts.mjs",
-            "sha256": "efacef35b92e516a9b74c5c67003292a5bbb754c59f7a8abb7e47f85515b89f8"
+            "sha256": "149f0cdbe3dce2449ac3cdcba9c1dfd4ca426dae05b3e65cab6494a7ec8a2680"
           },
           {
             "path": "scripts/ci/vh-visual-rosters.mjs",
@@ -19055,61 +19591,65 @@
           },
           {
             "path": "scripts/ci/vh-voice-rosters.mjs",
-            "sha256": "ad35aa722efc96e3e7f8c01a5d04ce10a6e1e670503df367d0fe1009e079cfbd"
+            "sha256": "55185492d92d117150348c6b5fb84b59f0b0f13df86c1b0f8c4b4fa21a23de66"
           },
           {
             "path": "scripts/corridor-assets.mjs",
-            "sha256": "56edfdc45ada8b82ffafa7d1a5276ce23e5b2c9ab2b42d1deab483b84444dcd7"
+            "sha256": "2c284e950a5526e28ac02f3e61feaa30df0b45aab338aefd1eff6a5a5b14db30"
           },
           {
             "path": "scripts/release/version.mjs",
-            "sha256": "36b367a420a3a399d27bf94fc397956603e0ecdd4f8b2ef8f0c046d2ccd202e2"
+            "sha256": "e2ccb1ef3199a4bb1ac6f5394c948c795cc0d5374ba27aad59d6901e8540aac4"
           },
           {
             "path": "scripts/resolve-corridor-site.mjs",
-            "sha256": "670f35f03898da9f074627e56696bd38a41df819a63784b259d84d6d2bf8cd8f"
+            "sha256": "78b0bebaf0fa9139ce411053073b6c3740716196466d5c9945bb3355834dfeb4"
           },
           {
             "path": "scripts/serve-corridor-dev.mjs",
-            "sha256": "303fe0cd23168d0da4881041973a9c60f9000e066b44c9d4de179e4797178b31"
+            "sha256": "3d34c9b8f75764101900e4a21971b76c7026f42ee163b34d7074f40a49ccd771"
           },
           {
             "path": "scripts/verify-release-gates.mjs",
-            "sha256": "f716830a375e4dff37e457585f77f39c81e255b6e6253c7204de493106fce905"
+            "sha256": "f237045b04a0f1fba813b500c2ac2226a163d1520313b30668f3b50dd6e4d8fd"
           }
-        ],
-        "sourceAudit": {
-          "path": "/Users/dhyana/.dharma/bunki_review/2026-10-15/juncture/one-hand/FULLR1/FULL5-repairs-20261025-01/timing-audit/current-input-audit-r3.json",
-          "sha256": "cbb805b4264f42674a098ee35bd917318e3df9aaeed0acdeaf009570ad99d42e",
-          "gate": "hfix2b"
-        }
-      },
-      "currentInputComparison": {
-        "status": "HISTORICAL_ONLY",
-        "measuredHead": "d5fb136e4e6e8876e2e98f0920448d34960f5306",
-        "changedInputs": [
-          {
-            "path": "scripts/ci/vh-batch3-report-contracts.mjs",
-            "candidateSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "currentFileSha256": "e6190b039d40d426576d46cd14325a2e2387a90066929d350898db6d3945ad7b",
-            "currentCommittedSha256": "c9858189bea2504db1c5d16344a2d8e20acbd260f0455d747714fde64b1436c8",
-            "candidateSource": "progress.pins.sourcePins"
-          }
-        ],
-        "limits": [
-          "Same producer/command timing is not current-artifact acceptance or a future upper bound.",
-          "Current physical input comparison is a snapshot; recheck final bytes after concurrent edits."
         ]
       },
-      "measurementObligation": "FULL must measure the complete current canonical command on its pinned artifact; historical timing never substitutes for a changed current contract.",
-      "limitations": [
-        "Only retained completed PASS native intervals are recorded here; no failed or setup-only duration is promoted.",
-        "The measured producer, exact invocation, source head, artifact and receipts belong to each sample. No physical-phone or future runtime guarantee follows.",
-        "Supervisor admission, retry scheduling and settlement overhead are excluded. No timeout or half-timeout assertion is changed."
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-06",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+          "startedAt": "2026-12-26T11:42:02.630Z",
+          "completedAt": "2026-12-26T11:43:39.886Z",
+          "seconds": 97.256,
+          "status": "passed",
+          "evidenceReceiptSha256": "7015569da0fc191bbb892160ad3e168a6fc1999fb9b7dc152ab0e366cff8ac94",
+          "shardReceiptSha256": "f9ee1f129fde88a963de9a248e245764f45b609e1618d8bd063d721dad84927b"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-06",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+          "startedAt": "2026-12-26T19:19:16.695Z",
+          "completedAt": "2026-12-26T19:20:54.746Z",
+          "seconds": 98.051,
+          "status": "passed",
+          "evidenceReceiptSha256": "3f69629ea61fd6806e561fc98e7d2e1aa86c693a0f7ff90eb08f06bf58133495",
+          "shardReceiptSha256": "86dd5c5fbd5b8634cf9cb698a8cc5b112a37ef5d80d2fc979acd2d8b152af53f"
+        }
       ],
-      "currentContractMeasured": false,
-      "wrapperWallTimeMeasured": false,
-      "unmeasuredReason": "Producer, imported admission, or directly consumed input changed since the retained PASS. See currentInputComparison; the historical interval does not measure this current contract.",
       "historicalMeasurements": [
         {
           "currentContractMeasured": false,
@@ -19616,7 +20156,16 @@
             }
           ]
         }
-      ]
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 98.051,
+      "minSeconds": 97.256,
+      "meanSeconds": 97.654,
+      "medianSeconds": 97.654
     },
     {
       "name": "hfix2e2",
@@ -20163,6 +20712,260 @@
           ]
         }
       ]
+    },
+    {
+      "name": "hfix2e-contrast-webkit",
+      "measurementStatus": "unmeasured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "scripts/ci/run-hfix2e-contrast-gate.mjs",
+        "producerSha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9",
+        "command": ["node", "scripts/ci/run-hfix2e-contrast-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-contrast-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-contrast-gate.mjs",
+            "sha256": "c9fec9cadb5638e344a7afbede165e9d989caf3ff6f6ff4a665943ef943725a9"
+          }
+        ]
+      },
+      "sampleCount": 0,
+      "samples": [],
+      "wrapperWallTimeMeasured": false,
+      "measurementObligation": "FULL measures this canonical gate on the pinned combined artifact.",
+      "unmeasuredReason": "The gate has not passed in any retained battery; the time of a failed or timed-out run is not promoted.",
+      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+    },
+    {
+      "name": "hfix2e-examples-webkit",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "scripts/ci/run-hfix2e-examples-gate.mjs",
+        "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+        "command": ["node", "scripts/ci/run-hfix2e-examples-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-examples-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-examples-gate.mjs",
+            "sha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-12",
+          "attempt": 2,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+          "startedAt": "2026-12-26T15:24:48.258Z",
+          "completedAt": "2026-12-26T15:27:03.709Z",
+          "seconds": 135.451,
+          "status": "passed",
+          "evidenceReceiptSha256": "d26381d817e704472a4316a358a9fb83b7213652e9fbef3d9c7af03dcc2a0cff",
+          "shardReceiptSha256": "77d87d1428a4387736def0d014f72daea3edacdb6beb236b2f5e109964f565ed"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-12",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "d324a7f400754b3951470d07cb6a3544d20294506d693704039ce6b2a722adfe",
+          "startedAt": "2026-12-26T19:21:13.911Z",
+          "completedAt": "2026-12-26T19:23:33.817Z",
+          "seconds": 139.906,
+          "status": "passed",
+          "evidenceReceiptSha256": "e65d4b6185ba166df76069e61eb44990fa260eab45de389d6e75bf41c6097310",
+          "shardReceiptSha256": "2a2c7d347e72bf43dd3a3498ed0899c0394b212940ceae9e9908942695076f43"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 139.906,
+      "minSeconds": 135.451,
+      "meanSeconds": 137.679,
+      "medianSeconds": 137.679
+    },
+    {
+      "name": "hfix2e-x10-kt3-webkit",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+        "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+        "command": ["node", "scripts/ci/run-hfix2e-x10-kt3-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e-x10-kt3-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e-x10-kt3-gate.mjs",
+            "sha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51887804879,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51887804879",
+          "shardId": "balanced-04",
+          "attempt": 1,
+          "head": "1aae4ff86df126922f848ca0d0c656cb2f82ddb6",
+          "artifactSha256": "7a123529fd418dc3ef2a3346ca63b26fda2352b3404aaaf86ad15828789be940",
+          "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+          "startedAt": "2026-12-26T03:58:47.177Z",
+          "completedAt": "2026-12-26T03:59:34.916Z",
+          "seconds": 47.739,
+          "status": "passed",
+          "evidenceReceiptSha256": "3140ccc4ab016b1e03f171fd48f0a9d768a07034047b1507e17b81d3a3090e24",
+          "shardReceiptSha256": "d68b34679073029fc125d63e8025d567464d063672076dccbf6786c7953a5f07"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-10",
+          "attempt": 1,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "a8cb12a7f67b51daa8f3d153b77869d70bd04122938492652aa0ba1ab4442ef1",
+          "startedAt": "2026-12-26T11:53:42.522Z",
+          "completedAt": "2026-12-26T11:54:26.355Z",
+          "seconds": 43.833,
+          "status": "passed",
+          "evidenceReceiptSha256": "5c4cb9422f47ba7d12c6fc507e020b6883339fb0ed658a5292a54d5ae398347d",
+          "shardReceiptSha256": "1982ce9e51f5ac1d39d23befb81543e8ef2201caa024a8390ce9bc4b4269100d"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 47.739,
+      "minSeconds": 43.833,
+      "meanSeconds": 45.786,
+      "medianSeconds": 45.786
+    },
+    {
+      "name": "hfix2b-webkit",
+      "measurementStatus": "measured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "scripts/ci/run-hfix2b-gate.mjs",
+        "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+        "command": ["node", "scripts/ci/run-hfix2b-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2b-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2b-gate.mjs",
+            "sha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 51941963326,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51941963326",
+          "shardId": "balanced-16",
+          "attempt": 2,
+          "head": "407503194188e16b4bbfe2e4d130db36c0c573a3",
+          "artifactSha256": "34e7d3d58666a0c39d00de0168a9b99e6b6adf9e40b7ae651ae3c03f468ac347",
+          "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+          "startedAt": "2026-12-26T15:24:10.063Z",
+          "completedAt": "2026-12-26T15:25:26.592Z",
+          "seconds": 76.529,
+          "status": "passed",
+          "evidenceReceiptSha256": "85823550766065771c17704223526f4b2d611edc4d09370aee90462e05e8fd38",
+          "shardReceiptSha256": "f19382da9129e4836499f1bab4b8fa3065b4a451ea72286c4ddff9456facbf51"
+        },
+        {
+          "source": "github-actions",
+          "runId": 51994770833,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/51994770833",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "740891eedb54b489d1c76c8251496b387a215bd1",
+          "artifactSha256": "c972870f2d4003043559143422904adc9da95d847cd9ededc51286937aafa2b0",
+          "producerSha256": "d8a40e92d12db28afc22233d7b92a821b3204b1397c4fd90a95234c08a6d0032",
+          "startedAt": "2026-12-26T19:37:06.828Z",
+          "completedAt": "2026-12-26T19:38:33.398Z",
+          "seconds": 86.57,
+          "status": "passed",
+          "evidenceReceiptSha256": "95af1eb3829a74bc4a83926fc7bbbab80fc812007c907e704600106b223c2c7f",
+          "shardReceiptSha256": "fde6981c731e536f144e452c8a2a8659699271b036e025bd23da40035ae4dbe7"
+        }
+      ],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Hosted-runner wall time of the complete gate, from the start to the end recorded in the shard receipt. Every sample ran the producer bytes pinned here; the app under test was the one at the sample's head."
+      ],
+      "currentContractMeasured": true,
+      "maxSeconds": 86.57,
+      "minSeconds": 76.529,
+      "meanSeconds": 81.55,
+      "medianSeconds": 81.55
+    },
+    {
+      "name": "hfix2e2-webkit",
+      "measurementStatus": "unmeasured",
+      "currentContract": {
+        "sourceHeadAtAudit": "740891eedb54b489d1c76c8251496b387a215bd1",
+        "producerBytesBasis": "Committed source at the audit head; exact file SHA-256 pins are authoritative.",
+        "producer": "scripts/ci/run-hfix2e2-gate.mjs",
+        "producerSha256": "041047d71b893342717e11df1a9cbf37c17593cf5ecaa4306a0ff15b5e36772a",
+        "command": ["node", "scripts/ci/run-hfix2e2-gate.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2e2-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "scripts/ci/run-hfix2e2-gate.mjs",
+            "sha256": "041047d71b893342717e11df1a9cbf37c17593cf5ecaa4306a0ff15b5e36772a"
+          }
+        ]
+      },
+      "sampleCount": 0,
+      "samples": [],
+      "wrapperWallTimeMeasured": false,
+      "measurementObligation": "FULL measures this canonical gate on the pinned combined artifact.",
+      "unmeasuredReason": "The gate has not passed in any retained battery; the time of a failed or timed-out run is not promoted.",
+      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
     }
   ],
   "vh1EvidenceCatalog": {

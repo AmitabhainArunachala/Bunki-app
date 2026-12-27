@@ -2,12 +2,12 @@
 // The dictionary entry, whatever the word: its text carries its sources, a teacher's words outlive a rebuild, and the page
 // holds from a phone to a very wide window, in the browsers of a Mac, an iPhone and a PC. The word used here is a plain one
 // and every text about it is made up (design/studio/dictionary/sample.mjs). Each check is shown a planted fault first.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pack, parts, standAlone } from '../design/studio/dictionary/build.mjs';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { alone, pack, parts, standAlone } from '../design/studio/dictionary/build.mjs';
 import { linkFaults, serve } from '../design/studio/dictionary/check.mjs';
 import { DISC, TONE, packing, sample } from '../design/studio/dictionary/sample.mjs';
 import { faults } from '../design/studio/dictionary/schema.mjs';
@@ -112,6 +112,81 @@ describe('an entry on paper', () => {
     const links = await linkFaults(['https://a/ok', 'https://a/gone', 'https://a/shy'], ask);
     expect(links.out).toEqual(['gone (404): https://a/gone']);
     expect(links.unsure).toEqual(['403 https://a/shy']);
+  });
+});
+
+describe('which entries a spelling and a reading name', () => {
+  // The builder asks the dictionary's index, read once for all words. The shards are the dictionary itself: read
+  // whole here, entry by entry, they have to give the same answer for every word asked.
+  const at = new URL('../prototypes/corridor/data/share_alike/dict-v2/', import.meta.url);
+  const text = (form) => (Array.isArray(form) ? form[0] : form);
+  const shards = readdirSync(at)
+    .filter((f) => /^[0-9a-f]{2}\.json$/u.test(f))
+    .flatMap((f) => JSON.parse(readFileSync(new URL(f, at), 'utf8')).entries);
+  // every spelling with every reading of its entry, and the entries those two name
+  const pairs = new Map();
+  for (const row of shards)
+    for (const f of row[1])
+      for (const k of row[2]) {
+        const key = `${text(f)}\n${text(k)}`;
+        pairs.set(key, [...(pairs.get(key) ?? []), String(row[0])]);
+      }
+  const fromShards = (w, reading) => {
+    const seen = new Set(pairs.get(`${w.word}\n${reading}`));
+    if (!seen.has(w.seq))
+      throw new Error(`${w.word} ${reading}: the app's dictionary has no entry ${w.seq}`);
+    return seen.size === 1;
+  };
+  const answer = (ask, w, reading) => {
+    try {
+      return String(ask(w, reading));
+    } catch (error) {
+      return `refused: ${error.message}`;
+    }
+  };
+  // 500 different words: 30 whose spelling and reading name several entries, 470 that name one
+  const spaced = (list, n) =>
+    Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]);
+  const several = [...pairs].filter(([, ids]) => ids.length > 1);
+  const single = [...pairs].filter(([, ids]) => ids.length === 1);
+  const asked = [...spaced(several, 30), ...spaced(single, 470)].map(([key, ids]) => [
+    { word: key.split('\n')[0], seq: ids.at(-1) },
+    key.split('\n')[1],
+  ]);
+  const probes = [
+    ...asked,
+    [{ word: asked[0][0].word, seq: '9999999' }, asked[0][1]], // a number the dictionary does not have
+    [asked[40][0], 'ん'], // the right number, a reading that is not its own
+    [{ word: 'ヽ', seq: '1000000' }, 'ヽ'], // a word written only in kana has no spelling to be found by
+  ];
+  const differing = (ask) =>
+    probes.filter(([w, r]) => answer(ask, w, r) !== answer(fromShards, w, r));
+
+  it('gives for 500 words the answer the shards give, and refuses what they refuse', () => {
+    expect(shards.length).toBe(70890);
+    expect(new Set(asked.map(([w, r]) => `${w.word}\n${r}`)).size).toBe(500);
+    // planted: a helper that calls every word the only one of its spelling and reading is caught 30 times
+    expect(differing((w, r) => fromShards(w, r) || true)).toHaveLength(30);
+    // planted: one that never refuses is caught at each of the three refusals
+    expect(differing((w, r) => answer(fromShards, w, r) === 'true')).toHaveLength(3);
+    expect(differing(alone)).toEqual([]);
+    expect(asked.filter(([w, r]) => !alone(w, r))).toHaveLength(30);
+    expect(probes.slice(500).map(([w, r]) => answer(alone, w, r))).toEqual([
+      expect.stringMatching(/^refused: .* has no entry 9999999$/u),
+      expect.stringMatching(/^refused: .* ん: the app's dictionary has no entry \d{7}$/u),
+      "refused: ヽ ヽ: the app's dictionary has no entry 1000000",
+    ]);
+  });
+
+  it('reads the dictionary once, not for every word', () => {
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      for (const [w, r] of asked) alone(w, r);
+      // the index, when no word was asked before; with a shard read for every word this is several hundred
+      expect(parse.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      parse.mockRestore();
+    }
   });
 });
 
