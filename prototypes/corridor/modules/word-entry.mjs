@@ -371,7 +371,8 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
  * the saved words, so the word is kept first, by the reader's one keep, and only then is the wish written. `draft` names
  * it by spelling and reading: the core's word, else the dictionary's own entry read that way, as the word's page saves it.
  * A word that was not kept is an error (`say`: why, in the learner's words), so no wish is written for it. `start` begins
- * a word that was kept before and never started. Returns the card's key and what this press added, for its Undo. */
+ * a word that was kept before and never started. Returns the card's key and what this press added, for its Undo: a card, or
+ * the start of one (`was`: its row before). */
 async function keepDraftWord(draft, keep, start = null) {
   const id = String(draft?.surface || draft?.word || '').trim(), reading = String(draft?.reading || '').trim();
   const refused = (say = '') => Object.assign(new Error('draft-word-not-kept'), { say });
@@ -386,9 +387,11 @@ async function keepDraftWord(draft, keep, start = null) {
   const { status, key, addition = null } = await keep(node, id);
   if (status === 'held') throw refused(wordCaptureHeldText(node, { route: false }));
   if (status !== 'created' && status !== 'already-kept') throw refused();
-  const item = S.taken.find((row) => row.t === 'word' && row.id === id);
-  if (start && savedItemNeedsStart(item) && !(await start(item))) throw refused();
-  return { key, addition };
+  const row = () => S.taken.find((entry) => entry.t === 'word' && entry.id === id);
+  const was = start && row();
+  if (!was || !savedItemNeedsStart(was)) return { key, addition };
+  if (!(await start(was))) throw refused();
+  return { key, addition: { item: row(), was, paused: false, answer: null } };
 }
 
 /** The card a checked card's wish kept, as that wish's Undo takes it back, or null: a card that was there before the wish,

@@ -12049,7 +12049,7 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
   return canonicalRecordJson(next) === canonicalRecordJson(patch.suspended || record.suspended || {});
 }
 
-function undoAddedCapture({ item, paused, answer }) {
+function undoAddedCapture({ item, paused, answer, was }) {
   const key = srsKey(item.t, item.id);
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
@@ -12058,7 +12058,7 @@ function undoAddedCapture({ item, paused, answer }) {
         (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
-    const patch = { taken: latest.taken.filter((entry) => entry !== row) };
+    const patch = { taken: latest.taken.flatMap((entry) => (entry !== row ? entry : was || [])) };
     if (paused) {
       patch.suspended = { ...latest.suspended };
       delete patch.suspended[key];
@@ -27203,15 +27203,16 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
           const rawDraft = intentJournal.readDrafts().find((d) => d?.draftId === draftId) || null;
           const contentHash = rawDraft?.contentHash || action.contentHash || draftContentHash(rawDraft || action);
           let taskKey = null;
-          if (!adapter && disposition !== 'discard') {
-            // Save too: the wish of a plain Save names no card, or the order would leave the kept word out of Review
+          if (adapter) taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
+          else if (disposition !== 'discard') {
+            // a plain Save names no card, and Discard neither: the order would leave a kept word out of Review for it
             const { key, addition } = await keepDraftWord(rawDraft || action, keepWord, disposition === 'add-to-study' ? startSavedItem : null);
             if (addition) {
               refreshWordSaveControls(addition.item, addition.item.label);
               await updateDraftDurable(draftId, { addition });
             }
             if (disposition !== 'save') taskKey = key;
-          } else taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
+          }
           if (adapter && (disposition === 'add-to-study' || disposition === 'save-and-study-next')) {
             if (!taskKey && typeof adapter.backend?.createManualCard === 'function') {
               const word = String(rawDraft?.word || rawDraft?.surface || action.surface || '').trim();

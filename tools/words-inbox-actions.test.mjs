@@ -332,6 +332,12 @@ const LIFTED =
     'canonicalFallbackWordTaskKey',
     'normalizeMatchReading',
     'draftContentHash',
+    'undoAddedCapture',
+    // Review's own list, as Today and a sitting read it
+    'srsDueItems',
+    'srsNewCards',
+    'srsWordRests',
+    'srsDueNow',
   ]) +
   '\n' +
   // the names a build from before this repair lacks are left out, so it fails on what it does
@@ -360,14 +366,14 @@ async function bridgeWith({
     installId: 'test-device',
     now: () => T + 1000,
   });
-  const S = { taken: [...taken], srs };
+  const S = { taken: [...taken], srs, suspended: {}, stats: {} };
   const asked = [];
   const around = {
     S,
     D: { dict: { 図書館: { r: 'としょかん', m: ['library'] } } },
     CORRIDOR_ENCOUNTERS_STORAGE_PREFIX: 'test-captures:',
     activeDraftJobs: new Map(),
-    studyEngine: { payloadHash },
+    studyEngine: { payloadHash, orderNewCardQueue },
     getBridgeStorageHandle: () => null,
     assertSharedHostActive: () => {},
     refreshBridgeUiSurfaces: () => {},
@@ -380,6 +386,11 @@ async function bridgeWith({
     tx: (_ja, en) => en,
     srsKey: (type, id) => `${type}:${id}`,
     canonicalRecordJson: JSON.stringify,
+    srsCore: null,
+    srsNewPerDay: () => 20,
+    studyDayKey: () => '2026-12-28',
+    finiteNumber: Number.isFinite,
+    standaloneNewCardIntents: () => journal.readProjection(),
     wordSaveFacts: ({ b, seq, r }) => ({
       node: { t: 'word', id: b, ...(seq ? { seq, reading: r } : {}) },
     }),
@@ -406,15 +417,16 @@ async function bridgeWith({
       S.taken = [...S.taken, item];
       return { status: 'created', key, addition: { item, paused: false, answer: null } };
     },
-    undoAddedCapture: async ({ item }) => {
-      S.taken = S.taken.filter((row) => row.id !== item.id);
+    commitStorePatch: async (patch) => {
+      Object.assign(S, patch(S));
       return true;
     },
     journal,
     adapter,
   };
-  const bridge = vm.compileFunction(
-    `${LIFTED}\nreturn createBridgeForScope({ scopeKey: 'test', adapter, intentJournal: journal });`,
+  const { bridge, due } = vm.compileFunction(
+    `${LIFTED}
+    return { bridge: createBridgeForScope({ scopeKey: 'test', adapter, intentJournal: journal }), due: srsDueItems };`,
     Object.keys(around),
   )(...Object.values(around));
   const draftId = 'draft:test';
@@ -425,32 +437,15 @@ async function bridgeWith({
     status: 'ready',
   });
   const act = (action) => bridge.dispatchIntentAction(action);
-  const confirm = (disposition) =>
-    act({
-      type: 'draft-confirm',
-      draftId,
-      disposition,
-      taskKey: `word:${word.surface}|${word.reading}`,
-    });
+  // the button names the card it stands on, or the word and its reading where there is none (renderStickyWordFooter)
+  const taskKey = taken.length ? `word:${word.surface}` : `word:${word.surface}|${word.reading}`;
+  const confirm = (disposition) => act({ type: 'draft-confirm', draftId, disposition, taskKey });
   const wishes = () =>
     journal
       .readEntries()
       .filter((entry) => entry.type === 'draft-confirm')
       .map((entry) => entry.data);
-  // Review's own order of the cards that have no schedule yet (srsNewCards): Study next first, then what was started
-  const review = () => {
-    const tiers = orderNewCardQueue(
-      S.taken.map((row) => `word:${row.id}`),
-      journal.readProjection(),
-      null,
-    );
-    return [
-      ...tiers.tier1,
-      ...tiers.tier2.filter((key) =>
-        S.taken.some((row) => `word:${row.id}` === key && row.started),
-      ),
-    ];
-  };
+  const review = () => due(new Date(T)).map((row) => `word:${row.id}`);
   return { S, asked, act, confirm, wishes, review, journal };
 }
 
@@ -524,11 +519,38 @@ test('a word kept before keeps its dates, its start and its schedule; its Undo l
   }
 });
 
-test('Add to study starts a word that was saved long ago and never started', async () => {
-  const { S, confirm, review } = await bridgeWith({ taken: [{ t: 'word', id: '図書館', ts: 5 }] });
-  await confirm('add-to-study');
+for (const [state, srs] of [
+  ['waiting for its first answer', null],
+  ['with answers and a date', { state: 2, reps: 4, due: '2026-12-26T00:00:00.000Z' }],
+]) {
+  test(`Save or Discard on a card to check leaves a word that was kept before (${state}) in Review, the same card with the same dates`, async () => {
+    const kept = { t: 'word', id: '図書館', label: '図書館', ts: 5, started: 7 };
+    const schedule = srs ? { 'word:図書館': srs } : {};
+    for (const disposition of ['save', 'discard']) {
+      const { S, confirm, review } = await bridgeWith({ taken: [kept], srs: { ...schedule } });
+      assert.deepEqual(review(), ['word:図書館']);
+      await confirm(disposition);
+      assert.deepEqual(review(), ['word:図書館'], disposition);
+      assert.deepEqual([S.taken, S.srs], [[kept], schedule]);
+    }
+  });
+}
+
+test('Add to study starts a word that was saved long ago and never started; Undo takes the start back', async () => {
+  const saved = { t: 'word', id: '図書館', ts: 5 };
+  const { S, act, confirm, review } = await bridgeWith({ taken: [saved] });
+  assert.deepEqual(review(), []);
+  const wish = await confirm('add-to-study');
   assert.deepEqual(review(), ['word:図書館']);
   assert.equal(S.taken[0].ts, 5);
+  await act({ type: 'undo', targetCmdId: wish.cmdId });
+  assert.deepEqual([S.taken, review()], [[saved], []]);
+
+  const other = await bridgeWith({ taken: [saved] });
+  const answered = await other.confirm('add-to-study');
+  other.S.srs['word:図書館'] = { state: 1, due: '2026-12-28T00:00:00.000Z' };
+  await other.act({ type: 'undo', targetCmdId: answered.cmdId });
+  assert.equal(other.S.taken[0].started, T);
 });
 
 test('Undo of the wish takes back the card it made, and leaves one that was answered since', async () => {
@@ -539,7 +561,7 @@ test('Undo of the wish takes back the card it made, and leaves one that was answ
 
   const second = await bridgeWith();
   const answered = await second.confirm('add-to-study');
-  second.S.srs['word:図書館'] = { state: 1 };
+  second.S.srs['word:図書館'] = { state: 1, due: '2026-12-28T00:00:00.000Z' };
   await second.act({ type: 'undo', targetCmdId: answered.cmdId });
   assert.equal(second.S.taken.length, 1);
 });
