@@ -11,7 +11,8 @@
 // On GitHub's machines Safari's engine now and then gives up on opening a page ("page.goto: WebKit encountered an
 // internal error"); it turned this file red at two different places in one evening, with no claim of it failed. That
 // one fault gets the one second try of scripts/prototype/second-try.mjs: a fresh browser, and the device's whole walk
-// again, because the list the walk keeps lives in the browser that is gone. It is said in the log.
+// again, because the list the walk keeps lives in the browser that is gone. It is said in the log at once, and an
+// overlap the first walk has seen stays seen.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -26,32 +27,48 @@ const CORRIDOR = join(REPO, 'prototypes/corridor');
 const BROWSERS = !!process.env.CI || !!process.env.BUNKI_BROWSER;
 
 /**
- * A device's whole walk, with the one second try the test browser gets. When the browser itself gave up on opening a
- * page, `fresh` starts a new one and the whole walk runs once more: what the first walk had found goes with its
- * browser, and the line for the log is said. Any other failure, and a second giving up, is the walk's failure.
+ * A device's whole walk, with the one second try the test browser gets. `walk` writes what it finds into the list it
+ * is given. When the browser itself gave up on opening a page, that is said at once, `fresh` starts a new browser and
+ * the whole walk runs once more, into the same list: an overlap the first walk has seen stays seen, whatever the second
+ * walk finds. Any other failure, and a second giving up, is the walk's failure.
  */
 async function walkedWithOneSecondTry(walk, fresh, where, say = console.log) {
-  const again = [];
-  const faults = await lookAgain(walk, fresh, () => again.push(where));
-  if (again.length) say(saidAgain(again));
-  return faults;
+  const faults = [];
+  try {
+    await lookAgain(
+      () => walk(faults),
+      fresh,
+      () => say(saidAgain([where])),
+    );
+  } catch (error) {
+    if (faults.length)
+      say(`Seen before the walk of ${where} failed: ${[...new Set(faults)].join('; ')}.`);
+    throw error;
+  }
+  return [...new Set(faults)];
 }
 
 describe('the one second try of a walk', () => {
   const gaveUp = () =>
     new Error(`${GAVE_UP}\nCall log:\n  - navigating to "http://127.0.0.1/", waiting until "load"`);
   const FOUND = 'the report sign takes the tap of Me';
-  /** Walks that stand in for the real one: each finds what it is told to, then throws what it is told to. */
-  const standIn = (...walks) => {
+  const SAID = `Opened once more in a fresh browser, because the test browser itself gave up ("${GAVE_UP}"): a phone · webkit.`;
+  /**
+   * Walks that stand in for the real one: each finds what it is told to, then throws what it is told to. Like the real
+   * walk, each writes into the list it is given.
+   */
+  const standIn = (walks, { freshFails } = {}) => {
     const seen = { walks: 0, browsers: 1, said: [] };
-    const walk = async () => {
+    const walk = async (faults = []) => {
       const { finds = [], throws } = walks[seen.walks] ?? {};
       seen.walks += 1;
+      faults.push(...finds);
       if (throws) throw throws;
-      return finds;
+      return faults;
     };
     const fresh = async () => {
       seen.browsers += 1;
+      if (freshFails) throw freshFails;
     };
     const run = () =>
       walkedWithOneSecondTry(walk, fresh, 'a phone · webkit', (line) => seen.said.push(line));
@@ -59,45 +76,59 @@ describe('the one second try of a walk', () => {
   };
 
   it('the browser gives up once: the whole walk again in a fresh browser, green, and said in the log', async () => {
-    // what the first walk had found goes with its browser
-    const { run, seen } = standIn({ finds: [FOUND], throws: gaveUp() }, {});
+    const { run, seen } = standIn([{ throws: gaveUp() }, {}]);
     expect(await run()).toEqual([]);
-    expect([seen.walks, seen.browsers]).toEqual([2, 2]);
-    expect(seen.said).toEqual([
-      `Opened once more in a fresh browser, because the test browser itself gave up ("${GAVE_UP}"): a phone · webkit.`,
-    ]);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
   });
 
-  it('what the second walk finds stays red', async () => {
-    const { run, seen } = standIn({ throws: gaveUp() }, { finds: [FOUND] });
+  it('an overlap seen before the browser gave up stays red, though the second walk does not see it', async () => {
+    const { run, seen } = standIn([{ finds: [FOUND], throws: gaveUp() }, {}]);
     expect(await run()).toEqual([FOUND]);
-    expect([seen.walks, seen.browsers]).toEqual([2, 2]);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
   });
 
-  it('the browser gives up twice: red, in its own words, and no third walk', async () => {
-    const { run, seen } = standIn({ throws: gaveUp() }, { throws: gaveUp() }, {});
+  it('an overlap the second walk sees is red, and one seen by both walks is told once', async () => {
+    const second = standIn([{ throws: gaveUp() }, { finds: [FOUND] }]);
+    expect(await second.run()).toEqual([FOUND]);
+    const both = standIn([{ finds: [FOUND], throws: gaveUp() }, { finds: [FOUND] }]);
+    expect(await both.run()).toEqual([FOUND]);
+  });
+
+  it('the browser gives up twice: red, in its own words, no third walk, and the second try is in the log', async () => {
+    const { run, seen } = standIn([{ throws: gaveUp() }, { throws: gaveUp() }, {}]);
     await expect(run()).rejects.toThrow(GAVE_UP);
-    expect([seen.walks, seen.browsers]).toEqual([2, 2]);
-    expect(seen.said).toHaveLength(1);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
   });
 
-  it('another failure, once: red at once, no fresh browser, nothing in the log', async () => {
-    const { run, seen } = standIn(
+  it('the fresh browser does not start: red, no second walk, and the second try is in the log', async () => {
+    const { run, seen } = standIn([{ finds: [FOUND], throws: gaveUp() }, {}], {
+      freshFails: new Error('browserType.launch: the browser did not start'),
+    });
+    await expect(run()).rejects.toThrow('did not start');
+    expect([seen.walks, seen.browsers]).toEqual([1, 2]);
+    expect(seen.said).toEqual([SAID, `Seen before the walk of a phone · webkit failed: ${FOUND}.`]);
+  });
+
+  it('another failure, once: red at once, no fresh browser, nothing about a second try in the log', async () => {
+    const { run, seen } = standIn([
       { throws: new Error('page.goto: Timeout 30000ms exceeded.') },
       {},
-    );
+    ]);
     await expect(run()).rejects.toThrow('Timeout 30000ms exceeded');
     expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
   });
 
-  it('a claim of the walk that fails, once: red at once', async () => {
-    const { run, seen } = standIn({ throws: new Error(`expected "${GAVE_UP}" to be visible`) }, {});
+  it('a claim of the walk that fails and quotes the browser’s words, once: red at once', async () => {
+    const { run, seen } = standIn([
+      { throws: new Error(`expected "${GAVE_UP}" to be visible`) },
+      {},
+    ]);
     await expect(run()).rejects.toThrow('to be visible');
     expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
   });
 
   it('no walk gives up: one walk, nothing in the log', async () => {
-    const { run, seen } = standIn({});
+    const { run, seen } = standIn([{}]);
     expect(await run()).toEqual([]);
     expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
   });
@@ -365,8 +396,8 @@ describe.skipIf(!BROWSERS).each([
     'on %s, on every page and at every width',
     async (device, options, sizes) => {
       const [width, height] = sizes[0];
-      /** The whole walk in the browser that stands now: its own seat, its own list of what it finds. */
-      const walk = async () => {
+      /** The whole walk in the browser that stands now, in a seat of its own; what it finds goes into `faults`. */
+      const walk = async (faults) => {
         const context = await browser.newContext({
           viewport: { width, height },
           serviceWorkers: 'block',
@@ -397,7 +428,6 @@ describe.skipIf(!BROWSERS).each([
           await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
           await page.waitForTimeout(1200);
 
-          const faults = [];
           const look = async (where) => {
             for (const end of [false, true]) {
               await page.evaluate(scrollPage, end);
@@ -451,7 +481,6 @@ describe.skipIf(!BROWSERS).each([
             }
           }
           await context.close();
-          return faults;
         } catch (error) {
           // the failure that ended the walk is the one to be told, not that the seat of a browser that is gone
           // could not be closed after it
