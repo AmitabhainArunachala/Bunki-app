@@ -429,13 +429,15 @@ test('the cap and the bookmark leave the bar with the tabs; the saved count move
       .map((node) => node.getBoundingClientRect());
     return { tabs: document.body.classList.contains('has-primary-tabs'), trail: !!document.querySelector('#app > .scale-thread'),
       width: c.width, behind: fixed.every((box) => box.right <= c.left + 0.5), inBar: c.top >= bar.getBoundingClientRect().top - 0.5 && c.bottom <= bar.getBoundingClientRect().bottom + 0.5,
-      gate: bar.querySelector(':scope > .bar-gate').getBoundingClientRect().left, text: crumb.textContent };
+      gate: bar.querySelector(':scope > .bar-gate').getBoundingClientRect().left, text: crumb.textContent,
+      // a name the bar prints is set in the bar's own face, as its words are
+      face: getComputedStyle(crumb).fontFamily === getComputedStyle(bar.querySelector(':scope > .bar-gate')).fontFamily };
   });
   await goto(field.page, '?room=shelf');
   const place = await field.page.evaluate(() => document.querySelector('#app > .chrome > .bar-gate').getBoundingClientRect().left);
   assert.equal(named.tabs, false);
   assert.equal(named.trail, false);
-  assert.ok(named.width > 10 && named.behind && named.inBar && named.text === 'Field', JSON.stringify(named));
+  assert.ok(named.width > 10 && named.behind && named.inBar && named.face && named.text === 'Field', JSON.stringify(named));
   assert.ok(Math.abs(named.gate - place) <= 1, `the gate keeps its place beside a printed name (${named.gate} vs ${place} on the Read tab)`);
 });
 

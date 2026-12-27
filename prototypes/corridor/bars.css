@@ -98,8 +98,11 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
   & > :is(.crumb, .chrome-level) { order: 1 !important; }
   & > .crumb {
     align-self: flex-start !important; min-width: 0 !important; margin: 0 0 0 var(--bars-in) !important;
-    overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; line-height: 44px !important;
+    overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important;
+    /* a name, not a door: the bar's own type, lighter than its words */
+    color: var(--bars-ink) !important; font: 500 var(--bars-word) / 44px var(--bars-font) !important; letter-spacing: .005em !important;
   }
+  & > .crumb * { color: inherit !important; font: inherit !important; letter-spacing: inherit !important; }
   & > #chrome-keep { order: 2 !important; }
 
   /* Back: one drawn stroke; its word joins it where there is room */
