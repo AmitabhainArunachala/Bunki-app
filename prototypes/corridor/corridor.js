@@ -3928,7 +3928,7 @@ addEventListener('focusout', (event) => {
 }, { capture: true });
 
 
-/** WebKit can cut requests before pagehide. Retire the page's data loads and optional imports
+/** Hfix-1A (W-2, W-1) · WebKit can cut requests before pagehide. Retire the page's data loads and optional imports
  * at beforeunload too. Only a network error gets one retry, never an HTTP response or an abort. */
 let pageLoads = new AbortController();
 addEventListener('beforeunload', () => pageLoads.abort(), { capture: true });
