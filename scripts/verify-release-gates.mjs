@@ -745,9 +745,10 @@ export function batteryGates(out, env = process.env) {
       env: { KAIRO_BROWSER: 'webkit' },
       timeoutMs: 60 * 60 * 1000,
     },
-    // VH-1: one gate per engine. Three run past the battery's default, so each carries its own floor, at least twice its
-    // longest healthy run: reader-doors with its controls (831 s WebKit), the Speak negatives one mutant at a time
-    // (1,104 s WebKit, 22 controls) and reading-truth's full sweep (2,149–2,388 s; 4,801 s under fleet load)
+    // VH-1: one gate per engine. Four run past the battery's default, so each carries its own floor, at least twice its
+    // longest healthy run: reader-doors with its controls (1,942 s Chromium), the Speak negatives one mutant at a time
+    // (1,368 s WebKit, 22 controls), reading-truth's full sweep (2,149–2,388 s; 4,801 s under fleet load) and comb-0
+    // (644 s Chromium)
     ...['chromium', 'webkit'].flatMap((engine) => {
       const suffix = engine === 'webkit' ? '-webkit' : '';
       return [
@@ -755,9 +756,9 @@ export function batteryGates(out, env = process.env) {
         ['speak', 'verify-speak', []],
         ['speak-negatives', 'verify-speak', ['--negatives'], 60 * 60 * 1000],
         ['vh-sense-controls', 'verify-vh-sense-controls', []],
-        ['reader-doors', 'verify-reader-doors', [], 40 * 60 * 1000],
+        ['reader-doors', 'verify-reader-doors', [], 80 * 60 * 1000],
         ['reading-truth', 'verify-reading-truth', [], 3 * 60 * 60 * 1000],
-        ['comb-0', 'verify-comb-0', []],
+        ['comb-0', 'verify-comb-0', [], 30 * 60 * 1000],
         ['sweep', 'verify-sweep', []],
         ['contrast-sweep', 'verify-contrast-sweep', []],
         ['design-reader-shelf', 'verify-design-reader-shelf', []],

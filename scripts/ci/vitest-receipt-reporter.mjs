@@ -1,4 +1,13 @@
+import { basename } from 'node:path';
 import { newFrameworkReceipt, finishFrameworkReceipt, fileEvidence } from './framework-receipt.mjs';
+// A failure that shows only on the runner has to be readable from its receipt: the message's first line and its place.
+const said = (error) => {
+  const at = error.stacks?.[0];
+  const line = String(error.message || error)
+    .split('\n')[0]
+    .slice(0, 300);
+  return at ? `${line} · ${basename(at.file)}:${at.line}` : line;
+};
 // The full release suite and the next / core shards share Vitest's collection and
 // completion events. Only the unfiltered release runner may produce a full receipt.
 export class VitestResults {
@@ -35,6 +44,7 @@ export class VitestResults {
       status: result.state === 'skipped' && test.options.mode === 'todo' ? 'todo' : result.state,
       retry: test.diagnostic()?.retryCount || 0,
       expectedFailure: !!test.options.fails,
+      ...(result.state === 'failed' && { said: (result.errors ?? []).map(said) }),
     });
   }
   onTestRunEnd(modules, errors, reason) {
