@@ -73,6 +73,24 @@ function within(where, call, ms = 45_000) {
   return Promise.race([call, limit]).finally(() => clearTimeout(timer));
 }
 
+const BACK = true;
+/**
+ * Where a walk stands, for the step that does not come back: the place and the width the page has there, always
+ * both, set together in this one spot. `stands(width, place)` is "shelf at 375"; with BACK the walk is on its way
+ * back to that width, "shelf, back to 320". The width comes first, so that a place without one cannot be written.
+ */
+function walkPlace(who) {
+  let said = '';
+  return {
+    stands(width, place, back = false) {
+      if (!Number.isFinite(width) || typeof place !== 'string' || !place)
+        throw new TypeError(`a place of the walk is its width and its name: ${width}, ${place}`);
+      said = back ? `${place}, back to ${width}` : `${place} at ${width}`;
+    },
+    said: () => `${who}: ${said}`,
+  };
+}
+
 describe('a step of the browser that does not come back', () => {
   const never = () => new Promise(() => {});
   const place = () => 'a phone · webkit: shelf at 375, reading the taps';
@@ -130,6 +148,42 @@ describe('a step of the browser that does not come back', () => {
       ),
     ).rejects.toThrow(STOOD_STILL);
     expect(walks).toBe(1);
+  });
+
+  it('a place of the walk is its name and its width, always both', () => {
+    const where = walkPlace('a phone · webkit');
+    where.stands(320, 'keeping a word in a list');
+    expect(where.said()).toBe('a phone · webkit: keeping a word in a list at 320');
+    where.stands(375, 'shelf');
+    expect(where.said()).toBe('a phone · webkit: shelf at 375');
+    where.stands(320, 'shelf', BACK);
+    expect(where.said()).toBe('a phone · webkit: shelf, back to 320');
+    // a place without its width, or a width without its place, is refused where it is written
+    expect(() => where.stands('shelf')).toThrow(TypeError);
+    expect(() => where.stands(undefined, 'shelf')).toThrow(TypeError);
+    expect(() => where.stands(375)).toThrow(TypeError);
+    expect(where.said()).toBe('a phone · webkit: shelf, back to 320');
+  });
+
+  it('no place of the two walks is set without its width', () => {
+    const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const from = source.indexOf('\ndescribe.skipIf(!BROWSERS)');
+    const walks = source.slice(from);
+    const line = (index) => source.slice(0, from + index).split('\n').length;
+    // the place is kept by walkPlace alone: no walk keeps words of its own for it
+    expect([...walks.matchAll(/\blet at\b|\bat = /gu)].map(({ index }) => line(index))).toEqual([]);
+    expect(walks.match(/\bwalkPlace\(/gu)).toHaveLength(2);
+    // every limit asks that one spot where the walk stands
+    const limits = [...walks.matchAll(/const held = [^;]*;/gu)].map(([text]) => text);
+    expect(limits).toHaveLength(2);
+    for (const text of limits) expect(text).toContain('where.said()');
+    // and wherever a place is set, a width stands first: a name of a width or a number, never the words
+    const set = [...walks.matchAll(/\bstands\(\s*([^,)]*)([,)])/gu)];
+    expect(set.length).toBeGreaterThanOrEqual(10);
+    const bare = set
+      .filter(([, first, next]) => next !== ',' || !/^(?:width|w|home|\d+)$/u.test(first.trim()))
+      .map(({ 0: text, index }) => `${text} in line ${line(index)}`);
+    expect(bare).toEqual([]);
   });
 
   it('no step of the two walks is left without a limit', () => {
@@ -818,13 +872,10 @@ describe.skipIf(!BROWSERS).each([
       const walk = async (faults) => {
         // where the walk stands, for the step that does not come back; and one line a page into the log, so that
         // a walk that is cut off has said how far it came
-        let at = 'a seat of its own';
-        const held = (step, call, ms) =>
-          within(() => `${device} · ${engineName}: ${at}, ${step}`, call, ms);
-        const reached = (place) => {
-          at = place;
-          console.log(`${device} · ${engineName}: ${place}`);
-        };
+        const who = `${device} · ${engineName}`;
+        const where = walkPlace(who);
+        where.stands(width, 'a seat of its own');
+        const held = (step, call, ms) => within(() => `${where.said()}, ${step}`, call, ms);
         const context = await held(
           'opening it',
           browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', ...options }),
@@ -845,7 +896,8 @@ describe.skipIf(!BROWSERS).each([
         const page = await held('its page', context.newPage());
         page.setDefaultTimeout(30_000);
         try {
-          reached('keeping a word in a list');
+          where.stands(width, 'keeping a word in a list');
+          console.log(`${who}: keeping a word in a list`);
           // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
           // (pressed in the page, so the state is reached even where a floating button lies over Save)
           const press = () =>
@@ -897,13 +949,15 @@ describe.skipIf(!BROWSERS).each([
           };
 
           for (const [pageName, go] of PAGES) {
-            reached(pageName);
+            // back to the first width before the page is opened
+            where.stands(width, pageName, BACK);
+            console.log(`${who}: ${pageName}`);
             await held('setting the width', page.setViewportSize({ width, height }));
             await go(page);
             await page.waitForFunction(ready);
             await page.waitForTimeout(700);
             for (const [w, h] of sizes) {
-              at = `${pageName} at ${w}`;
+              where.stands(w, pageName);
               await held('setting the width', page.setViewportSize({ width: w, height: h }));
               await page.waitForTimeout(350);
               await look(`${pageName} at ${w}`);
@@ -968,11 +1022,16 @@ describe.skipIf(!BROWSERS).each([
       /** The card before and after the answer, at every width and in every font; what is wrong goes into `faults`. */
       const walk = async (faults) => {
         const who = `a card of one’s own texts, ${language} · ${engineName}`;
-        let at = 'a seat of its own';
-        const held = (step, call, ms) => within(() => `${who}: ${at}, ${step}`, call, ms);
+        const [home, homeHigh] = [390, 844];
+        const where = walkPlace(who);
+        where.stands(home, 'a seat of its own');
+        const held = (step, call, ms) => within(() => `${where.said()}, ${step}`, call, ms);
         const context = await held(
           'opening it',
-          browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }),
+          browser.newContext({
+            viewport: { width: home, height: homeHigh },
+            serviceWorkers: 'block',
+          }),
         );
         await held(
           'keeping it silent',
@@ -989,7 +1048,7 @@ describe.skipIf(!BROWSERS).each([
         const page = await held('its page', context.newPage());
         page.setDefaultTimeout(30_000);
         try {
-          at = 'bringing the made-up collection';
+          where.stands(home, 'bringing the made-up collection');
           // a made-up collection, brought as the file a reader would bring
           const texts = await fixture();
           await page.goto(`${origin}/?entry=shelf&ui=${lang}&deck=personal`);
@@ -1009,10 +1068,10 @@ describe.skipIf(!BROWSERS).each([
           const look = async (what, controls) => {
             console.log(`${who}: ${what}`);
             for (const [width, height] of CARD_SIZES) {
-              at = `${what} at ${width}`;
+              where.stands(width, what);
               await held('setting the width', page.setViewportSize({ width, height }));
               for (const [font, style] of CARD_FONTS) {
-                at = `${what} at ${width}, ${font}`;
+                where.stands(width, `${what}, ${font}`);
                 await held('setting the font', page.evaluate(setBarFont, style));
                 await page.waitForTimeout(250);
                 const seen = await held('reading the sign', page.evaluate(signInCardBar));
@@ -1023,12 +1082,15 @@ describe.skipIf(!BROWSERS).each([
                 if (found.notClaimed) console.log(`${found.notClaimed} · ${engineName}`);
               }
             }
-            at = `${what}, back to the page’s own font and width`;
+            where.stands(home, what, BACK);
             await held('setting the font', page.evaluate(setBarFont, ''));
-            await held('setting the width', page.setViewportSize({ width: 390, height: 844 }));
+            await held(
+              'setting the width',
+              page.setViewportSize({ width: home, height: homeHigh }),
+            );
           };
           await look('before the answer', 1);
-          at = 'showing the answer';
+          where.stands(home, 'showing the answer');
           await page.locator('.pc-controls [data-action="reveal"]').click();
           await page.locator('.pc-controls [data-grade]').first().waitFor();
           await look('the four grades', 4);
