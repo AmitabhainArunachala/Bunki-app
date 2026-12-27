@@ -6720,7 +6720,7 @@ function openAssessmentResult(attemptId) {
 }
 
 // A place on Today belongs to this record and this exact action. The
-// chooser, the picture and the highlighted word can all move independently.
+// chooser, the picture and the highlighted word can move on their own.
 function todayPoint(button) {
   return { epoch: recordEpoch, y: button.getBoundingClientRect().top,
     scroll: window.scrollY, choice: button.todayReading || null };
@@ -6729,7 +6729,7 @@ function restoreTodayPoint(point) {
   if (S.view !== 'tray' || S.stack.length || point.epoch !== recordEpoch) return;
   const hero = document.querySelector('#app main .today-hero');
   if (!hero) return;
-  const cancel = new AbortController();
+  const cancel = new AbortController(), tapped = document.activeElement;
   let resize, expiry, frame;
   const stop = () => {
     cancel.abort();
@@ -6745,14 +6745,14 @@ function restoreTodayPoint(point) {
       b.todayReading?.row === prior.row && b.todayReading.place === prior.place &&
       b.todayReading.index === prior.index) : hero.querySelector('#page-light-fresh');
     const active = document.activeElement;
-    if (active && active !== target && active !== document.body && active !== document.documentElement) return stop();
+    if (active && ![target, tapped, document.body, document.documentElement].includes(active)) return stop();
     if (!target || target.disabled || !target.getClientRects().length) return;
     if (active !== target) target.focus({ preventScroll: true });
     const dy = target.getBoundingClientRect().top - point.y;
     if (Math.abs(dy) > 1) window.scrollTo(0, Math.max(0, window.scrollY + dy));
   };
-  // A late summary can admit the fresh button or move the title. An actual
-  // user action owns the next frame immediately, even while the row loads.
+  // A late summary can admit the fresh button or move the title. A user
+  // action owns the next frame, even while the row loads.
   for (const type of ['keydown', 'pointerdown', 'touchstart', 'wheel', 'pagehide', 'visibilitychange'])
     window.addEventListener(type, stop, { capture: true, passive: true, signal: cancel.signal });
   expiry = setTimeout(stop, 3000);
