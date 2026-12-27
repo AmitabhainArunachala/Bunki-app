@@ -342,3 +342,84 @@ describe("Today's word follows the learner's level", () => {
     expect(await deckAsk(null)).toEqual([['n2', 'n1', 'senmon']]);
   });
 });
+
+/* Today's reading and the learner's level (M10: the slider changes the articles too). The real todayReadPick runs over the
+ * shipped catalogue, and over made-up day articles laid beside it. */
+const readingSource = [
+  corridorDeclarations('corridor.js', ['ISO_DAY', 'LEADING_DROP_DAYS', 'shelfDay']),
+  corridorDeclarations('modules/drift.mjs', [
+    'byNewest',
+    'newestDropDay',
+    'leadingDropDays',
+    'byLeadingDrops',
+    'todayReadPick',
+  ]),
+  corridorDeclarations('modules/library.mjs', ['shelfStories']),
+  corridorDeclarations('modules/worlds.mjs', ['storyLevel', 'storyVersions']),
+  corridorDeclarations('modules/learner.mjs', ['levelDistance']),
+].join('\n');
+const CATALOGUE = json('data/articles/index.json').articles;
+const stepOf = (p) => (p.authorLevel || p.readingFacets?.jlpt || '').replace('+', '');
+const idsAt = (...levels) => CATALOGUE.filter((p) => levels.includes(stepOf(p))).map((p) => p.id);
+const dayRow = (id, jlpt, basedOn) => ({
+  id,
+  title: id,
+  file: `${id}.json`,
+  source: 'bunki-day',
+  addedAt: '2026-12-26',
+  readingFacets: { jlpt, forms: [] },
+  ...(basedOn ? { adaptation: { basedOn } } : {}),
+});
+const DAY_ROWS = [dayRow('made-up-n1', 'N1'), dayRow('made-up-n1-easy', 'N3', 'made-up-n1')];
+
+function reading(level, { read = [], day = [], taken = [] } = {}) {
+  const context = vm.createContext({
+    D: { passages: [...CATALOGUE, ...day] },
+    S: { readDone: Object.fromEntries(read.map((id) => [id, 1])), taken },
+    owns: (o, k) => Object.hasOwn(o, k),
+    learnerLevel: () => level,
+    articleVocabulary: (p) => ({ forms: p.readingFacets?.forms || [] }),
+  });
+  vm.runInContext(readingSource, context);
+  return vm.runInContext('todayReadPick()', context)?.passage;
+}
+
+describe("Today's reading at the learner's level", () => {
+  test('a level with unread stories hands over one of them', () => {
+    for (const level of ['N5', 'N4', 'N3', 'N2', 'N1']) expect(stepOf(reading(level))).toBe(level);
+  });
+
+  test('N5: once its stories are read the nearest level comes next, never the newest of all', () => {
+    expect(stepOf(reading('N5', { read: idsAt('N5') }))).toBe('N4');
+    expect(stepOf(reading('N5', { read: idsAt('N5', 'N4') }))).toBe('N3');
+  });
+
+  test('N4 and N3: the level below comes before the level above', () => {
+    expect(stepOf(reading('N4', { read: idsAt('N4') }))).toBe('N5');
+    expect(stepOf(reading('N4', { read: idsAt('N4', 'N5') }))).toBe('N3');
+    expect(stepOf(reading('N3', { read: idsAt('N3') }))).toBe('N4');
+    expect(stepOf(reading('N3', { read: idsAt('N3', 'N4') }))).toBe('N2');
+  });
+
+  test('a saved word draws a story from the nearest level only', () => {
+    const word = CATALOGUE.find((p) => stepOf(p) === 'N1' && p.readingFacets.forms.length)
+      .readingFacets.forms[0];
+    const taken = [{ t: 'word', id: word }];
+    expect(stepOf(reading('N5', { read: idsAt('N5'), taken }))).toBe('N4');
+  });
+
+  test('N3: a day’s article counts at the level of its N3 version', () => {
+    const day = DAY_ROWS;
+    expect(reading('N3', { day }).id).toBe('made-up-n1-easy');
+    expect(reading('N1', { day }).id).toBe('made-up-n1');
+    // read in either version, it is not handed over again while there are others at the level
+    for (const id of ['made-up-n1', 'made-up-n1-easy']) {
+      const next = reading('N3', { day, read: [id] });
+      expect([stepOf(next), next.id.startsWith('made-up')]).toEqual(['N3', false]);
+    }
+  });
+
+  test('with no level chosen the newest story comes, in its own version', () => {
+    expect(reading(null, { day: DAY_ROWS }).id).toBe('made-up-n1');
+  });
+});
