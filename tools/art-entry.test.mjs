@@ -124,11 +124,26 @@ const HANDS_OVER = String(function mount(host, word, app) {
   }
   const sign = app.sign('犬を見た。');
   if (sign) line.append(sign);
-  hall.append(line);
+  // a look at the whole picture, as the page opens it: a dialog in its own tree
+  const look = document.createElement('button');
+  look.className = 'look';
+  look.textContent = 'look';
+  look.addEventListener('click', () => {
+    const d = document.createElement('dialog');
+    d.textContent = 'the whole picture';
+    d.addEventListener('close', () => d.remove());
+    hall.append(d);
+    d.showModal();
+  });
+  hall.append(look, line);
   hall.addEventListener('scroll', () => app.moved(hall));
   host.attachShadow({ mode: 'open' }).append(hall);
   return { refresh() {} };
 });
+const handsOver = (r) =>
+  r.request().url().endsWith('/word-entries/shared/mount.mjs')
+    ? r.fulfill({ contentType: 'text/javascript', body: `export ${HANDS_OVER}` })
+    : r.continue();
 const box = (page, selector) =>
   page.evaluate((selector) => {
     const r = document.querySelector(selector)?.getBoundingClientRect();
@@ -673,6 +688,30 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 90_000);
 
   it.each(['phone', 'mac'])(
+    'closes the large view of a picture first when the device goes Back, then the word page, on a %s',
+    async (size) => {
+      await visit(
+        size,
+        async (page, open) => {
+          await open('犬');
+          await stands(page);
+          await page.locator('#sheet > .art-entry .look').click();
+          const view = page.locator('#sheet > .art-entry dialog');
+          await view.waitFor();
+          await page.evaluate(() => window.history.back());
+          await view.waitFor({ state: 'detached' });
+          await page.waitForTimeout(900);
+          expect(await page.locator('#sheet > .art-entry .word').first().isVisible()).toBe(true);
+          await page.evaluate(() => window.history.back());
+          await page.waitForSelector('#sheet', { state: 'detached' });
+        },
+        { route: handsOver },
+      );
+    },
+    90_000,
+  );
+
+  it.each(['phone', 'mac'])(
     'gives a page that hands over its words the app’s own steps, card and speaker, on a %s',
     async (size) => {
       await visit(
@@ -748,10 +787,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         },
         {
           voice: true,
-          route: (r) =>
-            r.request().url().endsWith('/word-entries/shared/mount.mjs')
-              ? r.fulfill({ contentType: 'text/javascript', body: `export ${HANDS_OVER}` })
-              : r.continue(),
+          route: handsOver,
         },
       );
     },

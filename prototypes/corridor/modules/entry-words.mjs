@@ -1,7 +1,7 @@
 /* global document */
 /** The words of a sentence on the designed word page (modules/art-entry.mjs), touched one by one. That page draws in a tree
- * of its own, so two things are said here that the document is not told by itself: which word a press landed on, and which
- * entry a word leads to. The steps are the app's own: reading, English, card, page. It imports nothing: the app hands it
+ * of its own, so three things are said here that the document is not told by itself: which word a press landed on, which
+ * entry a word leads to, and which dialogs stand open. The steps are the app's own: reading, English, card, page. It imports nothing: the app hands it
  * its lookup and its card. */
 
 /** What a press touched, as the word that is up sees it: a word inside such a tree, or the target as ever. */
@@ -9,6 +9,13 @@ export function pressedIn(event, word) {
   const tree = word?.getRootNode?.();
   const inner = tree && tree !== document ? event.composedPath?.()[0] : null;
   return inner?.getRootNode?.() === tree && inner ? inner : event.target;
+}
+
+/** Every dialog that stands open, last the one inside the word page (its large view of a picture): the device's Back closes
+ * that one alone before it leaves the page. */
+export function openDialogs() {
+  const page = document.querySelector('#sheet > .art-entry')?.shadowRoot;
+  return [document, page].flatMap((tree) => [...(tree?.querySelectorAll('dialog[open]') ?? [])]);
 }
 
 export function wordTouches({ diveFromSlip, openJapaneseLookup, ensureJapaneseLookupRows, japaneseLookupRecord }) {

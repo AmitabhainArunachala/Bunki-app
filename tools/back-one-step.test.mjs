@@ -154,6 +154,7 @@ function app(view = 'drift') {
       querySelector: () => dialog,
       querySelectorAll: () => (dialog ? [dialog] : []),
     },
+    openDialogs: () => (dialog ? [dialog] : []),
     history: {
       get state() {
         return entries[at].state ?? null;

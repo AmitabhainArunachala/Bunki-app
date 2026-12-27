@@ -8,11 +8,12 @@ import { runInNewContext } from 'node:vm';
 const root = resolve('prototypes/corridor');
 const src = readFileSync(resolve(root, 'corridor.js'), 'utf8');
 const { reviewFrontVoice } = await import(pathToFileURL(resolve(root, 'modules/card-audio.mjs')));
-function fn(name) {
-  const i = src.indexOf('function ' + name + '('),
-    j = src.indexOf('\n}', i);
+const studyHost = readFileSync(resolve(root, 'modules/study-host.mjs'), 'utf8');
+function fn(name, text = src) {
+  const i = text.indexOf('function ' + name + '('),
+    j = text.indexOf('\n}', i);
   assert.ok(i >= 0 && j > i, name);
-  return src.slice(i, j + 2);
+  return text.slice(i, j + 2);
 }
 const page = fn('renderReview');
 const start = page.indexOf('  let cloze = null;');
@@ -21,8 +22,10 @@ assert.ok(start > 0 && end > start, 'real front rendering branch');
 const draw = page.slice(start, end) + page.slice(end, page.indexOf('\n', end));
 const snippet =
   ['reviewVoiceMark', 'appendReviewFrontVoice', 'mountSettledFrontVoice', 'speakCardReading']
-    .map(fn)
+    .map((name) => fn(name))
     .join('\n') +
+  '\n' +
+  fn('reviewKanjiReadings', studyHost) +
   '\nfunction draw(rv,item,presented=null){\n' +
   draw +
   '\nreturn face;}\n({draw,mountSettledFrontVoice})';
@@ -110,7 +113,10 @@ function fixture(opt = {}) {
       if (opt.lateUnsafe) line.dataset.clozeWithheld = '1';
     },
     reviewCardBack: answer,
-    kanjiDisplayRecord: () => ({ readingsState: 'complete', on: opt.kanji }),
+    kanjiDisplayRecord: () => ({
+      readingsState: opt.listed ? 'listed' : 'complete',
+      on: opt.kanji,
+    }),
     voiceLayer: {
       frontVoice: (args) => {
         asked.push(args);
@@ -131,6 +137,7 @@ function fixture(opt = {}) {
   const api = runInNewContext(snippet, ctx);
   return {
     rv,
+    front: () => face.querySelector('.review-front'),
     state,
     asked,
     heard,
@@ -203,7 +210,6 @@ for (const [label, opt] of Object.entries({
   unsafe: { cloze: true, unsafe: true },
   withheldAtRender: { cloze: true, lateUnsafe: true },
   alternate: { cloze: true, unsafe: true, reps: 1, safeAlternative: true },
-  ambiguous: { kanji: ['あめ', 'う'] },
 })) {
   test(label + ' stays silent through late settlement and redraw', () => {
     const f = fixture(opt);
@@ -215,6 +221,22 @@ for (const [label, opt] of Object.entries({
     assert.deepEqual(f.heard, []);
   });
 }
+for (const [label, opt, says] of [
+  ['several readings', { kanji: ['あめ', 'う'] }, 'あめ・う'],
+  ['one reading of a set that is not whole', { kanji: ['あめ'], listed: true }, 'あめ'],
+  ['one reading', { kanji: ['あめ'] }, undefined],
+  ['no reading', { kanji: [] }, undefined],
+])
+  test('a kanji with ' + label + ' has exactly one way to be heard, or none', () => {
+    const f = fixture(opt);
+    for (let i = 0; i < 2; i++) {
+      f.paint();
+      f.settle();
+      assert.equal(f.front().dataset.kanjiSay, says);
+      assert.equal(!!f.speaker(), label === 'one reading');
+    }
+    assert.deepEqual(f.heard, []);
+  });
 test('an unrelated completion cannot revive an unavailable kana label, even if the record heals before repaint', () => {
   const f = fixture({ label: 'あめ', reading: '' });
   f.unavailable();
