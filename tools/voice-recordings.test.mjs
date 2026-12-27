@@ -151,6 +151,7 @@ describe('which recording fits', () => {
 
 /** The app's own origin: its route file, its recordings and its voice, each counted. `speak(text)` answers a sentence. */
 function host({
+  catalogue = list,
   route = {},
   speak = () => new Response(null, { status: 503 }),
   files = true,
@@ -170,7 +171,7 @@ function host({
     }
     if (at.href === LIST) {
       asked.list += 1;
-      return Response.json(list);
+      return Response.json(catalogue);
     }
     if (at.pathname.startsWith('/api/recordings/')) {
       asked.files.push(at.pathname.split('/').pop());
@@ -225,6 +226,86 @@ function host({
 const clip = () => new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
 const refusal = () =>
   Response.json({ error: 'voice-unavailable', reason: 'no-balance' }, { status: 503 });
+
+describe('the host may still list a retired voice', () => {
+  const voiceKey = 'word:雨';
+  const first = voices[voiceKey];
+  const next = (first + 1) % VOICE_ROSTER.length;
+  const last = (first + 2) % VOICE_ROSTER.length;
+  const ask = { voiceKey, text: RAIN };
+  const prefix = async (id) => (await clipKey(RAIN, id)).slice(0, 8);
+
+  it('preserves the original file name for every index in the current list', () => {
+    expect(VOICE_ROSTER).toHaveLength(4);
+    for (const [i, voiceId] of VOICE_ROSTER.entries()) {
+      const rows = '\n雨|あめ|=|' + i;
+      const map = createRecordings({ ...list, rows }, LIST);
+      expect(map.find({ voiceKey, text: 'あめ', single: true })).toMatchObject({
+        voiceId,
+        name: nameOf('あめ', i),
+      });
+    }
+  });
+
+  it.each(['ami', 'f1'])(
+    'treats a word recorded by %s as missing and continues to the voice',
+    async (id) => {
+      const app = host({ catalogue: { ...list, voices: [id] }, speak: clip });
+      expect(await app.read('word:辛い', ['からい'])).toBe('done');
+      expect(app.asked.files).toEqual([]);
+      expect(app.asked.speak).toEqual(['からい']);
+      expect(app.played).toHaveLength(1);
+    },
+  );
+
+  it.each(['ami', 'f1'])('rejects a kept clip in %s even with a matching name', async (id) => {
+    const kept = (await clipKey('雪だ。', id)).slice(0, 8);
+    const app = host({ route: { newClips: false, kept, voices: [id], model: VOICE_MODEL } });
+    await app.endpoint.recordings.ready();
+    expect(app.endpoint.recordings.kept('雪だ。', voiceKey)).toBe(false);
+    expect(app.seam.known('雪だ。', voiceKey)).toBe(false);
+  });
+
+  it.each(['ami', 'f1'])('continues past %s only when another voice is allowed', async (id) => {
+    const mixed = [...VOICE_ROSTER];
+    mixed[first] = id;
+    const sentences = (await prefix(id)) + (await prefix(mixed[next]));
+    const map = createRecordings({ ...list, voices: mixed, sentences }, LIST);
+    expect(map.find(ask)).toBe(null);
+    expect(map.find({ ...ask, any: true }).name).toBe(nameOf(RAIN, next));
+  });
+
+  it('moves on when the correction points to a retired voice', async () => {
+    const mixed = [...VOICE_ROSTER];
+    mixed[next] = 'ami';
+    const others = '\n' + (await prefix(mixed[first])) + '|0|1|あめ|' + next;
+    const sentences = await prefix(mixed[last]);
+    const map = createRecordings({ ...list, voices: mixed, sentences, others }, LIST);
+    expect(map.find({ ...ask, single: true }).name).toBe(nameOf(RAIN, last));
+  });
+
+  it('keeps original row numbers and ignores a longer group nobody can play', () => {
+    const readings = ['シチ', 'ななつ', 'なの'];
+    const rows = '\n七|シチ、ななつ、なの|=|0\n七|シチ、ななつ|=|1';
+    const map = createRecordings({ ...list, rows, voices: ['ami', VOICE_ROSTER[1]] }, LIST);
+    expect(map.together('word:七', readings)).toBe('シチ、ななつ');
+    const word = { voiceKey: 'word:七', single: true };
+    expect(map.find({ ...word, text: readings.join('、') })).toBe(null);
+    expect(map.find({ ...word, text: 'シチ、ななつ' }).name).toBe(nameOf('シチ、ななつ', 1));
+    const implicit = createRecordings(
+      { ...list, rows: '\n七|シチ、ななつ|=', voices: ['f1'] },
+      LIST,
+    );
+    expect(implicit.together('word:七', readings)).toBe('');
+  });
+
+  it('never treats an inherited name or an array as a voice ID', () => {
+    for (const id of ['constructor', 'toString', [VOICE_ROSTER[0]]]) {
+      const map = createRecordings({ ...list, voices: [id] }, LIST);
+      expect(map.find({ voiceKey, text: 'あめ' })).toBe(null);
+    }
+  });
+});
 
 describe('the order: the recording, then a kept clip, then the voice', () => {
   it('a word with a recording is heard from its file and nobody is asked to speak', async () => {

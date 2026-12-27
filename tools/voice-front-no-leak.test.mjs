@@ -16,6 +16,7 @@ import {
 import { calendarExcerpt } from '../prototypes/corridor/modules/calendar-context.mjs';
 import * as calendarDisplay from '../prototypes/corridor/modules/calendar-display.mjs';
 import { createRecordings } from '../prototypes/corridor/modules/voice-client.mjs';
+import { VOICE_GAIN_DB } from '../prototypes/corridor/modules/voice-level.mjs';
 import {
   frontPassagePieces,
   reviewFrontSentences,
@@ -317,7 +318,7 @@ describe('the control on the face', () => {
     const rows =
       '\n七|なな|\n七|シチ、ななつ|シチ、七つ\n七|シチ、ななつ、なの|シチ、七つ、なの\n万|まん|\n万|バン、マン|=';
     const recordings = createRecordings(
-      { schemaVersion: 1, rows, voices: ['one', 'two', 'three', 'four'], model: 'm' },
+      { schemaVersion: 1, rows, voices: Object.keys(VOICE_GAIN_DB), model: 'm' },
       'https://bunki.test/map.json',
     );
     for (const [kanji, says, makesNew, heard] of [
