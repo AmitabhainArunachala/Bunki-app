@@ -334,6 +334,8 @@ function takenTaps() {
     const entry = found.get(key) || {
       float: name(float),
       control: name(control),
+      // a grade of a card says which one it is, whatever the language
+      grade: control.dataset.grade || '',
       // the head, a word page's bar, the stations and a card's own bar stand still: no scrolling frees a button there
       fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs, .pc-controls'),
       // the path under the head scrolls sideways and keeps room at its end for the report sign
@@ -384,6 +386,11 @@ function signInCardBar() {
   }
   const middle = s.top + s.height / 2;
   const at = document.elementFromPoint(s.left + s.width / 2, middle);
+  // a button of the bar by what it is, whatever the language: "grade 4", "reveal"
+  const called = (control) =>
+    control.dataset.grade
+      ? `grade ${control.dataset.grade}`
+      : control.dataset.action || control.textContent.trim().slice(0, 24);
   // the bar as high as it would be with no room kept for the sign
   const high = box(bar).height;
   line.style.setProperty('padding-right', '0', 'important');
@@ -391,9 +398,7 @@ function signInCardBar() {
   line.style.removeProperty('padding-right');
   return {
     controls: controls.length,
-    covered: controls
-      .filter((control) => over(s, box(control)) > 0)
-      .map((control) => control.textContent.trim().slice(0, 24)),
+    covered: controls.filter((control) => over(s, box(control)) > 0).map(called),
     wordsUnder: words.filter((r) => over(s, r) > 0).length,
     stations: over(s, box(document.querySelector('#primary-tabs'))),
     size: [Math.round(s.width), Math.round(s.height)],
@@ -402,8 +407,11 @@ function signInCardBar() {
     inBar: s.left >= box(bar).left && s.right <= box(bar).right,
     keyDrawn: getComputedStyle(line.lastElementChild).visibility === 'visible',
     tallerForIt: Math.round(high - bare),
-    // the button, or a grade, taller than the bar's own measure for it (44, 66): its own words have wrapped
-    grown: controls.some((control) => box(control).height > (controls.length === 1 ? 44.5 : 66.5)),
+    // the buttons taller than the bar's own measure for them (44, or 66 for a grade): their own words have wrapped
+    grown: controls
+      .filter((control) => box(control).height > (controls.length === 1 ? 44.5 : 66.5))
+      .map(called),
+    high: Math.round(Math.max(...controls.map((control) => box(control).height))),
     // the hairline that parted the sign from the stations, where the sign stood at their end
     hairline: getComputedStyle(sign.closest('.br-rail'), '::before').content !== 'none',
   };
@@ -435,6 +443,195 @@ const CARD_FONTS = [
   ['a wider font', 'font-family: ui-monospace, Menlo, "Courier New", monospace !important;'],
   ['letters a seventh further apart', 'letter-spacing: 0.14em !important;'],
 ];
+
+/**
+ * The one case in which the sign's place is not claimed. The sign takes its height from the bar's own measures: the
+ * button is 44 high, a grade 66. On the narrowest phone, in 日本語, with every letter a seventh further apart, a
+ * grade's own words wrap ("もう一\n度"); the grades are then 86 high, with or without the sign, and the sign's box
+ * reaches 19 px over the top of the fourth grade (measured on 28 December 2026). This case and no other: this width,
+ * these four grades, this language, this font, and the fourth grade as the one button under the sign.
+ */
+const NOT_CLAIMED = {
+  width: 320,
+  controls: 4,
+  lang: 'ja',
+  font: CARD_FONTS[2][0],
+  button: 'grade 4',
+};
+
+/**
+ * What one look at the card's bar finds wrong. `seen` is what the page says of the sign and the bar
+ * (signInCardBar), `taken` the taps a floating button takes (takenTaps). Everything is asked in full everywhere but
+ * in the one case above, and there only while the grades have in fact grown: then the sign may lie over the fourth
+ * grade and take its tap, over nothing else, and `notClaimed` says so by name, so that nobody reads it as passed.
+ */
+function cardBarFaults({ what, width, lang, font, controls, seen, taken }) {
+  const where = `${what} at ${width}, ${font}`;
+  const asked = {
+    controls,
+    covered: [],
+    wordsUnder: 0,
+    stations: 0,
+    size: [44, 44],
+    pressed: true,
+    inFirstLine: true,
+    inBar: true,
+    // up to 600 wide the key's name keeps its room and is not drawn; wider it is drawn
+    keyDrawn: width > 600,
+    tallerForIt: 0,
+    grown: [],
+    hairline: false,
+  };
+  const unclaimed =
+    width === NOT_CLAIMED.width &&
+    controls === NOT_CLAIMED.controls &&
+    lang === NOT_CLAIMED.lang &&
+    font === NOT_CLAIMED.font &&
+    seen.grown.length > 0;
+  const said = (key) => JSON.stringify(seen[key]);
+  const off = Object.keys(asked)
+    .filter((key) => {
+      if (unclaimed && (key === 'grown' || key === 'inFirstLine')) return false;
+      if (unclaimed && key === 'covered')
+        return !seen.covered.every((button) => button === NOT_CLAIMED.button);
+      return said(key) !== JSON.stringify(asked[key]);
+    })
+    .map((key) => `${key} is ${said(key)}, not ${JSON.stringify(asked[key])}`);
+  const faults = off.length ? [`${where}: ${off.join('; ')}`] : [];
+  // no floating button, Notes among them, takes a tap of the bar or of the stations
+  for (const tap of taken) {
+    if (!tap.fixed) continue;
+    const its =
+      unclaimed && tap.float === '#bunki-report-bug' && `grade ${tap.grade}` === NOT_CLAIMED.button;
+    if (!its) faults.push(`${where}: ${tap.float} takes the tap of ${tap.control}`);
+  }
+  const notClaimed = unclaimed
+    ? `NOT CLAIMED, and not passed · ${where}, 日本語: the grades have grown to ${seen.high} and the report sign lies over ${seen.covered.join(', ') || 'none of them'}`
+    : '';
+  return { faults, notClaimed };
+}
+
+describe('what the walk of a card’s bar lets through', () => {
+  const FONTS = CARD_FONTS.map(([font]) => font);
+  const WIDTHS = CARD_SIZES.map(([width]) => width);
+  /** A made-up look at the bar: the sign over the buttons named, or over none, with the buttons grown or not. */
+  const madeUp = ({ width, controls, over = [], grown = true }) => ({
+    controls,
+    covered: over,
+    wordsUnder: 0,
+    stations: 0,
+    size: [44, 44],
+    pressed: true,
+    inFirstLine: !over.length,
+    inBar: true,
+    keyDrawn: width > 600,
+    tallerForIt: 0,
+    grown: !grown ? [] : controls === 1 ? ['reveal'] : ['grade 1', 'grade 2', 'grade 3', 'grade 4'],
+    high: grown ? 86 : controls === 1 ? 44 : 63,
+    hairline: false,
+  });
+  const judged = (lang, { width, controls, font }, seen, taken = []) =>
+    cardBarFaults({
+      what: controls === 1 ? 'before the answer' : 'the four grades',
+      width,
+      lang,
+      font,
+      controls,
+      seen,
+      taken,
+    });
+  // The 24 made-up overlaps of the reading of 28 December 2026: at every width, the sign over Show answer and over
+  // the fourth grade, in both wider fonts, with the buttons grown. The first form of this walk let all 24 through.
+  const overlaps = WIDTHS.flatMap((width) =>
+    [1, 4].flatMap((controls) =>
+      [FONTS[1], FONTS[2]].map((font) => ({
+        width,
+        controls,
+        font,
+        over: [controls === 1 ? 'reveal' : 'grade 4'],
+      })),
+    ),
+  );
+  const MEASURED = { width: 320, controls: 4, font: FONTS[2], over: ['grade 4'] };
+  const tap = (float, grade, control) => ({ float, control, grade, fixed: true });
+
+  it('in English and in both languages every one of the 24 made-up overlaps is a fault', () => {
+    expect(overlaps).toHaveLength(24);
+    for (const lang of ['en', 'bi']) {
+      for (const overlap of overlaps) {
+        const { faults, notClaimed } = judged(lang, overlap, madeUp(overlap));
+        expect(faults.length, `${lang} ${JSON.stringify(overlap)}`).toBeGreaterThan(0);
+        expect(notClaimed).toBe('');
+      }
+    }
+  });
+
+  it('in 日本語 23 of the 24 are faults; the one let through is the measured case, and it is said by name', () => {
+    const through = overlaps.filter(
+      (overlap) => judged('ja', overlap, madeUp(overlap)).faults.length === 0,
+    );
+    expect(through).toEqual([MEASURED]);
+    expect(judged('ja', MEASURED, madeUp(MEASURED)).notClaimed).toBe(
+      'NOT CLAIMED, and not passed · the four grades at 320, letters a seventh further apart, 日本語: the grades have grown to 86 and the report sign lies over grade 4',
+    );
+  });
+
+  it('in the measured case itself everything else is still a fault', () => {
+    const faultsOf = (seen, taken) => judged('ja', MEASURED, seen, taken).faults;
+    // the sign over another grade, or over two of them
+    expect(faultsOf(madeUp({ ...MEASURED, over: ['grade 3'] }))).toHaveLength(1);
+    expect(faultsOf(madeUp({ ...MEASURED, over: ['grade 3', 'grade 4'] }))).toHaveLength(1);
+    // nothing has grown: it is not that case, and the sign over the fourth grade is a fault
+    expect(faultsOf(madeUp({ ...MEASURED, grown: false }))).toHaveLength(1);
+    // a word under the sign; the bar taller for the sign; the sign out of the bar
+    expect(faultsOf({ ...madeUp(MEASURED), wordsUnder: 1 })).toHaveLength(1);
+    expect(faultsOf({ ...madeUp(MEASURED), tallerForIt: 20 })).toHaveLength(1);
+    expect(faultsOf({ ...madeUp(MEASURED), inBar: false })).toHaveLength(1);
+    // the tap of the fourth grade taken by the sign belongs to the case; every other taken tap is a fault
+    expect(faultsOf(madeUp(MEASURED), [tap('#bunki-report-bug', '4', '簡単')])).toEqual([]);
+    expect(faultsOf(madeUp(MEASURED), [tap('#bunki-report-bug', '3', 'できた')])).toHaveLength(1);
+    expect(faultsOf(madeUp(MEASURED), [tap('#prototype-open', '4', '簡単')])).toHaveLength(1);
+    expect(faultsOf(madeUp(MEASURED), [tap('#bunki-report-bug', '', '学ぶ')])).toHaveLength(1);
+  });
+
+  it('outside it a grown button is a fault in every font, and a taken tap is a fault', () => {
+    for (const lang of ['en', 'ja', 'bi']) {
+      for (const width of WIDTHS) {
+        for (const controls of [1, 4]) {
+          for (const font of FONTS) {
+            const at = { width, controls, font };
+            const measured = lang === 'ja' && width === 320 && controls === 4 && font === FONTS[2];
+            expect(
+              judged(lang, at, madeUp(at)).faults.length > 0,
+              `${lang} ${JSON.stringify(at)}`,
+            ).toBe(!measured);
+            expect(
+              judged(lang, at, madeUp({ ...at, grown: false }), [
+                tap('#bunki-report-bug', '4', '簡単'),
+              ]).faults,
+            ).toHaveLength(1);
+          }
+        }
+      }
+    }
+  });
+
+  it('a clean look is clean and claims everything, in every language, at every width, in every font', () => {
+    for (const lang of ['en', 'ja', 'bi']) {
+      for (const width of WIDTHS) {
+        for (const controls of [1, 4]) {
+          for (const font of FONTS) {
+            const at = { width, controls, font };
+            expect(judged(lang, at, madeUp({ ...at, grown: false }))).toEqual({
+              faults: [],
+              notClaimed: '',
+            });
+          }
+        }
+      }
+    }
+  });
+});
 
 const LIST = '図書館で出会った言葉';
 const WORD = '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD';
@@ -671,44 +868,12 @@ describe.skipIf(!BROWSERS).each([
               for (const [font, style] of CARD_FONTS) {
                 await page.evaluate(setBarFont, style);
                 await page.waitForTimeout(250);
-                const where = `${what} at ${width}, ${font}`;
                 const seen = await page.evaluate(signInCardBar);
-                const asked = {
-                  controls,
-                  covered: [],
-                  wordsUnder: 0,
-                  stations: 0,
-                  size: [44, 44],
-                  pressed: true,
-                  inFirstLine: true,
-                  inBar: true,
-                  // up to 600 wide the key's name keeps its room and is not drawn; wider it is drawn
-                  keyDrawn: width > 600,
-                  tallerForIt: 0,
-                  grown: false,
-                  hairline: false,
-                };
-                // What is not claimed, in plain words. The sign takes its height from the bar's own measures: the
-                // button is 44 high, a grade 66. A wider font can wrap a grade's own words on the narrowest phone
-                // ("もう一\n度" at 320); the grades are then taller than their measure, with or without the sign,
-                // and the sign's box reaches the top of the fourth grade (19 px, seen on 28 December 2026). In the
-                // page's own font nothing may have grown; in a wider font, where something has, the sign's place
-                // against the grown button is not claimed here. Everything else still is.
-                const limit = seen.grown && font !== CARD_FONTS[0][0];
-                if (limit) for (const key of ['grown', 'covered', 'inFirstLine']) delete asked[key];
-                const off = Object.keys(asked).filter(
-                  (key) => JSON.stringify(seen[key]) !== JSON.stringify(asked[key]),
-                );
-                if (off.length) {
-                  faults.push(
-                    `${where}: ${off.map((key) => `${key} is ${JSON.stringify(seen[key])}, not ${JSON.stringify(asked[key])}`).join('; ')}`,
-                  );
-                }
-                // and no floating button, Notes among them, takes a tap of the bar or of the stations
-                for (const taken of await page.evaluate(takenTaps)) {
-                  if (!taken.fixed || (limit && taken.float === '#bunki-report-bug')) continue;
-                  faults.push(`${where}: ${taken.float} takes the tap of ${taken.control}`);
-                }
+                const taken = await page.evaluate(takenTaps);
+                const found = cardBarFaults({ what, width, lang, font, controls, seen, taken });
+                faults.push(...found.faults);
+                // the one case that is not claimed is said by name where it happens: it has not passed
+                if (found.notClaimed) console.log(`${found.notClaimed} · ${engineName}`);
               }
             }
             await page.evaluate(setBarFont, '');
