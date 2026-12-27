@@ -442,10 +442,15 @@ export async function inspectChrome(page) {
           continue;
         if (printed.has(node)) continue;
         // An article may be about a record. Match its actual English title to
-        // this row's passage. The row's metadata and every label still count.
+        // this row's passage. Even an exact match must pass the script check.
         if (parent.matches('.shelf-open .shelf-title-en') && node === parent.firstChild) {
           const id = parent.closest('.shelf-item')?.dataset.passage;
-          if (id && node.nodeValue === window.__BUNKI_LANGUAGE_TOUR__?.shelfTitle(id)) continue;
+          if (
+            id &&
+            node.nodeValue === window.__BUNKI_LANGUAGE_TOUR__?.shelfTitle(id) &&
+            !cjk.test(node.nodeValue)
+          )
+            continue;
           issues.push({ selector: selector(parent), kind: 'article-title', text: node.nodeValue });
         }
         text += node.textContent;
