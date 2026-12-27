@@ -693,6 +693,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await words.nth(1).click();
           await page.locator('#mini .mini-word').waitFor();
           expect(await page.locator('#mini .mini-word').textContent()).toContain('見る');
+          expect(await page.locator('#mini #mini-take').isEnabled()).toBe(true);
           // the page scrolls in a tree of its own, and the card goes with its word
           const top = () =>
             page.evaluate(() => document.querySelector('#mini').getBoundingClientRect().top);
