@@ -1,4 +1,4 @@
-/** Today → Your record and backup: "Saved notes" was followed at once by the "Sync between devices" kicker and its
+/** Today → Your progress and backup: "Saved notes" was followed at once by the "Sync between devices" kicker and its
  * lines, and only then by the note field (owed repair 6, 2026-11-10). Each heading now sits over its own content: the
  * note field, its status and the notes under "Saved notes", then the sync group under its own kicker. The actual
  * renderRecordNotes is lifted from the corridor and drawn in a silent page with its children stubbed by class. */

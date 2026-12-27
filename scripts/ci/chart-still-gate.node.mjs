@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { loadForPage } from '../../prototypes/corridor/modules/host.mjs';
 const app = readFileSync(new URL('../../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
 const start = app.indexOf('let posterReady = null;');
 const end = app.indexOf("if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__", start);
@@ -26,6 +27,7 @@ function host(lang = 'bi') {
     D,
     recordEpoch: 1,
     referenceExtraTask: null,
+    loadForPage,
     window: {
       __bunkiSkyApp: { state: 'gave-back' },
       __SKY__: null,

@@ -95,7 +95,7 @@ test('automatic sky defaults exclude hidden sources; explicit hidden destination
   const stop = new Error('render boundary'), chosen=[];
   Object.assign(c,{ recordEpoch:1, scaleNavigationAllowed:()=>true,scaleName:()=> 'sky',scalePassage:()=>null,
     passage:()=>null,window:{},retireScaleTransients(){},scaleShelfView:p=>{chosen.push(p.id);throw stop;} });
-  vm.runInContext(actual('scaleIn'),c);
+  vm.runInContext(['showScaleShelf', 'scaleIn'].map(actual).join('\n'), c);
   assert.throws(()=>c.scaleIn(),e=>e===stop); assert(c.D.libraryDiscoverable(index.articles.find(p=>p.id===chosen[0])));
   assert.throws(()=>c.scaleIn({articleId:selection.visibility.hideIds[0]}),e=>e===stop);
   assert.equal(chosen[1],selection.visibility.hideIds[0]);

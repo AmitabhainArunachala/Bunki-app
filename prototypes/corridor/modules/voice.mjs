@@ -290,7 +290,7 @@ function speakSentence(container, tokens, { contextId }) {
 
 function speakChip(p) {
   if (!speakAvailable()) return document.createDocumentFragment();
-  const chip = el('button', 'chip speak-door', tx('話してみる', '話す · Talk it over'));
+  const chip = el('button', 'chip speak-door', tx('話してみる', 'Talk it over'));
   chip.type = 'button';
   chip.id = 'read-speak';
   chip.lang = bi() ? 'en' : 'ja';

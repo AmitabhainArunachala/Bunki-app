@@ -303,6 +303,11 @@ const ICHICHU = { word: 'いちちゅう', reading: '', sense: '90000025:0',
 const KIRIHIRAKU = { word: '切り拓く', reading: 'きりひらく', sense: '90000177:0',
   gloss: "to open up (a path, one's own future)", more: 'to clear (land)' };
 
+// The reading desk corrected 現在の生 from なま to せい. The old dictionary
+// pick agrees with both model receipts, so check reading and sense independently.
+const PRESENT_LIFE = { at: 'bunki-essay-n1-beyond-fact-fiction', index: 539,
+  word: '生', reading: 'せい', sense: '2088240:0', gloss: 'life', more: 'living' };
+
 const NAMES = Object.freeze([
   fx('ごん, the fox', 'aozora:000628', 76, 'ごん', null, null, 'great burdock', { articleCard: GON_FOX }),
   fx('台 in 五台山, a name', 'bunki-read-n2-bodhisena', 232, '台', null, null, 'stand', { articleCard: WUTAI }),
@@ -399,6 +404,10 @@ if (run('f0')) {
       if (!fine) bad.push(`${at}#${index}`);
     }
   }
+  const life = sidecarRow(PRESENT_LIFE.at, PRESENT_LIFE.index);
+  const token = tokensOf(PRESENT_LIFE.at)[PRESENT_LIFE.index];
+  if (token?.s !== PRESENT_LIFE.word || token.r !== PRESENT_LIFE.reading ||
+      !life || `${life[0]}:${life[1]}` !== PRESENT_LIFE.sense) bad.push(`${PRESENT_LIFE.at}#${PRESENT_LIFE.index}`);
   check('F0.sidecar', `the sense sidecar: ${rowCount} rows, each a shipped token, an entry's sense (or a name), and its receipts' agreement`,
     sidecar.schemaVersion === 1 && rowCount > 0 && !bad.length, bad.slice(0, 10));
   record('S.sidecar', 'the sidecar and its receipts', { rows: rowCount, tally: receipts.tally, splits: receipts.splits?.length, models: receipts.models });
@@ -719,6 +728,8 @@ async function classSweep(fresh, cases) {
         else if (row[0] === 'name' || row[0] === 'reading') ok = ok && got.lines[0] === `a ${row[0]} in this text`;
         else ok = ok && got.sense === `${row[0]}:${row[1]}`
           && (row.length < 4 || got.lines[0] === glossesOf(row[0], row[1])[row[3]]);
+        if (item.at === PRESENT_LIFE.at && item.index === PRESENT_LIFE.index)
+          ok = ok && matchesArticleCard(got, PRESENT_LIFE);
       }
       check(`C.case.${item.cls}.${item.at}.${item.index}`, 'the scheduled class occurrence completed and met its sense law', ok, { got, token: item.token });
       if (!ok) { cls.failed += 1; report.failures.push({ cls: item.cls, at: item.at, index: item.index, s: item.token?.s, got }); }
