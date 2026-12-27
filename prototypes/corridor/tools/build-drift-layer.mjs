@@ -454,6 +454,8 @@ patch('const HUBSPR={};',
   'const HUBSPR={};\nconst PAINTED_HUBS=new Map();', 'painted hub positions');
 patch('function drawWorld(){',
   'function drawWorld(){\n  PAINTED_HUBS.clear();', 'retire previous hub targets on every frame');
+patch('fx.width=Math.round(vw()*fdpr);',
+  'PAINTED_HUBS.clear();\n  fx.width=Math.round(vw()*fdpr);', 'retire targets when a resize erases the canvas');
 const hubPaint = 'fctx.drawImage(sp2,s.x-fs*0.57,s.y-fs*0.5,fs*1.14,fs*1.14);';
 patch(hubPaint, hubPaint + '\n    PAINTED_HUBS.set(h,s);', 'record only drawn suns');
 patch('for(const h of HUBS){\n    const s=w2s(HUBPOS[h].x,HUBPOS[h].y);',

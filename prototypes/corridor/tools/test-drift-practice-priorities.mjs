@@ -31,24 +31,26 @@ function hubScene() {
   const scene = {
     HUBS: ['日', '月'], HUBPOS: { 日: { x: 100, y: 350 }, 月: { x: 300, y: 350 } },
     cam: { z: 1 }, stack: [], THEMES: [{}], themeIx: 0,
+    ink: {}, fx: {}, stainCv: {}, measureGlass() {}, renderPaper() {},
     vw: () => 390, vh: () => 844, w2s: (x, y) => ({ x, y }),
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)), rgba: () => '',
     canvasLabelReady: label => label === '日',
     document: { createElement: () => ({ getContext() { return { fillText: label => { this.label = label; } }; } }) },
     fctx: { drawImage: sprite => painted.push(sprite.label) },
   };
-  const { draw, hit, cover } = vm.runInNewContext([
+  const { draw, hit, cover, resize } = vm.runInNewContext([
+    section('let fdpr=', "// ---- the family's threads"),
     section('const FAR_OP=', '// ---- layered parchment'),
     section('const HUBSPR=', 'const WORDS='),
     section('function drawWorld(){', '  let edges=0, wi=0;') + '}',
     section('function hubAt(', '// ONE line language'),
-    '({ draw: drawWorld, hit: hubAt, cover() { LEGIBLE.push(90,340,110,360); LEGIBLE_WHO.push({}); } })',
+    '({ draw: drawWorld, hit: hubAt, resize: sizeCanvases, cover() { LEGIBLE.push(90,340,110,360); LEGIBLE_WHO.push({}); } })',
   ].join('\n'), scene);
-  return { scene, hit, cover, frame() { painted.length = 0; draw(); return [...painted]; } };
+  return { scene, hit, cover, resize, frame() { painted.length = 0; draw(); return [...painted]; } };
 }
 
 test('only a drawn hub can open a dive, at its painted coordinates', () => {
-  const { scene, hit, frame } = hubScene();
+  const { scene, hit, frame, resize } = hubScene();
   assert.deepEqual(frame(), ['日']);
   assert.equal(hit(133, 350), '日');
   assert.equal(hit(135, 350), null);
@@ -59,6 +61,10 @@ test('only a drawn hub can open a dive, at its painted coordinates', () => {
   assert.deepEqual(frame(), ['日']);
   assert.equal(hit(190, 350), '日');
   assert.equal(hit(100, 350), null);
+  resize();
+  assert.equal(hit(190, 350), null, 'resizing the canvas clears its ink until the next paint');
+  assert.deepEqual(frame(), ['日']);
+  assert.equal(hit(190, 350), '日');
   scene.stack.push({});
   assert.deepEqual(frame(), []);
   assert.equal(hit(190, 350), null, 'surface doors cannot survive a dive');
