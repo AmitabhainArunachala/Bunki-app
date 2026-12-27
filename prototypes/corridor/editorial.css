@@ -1565,6 +1565,10 @@ body.v-depth-layered #reader, #reader.reader {
 /* a reading is the one ruby (rooms/motion.css): native, half its word, over it. On touch a reading stands
    alone over the word you tapped, so it keeps no gap at its sides and pries no air into the line (R1) */
 #reader:not(.fg-always) { --reading-gap: 0; }
+/* The line already has room for half an em of ruby. Keep that much of the word column above the baseline out of its height calculation. */
+#reader:not(.fg-always) .tok:is(.content, .named) { margin-block-start: -0.5em; }
+/* The base already fits its pinned width. A wider reading must not split the word between ruby segments. */
+#reader .tok-word[data-touch-pin] { overflow-wrap: normal; }
 /* Hfix-2e2 · G6-1 · only opacity transitions. The reader's conceal lifecycle owns the temporary box hold and its
    pinned seat, then releases both together. A fresh reveal removes the hold and stands at once; hidden readings at rest
    still use the global display:none rule. Reduced motion removes the held box on the first frame. */
@@ -5239,24 +5243,6 @@ html[data-room='tray'] .today-star:is([data-depth], [data-kept])::after {
 }
 .sheet .depth-basis-said { flex: 1 1 100%; min-width: 0; }
 .sheet .depth-basis .depth-dot { margin: 0 0.5em 0 0; vertical-align: 0.12em; }
-.sheet .depth-word {
-  /* tighten pass (2026-11-10): the study engine's two answers for a word are two real controls of equal weight, a quiet
-   * joined pair in the page's ink; a whole finger's reach (the app's 44 px floor, verify-corridor) */
-  min-height: 44px;
-  min-width: 9em;
-  padding: 0 18px;
-  border: 1px solid color-mix(in srgb, var(--color-ink, var(--world-ink)) 22%, transparent);
-  border-radius: var(--radius-control, 8px) 0 0 var(--radius-control, 8px);
-  background: none;
-  font: 500 var(--type-label)/1.3 var(--font-ui, var(--sans));
-  color: var(--color-ink, var(--world-ink));
-  cursor: pointer;
-}
-.sheet .depth-basis { column-gap: 0; }
-.sheet .depth-word + .depth-word { border-left: 0; border-radius: 0 var(--radius-control, 8px) var(--radius-control, 8px) 0; }
-@media (hover: hover) { .sheet .depth-word:hover:not(:disabled) { background: color-mix(in srgb, var(--color-ink, var(--world-ink)) 5%, transparent); } }
-.sheet .depth-word[aria-pressed='true'] { background: color-mix(in srgb, var(--color-accent, var(--world-accent)) 12%, transparent); color: var(--color-accent, var(--world-accent)); font-weight: 600; }
-.sheet .depth-word:disabled { opacity: 0.6; cursor: default; }
 /* Me: the help signal beside "characters read unaided" */
 html[data-room='me'] .me-help { display: grid; gap: 2px; margin: var(--space-3, 12px) 0 0; }
 /* (F, the merge: the help line's figure, label and note are set in rooms/me.css with the book's three faces and the

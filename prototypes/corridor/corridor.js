@@ -37,7 +37,7 @@ import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStruct
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -30151,12 +30151,8 @@ function correctionPatch(latest, node, value, now) {
   else base.said = { value, at: now, cursor: Array.isArray(latest.revlog) ? latest.revlog.length : 0 };
   return { met: { ...(root || {}), version: 1, entries: copyRecordWith(entries, key, base) } };
 }
-function correctDepth(node, value, now = Date.now()) {
-  if (personalHost || !recordWritable()) return Promise.resolve(false);
-  return commitStorePatch((latest) => correctionPatch(latest, node, value, now));
-}
 /** The word page asks once, in its footer: "Know it" is said here as known, the other two as not-yet. The answer that
- * already stands is left as it is (pressed again, correctDepth would take it back). */
+ * already stands is left as it is (correctionPatch would take it back). */
 function alsoSayDepth(node, kind) {
   if (personalHost || !recordWritable()) return Promise.resolve(false);
   const value = kind === 'known' ? 'known' : 'not-yet', line = document.getElementById('depth-basis');
@@ -30270,7 +30266,7 @@ if (typeof window !== 'undefined') window.__KAIRO_DEPTH__ = Object.freeze({
  * basis line says in words what it shows. */
 
 /* ----- the page names the basis: one quiet line under the reading — the days he met it, its review state, the reading —
- * and his two words, "I know this" and "Not yet" (Fugu R3.3). A dot is "familiar" at most, never "mastered". */
+ * (Fugu R3.3). The page's footer alone asks how well he knows it. A dot is "familiar" at most, never "mastered". */
 const DEPTH_NAMES = { unmet: ['はじめて', 'New to you'], met: ['出会った', 'Met'], again: ['再会', 'Seen again'],
   recalled: ['思い出せる', 'Recalled'], owned: ['なじみ', 'Familiar'] };
 function renderDepthBasis(sheet, node, reading = '') {
@@ -30286,23 +30282,7 @@ function renderDepthBasis(sheet, node, reading = '') {
   const words = document.createTextNode('');
   said.append(depthDot(shown), words);
   line.append(said);
-  const word = (id, ja, en, value) => {
-    const button = el('button', 'depth-word', tx(ja, en));
-    button.type = 'button';
-    button.id = id;
-    button.dataset.said = value;
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      await correctDepth(shown, value);
-      button.disabled = false;
-      refresh();
-    });
-    return button;
-  };
-  const known = word('depth-known', '知っている', 'I know this', 'known');
-  const notYet = word('depth-not-yet', 'まだ', 'Not yet', 'not-yet');
   line.depthNode = shown;
-  if (!studySurfaceReady()) line.append(known, notYet); // else the page's footer asks (modules/word-sheet.mjs)
   /** The line follows the confirmed record: the painter calls it after every save, in place (no node is added). */
   const refresh = () => {
     const result = wordDepth(shown);
@@ -30312,7 +30292,6 @@ function renderDepthBasis(sheet, node, reading = '') {
     const text = depthBasisParts(result).join(' · ') +
       (result.otherKept ? tx(' · この綴りは別の読みで保存', ' · this spelling is kept in another reading') : '');
     if (words.nodeValue !== text) words.nodeValue = text;
-    for (const button of [known, notYet]) button.setAttribute('aria-pressed', String(result.said === button.dataset.said));
     if (result.said) line.dataset.said = result.said; else delete line.dataset.said;
   };
   line.depthRefresh = refresh;
@@ -38734,13 +38713,10 @@ function resolveReaderChoice(node) {
     else choice.state = 'moved';
     refreshWordSheet(node);
   };
-  ensureDictionaryRowsForForm(choice.form || choice.b || choice.s).then(
+  readerChoiceRows(choice).then(
     (rows) => settle(() => {
-      const match = readerChoiceMatch(choice, rows);
-      const matching = match.rows;
-      choice.by = match.by;
-      choice.key = match.key;
-      choice.mismatch = match.mismatch || null;
+      const { rows: matching, ...match } = readerChoiceMatch(choice, rows);
+      Object.assign(choice, { mismatch: null }, match);
       // a reading mismatch is only ever offered, even as one candidate
       if (matching.length === 1 && !match.mismatch) {
         node.seq = matching[0].seq;
@@ -38752,7 +38728,7 @@ function resolveReaderChoice(node) {
         choice.state = 'choose';
         choice.total = matching.length;
         choice.candidates = matching.slice(0, READER_CHOICE_MAX);
-      } else {
+      } else if (!readerChoiceNamed(node)) {
         choice.state = 'none';
         choice.formRows = rows.length;
       }
@@ -46795,12 +46771,11 @@ function render() {
   // The same rebuild that clamps the scroll also throws focus back to
   // <body>, so a keyboard walker lost their place on EVERY state-changing
   // press — a dial, a grade, a capture (E3 round-A, a11y lens). Controls
-  // that name themselves are found again by that name after the rebuild;
-  // the sheet's own focus management still wins where it runs.
+  // that name themselves get it back unless the sheet owns the return.
   const focusKey = (() => {
     const node = document.activeElement;
     if (!node || node === document.body || !$('#app').contains(node)) return null;
-    if (node.dataset?.wordGlyphAnchor) return null; // the mounted sheet owns this exact occurrence
+    if (node.dataset?.wordGlyphAnchor || S.sheetReturnFocus?.wordGlyphAnchor) return null;
     if (resultDoor(node)) return { resultKey: resultDoor(node), view: S.view };
     if (node.id) return { sel: `#${CSS.escape(node.id)}` };
     // Reader words share one action; their source index names the occurrence.
