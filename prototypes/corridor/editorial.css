@@ -1565,6 +1565,10 @@ body.v-depth-layered #reader, #reader.reader {
 /* a reading is the one ruby (rooms/motion.css): native, half its word, over it. On touch a reading stands
    alone over the word you tapped, so it keeps no gap at its sides and pries no air into the line (R1) */
 #reader:not(.fg-always) { --reading-gap: 0; }
+/* The line already has room for half an em of ruby. Keep that much of the word column above the baseline out of its height calculation. */
+#reader:not(.fg-always) .tok:is(.content, .named) { margin-block-start: -0.5em; }
+/* The base already fits its pinned width. A wider reading must not split the word between ruby segments. */
+#reader .tok-word[data-touch-pin] { overflow-wrap: normal; }
 /* Hfix-2e2 · G6-1 · only opacity transitions. The reader's conceal lifecycle owns the temporary box hold and its
    pinned seat, then releases both together. A fresh reveal removes the hold and stands at once; hidden readings at rest
    still use the global display:none rule. Reduced motion removes the held box on the first frame. */
