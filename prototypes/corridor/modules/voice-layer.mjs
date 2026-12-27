@@ -1569,9 +1569,11 @@ export function installVoiceLayer(host) {
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
   function kanjiReads(readings, voiceKey) {
     const each = [...new Set(readings.map(kanaOnly))].filter(Boolean).map((text) => ({ text }));
-    // the character's own recording says its main readings in one breath; the others follow where they can be made
+    // the character's own recording says its main readings in one breath, in its own order; the others follow where they
+    // can be made or are held here
     const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
-    const rest = main && client.makesNew?.() !== false ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text))) : [];
+    const rest = main ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text)) &&
+      (client.makesNew?.() !== false || seam.known(one.text, voiceKey) === true)) : [];
     return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
   }
   function authoredQuotePlan(node) {
@@ -1749,7 +1751,7 @@ export function installVoiceLayer(host) {
       read: (node) => {
         return kanjiReads([...node.querySelectorAll('.reading-item')].map((item) => shownText(item)), sheetKey(node));
       } },
-    // A saved kanji's card, on both sides: every reading its answer prints, one after the other, so none is picked for it.
+    // A saved kanji's card, on both sides: the readings its answer prints, as the kanji's own page says them; none is picked for it.
     { id: 'review-kanji', find: '.review-face > .review-front[data-kanji-say]', at: 'after', appOnly: true, onCard: true,
       read: (node) => kanjiReads(node.dataset.kanjiSay.split('・'), voiceKeyOf('word', shownText(node))) },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',

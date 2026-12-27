@@ -15,6 +15,7 @@ import {
 } from '../prototypes/corridor/modules/cloze-annotation-guard.mjs';
 import { calendarExcerpt } from '../prototypes/corridor/modules/calendar-context.mjs';
 import * as calendarDisplay from '../prototypes/corridor/modules/calendar-display.mjs';
+import { createRecordings } from '../prototypes/corridor/modules/voice-client.mjs';
 import {
   frontPassagePieces,
   reviewFrontSentences,
@@ -288,7 +289,7 @@ describe('the control on the face', () => {
     expect(page.marks()).toEqual([]);
   });
 
-  it('a kanji with several readings: one speaker on both sides says every one of them, in the printed order', async () => {
+  it('a kanji with several readings: one speaker on both sides says every one of them', async () => {
     const page = await voicePage();
     const face = (side, says) => {
       const front = html('div', { class: 'review-front' }, '生');
@@ -309,6 +310,28 @@ describe('the control on the face', () => {
     }
     page.show(face('question', ''));
     expect(page.marks()).toEqual([]);
+  });
+
+  it('a kanji recorded in one breath: that recording first, then each other reading that can be heard here', async () => {
+    // rows of the app's own list: 七 has its joined readings and なな by itself, 万 only バン、マン
+    const rows =
+      '\n七|なな|\n七|シチ、ななつ|シチ、七つ\n七|シチ、ななつ、なの|シチ、七つ、なの\n万|まん|\n万|バン、マン|=';
+    const recordings = createRecordings(
+      { schemaVersion: 1, rows, voices: ['one', 'two', 'three', 'four'], model: 'm' },
+      'https://bunki.test/map.json',
+    );
+    for (const [kanji, says, makesNew, heard] of [
+      ['七', 'シチ・なな・なな.つ・なの', false, ['シチ、ななつ、なの', 'なな']],
+      ['七', 'シチ・なな・なな.つ・なの', true, ['シチ、ななつ、なの', 'なな']],
+      ['万', 'マン・バン・よろず', false, ['バン、マン']],
+      ['万', 'マン・バン・よろず', true, ['バン、マン', 'よろず']],
+    ]) {
+      const page = await voicePage({}, { recordings, makesNew });
+      const front = html('div', { class: 'review-front', 'data-kanji-say': says }, kanji);
+      page.show(html('div', { class: 'review-face', 'data-card-face': 'question' }, front));
+      page.mark('review-kanji').click();
+      expect(page.now().texts, `${kanji}, new clips: ${makesNew}`).toEqual(heard);
+    }
   });
 
   it('the app names the hidden word only while it is hidden', () => {
