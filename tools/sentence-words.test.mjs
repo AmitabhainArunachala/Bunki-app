@@ -807,6 +807,10 @@ const studyRoomCards = async (texts) => {
       },
       dictionary,
       catalog,
+      // the block on keys under a layer stands in the same lines; no key is pressed here
+      window: null,
+      root: null,
+      keepCardKeys: () => {},
     },
   );
   /** Tap a word of the passage: what the room shows for it. */

@@ -740,6 +740,7 @@ test('complete frame returns child-realm source assignments and preserves exact 
         return () => {};
       },
     },
+    './card-keys.mjs': { keepCardKeys() {} },
     '../../shared-study-content.mjs': {
       moduleForSharedDeck: (id) => id,
       sharedDictionaryBuild: () => ({}),
