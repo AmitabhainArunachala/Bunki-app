@@ -1410,9 +1410,9 @@ const CASES = [
     },
   },
   {
-    id: 'lj-14-reading-check-miss-saves-without-starting',
+    id: 'lj-14-reading-check-miss-starts-a-card',
     commit: '98e5be2cbf0d3cdec7b7ac6cfe4fc8ddfd3935a7',
-    title: 'Reading-check (renderProbe) miss saves an unstarted word and logs one probe observation with zero FSRS state',
+    title: 'Reading-check (renderProbe) miss saves a started word and logs one probe observation with zero FSRS state',
     async run() {
       const { code } = liftProgram(
         ['captureStorePatch', 'renderProbe'],
@@ -1463,10 +1463,9 @@ const CASES = [
 
       const captured = harness.record.taken.find((r) => r.t === 'word' && r.id === '山');
       assert.ok(captured, 'Missed reading-check word is saved in taken');
-      assert.equal(
-        captured.started,
-        undefined,
-        `Reading-check miss must save without starting review (got started=${captured.started})`,
+      assert.ok(
+        Number.isFinite(captured.started),
+        `Reading-check miss must be a card at once (got started=${captured.started})`,
       );
       assert.equal(harness.record.obslog.length, 1, 'Reading-check miss logs one probe observation');
       assert.equal(harness.record.obslog[0][1], 'probe');

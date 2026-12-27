@@ -514,7 +514,7 @@ await check('probe-mint-and-evidence-wait-together-and-double-input-cannot-mint-
   assert.equal(f.queue.length, 1); assert.equal(probe.ix, 0); f.ack(false); await promise; assert.deepEqual(f.durable(), before);
   promise = byClass(f.render('renderProbe'), 'g-again').fire(); f.ack(); await promise;
   assert.equal(probe.ix, 1); assert.equal(probe.minted, 1); assert.equal(f.S.taken.length, 2); assert.equal(f.S.obslog[0][4], 1);
-  assert.equal(f.S.taken.find((row) => row.id === word.w)?.started, undefined);
+  assert(Number.isFinite(f.S.taken.find((row) => row.id === word.w)?.started), 'The missed word is a card at once');
   assert.deepEqual(f.S.srs, before.srs); assert.deepEqual(f.S.revlog, before.revlog);
 });
 await check('preference-step-merges-latest-pacing-without-publishing-unacknowledged-value', async () => {
@@ -1395,8 +1395,8 @@ async function browserChecks() {
           const after = await pollDisk(page, (state) => state.obslog.some((row) => row[1] === 'probe'));
           const captures = after.taken.filter((row) => row.t === 'word' && row.id === word);
           assert.equal(captures.length, 1);
-          assert.equal(captures[0].started, undefined);
-          assert(!await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
+          assert(Number.isFinite(captures[0].started), 'The missed word is a card at once');
+          assert(await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
           assert.equal(after.obslog.filter((row) => row[1] === 'probe' && row[2] === 'word:' + word).length, 1);
           assert.equal(after.taken.length, before.taken.length + 1); assert.deepEqual(after.srs, before.srs); assert.deepEqual(after.revlog, before.revlog);
         });
