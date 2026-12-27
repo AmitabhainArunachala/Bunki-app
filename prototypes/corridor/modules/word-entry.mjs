@@ -552,6 +552,14 @@ function slipScroller(anchor) {
   return 'window';
 }
 
+/** A card in a scrolling page moves as its word does: its scroller has moved. */
+export function pageMoved(scroller) {
+  const card = standingSlip();
+  if (card?._seat?.scroller === scroller) travelSlip(card);
+}
+// a scroll inside a page (any scroller but the window, whose cards ride in its own layer) carries its word's card along
+if (typeof document !== 'undefined') document.addEventListener('scroll', (event) => pageMoved(event.target), { capture: true, passive: true });
+
 function travelSlip(card) {
   const seat = card._seat, anchor = card._kept?.anchor;
   if (!seat || !card.isConnected || !anchor?.isConnected) return;
@@ -1383,4 +1391,4 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, travelSlip, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };

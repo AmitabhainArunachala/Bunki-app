@@ -95,6 +95,7 @@ const HANDS_OVER = String(function mount(host, word, app) {
   for (const [surface, base, spoken, english] of [
     ['犬', '犬', 'いぬ', 'dog'],
     ['見た', '見た', 'みた', 'saw'],
+    ['ぬぺぽ', 'ぬぺぽ', 'ぬぺぽ', 'a word nobody has'],
   ]) {
     const w = document.createElement('span');
     w.className = 'wd word';
@@ -113,6 +114,7 @@ const HANDS_OVER = String(function mount(host, word, app) {
         spoken,
         here: base === word.data.word,
         helper: false,
+        english,
         read: drawn(spoken),
         mean: drawn(english),
         keyboard: e.detail === 0,
@@ -725,6 +727,16 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await page.locator('#mini').waitFor();
           expect(await page.locator('#mini button.mini-word').count()).toBe(0);
           await page.keyboard.press('Escape');
+          // a word without an entry: the page's own English on its card, no way on, nothing to save
+          for (const step of ['gloss', 'stage']) {
+            await words.nth(2).click();
+            await expect.poll(() => words.nth(2).getAttribute('data-ladder-rung')).toBe(step);
+          }
+          await page.locator('#mini').waitFor();
+          expect(await page.locator('#mini .mini-gloss').textContent()).toBe('a word nobody has');
+          const more = '#mini button.mini-word, #mini .mini-take, #mini .mini-take-reason';
+          expect(await page.locator(more).count()).toBe(0);
+          await page.keyboard.press('Escape');
           // the sentence is heard through the app's own speaker at its end, and the speaker opens nothing
           const [asked] = await Promise.all([
             page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/v1/audio/')),
@@ -746,10 +758,14 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   );
 
   it('leads a word to the entry the page names, a bent form to its word, and nothing to a word spelled alike', async () => {
-    await visit('mac', async (page) => {
+    await visit('mac', async (page, open) => {
+      // a page that stands has its dictionary
+      await open('犬');
+      await stands(page);
       // as text: the test tool would rewrite an import inside a function
       const found = await page.evaluate(`(async () => {
-        const { entryWord } = await import('/modules/entry-words.mjs');
+        const { wordTouches } = await import('/modules/entry-words.mjs');
+        const { entryWord } = wordTouches(await import('/modules/dictionary.mjs'));
         const led = async (word, reading, named) => {
           const { text, context, alone } = await entryWord(word, reading ? { reading } : {}, named);
           return [text, context.sense?.door.seq ?? '', !!alone];
