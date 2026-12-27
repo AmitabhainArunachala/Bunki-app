@@ -1,7 +1,14 @@
 /* global process */
 // Exercise the mounted child with synthetic projections and the real callbacks.
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { renderWordsInboxTabs } from '../prototypes/corridor/modules/word-sheet.mjs';
+import {
+  createLocalIntentJournal,
+  orderNewCardQueue,
+  payloadHash,
+} from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
@@ -314,4 +321,240 @@ test('projected cards keep ready choices separate from pending and discarded car
   assert.deepEqual(intents, [
     { type: 'draft-confirm', draftId: 'd0', taskKey: 't0', disposition: 'save' },
   ]);
+});
+
+// A checked card's word reaches Review. Without shared study Review serves only the saved words, so the wish of
+// Save, Add to study or Save & study next must follow the reader's one keep, never replace it.
+const NEW_IN_WORD_ENTRY = ['keepDraftWord', 'draftKeepToUndo'];
+const LIFTED =
+  corridorDeclarations('corridor.js', [
+    'createBridgeForScope',
+    'canonicalFallbackWordTaskKey',
+    'normalizeMatchReading',
+    'draftContentHash',
+  ]) +
+  '\n' +
+  // the names a build from before this repair lacks are left out, so it fails on what it does
+  corridorDeclarations('modules/word-entry.mjs', NEW_IN_WORD_ENTRY, NEW_IN_WORD_ENTRY);
+const COMMON = { surface: '図書館', reading: 'としょかん' };
+const RARE = { surface: '博士号', reading: 'はくしごう' };
+const RARE_ROW = [1474280, '博士号', 'はくしごう'];
+const T = 1798300000000;
+
+async function bridgeWith({
+  word = COMMON,
+  answer,
+  taken = [],
+  srs = {},
+  adapter = null,
+  rows = [RARE_ROW],
+} = {}) {
+  const values = new Map();
+  const journal = createLocalIntentJournal({
+    storage: {
+      getItem: (k) => values.get(k) ?? null,
+      setItem: (k, v) => values.set(k, String(v)),
+      removeItem: (k) => values.delete(k),
+    },
+    learner: 'words-inbox-test',
+    installId: 'test-device',
+    now: () => T + 1000,
+  });
+  const S = { taken: [...taken], srs };
+  const asked = [];
+  const around = {
+    S,
+    D: { dict: { 図書館: { r: 'としょかん', m: ['library'] } } },
+    CORRIDOR_ENCOUNTERS_STORAGE_PREFIX: 'test-captures:',
+    activeDraftJobs: new Map(),
+    studyEngine: { payloadHash },
+    getBridgeStorageHandle: () => null,
+    assertSharedHostActive: () => {},
+    refreshBridgeUiSurfaces: () => {},
+    refreshWordSaveControls: () => {},
+    readAdapterCatalogEntries: () => [],
+    isReplicaTaskKey: () => false,
+    resolveTargetTaskKeyFor: () => null,
+    kanaReadingKey: (kana) => kana,
+    nonEmptyString: (value) => typeof value === 'string' && value !== '',
+    tx: (_ja, en) => en,
+    srsKey: (type, id) => `${type}:${id}`,
+    canonicalRecordJson: JSON.stringify,
+    wordSaveFacts: ({ b, seq, r }) => ({
+      node: { t: 'word', id: b, ...(seq ? { seq, reading: r } : {}) },
+    }),
+    wordCaptureHeldText: () => 'A card for another entry is here.',
+    ensureDictionaryRowsForForm: async () => rows,
+    dictionaryRowsReadAs: (_form, reading) => rows.filter((row) => row[2] === reading),
+    dictionaryAnsweredForm: () => rows.length > 0,
+    savedItemNeedsStart: (item) =>
+      !!item && !srs[`word:${item.id}`] && !Number.isFinite(item.started),
+    startSavedItem: async (item) => {
+      S.taken = S.taken.map((row) => (row === item ? { ...row, started: T } : row));
+      return true;
+    },
+    // the reader's one keep: what it was asked for, and the row it writes
+    keepWord: async (node, label) => {
+      asked.push({
+        node: { ...node },
+        wishes: journal.readEntries().filter((e) => e.type === 'draft-confirm').length,
+      });
+      const key = `word:${node.id}`;
+      if (answer) return { status: answer, key };
+      if (S.taken.some((row) => row.id === node.id)) return { status: 'already-kept', key };
+      const item = { t: 'word', id: node.id, label, ts: T, started: T };
+      S.taken = [...S.taken, item];
+      return { status: 'created', key, addition: { item, paused: false, answer: null } };
+    },
+    undoAddedCapture: async ({ item }) => {
+      S.taken = S.taken.filter((row) => row.id !== item.id);
+      return true;
+    },
+    journal,
+    adapter,
+  };
+  const bridge = vm.compileFunction(
+    `${LIFTED}\nreturn createBridgeForScope({ scopeKey: 'test', adapter, intentJournal: journal });`,
+    Object.keys(around),
+  )(...Object.values(around));
+  const draftId = 'draft:test';
+  await journal.updateDraftAsync(draftId, {
+    draftId,
+    word: word.surface,
+    ...word,
+    status: 'ready',
+  });
+  const act = (action) => bridge.dispatchIntentAction(action);
+  const confirm = (disposition) =>
+    act({
+      type: 'draft-confirm',
+      draftId,
+      disposition,
+      taskKey: `word:${word.surface}|${word.reading}`,
+    });
+  const wishes = () =>
+    journal
+      .readEntries()
+      .filter((entry) => entry.type === 'draft-confirm')
+      .map((entry) => entry.data);
+  // Review's own order of the cards that have no schedule yet (srsNewCards): Study next first, then what was started
+  const review = () => {
+    const tiers = orderNewCardQueue(
+      S.taken.map((row) => `word:${row.id}`),
+      journal.readProjection(),
+      null,
+    );
+    return [
+      ...tiers.tier1,
+      ...tiers.tier2.filter((key) =>
+        S.taken.some((row) => `word:${row.id}` === key && row.started),
+      ),
+    ];
+  };
+  return { S, asked, act, confirm, wishes, review, journal };
+}
+
+for (const [kind, word] of [
+  ['a common word', COMMON],
+  ['a rare word', RARE],
+]) {
+  for (const disposition of ['save', 'add-to-study', 'save-and-study-next']) {
+    test(`${disposition} on the checked card of ${kind} keeps the word first, and it comes up in Review`, async () => {
+      const { S, asked, confirm, wishes, review } = await bridgeWith({ word });
+      await confirm(disposition);
+      assert.deepEqual(review(), [`word:${word.surface}`]);
+      assert.deepEqual(
+        S.taken.map((row) => row.id),
+        [word.surface],
+      );
+      assert.deepEqual(asked, [
+        {
+          node: {
+            t: 'word',
+            id: word.surface,
+            ...(word === RARE ? { reading: word.reading, seq: String(RARE_ROW[0]) } : {}),
+          },
+          wishes: 0,
+        },
+      ]);
+      assert.deepEqual(
+        wishes().map((wish) => [wish.disposition, wish.taskKey]),
+        [[disposition, disposition === 'save' ? null : `word:${word.surface}`]],
+      );
+    });
+  }
+}
+
+for (const [answer, why] of [
+  ['held', 'A card for another entry is here.'],
+  ['failed', ''],
+]) {
+  test(`a word that was not kept (${answer}) is not written as added, and the reason is told`, async () => {
+    for (const disposition of ['save', 'add-to-study', 'save-and-study-next']) {
+      const { S, confirm, wishes } = await bridgeWith({ word: RARE, answer });
+      await assert.rejects(
+        confirm(disposition),
+        (error) => error.message === 'draft-word-not-kept' && error.say === why,
+      );
+      assert.deepEqual(wishes(), []);
+      assert.deepEqual(S.taken, []);
+    }
+  });
+}
+
+test('a rare word is not kept without its meaning while the dictionary has not answered', async () => {
+  const { asked, confirm, wishes } = await bridgeWith({ word: RARE, rows: [] });
+  await assert.rejects(confirm('add-to-study'), /draft-word-not-kept/);
+  assert.deepEqual([asked, wishes()], [[], []]);
+});
+
+test('a word kept before keeps its dates, its start and its schedule; its Undo leaves the card', async () => {
+  const kept = { t: 'word', id: '図書館', label: '図書館', ts: 5, started: 7 };
+  const srs = { 'word:図書館': { state: 2, due: '2027-01-09T00:00:00.000Z' } };
+  for (const disposition of ['save', 'add-to-study', 'save-and-study-next']) {
+    const { S, act, confirm, wishes } = await bridgeWith({
+      taken: [kept],
+      srs: { ...srs },
+    });
+    const wish = await confirm(disposition);
+    assert.equal(wishes().length, 1);
+    await act({ type: 'undo', targetCmdId: wish.cmdId });
+    assert.deepEqual(S.taken, [kept]);
+    assert.deepEqual(S.srs, srs);
+  }
+});
+
+test('Add to study starts a word that was saved long ago and never started', async () => {
+  const { S, confirm, review } = await bridgeWith({ taken: [{ t: 'word', id: '図書館', ts: 5 }] });
+  await confirm('add-to-study');
+  assert.deepEqual(review(), ['word:図書館']);
+  assert.equal(S.taken[0].ts, 5);
+});
+
+test('Undo of the wish takes back the card it made, and leaves one that was answered since', async () => {
+  const first = await bridgeWith();
+  const wish = await first.confirm('add-to-study');
+  await first.act({ type: 'undo', targetCmdId: wish.cmdId });
+  assert.deepEqual([first.S.taken, first.review()], [[], []]);
+
+  const second = await bridgeWith();
+  const answered = await second.confirm('add-to-study');
+  second.S.srs['word:図書館'] = { state: 1 };
+  await second.act({ type: 'undo', targetCmdId: answered.cmdId });
+  assert.equal(second.S.taken.length, 1);
+});
+
+test('with shared study the card is still made in its record, and Review’s own keep is not asked', async () => {
+  const made = [];
+  const taskKey = JSON.stringify(['note', 'vocabulary.read.v1', 'passage']);
+  const adapter = {
+    backend: { createManualCard: async (fields) => (made.push(fields.word), { taskKey }) },
+  };
+  const { S, asked, confirm, wishes } = await bridgeWith({ word: RARE, adapter });
+  await confirm('add-to-study');
+  assert.deepEqual([made, asked, S.taken], [['博士号'], [], []]);
+  assert.deepEqual(
+    wishes().map((wish) => wish.taskKey),
+    [taskKey],
+  );
 });

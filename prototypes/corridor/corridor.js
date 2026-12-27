@@ -26,7 +26,7 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, draftKeepToUndo, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
@@ -27202,9 +27202,18 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
           if (projDraft?.disposition === 'discard') return null;
           const rawDraft = intentJournal.readDrafts().find((d) => d?.draftId === draftId) || null;
           const contentHash = rawDraft?.contentHash || action.contentHash || draftContentHash(rawDraft || action);
-          let taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
-          if (disposition === 'add-to-study' || disposition === 'save-and-study-next') {
-            if (!taskKey && typeof adapter?.backend?.createManualCard === 'function') {
+          let taskKey = null;
+          if (!adapter && disposition !== 'discard') {
+            // Save too: the wish of a plain Save names no card, or the order would leave the kept word out of Review
+            const { key, addition } = await keepDraftWord(rawDraft || action, keepWord, disposition === 'add-to-study' ? startSavedItem : null);
+            if (addition) {
+              refreshWordSaveControls(addition.item, addition.item.label);
+              await updateDraftDurable(draftId, { addition });
+            }
+            if (disposition !== 'save') taskKey = key;
+          } else taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
+          if (adapter && (disposition === 'add-to-study' || disposition === 'save-and-study-next')) {
+            if (!taskKey && typeof adapter.backend?.createManualCard === 'function') {
               const word = String(rawDraft?.word || rawDraft?.surface || action.surface || '').trim();
               const reading = String(rawDraft?.reading || action.reading || word).trim();
               const meaning = String(rawDraft?.meaning || rawDraft?.gloss || action.meaning || word).trim();
@@ -27216,10 +27225,6 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
               }
               taskKey = created.taskKey;
               await updateDraftDurable(draftId, { taskKey, contentHash }).catch(() => {});
-            } else if (!adapter && !taskKey) {
-              const surface = String(rawDraft?.surface || rawDraft?.word || action.surface || '').trim();
-              const reading = String(rawDraft?.reading || action.reading || '').trim();
-              taskKey = canonicalFallbackWordTaskKey(surface, reading);
             }
             if (disposition === 'save-and-study-next' && !taskKey) {
               throw new Error('draft-confirm-task-key-required');
@@ -27231,6 +27236,12 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         }
         if (action.type === 'undo') {
           if (!action.targetCmdId) return null;
+          const kept = adapter ? null : draftKeepToUndo(intentJournal, action.targetCmdId);
+          if (kept) {
+            if (!(await undoAddedCapture(kept.addition))) throw new Error('card-not-taken-back');
+            refreshWordSaveControls(kept.addition.item, kept.addition.item.label);
+            await updateDraftDurable(kept.draftId, { addition: null });
+          }
           const entry = await appendIntent('undo', { targetCmdId: action.targetCmdId });
           triggerSync();
           return entry;
@@ -39369,8 +39380,8 @@ function renderWordNode(sheet, node, owner = sheet) {
           }
         },
         onIntentAction: (action) => {
-          const handleErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          const handleErr = (error) => {
+            showReaderToast(error?.say || tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
             repaintSheetPreservingScroll();
           };
           const handleResult = (entry) => {
@@ -39380,7 +39391,9 @@ function renderWordNode(sheet, node, owner = sheet) {
             repaintSheetPreservingScroll();
           };
           try {
-            const result = bridge.dispatchIntentAction(action);
+            // M6 · Make a card here is this page's Save, for a rare word too; shared study's bridge keeps its own way
+            const own = action.type === 'card-request' && !personalHost && !sharedStudyActive() && bridge === getCorridorStudyBridge();
+            const result = own ? saveWord(node, nodeTitle(node)) : bridge.dispatchIntentAction(action);
             if (result && typeof result.then === 'function') {
               void result.then(handleResult, handleErr);
             } else {
@@ -46431,28 +46444,11 @@ function mountWordsInboxSection(host, existingSection = null) {
         S.wordsInboxTab = tabId;
         refreshInbox();
       },
-      onIntentAction: (action) => {
-        const handleErr = () => {
-          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-          refreshInbox();
-        };
+      onIntentAction: wordsPress((action) => {
         // M6 · Make a card on a word the dictionary has is the reader's own save (it says its own news and failures)
-        const card = typeof dictionaryCardNode === 'function' ? dictionaryCardNode(action) : null;
-        if (card) {
-          void saveWord(card, nodeTitle(card)).then(() => refreshInbox(), handleErr);
-          return;
-        }
-        try {
-          const result = bridge.dispatchIntentAction(action);
-          if (result && typeof result.then === 'function') {
-            void result.then(() => refreshInbox(), handleErr);
-          } else {
-            refreshInbox();
-          }
-        } catch {
-          handleErr();
-        }
-      },
+        const card = dictionaryCardNode(action);
+        return card ? saveWord(card, nodeTitle(card)) : bridge.dispatchIntentAction(action);
+      }, refreshInbox, showReaderToast),
       onPracticeOnce: (practiceCtx) => {
         launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
       },
@@ -46501,22 +46497,7 @@ function mountWordsInboxSection(host, existingSection = null) {
           handleRetryErr();
         }
       },
-      onHistoricalDismiss: (keys) => {
-        const handleDismissErr = () => {
-          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-          refreshInbox();
-        };
-        try {
-          const res = bridge.dismissHistoricalPreview(keys);
-          if (res && typeof res.then === 'function') {
-            void res.then(() => refreshInbox(), handleDismissErr);
-          } else {
-            refreshInbox();
-          }
-        } catch {
-          handleDismissErr();
-        }
-      },
+      onHistoricalDismiss: wordsPress((keys) => bridge.dismissHistoricalPreview(keys), refreshInbox, showReaderToast),
     },
   );
   const nextSec = frag.firstElementChild;
