@@ -8506,7 +8506,7 @@ function pageLightSource(node, shownReading) {
 }
 
 // Three Lost Bookmarks reads three articles and keeps its place on the navigation frame. It writes nothing to the
-// record, so a window that does not own the record (a second tab, a build framed beside the compare board) may open it.
+// record, so a second tab, which does not own it, may open it.
 // It still belongs to one visit: a record closed or swapped under it ends that visit.
 function paperQuestReady(epoch) { return epoch === recordEpoch && !recordDeparted; }
 
@@ -8515,9 +8515,9 @@ function paperQuestDoor(from) {
   door.id = 'paper-quest-' + from;
   door.type = 'button';
   const title = tx('三枚のしおり', 'Three Lost Bookmarks');
-  if (from === 'read') door.textContent = title;
+  if (from === 'read') door.textContent = title + tx('・N4〜N3', ' · N4 to N3');
   else door.append(el('span', 'study-door-t', title),
-    el('span', 'study-door-sub', tx('「はし」を三つの物語で読む', 'Follow はし through three stories')));
+    el('span', 'study-door-sub', tx('N4〜N3・「はし」を三つの物語で読む', 'N4 to N3 · Follow はし through three stories')));
   if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
   const epoch = recordEpoch;
   door.disabled = !paperQuestReady(epoch);

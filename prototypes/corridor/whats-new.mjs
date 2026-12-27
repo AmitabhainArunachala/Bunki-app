@@ -427,4 +427,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#reader-place-save' },
   },
+  {
+    id: 'bookmarks-level',
+    ja: '「三枚のしおり」にレベルを表示',
+    en: 'Three Lost Bookmarks shows its level',
+    lineJa: '「三枚のしおり」の入り口と最初のページに「N4〜N3」と出ます。三つの物語のレベルです。',
+    lineEn: 'Its doors and its first page now say N4 to N3, the level of its three stories.',
+    go: '?room=dojo&pl=bookmarks-level',
+    arrive: { press: '#paper-quest-learn' },
+    land: { see: '.paper-quest .pq-head h2 .pq-en:last-child' },
+  },
 ]);
