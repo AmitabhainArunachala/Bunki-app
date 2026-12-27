@@ -212,6 +212,27 @@ describe('a sentence card', () => {
     ]);
   });
 
+  it('its speaker stands there before the card is first seen', async () => {
+    const page = await voicePage({ askedAnswer: () => '雨' });
+    page.view = 'review';
+    page.show(page.html('p', {}, 'Today'));
+    const start = text.indexOf('雨の音');
+    const line = page.html(
+      'p',
+      { class: 'review-cloze sentence-recall-cue' },
+      text.slice(0, start),
+    );
+    line.append(page.html('span', { class: 'sentence-gap' }, '＿＿＿'), text.slice(start + 1));
+    page.put(
+      page.html(
+        'div',
+        { class: 'review-face', 'data-card-face': 'question', 'data-voice-card': '7' },
+        line,
+      ),
+    );
+    expect(page.marks()).toEqual(['review-front-passage']);
+  });
+
   it('a printed word whose reading is asked is never said: not itself, not again, not inside another word', () => {
     const start = text.indexOf('雨の音');
     const line = face({
@@ -545,6 +566,21 @@ describe('a test question that comes back as a card', () => {
         page.mark('review-question').click();
         expect(page.now()).toBe(null);
       }
+  });
+
+  it.each([
+    ['front', false],
+    ['back', true],
+  ])('the %s has its speaker before it is first seen', async (_, revealed) => {
+    const page = await voicePage();
+    page.view = 'review';
+    page.show(page.html('p', {}, 'Today'));
+    page.put(side(questions[0], { revealed, page }));
+    expect(page.marks()).toEqual(['review-question']);
+    const speaker = page.mark('review-question');
+    page.settle();
+    expect(page.marks()).toEqual(['review-question']);
+    expect(page.mark('review-question')).toBe(speaker);
   });
 
   it('nothing of the right answer stands on the front, not even for the speaker', () => {

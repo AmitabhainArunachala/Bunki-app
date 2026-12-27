@@ -138,6 +138,12 @@ export async function voicePage(host = {}, { recordings = null, makesNew = true 
       for (const { run, target } of watchers) run([{ target, addedNodes: [], removedNodes: [] }]);
       for (const timer of timers.splice(0)) if (timer.ms === 16) timer.run();
     },
+    /** What the page holds once `nodes` have come onto it, before it is drawn: the observers have run, no timer has. */
+    put(...nodes) {
+      doc.body.replaceChildren(...nodes);
+      for (const { run, target } of watchers)
+        run([{ target, addedNodes: nodes, removedNodes: [] }]);
+    },
     mark: (rule) => doc.querySelector(`[data-voice-say="${rule}"]`),
     marks: () => doc.querySelectorAll('[data-voice-say]').map((one) => one.dataset.voiceSay),
   };

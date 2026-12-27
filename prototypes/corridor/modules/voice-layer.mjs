@@ -2398,8 +2398,15 @@ export function installVoiceLayer(host) {
     const nodes = [...change.addedNodes, ...change.removedNodes];
     return nodes.length > 0 && nodes.every((node) => node.nodeType === 1 && node.hasAttribute('data-read-selection'));
   };
-  new doc.defaultView.MutationObserver((changes) => { if (!changes.every(ownOnly)) rescan(); })
-    .observe(doc.body, { childList: true, subtree: true });
+  /** A card of Review gets its speakers before it is first seen. One that came with the next scan would push the text below
+   * it down a line wherever its last line has no room for it. */
+  const cardsOf = (changes) => new Set(changes.flatMap(({ addedNodes }) => [...addedNodes])
+    .filter((node) => node.nodeType === 1 && !node.matches('.voice-say, .voice-note')).map((node) => node.closest('.review-face') || node.querySelector('.review-face')).filter(Boolean));
+  new doc.defaultView.MutationObserver((changes) => {
+    if (changes.every(ownOnly)) return;
+    for (const card of cardsOf(changes)) mountMarks(card);
+    rescan();
+  }).observe(doc.body, { childList: true, subtree: true });
   rescan();
   // the finger going down is already the wish: what this control says is on its way while the press completes
   doc.addEventListener('pointerdown', (event) => {
