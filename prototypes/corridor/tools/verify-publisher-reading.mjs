@@ -6,7 +6,7 @@ import { openTutorConnection } from './tutor-fixture-support.mjs';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:https';
 import {
   existsSync,
@@ -1374,6 +1374,7 @@ try {
       {
         format: 'kairo-publisher-reading-verification',
         v: 1,
+        runId: process.env.KAIRO_GATE_RUN_ID || randomUUID(),
         mode,
         sources,
         artifact: {

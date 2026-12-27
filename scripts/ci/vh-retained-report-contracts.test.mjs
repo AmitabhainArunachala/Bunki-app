@@ -13,6 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { batteryGates, runGates } from '../verify-release-gates.mjs';
+import { gateEvidenceDeclaration, validateGateEvidence } from './gate-evidence.mjs';
 import { retainedReportContracts, driftFastSchedule } from './vh-retained-report-contracts.mjs';
 import { accessibilitySourceInventory, compareInventory } from './vh-inventory-source-parity.mjs';
 import { readAuthoredCorridor } from '../../prototypes/corridor/tools/authored-corridor-source.mjs';
@@ -372,6 +374,167 @@ test('Drift self-declared small counts cannot replace three words, three hops or
     mutate(bad);
     assert.equal(contract.validate(bad, context).passed, false);
   }
+});
+test('Release runner binds publisher and quiz cases to this attempt and rejects the loose Drift route', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'release-evidence-'));
+  const schedule = batteryGates(out, { KAIRO_VERIFIED_ARTIFACT_SHA256: A });
+  const gates = [],
+    expected = [];
+  // Even a child that wrote a plausible success receipt can fail or hang before exiting.
+  const child = `
+    const [path, payload, fault] = process.argv.slice(1);
+    const value = { runId: process.env.KAIRO_GATE_RUN_ID, ...JSON.parse(payload) };
+    if (fault === 'missing-run') delete value.runId;
+    if (fault !== 'missing') require('node:fs').writeFileSync(path, JSON.stringify(value));
+    if (fault === 'failed') process.exit(7);
+    if (fault === 'timed-out') setInterval(() => {}, 1000);
+  `;
+  function attempt(name, report, value, outcome = 0, fault = '') {
+    const path = join(out, name + '.json');
+    gates.push({
+      name,
+      command: process.execPath,
+      args: ['-e', child, path, JSON.stringify(value), fault],
+      timeoutMs: fault === 'timed-out' ? 700 : 10000,
+      report: { ...report, path },
+    });
+    expected.push(outcome);
+  }
+  for (const { name, requiredPath, report } of schedule) {
+    if (!['publisher', 'tutor-quiz'].includes(report?.type)) continue;
+    const { mode, engine, offlineFault } = report;
+    const source = readFileSync(join(ROOT, requiredPath), 'utf8');
+    const verifierSha256 = digestOf(source);
+    // Read the producer's literal calls without running a browser. The gate owns its own list.
+    const names = [...source.matchAll(/await (checkUi|check)\(\s*'([^']+)'/gu)]
+      .filter(([, method]) => method === (mode === 'ui' ? 'checkUi' : 'check'))
+      .map(([, , id]) => id);
+    if (mode === 'ui') {
+      assert.match(source, /for \(const action of \['save', 'open'\]\)/u);
+      for (const action of ['save', 'open'])
+        names.push(action + '-pressed-before-the-reading-lands-is-still-done');
+    }
+    const results = names.map((name) => ({ name, pass: true }));
+    const value = mode
+      ? {
+          format: 'kairo-publisher-reading-verification',
+          v: 1,
+          mode,
+          results,
+          artifact: { sha256: A },
+          sources: [{ path: join(ROOT, requiredPath), sha256: verifierSha256 }],
+          observations: { runtime: { engine, version: '145.1', protocol: 'https', offlineFault } },
+          passed: names.length,
+          failed: 0,
+        }
+      : {
+          format: 'kairo-tutor-quiz-storage-verification',
+          v: 1,
+          engine,
+          version: '145.1',
+          verifierSha256,
+          artifactSha256: A,
+          errors: [],
+          external: [],
+          results: results.map((row) => ({ ...row, storedBeforeSha256: B })),
+        };
+    attempt(name, report, value);
+    if (engine === 'webkit') continue;
+    const bad = (label, patch, reason) =>
+      attempt(name + '-' + label, report, { ...value, ...patch }, reason);
+    bad(
+      'duplicate',
+      { results: value.results.map(() => value.results[0]) },
+      /incomplete or duplicated/u,
+    );
+    bad('cut', { results: value.results.slice(0, -1) }, /incomplete or duplicated/u);
+    bad(
+      'red',
+      { results: [{ ...value.results[0], pass: false }, ...value.results.slice(1)] },
+      /failed or unfinished/u,
+    );
+    bad(
+      'hidden-red',
+      {
+        results: [
+          { ...value.results[0], [mode ? 'error' : 'reason']: 'failed' },
+          ...value.results.slice(1),
+        ],
+      },
+      /reported a row error/u,
+    );
+    bad('foreign', mode ? { artifact: { sha256: C } } : { artifactSha256: C }, /another artifact/u);
+    bad(
+      'old-source',
+      mode ? { sources: [{ sha256: C }] } : { verifierSha256: C },
+      /another verifier/u,
+    );
+    bad('old-run', { runId: 'stale' }, /run nonce differs/u);
+    if (mode === 'ui')
+      bad(
+        'eight',
+        { results: Array(8).fill(value.results[0]), passed: 8 },
+        /incomplete or duplicated/u,
+      );
+    if (!mode) {
+      attempt('after-write-failed', report, value, 7, 'failed');
+      attempt('after-write-timeout', report, value, 124, 'timed-out');
+      attempt('no-receipt', report, value, /ENOENT|Required receipt missing/u, 'missing');
+      attempt('no-attempt', report, value, /another attempt/u, 'missing-run');
+    }
+  }
+  const { report } = fixture('drift-fast');
+  delete report.runId;
+  report.artifact.sha256 = C;
+  attempt(
+    'loose-drift',
+    { type: 'drift', artifactSha256: A },
+    report,
+    /Unknown receipt contract: drift/u,
+  );
+  const result = await runGates({ gates, root: SITE, out });
+  assert.equal(result.status, 'failed');
+  assert.equal(expected.filter((code) => code === 0).length, 5, 'All five release gate variants');
+  assert.equal(result.gates.length, expected.length);
+  for (const [index, reason] of expected.entries()) {
+    const { name, exitCode, detail } = result.gates[index];
+    assert.equal(exitCode, reason instanceof RegExp ? 78 : reason, name + ' ' + detail);
+    if (reason instanceof RegExp) assert.match(detail, reason, name);
+  }
+});
+test('Drift release adapter requires its full matrix, chain, seed and build', () => {
+  const { report, context, contract } = fixture('drift-fast');
+  const out = mkdtempSync(join(tmpdir(), 'release-drift-'));
+  const drift = batteryGates(out, {}).find((gate) => gate.name === 'drift-fast');
+  assert.equal(drift.report, undefined, 'Drift must have no second, weaker receipt route');
+  const declaration = gateEvidenceDeclaration(drift, ROOT, out);
+  assert.deepEqual(declaration, { kind: 'adapter', name: 'drift-fast' });
+  report.sourceSha256 = digestOf(readFileSync(join(ROOT, contract.producer)));
+  const startedAt = new Date().toISOString();
+  mkdirSync(join(out, drift.name));
+  const admit = (value) => {
+    writeFileSync(join(out, drift.name, 'report.json'), JSON.stringify(value));
+    return validateGateEvidence(drift, declaration, { ...context, out, root: ROOT, startedAt });
+  };
+  assert.deepEqual(admit(report).obligation.observedCases, contract.expectedCases());
+  const changed = (coverage) => admit({ ...report, coverage: { ...report.coverage, ...coverage } });
+  const { matrix, chain, fuzz } = report.coverage;
+  assert.throws(
+    () => changed({ matrix: { ...matrix, requestedWords: undefined, completedWords: undefined } }),
+    /Incomplete matrix coverage/u,
+  );
+  assert.throws(
+    () => changed({ chain: { ...chain, requestedHops: undefined, completedHops: undefined } }),
+    /Incomplete chain/u,
+  );
+  assert.throws(
+    () => changed({ fuzz: { ...fuzz, seedsRequested: [] } }),
+    /Incomplete seeded fuzz/u,
+  );
+  assert.throws(
+    () => admit({ ...report, artifact: { ...report.artifact, sha256: C } }),
+    /Wrong\/unverified served artifact/u,
+  );
 });
 test('Corridor C1 admits only the article-backed sentence-home walk, never the always-true fallback', () => {
   const { report, context, contract } = fixture('corridor');
