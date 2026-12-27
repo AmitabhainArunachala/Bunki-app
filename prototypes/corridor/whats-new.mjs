@@ -385,7 +385,7 @@ export const ROWS = Object.freeze([
     lineJa: '漢字のページで「部品と練習」を押し、「しくみ」を開くと、その漢字を使うことばが、選んだレベルに近いものから出ます。レベルを選んでいなければ、今までどおりやさしいものからです。',
     lineEn: 'On a kanji’s page, press Parts and practice, then How it’s built. The words with that kanji now start with the ones nearest your level. With no level chosen, they start with the easiest, as before.',
     go: '?kanji=%E7%94%9F&pl=living-words',
-    arrive: { press: '#sheet button[data-living-world]' },
-    land: { see: '.lw-dialog .lw-tab[data-view="craft"]' },
+    arrive: { show: true },
+    land: { see: '#sheet button[data-living-world]' },
   },
 ]);
