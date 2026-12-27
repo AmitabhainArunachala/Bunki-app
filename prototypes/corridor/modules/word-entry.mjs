@@ -372,7 +372,7 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
  * it by spelling and reading: the core's word, else the dictionary's own entry read that way, as the word's page saves it.
  * A word that was not kept is an error (`say`: why, in the learner's words), so no wish is written for it. `start` begins
  * a word that was kept before and never started. Returns the card's key and what this press added, for its Undo: a card, or
- * the start of one (`was`: its row before). */
+ * the start of one; nothing where another press was first. */
 async function keepDraftWord(draft, keep, start = null) {
   const id = String(draft?.surface || draft?.word || '').trim(), reading = String(draft?.reading || '').trim();
   const refused = (say = '') => Object.assign(new Error('draft-word-not-kept'), { say });
@@ -387,11 +387,23 @@ async function keepDraftWord(draft, keep, start = null) {
   const { status, key, addition = null } = await keep(node, id);
   if (status === 'held') throw refused(wordCaptureHeldText(node, { route: false }));
   if (status !== 'created' && status !== 'already-kept') throw refused();
-  const row = () => S.taken.find((entry) => entry.t === 'word' && entry.id === id);
-  const was = start && row();
-  if (!was || !savedItemNeedsStart(was)) return { key, addition };
-  if (!(await start(was))) throw refused();
-  return { key, addition: { item: row(), was, paused: false, answer: null } };
+  const row = start && S.taken.find((entry) => entry.t === 'word' && entry.id === id);
+  if (!row || !savedItemNeedsStart(row)) return { key, addition };
+  let begun = null;
+  if (!(await start(row, (change) => { begun = change; }))) throw refused();
+  return { key, addition: begun };
+}
+
+/** What a save or a start changes, noted inside its write from the record it is written on, for its Undo: the row it leaves
+ * (`item`), the row that was there before (`was`), the word's own answer, and the card's `schedule` then: a word removed
+ * and saved again has its old one, and an Undo is refused only where it has changed since. Null: it changed no row. */
+function captureAddition(latest, patch, { t, id }) {
+  const its = (row) => row.t === t && row.id === id;
+  const item = patch.taken?.find(its), was = latest.taken.find(its);
+  return item ? {
+    item, ...(was ? { was } : {}), paused: !!patch.suspended, schedule: latest.srs[srsKey(t, id)] ?? null,
+    answer: patch.deepWords ? { before: latest.deepWords[id], after: patch.deepWords[id] } : null,
+  } : null;
 }
 
 /** The card a checked card's wish kept, as that wish's Undo takes it back, or null: a card that was there before the wish,
@@ -399,9 +411,9 @@ async function keepDraftWord(draft, keep, start = null) {
 function draftKeepToUndo(journal, cmdId) {
   const [draftId] = Object.entries(journal.readProjection?.()?.drafts || {}).find(([, wish]) => wish?.cmdId === cmdId) || [];
   const addition = draftId ? journal.readDrafts().find((draft) => draft?.draftId === draftId)?.addition : null;
-  if (!addition || S.srs[srsKey('word', addition.item.id)]) return null;
-  const row = S.taken.find((entry) => entry.t === 'word' && entry.id === addition.item.id);
-  return row && canonicalRecordJson(row) === canonicalRecordJson(addition.item) ? { draftId, addition } : null;
+  const row = addition && S.taken.find((entry) => entry.t === 'word' && entry.id === addition.item.id);
+  const same = (a, b) => canonicalRecordJson(a ?? null) === canonicalRecordJson(b ?? null);
+  return row && same(row, addition.item) && same(S.srs[srsKey('word', row.id)], addition.schedule) ? { draftId, addition } : null;
 }
 
 /** A press on the Words room's cards: what it does (`run`), then the room as it is now (`settled`). One that failed says why
@@ -1437,4 +1449,4 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, keepDraftWord, draftKeepToUndo, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, draftKeepToUndo, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };

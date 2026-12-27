@@ -26,7 +26,7 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, draftKeepToUndo, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, draftKeepToUndo, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
@@ -11968,17 +11968,7 @@ async function toggleWordSave(node, label) {
     start: !personalHost,
     expectedRemoval: existing,
     // Derive the inverse from the same record revision as the acknowledged Save.
-    onCapture: (latest, patch) => {
-      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
-      if (!item) return;
-      addition = {
-        item,
-        paused: !!patch.suspended,
-        answer: patch.deepWords
-          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
-          : null,
-      };
-    },
+    onCapture: (latest, patch) => { addition = captureAddition(latest, patch, node); },
     onSuppression: (info) => {
       removedSuppressionInfo = info;
     },
@@ -12049,11 +12039,14 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
   return canonicalRecordJson(next) === canonicalRecordJson(patch.suspended || record.suspended || {});
 }
 
-function undoAddedCapture({ item, paused, answer, was }) {
+/** Takes back what one press added (captureAddition), as long as nothing happened to it since: the row, its pause, its
+ * answer and its schedule are compared in the write itself, so an answer that lands before the write keeps its card. */
+function undoAddedCapture({ item, paused, answer, was, schedule }) {
   const key = srsKey(item.t, item.id);
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
     if (canonicalRecordJson(row ?? null) !== canonicalRecordJson(item) ||
+        canonicalRecordJson(latest.srs[key] ?? null) !== canonicalRecordJson(schedule ?? null) ||
         (paused && latest.suspended[key] !== item.ts) ||
         (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
@@ -12105,14 +12098,16 @@ function promoteSavedItem(record, item, now) {
   return { taken: record.taken.map((row) => (row === item ? { ...row, started: now } : row)) };
 }
 
-function startSavedItem(item) {
+function startSavedItem(item, onStart = null) {
   const now = Date.now();
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
     if (!row || row.ts !== item.ts || row.entrySeq !== item.entrySeq || row.cueReading !== item.cueReading) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
-    return promoteSavedItem(latest, row, now);
+    const patch = promoteSavedItem(latest, row, now);
+    onStart?.(captureAddition(latest, patch, row));
+    return patch;
   });
 }
 
@@ -14372,17 +14367,9 @@ async function keepWord(node, label) {
     // the one keep may keep a word no dictionary at hand answers by the reading its door carries (wordCapturePlan)
     doorReading: true,
     onCapture: (latest, patch) => {
-      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
-      if (!item) return;
+      addition = captureAddition(latest, patch, node);
       // a completed row was kept before this keep: it is no addition of this keep's, and Undo is not offered for it
-      if (latest.taken.some((row) => row.t === node.t && row.id === node.id)) return;
-      addition = {
-        item,
-        paused: !!patch.suspended,
-        answer: patch.deepWords
-          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
-          : null,
-      };
+      if (addition?.was) addition = null;
     },
   }).catch(() => false).finally(() => capturePending.delete(key));
   keepInFlight.set(key, write);
@@ -27206,7 +27193,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
           if (adapter) taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
           else if (disposition !== 'discard') {
             // a plain Save names no card, and Discard neither: the order would leave a kept word out of Review for it
-            const { key, addition } = await keepDraftWord(rawDraft || action, keepWord, disposition === 'add-to-study' ? startSavedItem : null);
+            const { key, addition } = await keepDraftWord(rawDraft || action, keepWord, disposition === 'add-to-study' && !personalHost ? startSavedItem : null);
             if (addition) {
               refreshWordSaveControls(addition.item, addition.item.label);
               await updateDraftDurable(draftId, { addition });

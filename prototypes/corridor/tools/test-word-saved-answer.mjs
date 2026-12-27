@@ -169,7 +169,7 @@ function defineRows() {
     // cut says so (markCardMore); placeFloating calls both, so both are the actual functions here
     'rowCut', 'markCardMore',
     // PR-7 (learner_journey_20261121): explicit review start & exact undo helpers referenced by captureStorePatch / renderLessons / renderMockResult
-    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson',
+    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'captureAddition', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson',
     // the mini asks whether its word belongs to a verified calendar reading (modules/calendar-display.mjs); no fixture
     // word does, so the actual check answers no
     'members', 'calendarMember'];

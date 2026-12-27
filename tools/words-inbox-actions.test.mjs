@@ -325,7 +325,7 @@ test('projected cards keep ready choices separate from pending and discarded car
 
 // A checked card's word reaches Review. Without shared study Review serves only the saved words, so the wish of
 // Save, Add to study or Save & study next must follow the reader's one keep, never replace it.
-const NEW_IN_WORD_ENTRY = ['keepDraftWord', 'draftKeepToUndo'];
+const NEW_IN_WORD_ENTRY = ['captureAddition', 'keepDraftWord', 'draftKeepToUndo'];
 const LIFTED =
   corridorDeclarations('corridor.js', [
     'createBridgeForScope',
@@ -333,6 +333,9 @@ const LIFTED =
     'normalizeMatchReading',
     'draftContentHash',
     'undoAddedCapture',
+    'startSavedItem',
+    'promoteSavedItem',
+    'savedItemNeedsStart',
     // Review's own list, as Today and a sitting read it
     'srsDueItems',
     'srsNewCards',
@@ -347,6 +350,27 @@ const RARE = { surface: '博士号', reading: 'はくしごう' };
 const RARE_ROW = [1474280, '博士号', 'はくしごう'];
 const T = 1798300000000;
 
+/** The record's write queue: a producer works on the record as it is when its turn comes, and one that throws writes
+ * nothing. `meanwhile` is another window's write that was in the queue first. */
+function recordQueue(S) {
+  const queue = {
+    meanwhile: null,
+    commitStorePatch: async (patch) => {
+      const first = queue.meanwhile;
+      queue.meanwhile = null;
+      await null;
+      first?.();
+      try {
+        Object.assign(S, patch(S));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+  return queue;
+}
+
 async function bridgeWith({
   word = COMMON,
   answer,
@@ -354,6 +378,7 @@ async function bridgeWith({
   srs = {},
   adapter = null,
   rows = [RARE_ROW],
+  personalHost = null,
 } = {}) {
   const values = new Map();
   const journal = createLocalIntentJournal({
@@ -367,6 +392,7 @@ async function bridgeWith({
     now: () => T + 1000,
   });
   const S = { taken: [...taken], srs, suspended: {}, stats: {} };
+  const queue = recordQueue(S);
   const asked = [];
   const around = {
     S,
@@ -398,12 +424,7 @@ async function bridgeWith({
     ensureDictionaryRowsForForm: async () => rows,
     dictionaryRowsReadAs: (_form, reading) => rows.filter((row) => row[2] === reading),
     dictionaryAnsweredForm: () => rows.length > 0,
-    savedItemNeedsStart: (item) =>
-      !!item && !srs[`word:${item.id}`] && !Number.isFinite(item.started),
-    startSavedItem: async (item) => {
-      S.taken = S.taken.map((row) => (row === item ? { ...row, started: T } : row));
-      return true;
-    },
+    personalHost,
     // the reader's one keep: what it was asked for, and the row it writes
     keepWord: async (node, label) => {
       asked.push({
@@ -413,14 +434,19 @@ async function bridgeWith({
       const key = `word:${node.id}`;
       if (answer) return { status: answer, key };
       if (S.taken.some((row) => row.id === node.id)) return { status: 'already-kept', key };
-      const item = { t: 'word', id: node.id, label, ts: T, started: T };
+      // the private collection keeps its saves unstarted
+      const item = {
+        t: 'word',
+        id: node.id,
+        label,
+        ts: T,
+        ...(personalHost ? {} : { started: T }),
+      };
       S.taken = [...S.taken, item];
-      return { status: 'created', key, addition: { item, paused: false, answer: null } };
+      const schedule = S.srs[key] ?? null;
+      return { status: 'created', key, addition: { item, paused: false, answer: null, schedule } };
     },
-    commitStorePatch: async (patch) => {
-      Object.assign(S, patch(S));
-      return true;
-    },
+    commitStorePatch: queue.commitStorePatch,
     journal,
     adapter,
   };
@@ -446,7 +472,7 @@ async function bridgeWith({
       .filter((entry) => entry.type === 'draft-confirm')
       .map((entry) => entry.data);
   const review = () => due(new Date(T)).map((row) => `word:${row.id}`);
-  return { S, asked, act, confirm, wishes, review, journal };
+  return { S, asked, act, confirm, wishes, review, journal, queue };
 }
 
 for (const [kind, word] of [
@@ -536,22 +562,79 @@ for (const [state, srs] of [
   });
 }
 
+const started = (S) => S.taken.map((row) => Number.isFinite(row.started));
+const ANSWERED = { state: 1, due: '2026-12-28T00:00:00.000Z' };
+
 test('Add to study starts a word that was saved long ago and never started; Undo takes the start back', async () => {
   const saved = { t: 'word', id: '図書館', ts: 5 };
   const { S, act, confirm, review } = await bridgeWith({ taken: [saved] });
   assert.deepEqual(review(), []);
   const wish = await confirm('add-to-study');
-  assert.deepEqual(review(), ['word:図書館']);
-  assert.equal(S.taken[0].ts, 5);
+  assert.deepEqual([review(), started(S), S.taken[0].ts], [['word:図書館'], [true], 5]);
   await act({ type: 'undo', targetCmdId: wish.cmdId });
   assert.deepEqual([S.taken, review()], [[saved], []]);
 
   const other = await bridgeWith({ taken: [saved] });
   const answered = await other.confirm('add-to-study');
-  other.S.srs['word:図書館'] = { state: 1, due: '2026-12-28T00:00:00.000Z' };
+  other.S.srs['word:図書館'] = ANSWERED;
   await other.act({ type: 'undo', targetCmdId: answered.cmdId });
-  assert.equal(other.S.taken[0].started, T);
+  assert.deepEqual(started(other.S), [true]);
 });
+
+test('Save & study next puts such a word first by its wish alone: its row is not touched, and Undo takes it out again', async () => {
+  const taken = [
+    { t: 'word', id: '本', ts: 4, started: 4 },
+    { t: 'word', id: '図書館', ts: 5 },
+  ];
+  const { S, act, confirm, review } = await bridgeWith({ taken });
+  const wish = await confirm('save-and-study-next');
+  assert.deepEqual([review(), S.taken], [['word:図書館', 'word:本'], taken]);
+  await act({ type: 'undo', targetCmdId: wish.cmdId });
+  assert.deepEqual([review(), S.taken], [['word:本'], taken]);
+});
+
+test('Add to study in a private collection keeps the word unstarted, as every save there, and writes the wish', async () => {
+  const { S, confirm, wishes } = await bridgeWith({ personalHost: {} });
+  await confirm('add-to-study');
+  assert.deepEqual([started(S), wishes().length], [[false], 1]);
+});
+
+for (const [what, taken] of [
+  ['the card it made', []],
+  ['the start it gave', [{ t: 'word', id: '図書館', ts: 5 }]],
+]) {
+  test(`an answer that lands before the write of Undo keeps ${what}; pressed again, Undo takes back the wish alone`, async () => {
+    const { S, act, confirm, journal, queue } = await bridgeWith({ taken });
+    const wish = await confirm('add-to-study');
+    const kept = S.taken.map((row) => ({ ...row }));
+    queue.meanwhile = () => {
+      S.srs['word:図書館'] = ANSWERED;
+    };
+    const undo = () => act({ type: 'undo', targetCmdId: wish.cmdId });
+    const drafts = () => Object.keys(journal.readProjection().drafts);
+    await assert.rejects(undo(), /card-not-taken-back/u);
+    assert.deepEqual([S.taken, S.srs, drafts().length], [kept, { 'word:図書館': ANSWERED }, 1]);
+    await undo();
+    assert.deepEqual([S.taken, S.srs, drafts().length], [kept, { 'word:図書館': ANSWERED }, 0]);
+  });
+}
+
+for (const [what, change] of [
+  ['started it first', { started: 12345 }],
+  ['put a note on it', { note: 'other' }],
+]) {
+  test(`another window that ${what} loses nothing when the start of Add to study is undone`, async () => {
+    const saved = { t: 'word', id: '図書館', ts: 5 };
+    const { S, act, confirm, queue } = await bridgeWith({ taken: [saved] });
+    queue.meanwhile = () => {
+      S.taken = [{ ...S.taken[0], ...change }];
+    };
+    const wish = await confirm('add-to-study');
+    assert.deepEqual(started(S), [true]);
+    await act({ type: 'undo', targetCmdId: wish.cmdId });
+    assert.deepEqual(S.taken, [{ ...saved, ...change }]);
+  });
+}
 
 test('Undo of the wish takes back the card it made, and leaves one that was answered since', async () => {
   const first = await bridgeWith();
@@ -561,7 +644,7 @@ test('Undo of the wish takes back the card it made, and leaves one that was answ
 
   const second = await bridgeWith();
   const answered = await second.confirm('add-to-study');
-  second.S.srs['word:図書館'] = { state: 1, due: '2026-12-28T00:00:00.000Z' };
+  second.S.srs['word:図書館'] = ANSWERED;
   await second.act({ type: 'undo', targetCmdId: answered.cmdId });
   assert.equal(second.S.taken.length, 1);
 });
@@ -579,4 +662,116 @@ test('with shared study the card is still made in its record, and Review’s own
     wishes().map((wish) => wish.taskKey),
     [taskKey],
   );
+});
+
+// The Undo of an ordinary Save goes through the same write (undoAddedCapture), whatever door the Save had.
+const SAVES =
+  corridorDeclarations('corridor.js', [
+    'undoAddedCapture',
+    'keepWord',
+    'saveWord',
+    'toggleWordSave',
+    'keepStudyRoomWord',
+  ]) +
+  '\n' +
+  corridorDeclarations('modules/word-entry.mjs', ['captureAddition'], ['captureAddition']);
+
+function savesWith({ srs = {} } = {}) {
+  const S = { taken: [], srs, suspended: {}, deepWords: {}, stack: [] };
+  const queue = recordQueue(S);
+  const node = { t: 'word', id: '図書館' };
+  const news = [];
+  const state = () => (S.taken.length ? 'taken' : 'free');
+  const commitCapture = (_node, label, _now, options) =>
+    queue.commitStorePatch((latest) => {
+      const patch = { taken: [...latest.taken, { ...node, label, ts: T, started: T }] };
+      options.onCapture(latest, patch);
+      return patch;
+    });
+  const around = {
+    S,
+    personalHost: null,
+    recordEpoch: 1,
+    recordWritable: () => true,
+    recordReady: () => true,
+    keepInFlight: new Map(),
+    capturePending: new Set(),
+    saveNewsQuiet: false,
+    srsKey: (type, id) => `${type}:${id}`,
+    canonicalRecordJson: JSON.stringify,
+    tx: (_ja, en) => en,
+    keptState: state,
+    wordCaptureState: state,
+    commitStorePatch: queue.commitStorePatch,
+    commitCapture,
+    toggleTaken: (n, label, options) => commitCapture(n, label, T, options),
+    refreshWordSaveControls: () => {},
+    render: () => {},
+    nodeTitle: () => '図書館',
+    dictionaryFormHeadword: async () => ({ head: '図書館', r: 'としょかん' }),
+    dictionaryCardNode: () => node,
+    showReaderToast: (...said) => news.push(said),
+    saySaveNews: (...said) => news.push(said),
+  };
+  const doors = vm.compileFunction(
+    `${SAVES}
+    return { undoAddedCapture, saveWord, toggleWordSave, keepStudyRoomWord };`,
+    Object.keys(around),
+  )(...Object.values(around));
+  const undoOfNews = () => news.at(-1)[1][1];
+  return {
+    S,
+    queue,
+    doors,
+    // each door saves the word and returns that Save's own Undo
+    save: {
+      'Save in Review': async () => (await doors.saveWord(node, '図書館'), undoOfNews()),
+      'the Save that toggles': async () => (
+        await doors.toggleWordSave(node, '図書館'),
+        undoOfNews()
+      ),
+      'the Study Room’s Make a card': async () =>
+        (await doors.keepStudyRoomWord({ surface: '図書館', lemma: '図書館' })).undo,
+    },
+  };
+}
+
+for (const door of ['Save in Review', 'the Save that toggles', 'the Study Room’s Make a card']) {
+  test(`Undo of ${door}: takes the card back, but keeps one whose answer lands before its write`, async () => {
+    const plain = savesWith();
+    await (
+      await plain.save[door]()
+    )();
+    assert.deepEqual(plain.S.taken, []);
+
+    const { S, queue, save } = savesWith();
+    const undo = await save[door]();
+    queue.meanwhile = () => {
+      S.srs['word:図書館'] = ANSWERED;
+    };
+    await undo();
+    assert.deepEqual([S.taken.length, S.srs], [1, { 'word:図書館': ANSWERED }]);
+  });
+
+  test(`Undo of ${door} still works on a word removed earlier and saved again: its old schedule stays`, async () => {
+    const old = { state: 2, reps: 4, due: '2026-12-26T00:00:00.000Z' };
+    const { S, save } = savesWith({ srs: { 'word:図書館': old } });
+    await (
+      await save[door]()
+    )();
+    assert.deepEqual([S.taken, S.srs], [[], { 'word:図書館': old }]);
+  });
+}
+
+test('an addition noted before schedules were is taken back only while the card has none', async () => {
+  for (const [srs, left] of [
+    [{}, 0],
+    [{ 'word:図書館': ANSWERED }, 1],
+  ]) {
+    const { S, doors } = savesWith({ srs });
+    const item = { t: 'word', id: '図書館', ts: T, started: T };
+    S.taken = [item];
+    await doors.undoAddedCapture({ item, paused: false, answer: null });
+    assert.equal(S.taken.length, left);
+  }
 });
