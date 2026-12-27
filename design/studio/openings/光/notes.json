@@ -1,0 +1,106 @@
+[
+ {
+  "name": "Golden rays on black silk",
+  "idea": "Light runs out from behind Amida’s head to every edge of the dark, and 光 stands in the rays, in the same gold.",
+  "works": [
+   {
+    "id": "nmaa-F1907.537",
+    "title": "Amitabha (Amida) welcoming souls to paradise",
+    "maker": "unknown",
+    "date": "14th-15th century",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "光": "Nakabayashi Gochiku 中林梧竹, Thousand Character copybook, published 1936-1938, National Diet Library, Japan, info:ndljp/pid/1119766"
+  },
+  "doubt": "It is a sacred figure, cropped at the waist. The face, the raised hand and the body are clear of letters, but the owner may want no Buddha on a word this common. The crop is enlarged about 1.2 times."
+ },
+ {
+  "name": "A torch on a night road",
+  "idea": "On a black mountain road a man lifts a burning torch, and 光 shines out of the dark beside the flame.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-212",
+    "title": "Night Trek (Hakone, from Hiroshige’s upright Tōkaidō series)",
+    "maker": "Utagawa Hiroshige, 1797-1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": {
+   "光": "Azuma Yoshisada 東吉貞, Thousand Character copybook, 1887, National Diet Library, Japan, info:ndljp/pid/853373"
+  },
+  "doubt": "The flame is thin and the sky at the top is pale, so the letter has to carry most of the light. It is the smallest 光 of the three, 284 px wide. The torch is a second red, but it is Hiroshige’s own."
+ },
+ {
+  "name": "First light over the fields",
+  "idea": "The sun is coming up: yellow and red light lies across the fields, and a black 光 stands in it.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-269",
+    "title": "Sunrise on a Bridge (from One Hundred Famous Views of Edo)",
+    "maker": "Utagawa Hiroshige, 1797-1858",
+    "date": "museum gives only 1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": {
+   "光": "Kusakabe Meikaku 日下部鳴鶴, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853812"
+  },
+  "doubt": "The closest of the three to 水面, and the weakest on the swap test: 朝, morning, would fit almost as well. That it is sunrise and not dusk rests on the museum’s title."
+ },
+ {
+  "name": "Neon in the rain",
+  "idea": "The word is the only light in a wet alley at night. An experiment the owner asked for: the scene is an original drawing made in code (made/), and only the brush letter, by Kusakabe Meikaku, is an old work.",
+  "works": []
+ },
+ {
+  "name": "The sun through a forest",
+  "idea": "光 stands in the middle of a huge sun, and its rays run down through the trees onto a wet road.",
+  "works": [],
+  "hands": {
+   "光": "Kusakabe Meikaku 日下部鳴鶴, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853812"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. A forest road just after rain. High in the picture, between tall dark cedars, hangs one enormous, round, blinding glow of low sun, empty and pale gold, more than half as wide as the picture. Hard, separate shafts of light burst out from behind it in every direction, down through the trees to the wet road. One small person with an old bicycle has stopped, face lifted into the light. Deep green against pale gold, long shadows. Keep the huge bright glow in the upper third, completely empty, calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a2.webp"
+  },
+  "doubt": "The forest under the sun is busy, so the calm is all in the sun itself."
+ },
+ {
+  "name": "A great door opens on daylight",
+  "idea": "Two giant doors open and daylight falls on one small person. 光 is dark where it stands on the light and light where it stands on the dark.",
+  "works": [],
+  "hands": {
+   "光": "Kusakabe Meikaku 日下部鳴鶴, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853812"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Inside a colossal dark machine hall, a door as tall as a tower has opened a crack. One hard blade of white-gold light pours through the gap and falls the whole length of the floor to the viewer. One small person in work clothes stands in the light, a long shadow behind them. Dust hangs in the beam. Everything outside the beam is deep blue-black machinery. Keep the bright empty blade of light itself, widest in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "光 is in two colours, cut where the light ends. It reads at once, but no brush did that."
+ },
+ {
+  "name": "Light breaks through a storm cloud",
+  "idea": "Gold rays come out from under a black cloud onto one boat, and 光 is the same gold.",
+  "works": [],
+  "hands": {
+   "光": "Nakabayashi Gochiku 中林梧竹, Thousand Character copybook, published 1936-1938, National Diet Library, Japan, info:ndljp/pid/1119766"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. A black storm sky over the open sea has torn open, and broad straight beams of gold light fall through the gap like pillars onto the dark water. Where they land the sea blazes. One tiny fishing boat sits exactly in the brightest beam. Ink black, deep blue-green and one gold. Keep the black storm cloud across the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "Black and gold, close to the first opening the owner kept."
+ }
+]

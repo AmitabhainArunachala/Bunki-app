@@ -1,0 +1,472 @@
+{
+ "word": "傾く",
+ "reading": "かたむく",
+ "made_by": "maker-傾く",
+ "tier": "picture",
+ "state": "ready",
+ "line": "Something that stood straight goes over to one side.",
+ "idea": "The brushed word stands upright, then leans over along Hokusai’s old willow, and every section below tips over in its own way: a boat, a head, the sun, grass, two people, an actor.",
+ "acts": "傾く leans along the trunk of an old willow. A boat heels on a wave, a woman bends right over to her cat, the red sun goes down in the west, all the grass goes one way, two heads lean together, and a kabuki actor tilts his head and glares.",
+ "directions": [
+  {
+   "idea": "The boy in the willow: the letters lean along the old trunk, in the painting’s own ink colour",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "The owner’s pick. The tree already does what the word says, and the boy shows how far over it is."
+  },
+  {
+   "idea": "The whole word leans over on gold leaf while the seam in the gold stays dead straight",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Letters on a flat ground. The owner chose the willow over it."
+  },
+  {
+   "idea": "Sea and sky tip over as if seen from a ship, and the letter tips with them",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "No real work in it, and the edge of the colours runs through the letter. The boat came into the page as a real print."
+  },
+  {
+   "idea": "An actor’s tilted head fills the screen, with 傾く read かぶく",
+   "expected": 0.15,
+   "chosen": false,
+   "why": "Strong, but it opens on the old reading, not on the one to learn. Kept for the end."
+  },
+  {
+   "idea": "A printed 傾く that falls over a little more in every section",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "A type trick with no art in it."
+  }
+ ],
+ "moves": [
+  "leans-with-the-picture",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "old brown silk",
+  "blue-black of the painted cloud",
+  "pale grey-green of the waves",
+  "the green of the sash",
+  "persimmon-brown paper",
+  "night blue over a red glow",
+  "near-black of a robe",
+  "black of the actor’s hair"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1898.110",
+  "met-45287",
+  "met-55919",
+  "cma-1985.316",
+  "chsdm-1976-103-6",
+  "met-36632",
+  "cma-1985.333"
+ ],
+ "also_red": [
+  "傾いた"
+ ],
+ "spacing": "ink",
+ "texts": [],
+ "hands": [
+  "sase-tokusho",
+  "kokutei-1918-2",
+  "hisanaga-kiei"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "no-made-brush",
+  "printed-form-too",
+  "no-text-on-detail",
+  "meaning-first",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "multiply-widths"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "sase-tokusho 傾 with kokutei-1918-2 く, in ink on the silk, leaning along the trunk",
+   "chosen": true,
+   "why": "The owner’s picture. Ink on silk is no louder than the painting, and the whole word reads at once."
+  },
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "murata-kaiseki 傾, pale, above the tree",
+   "chosen": false,
+   "why": "The version the owner saw. The letter is louder than the picture and has no く."
+  },
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "sase-tokusho 傾 alone, in ink",
+   "chosen": false,
+   "why": "Without く it is a character, not the word."
+  },
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "hisanaga-kiei 傾 with kagawa-shoseki く, in ink",
+   "chosen": false,
+   "why": "The heavy strokes close up over the dark snow, and that く is too thin beside them."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.110"
+   ],
+   "text": [
+    "傾く"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning and particles",
+   "works": [],
+   "text": [
+    "傾く"
+   ]
+  },
+  {
+   "id": "boat",
+   "role": "use: a thing tips over",
+   "works": [
+    "met-45287"
+   ],
+   "text": [
+    "船が傾く"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji and two words with it",
+   "works": [
+    "met-55919"
+   ],
+   "text": [
+    "傾",
+    "傾向",
+    "傾斜"
+   ]
+  },
+  {
+   "id": "grass",
+   "role": "use: an opinion leans",
+   "works": [
+    "chsdm-1976-103-6"
+   ],
+   "text": [
+    "賛成に傾く"
+   ]
+  },
+  {
+   "id": "sun",
+   "role": "a sentence: the sun goes down",
+   "works": [
+    "cma-1985.316"
+   ],
+   "text": [
+    "太陽が西に傾いた。"
+   ]
+  },
+  {
+   "id": "ear",
+   "role": "the partner verb",
+   "works": [
+    "met-36632"
+   ],
+   "text": [
+    "耳を傾ける"
+   ]
+  },
+  {
+   "id": "stage",
+   "role": "the old reading かぶく and kabuki",
+   "works": [
+    "cma-1985.333"
+   ],
+   "text": [
+    "傾く",
+    "歌舞伎"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "傾く かたむく: to lean, to tilt",
+   "source": "JMdict in Bunki dictionary, studio context 傾く, meanings; デジタル大辞泉 and 精選版日本国語大辞典 傾く, https://kotobank.jp/word/%E5%82%BE%E3%81%8F-463654 (read 2026-12-25)",
+   "kind": "fact"
+  },
+  {
+   "says": "What leans takes が, the way it leans takes に",
+   "source": "Bunki word guide for 傾く, prototypes/corridor/data/proprietary_safe/word-guide/w-13.json",
+   "kind": "fact"
+  },
+  {
+   "says": "船が傾く the boat heels over",
+   "source": "デジタル大辞泉 and 精選版日本国語大辞典 傾く, https://kotobank.jp/word/%E5%82%BE%E3%81%8F-463654 (read 2026-12-25): 波を受けて船が大きく傾く; \"to heel over\" in JMdict in Bunki dictionary, studio context 傾く",
+   "kind": "fact"
+  },
+  {
+   "says": "傾 is read ケイ, and かたむ in 傾く; it means lean",
+   "source": "JMdict in Bunki dictionary, studio context 傾く, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "傾向 けいこう a tendency",
+   "source": "JMdict in Bunki dictionary, studio context 傾く, words with the kanji",
+   "kind": "fact"
+  },
+  {
+   "says": "傾斜 けいしゃ a slope",
+   "source": "JMdict in Bunki dictionary, studio context 傾く, words with the kanji",
+   "kind": "fact"
+  },
+  {
+   "says": "太陽が西に傾いた。 The sun sank toward the west.",
+   "source": "example bank in prototypes/corridor/data/proprietary_safe/sky-context.json, sentence 5708; the English is reworded",
+   "kind": "fact"
+  },
+  {
+   "says": "Hiroshige’s print shows the evening glow at Seta",
+   "source": "The museum’s title, https://www.clevelandart.org/art/1985.316 (record read 2026-12-25)",
+   "kind": "fact"
+  },
+  {
+   "says": "耳を傾ける to listen closely",
+   "source": "example bank, sentences 8996 彼の言うことに耳を傾けた。 I inclined my ear to him. and 8636 彼らは一心に耳を傾けた。 They were all ears; the English is reworded",
+   "kind": "fact"
+  },
+  {
+   "says": "傾ける is for what someone tilts, 傾く for the thing that tilts",
+   "source": "Bunki word guide for 傾く, prototypes/corridor/data/proprietary_safe/word-guide/w-13.json",
+   "kind": "fact"
+  },
+  {
+   "says": "賛成に傾く lean toward saying yes",
+   "source": "Bunki word guide for 傾く, prototypes/corridor/data/proprietary_safe/word-guide/w-13.json, \"lean toward supporting it\"; 賛成に傾く is also in デジタル大辞泉 and 精選版日本国語大辞典 傾く, https://kotobank.jp/word/%E5%82%BE%E3%81%8F-463654 (read 2026-12-25)",
+   "kind": "fact"
+  },
+  {
+   "says": "傾く was once also read かぶく: to tilt the head, later to dress and act wildly",
+   "source": "デジタル大辞泉 and 精選版日本国語大辞典 傾く, https://kotobank.jp/word/%E5%82%BE%E3%81%8F-463654 (read 2026-12-25): かぶく, かたむく。頭をかしげる。 and 勝手な振る舞いをする。奇抜な身なりをする。",
+   "kind": "fact"
+  },
+  {
+   "says": "歌舞伎 kabuki comes from かぶく",
+   "source": "歌舞伎, https://kotobank.jp/word/%E6%AD%8C%E8%88%9E%E4%BC%8E-46217 (read 2026-12-25): 動詞「かぶ（傾）く」の連用形から",
+   "kind": "fact"
+  },
+  {
+   "says": "The actor holds a pose with crossed eyes and a plum branch in his mouth",
+   "source": "The museum’s text, https://www.clevelandart.org/art/1985.333 (record read 2026-12-25)",
+   "kind": "fact"
+  },
+  {
+   "says": "The place in the title of Kuniyoshi’s boat print, 角田, is read Kakuda",
+   "source": "The Met’s title gives Tsunoda. The print’s title is 佐州流刑角田波題目. The place is 角田浜 かくだはま in Niigata, where the temple 妙光寺 keeps the story: https://ja.wikipedia.org/wiki/角田浜 (read 2026-12-25). The Fondation Baur reads the title Kakuda nami daimoku",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped; none is tinted or brightened. The brushed word was laid over Hokusai’s painting, and the brushed 傾 over the bare paper of the cat print. Printed words lie over the stencil, the lovers and the actor.",
+ "wanted": [],
+ "not_checked": [
+  "The page for ながら, which opens with the same painting, isn’t in this checkout, so the two crops weren’t compared.",
+  "That the two people by Utamaro are listening to each other is how the picture is used here; the museum doesn’t say it.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "leans-with-the-picture",
+    "does": "The word stands straight and then goes over to the angle of the thing in the picture.",
+    "how": "Measure the angle of the real thing, lay the brushed word beside it, and turn the whole word once, slowly. The leaning state is the still one.",
+    "state": "trial",
+    "seen_in": "傾く: Hokusai’s willow; the line under Kuniyoshi’s boat",
+    "watch": "Past about 20 degrees a learner reads it more slowly."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1898.110",
+    "title": "Boy Viewing Mount Fuji",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1839",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.110",
+    "page": "https://asia.si.edu/object/F1898.110/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "japanese": "Japanese painter; no text shown",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "willow",
+     "boy",
+     "Mount Fuji",
+     "snow"
+    ],
+    "acts": "An old willow leans right across the sheet and a boy sits in its crook.",
+    "crop": "The trunk from root to crown, full height of the painting, the sides cut",
+    "px": "11177 across the whole photograph",
+    "watch": "The raw file is 103 MB: cut the painting out with sips first."
+   },
+   {
+    "id": "met-45287",
+    "title": "Calming the Stormy Sea at Tsunoda in Exile to Sado Island, from Concise Illustrated Biography of Monk Nichiren (the place, 角田, is read Kakuda)",
+    "maker": "kuniyoshi",
+    "maker_as_given": "Utagawa Kuniyoshi",
+    "date": "1835–36",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "JP2860",
+    "page": "https://www.metmuseum.org/art/collection/search/45287",
+    "terms": "Public domain, CC0 in The Met Open Access (isPublicDomain true in its open API, read 2026-12-25)",
+    "japanese": "Japanese print designer; the title box is cut off",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "boat",
+     "waves",
+     "monk",
+     "storm"
+    ],
+    "acts": "A boat full of people tips up on a wall of water.",
+    "crop": "719,30,1181,1190: the boat",
+    "px": "1926 across",
+    "watch": "Full-width crops are only just large enough.",
+    "ja": "高祖御一代略図 佐州流刑角田波題目"
+   },
+   {
+    "id": "met-55919",
+    "title": "Teasing the Cat",
+    "maker": "unknown",
+    "maker_as_given": "Tsukioka Yoshitoshi",
+    "date": "1888",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "JP3687b",
+    "page": "https://www.metmuseum.org/art/collection/search/55919",
+    "terms": "Public domain, CC0 in The Met Open Access (isPublicDomain true in its open API, read 2026-12-25)",
+    "japanese": "Japanese print designer; the text is the title, the signature and the publisher’s box",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "cat",
+     "green sash"
+    ],
+    "acts": "A woman bends so far down to a cat that her head is tipped right over.",
+    "crop": "232,240,2460,3570: the printed area",
+    "px": "3187 across",
+    "watch": "A colour bar stands at the right of the photograph."
+   },
+   {
+    "id": "cma-1985.316",
+    "title": "Evening Glow at Seta, from the series Eight Views of Ōmi",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa Hiroshige (1797–1858)",
+    "date": "1857",
+    "holder": "The Cleveland Museum of Art",
+    "number": "1985.316",
+    "page": "https://www.clevelandart.org/art/1985.316",
+    "terms": "CC0 in Cleveland Museum of Art Open Access (share_license_status CC0 in its open API, read 2026-12-25)",
+    "japanese": "Japanese print designer; the text is the title box, the signature and a poem written across the sky",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "evening glow",
+     "long bridge",
+     "sails",
+     "lake"
+    ],
+    "acts": "The last red light lies between dark clouds over the water.",
+    "crop": "230,284,1920,2888: inside the frame and its rounded corners",
+    "px": "2326 across",
+    "watch": "The sun itself isn’t in it, only its light."
+   },
+   {
+    "id": "chsdm-1976-103-6",
+    "title": "Grasses and Cranes",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "early to mid 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-6",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155939",
+    "terms": "CC0 in Smithsonian Open Access",
+    "japanese": "Japanese stencil; no text shown",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "grass",
+     "cranes",
+     "stencil",
+     "wind"
+    ],
+    "acts": "Every blade bends the same way.",
+    "crop": "664,500,2527,4165: the window and the bare paper at its right",
+    "px": "3353 across",
+    "watch": "A number tag hangs at one side."
+   },
+   {
+    "id": "met-36632",
+    "title": "The Lovers Miura-ya Komurasaki and Shirai Gonpachi",
+    "maker": "utamaro",
+    "maker_as_given": "Kitagawa Utamaro",
+    "date": "probably 1797",
+    "holder": "The Metropolitan Museum of Art",
+    "number": "JP153",
+    "page": "https://www.metmuseum.org/art/collection/search/36632",
+    "terms": "Public domain, CC0 in The Met Open Access (isPublicDomain true in its open API, read 2026-12-25)",
+    "japanese": "Japanese print designer; the text is the title, two names and the signature",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "two people",
+     "heads together",
+     "black robe"
+    ],
+    "acts": "Two heads lean together until they almost touch.",
+    "crop": "24,30,1202,1864: the sheet inside its edge",
+    "px": "1259 across",
+    "watch": "Small for a full-width crop. The great black sleeve holds type.",
+    "ja": "実競色乃美名家見 三浦屋小紫 白井権八"
+   },
+   {
+    "id": "cma-1985.333",
+    "title": "Ichikawa Danjuro VII as Kan Shojo in the Mt. Tenpai Scene, from the series Famous Kabuki Plays",
+    "maker": "unknown",
+    "maker_as_given": "Utagawa Kunisada (1786–1865)",
+    "date": "1814",
+    "holder": "The Cleveland Museum of Art",
+    "number": "1985.333",
+    "page": "https://www.clevelandart.org/art/1985.333",
+    "terms": "CC0 in Cleveland Museum of Art Open Access (share_license_status CC0 in its open API, read 2026-12-25)",
+    "japanese": "Japanese print designer; the text is the title box, the signature and seals",
+    "credit": "CC0",
+    "state": "checked",
+    "shows": [
+     "kabuki actor",
+     "red face paint",
+     "plum branch",
+     "flying hair"
+    ],
+    "acts": "An actor tilts his head, crosses his eyes and holds it.",
+    "crop": "58,42,2262,3300: the sheet inside its edge",
+    "px": "2369 across",
+    "watch": "The bare top is the only quiet part."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 1445982,
+  "minutes": 85,
+  "tries": 4
+ }
+}

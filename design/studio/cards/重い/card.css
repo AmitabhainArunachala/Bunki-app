@@ -1,0 +1,15 @@
+/* 重い. Something is pressed down on every screen. Grounds come from each work: its paper, its darkest cloth, its river. */
+html, body { background: #cbc0a9; }
+body { color: #17181a; }
+#open { height: 780u; background: #cbc0a9; }
+.hit { left: 20u; top: 10u; width: 365u; height: 270u; cursor: pointer; }
+#meaning { height: 236u; background: #cbc0a9; }
+#load { height: 930u; background: #2f3942; color: #f0ead9; }
+#river { height: 572u; background: #153a5c; color: #f0ead9; }
+#load .h, #river .h { color: var(--red-on-dark); }
+#gloom { height: 583u; background: #dccbb1; }
+#kanji { height: 818u; background: #c3b591; }
+#pile { height: 511u; background: #e1cfb4; }
+#sentence { height: 688u; background: #cdcad0; }
+#kanji .gm i { font-style: italic; } #kanji .gm b { font-weight: 600; opacity: .62; }
+#credits { background: #17181a; color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }

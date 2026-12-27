@@ -1,0 +1,995 @@
+{
+ "lead": "to rise, to go up",
+ "head": "<ruby>上<rt>あ</rt></ruby>がる",
+ "stem": "あが",
+ "hot": [
+  "揚",
+  "あが"
+ ],
+ "stemOf": "上が",
+ "here": {
+  "上": "あ（がる）"
+ },
+ "to": {
+  "1": "dawn",
+  "2": "room",
+  "6": "street",
+  "7": "carp",
+  "13": "rain",
+  "16": null,
+  "23": "field",
+  "25": "fire"
+ },
+ "read": {
+  "揚がる": "あがる",
+  "挙がる": "あがる",
+  "出来上がる": "できあがる",
+  "アガる": "あがる",
+  "上る": "あがる",
+  "騰がる": "あがる",
+  "上ル": "あがる"
+ },
+ "also": "上る is more often read のぼる",
+ "en": {
+  "一方、国の": "Meanwhile, government statistics show that prices have not risen that much.",
+  "運が急に": "It’s not that my luck suddenly improved, nor that my test score went up.",
+  "物価が上がっただけ": "The effect of price changes is removed so that rising prices alone do not inflate the figure.",
+  "野ばらの": "The wild roses bloom, and from when the sun comes up until dusk the bees swarm.",
+  "先生が": "When the teacher said, “This is Japan’s oldest surviving history book,” two questions came from the class at once: “Is it a history textbook?” and “Isn’t it a book of myths?”",
+  "イギリスで": "A 2016 study of 4,642 sixteen-year-old twins in the United Kingdom also found that personality, mainly conscientiousness, accounted for about 6 percent of the differences in national exam scores, and adding grit barely improved the prediction.",
+  "高く": "The higher we go up, the thinner the air becomes.",
+  "売り上げ": "As sales increase, earnings rise too.",
+  "物価はやがて": "Prices will probably rise before long.",
+  "10月11日": "On October 11 the plume rose to 300 m above the crater, but no rocks were thrown out.",
+  "1月の東京": "In January, the average price of a used family apartment in Tokyo’s 23 wards, worked out for 70 m², rose 33.4% from a year earlier and passed 120 million yen for the first time since the survey began.",
+  "彼は、言わば": "He is, so to speak, a fish out of water.",
+  "雨が上がるとすぐ": "As soon as the rain stopped, they went on with the tennis match.",
+  "バッテリーが上がって": "The battery has gone dead.",
+  "歓声が上がった。": "A cheer went up.",
+  "彼は階段": "He went up the stairs."
+ },
+ "kun": {
+  "上": [
+   "うえ",
+   "うわ",
+   "かみ",
+   "あ.がる",
+   "あ.げる",
+   "のぼ.る",
+   "のぼ.せる"
+  ]
+ },
+ "parts": {
+  "上": "a mark above a line, written 卜 over 一"
+ },
+ "peek": {
+  "揚がる": {
+   "r": "あがる",
+   "m": [
+    "to go up and hang in the air",
+    "to be deep-fried"
+   ]
+  },
+  "挙がる": {
+   "r": "あがる",
+   "m": [
+    "to be raised for all to see",
+    "to be cited",
+    "to be caught"
+   ]
+  },
+  "騰がる": {
+   "r": "あがる",
+   "m": [
+    "to rise (of a price)"
+   ]
+  },
+  "上る": {
+   "r": "のぼる",
+   "m": [
+    "to go up along a way",
+    "to climb"
+   ]
+  },
+  "登る": {
+   "r": "のぼる",
+   "m": [
+    "to climb (a mountain, a tree)"
+   ]
+  },
+  "アガる": {
+   "r": "あがる",
+   "m": [
+    "to get nervous, to get stage fright"
+   ]
+  },
+  "上ル": {
+   "r": "あがる",
+   "m": [
+    "north of (in Kyoto addresses)"
+   ]
+  },
+  "召し上がる": {
+   "r": "めしあがる",
+   "m": [
+    "to eat, to drink (honorific)"
+   ]
+  },
+  "盛り上がる": {
+   "r": "もりあがる",
+   "m": [
+    "to get lively, to get excited",
+    "to swell, to rise",
+    "to bulge"
+   ]
+  },
+  "昇る": {
+   "r": "のぼる",
+   "m": [
+    "to rise (the sun, the moon)"
+   ]
+  }
+ },
+ "compare": [
+  [
+   "上る",
+   "のぼる",
+   "Both work for stairs. 上る follows the way up, as on a slope or a river. 上がる is about getting up there."
+  ],
+  [
+   "昇る",
+   "のぼる",
+   "The usual verb for the sun coming up: 日が昇る. 日が上がる is also said."
+  ]
+ ],
+ "sense": {
+  "物価は上がる": 6,
+  "物価はやがて": 6,
+  "生活": 7,
+  "売り上げ": 6,
+  "高く": 1,
+  "熱": 6,
+  "一方、": 6,
+  "運が": 6,
+  "物価が": 6,
+  "野ばら": 1,
+  "先生": 16,
+  "イギリス": 7,
+  "彼は階段": 1,
+  "彼は、言わば": 4,
+  "雨が上がると": 13,
+  "バッテリー": 14,
+  "歓声": 23,
+  "10月11日": 1,
+  "1月の": 6
+ },
+ "spell": [
+  "上: something moves higher, a voice rises, something ends, something is given.",
+  "揚: something hangs in the air, cargo comes ashore, food is fried in oil.",
+  "挙: something is shown clearly, a result is won, a ceremony is held, everyone joins in, a culprit is caught."
+ ],
+ "phrases": [],
+ "start": [
+  1,
+  2,
+  4,
+  6,
+  7,
+  13,
+  14,
+  16,
+  17
+ ],
+ "under": {
+  "1": [
+   [
+    "階段を上がる",
+    "go up the stairs"
+   ],
+   [
+    "二階に上がる",
+    "go upstairs"
+   ],
+   [
+    "日が上がる",
+    "the sun comes up"
+   ],
+   [
+    "花火が揚がる",
+    "fireworks go up (揚, because they hang in the sky)",
+    "night"
+   ]
+  ],
+  "2": [
+   [
+    "家に上がる",
+    "step inside the house"
+   ]
+  ],
+  "3": [
+   [
+    "小学校に上がる",
+    "start primary school"
+   ]
+  ],
+  "4": [
+   [
+    "お風呂から上がる",
+    "get out of the bath"
+   ]
+  ],
+  "6": [
+   [
+    "値段が上がる",
+    "the price goes up"
+   ]
+  ],
+  "7": [
+   [
+    "腕が上がる",
+    "get better at something"
+   ]
+  ],
+  "8": [
+   [
+    "地位が上がる",
+    "rise in rank"
+   ]
+  ],
+  "9": [
+   [
+    "利益が上がる",
+    "a profit is made"
+   ]
+  ],
+  "10": [
+   [
+    "成果が上がる",
+    "it brings results"
+   ]
+  ],
+  "11": [
+   [
+    "一万円で上がる",
+    "10,000 yen covers it"
+   ]
+  ],
+  "12": [
+   [
+    "原稿が上がる",
+    "the manuscript is done"
+   ]
+  ],
+  "13": [
+   [
+    "雨が上がる",
+    "the rain stops"
+   ]
+  ],
+  "14": [
+   [
+    "バッテリーが上がる",
+    "the battery goes dead"
+   ]
+  ],
+  "15": [
+   [
+    "トランプで上がる",
+    "go out at cards, win the hand"
+   ]
+  ],
+  "16": [
+   [
+    "声が上がる",
+    "voices are raised"
+   ]
+  ],
+  "17": [
+   [
+    "面接であがる",
+    "get nervous in an interview"
+   ]
+  ],
+  "19": [
+   [
+    "お宅に上がる",
+    "call at your home"
+   ]
+  ],
+  "23": [
+   [
+    "歓声が上がった！",
+    "a cheer went up"
+   ]
+  ],
+  "25": [
+   [
+    "燃え上がる",
+    "flare up"
+   ],
+   [
+    "震え上がる",
+    "shake with fear"
+   ]
+  ],
+  "20": [
+   [
+    "温かいうちにお上がりください",
+    "please eat while it’s hot"
+   ]
+  ]
+ },
+ "spellx": [
+  {
+   "w": "[上|あ]がる・[上|あ]げる",
+   "note": "[位置|いち]・[程度|ていど]などが[高|たか]い[方|ほう]に[動|うご]く。[与|あた]える。[声|こえ]や[音|おと]を[出|だ]す。[終|お]わる。",
+   "ex": [
+    [
+     "[二階|にかい]に[上|あ]がる",
+     "go upstairs"
+    ],
+    [
+     "[地位|ちい]が[上|あ]がる",
+     "rise in rank"
+    ],
+    [
+     "[料金|りょうきん]を[引|ひ]き[上|あ]げる",
+     "raise the charge"
+    ],
+    [
+     "[成果|せいか]が[上|あ]がる",
+     "bring results"
+    ],
+    [
+     "[腕前|うでまえ]を[上|あ]げる",
+     "improve a skill"
+    ],
+    [
+     "お[祝|いわ]いの[品物|しなもの]を[上|あ]げる",
+     "give a present for an occasion"
+    ],
+    [
+     "[歓声|かんせい]が[上|あ]がる",
+     "a cheer goes up"
+    ],
+    [
+     "[雨|あめ]が[上|あ]がる",
+     "the rain stops"
+    ]
+   ]
+  },
+  {
+   "w": "[揚|あ]げる・[揚|あ]がる",
+   "note": "[空中|くうちゅう]に[浮|う]かぶ。[場所|ばしょ]を[移|うつ]す。[油|あぶら]で[調理|ちょうり]する。",
+   "ex": [
+    [
+     "[国旗|こっき]が[揚|あ]がる",
+     "the national flag goes up"
+    ],
+    [
+     "[花火|はなび]が[揚（上）|あ]がる*",
+     "fireworks go up (either kanji)"
+    ],
+    [
+     "たこ[揚|あ]げをして[遊|あそ]ぶ",
+     "have fun flying kites"
+    ],
+    [
+     "[船荷|ふなに]を[揚|あ]げる",
+     "unload a ship’s cargo"
+    ],
+    [
+     "[海外|かいがい]から[引|ひ]き[揚|あ]げる",
+     "leave a place abroad and come home"
+    ],
+    [
+     "[天|てん]ぷらを[揚|あ]げる",
+     "fry tempura"
+    ]
+   ]
+  },
+  {
+   "w": "[挙|あ]げる・[挙|あ]がる",
+   "note": "はっきりと[示|しめ]す。[結果|けっか]を[残|のこ]す。[執|と]り[行|おこな]う。こぞってする。[捕|と]らえる。",
+   "ex": [
+    [
+     "[例|れい]を[挙|あ]げる",
+     "give an example"
+    ],
+    [
+     "[手|て]が[挙|あ]がる",
+     "a hand goes up"
+    ],
+    [
+     "[勝|か]ち[星|ぼし]を[挙|あ]げる",
+     "score a win"
+    ],
+    [
+     "[式|しき]を[挙|あ]げる",
+     "hold a wedding"
+    ],
+    [
+     "[国|くに]を[挙|あ]げて[取|と]り[組|く]む",
+     "the whole country works on it"
+    ],
+    [
+     "[全力|ぜんりょく]を[挙|あ]げる",
+     "give it everything"
+    ],
+    [
+     "[犯人|はんにん]を[挙|あ]げる",
+     "catch the culprit"
+    ]
+   ]
+  }
+ ],
+ "footx": [
+  "* 「[花火|はなび]があがる」は，「[空中|くうちゅう]に[浮|う]かぶ」[花火|はなび]の[様子|ようす]に[視点|してん]を[置|お]いて「[揚|あ]」を[当|あ]てるが，「[空高|そらたか]く[上|あ]がっていく（[高|たか]い[方|ほう]に[動|うご]く）」[花火|はなび]の[様子|ようす]に[視点|してん]を[置|お]いた[場合|ばあい]には「[上|あ]」を[当|あ]てることが[多|おお]い。",
+  "Fireworks take 揚 when you picture them hanging in the air. When you picture them climbing high, 上 is more usual."
+ ],
+ "noteFix": {
+  "occ. as 騰る in ref. to money": "occ. as 騰る or 騰がる, read あがる, in ref. to money"
+ },
+ "slug": "agaru",
+ "voiceBy": "Sakura",
+ "countNote": "The standard word count for Japanese is the BCCWJ list. NINJAL offers it free for research and education, so a public app would need their permission, and its numbers are not shown here.",
+ "core": "Reaching somewhere higher, or reaching the end. A balloon rises, prices rise, you step up into a house, and a job or the rain is done.",
+ "pitch": {
+  "n": 0,
+  "note": "Wiktionary cites 大辞林 and the NHK accent dictionary. UniDic gives the same.",
+  "forms": [
+   [
+    "上がる",
+    "あがる",
+    0,
+    "plain"
+   ],
+   [
+    "上がります",
+    "あがります",
+    4,
+    "polite"
+   ],
+   [
+    "上がって",
+    "あがって",
+    0,
+    "te-form"
+   ],
+   [
+    "上がった",
+    "あがった",
+    0,
+    "past"
+   ],
+   [
+    "上がらない",
+    "あがらない",
+    0,
+    "negative"
+   ],
+   [
+    "上がれば",
+    "あがれば",
+    3,
+    "conditional"
+   ],
+   [
+    "上がろう",
+    "あがろう",
+    3,
+    "volitional"
+   ],
+   [
+    "上げる",
+    "あげる",
+    0,
+    "to raise something"
+   ]
+  ]
+ },
+ "senses": {
+  "1": [
+   "to rise",
+   "to go up",
+   "to come up"
+  ],
+  "2": [
+   "to step inside",
+   "to come in"
+  ],
+  "3": [
+   "to start school",
+   "to move up a grade"
+  ],
+  "4": [
+   "to get out of water",
+   "to come ashore"
+  ],
+  "5": [
+   "to float up",
+   "to surface"
+  ],
+  "6": [
+   "to go up (a price, pay, a temperature)",
+   "to increase"
+  ],
+  "14": [
+   "to give out",
+   "to go dead (a battery)",
+   "to stop working"
+  ]
+ },
+ "tags": {
+  "2": {
+   "domain": "a home"
+  },
+  "3": {
+   "domain": "school"
+  },
+  "4": {
+   "domain": "water"
+  },
+  "5": {
+   "domain": "water"
+  },
+  "6": {
+   "domain": "prices, numbers"
+  },
+  "7": {
+   "domain": "skill, results"
+  },
+  "8": {
+   "domain": "rank"
+  },
+  "9": {
+   "domain": "business"
+  },
+  "10": {
+   "domain": "results"
+  },
+  "11": {
+   "domain": "cost"
+  },
+  "12": {
+   "domain": "work"
+  },
+  "13": {
+   "domain": "weather"
+  },
+  "14": {
+   "domain": "machines"
+  },
+  "15": {
+   "domain": "games"
+  },
+  "16": {
+   "domain": "voices"
+  },
+  "17": {
+   "domain": "nerves"
+  },
+  "18": {
+   "domain": "shrines, altars"
+  },
+  "20": {
+   "domain": "meals"
+  },
+  "23": {
+   "domain": "crowds"
+  },
+  "26": {
+   "domain": "Kyoto addresses"
+  },
+  "21": {
+   "register": "old-fashioned"
+  },
+  "22": {
+   "register": "historical"
+  }
+ },
+ "groups": [
+  [
+   "Getting somewhere higher",
+   [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  ],
+  [
+   "More, or better",
+   [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  ],
+  [
+   "Coming to an end",
+   [
+    12,
+    13,
+    14,
+    15
+   ]
+  ],
+  [
+   "Voices and nerves",
+   [
+    16,
+    17,
+    23
+   ]
+  ],
+  [
+   "Manners, service and the past",
+   [
+    18,
+    19,
+    20,
+    21,
+    22
+   ]
+  ],
+  [
+   "As an ending, and in addresses",
+   [
+    24,
+    25,
+    26
+   ]
+  ]
+ ],
+ "thumbs": {
+  "4": "divers",
+  "20": "cup"
+ },
+ "pair": {
+  "self": {
+   "w": "上がる",
+   "r": "あがる",
+   "n": 0,
+   "say": "It goes up."
+  },
+  "other": {
+   "w": "上げる",
+   "r": "あげる",
+   "n": 0,
+   "say": "Someone puts it up."
+  },
+  "note": "Not every meaning has a partner. 雨が上がる, the rain stops, has no 上げる: nobody stops it."
+ },
+ "useNoteNew": "The thing that rises takes が. At someone’s home, 上がる means stepping up inside from the entryway, with your shoes off.",
+ "matrix": {
+  "heads": [
+   "上がる",
+   "上げる"
+  ],
+  "note": "With 上がる, を marks the way you climb. It is not an object, so 階段を上がる is still 自動詞.",
+  "rows": [
+   [
+    "が",
+    [
+     "what goes up",
+     "値段が上がる",
+     "the price goes up"
+    ],
+    [
+     "who raises it",
+     "店が値段を上げる",
+     "the shop raises the price"
+    ]
+   ],
+   [
+    "を",
+    [
+     "the way you climb",
+     "階段を上がる",
+     "go up the stairs"
+    ],
+    [
+     "what is raised",
+     "手を上げる",
+     "raise your hand"
+    ]
+   ],
+   [
+    "に",
+    [
+     "where you arrive",
+     "二階に上がる",
+     "go upstairs"
+    ],
+    [
+     "where you put it",
+     "棚に上げる",
+     "put it up on the shelf"
+    ]
+   ],
+   [
+    "から",
+    [
+     "what you come out of",
+     "お風呂から上がる",
+     "get out of the bath"
+    ],
+    null
+   ],
+   [
+    "で",
+    [
+     "what covers the cost",
+     "一万円で上がる",
+     "10,000 yen covers it"
+    ],
+    null
+   ]
+  ]
+ },
+ "frame": [
+  [
+   "もの",
+   "what rises"
+  ],
+  "が",
+  [
+   "場所",
+   "where to"
+  ],
+  "に"
+ ],
+ "history": [
+  {
+   "w": "あがる",
+   "when": "720",
+   "t": "Already in the Nihon Shoki, the chronicle finished in 720."
+  },
+  {
+   "w": "やがる",
+   "t": "The rough ending in 何をしやがる is listed as growing out of あがる.",
+   "confidence": "medium",
+   "note": "Wiktionary lists it as a derived word and gives no details"
+  }
+ ],
+ "sentences": [
+  {
+   "ja": "彼は階段を上がった。"
+  },
+  {
+   "ja": "彼は、言わば、陸に上がった魚のようなものだ。"
+  },
+  {
+   "ja": "雨が上がるとすぐにテニスの試合を続行した。"
+  },
+  {
+   "ja": "バッテリーが上がってしまった。"
+  },
+  {
+   "ja": "歓声が上がった。"
+  },
+  {
+   "ja": "10月11日、噴煙は火口300 mまで上がったが、噴石はなかった。",
+   "from": {
+    "source": "wikinews",
+    "title": "ウィキニュース「新燃岳 約6年ぶりに噴火」, 2017",
+    "url": "https://ja.wikinews.org/wiki/%E6%96%B0%E7%87%83%E5%B2%B3_%E7%B4%846%E5%B9%B4%E3%81%B6%E3%82%8A%E3%81%AB%E5%99%B4%E7%81%AB"
+   }
+  },
+  {
+   "ja": "1月の東京23区のファミリー向け中古マンションの、70㎡換算の平均価格が、前年より33.4%上がり、調査開始以来初めて1億2000万円を超えた。",
+   "from": {
+    "source": "wikinews",
+    "title": "ウィキニュース「都内23区の中古マンションの平均価格が史上初の1.2億円超え」, 2026",
+    "url": "https://ja.wikinews.org/wiki/%E9%83%BD%E5%86%8523%E5%8C%BA%E3%81%AE%E4%B8%AD%E5%8F%A4%E3%83%9E%E3%83%B3%E3%82%B7%E3%83%A7%E3%83%B3%E3%81%AE%E5%B9%B3%E5%9D%87%E4%BE%A1%E6%A0%BC%E3%81%8C%E5%8F%B2%E4%B8%8A%E5%88%9D%E3%81%AE1.2%E5%84%84%E5%86%86%E8%B6%85%E3%81%88"
+   }
+  }
+ ],
+ "kinds": {
+  "1月の": [
+   "news",
+   "business"
+  ],
+  "売り上げ": [
+   "everyday",
+   "business"
+  ],
+  "物価": [
+   "everyday",
+   "business"
+  ],
+  "一方、": [
+   "news",
+   "business"
+  ],
+  "運が": [
+   "everyday"
+  ],
+  "先生": [
+   "everyday"
+  ]
+ },
+ "firsts": [
+  "彼は階段",
+  "熱が上がった",
+  "雨が上がると",
+  "1月の",
+  "野ばら",
+  "バッテリー"
+ ],
+ "ask": [
+  {
+   "q": "上がる, 登る or 昇る?",
+   "p": "上がる is about getting up there. 登る is the climb itself, up a mountain or a tree. 昇る is the sun or the moon coming up.",
+   "list": [
+    [
+     "階段を上がる",
+     "go up the stairs"
+    ],
+    [
+     "山に登る",
+     "climb a mountain"
+    ],
+    [
+     "日が昇る",
+     "the sun rises"
+    ]
+   ]
+  },
+  {
+   "q": "Check my sentence",
+   "try": true
+  },
+  {
+   "q": "Which kanji for あがる?",
+   "p": "上 when something goes higher or ends. 揚 when it hangs in the air or is fried. 挙 when it is held up for all to see.",
+   "list": [
+    [
+     "腕が上がる",
+     "get better at something"
+    ],
+    [
+     "花火が揚がる",
+     "fireworks go up"
+    ],
+    [
+     "手が挙がる",
+     "a hand goes up"
+    ]
+   ]
+  }
+ ],
+ "check": [
+  {
+   "id": "stairs",
+   "tag": "particle",
+   "sense": 1,
+   "t": [
+    "階段",
+    "上がる"
+   ],
+   "en": "go up the stairs",
+   "o": [
+    "を",
+    "が"
+   ],
+   "ok": 0,
+   "why": "を marks the way you climb. が would make the stairs themselves rise."
+  },
+  {
+   "id": "shop",
+   "tag": "transitivity",
+   "sense": 6,
+   "t": [
+    "店が値段を",
+    ""
+   ],
+   "en": "the shop raises its prices",
+   "o": [
+    "上がる",
+    "上げる"
+   ],
+   "ok": 1,
+   "why": "Someone raises it, so it is を and 上げる."
+  },
+  {
+   "id": "rain",
+   "tag": "meaning",
+   "sense": 13,
+   "t": [
+    "雨が上がった。",
+    ""
+   ],
+   "en": "What happened to the rain?",
+   "o": [
+    "it stopped",
+    "it got heavier"
+   ],
+   "ok": 0,
+   "why": "上がる can mean something is over. The rain is done."
+  },
+  {
+   "id": "mountain",
+   "tag": "word choice",
+   "t": [
+    "山に",
+    ""
+   ],
+   "en": "climb a mountain",
+   "o": [
+    "上がる",
+    "登る"
+   ],
+   "ok": 1,
+   "why": "For a mountain or a tree, the climb itself is 登る."
+  },
+  {
+   "id": "flat",
+   "tag": "pitch",
+   "t": [
+    "あがる",
+    ""
+   ],
+   "en": "Where does the voice drop?",
+   "o": [
+    "after が",
+    "it stays up"
+   ],
+   "ok": 1,
+   "why": "あがる is flat, [0]. The voice rises after あ and never drops."
+  }
+ ],
+ "pictures": {
+  "open": {
+   "work": "met-73512",
+   "why": "It shows the thing itself: a balloon going up."
+  },
+  "rain": {
+   "work": "met-53785",
+   "why": "Rain, for 雨が上がる. The word means it has just stopped."
+  },
+  "room": {
+   "work": "cma-1985.275",
+   "why": "A raised tatami room. You step up into it, so 上がる means “come in”."
+  },
+  "carp": {
+   "work": "met-54158",
+   "why": "A figure of speech. The carp that climbs the falls stands for getting better by effort."
+  },
+  "street": {
+   "work": "met-37052",
+   "why": "A street of shops with their prices on the signs, for 値段が上がる."
+  },
+  "dawn": {
+   "work": "met-44979",
+   "why": "It shows the thing itself: the sun coming up."
+  },
+  "fire": {
+   "work": "met-73623",
+   "why": "It shows the thing itself: flames going up."
+  },
+  "night": {
+   "work": "cma-1940.986",
+   "why": "It shows the thing itself: fireworks going up."
+  },
+  "field": {
+   "work": "met-73514",
+   "why": "A crowd looking up and cheering, for 歓声が上がった."
+  },
+  "divers": {
+   "work": "cma-1916.944",
+   "why": "Abalone divers climbing out of the sea into their boats.",
+   "alt": "Divers climb out of the sea into two red boats"
+  },
+  "cup": {
+   "work": "cma-1943.34",
+   "why": "A woman with a sake cup. お上がりください asks a guest to eat and drink.",
+   "alt": "A woman holds out a sake cup"
+  }
+ }
+}

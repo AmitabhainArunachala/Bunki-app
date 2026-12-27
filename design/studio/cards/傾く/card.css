@@ -1,0 +1,31 @@
+/* 傾く. The brushed word leans along Hokusai's willow. Every ground is a tone of the work on it. */
+html, body { background: #171712; }
+body { color: #f8f6f0; }
+#open { height: 613.6u; background: #6b6658; }
+#word { left: 3u; top: 34u; width: 236u; height: 380u; cursor: pointer; mix-blend-mode: multiply; }
+#lean { width: 100%; height: 100%; transform: rotate(17deg); transform-origin: 50% 55%; }
+#word img { position: absolute; display: block; }
+#word img:first-child { left: 0; top: 0; width: 234u; }
+#word img:last-child { left: 62u; top: 233u; width: 54u; }
+@media (prefers-reduced-motion: no-preference) {
+  #lean { animation: lean 2.8s cubic-bezier(.55, 0, .2, 1) .7s backwards; }
+  #word.again #lean { animation-name: lean-again; animation-delay: 0s; }
+}
+@keyframes lean { from { transform: rotate(0deg); } }
+@keyframes lean-again { from { transform: rotate(0deg); } }
+#meaning { height: 230u; background: #16171a; }
+.say { position: absolute; left: 306u; top: 76u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#boat { height: 656u; background: #94aca7; color: #10202e; }
+#heel { transform: rotate(12deg); transform-origin: 0 0; }
+#kanji { height: 864u; background: #2f5a41; }
+#slope { transform: rotate(-11deg); transform-origin: 0 100%; }
+#hill { position: absolute; left: 0; bottom: 0; width: 390u; height: 76u; background: #1f3f2c; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+#big { position: absolute; left: 30u; top: 9u; width: 158u; mix-blend-mode: multiply; }
+#sun { height: 928u; background: #0c172a; --red: var(--red-on-dark); }
+#sun > img { top: 342u; }
+#ear { height: 846u; background: #3a3b38; }
+#grass { height: 642.6u; background: #6b3d28; }
+#stage { height: 860u; background: #171712; }
+#stage .v:first-of-type { color: #171712; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

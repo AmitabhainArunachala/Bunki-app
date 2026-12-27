@@ -20,8 +20,8 @@ describe('the design target', () => {
     for (const row of rows) {
       let folder = '';
       for (const [, path] of row.split('|')[1].matchAll(/`([^`]+\.md)`/gu)) {
-        // a second file in a row is named from the first one's folder, or from docs/redesign
-        const full = [path, `${folder}${path}`, `docs/redesign/${path}`].find(
+        // a second file in a row is named from the first one's folder, or from the archive
+        const full = [path, `${folder}${path}`, `design/archive/redesign/${path}`].find(
           (candidate) =>
             existsSync(at(candidate)) && (candidate.includes('/') || candidate === 'DESIGN-LAW.md'),
         );

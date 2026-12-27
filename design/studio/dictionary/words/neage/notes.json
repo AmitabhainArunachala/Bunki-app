@@ -1,0 +1,450 @@
+{
+ "lead": "price increase",
+ "head": "<ruby>値<rt>ね</rt></ruby><ruby>上<rt>あ</rt></ruby>げ",
+ "stem": "ねあげ",
+ "stemOf": "値上げ",
+ "here": {
+  "上": "あ（げ）"
+ },
+ "to": {
+  "1": "bus"
+ },
+ "kun": {
+  "上": [
+   "うえ",
+   "うわ",
+   "かみ",
+   "あ.がる",
+   "あ.げる",
+   "のぼ.る",
+   "のぼ.せる"
+  ]
+ },
+ "parts": {
+  "上": "a mark above a line, written 卜 over 一",
+  "値": "亻 (a person) and 直 (straight)"
+ },
+ "peek": {
+  "値上がり": {
+   "r": "ねあがり",
+   "m": [
+    "a rise in price"
+   ]
+  },
+  "賃上げ": {
+   "r": "ちんあげ",
+   "m": [
+    "a wage increase"
+   ]
+  },
+  "値上がりする": {
+   "r": "ねあがりする",
+   "m": [
+    "to go up in price"
+   ]
+  },
+  "値上げする": {
+   "r": "ねあげする",
+   "m": [
+    "to raise the price"
+   ]
+  }
+ },
+ "compare": [
+  [
+   "値上がり",
+   "ねあがり",
+   "値上がり: the price goes up. 値上げ: someone puts it up."
+  ],
+  [
+   "賃上げ",
+   "ちんあげ",
+   "The usual word for a wage increase."
+  ]
+ ],
+ "phrases": [],
+ "en": {
+  "４月から": "Public utility charges will go up from April.",
+  "学校は": "The school announced an increase in tuition fees.",
+  "バス代が": "Bus fares went up by 20 percent."
+ },
+ "under": {
+  "1": [
+   [
+    "家賃を値上げする",
+    "raise the rent"
+   ],
+   [
+    "値上げになる",
+    "go up in price",
+    "bus"
+   ],
+   [
+    "値上げに踏み切る",
+    "go ahead with a price increase"
+   ],
+   [
+    "家賃の値上げ",
+    "a rent rise"
+   ],
+   [
+    "米の値上げ",
+    "a rise in the price of rice",
+    "bales"
+   ],
+   [
+    "たばこの値上げ",
+    "a tobacco price rise",
+    "pipe"
+   ],
+   [
+    "値上げ幅",
+    "the size of the increase"
+   ],
+   [
+    "便乗値上げ",
+    "using the moment as an excuse to raise prices"
+   ]
+  ]
+ },
+ "kanjiPhrases": [
+  [
+   "値段を聞く",
+   "to ask the price",
+   null,
+   "cloth"
+  ]
+ ],
+ "kanjiAt": "値",
+ "slug": "neage",
+ "voiceBy": "Asahi",
+ "countNote": "The standard word count for Japanese is the BCCWJ list. NINJAL offers it free for research and education, so a public app would need their permission, and its numbers are not shown here.",
+ "core": "Someone decides on a higher price. The rent, a bus fare and a pack of tobacco go up because a person or a company put them up.",
+ "pitch": {
+  "n": 0,
+  "note": "Wiktionary cites the 全国アクセント辞典. UniDic gives the same.",
+  "forms": [
+   [
+    "値上げ",
+    "ねあげ",
+    0,
+    "plain"
+   ],
+   [
+    "値上げする",
+    "ねあげする",
+    0,
+    "as a verb",
+    "rule"
+   ],
+   [
+    "値上げします",
+    "ねあげします",
+    5,
+    "polite",
+    "rule"
+   ],
+   [
+    "値上げ幅",
+    "ねあげはば",
+    3,
+    "with 幅, size",
+    "rule"
+   ],
+   [
+    "便乗値上げ",
+    "びんじょうねあげ",
+    5,
+    "after 便乗, taking advantage",
+    "rule"
+   ],
+   [
+    "値下げ",
+    "ねさげ",
+    0,
+    "a price cut"
+   ],
+   [
+    "値上がり",
+    "ねあがり",
+    0,
+    "a price going up by itself"
+   ]
+  ]
+ },
+ "tags": {
+  "1": {
+   "domain": "rents, fares, prices"
+  }
+ },
+ "pair": {
+  "self": {
+   "w": "値上がりする",
+   "r": "ねあがりする",
+   "n": 0,
+   "say": "The price goes up."
+  },
+  "other": {
+   "w": "値上げする",
+   "r": "ねあげする",
+   "n": 0,
+   "say": "Someone puts it up."
+  },
+  "note": "Ask who did it. If a company decided, 値上げ. If the weather, the yen or a shortage did it, 値上がり."
+ },
+ "useNoteNew": "A noun. With する it takes を: someone puts the price up. With になる the price takes が: バス代が値上げになる.",
+ "matrix": {
+  "heads": [
+   "値上げする",
+   "値上がりする"
+  ],
+  "note": null,
+  "rows": [
+   [
+    "が",
+    [
+     "who raises it",
+     "店が値上げする",
+     "the shop raises its prices"
+    ],
+    [
+     "what gets dearer",
+     "米が値上がりする",
+     "rice gets dearer"
+    ]
+   ],
+   [
+    "を",
+    [
+     "what gets a higher price",
+     "家賃を値上げする",
+     "raise the rent"
+    ],
+    null
+   ],
+   [
+    "の",
+    [
+     "whose price, before the noun",
+     "たばこの値上げ",
+     "a tobacco price rise"
+    ],
+    [
+     "whose price, before the noun",
+     "米の値上がり",
+     "a rise in the price of rice"
+    ]
+   ]
+  ]
+ },
+ "frame": [
+  [
+   "店",
+   "who"
+  ],
+  "が",
+  [
+   "パン",
+   "what"
+  ],
+  "を"
+ ],
+ "frameEnd": "値上げする",
+ "sentences": [
+  {
+   "ja": "また、ロイターによると、アナリストの予想する値上げ幅は50%程度であった。"
+  },
+  {
+   "ja": "今回のたばこの価格改定は2003年7月に値上げされて以来のことである。"
+  },
+  {
+   "ja": "神戸新聞、スポーツニッポンによると、日本の石油元売の大手各社は1日、ガソリンの卸価格を値上げした。"
+  }
+ ],
+ "sense": {
+  "来月": 1,
+  "バス代": 1,
+  "４月": 1,
+  "学校": 1,
+  "エクソン": 1,
+  "刻み": 1,
+  "また、": 1,
+  "今回": 1,
+  "神戸": 1
+ },
+ "kinds": {
+  "エクソン": [
+   "news",
+   "business"
+  ],
+  "刻み": [
+   "news",
+   "business"
+  ],
+  "また、": [
+   "news",
+   "business"
+  ],
+  "今回": [
+   "news",
+   "business"
+  ],
+  "神戸": [
+   "news",
+   "business"
+  ]
+ },
+ "firsts": [
+  "来月から",
+  "バス代が",
+  "学校は",
+  "神戸新聞",
+  "今回の"
+ ],
+ "ask": [
+  {
+   "q": "値上げ or 値上がり?",
+   "p": "値上げ needs someone who decides. 値上がり just happens to the price.",
+   "list": [
+    [
+     "店がパンを値上げする",
+     "the shop puts up the price of bread"
+    ],
+    [
+     "パンが値上がりする",
+     "bread gets dearer"
+    ]
+   ]
+  },
+  {
+   "q": "Check my sentence",
+   "try": true
+  },
+  {
+   "q": "Verbs that go with it",
+   "list": [
+    [
+     "値上げを発表する",
+     "announce a price increase"
+    ],
+    [
+     "値上げに踏み切る",
+     "go ahead with a price increase"
+    ],
+    [
+     "値上げを見送る",
+     "decide against a price increase for now"
+    ]
+   ]
+  }
+ ],
+ "check": [
+  {
+   "id": "yachin",
+   "tag": "particle",
+   "sense": 1,
+   "t": [
+    "家賃",
+    "値上げする"
+   ],
+   "en": "raise the rent",
+   "o": [
+    "を",
+    "が"
+   ],
+   "ok": 0,
+   "why": "Someone raises it, so the rent takes を."
+  },
+  {
+   "id": "yen",
+   "tag": "transitivity",
+   "t": [
+    "不作で米が",
+    "した"
+   ],
+   "en": "rice went up because of a bad harvest",
+   "o": [
+    "値上げ",
+    "値上がり"
+   ],
+   "ok": 1,
+   "why": "Nobody decided it. The price went up by itself: 値上がり."
+  },
+  {
+   "id": "fare",
+   "tag": "word choice",
+   "sense": 1,
+   "t": [
+    "バス代が",
+    "になった"
+   ],
+   "en": "bus fares went up",
+   "o": [
+    "値上げ",
+    "値上がり"
+   ],
+   "ok": 0,
+   "why": "The bus company decided it: 値上げになる. 値上がり goes with する instead."
+  },
+  {
+   "id": "wage",
+   "tag": "word choice",
+   "t": [
+    "社員の",
+    ""
+   ],
+   "en": "a pay rise for the staff",
+   "o": [
+    "値上げ",
+    "賃上げ"
+   ],
+   "ok": 1,
+   "why": "People have wages, not prices: 賃上げ."
+  },
+  {
+   "id": "flat",
+   "tag": "pitch",
+   "t": [
+    "ねあげ",
+    ""
+   ],
+   "en": "Where does the voice drop?",
+   "o": [
+    "after あ",
+    "it stays up"
+   ],
+   "ok": 1,
+   "why": "ねあげ is flat, [0]. The voice rises after ね and never drops."
+  }
+ ],
+ "pictures": {
+  "open": {
+   "work": "met-55238",
+   "why": "The Mitsui shop in Edo. Its signs promise cash prices, and everything here is going up: men, roof, kites."
+  },
+  "bus": {
+   "work": "met-55340",
+   "why": "It shows the thing itself in its first years: a horse bus in Tokyo, about 1873. The sentence is a modern one."
+  },
+  "bales": {
+   "work": "nmaa-F1904.132",
+   "why": "Bales of rice stacked high, by Hokusai. The price of rice made news in Edo, and it still does."
+  },
+  "pipe": {
+   "work": "cma-1930.219",
+   "why": "It shows the thing itself: tobacco, and the long pipe it was smoked in."
+  },
+  "cloth": {
+   "work": "nmaa-F1904.215",
+   "why": "A cloth seller with his abacus beside him, ready to be asked the price."
+  },
+  "kites": {
+   "work": "met-37222",
+   "why": "上げる, to raise, is the second half of 値上げ. You fly a kite with the same verb; careful writing spells that one 揚げる."
+  },
+  "carp": {
+   "work": "cma-1940.1049",
+   "why": "Only a figure for up and down. Someone has to decide a 値上げ. A price that climbs by itself, as the carp does, is 値上がり."
+  }
+ }
+}

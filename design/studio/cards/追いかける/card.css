@@ -1,0 +1,17 @@
+/* 追いかける. The word runs down the sky in step with the dyke; the hat is always one screen ahead. */
+html, body { background: #0d1a2c; }
+body { color: #17181a; }
+#open { height: 746u; background: #ebe4c9; }
+#meaning { height: 326u; background: #cac0a9; }
+.say { position: absolute; left: 290u; top: 122u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GME, GM, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#hat { position: absolute; left: 25u; top: 196u; width: 66u; height: 106u; touch-action: manipulation; transform-origin: 50% 50%; }
+#hat img { width: 62u; display: block; transform: rotate(-62deg); }
+#kite { height: 845u; background: #2f5c80; color: #f3ecd6; }
+#dream { height: 578u; background: #373e33; color: #ece2c9; }
+#sentence .h { color: var(--red-on-dark); }
+#kanji { height: 634u; background: #ccbda0; }
+#sentence { height: 648u; background: #46322a; color: #f0e4cf; }
+#chased { height: 528u; background: #cfc3ac; }
+#caught { height: 519u; background: #cdaa6e; }
+#credits { color: #cfc8b6; font-family: GME, GM, JP, serif; } #credits b { color: #f3ecd6; font-weight: 600; } #credits cite { font-style: normal; }

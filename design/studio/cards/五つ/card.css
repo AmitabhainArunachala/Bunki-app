@@ -1,0 +1,27 @@
+/* 五つ. What comes after four. */
+html,body{background:#171310}
+#open{height:696u;background:#eaeaea;color:#151a19}
+#open>img{top:0}
+#open>.front{left:93.33u;top:156.67u;width:203.33u;pointer-events:none;z-index:2}
+#word{z-index:1;transition:transform 2.2s cubic-bezier(.2,.05,.2,1)}
+#open .n{z-index:3;transition:opacity .35s}
+#open .n i{font-weight:800}
+#open .n2{color:#f4f6ec}
+#open.hid #word{transform:translateY(190u);visibility:hidden}
+#open.back #word{transform:translateY(190u);transition:none}
+#open.c0 .n1,#open.c0 .n2,#open.c0 .n3,#open.c0 .n4,#open.c1 .n2,#open.c1 .n3,#open.c1 .n4,#open.c2 .n3,#open.c2 .n4,#open.c3 .n4{opacity:0}
+#count{height:520u;background:#23312c;color:#eef1e6;--red:#ff6a42}
+.say{position:absolute;left:20u;top:186u;min-height:44u;font:540 19u/23u GM,GME,serif;text-decoration:underline;text-underline-offset:5u;text-decoration-thickness:1u}
+#use{height:576u;background:#f3b52f;color:#1b1206;--red:#a01204}
+#people{height:608u;background:#cdb797;color:#15100b}
+#age{height:554u;background:#a9c6cd;color:#13201f;--red:#990f02}
+#age>img{left:-42u;top:22u;width:474u}
+#friend{height:940u;background:#17120e;color:#f3e8d4;--red:#ff6035}
+#friend>img{top:363u}
+#hour{height:1034u;background:#12336a;color:#f6efdc;--red:#ff7a4d}
+#round{height:430u;background:#f3efe4;color:#16130f}
+#round .low{position:absolute;left:0;top:250u;width:390u;height:180u;background:#16130f}
+#round .out,#round .p:last-child{color:#f3efe4}
+#story{height:1090u;background:#dcd7c4;color:#14110d}
+#credits{color:#d9cfba}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}
+@media (prefers-reduced-motion:reduce){#w *{transition:none!important;animation:none!important}}

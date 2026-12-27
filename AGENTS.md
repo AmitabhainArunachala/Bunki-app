@@ -1,6 +1,10 @@
 # Bunki / KAIRO development and releases
 
+> **Design:** Everything about how Bunki looks is in one folder, [`design/`](design/README.md): the target, the card studio, the brush library and the archive of older looks. New design work goes there, not in `docs/`.
+>
 > **Look:** [`design/target/README.md`](design/target/README.md) is the visual target for every screen, set by the owner on 2026-12-22. Read it first; it outranks every older look in this repository. New designs and experiments are welcome above that floor, and borrowed art and texts must be Japanese.
+>
+> **Word cards:** To make, judge or improve the page for one Japanese word, use the skill [`make-word-card`](.agents/skills/make-word-card/SKILL.md) (Claude Code `/make-word-card 夕立`, Codex `$make-word-card 夕立`). Artists, works, sources, techniques and lessons are in [`design/studio/`](design/studio/README.md): ask `node design/studio/studio.mjs`, don't read the folder. No large batch without the owner's word.
 >
 > **Design Law:** Read [`DESIGN-LAW.md`](DESIGN-LAW.md) before changing any learner-facing UI, copy, layout, or visual surface.
 > Never ship raw internal IDs/paths, legalistic disclaimers, redundant component lists, broken preview buttons, or generic SaaS boxes on live screens.

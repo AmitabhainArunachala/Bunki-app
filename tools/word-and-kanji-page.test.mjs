@@ -633,9 +633,23 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
   async function screenInLanguage(page, screen, lang, width, when = '') {
     await ready(page, screen, width);
     const marks = sealsOf(screen, width);
-    const seals = await page.evaluate(sealCaptions, Object.keys(marks));
+    let seals, items;
+    // a new screen's marks come apart up to 120 ms after it is drawn: the page's 藍 leaves (look-seal.js) and 試 moves
+    // to its place (prototype-layer.mjs). Marks that stay on each other still fail, by name
+    await expect
+      .poll(
+        async () => {
+          seals = await page.evaluate(sealCaptions, Object.keys(marks));
+          items = HEAD[screen] ? await page.evaluate(headItems) : [];
+          return [...seals, ...items]
+            .filter((mark) => mark.over?.length)
+            .map((mark) => `${mark.selector ?? mark.role} over ${mark.over.join(', ')}`);
+        },
+        { timeout: 5000, message: `${screen}${when}` },
+      )
+      .toEqual([]);
     return {
-      ...(HEAD[screen] ? headInLanguage(await page.evaluate(headItems), screen, lang, when) : {}),
+      ...(HEAD[screen] ? headInLanguage(items, screen, lang, when) : {}),
       ...inLanguage(seals, marks, screen, lang, width, when),
     };
   }

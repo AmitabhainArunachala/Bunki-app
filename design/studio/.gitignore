@@ -1,0 +1,8 @@
+# made on the spot by studio.mjs, never kept
+cards/*/build/
+cards/*/raw/
+shelf/sheets/
+.pending/
+brush/out/
+# the scans themselves, which cut.mjs fetches again
+brush/raw/

@@ -1,0 +1,143 @@
+[
+ {
+  "name": "White herons on a rock",
+  "idea": "A row of white herons sits pressed together with heads down, and nothing moves.",
+  "works": [
+   {
+    "id": "nmaa-F1894.31",
+    "title": "White Herons",
+    "maker": "not known (a red seal is on the painting)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Hisanaga Kiei 久永其頴, regular-script Thousand Characters, 1893, National Diet Library, Japan, pid 853380"
+   },
+   {
+    "letter": "か",
+    "hand": "Ministry of Education school copybook 国定教科書, 1918, Hiroshima University Library, 4178. The book has が: its two voicing dots are left off, the strokes of か are as written"
+   }
+  ],
+  "doubt": "The silk is a warm tan and could remind the owner of the beige he is tired of. The painter is unknown, and the round red seal is a second bright spot."
+ },
+ {
+  "name": "Snow falling on a temple",
+  "idea": "Snow falls on an empty temple yard, two people walk away, and the word is as white as the snow.",
+  "works": [
+   {
+    "id": "chsdm-1960-68-1",
+    "title": "Snow scene at Gongen Temple of Nezu",
+    "maker": "Kawase Hasui 川瀬巴水 (1883-1957)",
+    "date": "ca. 1920",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Iwaya Ichiroku 巌谷一六, Thousand Characters (regular volume), 1881-82, National Diet Library, Japan, pid 853598"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "doubt": "It could also stand for \"snow\". White letters on grey-blue have less punch than black ones, and か is the weaker of the two."
+ },
+ {
+  "name": "A face with closed eyes",
+  "idea": "A carved face with lowered eyes and a shut mouth comes out of the black and says nothing.",
+  "works": [
+   {
+    "id": "nmaa-F1902.88",
+    "title": "Gyodo mask",
+    "maker": "not known",
+    "date": "17th century or earlier",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Kusakabe Meikaku 日下部鳴鶴, regular-script Thousand Characters, 1884, National Diet Library, Japan, pid 853812"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "doubt": "The mouth turns down, so some people may see sad or stern before quiet. The black round the mask is the photograph's own, and the page goes on in the same plain black above and below it."
+ },
+ {
+  "name": "A station in the snow",
+  "idea": "One lamp, one bench and one line of footprints in the snow.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Iwaya Ichiroku 巌谷一六, Thousand Characters (regular volume), 1881-82, National Diet Library, Japan, pid 853598"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. A country railway platform at night in thick snow. One lamp, one empty bench, one line of footprints that stops at the edge. The rails vanish under the snow. Almost everything is indigo and paper white, with a single small warm light. Keep dark falling snow in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "It could also stand for snow."
+ },
+ {
+  "name": "A cat on an empty highway",
+  "idea": "A cat sits alone on an empty city highway at night.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Iwaya Ichiroku 巌谷一六, Thousand Characters (regular volume), 1881-82, National Diet Library, Japan, pid 853598"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "bytedance/seedream/v5.5/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Four in the morning. An empty elevated highway curves through a huge sleeping city, not one car on it. A single cat sits in the middle of the road, seen small from behind, looking down the empty lanes. Rows of dark windows, one of them lit. Thin mist, no wind, nothing moves. Keep empty deep-blue sky before dawn in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "It could also stand for alone, or night."
+ },
+ {
+  "name": "An empty bath house in the morning",
+  "idea": "Morning light in an empty bath house, and one drop about to fall from the tap.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Iwaya Ichiroku 巌谷一六, Thousand Characters (regular volume), 1881-82, National Diet Library, Japan, pid 853598"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. An old public bath in the early morning before it opens. Nobody is there. The big tiled pool is filled to the brim and perfectly still, like glass, and mirrors the high windows. One wooden bucket stands on the wet tiles. One drop hangs from a brass tap. Pale blue-green tiles, soft morning sun, a little steam. Keep the plain pale wall and window light in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "It could also stand for bath."
+ }
+]

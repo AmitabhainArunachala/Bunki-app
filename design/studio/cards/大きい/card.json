@@ -1,0 +1,449 @@
+{
+  "word": "大きい",
+  "reading": "おおきい",
+  "made_by": "maker-大きい",
+  "tier": "picture",
+  "state": "ready",
+  "line": "One thing is so big that everything beside it turns small.",
+  "idea": "A black 大 too wide for the phone stands over seven tiny 大 and a riverbank of ant-sized travellers, and every section after it holds one more thing that is too big for the space it is given.",
+  "acts": "The giant 大 straddles a river crossing where people are specks. Then a carp dwarfs Mount Fuji, two wrestlers stand with their legs wide like 大, a thunder god roars, a big whale dives past a small one, and a snowball grows as it is pushed.",
+  "directions": [
+    {
+      "idea": "A black 大 wider than the phone towers over seven tiny 大, on a print where the people are ant-sized too",
+      "expected": 0.35,
+      "chosen": true,
+      "why": "The owner picked the giant and the seven small ones. The size of the letter is the meaning, and the print now says it a second time."
+    },
+    {
+      "idea": "大 standing like a giant over a temple gate with people under it",
+      "expected": 0.4,
+      "chosen": false,
+      "why": "Another session’s page for the same word already opens this way."
+    },
+    {
+      "idea": "A great wave with the word riding on it",
+      "expected": 0.75,
+      "chosen": false,
+      "why": "The best-known print there is. It says wave before it says big, and the letter fights it."
+    },
+    {
+      "idea": "The whale alone, longer than the screen, with a small 大きい beside it",
+      "expected": 0.45,
+      "chosen": false,
+      "why": "Strong, but it says whale first. Kept for its own section."
+    },
+    {
+      "idea": "Only a corner of the 大 fits on the screen, on a bare ground",
+      "expected": 0.3,
+      "chosen": false,
+      "why": "Too big to read: a learner could not tell which character it is."
+    }
+  ],
+  "moves": [
+    "one-giant",
+    "object-fills-the-wall",
+    "whole-length-object",
+    "turns-as-it-is-read"
+  ],
+  "grounds": [
+    "blue river and pale sand",
+    "mauve sky, then blue and green",
+    "old brown floor",
+    "black",
+    "paper and black ink",
+    "grey snowy sky and snow"
+  ],
+  "season": "",
+  "works": [
+    "chsdm-1948-134-24",
+    "chsdm-1941-31-297",
+    "nmaa-F1903.100",
+    "cma-1988.23.2.19",
+    "met-78696",
+    "met-36680"
+  ],
+  "texts": [],
+  "hands": [
+    "hisanaga-kiei",
+    "maki-ryotan",
+    "kusakabe-meikaku",
+    "sase-tokusho",
+    "iwaya-ichiroku",
+    "maki-ryoko",
+    "murata-kaiseki",
+    "azuma-yoshisada"
+  ],
+  "lessons": [
+    "picture-is-the-word",
+    "several-works",
+    "printed-form-too",
+    "idea-to-the-foot"
+  ],
+  "plan_changes": [
+    {
+      "what": "The ground of the opening changed from the gold screen nmaa-F1908.182 to Hiroshige’s Oi River crossing at Shimada, chsdm-1948-134-24. The giant 大 and the seven small ones stay as the owner picked them.",
+      "why": "離れる keeps the gold screen, and gold said nothing about size. In this print the people are the size of ants, so between the giant’s feet the picture itself says big. The river gives strong blue at the top and the bare sand at the foot lets the seven small ones read.",
+      "tried": "Side by side with the same letters: Hokusai’s red Fuji (as strong, but 同じ already shows that print twice), Kuniyoshi’s moon (its two men crowd the legs), Hiroshige’s Satta wave and Hokusai’s Great Wave (the letter fights them), a snow valley (the small ones vanish in the river), Hiroshige’s Hara, his ferry at Kuwana and Hokusai’s giant beam (busy behind the small ones), and three crops of this one."
+    }
+  ],
+  "openings": [
+    {
+      "work": "chsdm-1948-134-24",
+      "hand": "hisanaga-kiei over seven others",
+      "chosen": true,
+      "why": "Ant-sized people between the giant’s feet, strong blue, clear sand for the seven."
+    },
+    {
+      "work": "nmaa-F1908.182",
+      "hand": "the same",
+      "chosen": false,
+      "why": "The owner’s pick, but 離れる keeps this gold screen."
+    },
+    {
+      "work": "cma-1930.189",
+      "hand": "the same",
+      "chosen": false,
+      "why": "The 大 sits on the mountain, but 同じ shows this print twice."
+    },
+    {
+      "work": "cma-1930.202",
+      "hand": "the same",
+      "chosen": false,
+      "why": "The two men are large and crowd the legs."
+    },
+    {
+      "work": "chsdm-1941-31-299",
+      "hand": "the same",
+      "chosen": false,
+      "why": "Tiny people, but the ground is mostly beige."
+    },
+    {
+      "work": "cma-1930.180.b",
+      "hand": "the same",
+      "chosen": false,
+      "why": "Calm, but the small ones are lost on the dark river."
+    }
+  ],
+  "sections": [
+    {
+      "id": "open",
+      "role": "the word, its reading and meaning",
+      "works": [
+        "chsdm-1948-134-24"
+      ],
+      "text": [
+        "大",
+        "大きい"
+      ]
+    },
+    {
+      "id": "fish",
+      "role": "a sentence: 大きい at the end",
+      "works": [
+        "chsdm-1941-31-297"
+      ],
+      "text": [
+        "この魚は大きい。"
+      ]
+    },
+    {
+      "id": "kanji",
+      "role": "the kanji and two words with it",
+      "works": [
+        "nmaa-F1903.100"
+      ],
+      "text": [
+        "大",
+        "大人",
+        "大切"
+      ]
+    },
+    {
+      "id": "loud",
+      "role": "use: a loud voice",
+      "works": [
+        "cma-1988.23.2.19"
+      ],
+      "text": [
+        "声が大きい"
+      ]
+    },
+    {
+      "id": "whale",
+      "role": "use: the bigger one of two",
+      "works": [
+        "met-78696"
+      ],
+      "text": [
+        "大きい方",
+        "小さい方"
+      ]
+    },
+    {
+      "id": "snow",
+      "role": "use: 大きな before a noun, and 大きくなる",
+      "works": [
+        "met-36680"
+      ],
+      "text": [
+        "大きな雪玉",
+        "大きくなる"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "says": "大きい おおきい: big, large",
+      "source": "JMdict in Bunki dictionary, studio context 大きい, meaning",
+      "kind": "fact"
+    },
+    {
+      "says": "この魚は大きい。 This fish is big.",
+      "source": "example bank in Bunki dictionary, studio context 大きい, sentence 131",
+      "kind": "fact"
+    },
+    {
+      "says": "大 began as a person, seen from the front",
+      "source": "https://ja.wiktionary.org/wiki/%E5%A4%A7, 字源: 象形。正面を向いた大人を象る, citing 季旭昇; and https://en.wiktionary.org/wiki/%E5%A4%A7, a standing person facing forward (both read 2026-12-25)",
+      "kind": "fact"
+    },
+    {
+      "says": "大 is read ダイ and タイ, and おお in 大きい",
+      "source": "KANJIDIC in Bunki dictionary, studio context 大きい, kanji entry",
+      "kind": "reading"
+    },
+    {
+      "says": "大人 おとな an adult",
+      "source": "JMdict in Bunki dictionary, studio context 大人",
+      "kind": "fact"
+    },
+    {
+      "says": "大切 たいせつ important",
+      "source": "JMdict in Bunki dictionary, studio context 大切",
+      "kind": "fact"
+    },
+    {
+      "says": "The two men on the screen are wrestlers at practice",
+      "source": "The museum’s title and description, in design/studio/shelf/works.tsv, nmaa-F1903.100",
+      "kind": "fact"
+    },
+    {
+      "says": "声が大きい: to have a loud voice; with 声 or 音, 大きい means loud",
+      "source": "Bunki word guide for 大きい, phrases and usage notes; JMdict gives the sense loud",
+      "kind": "fact"
+    },
+    {
+      "says": "大きい方 the bigger one, 小さい方 the smaller one",
+      "source": "Bunki dictionary, studio context 大きい, phrases",
+      "kind": "fact"
+    },
+    {
+      "says": "The book shows a bigger and a smaller whale",
+      "source": "Seen in the print; https://www.metmuseum.org/art/collection/search/78696, read through collectionapi.metmuseum.org 2026-12-25",
+      "kind": "fact"
+    },
+    {
+      "says": "大きな雪玉 a big snowball",
+      "source": "JMdict: 雪玉 ゆきだま, snowball (https://jisho.org/word/雪玉); in use in Tatoeba 8593150: トムはメアリーに雪玉を投げた。 大きな stands before a noun: Bunki word guide for 大きい",
+      "kind": "fact"
+    },
+    {
+      "says": "大きくなる: to get bigger, to grow up",
+      "source": "JMdict in Bunki dictionary, studio context 大きくなる",
+      "kind": "fact"
+    },
+    {
+      "says": "The print shows a giant snowball being made",
+      "source": "The museum’s title, https://www.metmuseum.org/art/collection/search/36680, read through collectionapi.metmuseum.org 2026-12-25",
+      "kind": "fact"
+    }
+  ],
+  "changed": "All the pictures are cropped. The giant 大 and seven small ones were laid over the river print, and one 大 over the wrestlers’ screen. Azuma’s copybook prints white on black, and here it is black. The whale pages were turned on their side.",
+  "wanted": [],
+  "not_checked": [
+    "The museum’s own pages for the river, the carp and the wrestlers would not open (a robot check). Holder, number, date and terms were read in the Smithsonian’s open records, linked beside each work.",
+    "The carp print’s own title, 水道橋駿河台, was read off its label in the print. The shelf gives only the series.",
+    "小さい方 is the plain counterpart of 大きい方 and was written for this page.",
+    "No native reader has seen the page.",
+    "Drawn and photographed in Chromium only, never on a phone."
+  ],
+  "also_red": [
+    "大きな",
+    "大",
+    "き",
+    "く"
+  ],
+  "adds": {
+    "people": [
+      {
+        "id": "settan",
+        "name": "Hasegawa Settan",
+        "ja": "長谷川雪旦",
+        "lived": "1778-1843",
+        "does": "painter, illustrator",
+        "known_for": "the pictures in the guidebook Edo meisho zue"
+      },
+      {
+        "id": "toyokuni",
+        "name": "Utagawa Toyokuni I",
+        "ja": "初代歌川豊国",
+        "lived": "1769-1825",
+        "does": "print designer",
+        "known_for": "actors and women in fashion"
+      }
+    ],
+    "texts": [],
+    "moves": [],
+    "works": [
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "chsdm-1948-134-24",
+        "title": "Shimada, Travelers Crossing the Oigawa, in The Fifty-Three Stations of the Tokaido",
+        "maker": "hiroshige",
+        "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+        "date": "ca. 1834",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1948-134-24",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97954",
+        "terms": "CC0 in Smithsonian Open Access; its open record is in https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/5a.txt, read 2026-12-25",
+        "japanese": "Japanese print designer; the text on the sheet is Japanese",
+        "shows": [
+          "river",
+          "sandbank",
+          "travellers",
+          "porters"
+        ],
+        "acts": "A great river and its bank, with whole crowds of people no bigger than ants.",
+        "crop": "740,84,964,1770: the middle, clear of title and signature",
+        "px": "3000 across",
+        "watch": "Pines stand at the lower right and the crowd fills the middle; the left foot is bare sand.",
+        "ja": "東海道五拾三次之内 嶋田 大井川駿岸"
+      },
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "chsdm-1941-31-297",
+        "title": "One Hundred Famous Views of Edo: Suidobashi, Surugadai",
+        "maker": "hiroshige",
+        "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+        "date": "1857",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-297",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74755",
+        "terms": "CC0 in Smithsonian Open Access; its open record is in https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/d0.txt, read 2026-12-25",
+        "japanese": "Japanese print designer; the text on the sheet is Japanese",
+        "shows": [
+          "carp streamer",
+          "fuji",
+          "river",
+          "bridge"
+        ],
+        "acts": "A black carp fills the sheet from top to foot, and Mount Fuji is small under its fin.",
+        "crop": "229,169,1820,3865: the carp whole, without the title",
+        "px": "2863 across",
+        "watch": "The signature stands at the lower left, against the carp.",
+        "ja": "名所江戸百景 水道橋駿河台"
+      },
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "nmaa-F1903.100",
+        "title": "Two-panel screen depicting wrestlers",
+        "maker": "unknown",
+        "maker_as_given": "",
+        "date": "17th century",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1903.100",
+        "page": "https://asia.si.edu/object/F1903.100/",
+        "terms": "CC0 in Smithsonian Open Access; its open record is in https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/dc.txt, read 2026-12-25",
+        "japanese": "Japanese painting; no text",
+        "shows": [
+          "wrestlers",
+          "sumo",
+          "courtyard"
+        ],
+        "acts": "Two men stand with arms out and legs wide, in the very shape of 大.",
+        "crop": "870,812,980,1088: the two at practice and the floor below",
+        "px": "2537 across",
+        "watch": "Only 980 pixels fill the phone, so it is a little soft at 3x. The fold of the screen runs through it."
+      },
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "cma-1988.23.2.19",
+        "title": "Flowers of a Hundred Worlds (Momoyogusa): God of Thunder (Raijin)",
+        "maker": "sekka",
+        "maker_as_given": "Kamisaka Sekka (1866–1942)",
+        "date": "1909–10",
+        "holder": "Cleveland Museum of Art",
+        "number": "1988.23.2.19",
+        "page": "https://www.clevelandart.org/art/1988.23.2.19",
+        "terms": "CC0 in the museum’s Open Access data (openaccess-api.clevelandart.org, read 2026-12-25)",
+        "japanese": "Japanese designer; no text",
+        "shows": [
+          "thunder god",
+          "open mouth",
+          "drumsticks"
+        ],
+        "acts": "He roars with his whole face, and his hair blows out of the picture.",
+        "crop": "1054,62,1737,2182: the god, without his drums",
+        "px": "3400 across",
+        "watch": "The fold of the album runs down the middle.",
+        "ja": "百々世草 雷神"
+      },
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "met-78696",
+        "title": "Whales and Whale Oil (Jokō roku)",
+        "maker": "settan",
+        "maker_as_given": "Hasegawa Settan 長谷川雪旦 (1778–1843)",
+        "date": "1826",
+        "holder": "The Metropolitan Museum of Art",
+        "number": "2013.806",
+        "page": "https://www.metmuseum.org/art/collection/search/78696",
+        "terms": "CC0: marked public domain in the museum’s Open Access data (isPublicDomain true, collectionapi.metmuseum.org, read 2026-12-25)",
+        "japanese": "Japanese book; the labels are Japanese",
+        "shows": [
+          "whale",
+          "book spread"
+        ],
+        "acts": "A big whale runs across two pages with a small one beside it. Turned, it is longer than the screen.",
+        "crop": "490,1480,3070,925: inside the printed frame, turned a quarter to the left",
+        "px": "4000 across",
+        "watch": "The gutter of the book cuts both whales. The labels lie on their side when it is turned.",
+        "ja": "除蝗録"
+      },
+      {
+        "credit": "CC0",
+        "state": "checked",
+        "id": "met-36680",
+        "title": "Courtesans and Attendants Making a Giant Snowball",
+        "maker": "toyokuni",
+        "maker_as_given": "Utagawa Toyokuni I (1769–1825)",
+        "date": "ca. 1796",
+        "holder": "The Metropolitan Museum of Art",
+        "number": "JP203",
+        "page": "https://www.metmuseum.org/art/collection/search/36680",
+        "terms": "CC0: marked public domain in the museum’s Open Access data (isPublicDomain true, collectionapi.metmuseum.org, read 2026-12-25)",
+        "japanese": "Japanese print designer; the text is the signature",
+        "shows": [
+          "snowball",
+          "snow",
+          "girls"
+        ],
+        "acts": "Girls lean into a snowball almost as tall as they are.",
+        "crop": "620,62,1092,1834: the girls and the ball",
+        "px": "3966 across",
+        "watch": "Two sheets meet inside the ball.",
+        "ja": "雪こかし"
+      }
+    ]
+  },
+  "cost": {
+    "tokens": 1290355,
+    "minutes": 63,
+    "tries": 3
+  }
+}

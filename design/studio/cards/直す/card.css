@@ -1,0 +1,14 @@
+/* 直す. Every ground is a tone of the work on it. The word is laid into the photograph of the bowl, under its own gold seams. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 668u; background: #232326; }
+#meaning { height: 292u; background: #d6d7d4; }
+.say { position: absolute; left: 20u; top: 230u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#roof { height: 546u; background: #dbc18a; }
+#hair { height: 796u; background: #a58a62; }
+#kanji { height: 656u; background: #2f4358; color: #fffaf0; }
+#big { left: 44u; top: 66u; width: 302u; height: 312u; cursor: pointer; }
+#again { height: 928u; background: #d2c1ad; }
+#gold { height: 912u; background: #fff; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
