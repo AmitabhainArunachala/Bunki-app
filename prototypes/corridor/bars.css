@@ -143,6 +143,21 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
     color: var(--bars-seal-ink) !important;
   }
   @media (max-width: 899.98px) { & > #chrome-keep > .save-bar-word { display: none !important; } }
+  /* Save is the one control whose words the app writes anew: once kept it names the place, and a list's name is as long
+     as its owner made it. So Save is the one that gives way: as wide as the room the others leave and no wider, never
+     under Notes and the report sign, which stand over the bar's end and would take its press. A room's Save then drops
+     its mark by itself (fitChromeKeep), and only what is still too long is cut; a word page's Save is cut inside the
+     name and keeps its mark. */
+  & > :is(#chrome-keep, #sheet-take) { flex-shrink: 1 !important; overflow: hidden !important; }
+  & > #chrome-keep.is-short > .save-bar-verb { flex: 0 1 auto !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  & > #sheet-take > .save-place-said {
+    display: flex !important; flex: 0 1 auto !important; min-width: 0 !important; max-width: 100% !important; overflow: hidden !important;
+  }
+  & > #sheet-take > .save-place-said > *, & > #sheet-take > .save-place-said::after { flex: none !important; white-space: pre !important; }
+  & > #sheet-take > .save-place-said > .save-place-label {
+    display: block !important; flex: 0 1 auto !important; min-width: 0 !important; max-width: 9.5em !important;
+    overflow: hidden !important; text-overflow: ellipsis !important;
+  }
 
   /* language: both are printed in full ink, the one in use is underlined */
   & > .lang-switch > button {
@@ -437,8 +452,10 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
   body:not(.zen) #primary-tabs > .primary-tab:not([hidden]):not([aria-current='page']) { font-weight: 500 !important; }
 }
 
-/* the first screen has no head: its report sign stands just above the stations, clear of them */
-body[data-view='drift']:not(.zen).has-primary-tabs:not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+/* a page with stations and no head (the first screen; the page of one's own texts): the old sheets kept the report sign
+   a slot at the end of the stations, and the stations now take the whole width. It stands just above them, clear of
+   them, and Notes above it (the app places Notes from where the report sign stands). */
+body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
   inset: auto calc(4px + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + 4px) auto !important;
 }
 
