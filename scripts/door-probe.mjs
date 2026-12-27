@@ -89,6 +89,10 @@ async function once() {
         .replace(
           /^function releasePress\(event\) \{/m,
           (m) => `${m} window.__say?.('releasePress ' + (event?.type || 'blur'));`,
+        )
+        .replace(
+          'if (event.isPrimary !== false) pressHeld = true;',
+          (m) => `window.__say?.('the document hears the press'); ${m}`,
         );
       await route.fulfill({ response: answer, body });
     });
