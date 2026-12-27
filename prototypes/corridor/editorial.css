@@ -5597,8 +5597,9 @@ html[data-save-drawer='room'] body.ginga #app > .scale-thread {
    rail a paper hairline on a paper track; a lit hairline at its foot keeps it a band on the deck's lacquer stage (D1).
    Flat: no gradient, the band is one pigment.
    ========================================================================== */
-/* the band's three tokens reach the report door that stands in its end slot (Hfix-1B): one definition, day and night */
-:is(#app .kp-top-study[data-bar='deck'], body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail) {
+/* the band's three tokens reach the three doors that stand in its end slot, the report door (Hfix-1B), Notes and
+   Look: one definition, day and night */
+:is(#app .kp-top-study[data-bar='deck'], body:has(#app :is(.kp-study, .kp-done)) :is(#bunki-reports-root .br-rail, #bunki-prototype-root .pl-rail, #bunki-look-seal)) {
   /* the world's own named pigment (corridor.css's world block --ink, THEME_UI's ink): ベロ藍 #1c2f42 Prussian blue, 墨
      #211e17, 朱's #2b2620 … — the house's --color-ink is a near-black in ベロ藍, so the band reads the world's pigment */
   --deck-band: var(--world-ink, var(--color-ink));
@@ -5611,7 +5612,7 @@ html[data-save-drawer='room'] body.ginga #app > .scale-thread {
   box-shadow: 0 1px 0 rgb(0 0 0 / 22%);
   color: var(--deck-band-ink);
 }
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) :is(#app .kp-top-study[data-bar='deck'], body:has(#app :is(.kp-study, .kp-done)) #bunki-reports-root .br-rail) {
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) :is(#app .kp-top-study[data-bar='deck'], body:has(#app :is(.kp-study, .kp-done)) :is(#bunki-reports-root .br-rail, #bunki-prototype-root .pl-rail, #bunki-look-seal)) {
   /* Material II: the card band's night value, amended — the world's ground 30 % in its own deepest coat, not in black */
   --deck-band: color-mix(in srgb, var(--color-ground) 30%, var(--zen-stage-deep));
   --deck-band-ink: var(--color-ink);
