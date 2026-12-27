@@ -12,7 +12,9 @@ other counts. Still split, the token keeps the rules' choice and is listed under
 Review: where the models' pick is a sense Grok's audits (0315, 2029) show misleads in its sentence, the config names the
 sense that stands and why (source 'review'); the models' picks stay in the receipt. A review may name the gloss the slip
 leads with (lead), a reading the text talks about rather than a word (choice R: 「いちちゅう」とは読まない), and a token
-no round asked about (its receipt has its sentence and no model's pick).
+no round asked about (its receipt has its sentence and no model's pick). Reviews entered since the last build stand in
+sense-sidecar-reviews.json beside this file, in the config's form; every build reads them after the config's own, so a
+rebuild cannot lose them.
 
 Rounds: a later round's task for a token replaces an earlier one's; a token a later round supersedes without a task of
 its own (its reading changed and one sense is left; it is read whole as an expression) has no row.
@@ -36,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 CORRIDOR = HERE.parent
 SIDECAR = CORRIDOR / 'data' / 'articles' / 'senses.json'
 RECEIPTS = HERE / 'sense-sidecar-receipts.json'
+REVIEWS = HERE / 'sense-sidecar-reviews.json'
 DICT = CORRIDOR / 'data' / 'share_alike' / 'dict-v2'
 ARTICLES = CORRIDOR / 'data' / 'articles'
 
@@ -123,7 +126,9 @@ def main():
     # a reviewed row: where the models' pick is a sense Grok's audits (0315, 2029) show misleads in its sentence, the
     # reviewer's sense stands, with the reason; the models' picks stay in the receipt. Its glosses are the served
     # dictionary's; a token no round asked about gets a receipt of its own (its sentence, no model's pick)
-    for review in config.get('review', []):
+    named = {(review['passage'], review['index']) for review in config.get('review', [])}
+    later = [review for review in json.loads(REVIEWS.read_text('utf-8'))['review'] if (review['passage'], review['index']) not in named]
+    for review in config.get('review', []) + later:
         key = (review['passage'], review['index'])
         if key not in final:
             sentence, surface = sentence_of(*key)
