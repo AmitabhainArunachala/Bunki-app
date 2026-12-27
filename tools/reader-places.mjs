@@ -1,7 +1,8 @@
 /* global URL */
 /** The reader's own functions over the real articles, the whole dictionary with its details and the sense sidecar, in
  * a VM: what a tap on a place opens (the reader's door, its entry node) and whether Save would keep the sentence there
- * for a word (ownSentenceExample). No browser. One instance holds about 100 MB; tests share it through `readerPlaces`. */
+ * for a word (ownSentenceExample). No browser: where the app asks the page which tokens a drawn word spans, the rows the
+ * reader would draw answer. One instance holds about 100 MB; tests share it through `readerPlaces`. */
 import { readFileSync } from 'node:fs';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
@@ -68,9 +69,23 @@ export function makeReaderPlaces() {
     senseSidecar: json('data/articles/senses.json').articles,
     exampleDesk: {},
   };
+  const opened = new Map();
+  const state = {};
+  // The page, as far as the reader asks it: the drawn word over a token of the article that is open, with the last
+  // token it spans (readerTokenAt reads data-index-end).
+  const document = {
+    querySelector(selector) {
+      const at = Number(/^#reader \.tok\[data-index="(\d+)"\]$/u.exec(selector)?.[1] ?? NaN);
+      const row = opened.get(state.passageId)?.rows.find((drawn) => drawn.index === at);
+      if (!row) return null;
+      const end = row.token.readerSourceEnd;
+      return { dataset: { index: String(at), ...(end > at ? { indexEnd: String(end) } : {}) } };
+    },
+  };
   const env = {
     D,
-    S: {},
+    S: state,
+    document,
     TOKEN_CONTEXT: new WeakMap(),
     READER_SENSE_OFFSETS,
     readerStudyNote: () => null,
@@ -89,7 +104,6 @@ export function makeReaderPlaces() {
   ].join('\n');
   const reader = new Function(...Object.keys(env), source)(...Object.values(env));
   const files = new Map(json('data/articles/index.json').articles.map((row) => [row.id, row.file]));
-  const opened = new Map();
   /** An article as the app holds it once it is read: its tokens marked, and the rows the reader draws. */
   const article = (id, made = null) => {
     if (!opened.has(id)) {
@@ -132,15 +146,18 @@ export function makeReaderPlaces() {
       const row = rowAt(id, at);
       return reader.readerEntryNode(row.token, row.index, article(id).passage);
     },
-    /** The sentence Save would keep for `word` opened from place `at`, or null. `desk` false: before the examples are in. */
+    /** The sentence Save would keep for `word` opened from place `at`, or null. `desk` false: before the examples are
+     * in, which happens in the reader, open on that article; so the article is open then, as it is in the app. */
     keeps: (word, id, at, { desk = true } = {}) => {
       const index = rowAt(id, at).index;
       article(id);
       D.exampleDesk = desk ? {} : undefined;
+      if (!desk) state.passageId = id;
       try {
         return reader.ownSentenceExample({ t: 'word', ...word, from: { passage: id, index } });
       } finally {
         D.exampleDesk = {};
+        delete state.passageId;
       }
     },
   };
