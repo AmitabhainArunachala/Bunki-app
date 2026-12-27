@@ -266,6 +266,15 @@ const DEVICES = [
   ],
 ];
 
+// one walk is long for one case: the rooms and an article in the first, the pages that stand over them in the second
+const HALF = PAGES.findIndex(([name]) => name === 'a word kept in a list');
+const WALKS = DEVICES.flatMap(([device, options, sizes]) => [
+  [device, 'the rooms and an article', options, sizes, PAGES.slice(0, HALF)],
+  [device, 'a word, a kanji, a deck and one’s own texts', options, sizes, PAGES.slice(HALF)],
+]);
+// The one failure that says nothing about the app: the browser itself gives up while a page is being opened.
+const BROWSER_GAVE_UP = /WebKit encountered an internal error/u;
+
 describe.skipIf(!BROWSERS).each([
   ['chromium', chromium],
   ['webkit', webkit],
@@ -281,27 +290,30 @@ describe.skipIf(!BROWSERS).each([
     await browser?.close();
   });
 
-  it.each(DEVICES)(
-    'on %s, on every page and at every width',
-    async (_device, options, sizes) => {
+  it.each(WALKS)(
+    'on %s, %s, at every width',
+    async (_device, _part, options, sizes, pages) => {
       const [width, height] = sizes[0];
-      const context = await browser.newContext({
-        viewport: { width, height },
-        serviceWorkers: 'block',
-        ...options,
-      });
-      // silent: nothing is spoken while the pages are walked
-      await context.route('**/v1/audio/**', (route) =>
-        route.request().method() === 'POST' ? route.abort() : route.continue(),
-      );
-      await context.addInitScript(() => {
-        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-      });
-      const page = await context.newPage();
-      page.setDefaultTimeout(30_000);
-      try {
-        // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
-        // (pressed in the page, so the state is reached even where a floating button lies over Save)
+      let context;
+      let page;
+      /** A reader's seat: a fresh context in which a word is kept in a list with a long name, the way a reader does
+       * it: Save, then its menu, New list… (pressed in the page, so the state is reached even where a floating
+       * button lies over Save). */
+      const seat = async () => {
+        context = await browser.newContext({
+          viewport: { width, height },
+          serviceWorkers: 'block',
+          ...options,
+        });
+        // silent: nothing is spoken while the pages are walked
+        await context.route('**/v1/audio/**', (route) =>
+          route.request().method() === 'POST' ? route.abort() : route.continue(),
+        );
+        await context.addInitScript(() => {
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        page = await context.newPage();
+        page.setDefaultTimeout(30_000);
         const press = () => page.evaluate(() => document.querySelector('#sheet-take').click());
         await page.goto(`${origin}/${WORD}&ui=bi`);
         await page.waitForFunction(ready);
@@ -314,6 +326,23 @@ describe.skipIf(!BROWSERS).each([
         await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
         await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
         await page.waitForTimeout(1200);
+      };
+      /** Opens something. If the browser itself gives up on the way, the same is opened once more from a fresh
+       * seat, and only once in a walk; a second time, and every other failure, is the walk's failure. */
+      let freshSeats = 0;
+      const opened = async (open) => {
+        try {
+          await open();
+        } catch (error) {
+          if (!BROWSER_GAVE_UP.test(String(error?.message)) || freshSeats > 0) throw error;
+          freshSeats += 1;
+          await context?.close().catch(() => {});
+          await seat();
+          if (open !== seat) await open();
+        }
+      };
+      try {
+        await opened(seat);
 
         const faults = [];
         const look = async (where) => {
@@ -334,9 +363,11 @@ describe.skipIf(!BROWSERS).each([
           await page.evaluate(scrollPage, false);
         };
 
-        for (const [pageName, go] of PAGES) {
-          await page.setViewportSize({ width, height });
-          await go(page);
+        for (const [pageName, go] of pages) {
+          await opened(async () => {
+            await page.setViewportSize({ width, height });
+            await go(page);
+          });
           await page.waitForFunction(ready);
           await page.waitForTimeout(700);
           for (const [w, h] of sizes) {
@@ -370,10 +401,10 @@ describe.skipIf(!BROWSERS).each([
         }
         expect(faults).toEqual([]);
       } finally {
-        await context.close();
+        await context?.close().catch(() => {});
       }
     },
-    420_000,
+    300_000,
   );
 
   it('on a phone, Notes and the report sign stand on a word’s page where they stand on the article it was opened from', async () => {
