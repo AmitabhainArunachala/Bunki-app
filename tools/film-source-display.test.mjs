@@ -246,7 +246,7 @@ test('A bookmark phrase stops on both sides of the chapter heading in ごん狐'
 test('A new bookmark writes exactly the original source digest and span and refuses replaced slots', async () => {
   const { id, row, original, api, context } = readerFixture();
   await api.ensureArticle(row);
-  let index = 44,
+  let index = null,
     writable = true;
   const nodes = [];
   const saves = [],
@@ -289,7 +289,7 @@ test('A new bookmark writes exactly the original source digest and span and refu
     currentRecordNoteView: () => ({ app, epoch: 1, readingViews: [] }),
     document: { getElementById },
     canonicalRecordJson: JSON.stringify,
-    readerTakeCurrent: () => ({ id: row.tokens[index].b, p: id, index }),
+    readerTakeCurrent: () => (index === null ? null : { id: row.tokens[index].b, p: id, index }),
     crypto: globalThis.crypto,
     readingExpected: () => ({}),
     readingPlaceFailure(note, error) {
@@ -307,6 +307,17 @@ test('A new bookmark writes exactly the original source digest and span and refu
   const button = getElementById('reader-place-save'),
     note = getElementById('reader-place-note');
   const here = getElementById('reader-place-here');
+  // the button says itself what is missing, and then what it keeps: no sentence stands under it
+  api.updateReaderPlaceSave();
+  assert.equal(button.textContent, 'Touch a word to bookmark it');
+  assert.equal(button.disabled, true);
+  assert.equal(note.textContent, '');
+  assert.equal(here.hidden, true);
+  index = 44;
+  api.updateReaderPlaceSave();
+  assert.equal(button.textContent, 'Bookmark at 時間');
+  assert.equal(button.disabled, false);
+  assert.equal(note.textContent, '');
   assert.equal(here?.textContent, 'Bookmark at 時間');
   assert.equal(here.dataset.quote, '神宮の時間');
   assert.equal(here.getAttribute('aria-label'), 'Bookmark at 時間 · 神宮の時間');
@@ -353,14 +364,15 @@ test('A new bookmark writes exactly the original source digest and span and refu
   assert.equal(here.textContent, `Retry at ${row.tokens[index].b}`);
   index = 31;
   api.updateReaderPlaceSave();
-  assert.match(note.textContent, /映像/u);
+  assert.equal(note.textContent, '');
+  assert.equal(button.textContent, 'Bookmark at 映像');
   assert.equal(here.textContent, 'Bookmark at 映像');
   const pending = button.click();
   index = 44;
   api.updateReaderPlaceSave();
   await pending;
-  assert.match(note.textContent, /時間/u);
-  assert.doesNotMatch(note.textContent, /saved/u);
+  assert.equal(button.textContent, 'Bookmark at 時間');
+  assert.equal(note.textContent, '');
   assert.equal(saves.length, 1);
   writable = false;
   api.updateReadingPlaces(container);

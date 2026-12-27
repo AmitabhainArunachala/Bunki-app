@@ -1,0 +1,376 @@
+/* global document, window, process, innerWidth, innerHeight, URL */
+// No floating button over another button. Three buttons float over the page: Notes, Look and the report sign. Two
+// places were found on the build of 2026-12-27 where one of them took another button's tap:
+//   - a word's page on a phone, the word kept in a list: Save printed the whole of "図書館で出会った言葉 ✓", the head let
+//     every control be as wide as its words, and Save ran under Notes and the report sign. A tap on Save opened Notes;
+//   - the page of one's own texts on a phone: it has the stations and no head. The old sheets kept the report sign a
+//     slot at the end of the stations; the stations now take the whole width, and the sign lay on Me.
+// Save is now the one control of the head that gives way, and the report sign stands above the stations on every
+// page that has them and no head. This walks the pages at the widths of a phone, a tablet and a Mac and asks, at each
+// point of each button, whether a floating button takes the tap the button would have had without it.
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const CORRIDOR = join(REPO, 'prototypes/corridor');
+const BROWSERS = !!process.env.CI || !!process.env.BUNKI_BROWSER;
+
+describe('the rules that keep the floating buttons clear', () => {
+  const css = readFileSync(join(CORRIDOR, 'bars.css'), 'utf8');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, selector, body]) => ({
+    selector: selector.replace(/\/\*[\s\S]*?\*\//gu, '').trim(),
+    body,
+  }));
+
+  it('Save is the control of the head that gives way: it may be narrower than its words, and what is over is cut', () => {
+    const save = rules.filter(({ selector }) => selector === '& > :is(#chrome-keep, #sheet-take)');
+    const body = save.map((rule) => rule.body).join(' ');
+    expect(body).toMatch(/flex-shrink:\s*1\s*!important/u);
+    expect(body).toMatch(/overflow:\s*hidden\s*!important/u);
+  });
+
+  it('the report sign stands above the stations on every page that has them and no head, not on the first screen alone', () => {
+    const above = rules.filter(
+      ({ selector, body }) =>
+        selector.endsWith('> #bunki-reports-root > .br-rail') &&
+        selector.includes('.has-primary-tabs') &&
+        /--primary-tabs-height/u.test(body),
+    );
+    expect(above.length).toBe(1);
+    expect(above[0].selector).toContain(":not(:has(#app > .chrome[data-bar='room']))");
+  });
+});
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
+
+/** The app from its source, with the compiled modules a build would add. */
+function startSite() {
+  const compiled = new Map(
+    buildCorridorModules(REPO).map((entry) => [entry.path.replace(/^\/+/, ''), entry.bytes]),
+  );
+  compiled.set(
+    'build-identity.json',
+    JSON.stringify({ schemaVersion: 1, product: 'KAIRO', files: [] }),
+  );
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
+    const file = resolve(CORRIDOR, rel);
+    if (!file.startsWith(CORRIDOR + sep) || (!compiled.has(rel) && !existsSync(file))) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
+    res.end(compiled.get(rel) ?? readFileSync(file));
+  });
+  return new Promise((done) =>
+    server.listen(0, '127.0.0.1', () =>
+      done({ server, origin: `http://127.0.0.1:${server.address().port}` }),
+    ),
+  );
+}
+
+let server;
+let origin;
+beforeAll(async () => {
+  if (BROWSERS) ({ server, origin } = await startSite());
+}, 120_000);
+afterAll(async () => {
+  await new Promise((done) => (server ? server.close(done) : done()));
+});
+
+/**
+ * Where a floating button takes a button's tap. A point of a button counts when the floating button is what a tap
+ * there reaches, and the button itself would have been reached with the three out of the way: so a button under the
+ * head, under a word's page or scrolled out of sight is not counted, only one a reader could otherwise press.
+ */
+function takenTaps() {
+  const shown = (n) =>
+    n.getClientRects().length > 0 &&
+    n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const floats = [
+    ...document.querySelectorAll('#prototype-open, #bunki-look-seal, #bunki-report-bug'),
+  ].filter(shown);
+  // a floating button and what carries it over the page, up to the body: a tap its carrier catches is lost as well
+  const carried = new Map(
+    floats.map((f) => {
+      const chain = [];
+      for (let n = f; n && n !== document.body; n = n.parentElement) chain.push(n);
+      return [f, chain];
+    }),
+  );
+  const name = (n) =>
+    n.id
+      ? `#${n.id}`
+      : (n.getAttribute('aria-label') || n.textContent || n.className || n.tagName)
+          .trim()
+          .replace(/\s+/gu, ' ')
+          .slice(0, 28);
+  const controls = [
+    ...document.querySelectorAll(
+      'button, a[href], [role="button"], [role="tab"], [role="link"], input, select, textarea, summary',
+    ),
+  ].filter((n) => shown(n) && !floats.some((f) => f === n || f.contains(n) || n.contains(f)));
+  const COLUMNS = 9;
+  const ROWS = 5;
+  const asked = [];
+  for (const control of controls) {
+    const r = control.getBoundingClientRect();
+    const near = floats.filter((f) => {
+      const b = f.getBoundingClientRect();
+      return (
+        Math.min(r.right, b.right) - Math.max(r.left, b.left) >= 1 &&
+        Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) >= 1
+      );
+    });
+    if (!near.length || r.width < 4 || r.height < 4) continue;
+    for (let row = 0; row < ROWS; row += 1) {
+      for (let column = 0; column < COLUMNS; column += 1) {
+        const x = r.left + 1 + ((r.width - 2) * column) / (COLUMNS - 1);
+        const y = r.top + 1 + ((r.height - 2) * row) / (ROWS - 1);
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        const float = hit && near.find((f) => f.contains(hit) || carried.get(f).includes(hit));
+        if (float) {
+          asked.push({
+            control,
+            float,
+            x,
+            y,
+            middle: row === (ROWS - 1) / 2 && column === (COLUMNS - 1) / 2,
+          });
+        }
+      }
+    }
+  }
+  // the three out of the way: what would the tap have reached?
+  const lifted = [...new Set([...carried.values()].flat())];
+  const before = lifted.map((n) => [
+    n.style.getPropertyValue('pointer-events'),
+    n.style.getPropertyPriority('pointer-events'),
+  ]);
+  for (const n of lifted) n.style.setProperty('pointer-events', 'none', 'important');
+  const found = new Map();
+  for (const { control, float, x, y, middle } of asked) {
+    const under = document.elementFromPoint(x, y);
+    if (!under || !control.contains(under)) continue;
+    const key = `${name(float)} over ${name(control)}`;
+    const entry = found.get(key) || {
+      float: name(float),
+      control: name(control),
+      // the head, a word page's bar and the stations stand still: no scrolling frees a button there
+      fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs'),
+      // the path under the head scrolls sideways and keeps room at its end for the report sign
+      path: !!control.closest('.scale-thread'),
+      points: 0,
+      middle: false,
+    };
+    entry.points += 1;
+    entry.middle ||= middle;
+    found.set(key, entry);
+  }
+  lifted.forEach((n, index) => {
+    if (before[index][0]) n.style.setProperty('pointer-events', ...before[index]);
+    else n.style.removeProperty('pointer-events');
+  });
+  return [...found.values()];
+}
+
+/** Scroll what scrolls on this page to its start or to its end. */
+function scrollPage(toEnd) {
+  const scrollers = [
+    document.scrollingElement,
+    ...document.querySelectorAll('#sheet, #app, #app > main, #stroke-page'),
+  ].filter((n) => n && n.scrollHeight - n.clientHeight > 1);
+  for (const n of scrollers) n.scrollTop = toEnd ? n.scrollHeight : 0;
+}
+
+const LIST = '図書館で出会った言葉';
+const WORD = '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD';
+const ready = () => document.body.dataset.ready === '1' || !!document.documentElement.dataset.room;
+
+// each page: its name, and how to get there
+const PAGES = [
+  ['first screen', async (page) => page.goto(`${origin}/?sky=1&ui=bi`)],
+  ['today', async (page) => page.goto(`${origin}/?room=tray&ui=bi`)],
+  ['shelf', async (page) => page.goto(`${origin}/?room=shelf&ui=bi`)],
+  ['learn', async (page) => page.goto(`${origin}/?room=dojo&ui=bi`)],
+  ['me', async (page) => page.goto(`${origin}/?room=me&ui=bi`)],
+  ['an article', async (page) => page.goto(`${origin}/?read=bunki-essay-n1-city&ui=bi`)],
+  [
+    'a word kept in a list',
+    async (page) => {
+      await page.goto(`${origin}/${WORD}&ui=bi`);
+      await page.locator('#sheet-take .save-place-label', { hasText: LIST }).waitFor();
+    },
+  ],
+  [
+    'a word kept in a list, 日本語',
+    async (page) => {
+      await page.goto(`${origin}/${WORD}&ui=ja`);
+      await page.locator('#sheet-take .save-place-label', { hasText: LIST }).waitFor();
+    },
+  ],
+  ['a kanji', async (page) => page.goto(`${origin}/?kanji=%E7%94%9F&ui=bi`)],
+  ['a deck’s front page', async (page) => page.goto(`${origin}/?deck=n2&ui=bi`)],
+  [
+    'one’s own texts',
+    async (page) => {
+      await page.goto(`${origin}/?room=dojo&ui=bi`);
+      await page.waitForFunction(ready);
+      await page.locator('[data-deck="personal"]').first().click();
+      await page.locator('.pc-file').waitFor({ state: 'attached' });
+    },
+  ],
+];
+
+const DEVICES = [
+  [
+    'a phone',
+    { hasTouch: true },
+    [
+      [320, 568],
+      [375, 667],
+      [390, 844],
+      [430, 932],
+    ],
+  ],
+  [
+    'a tablet and a Mac',
+    {},
+    [
+      [820, 1180],
+      [1180, 820],
+      [1440, 900],
+      [1728, 1000],
+    ],
+  ],
+];
+
+describe.skipIf(!BROWSERS).each([
+  ['chromium', chromium],
+  ['webkit', webkit],
+])('no floating button takes another button’s tap · %s', (engineName, engine) => {
+  let browser;
+  beforeAll(async () => {
+    browser = await engine.launch({
+      headless: true,
+      args: engineName === 'chromium' ? ['--mute-audio'] : [],
+    });
+  }, 120_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  it.each(DEVICES)(
+    'on %s, on every page and at every width',
+    async (_device, options, sizes) => {
+      const [width, height] = sizes[0];
+      const context = await browser.newContext({
+        viewport: { width, height },
+        serviceWorkers: 'block',
+        ...options,
+      });
+      // silent: nothing is spoken while the pages are walked
+      await context.route('**/v1/audio/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      );
+      await context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      try {
+        // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
+        // (pressed in the page, so the state is reached even where a floating button lies over Save)
+        const press = () => page.evaluate(() => document.querySelector('#sheet-take').click());
+        await page.goto(`${origin}/${WORD}&ui=bi`);
+        await page.waitForFunction(ready);
+        await page.locator('#sheet-take').waitFor();
+        await page.waitForTimeout(600);
+        await press();
+        await page.waitForTimeout(1200);
+        if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
+        await page.locator('#vocabulary-list-popover.is-drawer #vocabulary-list-new').click();
+        await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
+        await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
+        await page.waitForTimeout(1200);
+
+        const faults = [];
+        const look = async (where) => {
+          for (const end of [false, true]) {
+            await page.evaluate(scrollPage, end);
+            await page.waitForTimeout(120);
+            for (const taken of await page.evaluate(takenTaps)) {
+              // a button of the page can be scrolled clear of a floating one; its middle may not be taken where the
+              // page begins or ends. A button that stands still may not be touched at all.
+              const fault = taken.fixed ? true : !taken.path && taken.middle;
+              if (!fault) continue;
+              faults.push(
+                `${where}${end ? ', scrolled to the end' : ''}: ${taken.float} takes the tap of ${taken.control}` +
+                  ` (${taken.points} of 45 points${taken.middle ? ', its middle among them' : ''})`,
+              );
+            }
+          }
+          await page.evaluate(scrollPage, false);
+        };
+
+        for (const [pageName, go] of PAGES) {
+          await page.setViewportSize({ width, height });
+          await go(page);
+          await page.waitForFunction(ready);
+          await page.waitForTimeout(700);
+          for (const [w, h] of sizes) {
+            await page.setViewportSize({ width: w, height: h });
+            await page.waitForTimeout(350);
+            await look(`${pageName} at ${w}`);
+            if (pageName.startsWith('a word kept in a list')) {
+              // however Save is cut, its words are one line to whoever reads them from the page
+              const said = await page.evaluate(() =>
+                document.querySelector('#sheet-take').innerText.trim(),
+              );
+              if (/\n/u.test(said)) {
+                faults.push(
+                  `${pageName} at ${w}: Save’s words are read in ${said.split('\n').length} lines`,
+                );
+              }
+            }
+            if (pageName !== 'an article') continue;
+            // whatever the app writes into the room's Save, it stays clear: a long place, as after a word is kept
+            const written = await page.evaluate((place) => {
+              const keep = document.querySelector('#chrome-keep');
+              const verb = keep?.querySelector('.save-bar-verb');
+              if (!verb) return false;
+              verb.textContent = `${place} ✓`;
+              keep.setAttribute('aria-pressed', 'true');
+              return true;
+            }, LIST);
+            expect(written, 'the article’s head has its Save').toBe(true);
+            await look(`${pageName} at ${w}, a long place written into Save`);
+          }
+        }
+        expect(faults).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+    420_000,
+  );
+});

@@ -260,14 +260,50 @@ describe('the two rooms', () => {
     assert.deepEqual(pressed, ['good', 'again']);
   });
 
-  test('the four grades and their dates stay, and both rooms say how once', () => {
-    assert.match(player, /\['hard', '難しい'[\s\S]{0,200}\['easy', '簡単'/u);
-    assert.match(player, /fmtWait\(pv\[name\]\)/u);
-    for (const source of [player, corridor]) assert.match(source, /左右をタップ・スワイプ/u);
-    // the review room is dark in every look, so its line takes the room's own light ink, as the buttons' times do
-    assert.match(
-      read('corridor.css'),
-      /body\.zen \.review-quick \{ color: color-mix\(in srgb, var\(--zen-text\)/u,
+  test('the four grades and their dates stay, and the bar under a turned card holds nothing else', () => {
+    // each button says its own name and when the card returns: that is all a listener or a reader needs
+    const node = (tag, cls, ...kids) => ({
+      cls,
+      kids: kids.flat().filter(Boolean),
+      append(...more) {
+        this.kids.push(...more);
+      },
+      setAttribute() {},
+    });
+    const words = (n) => (typeof n === 'string' ? n : n.kids.map(words).join(' '));
+    for (const english of [true, false]) {
+      const box = vm.createContext({
+        ctx: { english, state: { cards: {} }, scheduler: null },
+        fsrsApi: null,
+        RATINGS: {},
+        t: (ja, en) => (english ? (en ?? ja) : ja),
+        el: node,
+        btn: (cls, label, _run, attrs) => Object.assign(node('button', cls, label), attrs),
+        preview: () => ({ again: 60e3, hard: 360e3, good: 600e3, easy: 6912e5 }),
+        fmtWait: (ms) => (ms < 864e5 ? `${ms / 60e3} min` : `${ms / 864e5} days`),
+        commit: () => {},
+      });
+      vm.runInContext(
+        `${corridorDeclarations('decks/player/mount.js', ['GRADES', 'gradeBar'])}
+        ;globalThis.bar = gradeBar('a');`,
+        box,
+      );
+      assert.deepEqual(
+        box.bar.kids.map((kid) => kid.id),
+        ['kp-grade-again', 'kp-grade-hard', 'kp-grade-good', 'kp-grade-easy'],
+      );
+      assert.match(words(box.bar.kids[2]), english ? /^Good 10 min$/u : /正解 10 min$/u);
+    }
+  });
+
+  test('no sentence tells how a card is turned or answered', () => {
+    for (const source of [player, corridor])
+      assert.doesNotMatch(source, /左右をタップ・スワイプ|Tap a side or swipe/u);
+    assert.doesNotMatch(
+      player,
+      /tap the right side|to reveal the answer|右側をタップ|タップして答えを見る/iu,
     );
+    // the button that turns the card has a name of its own
+    assert.match(player, /btn\('kp-reveal', t\("答えを見る"\), reveal/u);
   });
 });

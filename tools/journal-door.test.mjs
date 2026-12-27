@@ -235,13 +235,16 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 45_000);
 
   it.each([
-    ['its click', 'are drawn after it'],
-    ['no click at all', 'are drawn half a second later'],
+    ['its click', 'are drawn after it', 0],
+    ['no click at all', 'are drawn half a second later', 0],
+    ['its click', 'are drawn after it', 900],
+    ['no click at all', 'are drawn half a second later', 900],
   ])(
-    'counts that arrive between the lifted finger and %s %s',
-    async (then) => {
+    'counts that arrive between the lifted finger and %s %s, on a page that stands still for %i ms',
+    async (then, _drawn, still) => {
       // A phone sends the click a moment after the finger is up, and none after a long press. How long that takes
-      // varies, so the case plays the tap.
+      // varies, so the case plays the tap. A page that stands still for longer than the half second may not count
+      // that time: the click is told only once the page goes on.
       const holdCounts = () => {
         const lifted = new Promise((go) => (window.__answer = go));
         const own = window.fetch;
@@ -252,16 +255,19 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       };
       const use = async (page) => {
         await settled(page);
-        const stands = await page.evaluate(async () => {
+        const stands = await page.evaluate(async (still) => {
           // the door that stands now, as in pressDown
           const door = (window.__door = document.querySelector('[data-study-door="write"]'));
           const finger = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch' };
           for (const type of ['pointerdown', 'pointerup'])
             door.dispatchEvent(new window.PointerEvent(type, finger));
           window.__answer();
+          setTimeout(() => {
+            for (const end = Date.now() + still; Date.now() < end;);
+          }, 10);
           await new Promise((go) => setTimeout(go, 120));
           return door.isConnected;
-        });
+        }, still);
         expect(stands).toBe(true);
         // the click lands elsewhere, so the room still stands
         if (then === 'its click') await page.evaluate(() => document.body.click());
