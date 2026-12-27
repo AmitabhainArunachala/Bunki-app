@@ -80,7 +80,7 @@ const names = new Set([
   'advanceReviewSession', 'resetAssessmentQuestionReview', 'commitReviewAction', 'commitDrillGrade', 'commitStandardGrade',
   'renderReview', 'renderReviewUndo', 'renderProbe', 'renderLessons', 'renderSrsPrefs',
   // the review face's audio row: appended by the actual renderReview, a no-op audio boundary here
-  'appendReviewVoice', 'reviewVoiceTarget', 'appendReviewFrontVoice', 'reviewVoiceMark',
+  'appendReviewVoice', 'reviewKanjiReadings', 'reviewVoiceTarget', 'appendReviewFrontVoice', 'reviewVoiceMark',
   // the review's next card by the app's one schedule owner (srs-core.mjs, given to the sandbox below)
   'reviewNextStep', 'reviewPauseTimer', 'srsWordAnswerIdentity',
   'reviewCounts', 'srsCardKind', 'SRS_KINDS',
