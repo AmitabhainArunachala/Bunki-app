@@ -492,6 +492,22 @@ test('a reviewed tag of the article comes before the reader’s door: 注意が�
   }
 });
 
+test('two entries written and read alike: a reviewed tag gives the sentence to one. 謎が解ける is “to be solved”', () => {
+  const R = readerPlaces();
+  const at = ['bunki-essay-n2-silent-amenominakanushi', 405];
+  const solved = { id: '解ける', seq: '1198910', reading: 'とける' };
+  const melt = { id: '解ける', seq: '1546070', reading: 'とける' }; // 溶ける, also written 解ける
+  const door = R.door(...at);
+  assert.deepEqual([door.sense?.seq, door.sense?.why], [solved.seq, ['sidecar:review']]);
+  assert.equal(R.meaning(...at), 'to be solved');
+  // the word as the card itself saves it, which names no entry, and the tagged entry by its number keep the sentence
+  for (const word of [{ id: '解ける' }, solved])
+    for (const kept of keptSentences(word, ...at)) assert.ok(kept?.includes('謎が解ける'), kept);
+  // "to melt" by its number kept it too, before the tag
+  assert.deepEqual(keptSentences(melt, ...at), [null, null]);
+  assert.deepEqual(R.rivals(...at), []);
+});
+
 test('a review entered by hand stands where a rebuild of the sidecar reads it, in the sidecar and in its receipts', () => {
   const sidecar = data('articles/senses').articles;
   const receipts = JSON.parse(

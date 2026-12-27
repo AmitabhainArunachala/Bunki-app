@@ -187,6 +187,7 @@ const offsets = {
     1439,
     1460,
     1538,
+    1560,
     1660
   ],
   "aozora:049966-1": [
@@ -306,6 +307,7 @@ const offsets = {
   ],
   "bunki-essay-n1-kojiki-power": [
     113,
+    145,
     293,
     413,
     422,
@@ -371,6 +373,7 @@ const offsets = {
     730
   ],
   "bunki-essay-n2-myth-to-book": [
+    104,
     369,
     431,
     499
@@ -413,6 +416,7 @@ const offsets = {
     253,
     323,
     389,
+    405,
     666,
     771
   ],
@@ -613,6 +617,8 @@ const offsets = {
   "bunki-read-n2-benzaiten": [
     14,
     28,
+    155,
+    359,
     542
   ],
   "bunki-read-n2-bodhisena": [
@@ -888,7 +894,8 @@ const offsets = {
     238,
     345,
     392,
-    656
+    656,
+    685
   ],
   "global-voices:2026-09-28-65726": [
     22,
@@ -936,7 +943,8 @@ const offsets = {
   "jawiki-news:2026-09-21": [
     116,
     133,
-    138
+    138,
+    219
   ],
   "jawiki:3492442": [
     4,
@@ -1299,7 +1307,8 @@ const offsets = {
   ],
   "wikinews:45089": [
     53,
-    296
+    296,
+    437
   ],
   "wikinews:45095": [
     194,

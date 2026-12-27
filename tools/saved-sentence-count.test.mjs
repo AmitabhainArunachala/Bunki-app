@@ -27,7 +27,7 @@ const CEILING = {
   lost: 193, // Save is offered and keeps no sentence
   early: 43, // … only while the examples are still to come
   noSave: 1482, // the card offers no Save at all
-  rivals: 9, // several entries, each chosen by its number, would all keep the one sentence
+  rivals: 0, // several entries, each chosen by its number, would all keep the one sentence
 };
 
 const R = readerPlaces();

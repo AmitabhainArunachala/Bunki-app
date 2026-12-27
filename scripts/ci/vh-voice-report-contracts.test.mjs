@@ -125,14 +125,16 @@ test('the Sense data inventory is what stands on disk: every file under data/art
   assert.equal(SENSE_DATA_INVENTORY_SHA256, senseDataDigest(SENSE_DATA_INVENTORY));
   assert(SENSE_DATA_INVENTORY.some(([path]) => path.startsWith('data/articles/en/')));
 });
-test('independent Sense registry includes 135 data and 1496 browser rows; Speak actual per-engine assertion coverage', () => {
+test('independent Sense registry includes 135 data and 1505 browser rows; Speak actual per-engine assertion coverage', () => {
   // FULL-R1 D (2026-10-21): + the 28 C4 rows Ladder's sense sidecar adds (1462 → 1490 per engine)
   // M12 (2026-12-25): + the counters 隻, 校 and 択, which now have a full entry (1490 → 1493 per engine);
   // 本 (ほん) takes the place of 匹, whose reading after 2万 is now the voiced びき
   // Saved sentence (2026-12-27): + three senses reviewed by hand, each a row of the sidecar and so a case (1493 → 1496 per
   // engine): 注意がいる is 要る (ise-time 497, feel-jingu-forest 545), 白神山地につぐ is 次ぐ (wikinews:1403 108)
-  assert.equal(voiceReportContracts['sense-truth'].expectedCases('chromium').length, 1631);
-  assert.equal(voiceReportContracts['sense-truth'].expectedCases('all').length, 3127);
+  // Saved sentence, the count (2026-12-27): + nine more, at the places where several entries are written and read alike
+  // and each of them, saved by its number, kept the one sentence (解ける, 正す ×2, 統一 ×2, 才 ×2, 虹, 撃つ): 1496 → 1505
+  assert.equal(voiceReportContracts['sense-truth'].expectedCases('chromium').length, 1640);
+  assert.equal(voiceReportContracts['sense-truth'].expectedCases('all').length, 3145);
   const { report, context } = speak();
   const judged = validateVoiceReport('speak', report, context);
   assert(judged.passed, judged.errors.join(';'));
@@ -1004,7 +1006,7 @@ test('independent admission requires all 22 WebKit or 21 Chromium applicable con
 test('Sense first eligible source/data representatives equal both independent engine rosters', () => {
   const source = senseSourceInventory(fileURLToPath(new URL('../..', import.meta.url)));
   assert.equal(source.data.length, 135);
-  assert.equal(source.browser.length, 1496);
+  assert.equal(source.browser.length, 1505);
   assert.deepEqual(
     Object.fromEntries(
       ['C1', 'C2', 'C3', 'C4'].map((cls) => [
@@ -1012,7 +1014,7 @@ test('Sense first eligible source/data representatives equal both independent en
         source.classes.filter((c) => c.cls === cls).length,
       ]),
     ),
-    { C1: 54, C2: 22, C3: 212, C4: 1032 },
+    { C1: 54, C2: 22, C3: 212, C4: 1041 },
   );
   assert.deepEqual(
     source.occurrences.slice(0, 2).map(({ at, index }) => ({ at, index })),
@@ -1035,10 +1037,10 @@ test('Sense first eligible source/data representatives equal both independent en
   ]);
 });
 for (const engine of ['chromium', 'webkit']) {
-  test(`Sense ${engine} complete fixture retains 135 data + 1496 browser rows`, () => {
+  test(`Sense ${engine} complete fixture retains 135 data + 1505 browser rows`, () => {
     const { report, context } = sense(engine);
     assert.equal(report.rows.filter((row) => row.engine === 'data').length, 135);
-    assert.equal(report.rows.filter((row) => row.engine === engine).length, 1496);
+    assert.equal(report.rows.filter((row) => row.engine === engine).length, 1505);
     const result = validateVoiceReport('sense-truth', report, context);
     assert.equal(result.passed, true, result.errors.join('; '));
   });

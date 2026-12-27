@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "about": "Reviewed senses entered by hand since the last full build of data/articles/senses.json, in the form of the builder's config (build-sense-sidecar.py, 'review'). Every build reads them after its config's own reviews, and tools/example-identity.test.mjs holds each one against the sidecar and its receipts.",
+ "about": "Reviewed senses entered by hand since the last full build of data/articles/senses.json, in the form of the builder's config (build-sense-sidecar.py, 'review'). Every build reads them after its config's own reviews, and tools/example-identity.test.mjs holds each one against the sidecar and its receipts. To enter one: add its row here ({passage, index, choice: 'entry:sense', reason}), then (1) python3 prototypes/corridor/tools/add-sense-reviews.py writes its row and receipt; (2) node scripts/refresh-reader-sense-boundaries.mjs; (3) node scripts/ci/sense-data-inventory.mjs --write renews the inventory of the data files and the sidecar's hash where it is pinned; (4) the row is a case of the sense-truth check: add 'chromium/C.case.C4.<passage>.<index>' to SENSE_CASE_IDS in scripts/ci/vh-voice-rosters.mjs, and raise the counts in scripts/ci/vh-inventory-source-parity.mjs and scripts/ci/vh-voice-report-contracts.test.mjs by one per row.",
  "review": [
   {
    "passage": "bunki-essay-n1-ise-time",
@@ -19,6 +19,60 @@
    "index": 108,
    "choice": "1316400:0",
    "reason": "The lead's ruling of 2026-12-27, after a second reading of the saved-sentence mend: 白神山地につぐ三番目 is 次ぐ, 'to come next (to)'. Three entries are read つぐ and no rule chooses; the first, 注ぐ 'to pour', misleads here"
+  },
+  {
+   "passage": "aozora:046605",
+   "index": 1560,
+   "choice": "1463740:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 月光の虹 is 虹, \"rainbow\". 二次, \"second\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "bunki-essay-n1-kojiki-power",
+   "index": 145,
+   "choice": "1376630:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 誤りを正し is 正す, \"to correct\". 質す \"to ask (about)\" and 糺す \"to ascertain\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "bunki-essay-n2-myth-to-book",
+   "index": 104,
+   "choice": "1376630:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 誤りを正し is 正す, \"to correct\". 質す \"to ask (about)\" and 糺す \"to ascertain\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "bunki-essay-n2-silent-amenominakanushi",
+   "index": 405,
+   "choice": "1198910:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 謎が解ける is 解ける, \"to be solved\". 溶ける, \"to melt\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "bunki-read-n2-benzaiten",
+   "index": 155,
+   "choice": "2835063:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 「才」, the character in 弁才天, is 才, \"ability; talent\". 歳, \"... years old\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "bunki-read-n2-benzaiten",
+   "index": 359,
+   "choice": "2835063:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 「才」の弁才天 is 才, \"ability; talent\". 歳, \"... years old\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "global-voices:2026-08-03-65560",
+   "index": 685,
+   "choice": "1253570:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 撃つ時は手が震えました is 撃つ, \"to shoot\". 討つ, \"to attack\" is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "jawiki-news:2026-09-21",
+   "index": 219,
+   "choice": "1449670:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 統一ロシア is 統一, \"unity; unification\". The name 統一 (Touitsu, the Unification Church) is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
+  },
+  {
+   "passage": "wikinews:45089",
+   "index": 437,
+   "choice": "1449670:0",
+   "reason": "Reviewed 2026-12-27 with the lead: 統一会派 is 統一, \"unity; unification\". The name 統一 (Touitsu, the Unification Church) is written and read the same way and nothing in the text chooses between them; without a tag each of them, saved by its number, kept this sentence"
   }
  ]
 }
