@@ -19,6 +19,12 @@
    "index": 108,
    "choice": "1316400:0",
    "reason": "The lead's ruling of 2026-12-27, after a second reading of the saved-sentence mend: 白神山地につぐ三番目 is 次ぐ, 'to come next (to)'. Three entries are read つぐ and no rule chooses; the first, 注ぐ 'to pour', misleads here"
+  },
+  {
+   "passage": "bunki-essay-n1-beyond-fact-fiction",
+   "index": 539,
+   "choice": "2088240:0",
+   "reason": "In 現在の生に関わる真実 the text speaks of life in the present. The reviewed reading is せい (docs/content/reading-overrides.json), excluding the なま entry chosen before the reading was corrected."
   }
  ]
 }
