@@ -72,8 +72,19 @@ STEPS.words = async (page) => {
 STEPS.learn = async (page) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await openShelfTools(page); await page.locator('#search').fill('歩く');
-  await page.locator('.search-syn .thes-rel').first().waitFor();
-  await page.locator('.search-syn .thes-rel').first().scrollIntoViewIfNeeded(); await settle(page, 600);
+  // The dictionary worker replaces the provisional list. Find and scroll its live answer
+  // in the same browser turn so WebKit never scrolls a detached provisional label.
+  await page.waitForFunction(() => {
+    const shelf = document.getElementById('shelf-content');
+    if (document.getElementById('search')?.value !== '歩く' ||
+        !shelf || shelf.querySelector('.dictionary-opening, .dictionary-warning')) return false;
+    const label = shelf.querySelector('.search-syn .thes-rel');
+    const box = label?.getBoundingClientRect();
+    if (!box?.height || !box.width || getComputedStyle(label).visibility !== 'visible') return false;
+    if (box.top < 0 || box.bottom > innerHeight) label.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return true;
+  }, null, { timeout: 30_000 });
+  await settle(page, 600);
 };
 /* ------------------------------------------------------------------ run */`);
 if (mode === 'control') replaceOnce("writeFileSync(join(evidence, 'contrast-sweep.json'), JSON.stringify(report, null, 1));",

@@ -41,6 +41,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
+import { attachIdentityAudit, checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches, storyVariant } from './native-shelf-proof.mjs';
+import { READER_D1_PICKS } from './vh-learning-contracts.mjs';
 import { englishExpectation, englishSourcePins, assertEnglishSource, observeReaderEnglishRung } from './reader-english-rung.mjs';
 import { runPureEnglishControls, runBrowserEnglishControls } from './reader-english-rung-controls.mjs';
 const readerEnglishRung = { schemaVersion: 1, sources: englishSourcePins(), observations: [], pureControls: [], browserControls: null };
@@ -325,13 +327,12 @@ async function setReaderDial(page, key, index) {
   }
 }
 
-async function openQuickLook(page, articleId, body, preferredIndex = 0) {
+async function openQuickLook(page, articleId, body, expected, preferredIndex = 0) {
   const tokens = page.locator('#reader .tok.content');
   const count = await tokens.count();
   const candidates = [preferredIndex, 0, 1, 2].filter(
     (value, index, values) => value < count && values.indexOf(value) === index,
   );
-  const expected = englishExpectation(articleId, 'native');
   assertEnglishSource(body, expected);
   if (JSON.stringify(candidates) !== JSON.stringify(expected.candidateOrder) || candidates[0] !== expected.contentIndex)
     throw new Error(`Original quick-look candidate ordering changed: ${articleId}`);
@@ -407,21 +408,17 @@ const quickStageState = (page, origin) => page.evaluate((node) => {
   };
 }, origin);
 
-function expectedBaseText(record) {
-  return record.tokens.map((token) => token.s).join('');
-}
-
-async function renderedBaseText(page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('#reader .tok')]
-      .map((token) => {
-        const row = token.querySelector('.tok-word') ?? token;
-        const clone = row.cloneNode(true);
-        clone.querySelectorAll('rt, .tok-en').forEach((node) => node.remove());
-        return clone.textContent ?? '';
-      })
-      .join(''),
-  );
+async function renderedWords(page) {
+  return page.locator('#reader .tok').evaluateAll(tokens => tokens.map(token => {
+    const clone = (token.querySelector('.tok-word') ?? token).cloneNode(true);
+    clone.querySelectorAll('rt, rp, .tok-en').forEach(node => node.remove());
+    const position = raw => /^(?:0|[1-9]\d*)$/u.test(raw) ? Number(raw) : NaN;
+    return {
+      start: position(token.dataset.index),
+      end: position(token.dataset.indexEnd ?? token.dataset.index),
+      text: clone.textContent,
+    };
+  }));
 }
 
 const results = [];
@@ -723,9 +720,22 @@ const storyRows = curatedRows.filter(
 const STORY_COUNT = storyRows.length;
 const STORY_CARDS = '#shelf-reading-results .shelf-item';
 const storyCard = (id) => `${STORY_CARDS}[data-passage="${id}"]`;
-const storyVariant = (className) => className.match(/\bstory-(lead|second|grid|teaser)\b/u)?.[1] ?? null;
+// PROTOTYPE library110-20261110 (48b425b32): a served copy's shelf also lists the texts that wait for a choice, the rows of
+// data/articles/library-candidates/index.json, after the shelf's own readings and each tagged 候補. A built site without
+// that file lists none. They are counted apart from the curated stories: each set exact, each card once.
+const CANDIDATE_INDEX = resolve(CORRIDOR, 'data/articles/library-candidates/index.json');
+const CANDIDATE_IDS = existsSync(CANDIDATE_INDEX)
+  ? JSON.parse(readFileSync(CANDIDATE_INDEX, 'utf8')).candidateRows.map((record) => record.id)
+  : [];
+const SHELF_COUNT = STORY_COUNT + CANDIDATE_IDS.length;
+const storyIds = storyRows.map((record) => record.id);
+const waitForShelf = (page) => page.waitForFunction(
+  ({ cards, count }) => document.body.dataset.ready === '1' && document.querySelectorAll(cards).length === count,
+  { cards: STORY_CARDS, count: SHELF_COUNT },
+  { timeout: 30_000 },
+);
 // Today's six change with the date. The shelf's own day seam pins a day whose six hold existing
-// teasers beside added ones, so every added card has an existing card of its variant to match.
+// readings beside added ones, so every added card has an existing card of its variant to match.
 const SHELF_DAY = '2026-10-01';
 const pendingStories = storyRows.filter((record) => reviewRows.includes(record));
 const bodies = new Map(
@@ -737,6 +747,9 @@ const bodies = new Map(
 const wordLayer = JSON.parse(
   readFileSync(resolve(CORRIDOR, 'data/share_alike/words.json'), 'utf8'),
 ).words;
+const articleSenses = JSON.parse(
+  readFileSync(resolve(CORRIDOR, 'data/articles/senses.json'), 'utf8'),
+).articles;
 const dictionaryLayer = JSON.parse(
   readFileSync(resolve(CORRIDOR, 'data/share_alike/dict.json'), 'utf8'),
 ).words;
@@ -882,7 +895,7 @@ const sequenceSites = (tokens, entries) => {
 const executablePath = process.env.CHROMIUM_PATH || undefined;
 const { server, base } = await startServer(CORRIDOR);
 const articleResults = [];
-const noise = [];
+const noise = [], identityReads = [];
 let browser;
 let browserVersion = null;
 let activeArticleId = null;
@@ -930,12 +943,8 @@ try {
     }
   });
   page.on('pageerror', (error) => noise.push({ kind: 'pageerror', text: String(error) }));
-  page.on('requestfailed', (request) =>
-    noise.push({
-      kind: 'requestfailed',
-      text: `${request.url()} ${request.failure()?.errorText ?? ''}`,
-    }),
-  );
+  const requireManifest = await attachIdentityAudit(page, base,
+    JSON.parse(readFileSync(resolve(CORRIDOR, 'build-identity.json'), 'utf8')), noise);
   page.on('response', (response) => {
     responses.set(new URL(response.url()).pathname, response.status());
     if (response.status() >= 400) {
@@ -946,13 +955,8 @@ try {
   await page.goto(`${base}/index.html?entry=shelf&ui=ja&cachebust=${Date.now()}`, {
     waitUntil: 'load',
   });
-  await page.waitForFunction(
-    (expected) =>
-      document.body.dataset.ready === '1' &&
-      document.querySelectorAll(expected.cards).length === expected.count,
-    { cards: STORY_CARDS, count: STORY_COUNT },
-    { timeout: 30_000 },
-  );
+  await waitForShelf(page);
+  identityReads.push(...await requireManifest(1));
   // Minimal CI Chromium images often ship without CJK fonts. These optional
   // test-only files satisfy font names already present in the product's native
   // stack; they neither alter corridor source nor introduce a visual theme.
@@ -966,37 +970,55 @@ try {
     await page.evaluate(() => document.fonts.ready);
   }
 
-  check(
-    'the one native shelf renders every curated story once, across the grid and today’s six',
-    (await page.locator(STORY_CARDS).count()) === STORY_COUNT,
-    `${await page.locator(STORY_CARDS).count()}/${STORY_COUNT}`,
-  );
-  // Added readings wear the same native card as the existing ones: each card is compared with an
-  // existing reading's card of the same variant (lead, second, grid, or a teaser in today's six).
-  const cardStyles = await page.locator(STORY_CARDS).evaluateAll((nodes) => nodes.map((node) => {
+  // Every card in the order drawn: the curated stories are the cards without the 候補 tag, the texts that wait for a
+  // choice the cards with it. Each set is exact and each card stands once; the tagged cards follow every curated one.
+  const readShelfCards = () => page.locator(STORY_CARDS).evaluateAll((nodes) => nodes.map((node) => {
     const style = getComputedStyle(node);
     const title = getComputedStyle(node.querySelector('.shelf-title'));
     return {
       id: node.dataset.passage,
+      candidate: !!node.querySelector('.library-candidate-tag'),
+      labels: [...node.querySelectorAll('.library-candidate-tag')].map((tag) => tag.textContent),
+      en: node.querySelector('.shelf-title-en')?.textContent ?? null,
+      day: node.closest('#shelf-today')?.dataset.day ?? null,
+      today: node.dataset.recommendation === 'today',
+      divided: node.matches('.shelf-sheet > .story-row + .story-row'),
       className: node.className,
       background: style.backgroundColor,
-      border: style.border,
+      border: [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft].join('|'),
       radius: style.borderRadius,
       titleFamily: title.fontFamily,
       titleSize: title.fontSize,
     };
   }));
+  const rosterIssues = (cards, label) => nativeShelfIssues(cards, {
+    stories: storyIds, candidates: CANDIDATE_IDS, day: SHELF_DAY, picks: READER_D1_PICKS, label,
+  });
+  const shelfCards = await readShelfCards();
+  const cardStyles = shelfCards.filter((card) => !card.candidate);
+  const rosterTrouble = rosterIssues(shelfCards, '候補');
+  check(
+    'the one native shelf renders every curated story once, across the grid and today’s six',
+    rosterTrouble.length === 0,
+    `${cardStyles.length}/${STORY_COUNT} curated · ${shelfCards.length - cardStyles.length}/${CANDIDATE_IDS.length} 候補 after them` +
+      (rosterTrouble.length ? ` · ${rosterTrouble.slice(0, 6).join(' | ')}` : ''),
+  );
+  // Added readings wear the same native card as the existing ones: each card is compared with an
+  // existing reading's card of the same variant (the lead, a row, or a row in today's six).
   const addedIds = new Set(IDS);
+  // Within either sheet the first row has no divider. Match like positions and compare
+  // all four edges, since the computed border shorthand is empty for unequal sides.
+  const styleKey = card => card.divided ? `${storyVariant(card)}-divided` : storyVariant(card);
   const existingStyles = new Map();
   for (const card of cardStyles.filter((row) => !addedIds.has(row.id))) {
-    const variant = storyVariant(card.className);
+    const variant = styleKey(card);
     if (!existingStyles.has(variant)) existingStyles.set(variant, card);
   }
-  const addedVariants = [...new Set(cardStyles.filter((row) => addedIds.has(row.id)).map((row) => storyVariant(row.className)))];
+  const addedVariants = [...new Set(cardStyles.filter((row) => addedIds.has(row.id)).map((row) => styleKey(row)))];
   const unmatchedVariants = addedVariants.filter((variant) => !existingStyles.has(variant));
   check(
     `on ${SHELF_DAY} every added card's variant has an existing reading's card to match, today's six included`,
-    unmatchedVariants.length === 0 && existingStyles.has('teaser'),
+    unmatchedVariants.length === 0 && existingStyles.has('today'),
     `added ${addedVariants.join('/')} · existing ${[...existingStyles.keys()].join('/')}` +
       (unmatchedVariants.length ? ` · no existing ${unmatchedVariants.join('/')}` : ''),
   );
@@ -1008,31 +1030,33 @@ try {
   for (const id of IDS) {
     activeArticleId = id;
     const row = rows.get(id);
+    const heading = nativeHeading(row);
     const body = bodies.get(id);
     const beforeNoise = noise.length;
     const item = page.locator(storyCard(id));
-    // The design's card: a topic kicker, the headline and the JLPT level chip — since the FEEL pass
-    // (2026-10-02) the level stands on the card's picture slot, top-right, and the foot keeps the date
-    // (and 読了 once finished). Source, licence and 未確認 live in the reader.
+    // The design's card: a topic kicker, the headline and the JLPT level chip. Since the shelf of 2026-11-23 (0a1cbfaeb)
+    // every reading but the lead is one row, today's six included (cf86cca29): its level, kicker and date stand in one
+    // line above the title, with 読了 once finished. Source, licence and 未確認 live in the reader.
     const shelfState = await item.evaluate((node) => {
       const style = getComputedStyle(node);
       const title = node.querySelector('.shelf-title');
       const titleStyle = getComputedStyle(title);
       return {
         className: node.className,
+        today: node.dataset.recommendation === 'today',
+        divided: node.matches('.shelf-sheet > .story-row + .story-row'),
         kicker: node.querySelector('.story-kicker .l-ja')?.textContent ?? '',
         title: title?.textContent ?? '',
         foot: !!node.querySelector('.story-foot'),
         level: node.querySelector('.level-chip')?.textContent ?? '',
         background: style.backgroundColor,
-        border: style.border,
+        border: [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft].join('|'),
         radius: style.borderRadius,
         titleFamily: titleStyle.fontFamily,
         titleSize: titleStyle.fontSize,
         forbidden: !!node.querySelector('.draft-tag, [class*="editorial"], [class*="pack"]'),
       };
     });
-    const teaser = storyVariant(shelfState.className) === 'teaser';
     // N (2026-10-17) rewrites the pin "the chip is readingFacets.jlpt": a card shows ONE level, the level its text was written
     // for where the row carries it (authorLevel), else the JLPT vocabulary estimate — on the card and in the reader alike
     const expectedLevel = (/^N[1-5]\+?$/u.test(row.authorLevel ?? '') ? row.authorLevel : null) ?? row.readingFacets?.jlpt ?? null;
@@ -1044,7 +1068,7 @@ try {
       'radius',
       'titleFamily',
       'titleSize',
-    ].every((key) => shelfState[key] === existingStyles.get(storyVariant(shelfState.className))?.[key]);
+    ].every((key) => shelfState[key] === existingStyles.get(styleKey(shelfState))?.[key]);
     await item.scrollIntoViewIfNeeded();
     await page.waitForTimeout(35);
     const shelfY = await page.evaluate(() => window.scrollY);
@@ -1054,15 +1078,15 @@ try {
     await settleReader(page);
     await page.waitForFunction(({ id, title }) =>
       document.querySelector('.listen-row[data-passage]')?.dataset.passage === id &&
-        document.querySelector('.view-title')?.textContent === title,
-    { id, title: row.title }, { timeout: 5000 });
+        document.querySelector('main .reader-card h1.view-title')?.textContent === title,
+    { id, title: heading.ja }, { timeout: 5000 });
     await page.waitForTimeout(80);
 
     const readerShape = await page.evaluate(() => {
       const reader = document.getElementById('reader');
       const style = getComputedStyle(reader);
       return {
-        title: document.querySelector('.view-title')?.textContent ?? '',
+        title: document.querySelector('main .reader-card h1.view-title')?.textContent ?? '',
         source: document.querySelector('main .reader-meta .reader-source')?.textContent ?? '',
         level: document.querySelector('main .reader-meta .level-chip')?.textContent ?? '',
         unreviewed: document.querySelector('main .reader-meta .status-chip')?.textContent ?? null,
@@ -1076,7 +1100,12 @@ try {
         overflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
-    const baseText = await renderedBaseText(page);
+    // Joined words have one hit target. Check its complete source span as well as the text.
+    const expectedWords = nativeReadingPlan(body, dictionaryLayer, articleSenses[id]);
+    const actualWords = await renderedWords(page);
+    checkNativeReading(expectedWords, actualWords);
+    const baseText = actualWords.map(word => word.text).join('');
+    const expectedText = expectedWords.map(word => word.text).join('');
 
     // The same folded settings control exists and changes the real reader.
     if ((await page.locator('.dials').count()) === 0) {
@@ -1100,7 +1129,7 @@ try {
       const domRuby = await page.evaluate(
         (positions) =>
           positions.map((position) => {
-            const tok = document.querySelectorAll('#reader .tok')[position];
+            const tok = document.querySelector(`#reader .tok[data-index="${position}"]`);
             return tok ? [...tok.querySelectorAll('rt')].map((rt) => rt.textContent) : null;
           }),
         lexiconSites.map((site) => site.i),
@@ -1128,20 +1157,18 @@ try {
       );
     }
 
-    const quick = await openQuickLook(page, id, body, quickTokenIndex.get(id));
+    const expectedWord = englishExpectation(id, 'native');
+    const quick = await openQuickLook(page, id, body, expectedWord, quickTokenIndex.get(id));
     let fullEntry = null, ladderReturn = null;
     if (quick) {
       const quickOrigin = await page.locator('#reader .tok[data-ladder-rung="stage"]').elementHandle();
       if (!quickOrigin) throw new Error(`G3 quick look has no stage occurrence: ${id}`);
       const before = await quickStageState(page, quickOrigin);
-      const token = body.tokens[before.index];
-      const expectedRuby = (token?.f ?? []).filter((pair) => pair.r).map((pair) => pair.r);
-      const sameRuby = (state) => JSON.stringify(state.ruby.map((row) => row.text)) === JSON.stringify(expectedRuby) &&
-        state.ruby.every((row) => row.visible);
-      if (!before.connected || !before.sameOccurrence || before.passage !== id || before.surface !== token?.s ||
-          before.rung !== 'stage' || before.activeRungs !== 1 || before.sheet || !before.always || !sameRuby(before) ||
+      const sameWord = state => nativeStageMatches(state, expectedWord);
+      if (!before.connected || !before.sameOccurrence || before.passage !== id ||
+          before.rung !== 'stage' || before.activeRungs !== 1 || before.sheet || !before.always || !sameWord(before) ||
           !before.mini?.key || before.mini.word !== quick.word || before.mini.reading !== quick.reading || before.mini.gloss !== quick.gloss) {
-        throw new Error(`G3 pre-page stage identity/readings differ: ${JSON.stringify({ id, before, quick, expectedRuby })}`);
+        throw new Error(`G3 pre-page stage identity/readings differ: ${JSON.stringify({ id, before, quick, expectedRuby: expectedWord.readingSegments })}`);
       }
       // Ladder (John, 10-19): the English the climb set under the word stays under it at the stage
       if (!before.inlineGloss) throw new Error(`G3 stage lost the English under its word: ${JSON.stringify({ id, before })}`);
@@ -1163,7 +1190,7 @@ try {
       const returned = await quickStageState(page, quickOrigin);
       if (!returned.connected || !returned.sameOccurrence || returned.passage !== id || returned.index !== before.index ||
           returned.surface !== before.surface || returned.rung !== 'stage' || returned.activeRungs !== 1 || returned.sheet ||
-          !returned.focused || !returned.always || !sameRuby(returned) || JSON.stringify(returned.mini) !== JSON.stringify(before.mini)) {
+          !returned.focused || !returned.always || !sameWord(returned) || JSON.stringify(returned.mini) !== JSON.stringify(before.mini)) {
         throw new Error(`G3 Back did not restore the same occurrence/stage/meaning: ${JSON.stringify({ id, before, returned })}`);
       }
       // Ladder (John, 10-19): Back restores the stage with the English still under its word
@@ -1174,7 +1201,7 @@ try {
       const folded = await quickStageState(page, quickOrigin);
       if (!folded.connected || !folded.sameOccurrence || folded.passage !== id || folded.index !== before.index ||
           folded.surface !== before.surface || folded.rung !== null || folded.activeRungs !== 0 || folded.mini || folded.sheet ||
-          !folded.focused || !folded.always || !sameRuby(folded) || folded.lit || folded.inlineGloss) {
+          !folded.focused || !folded.always || !sameWord(folded) || folded.lit || folded.inlineGloss) {
         throw new Error(`G3 final fold did not leave the same always-reading occurrence at rest: ${JSON.stringify({ id, before, returned, folded })}`);
       }
       ladderReturn = { before, returned, folded };
@@ -1203,7 +1230,8 @@ try {
       position: state.readerPos?.[id] ?? null,
       done: !!state.readDone?.[id],
     };
-    const completionTag = teaser ? '' : await page
+    // a row in today's six wears 読了 as every row does
+    const completionTag = await page
       .locator(`${storyCard(id)} .read-tag`)
       .textContent()
       .catch(() => '');
@@ -1226,22 +1254,23 @@ try {
       nativeStyle &&
       !shelfState.forbidden &&
       shelfState.kicker.trim().length > 0 &&
-      shelfState.title === row.title &&
+      shelfState.title === heading.ja &&
       !!expectedLevel && shelfState.level === expectedLevel &&
-      readerShape.title === row.title &&
+      readerShape.title === heading.ja &&
+      (heading.ja === row.title || readerShape.facts['原題'] === row.title) &&
       readerShape.source === learnerSource &&
       readerShape.facts['出典'] === learnerSource &&
       readerShape.facts['利用条件']?.includes('Bunki original') &&
       readerShape.level === expectedLevel &&
       // S · no provenance in the reader's meta for any story, pending or approved (it pinned AI作成 on the pending ones)
       readerShape.unreviewed === null &&
-      readerShape.tokens === body.tokens.length &&
+      readerShape.tokens === expectedWords.length &&
       readerShape.ruby > 0 &&
       readerShape.paragraphs === body.paras.length &&
       /serif|Mincho|明朝/i.test(readerShape.fontFamily) &&
       parseFloat(readerShape.lineHeight) > 24 &&
       readerShape.overflow <= 0 &&
-      baseText === expectedBaseText(body) &&
+      baseText === expectedText &&
       dialCount === 9 &&
       settingsChanged &&
       !!quick?.word &&
@@ -1249,7 +1278,7 @@ try {
       !!fullEntry?.headword &&
       persisted.done &&
       persisted.position === intendedPosition &&
-      (teaser || /読了/.test(completionTag)) &&
+      /読了/.test(completionTag) &&
       finishedInReader &&
       Math.abs(returnedShelfY - shelfY) <= 4 &&
       Math.abs(restoredPosition - intendedPosition) <= 4 &&
@@ -1305,18 +1334,6 @@ try {
     'the 日本語のみ chrome renders no English titles',
     (await page.locator('.shelf-title-en').count()) === 0,
   );
-  const readShelfCards = () =>
-    page.evaluate(() =>
-      Object.fromEntries(
-        [...document.querySelectorAll('#shelf-reading-results .shelf-item')].map((item) => [
-          item.dataset.passage,
-          {
-            en: item.querySelector('.shelf-title-en')?.textContent ?? null,
-            teaser: item.classList.contains('story-teaser'),
-          },
-        ]),
-      ),
-    );
   const reviewNote = async () => {
     const notes = await page.locator('.shelf-review-note').count();
     if (!notes) return { notes, text: '', count: 0, total: null };
@@ -1356,13 +1373,8 @@ try {
   await page.goto(`${base}/index.html?entry=shelf&ui=bi&cachebust=${Date.now()}`, {
     waitUntil: 'load',
   });
-  await page.waitForFunction(
-    (want) =>
-      document.body.dataset.ready === '1' &&
-      document.querySelectorAll(want.cards).length === want.count,
-    { cards: STORY_CARDS, count: STORY_COUNT },
-    { timeout: 30_000 },
-  );
+  await waitForShelf(page);
+  identityReads.push(...await requireManifest(2));
   const reloadedRecord = await readAppRecord(page);
   check(
     'all 30 native completions and exact bookmarks survive a real page reload',
@@ -1370,11 +1382,15 @@ try {
       reloadedRecord.readerPos?.[id] === savedRecord.readerPos?.[id]),
   );
   const biCards = await readShelfCards();
-  const wrongEn = storyRows.filter((record) => !biCards[record.id] || biCards[record.id].en !== record.titleEn);
+  const biIssues = rosterIssues(biCards, 'candidate');
+  const biTitles = new Map(biCards.map((card) => [card.id, card.en]));
+  for (const record of storyRows) {
+    if (biTitles.get(record.id) !== nativeHeading(record).en) biIssues.push(`wrong English title for ${record.id}`);
+  }
   check(
     'the bilingual shelf renders every English title from the records themselves, today’s six included',
-    wrongEn.length === 0,
-    wrongEn.map((record) => record.id).slice(0, 4).join(', ') || `${storyRows.length} titles`,
+    biIssues.length === 0,
+    biIssues.slice(0, 4).join(', ') || `${storyRows.length} titles`,
   );
   const biNote = await reviewNote();
   const biMasthead = (await page.locator('.shelf-masthead').innerText().catch(() => '')) || '';
@@ -1401,7 +1417,7 @@ try {
     failureEvidence = await page.evaluate(() => ({
       view: document.body.dataset.view,
       passage: document.querySelector('.listen-row[data-passage]')?.dataset.passage,
-      title: document.querySelector('.view-title')?.textContent,
+      title: document.querySelector('main .reader-card h1.view-title')?.textContent,
       sheet: Boolean(document.getElementById('sheet')),
       readerInert: Boolean(document.getElementById('reader')?.closest('[inert]')),
       finish: (() => { const node = document.getElementById('read-fin'); return node ? {
@@ -1453,6 +1469,7 @@ writeFileSync(
       verificationSources: {
         verifier: fileSha256(fileURLToPath(import.meta.url)),
         nativeRecordHelper: fileSha256(resolve(HERE, 'record-test-support.mjs')),
+        nativeShelfHelper: fileSha256(resolve(HERE, 'native-shelf-proof.mjs')),
       },
       artifactHashes: {
         source: fileSha256(SOURCE),
@@ -1498,6 +1515,7 @@ writeFileSync(
         },
       },
       articles: articleResults,
+      identityReads,
       noise,
       results,
       failures: failures.map((row) => row.name),

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { nativeReadingPlan } from './native-shelf-proof.mjs';
 import { englishSourcePins, englishExpectations, ENGLISH_ROOT, assertEnglishSource,
   observeEnglish, judgeEnglishSnapshot, installEnglishMonitor } from './reader-english-rung.mjs';
 import { ENGLISH_CONTROLS, CONTROL_EXPECTATION, syntheticEnglishSnapshot, syntheticEnglishBaseline,
@@ -13,6 +14,7 @@ const pins = englishSourcePins(), entries = englishExpectations(), artifact = 'a
 const sha = path => createHash('sha256').update(readFileSync(resolve(ENGLISH_ROOT, path))).digest('hex');
 const json = path => JSON.parse(readFileSync(resolve(ENGLISH_ROOT, path), 'utf8'));
 const fixture = json('prototypes/corridor/tools/reader-english-rung-expectations.json');
+const HASHIRA = 'bunki-graded-n3-hashira-counter';
 
 test('31 proposals cite exact source bytes, token/ruby boundaries and raw dictionary senses', () => {
   assert.equal(entries.length, 31);
@@ -29,7 +31,9 @@ test('31 proposals cite exact source bytes, token/ruby boundaries and raw dictio
     const dictionary = get(e.dictionary.path);
     const sense = e.dictionary.pointer.split('/').slice(1).reduce((v, k) => v[k], dictionary);
     assert.deepEqual(sense, e.dictionary.sense);
-    assert.equal(sense[10][0][0], e.english, 'Literal is attested, never a resolver result');
+    // The inline row omits the parenthetical qualifier on 日本語. Pin both literals independently.
+    const rawGloss = e.id === HASHIRA ? 'Japanese (language)' : e.english;
+    assert.equal(sense[10][0][0], rawGloss, 'Literal is attested, never a resolver result');
     const entry = dictionary.entries[Number(e.dictionary.pointer.split('/')[2])];
     assert.equal(entry[0], e.dictionary.seq);
     assert.deepEqual(entry[1], e.dictionary.kanjiForms);
@@ -40,6 +44,38 @@ test('31 proposals cite exact source bytes, token/ruby boundaries and raw dictio
     assert.equal(e.senseRecord.occurrencePresent, false);
   }
 });
+test('Hashira opens the first joined 日本語 with both source readings and the inline gloss', () => {
+  const e = entries.find(row => row.id === HASHIRA);
+  const body = json(e.article.path), senses = json(e.senseRecord.path).articles[e.id];
+  const dictionary = json('prototypes/corridor/data/share_alike/dict.json').words;
+  const [first] = nativeReadingPlan(body, dictionary, senses);
+  assert.deepEqual(first, { start: 0, end: 1, text: '日本語' });
+  assert.equal(e.contentIndex, 0);
+  assert.deepEqual(e.candidateOrder, [0, 1, 2]);
+  assert.equal(e.occurrenceIndex, first.start);
+  assert.equal(e.article.pointer, '/tokens/0');
+  assert.deepEqual(e.article.continuation, [{ pointer: '/tokens/1', token: body.tokens[first.end] }]);
+  assert.equal(senses?.[first.end], undefined);
+  assert.equal(e.surface, first.text);
+  assert.equal(e.lemma, first.text);
+  assert.equal(e.sourceReading, 'にほんご');
+  assert.deepEqual(e.readingSegments, ['にほん', 'ご']);
+  assert.equal(e.dictionary.seq, '1464530');
+  assert.equal(e.dictionary.senseIndex, 0);
+  assert.equal(e.english, 'Japanese');
+});
+
+test('Hashira rejects a changed second source token, a stale pointer or a paragraph split', () => {
+  const e = entries.find(row => row.id === HASHIRA);
+  const body = json(e.article.path);
+  const wrong = structuredClone(e);
+  wrong.article.continuation = [{ pointer: '/tokens/2', token: body.tokens[1] }];
+  assert.throws(() => assertEnglishSource(body, wrong), /English source occurrence changed/u);
+  assert.throws(() => assertEnglishSource({ ...body, paras: [1, ...body.paras] }, e), /English source occurrence changed/u);
+  body.tokens[1].r = 'かたり';
+  assert.throws(() => assertEnglishSource(body, e), /English source occurrence changed/u);
+});
+
 test('context decisions do not substitute the easier dictionary spelling or flatten partial ruby', () => {
   const bySurface = s => entries.find(e => e.surface === s);
   assert.equal(bySurface('時').sourceReading, 'じ'); assert.equal(bySurface('時').english, 'hour');
@@ -99,6 +135,17 @@ test('actual native descriptor pins all three sources and ci-contracts admits th
   assert.deepEqual(native.report.readerEnglishRungSources, pins);
   assert(supplementalGates('/unit-fixture').find(row => row.name === 'ci-contracts').args.includes('prototypes/corridor/tools/reader-english-rung.test.mjs'));
   assert.equal(validateNativeReaderEnglishRung(nativeReceipt(), context), true);
+});
+test('native English admission rejects a suffix, a later 日本語, collapsed ruby and the wrong inline gloss', () => {
+  for (const change of [
+    { occurrenceIndex: 1, surface: '語', lemma: '語', readingSegments: ['ご'], english: 'language' },
+    { occurrenceIndex: 484 }, { readingSegments: ['にほんご'] }, { english: 'Japanese (language)' },
+  ]) {
+    const receipt = nativeReceipt();
+    const observed = receipt.readerEnglishRung.observations.find(row => row.articleId === HASHIRA);
+    Object.assign(observed, change);
+    assert.throws(() => validateNativeReaderEnglishRung(receipt, context), /occurrence identity|literal reading/u);
+  }
 });
 const rejects = {
   'absent evidence': r => { delete r.readerEnglishRung; },

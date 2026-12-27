@@ -111,6 +111,7 @@ try {
     assert(fault.fired > 0, 'The native quiz save actually encountered the injected fault');
     await page.reload();
     await page.waitForFunction(() => document.body.dataset.ready === '1');
+    await waitForJourneyStart(page);
     await visitToday(page);
     await page.locator('#aiq-resume').click();
     assert.equal(await page.locator('.aiq-q').textContent(), questions[0].q);
