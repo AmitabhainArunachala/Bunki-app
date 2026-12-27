@@ -150,13 +150,25 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
      name and keeps its mark. */
   & > :is(#chrome-keep, #sheet-take) { flex-shrink: 1 !important; overflow: hidden !important; }
   & > #chrome-keep.is-short > .save-bar-verb { flex: 0 1 auto !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  /* the words stay inline and only the name is a box that is cut: laid out as blocks, the text read from the page
+     ("Saved in Review ✓") would come in three lines */
   & > #sheet-take > .save-place-said {
-    display: flex !important; flex: 0 1 auto !important; min-width: 0 !important; max-width: 100% !important; overflow: hidden !important;
+    display: block !important; flex: 0 1 auto !important; min-width: 0 !important; overflow: hidden !important;
+    white-space: nowrap !important; text-overflow: clip !important;
   }
-  & > #sheet-take > .save-place-said > *, & > #sheet-take > .save-place-said::after { flex: none !important; white-space: pre !important; }
   & > #sheet-take > .save-place-said > .save-place-label {
-    display: block !important; flex: 0 1 auto !important; min-width: 0 !important; max-width: 9.5em !important;
-    overflow: hidden !important; text-overflow: ellipsis !important;
+    display: inline-block !important; max-width: 9.5em !important; overflow: hidden !important;
+    text-overflow: ellipsis !important; white-space: nowrap !important; vertical-align: bottom !important;
+  }
+  /* up to 660 the name stands alone with its mark. The mark has a width of its own, so the name can be given the
+     rest of the room whatever that room is. */
+  @media (max-width: 660.98px) {
+    & > #sheet-take > .save-place-said { max-width: 10.75em !important; }
+    & > #sheet-take > .save-place-said > .sheet-save-detail { display: none !important; }
+    & > #sheet-take > .save-place-said::after {
+      content: '✓' !important; display: inline-block !important; width: 1.25em !important; text-align: end !important;
+    }
+    & > #sheet-take > .save-place-said > .save-place-label { max-width: calc(100% - 1.25em) !important; }
   }
 
   /* language: both are printed in full ink, the one in use is underlined */

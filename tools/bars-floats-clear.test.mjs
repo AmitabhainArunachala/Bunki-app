@@ -341,6 +341,17 @@ describe.skipIf(!BROWSERS).each([
             await page.setViewportSize({ width: w, height: h });
             await page.waitForTimeout(350);
             await look(`${pageName} at ${w}`);
+            if (pageName.startsWith('a word kept in a list')) {
+              // however Save is cut, its words are one line to whoever reads them from the page
+              const said = await page.evaluate(() =>
+                document.querySelector('#sheet-take').innerText.trim(),
+              );
+              if (/\n/u.test(said)) {
+                faults.push(
+                  `${pageName} at ${w}: Save’s words are read in ${said.split('\n').length} lines`,
+                );
+              }
+            }
             if (pageName !== 'an article') continue;
             // whatever the app writes into the room's Save, it stays clear: a long place, as after a word is kept
             const written = await page.evaluate((place) => {
