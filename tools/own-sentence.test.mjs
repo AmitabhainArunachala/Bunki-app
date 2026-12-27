@@ -5,6 +5,10 @@
 //   - い in 済んでいます was saved as 居る without its sentence (no `ctx`, `from` null), with not a word about it;
 //   - at れている the learner can open 要る "to be needed" from the list of entries read いる, and that card kept the
 //     sentence, which is 居る's.
+// A second reading the same day found four more, walked here too:
+//   - 注意がいる means 要る, and the reader opened 居る there: the two places now carry a reviewed tag in the article;
+//   - the sentence's own page (Word by word) saved the quick dictionary's いる, 要る, at the place of 居る;
+//   - a card's context control gave 要る the sentence back through the place it had been opened from.
 // Each is walked the way a learner does it: the article, the word, Save, and the app opened again.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +25,9 @@ const IRU = '1577980'; // 居る, the auxiliary after the te-form
 const NEEDED = '1546640'; // 要る "to be needed", read いる too
 const CURVE = { id: 'bunki-read-n2-forgetting-curve', index: 431, sentence: '済んでいます' };
 const NEWS = { id: 'wikinews:1403', index: 350, sentence: '禁止されている' };
+const CARE = { id: 'bunki-essay-n1-ise-time', index: 497, sentence: '注意がいる' };
+/** A card's control for the sentence it carries: "this sentence". */
+const THIS_SENTENCE = '#sheet .context-picker [data-ctx-scope="sent"]';
 
 let folder;
 let site;
@@ -145,6 +152,8 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       expect(await ownSentence(page), 'the sentence of its own on the page of 居る').toContain(
         CURVE.sentence,
       );
+      // and the card says which context it carries: this sentence
+      await expect.poll(() => page.locator(`${THIS_SENTENCE}.on-list`).count()).toBe(1);
       expect(errors).toEqual([]);
     } finally {
       await context.close();
@@ -176,12 +185,85 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         { entry: kept.entrySeq, from: kept.from ?? null, ctx: kept.ctx ?? null },
         'the card as Save wrote it',
       ).toEqual({ entry: NEEDED, from: null, ctx: null });
+      // its page, drawn again for the saved card, does not offer that sentence back
+      const own = page.locator(`#sheet .dictionary-homograph[data-dictionary-entry="${IRU}"]`);
+      await own.first().click();
+      await page
+        .locator(`#sheet .dictionary-homograph.active[data-dictionary-entry="${IRU}"]`)
+        .waitFor();
+      await other.first().click();
+      await page
+        .locator(`#sheet .dictionary-homograph.active[data-dictionary-entry="${NEEDED}"]`)
+        .waitFor();
+      await page.locator('#sheet-take').waitFor();
+      expect(await page.locator(THIS_SENTENCE).count(), '"this sentence" on the card of 要る').toBe(
+        0,
+      );
 
       await read(page, NEWS);
       const again = row(await saved(page));
       expect({ entry: again.entrySeq, ctx: again.ctx ?? null }).toEqual({
         entry: NEEDED,
         ctx: null,
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+
+  it('いる in 注意がいる opens 要る, “to be needed”, and is saved as 要る with its sentence', async () => {
+    const { context, page, errors } = await learner();
+    try {
+      await read(page, CARE);
+      expect(await card(page, CARE)).toBe('いる');
+      expect(await page.locator('#mini .mini-gloss').first().textContent()).toBe('to be needed');
+      await page.locator('#mini #mini-take').click();
+      await page.locator('#mini #mini-review').click();
+      const kept = row(await saved(page));
+      expect({ entry: kept.entrySeq, from: kept.from, ctx: kept.ctx }).toEqual({
+        entry: NEEDED,
+        from: { passage: CARE.id, index: CARE.index },
+        ctx: { p: CARE.id, i: CARE.index, scope: 'sent' },
+      });
+      await page.locator('#mini .mini-word').click();
+      await page
+        .locator(`#sheet .dictionary-homograph[data-dictionary-entry="${IRU}"]`)
+        .first()
+        .waitFor();
+      expect(await ownSentence(page), 'the sentence of its own on the page of 要る').toContain(
+        CARE.sentence,
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+
+  it('the sentence’s own page, opened from the page of 居る, saves 居る with that sentence', async () => {
+    const { context, page, errors } = await learner();
+    try {
+      await read(page, CURVE);
+      expect(await card(page, CURVE)).toBe('いる');
+      await page.locator('#mini .mini-word').click();
+      await page
+        .locator(`#sheet .dictionary-homograph[data-dictionary-entry="${NEEDED}"]`)
+        .first()
+        .waitFor();
+      expect(await ownSentence(page)).toContain(CURVE.sentence);
+      // Word by word: the sentence on a page of its own, built around the word it was opened from
+      await page.locator('#sheet .example[data-own] .example-open').click();
+      await page.locator('#sheet .sent-reader').waitFor();
+      await page.locator('#sheet-take').click();
+      await page.locator('#vocabulary-list-popover #mini-review').click();
+      const kept = row(await saved(page));
+      expect(
+        { entry: kept.entrySeq ?? null, from: kept.from, ctx: kept.ctx },
+        'the card as the sentence page’s Save wrote it',
+      ).toEqual({
+        entry: IRU,
+        from: { passage: CURVE.id, index: CURVE.index },
+        ctx: { p: CURVE.id, i: CURVE.index, scope: 'sent' },
       });
       expect(errors).toEqual([]);
     } finally {
