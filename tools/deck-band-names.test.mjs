@@ -3,7 +3,9 @@
 // stand in the end of the deck's band, each a stamp with its name in 9 px under it. The band is the look's deep
 // pigment in every look, and the names were printed in the look's ink (Notes) and the look's red (Look): in the looks
 // whose ink is that same pigment the name could not be read at all (from the window's pixels, 1.2 to 1.4 to 1 in
-// Hokusai, Sumi and Keyblock). The names are now the band's own words, in the ink the band prints its words in.
+// Hokusai, Sumi and Keyblock on these sheets alone; 1.05 to 1 on the finished build of that day, which lays its own
+// layer over them). The names are now the band's own words, in the ink the band prints its words in.
+import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -56,6 +58,66 @@ describe('the rule for the names under Notes and Look on a deck’s card', () =>
       expect(selector).toContain('#bunki-prototype-root .pl-rail');
       expect(selector).toContain('#bunki-look-seal');
     }
+  });
+});
+
+/** The page's script errors. One sentence is not the app's: where a request for one of the app's files is still out
+ * just as the walk leaves for the next page, WebKit names it as an error, "Fetch API cannot load <address> due to access
+ * control checks" (seen on a slow runner, 28 December 2026: thirteen of the app's start files). The rule is the one of
+ * tools/own-sentence.test.mjs and verify-record-live.mjs: it counts as the leaving's own only between the page's request
+ * for the next one and that one's arrival, and only for a file of this very origin. Everywhere else it stays an error. */
+function scriptErrors(page, site) {
+  const errors = [];
+  let leaving = false;
+  const nextPage = (request) =>
+    request.isNavigationRequest() && request.frame() === page.mainFrame();
+  page.on('request', (request) => nextPage(request) && (leaving = true));
+  page.on('requestfailed', (request) => nextPage(request) && (leaving = false));
+  page.on('framenavigated', (frame) => frame === page.mainFrame() && (leaving = false));
+  page.on('pageerror', (error) => {
+    const said = String(error.stack || error.message).split('\n')[0];
+    const asked = /^Fetch API cannot load (\S+) due to access control checks\.?$/u.exec(said)?.[1];
+    const own = !!asked && URL.canParse(asked) && new URL(asked).origin === site;
+    if (!(leaving && own)) errors.push(error.message);
+  });
+  return errors;
+}
+
+describe('the script errors the walk of the looks counts', () => {
+  const HERE = 'http://127.0.0.1:4000';
+  /** A page that only says what happens to it, and the errors counted from it. */
+  const told = (...steps) => {
+    const frame = {};
+    const page = Object.assign(new EventEmitter(), { mainFrame: () => frame });
+    const errors = scriptErrors(page, HERE);
+    const cut = (address) => {
+      const said = `Fetch API cannot load ${address} due to access control checks.`;
+      return Object.assign(new Error(said.slice(said.indexOf('//') + 1)), { stack: said });
+    };
+    const say = {
+      leaves: () => page.emit('request', { isNavigationRequest: () => true, frame: () => frame }),
+      arrives: () => page.emit('framenavigated', frame),
+      cut: () => page.emit('pageerror', cut(`${HERE}/data/manifest.json`)),
+      'cut elsewhere': () =>
+        page.emit('pageerror', cut('http://127.0.0.1:4001/data/manifest.json')),
+      breaks: () => page.emit('pageerror', new TypeError('undefined is not an object')),
+    };
+    for (const step of steps) say[step]();
+    return errors.length;
+  };
+
+  it('a file of the app cut off by the leaving itself is not one of them', () => {
+    expect(told('leaves', 'cut', 'cut', 'arrives')).toBe(0);
+  });
+  it.each([
+    ['on a page that stands', ['cut']],
+    ['once the next page has arrived', ['leaves', 'arrives', 'cut']],
+    ['for a file of another address', ['leaves', 'cut elsewhere', 'arrives']],
+  ])('the same sentence is one %s', (_, steps) => {
+    expect(told(...steps)).toBe(1);
+  });
+  it('any other error of the page is one, during the leaving too', () => {
+    expect(told('leaves', 'breaks', 'arrives')).toBe(1);
   });
 });
 
@@ -200,15 +262,17 @@ describe.skipIf(!BROWSERS).each([
         await context.route('**/v1/audio/**', (route) =>
           route.request().method() === 'POST' ? route.abort() : route.continue(),
         );
-        await context.addInitScript(() => {
+        await context.addInitScript((first) => {
           if (!window.location.origin.startsWith('http')) return;
           window.localStorage.setItem('kairo-ui-lang', 'en');
           window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-        });
+          // the first look is kept before the app's first page opens
+          if (!window.localStorage.getItem('kairo-theme'))
+            window.localStorage.setItem('kairo-theme', first);
+        }, LOOKS[0]);
         const page = await context.newPage();
         page.setDefaultTimeout(30_000);
-        const errors = [];
-        page.on('pageerror', (e) => errors.push(e.message));
+        const errors = scriptErrors(page, origin);
         const asked = (seen) => {
           expect(seen.names.map((n) => n.printed)).toEqual([true, true]);
           for (const n of seen.names) {
@@ -221,10 +285,12 @@ describe.skipIf(!BROWSERS).each([
           }
         };
         try {
-          await page.goto(`${origin}/?deck=n2`, { waitUntil: 'domcontentloaded' });
           for (const look of LOOKS) {
-            // the app reads the chosen look when a page opens
-            await page.evaluate((id) => window.localStorage.setItem('kairo-theme', id), look);
+            // The app reads the chosen look when a page opens. The first look is kept by the opening script, every
+            // later one is written on the card that stands: no page is opened only to be left at once, with the
+            // app's start files still on their way.
+            if (look !== LOOKS[0])
+              await page.evaluate((id) => window.localStorage.setItem('kairo-theme', id), look);
             await page.goto(`${origin}/?deck=n2`, { waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => document.body.dataset.ready === '1');
             await page.locator('#kp-start').click();
