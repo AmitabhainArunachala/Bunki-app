@@ -167,29 +167,49 @@ test('a late change opens nothing once the learner is in another room, and a sec
   assert.equal(S.navigationReturns.length, 1);
 });
 
-/** Hold to the light, from Today, the shelf, Me, a grammar page or a word's page. `page` holds what stands there by id. */
-function lightDoor(view, intent, offered) {
-  const start = source.indexOf('function pageLightDoor(');
-  assert(start >= 0, 'pageLightDoor exists');
+/** Hold to the light with the app's own doors: from Today, the shelf, Me, a grammar page's pair or a word's page. */
+function lightDoor(view, intent) {
+  const code = (name) => {
+    const start = source.indexOf(`function ${name}(`);
+    assert(start >= 0, `${name} exists`);
+    return source.slice(start, source.indexOf('\n}', start) + 2);
+  };
   const changes = [];
-  const page = {};
-  const S = { view, tabRoot: view, readerReturn: null, navigationReturns: [] };
+  let button = null;
+  let sheet = null;
+  const S = { view, tabRoot: view, readerReturn: null, stack: [], navigationReturns: [] };
+  const document = { getElementById: (id) => (button?.id === id ? button : null) };
+  const story = (id, word) => ({
+    id,
+    title: id,
+    tokens: [{ b: word, s: word, r: 'はし', c: true }],
+  });
+  const stories = [story('a', '橋'), story('b', '橋'), story('c', '箸'), story('d', '箸')];
   const el = () => ({
+    style: { setProperty() {}, removeProperty() {} },
     isConnected: true,
+    top: 240,
     append() {},
     focus() {},
-    getBoundingClientRect: () => ({ top: 240 }),
+    getBoundingClientRect() {
+      return { top: this.top };
+    },
     addEventListener(_, press) {
       this.click = press;
     },
   });
-  const pageLightDoor = runInNewContext(
-    `let recordEpoch = 3, personalHost = null, learningSourceVisit = null;\n${source.slice(start, source.indexOf('\n}', start) + 2)}\npageLightDoor;`,
+  const app = runInNewContext(
+    `let recordEpoch = 3, personalHost = null, learningSourceVisit = null;
+     const comparisonOffers = new WeakMap();
+     ${['pageLightSource', 'bindComparisonDoor', 'pageLightDoor'].map(code).join('\n')}
+     ({ pageLightSource, bindComparisonDoor, pageLightDoor });`,
     {
       S,
+      D: { passages: stories, libraryDiscoverable: (row) => !row.hidden },
       el,
       tx: (_, en) => en,
-      document: { getElementById: (id) => page[id] || null },
+      document,
+      normalizeReadingKey: (reading) => reading,
       recordReady: (epoch) => epoch === 3,
       roomTransition: (change) => changes.push(change),
       keepNavigationReturn: (destination, invoker) =>
@@ -199,32 +219,56 @@ function lightDoor(view, intent, offered) {
       window: { scrollTo() {} },
     },
   );
-  /** The room draws its door, in the place of the one that stood there. */
-  const draw = () => {
-    const door = pageLightDoor(intent === 'fresh' ? null : { word: '橋' }, intent);
-    if (offered) door.available = () => door.isConnected && offered();
-    if (page[door.id]) {
-      page[door.id].isConnected = false;
-      page[door.id].getBoundingClientRect = () => ({ top: 0 });
-    }
-    page[door.id] = door;
+  /** The room is drawn anew: the door that stood there is gone, and a word's page takes its proof back. */
+  const draw = async (pair = 'going-home') => {
+    if (button) Object.assign(button, { isConnected: false, top: 0 });
+    sheet?.offerComparison.retire();
+    if (sheet) sheet.isConnected = false;
+    sheet = null;
+    if (intent === 'fresh') return (button = app.pageLightDoor(null, 'fresh'));
+    if (view === 'grammar') return (button = app.pageLightDoor({ pair }, 'compare'));
+    const node = S.stack.at(-1);
+    const from = app.pageLightSource(node, node.reading);
+    const door = (button = app.pageLightDoor(from, 'compare'));
+    sheet = { isConnected: true, contains: (one) => one === door, querySelector: () => null };
+    const [origin, target] = stories
+      .filter((row) => row.tokens[0].b === node.id && !row.hidden)
+      .map(({ id }) => ({
+        passage: id,
+        index: 0,
+        word: node.id,
+        surface: node.id,
+        reading: 'はし',
+      }));
+    app.bindComparisonDoor(sheet, door, node, from, node.reading, async () => ({
+      prepareReadingLight: async () => [{ origin, target }],
+    }));
+    await sheet.offerComparison();
     return door;
   };
-  return { S, changes, draw };
+  const show = (word, more = {}) => {
+    S.stack = [{ t: 'word', id: word, reading: 'はし', ...more }];
+    return draw();
+  };
+  const remove = () => {
+    button.isConnected = false;
+    button = null;
+  };
+  return { S, changes, draw, show, remove, stories };
 }
 
-test('a press on Hold to the light counts when its room draws the door again before the change', () => {
+test('a press on Hold to the light counts when its room draws the door again before the change', async () => {
   for (const [view, intent] of [
     ['tray', 'fresh'],
     ['shelf', 'fresh'],
     ['me', 'fresh'],
-    ['search', 'compare'],
-    ['reader', 'compare'],
     ['grammar', 'compare'],
+    ['search', 'compare'],
   ]) {
-    const { S, changes, draw } = lightDoor(view, intent, intent === 'compare' && (() => true));
-    draw().click();
-    const again = draw();
+    const { S, changes, draw, show } = lightDoor(view, intent);
+    const pressed = await (view === 'search' ? show('橋') : draw());
+    pressed.click();
+    const again = await draw();
     changes.shift()();
     assert.equal(S.view, 'page-light', `${view}: the press was lost`);
     const back = S.navigationReturns.at(-1);
@@ -234,25 +278,60 @@ test('a press on Hold to the light counts when its room draws the door again bef
   }
 });
 
-test('a late change to Hold to the light opens nothing in another room, twice, or without its second story', () => {
+test('a late change to Hold to the light opens nothing in another room, and a second press adds no step', async () => {
   const { S, changes, draw } = lightDoor('shelf', 'fresh');
-  draw().click();
+  (await draw()).click();
   S.view = 'me';
   changes.shift()();
   assert.equal(S.view, 'me');
   S.view = 'shelf';
-  const door = draw();
+  const door = await draw();
   door.click();
   door.click();
   while (changes.length) changes.shift()();
   assert.equal(S.view, 'page-light');
   assert.equal(S.navigationReturns.length, 1);
+});
 
-  let story = true;
-  const word = lightDoor('search', 'compare', () => story);
-  word.draw().click();
-  story = false; // the story was taken back between the press and the change
-  word.draw();
-  word.changes.shift()();
-  assert.equal(word.S.view, 'search');
+test('a late change opens the pressed word and its two stories, or nothing', async () => {
+  const cases = {
+    'another word stands there': ({ show }) => show('箸'),
+    'another word, and the old second story is gone': ({ show, stories }) => {
+      stories[1].hidden = true;
+      return show('箸');
+    },
+    'another sense of the same word': async ({ S, draw }) => {
+      S.stack[0].seq = 123;
+      await draw();
+    },
+    'the second story is gone': ({ stories }) => (stories[1].hidden = true),
+    'the second story is gone after a redraw': async ({ draw, stories }) => {
+      await draw();
+      stories[1].hidden = true;
+    },
+    'a third story has taken its place': async ({ draw, stories }) => {
+      stories[1].hidden = true;
+      stories.push({ ...stories[1], id: 'e', title: 'e', hidden: false });
+      await draw();
+    },
+    'no door stands there': ({ remove }) => remove(),
+  };
+  const opened = [];
+  for (const [name, happens] of Object.entries(cases)) {
+    const room = lightDoor('search', 'compare');
+    (await room.show('橋')).click();
+    await happens(room);
+    room.changes.shift()();
+    if (room.S.view !== 'search' || room.S.navigationReturns.length) opened.push(name);
+  }
+  assert.deepEqual(opened, []);
+});
+
+test('a late change on a grammar page opens the pressed pair only while that pair stands there', async () => {
+  const { S, changes, draw } = lightDoor('grammar', 'compare');
+  (await draw('going-home')).click();
+  await draw('water-sound');
+  changes.shift()();
+  assert.equal(S.view, 'grammar');
+  assert.equal(S.navigationReturns.length, 0);
 });
