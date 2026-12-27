@@ -1,29 +1,15 @@
 /** Real reader navigation with deterministic browser audio doubles. These probes establish playback
  * lifecycle behaviour, not voice or codec quality.
- * The voice is locked (operator's blind audition, 2026-09-29): Google Gemini TTS Kore reads and Charon
- * is the second speaker. F1 is withdrawn. There is no device voice, no voice picker and no interim
- * voice. An article with no recording in that voice draws no listen mark at all (F, the lead's ruling 2026-10-18: no
- * dead control): that state is checked as the build serves it. The bar's own lifecycle — play, pause, restart, a failed clip, a passage switch, a late manifest —
- * is checked on the same code with a synthetic Kore narration manifest (the test raises the flag; an
- * Audio double answers every clip): the bar Kore will use, before its clips exist. Answer-card 音 follows
- * the same roster: a word manifest voiced in Kore plays; a stored interim voice, or a word recorded only
- * in interim voices, plays nothing and says why.
+ * The render lock and the narration provider have separate rosters. The reader requires the
+ * narration provider's model and an exact, ordered rendition of the article on screen. No
+ * recording means no listen mark. F1 remains withdrawn. The card uses the voice layer's local
+ * recordings, selected by printed word and reading, never a stored preference or device voice.
  * Every case writes a named row, fixture failures included; the JSON is written from the finally, so a
  * crash still leaves a receipt. The speech double must never be called, in any case.
  *
- * Discriminating controls (one-line source mutants of corridor.js; each must fail the named case):
- *   stale-clip restart         → speakPassage's `current` drops its generation (`() => readAloud.on`):
- *                                the stopped read's late onended asks for a third clip
- *   passage switch             → delete openPassage's `stopReadAloud();`: the clip keeps playing
- *   withdrawn manifest         → drop `if (!Object.hasOwn(NARRATION_VOICES, clip.voice)) return false;`
- *                                from approvedNarrationClip: an F1 manifest opens the bar
- *   interim card voice         → drop `if (entry.voice !== wanted) return null;` from wordClipFor:
- *                                a clip in a withdrawn voice plays (see also
- *                                tools/adjudicate-voice-mutants.mjs, which runs this family)
- *   pending grade/undo/leave   → delete `if (serial !== cardAudioSerial) return;` in speakCardReading
- *   playing grade / leave      → delete `if (!readAloud.on) stopRecAudio();` in retireCardAudioOnFaceChange
- *   late page error            → throw an uncaught error from the page during the final observation:
- *                                the receipt must carry a '· late page errors' row and exit nonzero */
+ * Events from retired sessions are actively replayed. Held files, wrong voices, a missing
+ * manifest and a late page error must all remain observable. The receipt records the requested
+ * file and the clip that actually played, even if a second approved answer was prefetched. */
 import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -35,7 +21,8 @@ import { chromium, webkit } from 'playwright-core';
 let CORRIDOR_DIR = null, startCorridorServer;
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
 import { runtimeLock } from './voice-lock.mjs';
-import { voiceShortOf } from '../modules/voice-lines.mjs';
+import { installPrimerProbe } from './playback-audio-fixture.mjs';
+import { voiceLineOf, voiceShortOf } from '../modules/voice-lines.mjs';
 import { englishExpectation, englishSourcePins, assertEnglishSource, observeReaderEnglishRung } from './reader-english-rung.mjs';
 import { runPureEnglishControls, runBrowserEnglishControls } from './reader-english-rung-controls.mjs';
 const readerEnglishRung = { schemaVersion: 1, sources: englishSourcePins(), observations: [], pureControls: [], browserControls: null };
@@ -68,17 +55,34 @@ const clipAt = (passage, i) => new RegExp(`${clipName(passage, i).replace(/[.*+?
 const LOCK = runtimeLock();
 const MAIN = LOCK.main;
 const lockBlock = { model: LOCK.model, main: LOCK.main, second: LOCK.second };
-// synthetic narration in the locked voice: FIRST has three clips, so a stop at the second is
-// visible as a third never asked for
-const kore = (passage, n) => Array.from({ length: n }, (_, i) =>
-  ({ text: `${passage} sentence ${i + 1}`, src: `audio/narration/${MAIN}/${clipName(passage, i)}`,
-    voice: MAIN, speakerRole: 'narrator', model: LOCK.model }));
-const narration = { v: 2, lock: lockBlock, articles: { [FIRST]: { clips: kore(FIRST, 3) }, [OTHER]: { clips: kore(OTHER, 2) } } };
-// FIRST absent from a manifest that exists: the article is simply not narrated yet
-const partialNarration = { v: 2, lock: lockBlock, articles: { [OTHER]: { clips: kore(OTHER, 2) } } };
-// the withdrawn F1 voice, shaped exactly like an approved manifest: it must never open the bar
-const withdrawnNarration = { v: 2, lock: lockBlock, articles: { [FIRST]: { clips: kore(FIRST, 3)
-  .map((clip) => ({ ...clip, voice: 'f1', src: clip.src.replace(`/${MAIN}/`, '/f1/') })) } } };
+// The manifest is admitted under the render lock. Actual playback requires a narration
+// provider clip, and the reader will only bind the complete text in order. Split on the
+// pinned article's own sentence ends so repeated tokens keep their exact occurrence.
+const NARRATOR = 'sakura';
+const NAME = LOCK.narration.voices[NARRATOR];
+function recordedArticle(passage, count) {
+  const dir = resolve(CORRIDOR_DIR, 'data/articles');
+  const entry = JSON.parse(readFileSync(resolve(dir, 'index.json'), 'utf8')).articles.find(row => row.id === passage);
+  const article = JSON.parse(readFileSync(resolve(dir, entry.file.split('/').at(-1)), 'utf8'));
+  assert.equal(article.id, passage);
+  const lines = article.tokens.map(token => token.s).join('').split(/(?<=[。！？])/u).filter(Boolean);
+  assert(lines.length >= count && NAME);
+  const clips = Array.from({ length: count }, (_, i) => ({
+    text: lines.slice(Math.floor(i * lines.length / count), Math.floor((i + 1) * lines.length / count)).join(''),
+    src: `audio/narration/${NARRATOR}/${clipName(passage, i)}`,
+    voice: NARRATOR, speakerRole: 'narrator', model: LOCK.narration.model,
+  }));
+  return { clips };
+}
+function narrationManifest(kind) {
+  const articles = { [OTHER]: recordedArticle(OTHER, 2) };
+  if (kind !== 'partial') articles[FIRST] = recordedArticle(FIRST, 3);
+  if (kind === 'withdrawn') for (const clip of articles[FIRST].clips) {
+    clip.voice = 'f1';
+    clip.src = clip.src.replace(`/${NARRATOR}/`, '/f1/');
+  }
+  return { v: 2, lock: lockBlock, articles };
+}
 // two answer cards whose words are recorded in the approved voice. The readings come from the
 // shipped word data, never from a guess: the card's 音 is handed the reading it is showing.
 const WORD_DATA = JSON.parse(readFileSync(new URL('../data/share_alike/words.json', import.meta.url), 'utf8')).words;
@@ -92,14 +96,24 @@ const cardManifest = (voice) => ({
     { surface, reading, voice, speakerRole: 'word', model: LOCK.model,
       src: `audio/w/${voice}/${id}.m4a` }])),
 });
+// The old /audio/manifest.json remains present as a trap. The current card player
+// requests a recording from the host's list. Its filename binds reading, voice and
+// model. The fixture returns the exact requested path as opaque bytes to the media
+// double, so choosing a different clip or playing the wrong answer fails.
+const cardFile = reading => `/playback-fixture/${createHash('sha256').update(JSON.stringify([reading, MAIN, LOCK.model])).digest('hex')}.mp3`;
+const CARD_FILES = CARD_WORDS.map(([, reading]) => cardFile(reading));
+const CARD_LIST = {
+  schemaVersion: 1, edition: 'playback-test', model: LOCK.model, voices: [MAIN],
+  rows: CARD_WORDS.map(([word, reading]) => `\n${word}|${reading}|=`).join(''),
+};
 const MODES = {
-  // the build as it ships: no narration flag, the shipped word manifest
+  // Keep the shipped narration flag and exercise the unavailable-manifest response.
   quiet: {},
-  narration: { narration },
-  'narration-delayed': { narration, hold: true },
+  narration: { narration: 'complete' },
+  'narration-delayed': { narration: 'complete', hold: true },
   'narration-delayed-fail': { narration: 404, hold: true },
-  'narration-partial': { narration: partialNarration },
-  'narration-withdrawn': { narration: withdrawnNarration },
+  'narration-partial': { narration: 'partial' },
+  'narration-withdrawn': { narration: 'withdrawn' },
   card: { words: cardManifest(MAIN) },
   'card-held': { words: cardManifest(MAIN), hold: true },
   // a legacy stored voice that is no longer an authority at all: the clip still plays, in the
@@ -114,12 +128,14 @@ const NARRATION_PATH = '/audio/article-narration.json';
 async function fixture(mode) {
   const spec = MODES[mode];
   assert(spec, `unknown fixture mode ${mode}`);
+  const narration = typeof spec.narration === 'string' && narrationManifest(spec.narration);
   const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, serviceWorkers: 'block' });
   let release;
   const ready = new Promise((done) => { release = done; });
   // owned from the first line after the context exists: any later throw closes this context
   const errors = [];
-  const f = { context, page: null, errors, release, narrationAsked: 0, manifestServed: false, manifestArrived: false };
+  const f = { context, page: null, errors, release, narrationAsked: 0, manifestServed: false, manifestArrived: false,
+    cardFiles: [], speakRequests: 0 };
   try {
     if (!spec.hold) release();
     await context.route('**/*', async (route) => {
@@ -130,16 +146,23 @@ async function fixture(mode) {
         f.manifestArrived = true;
         await ready;
         if (spec.narration === 404 || !spec.narration) await route.fulfill({ status: 404, body: '' });
-        else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(spec.narration) });
+        else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(narration) });
         f.manifestServed = true;
         return;
       }
-      if (url.pathname.endsWith('/audio/manifest.json') && spec.words) {
-        f.manifestArrived = true;
+      if (spec.words && url.pathname === '/api/voice-route.json')
+        return route.fulfill({ json: { schemaVersion: 1, voice: mode === 'card-interim', recordings: '/playback-fixture/list.json' } });
+      if (spec.words && url.pathname === '/playback-fixture/list.json')
+        return route.fulfill({ json: mode === 'card-interim' ? { ...CARD_LIST, rows: '' } : CARD_LIST });
+      if (spec.words && url.pathname.endsWith('/audio/manifest.json')) return route.fulfill({ json: spec.words });
+      if (spec.words && url.pathname.startsWith('/v1/audio/')) {
+        if (url.pathname === '/v1/audio/speak') f.speakRequests++;
+        return route.fulfill({ status: 503, json: { error: 'voice-unavailable', reason: 'no-balance' } });
+      }
+      if (spec.words && url.pathname.startsWith('/playback-fixture/')) {
+        f.cardFiles.push(url.pathname);
         await ready;
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(spec.words) });
-        f.manifestServed = true;
-        return;
+        return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.from(url.pathname) });
       }
       return route.continue();
     });
@@ -177,9 +200,15 @@ async function fixture(mode) {
       Response.prototype.json = function () {
         const parsed = Reflect.apply(nativeJson, this, []);
         const at = path(this.url);
-        if (at.endsWith('/audio/manifest.json')) parsed.then(() => signal('__manifestConsumed'), () => {});
+        if (at.endsWith('/playback-fixture/list.json')) parsed.then(() => signal('__listConsumed'), () => {});
         if (at.endsWith('/audio/article-narration.json')) parsed.then(() => signal('__narrationConsumed'), () => {});
         return parsed;
+      };
+      const nativeBuffer = Response.prototype.arrayBuffer;
+      Response.prototype.arrayBuffer = function () {
+        const pending = Reflect.apply(nativeBuffer, this, []);
+        if (path(this.url).startsWith('/playback-fixture/')) pending.then(() => signal('__cardConsumed'), () => {});
+        return pending;
       };
       const nativeFetch = window.fetch;
       window.fetch = function (input, init) {
@@ -189,8 +218,9 @@ async function fixture(mode) {
         return pending;
       };
     });
+    await context.addInitScript(installPrimerProbe);
     await context.addInitScript(() => {
-      const audio = { utterances: [], clips: [], cancels: 0 };
+      const audio = { utterances: [], clips: [], cancels: 0, primes: 0 };
       window.__playbackFixture = audio;
       Object.defineProperty(window, '__KAIRO_AUDIO__', { value: true, writable: false });
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
@@ -200,10 +230,42 @@ async function fixture(mode) {
         speak(utterance) { audio.utterances.push(utterance); },
         cancel() { audio.cancels += 1; },
       } });
+      // Keep the actual shared HTMLAudioElement and its product event listeners.
+      // Intercept only media transport. A late error still reaches those listeners.
+      const blobs = new Map(), create = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = value => {
+        const url = create(value);
+        if (value instanceof Blob) blobs.set(url, value);
+        return url;
+      };
+      const sources = new WeakMap(), active = new WeakMap();
+      const media = window.HTMLMediaElement.prototype, src = Object.getOwnPropertyDescriptor(media, 'src');
+      Object.defineProperty(media, 'src', { ...src,
+        set(value) { if (this.matches('audio[data-speak-audio]')) sources.set(this, value); else src.set.call(this, value); },
+        get() { return sources.get(this) ?? src.get.call(this); },
+      });
+      media.play = async function () {
+        if (window.__isPlaybackPrimer(this, this.src)) { audio.primes++; return; }
+        const source = blobs.get(this.src);
+        const clip = { src: this.src, paused: false, onerror: () => this.dispatchEvent(new Event('error')) };
+        active.set(this, clip);
+        audio.clips.push(clip);
+        if (source) clip.src = await source.text();
+      };
+      media.pause = function () {
+        const clip = active.get(this);
+        if (clip) clip.paused = true;
+      };
       window.Audio = class {
         constructor(src) { this.src = src; this.paused = true; audio.clips.push(this); }
         play() { this.paused = false; this.onplay?.(); return Promise.resolve(); }
-        pause() { this.paused = true; }
+        pause() {
+          if (this.paused) return;
+          this.paused = true;
+          // The native media event arrives after stopRecAudio releases its owner.
+          // The queue needs that completion before it can restart the sentence.
+          setTimeout(() => this.onpause?.(), 0);
+        }
       };
     });
     const page = await context.newPage();
@@ -212,6 +274,7 @@ async function fixture(mode) {
     await page.goto(`${base}/index.html?entry=shelf&ui=bi`);
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     if (spec.words) {
+      await manifestSettled(f, '__listConsumed');
       await visitToday(page);
       await page.locator('#review-start').click();
       // the sealed front (V): before the answer is revealed there is no voice door and nothing has
@@ -299,6 +362,7 @@ const FAILED = new RegExp(voiceShortOf('decode').join('|'), 'u');
 async function counts(page) {
   return page.evaluate(() => ({
     utterances: window.__playbackFixture.utterances.map((u) => u.text),
+    primes: window.__playbackFixture.primes,
     clips: window.__playbackFixture.clips.map((a) => ({ src: a.src, paused: a.paused })),
     cancels: window.__playbackFixture.cancels,
     pressed: document.querySelector('#listen-toggle')?.getAttribute('aria-pressed'),
@@ -315,19 +379,21 @@ async function started(page, type, length = 1) {
   await page.waitForFunction(({ type, length }) => window.__playbackFixture[type].length === length, { type, length }, { timeout: 5000 });
 }
 /** The app consumed the held manifest and ran every reaction waiting on it (see the hooks above). */
-async function manifestSettled(f, key = '__manifestConsumed') {
+async function manifestSettled(f, key) {
   await f.page.waitForFunction((key) => window[key] > 0, key, { timeout: 5000 })
     .catch(() => { throw new Error(`the app never consumed the manifest (served=${f.manifestServed})`); });
 }
 /** Positive control inside a retirement test: a fresh tap on the current face does play once. */
 async function freshTapPlays(page) {
+  const reading = await page.locator('#card-say').getAttribute('data-voice-text');
+  assert(CARD_WORDS.some(([, expected]) => expected === reading), 'a seeded reading is on this answer face');
   await page.locator('#card-say').click();
   await started(page, 'clips');
   await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
   const state = await cardState(page);
   assert.equal(state.clips.length, 1, 'exactly one clip: the fresh tap, never the retired one');
-  assert.match(state.clips[0].src, new RegExp(`^audio/w/${MAIN}/(${CARD_WORDS.map(([, , id]) => id).join('|')})\\.m4a$`),
-    'the fresh tap plays a seeded word in the approved voice');
+  assert.equal(state.clips[0].src, cardFile(reading), 'the fresh tap plays this exact answer in the approved voice');
+  assert.equal(state.clips[0].paused, false, 'the answer is playing');
 }
 const cardState = (page) => page.evaluate(() => ({
   view: document.body.dataset.view,
@@ -356,6 +422,13 @@ async function check(name, mode, body, { learnerRecord = 'untouched' } = {}) {
       'Every pending article names the locked voices in its accessible description');
     assert.equal(final.utterances.length, 0, 'the device voice is never called, in any case');
     assert.deepEqual(f.errors, [], 'no uncaught application errors');
+    if (MODES[mode].words) {
+      assert(f.cardFiles.every(path => CARD_FILES.includes(path)), 'only the approved card files may be fetched');
+      assert(final.clips.every(clip => CARD_FILES.includes(clip.src)), 'only the approved card files may play');
+      final.cardFiles = f.cardFiles.slice();
+      final.speakRequests = f.speakRequests;
+      if (mode !== 'card-interim') assert.equal(f.speakRequests, 0, 'local recordings need no synthesis');
+    }
     results.push({ name, pass: true, observed: final });
     console.log(`  ok  ${name}`);
   } catch (error) {
@@ -390,7 +463,7 @@ try {
   assert(readerEnglishRung.pureControls.every(row => row.passed) && readerEnglishRung.browserControls.results.every(row => row.passed), 'English oracle controls failed');
   console.log(`engine ${ENGINE} ${browserVersion} (KAIRO_BROWSER=${REQUESTED})`);
 
-  // --- the shipped state: no narration flag, no approved clip ---
+  // No recording in the reply. The shipped reader still asks exactly once.
   await check('the-shipped-reader-draws-no-mark-without-a-recording-and-is-silent', 'quiet', async (f) => {
     const { page } = f;
     assert.equal(await barShut(page), true, 'no recording: no mark, no play control, no picker, no line');
@@ -428,11 +501,11 @@ try {
     const live = await markState(page);
     assert.equal(folded(live) && !live.pending && live.markDisabled === null && live.expanded === 'false' && live.markDim === 1 && live.tab === 0, true,
       `narrated, the bar stands folded to its live mark in the head, in flow, on no text (a stop on the keyboard's way) until a tap: ${JSON.stringify(live)}`);
-    assert.equal((await counts(page)).note, 'Kore');
+    assert.equal((await counts(page)).note, NAME);
     assert.equal((await counts(page)).clips.length, 0);
   });
 
-  // --- the bar's lifecycle, on the synthetic Kore manifest ---
+  // --- the bar's lifecycle, on the synthetic approved narration manifest ---
   // reader lane 2026-10-02: the floating sentence bar is gone; what floats over the text now is the tapped word's popup
   await check('approved-player-is-touch-sized-and-clear-of-the-word-popup-on-phones', 'narration', async ({ page }) => {
     await openBar(page);
@@ -587,6 +660,9 @@ try {
     await press(page);
     await started(page, 'clips');
     await press(page);
+    const held = await counts(page);
+    assert.equal(held.pressed, 'false', 'the reader acknowledges the pause');
+    assert.deepEqual(held.clips, [{ src: `audio/narration/${NARRATOR}/${clipName(FIRST, 0)}`, paused: true }]);
     await press(page);
     await started(page, 'clips', 2);
     await page.evaluate(() => {
@@ -597,6 +673,8 @@ try {
     await page.waitForTimeout(350);
     const active = await counts(page);
     assert.equal(active.clips.length, 2, 'a stale clip cannot advance the restarted read');
+    assert.deepEqual(active.clips, [held.clips[0], { ...held.clips[0], paused: false }],
+      'the first clip stays stopped and the same sentence is playing again');
     assert.equal(active.pressed, 'true');
     assert.doesNotMatch(active.note, FAILED, 'a stale failure does not stop the live read');
     await page.evaluate(() => window.__playbackFixture.clips[1].onended());
@@ -686,7 +764,7 @@ try {
     await switchPassage(page);
     const other = await counts(page);
     assert.doesNotMatch(other.note, FAILED, `${OTHER} never failed; it must not inherit ${FIRST}'s note`);
-    assert.equal(other.note, 'Kore', 'the other article names its voice');
+    assert.equal(other.note, NAME, 'the other article names its voice');
     assert.equal(await barShut(page), false, 'the other narrated article stays playable');
   });
   await check('listening-again-after-a-failure-clears-the-note-and-resumes-at-that-sentence', 'narration', async ({ page }) => {
@@ -707,20 +785,22 @@ try {
     await press(page);
     for (let clip = 0; clip < 3; clip += 1) {
       await started(page, 'clips', clip + 1);
+      assert.deepEqual((await counts(page)).clips[clip], { src: `audio/narration/${NARRATOR}/${clipName(FIRST, clip)}`, paused: false },
+        'each assigned recording actually starts in order');
       await page.evaluate((clip) => window.__playbackFixture.clips[clip].onended(), clip);
     }
     await page.waitForFunction(() => document.querySelector('#listen-toggle')?.getAttribute('aria-pressed') === 'false', null, { timeout: 5000 });
     const done = await counts(page);
     assert.equal(done.clips.length, 3, 'three sentences, three clips, nothing more');
     assert.equal(done.progress, '0', 'the bar is back at its start');
-    assert.equal(done.note, 'Kore');
+    assert.equal(done.note, NAME);
     assert.equal(await page.evaluate(() => localStorage.getItem('kairo-rec-voice-v1')), null, 'listening writes no voice preference');
     await press(page);
     await started(page, 'clips', 4);
     assert.match((await counts(page)).clips[3].src, clipAt(FIRST, 0), 'the next read starts at the first sentence');
   });
   for (const [name, mode, expect] of [
-    ['a-late-manifest-refreshes-the-row-and-keeps-focus-and-place', 'narration-delayed', { shut: false, note: /^Kore$/u }],
+    ['a-late-manifest-refreshes-the-row-and-keeps-focus-and-place', 'narration-delayed', { shut: false, note: new RegExp(`^${NAME}$`, 'u') }],
     ['a-late-manifest-failure-settles-the-row-and-keeps-focus-and-place', 'narration-delayed-fail', { shut: true, note: /^$/u }],
   ]) {
     await check(name, mode, async (f) => {
@@ -768,14 +848,16 @@ try {
   }
 
   // --- answer-card 音: the same roster; a clip belongs to the face that asked ---
-  await check('a-stored-interim-voice-plays-no-answer-card-and-says-why', 'card-interim', async ({ page }) => {
+  await check('a-stored-interim-voice-plays-no-answer-card-and-says-why', 'card-interim', async (f) => {
+    const { page } = f;
     await page.locator('#card-say').click();
     // settled either way: a named reason, or (the failure this case exists for) a clip
-    await page.waitForFunction(() => /Kore/u.test(document.querySelector('#card-say-note')?.textContent || '')
+    await page.waitForFunction(() => !!document.querySelector('#card-say-note')?.textContent
       || window.__playbackFixture.clips.length > 0, null, { timeout: 5000 });
     const after = await cardState(page);
     assert.equal(after.clips.length, 0, 'a word recorded only in interim voices never plays');
-    assert.match(after.sayNote, /Kore の収録音声はありません|No Kore recording/u, 'the card names the approved voice with no recording');
+    assert.equal(after.sayNote, voiceLineOf('no-recording')[1], 'a withdrawn voice cannot fill in for a missing recording');
+    assert.equal(f.cardFiles.length, 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('kairo-rec-voice-v1')), 'ami', 'the old stored choice is left intact');
   }, { learnerRecord: 'graded' });
   await check('an-invalid-stored-voice-reads-as-kore', 'card-invalid', async ({ page }) => {
@@ -802,9 +884,9 @@ try {
     { timeout: 10000, description: 'durable revocation of the pending-audio grade' });
     // the only grade is taken back: no undo chip, and the first card is up again, unrevealed
     await page.waitForFunction(() => !document.querySelector('.review-undo') && !!document.querySelector('#reveal'), null, { timeout: 10000 });
-    assert.equal(f.manifestArrived, true, 'the manifest request is being held before release');
+    assert(f.cardFiles.length > 0, 'the recording request is being held before release');
     f.release();
-    await manifestSettled(f);
+    await manifestSettled(f, '__cardConsumed');
     const after = await cardState(page);
     assert.equal(after.clips.length, 0, 'the retired request never plays, even after undo restores that card');
     assert.equal(after.speaking, 0); assert.equal(after.utterances, 0);
@@ -818,9 +900,9 @@ try {
     await page.goBack();
     await page.waitForFunction(() => location.pathname.endsWith('/index.html') && document.body.dataset.ready === '1'
       && document.body.dataset.view !== 'review', null, { timeout: 10000 });
-    assert.equal(f.manifestArrived, true, 'the manifest request is being held before release');
+    assert(f.cardFiles.length > 0, 'the recording request is being held before release');
     f.release();
-    await manifestSettled(f);
+    await manifestSettled(f, '__cardConsumed');
     const after = await cardState(page);
     assert.equal(after.clips.length, 0, 'leaving retires the request');
     assert.equal(after.utterances, 0);
@@ -832,8 +914,7 @@ try {
     await freshTapPlays(page);
   }, { learnerRecord: 'graded' });
   await check('playing-card-audio-stops-on-grade-and-late-events-leave-the-next-card-alone', 'card', async ({ page }) => {
-    await page.locator('#card-say').click();
-    await started(page, 'clips');
+    await freshTapPlays(page);
     await page.locator('.grade.g-again').click();
     await page.waitForFunction(() => !!document.querySelector('#reveal'), null, { timeout: 10000 });
     let now = await cardState(page);
@@ -849,8 +930,7 @@ try {
     assert.equal(now.sayNote, '', 'the next card carries no stale reason');
   }, { learnerRecord: 'graded' });
   await check('playing-card-audio-stops-on-leave', 'card', async ({ page }) => {
-    await page.locator('#card-say').click();
-    await started(page, 'clips');
+    await freshTapPlays(page);
     await page.goBack();
     await page.waitForFunction(() => location.pathname.endsWith('/index.html') && document.body.dataset.ready === '1'
       && document.body.dataset.view !== 'review', null, { timeout: 10000 });
