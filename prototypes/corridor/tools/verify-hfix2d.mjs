@@ -27,8 +27,8 @@
  *       .eyebrow) carry no Latin in 日本語 mode beyond the licence identifiers.
  *   C   the quiet usage tags keep C1: .sense-usage reads ≥ 4.5:1 against its sheet in all 11 worlds (r3;
  *       r2's opacity 0.75 read 3.2–4.4 in 8 of them).
- *   G   Guided's start box stays seated: the begin control is inside the first viewport at 390; the field
- *       preview fills the box (no tall empty stretch); on the Mac the arrival keeps the phone's measure.
+ *   G   Guided's begin control fits the first viewport. The instructions, action and summary fill
+ *       the panel below the heading. The desktop arrival keeps the phone's measure.
  *
  * Usage: KAIRO_SITE_DIR=<built site> KAIRO_ARTIFACT_SHA256=<sha> KAIRO_EXPECT_GITSHA=<sha> \
  *          KAIRO_GATE_RUN_ID=<fresh nonce> KAIRO_BROWSER=webkit|chromium node prototypes/corridor/tools/verify-hfix2d.mjs
@@ -166,8 +166,9 @@ async function session(browserType, { width, height, ui, theme }) {
   if (CONTROL === 'preview-removed' || CONTROL === 'baseline-label') {
     await context.route('**/guided-session.css', async (route) => {
       const text = await (await route.fetch()).text();
+      // Keep the control name. Hide the current instructions in place, leaving an empty stretch.
       const extra = CONTROL === 'preview-removed'
-        ? '\n.gs-arrival > :not(.gs-intro) { display: none !important; }'
+        ? '\n.gs-arrival .gs-lede { visibility: hidden !important; }'
         : '\n.gs-button { align-items: baseline !important; }';
       return route.fulfill({ body: `${text}${extra}`, contentType: 'text/css' });
     });
@@ -294,39 +295,57 @@ async function guidedRows(engine, browserType) {
     try {
       await page.goto(`${ORIGIN}/index.html?ui=ja`);
       await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60_000 });
-      await page.locator('button:has-text("本棚")').first().click();
-      await sleep(600);
-      if (await page.locator('#tab-learn').count()) await page.locator('#tab-learn').click();
-      else await page.locator('button:has-text("学ぶ")').first().click();
-      await sleep(600);
-      await page.locator('[data-study-door="guided"]').first().click().catch(() => page.locator('button:has-text("案内つき")').first().click());
-      await sleep(1500);
+      // 学ぶ is a primary tab on the opening screen. Follow the live door and measure the
+      // arrival once its text is laid out, without depending on the old 本棚 landing button.
+      await page.locator('#tab-learn').click();
+      await page.locator('button[data-study-door="guided"]').click();
+      await page.locator('.gs-arrival .gs-actions button[data-action="setup"]').waitFor();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(document.querySelector('.gs-arrival').getAnimations({ subtree: true })
+          .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+          .map((animation) => animation.finished));
+      });
       const g = await page.evaluate(() => {
         const box = document.querySelector('.gs-arrival')?.getBoundingClientRect();
-        const btn = document.querySelector('.gs-arrival .gs-actions button');
+        const btn = document.querySelector('.gs-arrival .gs-actions button[data-action="setup"]');
         const begin = btn?.getBoundingClientRect();
         const label = btn?.querySelector('span')?.getBoundingClientRect() || [...(btn?.childNodes || [])].find((n) => n.nodeType === 3 && n.textContent.trim())?.getBoundingClientRect?.();
-        const intro = document.querySelector('.gs-intro')?.getBoundingClientRect();
-        const meta = document.querySelector('.gs-meta')?.getBoundingClientRect();
-        const rest = [...document.querySelectorAll('.gs-arrival > *')].filter((n) => !n.classList.contains('gs-intro'))
-          .map((n) => n.getBoundingClientRect()).filter((b) => b && b.height > 0);
+        // Today's arrival has one panel. The Map door owns the old decorative field preview.
+        // Measure the actual stack below the headline. A hidden line, an overlap or a blank
+        // stretch taller than the action itself must fail even if the overall box is tall.
+        const panel = document.querySelector('.gs-arrival .gs-intro');
+        const visibleBox = (node) => {
+          if (!node?.textContent.trim() || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 ? rect : null;
+        };
+        const intro = visibleBox(panel?.querySelector('.gs-hero'));
+        const lede = visibleBox(panel?.querySelector('.gs-lede'));
+        const action = visibleBox(btn);
+        const meta = visibleBox(panel?.querySelector('.gs-meta'));
+        const rest = [lede, action, meta].filter(Boolean);
+        const gaps = box && intro && lede && action && meta
+          ? [lede.top - intro.bottom, action.top - lede.bottom, meta.top - action.bottom, box.bottom - meta.bottom]
+          : null;
         let above = null, below = null;
         if (btn && label) { above = Math.round((label.top - begin.top) * 10) / 10; below = Math.round((begin.bottom - label.bottom) * 10) / 10; }
         return { iw: innerWidth, vh: innerHeight, box: box && { top: Math.round(box.top), h: Math.round(box.height), w: Math.round(box.width) },
           begin: begin && { top: Math.round(begin.top), bottom: Math.round(begin.bottom) }, above, below,
           introH: intro && Math.round(intro.height), metaBottom: meta && Math.round(meta.bottom),
-          restH: rest.length ? Math.round(Math.max(...rest.map((b) => b.height))) : 0, restCount: rest.length };
+          restH: lede && meta ? Math.round(meta.bottom - lede.top) : 0, restCount: rest.length,
+          gaps, filled: !!gaps && gaps.every((gap) => gap >= 0 && gap <= action.height) };
       });
       const seated = g.begin && g.begin.bottom <= Math.min(g.vh, 844) && g.begin.top >= 0;
       check(`G · ${engine} · ${width} · the begin control sits inside the first viewport`, !!seated, g);
       check(`G · ${engine} · ${width} · the begin label is centred in its 48 px button (|above − below| ≤ 3 px)`,
         g.above !== null && g.below !== null && g.above >= 0 && Math.abs(g.above - g.below) <= 3, { above: g.above, below: g.below });
       check(`G · ${engine} · ${width} · the box is filled, not a tall empty stretch (its own content past the intro)`,
-        !!g.box && g.restCount >= 1 && g.restH >= 100 && g.metaBottom && g.metaBottom <= (g.box.top + g.box.h) + 2, g);
+        !!g.box && g.filled && g.restCount >= 1 && g.restH >= 100 && g.metaBottom && g.metaBottom <= (g.box.top + g.box.h) + 2, g);
       if (width === 1440) check(`G · ${engine} · mac · the arrival keeps the phone's measure`, !!g.box && g.box.w >= 300 && g.box.w <= 980, g.box);
       check(`G · ${engine} · ${width} · no page error`, s.pageErrors.length === 0, s.pageErrors);
       await page.screenshot({ path: join(shots, `${engine}-G-${width}.png`) });
-    } catch (error) { check(`G · ${engine} · ${width} · the walk ran`, false, String(error?.message || error).split('\n')[0]); }
+    } catch (error) { check(`G · ${engine} · ${width} · the walk ran`, false, String(error?.message || error)); }
     await s.close();
   }
 }
