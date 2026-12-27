@@ -152,7 +152,7 @@ export const pointer=(target,type,pointerId,fields={})=>target.emit(type,
 export function room({ranked=null}={}){
   const h=dom(),{win,doc,el,main}=h;
   const S={view:'search',navQ:'',stack:[],searchLens:'words',obslog:[]};
-  const offers=new Map(),guesses=new Map();
+  const offers=new Map(),guesses=new Map(),opening=new Set();
   const tx=(ja,en)=>en;
   win.BunkiSkipUI={parse:q=>({kind:q.startsWith('skip:')?'skip':'text'})};
   const c={...rows,S,el,tx,go:h.go,document:doc,window:win,innerInvokers:new WeakMap(),
@@ -160,6 +160,7 @@ export function room({ranked=null}={}){
     focusProseWord:(n,opts)=>n?.focus(opts),wireLensStrip(){},
     personalHost:null,placesLayout:()=>false,withEn:(n,en)=>{n.textContent=en;return n},
     searchResults:q=>offers.get(q)||[],searchNearMisses:q=>guesses.get(q)||[],
+    learnerLevel:()=>null,dictionaryComposing:false,dictionaryQueryOpening:q=>opening.has(q),
     ensureDictionaryIndex:()=>Promise.resolve(),skipState:()=>(S.skipUi??={sessions:{}}),
     renderSkipLookup(host){const b=el('button','skip-hit');b.addEventListener('click',()=>c.skips++);host.append(b)},
     skips:0,renderSavedShelf(){},renderWordWeb:()=>null,
@@ -207,6 +208,6 @@ export function room({ranked=null}={}){
         mountSearch(){main.replaceChildren();c.renderSearchPage(main)}},{filename:'render focus fragments',timeout:1500});
     };
   }
-  return {...h,S,offers,guesses,input,results,write,all,enter,back,keyFor,restore,replies,remount,
-    redraw:()=>c.navSearchRepaint(),recent:()=>c.renderWordsDoors(main),skipCount:()=>c.skips};
+  return {...h,S,offers,guesses,opening,input,results,write,all,enter,back,keyFor,restore,replies,remount,
+    redraw:()=>c.navSearchRepaint(),compose:on=>{c.dictionaryComposing=on},recent:()=>c.renderWordsDoors(main),skipCount:()=>c.skips};
 }
