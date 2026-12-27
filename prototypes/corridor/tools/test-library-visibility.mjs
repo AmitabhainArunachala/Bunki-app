@@ -86,7 +86,7 @@ test('word, kanji and dictionary examples exclude hidden bodies before caps', ()
     Object.assign(c, { wwPassageIndex: () => ({bases:new Set(['窓']),text:'窓。'}),
       wwSentences: (p, _pred, _cap, out) => out.push({passage:p.id}), bankExamplesFor: () => [],
       learnerSourceLabel: p => p.title });
-    vm.runInContext(actual(name), c);
+    vm.runInContext(['articleEnglish', name].map(actual).join('\n'), c);
     const result = c[name]('窓', 1); assert.equal((Array.isArray(result) ? result[0] : result).passage, visible.id);
   }
 });
