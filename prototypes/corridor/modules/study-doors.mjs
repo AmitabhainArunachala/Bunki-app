@@ -15,7 +15,7 @@ let carried = null; // null until it was asked
 let left = false; // the door was pressed on this very page
 const turns = new Set();
 let owed = 0; // turns of 25 ms in which the click of a lifted finger may still come
-let clock;
+let owedTimer;
 /** Runs `draw` in a turn of its own, once however often it was asked for. An answer that lands while a press is being
  * told to its listeners runs between two of them, before the app knows that a finger is down. A phone sends the click a
  * moment after the finger is up: until it has come, or for half a second when none does, `draw` waits. The half second
@@ -30,12 +30,12 @@ export function inItsOwnTurn(draw) {
   };
   setTimeout(turn);
 }
-const count = () => { if (owed && --owed) clock = setTimeout(count, 25); };
+const countOwed = () => { if (owed && --owed) owedTimer = setTimeout(countOwed, 25); };
 window.addEventListener('pointerup', (event) => {
   if (event.pointerType !== 'touch') return;
   owed = 20;
-  clearTimeout(clock);
-  clock = setTimeout(count, 25);
+  clearTimeout(owedTimer);
+  owedTimer = setTimeout(countOwed, 25);
 }, true);
 window.addEventListener('click', () => { owed = 0; }, true);
 
