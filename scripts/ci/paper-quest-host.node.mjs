@@ -9,10 +9,10 @@ import { mountPaperQuest } from '../../prototypes/corridor/modules/paper-quest.m
 const read = (rel) =>
   readFileSync(new URL('../../prototypes/corridor/' + rel, import.meta.url), 'utf8');
 const app = read('corridor.js');
-const functionText = (name) => {
-  const at = app.indexOf('function ' + name + '(');
+const functionText = (name, source = app) => {
+  const at = source.indexOf('function ' + name + '(');
   assert.ok(at >= 0, name);
-  return app.slice(at, app.indexOf('\n}', at) + 2);
+  return source.slice(at, source.indexOf('\n}', at) + 2);
 };
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 const stories = ['n4-bookshop', 'n3-river', 'n3-nakaima-diary'].map((key) =>
@@ -108,6 +108,7 @@ function fixture(view = 'search') {
   const find = (k) =>
     all(main).find((n) => n.dataset.pq === k || n.id === k || n.textContent === k);
   const hits = [];
+  const holds = [];
   const noop = () => {};
   let api;
   const ctx = {
@@ -133,6 +134,8 @@ function fixture(view = 'search') {
     tx: (_, en) => en,
     keepScroll: noop,
     returnToReaderLine: noop,
+    // Back ends in the app's own finishClampedReturn; it asks for a hold only where the page came back short.
+    holdPlace: (distance) => holds.push(distance()),
     retireScaleReturn: noop,
     readerTicketDeparture: noop,
     readerTicketReturned: noop,
@@ -184,7 +187,8 @@ function fixture(view = 'search') {
     'restoreLearningSourceCaller',
     'openPassage',
   ]
-    .map(functionText)
+    .map((name) => functionText(name))
+    .concat(functionText('finishClampedReturn', read('modules/return.mjs')))
     .join('\n');
   api = runInNewContext(
     'let paperQuestController=null, learningSourceVisit=null;\n' +
@@ -197,7 +201,7 @@ function fixture(view = 'search') {
     main.append(d);
     d.click();
   };
-  return { api, ctx, find, open, main, hits, stack, S, doc, window };
+  return { api, ctx, find, open, main, hits, holds, stack, S, doc, window };
 }
 
 test('every door and the first page name the level the three stories really have', async () => {
@@ -219,7 +223,7 @@ test('every door and the first page name the level the three stories really have
 
 test('three doors, real source, focus, route, search context and no changed selection', async () => {
   for (const view of ['search', 'dojo', 'shelf']) {
-    const { api, find, open, hits, stack, S, doc, window } = fixture(view);
+    const { api, find, open, hits, holds, stack, S, doc, window } = fixture(view);
     open();
     await turn();
     assert.equal(S.view, 'paper-quest');
@@ -248,6 +252,7 @@ test('three doors, real source, focus, route, search context and no changed sele
     assert.equal(S.navQ, 'はし');
     assert.equal(S.searchLens, 'words');
     assert.equal(window.scrollY, 412);
+    assert.deepEqual(holds, []);
     assert.deepEqual([...S.revealed], [5]);
     if (view === 'search') assert.equal(S.sheetReturnFocus, 'paper-quest-word');
     assert.equal(S.navigationReturns.length, 0);
