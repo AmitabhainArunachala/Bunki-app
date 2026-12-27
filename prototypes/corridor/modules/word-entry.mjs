@@ -369,7 +369,8 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
 
 function slipAllowed(anchor) {
   const top = document.getElementById('stroke-page') || document.getElementById('sheet');
-  return !top || !!top.contains?.(anchor);
+  // a word of the designed word page stands in a tree of its own inside the page
+  return !top || !!top.contains?.(anchor) || !!top.contains?.(anchor?.getRootNode?.()?.host);
 }
 
 function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null, context = null) {
@@ -541,7 +542,7 @@ function keepFloatingBeside(card, anchor, { follow = false } = {}) {
 }
 
 function slipScroller(anchor) {
-  if (!anchor?.isConnected || !anchor.matches?.('#reader .tok, .japanese-lookup-word, .sentence-tok')) return null;
+  if (!anchor?.isConnected || !anchor.matches?.('#reader .tok, .japanese-lookup-word, .sentence-tok, .wd')) return null;
   for (let n = anchor.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
     if (n.id === 'mini') return null;
     const style = getComputedStyle(n);

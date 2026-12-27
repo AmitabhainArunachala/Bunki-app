@@ -83,6 +83,50 @@ const stands = (page, slug = 'inu') =>
         ?.shadowRoot?.querySelector('.hall'),
     slug,
   );
+/** An invented page that hands every word of its one sentence to the app, as a newer page does: drawn in its own tree, it
+ * says which word was touched, draws reading and English itself, takes the app's speaker and tells when it scrolls. */
+const HANDS_OVER = String(function mount(host, word, app) {
+  const hall = document.createElement('div');
+  hall.className = 'hall';
+  hall.style.cssText =
+    'position:absolute;inset:0;overflow:auto;background:#fff;color:#000;font-size:22px';
+  const line = document.createElement('p');
+  line.style.cssText = 'margin:320px 24px 1600px';
+  for (const [surface, base, spoken, english] of [
+    ['犬', '犬', 'いぬ', 'dog'],
+    ['見た', '見た', 'みた', 'saw'],
+  ]) {
+    const w = document.createElement('span');
+    w.className = 'wd word';
+    w.textContent = surface;
+    const drawn = (text) => () => {
+      const n = document.createElement('small');
+      n.textContent = text;
+      w.append(n);
+      return () => n.remove();
+    };
+    w.addEventListener('click', (e) =>
+      app.word(w, {
+        surface,
+        word: base,
+        reading: spoken,
+        spoken,
+        here: base === word.data.word,
+        helper: false,
+        read: drawn(''),
+        mean: drawn(english),
+        keyboard: e.detail === 0,
+      }),
+    );
+    line.append(w, '。');
+  }
+  const sign = app.sign('犬を見た。');
+  if (sign) line.append(sign);
+  hall.append(line);
+  hall.addEventListener('scroll', () => app.moved(hall));
+  host.attachShadow({ mode: 'open' }).append(hall);
+  return { refresh() {} };
+});
 const box = (page, selector) =>
   page.evaluate((selector) => {
     const r = document.querySelector(selector)?.getBoundingClientRect();
@@ -605,5 +649,109 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       },
       { route: other((q) => (q.entries[0].sound.model = 'some other machine')) },
     );
+  }, 60_000);
+
+  it('leaves a page that says nothing of single words exactly as it was', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.locator('#sheet > .art-entry #full').click();
+        const line = page.locator('#sheet > .art-entry p.ja[data-say]').first();
+        await line.scrollIntoViewIfNeeded();
+        await line.click();
+        await page.locator('#sheet > .art-entry .gloss').first().waitFor();
+        expect(await page.locator('#mini').count()).toBe(0);
+        expect(await page.locator('#sheet > .art-entry [data-ladder-rung]').count()).toBe(0);
+        expect(await page.locator('#sheet > .art-entry .play-mark').count()).toBe(0);
+      },
+      { voice: true },
+    );
+  }, 90_000);
+
+  it.each(['phone', 'mac'])(
+    'gives a page that hands over its words the app’s own steps, card and speaker, on a %s',
+    async (size) => {
+      await visit(
+        size,
+        async (page, open) => {
+          await open('犬');
+          await stands(page);
+          const words = page.locator('#sheet > .art-entry .word');
+          const rung = () => words.nth(1).getAttribute('data-ladder-rung');
+          await words.nth(1).click();
+          await expect.poll(rung).toBe('gloss');
+          expect(await words.nth(1).textContent()).toBe('見たsaw');
+          expect(await page.locator('#mini').count()).toBe(0);
+          await words.nth(1).click();
+          await page.locator('#mini .mini-word').waitFor();
+          expect(await page.locator('#mini .mini-word').textContent()).toContain('見る');
+          // the page scrolls in a tree of its own, and the card goes with its word
+          const top = () =>
+            page.evaluate(() => document.querySelector('#mini').getBoundingClientRect().top);
+          const from = await top();
+          await page.evaluate(() => {
+            document
+              .querySelector('#sheet > .art-entry')
+              .shadowRoot.querySelector('.hall').scrollTop += 24;
+          });
+          await expect.poll(async () => Math.round(from - (await top()))).toBe(24);
+          // a third press on the word opens its page, and Back returns to the sentence
+          await words.nth(1).click();
+          await expect
+            .poll(() => page.locator('#sheet h2.headword').last().textContent())
+            .toContain('見る');
+          await page.locator('#sheet-back').click();
+          await stands(page);
+          // the page's own word has a card and no door to where the reader already is
+          await words.nth(0).click();
+          await words.nth(0).click();
+          await page.locator('#mini').waitFor();
+          expect(await page.locator('#mini button.mini-word').count()).toBe(0);
+          await page.keyboard.press('Escape');
+          // the sentence is heard through the app's own speaker at its end, and the speaker opens nothing
+          const [asked] = await Promise.all([
+            page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/v1/audio/')),
+            page.locator('#sheet > .art-entry .play-mark').click(),
+          ]);
+          expect(asked.postData()).toContain('犬を見た');
+          expect(await page.locator('#mini').count()).toBe(0);
+        },
+        {
+          voice: true,
+          route: (r) =>
+            r.request().url().endsWith('/word-entries/shared/mount.mjs')
+              ? r.fulfill({ contentType: 'text/javascript', body: `export ${HANDS_OVER}` })
+              : r.continue(),
+        },
+      );
+    },
+    90_000,
+  );
+
+  it('leads a bent form or a piece with an ending to the word it is made of', async () => {
+    await visit('mac', async (page) => {
+      const found = await page.evaluate(async () => {
+        const { entryWord } = await import('/modules/entry-words.mjs');
+        const out = {};
+        for (const [word, reading] of [
+          ['空', 'そら'],
+          ['見た', 'みた'],
+          ['ている', ''],
+          ['中です', 'なかです'],
+          ['ぬぺぽ', ''],
+        ])
+          out[word] = (await entryWord(word, reading ? { reading } : {})).text;
+        return out;
+      });
+      expect(found).toEqual({
+        空: '空',
+        見た: '見た',
+        ている: 'いる',
+        中です: '中',
+        ぬぺぽ: 'ぬぺぽ',
+      });
+    });
   }, 60_000);
 });
