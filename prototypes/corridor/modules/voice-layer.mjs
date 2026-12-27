@@ -191,7 +191,12 @@ export function questionSentences(prompt) {
   if (task === 'kanji-reading' && !answer) for (const [, word] of asked.matchAll(/【([^】]+)】/gu)) asked = withoutAnswer(asked, word, true);
   asked = asked.replace(EMPTY_BRACKET, put).replace(/[＿_]*★[＿_]*/gu, () => GAP + put() + GAP).replace(/[＿_]{2,}/gu, GAP).replace(/[【】]/gu, '');
   const why = side === 'question' ? [] : all('rationale').flatMap((text) => text.split('\n')).filter((line) => !/[A-Za-z]+[,.]? [A-Za-z]/u.test(line));
-  return [...texts, asked, placed ? '' : answer, ...why].flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+  const say = (lines) => lines.flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+  const alone = placed ? '' : answer, reasons = say(why);
+  // an answer with no Japanese of its own (③, ＡとＤ) is said in one breath with the explanation's first sentence
+  if (alone && reasons.length && !say([alone]).length) reasons[0] = { ...reasons[0], text: `${alone}。${reasons[0].text}` };
+  else reasons.unshift(...say([alone]));
+  return [...say([...texts, asked]), ...reasons];
 }
 
 const TEXT_LINE_ENDS = /[。！？!?…][」』）)】〕”’"']*$/u;

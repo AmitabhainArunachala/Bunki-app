@@ -18,6 +18,7 @@ import * as calendarDisplay from '../prototypes/corridor/modules/calendar-displa
 import { createRecordings } from '../prototypes/corridor/modules/voice-client.mjs';
 import {
   frontPassagePieces,
+  japaneseSentences,
   questionSentences,
   reviewFrontSentences,
   withoutAnswer,
@@ -510,6 +511,16 @@ describe('a test question that comes back as a card', () => {
       for (const piece of whole.flatMap((line) => line.split(gap)))
         expect(heard, one.item.prompt).toContain(plain(piece));
       expect(heard, one.item.prompt).toContain(plain(rightOf(one)));
+    }
+  });
+
+  it('an answer too short to be said alone is said with the explanation', () => {
+    const bare = questions.filter((one) => !japaneseSentences(rightOf(one)).length);
+    expect(new Set(bare.map(rightOf))).toEqual(new Set(['ＡとＤ', '③', 'Ｃ']));
+    for (const one of bare) {
+      const first = one.item.rationale.split('\n')[0];
+      expect(said(side(one, { revealed: true })).at(-1)).toBe(`${rightOf(one)}。${first}`);
+      expect(said(side(one)).join('')).not.toContain(first);
     }
   });
 
