@@ -1000,37 +1000,37 @@ function jinguFilm(id) {
   switch (id) {
     case 'bunki-graded-n3-feel-jingu-forest':
       return {
-        url, titleEn: 'A Walk Through the Forest of Ise Jingu',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
         en: 'Follow the light between the trees and listen for water in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-graded-n3-musubi-visual':
       return {
-        url, titleEn: 'Sky, Earth and Prayer at Ise Jingu',
+        url,
         ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
         en: 'What connects the sky between the trees, flowing water and hands at prayer in Ise Jingu’s short film “Musuhi Digest”?',
       };
     case 'bunki-essay-n2-feel-jingu-musubi':
       return {
-        url, titleEn: 'Musuhi in Ise Jingu’s Film of Forest, Water and Prayer',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
         en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-essay-n2-prayer-on-screen':
       return {
-        url, titleEn: 'How Ise Jingu Films a Prayer',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
         en: 'Watch the bows and pauses in Ise Jingu’s short film “Musuhi Digest”. How much can a camera tell us about a person at prayer?',
       };
     case 'bunki-essay-n1-sacred-media':
       return {
-        url, titleEn: 'How Ise Jingu Makes a Place Feel Sacred on Film',
+        url,
         ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
         en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi Digest” creates a sense of the sacred.',
       };
     case 'bunki-essay-n1-ise-time':
       return {
-        url, titleEn: 'The Rhythm of Time at Ise Jingu',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
         en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi Digest”. How do they change your sense of time?',
       };
