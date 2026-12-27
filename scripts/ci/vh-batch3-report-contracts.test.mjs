@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { contrastExpectedCases } from './vh-existing-report-contracts.mjs';
+import { hfix2e2Tally, runHfix2eSweep } from '../../prototypes/corridor/tools/hfix2e-sweep.mjs';
 import {
   registerKt3ProofTests,
   kt3LabelContract,
@@ -47,10 +49,55 @@ try {
   )
     throw error;
 }
-function sample(suite, engine) {
+// Build a healthy synthetic successor. The frozen X19 sample intentionally contains an unrelated red.
+function syntheticSweep(raw, engine) {
+  const observedCases = ['source/C7'];
+  for (const world of raw.worlds) {
+    for (const state of raw.states) {
+      const checks = ['world', 'C8', 'C1', 'C3', 'C4', 'C5'];
+      if (!['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'].includes(world)) checks.push('C6');
+      for (const check of checks) observedCases.push(`${engine}/${world}/${state}.${check}`);
+    }
+    observedCases.push(`${engine}/${world}.page-errors`);
+  }
+  return {
+    ...raw,
+    selectedPassed: true,
+    rows: observedCases.map((id) => ({ id, ok: true, observed: [] })),
+    observedCases,
+    expectedCases: contrastExpectedCases(engine),
+    source: [{ ok: true }],
+    controls: [],
+    results: raw.results.map((scene) => {
+      const labels = scene.pairs.filter((p) => p.sel !== 'unrelated-unit-control');
+      return {
+        ...scene,
+        pairs: [...labels, { ...labels[0], sel: 'unrelated-unit-control' }].map((pair, i) => ({
+          ...pair,
+          occurrence: i,
+          fontPx: 14,
+          weight: 400,
+          lines: [{ line: 0, ratio: pair.ratio, ok: true, at: 'stood' }],
+        })),
+        census: { lines: { wait: 0 }, waiting: [] },
+        reread: { waiting: 0, passes: 0, read: 0, barred: [], positions: [] },
+        unresolved: [],
+        figures: [],
+        kanji: [],
+        banding: [],
+        roots: [],
+        muddy: [],
+        pigmentCount: 24,
+      };
+    }),
+  };
+}
+function syntheticSample(suite, engine) {
   const native = unitFixture(suite, engine),
     value = native.value,
-    sweep = native.extras.sweep || null;
+    sweep = native.extras.sweep && syntheticSweep(native.extras.sweep, engine);
+  if (suite === 'hfix2e-contrast') value.sweepExit = 3;
+  if (suite === 'hfix2e2') value.pass = true;
   if (suite === 'hfix2e-x10-kt3') {
     // Explicit synthetic successor fixture; retained historical native receipts are never changed.
     value.kt3Source = { ...kt3.source };
@@ -119,7 +166,7 @@ function sample(suite, engine) {
       head: identity.gitSha,
     };
   }
-  const fixture = {
+  return {
     value,
     pins,
     extras,
@@ -129,6 +176,9 @@ function sample(suite, engine) {
       'editorial.css': 'synthetic editorial',
     },
   };
+}
+function sample(suite, engine) {
+  const fixture = syntheticSample(suite, engine);
   if (suite === 'hfix2e2' && historicalFixtureModule) {
     return historicalFixtureModule.createHistoricalFixture({ ...fixture, engine });
   }
@@ -231,39 +281,139 @@ for (const suite of BATCH3_SUITES)
       if (suite === 'hfix2e2') assert(!Object.keys(env).some((key) => key.startsWith('GIT_')));
     });
   }
-test('X19 retains unrelated diagnostic reds; a target red, missing scene, stale nonce or false app-wide acceptance fails', () => {
+test('X19 rejects the frozen failing fixture and foreign adapter or runner bytes', () => {
   const f = sample('hfix2e-contrast', 'chromium');
-  assert.equal(f.value.sweepExit, 1);
-  assert.equal(f.extras.sweep.selectedPassed, false);
-  assert(
-    f.extras.sweep.results.some((r) =>
-      r.pairs.some((p) => !p.ok && !/thes-(?:gloss|rel)/u.test(p.sel)),
-    ),
-  );
   validateBatch3Native(f.value, f.pins, f.extras);
-  for (const mutate of [
-    (x) => {
-      x.extras.sweep.runId = 'stale';
-    },
-    (x) => {
-      x.extras.sweep.fullAcceptance = true;
-    },
-    (x) => {
-      x.value.sweepExit = null;
-    },
-    (x) => {
-      x.value.adapter.originalSha256 = sha2;
-    },
-    (x) => {
-      x.extras.runnerSha256 = sha2;
-    },
-    (x) => {
-      x.extras.sweep.results[0].pairs.find((p) => /thes-rel/u.test(p.sel)).ratio = 4.49;
-    },
-  ]) {
-    const x = structuredClone(f);
-    mutate(x);
-    assert.throws(() => validateBatch3Native(x.value, x.pins, x.extras));
+  const red = unitFixture('hfix2e-contrast', 'chromium');
+  assert.throws(() => validateBatch3Native(red.value, f.pins, red.extras));
+  f.value.adapter.originalSha256 = sha2;
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
+  f.value.adapter.originalSha256 = sha;
+  f.extras.runnerSha256 = sha2;
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
+});
+for (const suite of ['hfix2e-contrast', 'hfix2e2'])
+  test(`${suite}: selected labels cannot hide a failed, truncated, doubled or foreign sweep`, () => {
+    const f = syntheticSample(suite, 'webkit');
+    const validate = (x) => validateBatch3Native(x.value, x.pins, x.extras);
+    assert.equal(validate(f), true);
+    for (const exit of [0, 1, 7, 124, null]) {
+      const x = structuredClone(f);
+      if (suite === 'hfix2e2')
+        x.value.rows.find((r) => r.name.startsWith('NAMI.sweep ')).detail.exit = exit;
+      else x.value.sweepExit = exit;
+      assert.throws(() => validate(x), /exit 3/u);
+    }
+    for (const mutate of [
+      (s) => (s.selectedPassed = false),
+      (s) => (s.fullAcceptance = true),
+      (s) => (s.runId = 'stale'),
+      (s) => (s.artifactSha256 = sha2),
+      (s) => (s.identity.gitSha = '2'.repeat(40)),
+      (s) => (s.sourceDirty = true),
+      (s) => (s.source[0].ok = false),
+      (s) => (s.rows.at(-1).ok = false),
+      (s) => s.rows.at(-1).observed.push('page error behind a green summary'),
+      (s) => s.expectedCases.pop(),
+      (s) => s.observedCases.pop(),
+      (s) => {
+        s.rows.pop();
+        s.observedCases.pop();
+      },
+      (s) => {
+        s.rows[1] = s.rows[0];
+        s.observedCases[1] = s.observedCases[0];
+      },
+      (s) => s.results.pop(),
+      (s) => (s.results[1] = s.results[0]),
+      (s) => s.results[0].unresolved.push({ why: 'unexposed' }),
+      (s) => (s.results[0].pairs.at(-1).ok = false),
+      (s) => (s.results[0].pairs.at(-1).lines[0].ok = false),
+      (s) => {
+        const target = s.results[0].pairs[0];
+        target.ratio = target.lines[0].ratio = suite === 'hfix2e2' ? 4.59 : 4.49;
+      },
+    ]) {
+      const x = structuredClone(f);
+      mutate(x.extras.sweep);
+      assert.throws(() => validate(x), String(mutate));
+    }
+  });
+test('E2 requires every selected row exactly once, including the two uncounted diagnostics', () => {
+  for (const engine of ['chromium', 'webkit']) {
+    const { value, pins, extras } = syntheticSample('hfix2e2', engine);
+    const { rows, total } = value;
+    assert.deepEqual(hfix2e2Tally(rows, engine), { pass: true, green: total, total });
+    for (const item of ['X13', 'G61', 'NAMI']) {
+      const selected = rows.filter((row) => row.item === item);
+      assert.equal(hfix2e2Tally(selected, engine, [item]).pass, true);
+      if (item === 'NAMI' && engine === 'chromium') {
+        const desktop = selected.map((row) => ({
+          ...row,
+          name: row.name.replace('390×844', '1440×900'),
+        }));
+        assert.equal(hfix2e2Tally(desktop, engine, [item], 'desktop').pass, true);
+      }
+    }
+    for (const broken of [
+      [],
+      rows.slice(0, -1),
+      [...rows.slice(0, -1), rows[0]],
+      rows.filter((row) => !row.name.startsWith('NAMI.sweep ')),
+      rows.map((row) => (row.name.startsWith('NAMI.sweep ') ? { ...row, detail: null } : row)),
+      rows.map((row) => (row.name.startsWith('G61.trace ') ? { ...row, pass: false } : row)),
+    ])
+      assert.equal(hfix2e2Tally(broken, engine).pass, false);
+    for (const change of [{ pass: false }, { total: undefined }, { green: undefined }])
+      assert.throws(() => validateBatch3Native({ ...value, ...change }, pins, extras));
+  }
+});
+test('Both adapters require a fresh diagnostic child even when its report looks healthy', () => {
+  const parent = join(homedir(), '.dharma', 'bunki', 'vh-batch3-consumer-tests');
+  mkdirSync(parent, { recursive: true });
+  const original = 'synthetic sweep';
+  const arrival = readFileSync(
+    new URL('../../prototypes/corridor/tools/vh-contrast-arrival.mjs', import.meta.url),
+  );
+  for (const suite of ['hfix2e-contrast', 'hfix2e2']) {
+    const {
+      extras: { sweep },
+      pins: { identity, engine },
+    } = syntheticSample(suite, 'chromium');
+    sweep.sourceDirty = identity.sourceDirty = true; // A standalone pinned local diagnostic.
+    sweep.verifierSha256 = batch3Digest(original);
+    sweep.arrivalPredicateSha256 = batch3Digest(arrival);
+    const env = { KAIRO_BROWSER: engine, KAIRO_ARTIFACT_SHA256: identity.artifactSha256 };
+    function run(end) {
+      const out = mkdtempSync(join(parent, 'sweep-'));
+      const runner = join(out, 'synthetic.mjs');
+      try {
+        writeFileSync(
+          runner,
+          `
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const report = ${JSON.stringify(sweep)};
+          report.runId = process.env.KAIRO_GATE_RUN_ID;
+          const put = (name) => writeFileSync(join(process.env.KAIRO_EVIDENCE_DIR, name), JSON.stringify(report));
+          put('sweep-chromium.json');
+          ${end}
+        `,
+        );
+        return runHfix2eSweep({ suite, runner, original, identity, env });
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    }
+    const complete = "put('contrast-sweep.json');";
+    assert.equal(run(`${complete} process.exitCode = 3`).problem, null);
+    assert.match(run(`${complete} process.exitCode = 7`).problem, /exit 3/u);
+    assert.throws(() => run(`${complete} process.kill(process.pid, 'SIGTERM')`), /interrupted/u);
+    assert.throws(() => run('process.exitCode = 3'), /Missing contrast evidence/u);
+    assert.throws(
+      () => run(`report.runId = 'old'; ${complete} process.exitCode = 3`),
+      /copies disagree/u,
+    );
   }
 });
 test('KT6 cannot become vacuous or omit the same-kanji rows', () => {

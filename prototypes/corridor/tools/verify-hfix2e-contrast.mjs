@@ -9,10 +9,12 @@
  * ink served back as the shared quiet ink: red). Exit 0 = the row is green, 1 = red. Never an app-wide acceptance. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
+import { CONTRAST_WORLDS as WORLDS } from '../../../scripts/ci/vh-existing-report-contracts.mjs';
+import { runHfix2eSweep } from './hfix2e-sweep.mjs';
 
 const engine = process.env.KAIRO_BROWSER;
 assert(['webkit', 'chromium'].includes(engine), 'One engine at a time');
@@ -21,7 +23,6 @@ const mode = process.env.HFIX2E_MODE || 'branch';
 assert(['base', 'branch', 'control'].includes(mode), `unknown HFIX2E_MODE ${mode}`);
 const viewport = process.env.HFIX2E_VIEWPORT || (engine === 'webkit' ? 'phone' : 'desktop');
 assert(['phone', 'desktop'].includes(viewport) && !(engine === 'webkit' && viewport === 'desktop'), `bad HFIX2E_VIEWPORT ${viewport}`);
-const WORLDS = ['hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'rokusho', 'yoru', 'nami', 'keyblock', 'hakuu', 'kaku'];
 const LABEL = /\.?thes-(gloss|rel)\b/u;
 const CONSUMER = ':is(.thes-gloss, .thes-rel) { color: var(--color-thes-label, var(--faint)); }';
 const OLD_INK = ':is(.thes-gloss, .thes-rel) { color: var(--faint); }';
@@ -30,6 +31,7 @@ const sha = (text) => createHash('sha256').update(text).digest('hex');
 const load = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
 
 // the build under test carries the fix (branch, control) or not (base): checked on the served file itself
+const identity = JSON.parse(readFileSync(join(process.env.KAIRO_SITE_DIR, 'build-identity.json'), 'utf8'));
 const servedCss = readFileSync(join(process.env.KAIRO_SITE_DIR, 'editorial.css'), 'utf8');
 const carries = servedCss.split(CONSUMER).length - 1;
 assert.equal(carries, mode === 'base' ? 0 : 1, `${mode}: the build ${mode === 'base' ? 'must not carry' : 'must carry'} the X-19 label ink`);
@@ -78,14 +80,12 @@ if (mode === 'control') replaceOnce("writeFileSync(join(evidence, 'contrast-swee
   "report.hfix2eMutations = globalThis.__hfix2eMutations || 0; writeFileSync(join(evidence, 'contrast-sweep.json'), JSON.stringify(report, null, 1));");
 const runner = join(out, 'hfix2e-contrast-runner.mjs'); writeFileSync(runner, adapted);
 const before = load();
-const result = spawnSync(process.execPath, [runner], { stdio: 'inherit', env: { ...process.env, SWEEP_STATES: 'learn,words' } });
+const { report, status, problem } = runHfix2eSweep({ suite: 'hfix2e-contrast', runner, original, identity });
 const after = load();
-if (result.error) throw result.error;
-const report = JSON.parse(readFileSync(join(out, `sweep-${engine}.json`), 'utf8'));
 if (mode === 'control') assert(report.hfix2eMutations > 0, 'X-19 control: the mutation fired');
 
 const surfaces = { words: 'thesaurus (word web 橋)', learn: 'search 歩く, near-in-meaning rows' };
-const perWorld = {}; const problems = [];
+const perWorld = {}; const problems = problem ? [problem] : [];
 for (const world of WORLDS) {
   perWorld[world] = {};
   for (const state of Object.keys(surfaces)) {
@@ -105,7 +105,7 @@ for (const world of WORLDS) {
 const pass = problems.length === 0;
 const summary = { row: 'X-19 thesaurus labels ≥ 4.5:1, all eleven worlds', mode, engine, browser: report.engines?.[engine], viewport,
   site: process.env.KAIRO_SITE_DIR, artifact: process.env.KAIRO_ARTIFACT_SHA256, gitSha: report.identity?.gitSha, surfaces,
-  sweepExit: result.status, mutations: report.hfix2eMutations ?? null, loadBefore: before, loadAfter: after, pass, problems, perWorld,
+  sweepExit: status, mutations: report.hfix2eMutations ?? null, loadBefore: before, loadAfter: after, pass, problems, perWorld,
   adapter: { original: source.href, originalSha256: sha(original), adapterSha256: sha(readFileSync(new URL(import.meta.url))), runnerSha256: sha(adapted) } };
 writeFileSync(join(out, `hfix2e-x19-${engine}-${mode}.json`), JSON.stringify(summary, null, 1));
 console.log(`\nX-19 ${engine} ${summary.browser} ${viewport} ${mode}: ${pass ? 'PASS' : 'FAIL'} (${problems.length} problems)`);
