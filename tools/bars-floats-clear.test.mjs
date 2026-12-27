@@ -8,6 +8,8 @@
 // Save is now the one control of the head that gives way, and the report sign stands above the stations on every
 // page that has them and no head. This walks the pages at the widths of a phone, a tablet and a Mac and asks, at each
 // point of each button, whether a floating button takes the tap the button would have had without it.
+// On a phone a word's page keeps Notes and the report sign where the article it was opened from has them: Notes at
+// the head's end, the sign at the end of the path's line.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -373,4 +375,139 @@ describe.skipIf(!BROWSERS).each([
     },
     420_000,
   );
+
+  it('on a phone, Notes and the report sign stand on a word’s page where they stand on the article it was opened from', async () => {
+    const sizes = DEVICES[0][2];
+    const [width, height] = sizes[0];
+    const context = await browser.newContext({
+      viewport: { width, height },
+      serviceWorkers: 'block',
+      hasTouch: true,
+    });
+    await context.route('**/v1/audio/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
+    await context.addInitScript(() => {
+      window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const places = async () => {
+      const at = {};
+      for (const [w, h] of sizes) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(350);
+        at[w] = await page.evaluate(() => {
+          const box = (selector) => {
+            const r = document.querySelector(selector).getBoundingClientRect();
+            return [r.left, r.top, r.width, r.height].map(Math.round);
+          };
+          return { notes: box('#prototype-open'), sign: box('#bunki-report-bug') };
+        });
+      }
+      return at;
+    };
+    try {
+      await page.goto(`${origin}/?read=bunki-essay-n1-city&ui=bi`);
+      await page.waitForFunction(ready);
+      await page.locator('#chrome-keep').waitFor();
+      await page.waitForTimeout(700);
+      const onArticle = await places();
+      await page.setViewportSize({ width, height });
+      await page.goto(`${origin}/${WORD}&ui=bi`);
+      await page.waitForFunction(ready);
+      await page.locator('#sheet-take').waitFor();
+      await page.waitForTimeout(700);
+      const onWord = await places();
+      expect(onWord).toEqual(onArticle);
+      for (const [w] of sizes) {
+        const [left, top, wide] = onWord[w].sign;
+        // the sign is whole on the screen; under 430 it closes the path's line, under the head's 44
+        expect(left + wide, `the sign's right edge at ${w}`).toBeLessThanOrEqual(w);
+        if (w < 430) expect(top, `the sign's top at ${w}`).toBeGreaterThanOrEqual(44);
+      }
+    } finally {
+      await context.close();
+    }
+  }, 180_000);
+
+  it('on a phone, while Save’s menu hangs under the head, the report sign steps down with the path’s line', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: 'block',
+      hasTouch: true,
+    });
+    await context.route('**/v1/audio/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
+    await context.addInitScript(() => {
+      window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    /** Top and bottom of the sign, of the path's line of the page on top, and of Save's menu if it hangs there. */
+    const stands = () =>
+      page.evaluate(() => {
+        const ends = (n) => {
+          const r = n.getBoundingClientRect();
+          return [Math.round(r.top), Math.round(r.bottom)];
+        };
+        const line =
+          document.querySelector('#sheet > .scale-thread:not([hidden])') ||
+          document.querySelector('#app > .scale-thread');
+        const menu = document.querySelector('#vocabulary-list-popover.is-drawer');
+        return {
+          sign: ends(document.querySelector('#bunki-report-bug')),
+          line: ends(line),
+          menu: menu ? ends(menu) : null,
+        };
+      });
+    try {
+      for (const [what, address, save] of [
+        ['an article', '?read=bunki-essay-n1-city&ui=bi', '#chrome-keep'],
+        ['a word’s page', `${WORD}&ui=bi`, '#sheet-take'],
+      ]) {
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`${origin}/${address}`);
+          await page.waitForFunction(ready);
+          await page.locator(save).waitFor();
+          await page.waitForTimeout(700);
+          const where = `${what} at ${width}`;
+          const closed = await stands();
+          expect(closed.menu, `${where}: no menu yet`).toBe(null);
+          // the sign stands on the path's line
+          expect(closed.sign[0], `${where}: the sign on its line`).toBeGreaterThanOrEqual(
+            closed.line[0] - 1,
+          );
+          expect(closed.sign[1], `${where}: the sign on its line`).toBeLessThanOrEqual(
+            closed.line[1] + 1,
+          );
+
+          // pressed in the page, as a reader's finger would: the first press keeps, and where that opens no menu the
+          // second does
+          const press = () => page.evaluate((s) => document.querySelector(s).click(), save);
+          await press();
+          await page.waitForTimeout(1200);
+          if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
+          await page.locator('#vocabulary-list-popover.is-drawer').waitFor();
+          await page.waitForTimeout(600);
+          const open = await stands();
+          expect(open.menu[1] - open.menu[0], `${where}: the menu hangs there`).toBeGreaterThan(40);
+          // the line has stepped down under the menu, the sign has gone with it, and it lies over nothing of the menu
+          expect(open.line[0], `${where}: the line under the menu`).toBeGreaterThanOrEqual(
+            open.menu[1] - 1,
+          );
+          expect(open.sign[0] - open.line[0], `${where}: the sign on its line`).toBe(
+            closed.sign[0] - closed.line[0],
+          );
+          expect(open.sign[0], `${where}: the sign under the menu`).toBeGreaterThanOrEqual(
+            open.menu[1] - 1,
+          );
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }, 180_000);
 });

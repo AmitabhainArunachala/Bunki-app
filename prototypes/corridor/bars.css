@@ -279,16 +279,28 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   }
 }
 /* an article's head carries Save as well: on a phone under 430 the report sign closes the head's second line, at its
-   right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left. */
+   right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left.
+   While Save's menu hangs under the head, that line steps down by the menu's height (the app's --save-drawer-push)
+   and the sign with it: it stays on its line and over nothing of the menu. */
 @media (max-width: 429.98px) {
   body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
-    inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+    inset: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) #app > .scale-thread {
+    padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
+  }
+  /* a word's page carries the same Save over the same second line. There too the sign closes that line: Notes and the
+     sign each keep one place on an article and on the word's page opened from it, and Save has the room for the name
+     of the place a word was kept in. A page without that line keeps the sign in the head. */
+  html:not([data-pl-ito='on']) body:not(.zen):has(#sheet > .sheet-bar[data-bar='sheet'] > #sheet-take):has(#sheet > .scale-thread:not([hidden])) { --bars-w-bug: 0rem; }
+  html:not([data-pl-ito='on']) body:not(.zen):has(#sheet > .sheet-bar[data-bar='sheet'] > #sheet-take):has(#sheet > .scale-thread:not([hidden])) > #bunki-reports-root > .br-rail {
+    inset: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important; width: 2.75rem !important;
+  }
+  html:not([data-pl-ito='on']) body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > #sheet-take) > .scale-thread:not([hidden]) {
     padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
   }
 }
@@ -470,6 +482,8 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
 body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
   inset: auto calc(4px + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + 4px) auto !important;
 }
+/* the old slot had a hairline before the sign, between it and the last station. Above the stations it divides nothing. */
+body:not(.zen).has-primary-tabs:not([data-view='drift']):not(:has(#app > .chrome[data-bar='room'])):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail::before { content: none !important; }
 
 @media (min-width: 900px) {
   body:not(.zen) #primary-tabs, body:not(.zen):not(.ui-bi) #primary-tabs {
