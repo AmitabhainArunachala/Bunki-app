@@ -27,7 +27,7 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
-import { askForJournal, studyDoors } from './modules/study-doors.mjs';
+import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
@@ -4802,7 +4802,7 @@ async function boot() {
     S.view = 'settings';
   }
 
-  if (speakAvailable()) askForJournal(() => { if (['dojo', 'tests'].includes(S.view)) render(); });
+  if (speakAvailable()) askForJournal(drawStudyCounts);
   render();
 
   // The standalone single-file build embeds the bundles instead of serving
@@ -10436,8 +10436,7 @@ function shelfCard(p, rank = 'grid') {
   item.style.setProperty('--kicker', storyBlock(p));
   const open = el('button', 'shelf-open');
   open.type = 'button';
-  // every article wears a picture slot. A spine (今日の６本) keeps its level badge on the picture; the
-  // lead and the index rows carry it in their instrument line, beside the facts it belongs with
+  // every article wears a picture slot. A spine (今日の６本) keeps its level badge on the picture, the others in their line
   if (!glossary) {
     const picture = storyPicture(p, { eager: rank === 'lead' || rank === 'second' });
     if (picture && rank === 'teaser') picture.append(levelChip(p, 'level-badge'));
@@ -10466,7 +10465,7 @@ function shelfCard(p, rank = 'grid') {
     const lede = storyLede(p);
     if (lede) {
       const line = setJaWords(el('p', 'story-lede'), lede);
-      line.lang = 'ja';
+      line.lang = 'ja'; line.dataset.uiContent = 'learning';
       head.append(line);
     }
   }
@@ -35508,11 +35507,15 @@ function speakBack() {
  *   04 tests · 05 more practice
  * #study-hall wraps the five blocks, so every hall door (≥6) is inside it. */
 /** The study rooms drawn again when a count arrives, never under a press: a door replaced between the finger's down and
- * its up gets no click, and the tap was lost (WebKit). The press lands first, then the room is drawn if it still stands. */
-function drawStudyCounts() {
+ * its up gets no click (WebKit). The press lands first, then the room is drawn if it still stands. */
+function drawStudyCounts() { inItsOwnTurn(studyCountsArrived); }
+function studyCountsArrived() {
   if (S.view !== 'dojo' && S.view !== 'tests') return;
-  if (pressHeld) afterPressLands(drawStudyCounts);
-  else render();
+  if (pressHeld) return void afterPressLands(drawStudyCounts);
+  // the picker is replaced: the chosen deck stays under the keyboard's cursor
+  const focused = document.activeElement?.closest('.dojo-deck[data-deck]')?.dataset.deck;
+  render();
+  if (focused) document.querySelector(`.dojo-deck[data-deck="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 function learnTestCounts() {
   const mockCount = Array.isArray(D.mock) ? D.mock.length : null;
@@ -35573,13 +35576,7 @@ function learnDeckSummary(id) {
     .then((mod) => mod.summary(id))
     .then((got) => {
       deckSummaries[id] = got;
-      if (S.view === 'dojo') {
-        // Refreshing counts replaces the picker. Keep the chosen deck under the
-        // keyboard cursor if a slower deck finishes loading while it has focus.
-        const focused = document.activeElement?.closest('.dojo-deck[data-deck]')?.dataset.deck;
-        render();
-        if (focused) document.querySelector(`.dojo-deck[data-deck="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-      }
+      if (S.view === 'dojo') drawStudyCounts();
     })
     .catch(() => {})
     .finally(() => deckSummaryPending.delete(id));
@@ -46617,7 +46614,7 @@ function mountWordsInboxSection(host, existingSection = null) {
   if (!nextSec) return false;
   nextSec.id = 'words-inbox-slot';
   if (existingSection && existingSection.isConnected) {
-    existingSection.replaceWith(nextSec);
+    replaceWordWeb(existingSection, nextSec);
   } else if (host) {
     host.append(nextSec);
   }
@@ -47553,10 +47550,10 @@ if (typeof window !== 'undefined' && Object.isExtensible(window)) {
 
 /* ---- a newer version of the app (modules/app-update.mjs) ---- */
 let appUpdates = null;
-/** Nothing is open, typed or playing that loading the page again would lose: the sky at its first view, or a room's
- * own first screen, at its top. */
+/** Nothing is open, typed, playing or just refused by the store that loading the page again would lose: the sky at its
+ * first view, or a room's own first screen, at its top. */
 const nothingBegun = () => (S.view === 'drift' ? !(S.driftDepth > 0) : ['tray', 'shelf', 'dojo', 'me'].includes(S.view)) &&
-  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() &&
+  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() && !(S.storeError && S.storeError === S.lastRecordFailure?.message) &&
   !document.querySelector('dialog[open], #mini, #vocabulary-list-popover, html[data-poster-open], html[data-lens-open], input:focus, textarea:focus');
 function coverForNewVersion() {
   const cover = el('p', 'app-update', (storedUiLang() || S.lang) === 'bi' ? 'Changing to the new version…' : '新しい版にしています…');

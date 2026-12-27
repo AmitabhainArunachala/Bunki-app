@@ -147,12 +147,14 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 30_000);
 
   it.each([
-    ['current', 'opens at the first press'],
-    ['places', 'opens at the first press'],
-    ['current', 'draws them once the press is over'],
+    ['current', 'opens at the first press', 'data/assessment/catalog.json'],
+    ['places', 'opens at the first press', 'data/assessment/catalog.json'],
+    ['current', 'draws them once the press is over', 'data/assessment/catalog.json'],
+    ['current', 'opens at the first press', 'decks/kotoba-mine/deck.json'],
+    ['current', 'draws them once the press is over', 'decks/kotoba-mine/deck.json'],
   ])(
-    'when the counts arrive under a press, %s: %s',
-    async (layout, then) => {
+    'when the counts arrive under a press, %s: %s (%s)',
+    async (layout, then, late) => {
       let arrive;
       const held = new Promise((go) => (arrive = go));
       const press = async (page) => {
@@ -174,7 +176,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         await page.mouse.move(x + width / 2, y + height / 2);
         await page.mouse.down();
         expect(await page.evaluate(() => !!window.__door)).toBe(true);
-        const answered = page.waitForResponse('**/data/assessment/catalog.json');
+        const answered = page.waitForResponse(`**/${late}`);
         arrive();
         await answered;
         await page.waitForTimeout(700);
@@ -191,7 +193,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         expect(await names(page)).toContain('write');
       };
       await row('with', 'mac', layout, press, (page) =>
-        page.route('**/data/assessment/catalog.json', async (route) => {
+        page.route(`**/${late}`, async (route) => {
           await held;
           await route.continue();
         }),
@@ -199,6 +201,36 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     },
     45_000,
   );
+
+  it('counts that arrive in the very moment of the press leave the door under it', async () => {
+    // The answer comes between two listeners of one press: the window has heard it, the document hasn't yet.
+    const holdCounts = () => {
+      const pressed = new Promise((go) =>
+        window.addEventListener(
+          'pointerdown',
+          (e) => e.target.closest('[data-study-door="write"]') && go(),
+          true,
+        ),
+      );
+      const own = window.fetch;
+      window.fetch = (url, ...rest) =>
+        String(url).endsWith('mock/index.json')
+          ? pressed.then(() => ({ ok: true, json: () => Promise.resolve({ sets: [] }) }))
+          : own(url, ...rest);
+    };
+    const use = async (page) => {
+      await settled(page);
+      const door = page.locator('[data-study-door="write"]');
+      await door.scrollIntoViewIfNeeded();
+      await door.hover();
+      await page.mouse.down();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.__door.isConnected)).toBe(true);
+      await page.mouse.up();
+      await page.waitForURL(/\/journal\/index\.html\?from=dojo$/u);
+    };
+    await row('with', 'mac', 'current', use, (page) => page.addInitScript(holdCounts));
+  }, 45_000);
 
   it.each([
     ['after', 'row.html'],
