@@ -43,7 +43,9 @@ export class VitestResults {
       // Keep the case visible in the shard log without dumping assertion values or paths.
       const at = result.errors?.[0]?.stacks?.[0];
       const file = basename(at?.file || test.module?.moduleId || 'Vitest');
-      const title = String(test.fullName || test.id).replace(/\s+/gu, ' ').slice(0, 300);
+      const title = String(test.fullName || test.id)
+        .replace(/\s+/gu, ' ')
+        .slice(0, 300);
       console.error(`FAIL ${file}${at?.line ? ':' + at.line : ''} ${title}`);
     }
     this.receipt.completed.push({
