@@ -38,7 +38,7 @@ import { approvedNarrationManifest, availableSentenceListeningCue, excerptListen
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
-import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
+import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
 setResultCaptions((e) => {
@@ -23870,12 +23870,7 @@ async function aiQuizStart() {
   aiQuizStarting = true;
   try {
   const words = S.taken.filter((t) => t.t === 'word').slice(-14).map((t) => t.id);
-  const raw = await aiAsk(
-    'You write a short quiz inside a Japanese-learning app. Output ONLY a JSON array, no prose, no markdown fences. Five items, each exactly {"q": string, "opts": [4 strings], "right": 0-3, "why": string}. Each q is one short Japanese question or cloze sentence testing one of the given words in context; add readings in parentheses where the separate reading evidence is sparse or shows difficulty. Opts are four plausible answers in Japanese or English; right is the index of the correct one; why is one short English sentence explaining it. Vary the words tested.',
-    `Words to test: ${words.join('、')}.`,
-    { surface: 'quiz' },
-  );
-  const qs = aiQuizParse(raw);
+  const qs = await aiQuizAsk(words);
   if (!qs) throw new Error('shape');
   if (!recordWritable(epoch) || canonicalRecordJson(S.aiQuiz) !== expectedText) throw new Error('quiz-changed');
   if (!await aiQuizCommit({ qs, ix: 0, picked: null, correct: 0, ts: Date.now() }, expected)) throw new Error('quiz-save-failed');
@@ -30624,7 +30619,7 @@ function renderSentencePracticeLibrary(main, open = false) {
   main.append(section);
 }
 function sentenceReadingOptions(entryId) {
-  const settings = readingModule.readingSettings(S.readingSettings);
+  const settings = readingAtLevel(readingModule.readingSettings(S.readingSettings));
   return { startingLevel: settings.startingLevel, challenge: settings.challenge, entryId, limit: 1,
     // A preview is never a discovery candidate, even without an active hide list.
     candidateIds: D.passages.filter(p => D.libraryDiscoverable(p)).map(p => p.id) };
@@ -38069,7 +38064,7 @@ function renderAiReading(main) {
   interests.value = settings.interests.join('、');
   fields.append(labelFor(interests.id, '興味のあること（12個まで、各80字）', 'Interests (up to 12 topics, 80 characters each)'), interests);
   select('startingLevel', '希望の出発点', 'Starting difficulty', [
-    ['', '指定なし・学習記録を参考に', 'Not set — use available learning evidence'],
+    ['', ...readingStart()],
     ...['N5', 'N4', 'N3', 'N2', 'N1'].map((value) => [value, value, value]),
   ]);
   select('genre', '文の種類', 'Style', [
@@ -38128,7 +38123,7 @@ function renderAiReading(main) {
     try {
       const selected = readPreferences();
       btn.disabled = true;
-      if (await commitStorePatch(() => ({ readingSettings: selected }))) await generatePersonalReading(selected);
+      if (await commitStorePatch(() => ({ readingSettings: selected }))) await generatePersonalReading(readingAtLevel(selected));
     } catch {
       preferences.open = true;
       preferenceNote.textContent = tx('興味は12個まで、各80字以内で入力する。', 'Use up to 12 interests, with no more than 80 characters each.');

@@ -84,7 +84,7 @@ const names = new Set([
   // the review's next card by the app's one schedule owner (srs-core.mjs, given to the sandbox below)
   'reviewNextStep', 'reviewPauseTimer', 'srsWordAnswerIdentity',
   'reviewCounts', 'srsCardKind', 'SRS_KINDS',
-  'aiQuizPending', 'aiQuizStarting', 'aiQuizParse', 'aiQuizCommit', 'aiQuizStart', 'renderAiQuiz',
+  'aiQuizPending', 'aiQuizStarting', 'aiQuizParse', 'aiQuizAsk', 'chosenLevelLine', 'aiQuizCommit', 'aiQuizStart', 'renderAiQuiz',
   'learningEnrollmentPending', 'commitLearningEnrollment', 'captureStorePatch', 'commitCapture',
   'savedItemNeedsStart', 'promoteSavedItem',
   'srsPrefsPending', 'NODE_KIND', 'YOMI_RT_LABEL', 'dayKey', 'renderMockItem', 'kankenGradeLabel',
@@ -188,7 +188,7 @@ function fixture(overrides = {}, options = {}) {
     focusKanjiReadingReview: () => {},
     endLessonRun: () => {}, srsCustom: null, srsNewPerDay: () => S.srsPrefs.newPerDay, srsReviewLimit: () => S.srsPrefs.reviewLimit,
     mockPending: null, leaveMockRun: () => {}, dropMockRun: () => {},
-    aiLevelGuess: () => 'N5', aiAsk: async () => JSON.stringify(questions),
+    aiLevelGuess: () => 'N5', learnerLevel: () => null, aiAsk: async () => JSON.stringify(questions),
     commitStorePatch: (producer) => new Promise((settle) => queue.push({ producer, settle, epoch: sandbox.recordEpoch })),
   };
   const context = vm.createContext(sandbox);

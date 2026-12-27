@@ -102,7 +102,7 @@ test('automatic sky defaults exclude hidden sources; explicit hidden destination
 });
 test('entry seeds and practice options use the same capability; captured originals preload independently', () => {
   const c=fixture();c.installLibraryVisibility({libraryVisibility:active()});
-  c.readingModule={readingSettings:()=>({startingLevel:'N5',challenge:'comfortable'})};
+  c.readingModule={readingSettings:()=>({startingLevel:'N5',challenge:'comfortable'})}; c.readingAtLevel=settings=>settings;
   vm.runInContext(actual('sentenceReadingOptions'),c);
   assert.deepEqual(clone(c.sentenceReadingOptions(null).candidateIds),index.articles.filter(c.D.libraryDiscoverable).map(p=>p.id));
   const seeds=[];c.S.variants={contrast:'wcag'};c.tx=(_ja,en)=>en;
