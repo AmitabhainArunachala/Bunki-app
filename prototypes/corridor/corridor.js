@@ -42570,8 +42570,7 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
   if (!strokes) return null;
   const prior = inkOwners.get(word);
   if (prior) { prior.end('replaced'); prior.dispose(); }
-  const per = inkStrokeMs(strokes), total = per * strokes;
-  const wet = [];
+  const per = inkStrokeMs(strokes), total = per * strokes, wet = [];
   // the word stays one child of its band while it writes: one span holding its characters, whose text is the word's
   const written = el('span', 'ink-word');
   for (const { ch, paths } of chars) {
@@ -42659,7 +42658,8 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
     if (ink.ended) return;
     if (!word.isConnected) { ink.end('replaced'); return; }
     word.dataset.ink = 'writing';
-    ink.startedAt = (document.timeline?.currentTime ?? performance.now()) - elapsed;
+    const start = document.timeline?.currentTime;
+    ink.startedAt = (start ?? performance.now()) - elapsed;
     const keyframes = [{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.97, opacity: 1, offset: 0.03 },
       { strokeDashoffset: 0, opacity: 1 }];
     ink.anims = wet.map((path, index) => path.animate(keyframes,
@@ -42670,6 +42670,8 @@ function writeWord(word, { reading = null, after = null, elapsed = 0, onBegin = 
         { duration: total * 0.4, delay: total * 0.6 - elapsed, fill: 'both', easing: 'ease-out' }));
       delete reading.dataset.inkHeld;
     }
+    // Start the strokes and reading on the same frame the redraw clock remembers.
+    if (start != null) for (const animation of ink.anims) animation.startTime = start;
     Promise.all(ink.anims.map((animation) => animation.finished)).then(() => ink.end('written'), () => {});
     onBegin?.(ink);
   };
