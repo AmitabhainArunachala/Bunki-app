@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers';
 import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { test } from 'vitest';
+import { addArticleWordDetails } from '../prototypes/corridor/modules/article-words.mjs';
 import { EXAMPLE_MANIFEST_SHA256 } from '../prototypes/corridor/modules/example-evidence.mjs';
 import { shelfArticleMaterial } from '../prototypes/corridor/modules/shelf-evidence.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
@@ -450,6 +452,112 @@ test('after the te-form a kana いる is 居る: it keeps its sentence, and 要�
   }
   assert.ok(places >= 2, `${places} places`);
 });
+
+test(
+  'a page opened before the dictionary has answered becomes the page of the word its place names',
+  { timeout: 120_000 },
+  async () => {
+    const R = readerPlaces();
+    const { reader, D } = R;
+    const start = () => ({
+      dictionaryMode: 'core',
+      dictionaryIndex: null,
+      dictionaryBySeq: new Map(),
+      dictionaryByForm: new Map(),
+      dictionaryCompleteForms: new Set(),
+      dictionaryDetails: new Map(),
+      senseSidecar: undefined,
+    });
+    const whole = Object.fromEntries(Object.keys(start()).map((key) => [key, D[key]]));
+    const shards = Map.groupBy(whole.dictionaryDetails, ([seq]) => reader.dictionaryShardId(seq));
+    // The dictionary as the app has it: silent until the test lets it answer, then only the rows and the parts it is
+    // asked for, never the rest.
+    let answer;
+    Object.assign(R.net, {
+      index: async () => {
+        await answer;
+        if (D.dictionaryIndex) return;
+        Object.assign(D, { dictionaryIndex: { shardCount: 16 }, dictionaryMode: 'worker' });
+        addArticleWordDetails(D.dictionaryDetails);
+      },
+      worker: async (kind, { form }) => {
+        assert.equal(kind, 'rowsForForm');
+        return { result: { form, rows: whole.dictionaryByForm.get(form) } };
+      },
+      senses: async () => {
+        await answer;
+        D.senseSidecar = whole.senseSidecar;
+      },
+      shard: async (id) => {
+        for (const [seq, entry] of shards.get(id) || []) D.dictionaryDetails.set(seq, entry);
+      },
+    });
+    const S = { view: 'reader', stack: [] };
+    const host = {
+      D,
+      S,
+      ...reader,
+      readerSummaryFor: () => [],
+      refreshWordSheet: () => {},
+    };
+    const resolvePage = new Function(
+      ...Object.keys(host),
+      [
+        corridorDeclarations('corridor.js', [
+          'kataToHira',
+          'KATA_TO_HIRA_OFFSET',
+          'READER_KANA',
+          'READER_KANJI',
+          'readerReadingFits',
+          'resolveReaderChoice',
+        ]),
+        corridorDeclarations('modules/library.mjs', [
+          'readerChoiceMatch',
+          'readerChoicePassage',
+          'readerChoiceRows',
+          'readerChoiceNamed',
+          'readerChoiceTokenHolds',
+        ]),
+        'return resolveReaderChoice;',
+      ].join('\n'),
+    )(...Object.values(host));
+    const seen = { own: 0, dictionary: 0 };
+    const wrong = [];
+    try {
+      for (const id of R.ids) {
+        for (const { index } of R.article(id).rows) {
+          Object.assign(D, whole);
+          const late = R.opens(id, index);
+          if (late.t !== 'word' || !late.seq) continue;
+          Object.assign(D, start());
+          const page = R.opens(id, index);
+          const asked = page.readerChoice && (page.readerChoice.form || page.readerChoice.b);
+          if (!asked || whole.dictionaryByForm.get(asked)?.length) continue;
+          let arrive;
+          answer = new Promise((done) => (arrive = done));
+          Object.assign(S, { passageId: id, stack: [page] });
+          resolvePage(page);
+          assert.equal(page.readerChoice.state, 'pending', 'while it waits it says so');
+          arrive();
+          await new Promise(setImmediate);
+          if (page.id !== late.id || page.seq !== late.seq || page.readerChoice)
+            wrong.push(`${id} ${index}: ${late.id} ${late.seq}, not ${page.id} ${page.seq}`);
+          else assert.deepEqual(page, late, `${id} ${index}`);
+          seen[/^9\d{7}$/u.test(late.seq) ? 'own' : 'dictionary'] += 1;
+        }
+      }
+    } finally {
+      Object.assign(D, whole);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(seen.own >= 50 && seen.dictionary >= 50, JSON.stringify(seen));
+    for (const [id, at, word] of [
+      ['wikinews:44381', 178, 'スーペルリーガ'],
+      ['bunki-graded-n4-letter', 202, '読み取る'],
+    ])
+      assert.equal(R.opens(id, at).id, word);
+  },
+);
 
 const REVIEWS = JSON.parse(
   readFileSync(

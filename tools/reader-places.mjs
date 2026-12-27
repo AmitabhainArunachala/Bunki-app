@@ -23,7 +23,8 @@ const FROM_CORRIDOR =
   WRITTEN_GLOSS_INDEX writtenGlosses dictionaryReadingSummaries dictionaryRowBySeq TE_FORM_AUXILIARY TE_FORM_NOTE
   SOUND_PLAIN SOUND_VOICED markSenseContext markTeFormAuxiliaries senseLed senseGlosses senseWeekdayBracket
   SENSE_CLASS LOOKUP_HELPER_POS SENSE_LATE SENSE_WEEKDAY SENSE_NUMBER SENSE_NUMBER_WORD SENSE_MUST_NOT
-  SENSE_MUST_END senseNumberBefore GLOSS_MESSY GLOSS_LEAD inflateExampleToken ownSentenceExample articleEnglish`);
+  SENSE_MUST_END senseNumberBefore GLOSS_MESSY GLOSS_LEAD inflateExampleToken ownSentenceExample articleEnglish
+  cacheDictionaryRow cacheDictionaryFormRows`);
 const FROM_DICTIONARY =
   words(`lookup dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
   readyTokenReading readingForm kanaIru teFormAnswer teFormSenseGlosses teFormRecord dictionaryAnsweredForm
@@ -33,7 +34,8 @@ const FROM_DICTIONARY =
   readerDoorLead senseRecord sidecarSense senseNegation senseChoice senseDoor senseIsQuick CUT_WORDS senseExpression
   senseMustRun senseSpelledReading dictionaryShardId dictionaryShardNumber normalizeGloss dictionaryCoreMatch
   dictionaryRowsFor dictionaryDetailRowsFor exampleKanji exampleReadingStem exampleSenseKey exampleOwnRows
-  exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence`);
+  exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence
+  validDictionaryRow ensureDictionaryRowsForForm ensureTeFormAnswer ensureSense`);
 /** Declarations a base may lack; a test then fails on what the app does, not on a missing name. */
 const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence'];
 
@@ -82,9 +84,19 @@ export function makeReaderPlaces() {
       return { dataset: { index: String(at), ...(end > at ? { indexEnd: String(end) } : {}) } };
     },
   };
+  // What the app fetches while it reads; a test that starts without the dictionary answers here, request by request.
+  const net = {};
+  const fetches =
+    (name) =>
+    (...asked) =>
+      net[name](...asked);
   const env = {
     D,
     S: state,
+    ensureDictionaryIndex: fetches('index'),
+    dictionaryWorkerRequest: fetches('worker'),
+    ensureSenseSidecar: fetches('senses'),
+    ensureDictionaryShard: fetches('shard'),
     document,
     TOKEN_CONTEXT: new WeakMap(),
     READER_SENSE_OFFSETS,
@@ -99,7 +111,8 @@ export function makeReaderPlaces() {
     corridorDeclarations('modules/dictionary.mjs', FROM_DICTIONARY, MAY_LACK),
     corridorDeclarations('modules/library.mjs', ['readerEntryNode']),
     `return { markSenseContext, markTeFormAuxiliaries, readerRenderedTokens, glossaryCrossRefPlan, readingToken,
-      readerEntryNode, ownSentenceExample, lookup, senseRecord,
+      readerEntryNode, ownSentenceExample, lookup, senseRecord, readingTokenEntry, readyTokenReading, ensureSense,
+      ensureDictionaryRowsForForm, dictionaryShardId,
       wordMayKeepSentence: typeof wordMayKeepSentence === 'function' ? wordMayKeepSentence : null };`,
   ].join('\n');
   const reader = new Function(...Object.keys(env), source)(...Object.values(env));
@@ -125,6 +138,7 @@ export function makeReaderPlaces() {
     );
   return {
     D,
+    net,
     reader,
     ids: [...files.keys()],
     article,
