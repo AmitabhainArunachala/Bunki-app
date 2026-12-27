@@ -613,6 +613,26 @@ export function replaceWordWeb(section, next) {
   if (anchor) holdWordDoor(anchor);
 }
 
+// A line of Japanese is fitted to its column after it is drawn (fitJaWords: a short quoted phrase wider than the column
+// goes back to its words, which gives a headline a line more). That waited for the next frame, while a place is put
+// back in the frame the page is drawn in, so every row below such a headline stood a line too high after Back. The
+// page's own drawing fits now before it measures (render: flushFit); the frame stays for what is set outside it.
+let fitWaiting = null;
+let fitWith = null;
+export function queueFit(node, fit) {
+  if (!fitWaiting) {
+    fitWaiting = new Set();
+    requestAnimationFrame(flushFit);
+  }
+  fitWith = fit;
+  fitWaiting.add(node);
+}
+export function flushFit() {
+  const nodes = fitWaiting;
+  fitWaiting = null;
+  if (nodes) fitWith(nodes);
+}
+
 // A shelf, illustration, or deck summary may still be shorter than it was on departure, and a browser silently clamps
 // scrollTo to the current document. Restore only the missing distance and yield immediately to the next action.
 function finishClampedReturn(goal, key) {

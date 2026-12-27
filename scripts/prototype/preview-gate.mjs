@@ -20,7 +20,8 @@
  *   ... --only <check,check>       only these checks (go: for every Go); a part never makes a build ready to show
  *
  * Every run uses a new browser profile that is thrown away. Nothing reaches a learner's record: the Study Room is the
- * address's own trial record in that profile. Exit 0 only when every check was run and passes in both visits.
+ * address's own trial record in that profile. When the test browser itself gives up on opening a page (second-try.mjs), that
+ * check runs once more in a fresh browser and profile, and the summary names it. Exit 0 only when every check was run and passes in both visits.
  */
 /* global window, document, HTMLMediaElement, getComputedStyle, NodeFilter, innerWidth, URL */
 import { createReadStream, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+import { lookAgain, saidAgain } from './second-try.mjs';
 import { checkWordArt } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -108,6 +110,7 @@ const ORIGIN = new URL(BASE).origin;
 const DAY = 24 * 3600e3;
 const NOW = Date.now();
 const results = [];
+const again = []; // what was looked at once more, because the test browser gave up
 const PHONE = {
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
@@ -157,7 +160,7 @@ function drawTheSky() {
   };
 }
 
-async function profile(browser) {
+async function profile() {
   const context = await browser.newContext(PHONE);
   await context.addInitScript(listen);
   await context.addInitScript(drawTheSky);
@@ -254,18 +257,21 @@ const seenWords = (page) =>
     return out.join(' ');
   });
 
-async function check(name, visit, context, query, run) {
+async function check(name, visit, seat, query, run) {
   if (ONLY.length && !ONLY.some((one) => name === one || (one === 'go:' && name.startsWith('go:'))))
     return;
   const row = { name, visit, pass: false, detail: '' };
   let session = null;
-  try {
-    session = await openPage(context, query);
+  const look = async () => {
+    session = await openPage(seat.context, query);
     row.detail = String((await run(session)) || '');
     const found = faults(session.log);
     must(!found.length, `${found.length} error(s) on the way: ${found[0]}`);
     const past = await pastTheSide(session.page);
     must(past <= 1, `the screen runs ${past} px past the side of the phone`);
+  };
+  try {
+    await lookAgain(look, seat.fresh, () => again.push(`${visit} · ${name}`));
     row.pass = true;
   } catch (error) {
     row.detail = `${row.detail ? `${row.detail}; ` : ''}${String(error.message || error)
@@ -279,17 +285,17 @@ async function check(name, visit, context, query, run) {
   console.log(`${row.pass ? 'PASS' : 'FAIL'}  ${visit} · ${name}: ${row.detail}`);
 }
 
-async function visit(name, context) {
+async function visit(name, seat) {
   const asked = async (page, path) =>
     page.evaluate(async (to) => {
       const r = await window.fetch(to, { cache: 'no-store' });
       return r.ok ? r.json() : null;
     }, new URL(path, BASE).href);
   // asked outside the checks, so that `--only speaker` knows it too
-  const route = await context.request.get(new URL('api/voice-route.json', BASE).href);
+  const route = await seat.context.request.get(new URL('api/voice-route.json', BASE).href);
   const voice = route.ok() && (await route.json().catch(() => null))?.voice === true;
 
-  await check('build', name, context, '', async ({ page }) => {
+  await check('build', name, seat, '', async ({ page }) => {
     const identity = await asked(page, 'build-identity.json');
     must(identity?.gitSha, 'the address does not say which build it is');
     await openList(page);
@@ -302,7 +308,7 @@ async function visit(name, context) {
   });
 
   const offered = ROWS.filter((row) => row.needs !== 'voice' || voice);
-  await check('whats-new', name, context, '', async ({ page }) => {
+  await check('whats-new', name, seat, '', async ({ page }) => {
     await openList(page);
     const rows = await page
       .locator('[data-pl-item]')
@@ -318,7 +324,7 @@ async function visit(name, context) {
   });
 
   for (const row of offered)
-    await check(`go:${row.id}`, name, context, '', async ({ page }) => {
+    await check(`go:${row.id}`, name, seat, '', async ({ page }) => {
       await openList(page);
       await page.locator(`[data-pl-go="${row.id}"]`).tap();
       await page.waitForURL((url) =>
@@ -361,7 +367,7 @@ async function visit(name, context) {
       return `lands on ${row.land.see}`;
     });
 
-  await check('card', name, context, '?room=study-room', async ({ page }) => {
+  await check('card', name, seat, '?room=study-room', async ({ page }) => {
     const study = room(page);
     await study.locator('.today-plan').waitFor({ timeout: 90000 });
     const counts = (await study.locator('.today-counts').innerText()).replace(/\s+/g, ' ');
@@ -385,7 +391,7 @@ async function visit(name, context) {
     return `"${counts}"; ${before} left, then ${await left()}`;
   });
 
-  await check('rooms', name, context, '', async ({ page }) => {
+  await check('rooms', name, seat, '', async ({ page }) => {
     const thin = [];
     for (const id of ['tray', 'shelf', 'dojo', 'search', 'me']) {
       await page.goto(`${BASE}?room=${id}`, { waitUntil: 'load' });
@@ -430,13 +436,13 @@ async function visit(name, context) {
     return 'a voice was asked to play';
   };
   const READING = '?read=bunki-essay-n1-city';
-  await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
+  await check('speaker', name, seat, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
     const speaker = page.locator('#sheet .voice-say:visible').first();
     await (voice ? speaker : page.locator('#sheet')).waitFor();
     await page.waitForTimeout(1200); // the slip has landed
     return pressed(page, speaker);
   });
-  await check('speaker-in-a-box', name, context, READING, async ({ page }) => {
+  await check('speaker-in-a-box', name, seat, READING, async ({ page }) => {
     const word = page.locator('.reader .tok.content').first();
     await word.waitFor();
     await page.waitForTimeout(1500);
@@ -458,7 +464,7 @@ async function visit(name, context) {
     }
     return `${await pressed(page, page.locator('#mini-voice'))}, after ${taps} tap(s) on the word`;
   });
-  await check('read-aloud', name, context, READING, async ({ page }) => {
+  await check('read-aloud', name, seat, READING, async ({ page }) => {
     await page.locator('.reader .tok.content').first().waitFor();
     await page.waitForTimeout(2500);
     await page.keyboard.press('Escape'); // the demonstration box, if it opened
@@ -469,7 +475,7 @@ async function visit(name, context) {
     return pressed(page, page.locator('#listen-toggle'));
   });
 
-  await check('note', name, context, '', async ({ page }) => {
+  await check('note', name, seat, '', async ({ page }) => {
     await openList(page, 'notes');
     await page.locator('#pl-text').fill('A note from the check.');
     const way = page
@@ -481,24 +487,47 @@ async function visit(name, context) {
 }
 
 // (Chromium gives a machine without a graphics card no WebGL at all unless its software drawing is asked for)
-const browser = await playwright[ENGINE].launch({
-  headless: true,
-  ...(ENGINE === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {}),
-});
+const launch = () =>
+  playwright[ENGINE].launch({
+    headless: true,
+    ...(ENGINE === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {}),
+  });
+let browser = await launch();
+async function freshBrowser() {
+  await browser.close().catch(() => {});
+  browser = await launch();
+}
+/** One visitor's profile, made by `make`; `fresh` makes it again in a fresh browser. */
+async function visitor(make, note) {
+  const seat = { context: null };
+  const sit = async () => {
+    seat.context = await make();
+  };
+  seat.fresh = async () => {
+    await freshBrowser();
+    await sit();
+  };
+  await lookAgain(sit, freshBrowser, () => again.push(note));
+  return seat;
+}
 try {
-  const first = await profile(browser);
+  const first = await visitor(profile, 'first · its profile');
   await visit('first', first);
-  await first.close();
+  await first.context.close();
 
   // The later visit: the same profile opened the address, and its Study Room, three days ago.
-  const later = await profile(browser);
-  await later.clock.setSystemTime(NOW - 3 * DAY);
-  const { page } = await openPage(later, '?room=study-room');
-  await room(page).locator('.today-plan').waitFor({ timeout: 90000 });
-  await page.close();
-  await later.clock.setSystemTime(NOW);
+  const threeDaysAgo = async () => {
+    const context = await profile();
+    await context.clock.setSystemTime(NOW - 3 * DAY);
+    const { page } = await openPage(context, '?room=study-room');
+    await room(page).locator('.today-plan').waitFor({ timeout: 90000 });
+    await page.close();
+    await context.clock.setSystemTime(NOW);
+    return context;
+  };
+  const later = await visitor(threeDaysAgo, 'later · three days ago');
   await visit('later', later);
-  await later.close();
+  await later.context.close();
 
   if (!ONLY.length || ONLY.includes('word-art')) {
     const row = { name: 'word-art', visit: 'first', pass: false, detail: '' };
@@ -525,6 +554,7 @@ const summary = [
   `## ${ready ? 'Ready to show' : 'NOT ready to show'}${part}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
   '',
   `${results.length - failed.length} of ${results.length} checks passed, on a first visit and on a visit three days later.`,
+  ...(again.length ? ['', saidAgain(again)] : []),
   ...(failed.length
     ? ['', ...failed.map((row) => `- **${row.visit} · ${row.name}**: ${row.detail}`)]
     : []),
@@ -532,7 +562,7 @@ const summary = [
 ].join('\n');
 writeFileSync(
   join(SHOTS, 'results.json'),
-  `${JSON.stringify({ base: host ? 'site' : BASE, engine: ENGINE, ready, results }, null, 2)}\n`,
+  `${JSON.stringify({ base: host ? 'site' : BASE, engine: ENGINE, ready, again, results }, null, 2)}\n`,
 );
 writeFileSync(join(SHOTS, 'summary.md'), summary);
 console.log(`\n${summary}`);
