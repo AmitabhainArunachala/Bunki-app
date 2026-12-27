@@ -14,10 +14,10 @@ const unavailable = new Set();
 let rows = null;
 let loading = null;
 
-const fromSite = async () => {
+const fromSite = async (signal) => {
   // the packaged copy that opens from a file has no pictures beside it, and a browser refuses to ask a file for them
   if (globalThis.location?.protocol === 'file:') return { words: [] };
-  const response = await fetch(`${BASE}index.json`);
+  const response = await fetch(`${BASE}index.json`, { signal });
   if (!response.ok) throw new Error(`word art index: ${response.status}`);
   return response.json();
 };
@@ -33,6 +33,14 @@ export function loadWordArt(read = fromSite) {
     },
   );
   return loading;
+}
+
+/** The idle read reserves space for a picture before a word opens. WebKit can
+ * run it after beforeunload, while the old page is still visible. Abandon
+ * only this warm-up with the page's loads. A later word can still ask. */
+export function warmWordArt(signal) {
+  if (signal.aborted) return Promise.resolve();
+  return loadWordArt(() => fromSite(signal));
 }
 
 export const wordArtReady = () => rows !== null;
