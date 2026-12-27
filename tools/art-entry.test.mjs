@@ -694,6 +694,15 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           // the page scrolls in a tree of its own, and the card goes with its word
           const top = () =>
             page.evaluate(() => document.querySelector('#mini').getBoundingClientRect().top);
+          // measured once it has arrived: a card slides the last few pixels into its place
+          await page.evaluate(() =>
+            Promise.all(
+              document
+                .querySelector('#mini')
+                .getAnimations()
+                .map((a) => a.finished),
+            ),
+          );
           const from = await top();
           await page.evaluate(() => {
             document
