@@ -2969,10 +2969,10 @@ async function main() {
     const card = (e.taken || []).find((row) => row.t + ':' + row.id === last?.[2]);
     return { taken: (e.taken||[]).length, last, card, srsHas: last ? Object.prototype.hasOwnProperty.call(e.srs || {}, last[2]) : null };
   })()`);
-  check('a missed probe saves an unstarted card and one observation without changing review',
+  check('a missed probe saves a card that waits in Today, and one observation, with no grade',
     probeAfter.taken === probeEnvBefore.taken + 1 && probeAfter.last?.[3] === 1 && probeAfter.last?.[4] === 1 &&
-    !!probeAfter.card && probeAfter.card.started === undefined && probeAfter.srsHas === false &&
-    !await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), probeAfter.last[2]),
+    Number.isFinite(probeAfter.card?.started) && probeAfter.srsHas === false &&
+    await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), probeAfter.last[2]),
     `row ${JSON.stringify(probeAfter.last)}`);
   await shoot(page, shotsDir, '15-phaseA-yomi-probe');
 

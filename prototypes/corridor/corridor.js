@@ -13774,20 +13774,21 @@ function placeFloating(card, r) {
     // between two bands, and the fade it wears covers that and never a kanji row
     if (top == null && card.classList.contains('is-compact')) card.classList.add('is-cut');
     // What a card must show runs to the foot of its last band before the sentence's (the meaning, Save, every kanji row).
-    // Only where no seat beside its word holds even that of the compact card (a short glass: 320×568) does the text it rides
-    // with glide, the least that lets a seat hold the whole card, else that much of it; the card says so (data-glide)
+    // Where no seat beside its word holds even that (320×568), the text glides the least that lets a seat hold the whole
+    // card, else that much of it (data-glide). Where the whole card lacks at most 24 px, it glides those
     let glided = 0;
-    // the text glides for a box his tap opened, never for one the app puts back (a page or Practice returning to its stage:
-    // the article stands where he left it; a hold's refresh) nor for the first-use demonstration: decided at the box's
-    // arrival, while its visit still says how it came, and kept while it stands
+    const had = Math.max(roomAbove - shift, roomBelow + shift);
+    // only for a box his tap opened, never one the app puts back (a page or Practice returning to its stage, a hold's
+    // refresh) nor the first-use demonstration: decided at the box's arrival and kept while it stands
     if (card._mayGlide === undefined) {
       const visit = ladderVisit?.anchor === anchor ? ladderVisit : null;
       card._mayGlide = !(visit && (visit.restore || visit.restoreNext || visit.redo || visit.demo));
     }
-    if (top == null && !sentence && scroller && card._mayGlide && Math.max(roomAbove - shift, roomBelow + shift) < mustShowHeight(card)) {
-      const word = { top: r.top - shift, bottom: r.bottom - shift };
-      glided = roomForCard(word, ceiling, floor, scroller, [m.height, Math.min(m.height, mustShowHeight(card))],
+    if (top == null && !sentence && scroller && card._mayGlide && (m.height - had <= 24 || had < mustShowHeight(card))) {
+      const word = { top: r.top - shift, bottom: r.bottom - shift }, must = mustShowHeight(card);
+      glided = roomForCard(word, ceiling, floor, scroller, [m.height, Math.min(m.height, must)],
         (scroller === 'window' ? startScroll : scroller.scrollTop) + shift);
+      if (had >= must && (Math.abs((Number(card.dataset.glide) || 0) + glided) > 24 || seatWhole(shift + glided) == null)) glided = 0;
       if (glided) {
         // the page's text glides (at once under reduced motion); the card already stands where the text is going
         if (scroller === 'window') {
@@ -13877,8 +13878,7 @@ function roomForCard(r, ceiling, floor, scroller, heights, at = scroller === 'wi
       if (lo > hi) continue;
       const s = Math.min(Math.max(0, lo), hi);
       // Ladder R2 · D7 · in whole px and never short of the room it is for: away from 0 while that stays inside [lo, hi]
-      // (rounding to the nearest px gave back up to half a px: at 320×568 the second 総理's box missed the fade's depth
-      // under its kanji rows by 0.2 px, and its fade lay on 理's row)
+      // (rounding to the nearest px gave back up to half a px: at 320×568 a box missed its fade by 0.2 px)
       const whole = s < 0 ? Math.floor(s) : Math.ceil(s);
       const move = whole >= lo && whole <= hi ? whole : Math.round(s);
       if (best == null || Math.abs(move) < Math.abs(best)) best = move;
@@ -36604,12 +36604,12 @@ function renderProbe(main) {
           let patch = {};
           if (!ok && !latest.taken.some((row) => row.t === 'word' && row.id === it.w)) {
             try {
-              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { promote: false, start: false });
+              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { start: true });
             } catch (error) {
               if (error?.code !== 'word-identity-conflict') throw error;
             }
           }
-          // Save and the reading observation commit together, with no review grade.
+          // A missed word starts as a card (M6); it and the observation commit together, ungraded.
           minted = patch.taken ? 1 : 0;
           patch.obslog = [...(latest.obslog || []), [now, 'probe', key, ok ? 3 : 1, minted]];
           return patch;

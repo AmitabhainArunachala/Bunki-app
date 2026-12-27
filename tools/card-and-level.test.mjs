@@ -7,7 +7,7 @@
  * step. The bound runs from the tap on the word to the started card in the durable record. The same save stands behind
  * every page's Save (a word page reached from search, a kanji page, a grammar page) and behind Words' "Make a card" on a
  * word the dictionary has: each leaves a started card waiting in Today, with no draft to check, and the page's Save ▾
- * → Remove takes it back out (2026-12-21).
+ * → Remove takes it back out (2026-12-21). A word missed in the reading check is saved by the app: a card at once too.
  *
  * M10 · "the level slider changes the content of the whole app: the universe, the Wall, the articles, the tests". The
  * first screen's slider is the learner's one level: moved to N5 and then N1, the sky's words change, the article
@@ -591,6 +591,38 @@ for (const engine of engines) {
           `[card-and-level] ${engine} word page Review press to started card: ${saveMs} ms`,
         );
         // a started card, not a graded one: no schedule and no review written by the save
+        expect(record.srs).toEqual({});
+        expect(record.revlog).toEqual([]);
+        await cardsWaiting(page, /1 card waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
+    test('a word missed in the reading check is a started card in Today at once, with no grade', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?dojo=1&ui=bi`);
+        const mode = page.locator('.focus-mode', { hasText: 'Reading check' });
+        const timed = page.locator('[data-study-door="timed"]:visible');
+        await mode.or(timed).first().waitFor({ state: 'visible', timeout: 30000 });
+        if (!(await mode.isVisible())) await timed.click();
+        await mode.click();
+        await page.locator('.focus-start').click();
+        const word = (await page.locator('.review-front').innerText({ timeout: 20000 })).trim();
+        await page.locator('#probe-reveal').click();
+        const find = (r) => r.taken.find((row) => row.t === 'word' && row.id === word);
+        const { record, ms } = await answer(
+          page,
+          () => page.locator('[data-probe="wrong"]').click(),
+          {
+            record: (r) => Number.isFinite(find(r)?.started),
+            description: 'the word missed in the reading check started as a card',
+          },
+        );
+        expect(ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        // one observation, no grade: the reading check still writes no schedule and no review
+        expect(record.obslog.filter((row) => row[1] === 'probe')).toHaveLength(1);
         expect(record.srs).toEqual({});
         expect(record.revlog).toEqual([]);
         await cardsWaiting(page, /1 card waiting/u);

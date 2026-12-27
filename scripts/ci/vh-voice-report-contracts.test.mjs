@@ -18,10 +18,17 @@ import {
 } from './vh-voice-report-contracts.mjs';
 import {
   SENSE_DATA_INVENTORY,
+  SENSE_DATA_INVENTORY_SHA256,
   SPEAK_CHECK_NAMES,
   SPEAK_MUTANT_SPEC,
   SPEAK_CONTROL_ROSTER_BY_ENGINE,
 } from './vh-voice-rosters.mjs';
+import {
+  senseDataDifference,
+  senseDataDigest,
+  senseDataInventory,
+  senseDataOnDisk,
+} from './sense-data-inventory.mjs';
 const A = 'a'.repeat(64),
   B = 'b'.repeat(64),
   C = 'c'.repeat(64);
@@ -105,6 +112,19 @@ function sense(engine = 'chromium') {
     });
   return { report, context };
 }
+test('the Sense data inventory is what stands on disk: every file under data/articles and dict-v2, by its hash', () => {
+  // The gate's admission forms one digest over a run's own files in those two folders. The list it is compared with
+  // is written from the disk by a script, so it can neither leave a folder out nor stay behind a changed file.
+  const behind = senseDataDifference(senseDataInventory());
+  assert.deepEqual(
+    behind.slice(0, 20),
+    [],
+    `${behind.length} lines behind the disk. Renew with: node scripts/ci/sense-data-inventory.mjs --write`,
+  );
+  assert.equal(SENSE_DATA_INVENTORY.length, senseDataOnDisk().length);
+  assert.equal(SENSE_DATA_INVENTORY_SHA256, senseDataDigest(SENSE_DATA_INVENTORY));
+  assert(SENSE_DATA_INVENTORY.some(([path]) => path.startsWith('data/articles/en/')));
+});
 test('independent Sense registry includes 135 data and 1496 browser rows; Speak actual per-engine assertion coverage', () => {
   // FULL-R1 D (2026-10-21): + the 28 C4 rows Ladder's sense sidecar adds (1462 → 1490 per engine)
   // M12 (2026-12-25): + the counters 隻, 校 and 択, which now have a full entry (1490 → 1493 per engine);
@@ -209,7 +229,11 @@ for (const [label, comparator] of Object.entries(MUTATED_PRODUCER_COMPARATORS))
         tools = join(root, 'prototypes', 'corridor', 'tools');
       mkdirSync(ci, { recursive: true });
       mkdirSync(tools, { recursive: true });
-      for (const name of ['vh-voice-report-contracts.mjs', 'vh-voice-rosters.mjs'])
+      for (const name of [
+        'vh-voice-report-contracts.mjs',
+        'vh-voice-rosters.mjs',
+        'sense-data-inventory.json',
+      ])
         writeFileSync(join(ci, name), readFileSync(new URL(name, import.meta.url)));
       const originalHelper = new URL(
         '../../prototypes/corridor/tools/vh-voice-contracts.mjs',
