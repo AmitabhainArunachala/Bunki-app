@@ -264,6 +264,44 @@ test('three doors, real source, focus, route, search context and no changed sele
   }
 });
 
+test('a press on a door the room draws again before its change still opens the bookmarks, and Back finds the new door', async () => {
+  for (const [view, from] of [
+    ['dojo', 'learn'],
+    ['shelf', 'read'],
+    ['search', 'word'],
+  ]) {
+    const { api, ctx, find, main, S } = fixture(view);
+    const changes = [];
+    ctx.roomTransition = (change) => changes.push(change);
+    const drawn = () => {
+      const door = api.paperQuestDoor(from);
+      main.replaceChildren(door);
+      return door;
+    };
+    drawn().click();
+    const again = drawn();
+    changes.shift()();
+    await turn();
+    assert.equal(S.view, 'paper-quest', from);
+    assert.equal(S.navigationReturns.at(-1).focus, again.id);
+    find('close').click();
+    assert.equal(S.view, view);
+
+    // the learner went to another room, or pressed twice: the late change opens nothing more
+    drawn().click();
+    S.view = 'me';
+    changes.shift()();
+    assert.equal(S.view, 'me');
+    S.view = view;
+    const twice = drawn();
+    twice.click();
+    twice.click();
+    changes.shift()();
+    changes.shift()();
+    assert.equal(S.navigationReturns.length, 1);
+  }
+});
+
 test('no unresolved pronunciation, graded or nested entry, stale identity or late import', async () => {
   const { api, ctx, open, find, S } = fixture();
   assert.ok(api.paperQuestWord('橋', 'はし'));
