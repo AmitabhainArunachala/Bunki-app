@@ -137,11 +137,10 @@ export function hostAdapter() {
 /* mode: 'read' (読んで思い出す, the contract's default), 'self' (穴埋め, the MCD blank preset) or
  * 'choice' (4択); gloss: the English fold on the back starts closed ('tap') or open ('show', the
  * per-deck "always show" switch); zoom: 'auto' (焦点 once a card has been seen, 全文 on a new one)
- * or the learner's 'full' | 'focus'; againCoachSeen: the current 「もう一度」 rule under the grade bar was shown
- * once; sittings: how many sittings this deck has started (the tap and swipe hints retire after
- * HINT_SITTINGS). A stored `hint` (the front hint, retired by STANDARD A37) is ignored. */
-const PREFS_DEFAULT = { newPerDay: 15, mode: 'read', gloss: 'tap', zoom: 'auto', againCoachSeen: false, sittings: 0 };
-/** 「タップして答えを見る」 and the swipe hint show for this many sittings per deck, then retire */
+ * or the learner's 'full' | 'focus'; sittings: how many sittings this deck has started (the question over the passage
+ * retires after HINT_SITTINGS). A stored `hint`, `ruleSeen` or `againCoachSeen` (retired hints) is ignored. */
+const PREFS_DEFAULT = { newPerDay: 15, mode: 'read', gloss: 'tap', zoom: 'auto', sittings: 0 };
+/** 「印のついた語を思い出す」 stands over the passage for this many sittings per deck, then retires */
 const HINT_SITTINGS = 3;
 // the sitting (srs-core's rule): ahead — the learner chose to review learning steps early; pass — the cards that choice
 // still covers (engine nextInPass); early — the card on screen
@@ -486,8 +485,6 @@ const UI_EN = {
   "例文": "Example",
   "初めて": "New",
   "ヒント": "Hint",
-  "意味を思い出してからタップ": "Recall the meaning, then tap",
-  "タップして答えを見る": "Tap to reveal the answer",
   "正解": "Correct",
   "次へ →": "Next →",
   "わからない": "I don’t know",
@@ -519,8 +516,6 @@ const UI_EN = {
   "出典": "Source",
   "もう一度": "Again",
   "思い出せた": "Recalled",
-  "← もう一度　　左右をタップ・スワイプ　　正解 →": "← Again　　Tap a side or swipe　　Good →",
-  "このヒントを閉じる": "Dismiss this hint",
   "この札は別のウィンドウで答えました。次の札へ進みます。": "This card was answered in another window. On to the next one.",
   "別のウィンドウで答えが変わったので、戻せませんでした。": "The answer changed in another window, so it could not be undone.",
   "おつかれさま": "Session complete",
@@ -561,7 +556,6 @@ const UI_EN = {
   "このカードを削除しました（設定 › 保留中のカード から戻せます）。": "Card removed. Restore it from Settings → Paused cards.",
   "別の文に替えました。前の文は保留にしました。": "Changed to another sentence. The previous sentence is paused.",
   "保留にしました（設定 › 保留中のカード から戻せます）。": "Card paused. Restore it from Settings → Paused cards.",
-  "答えを見て初めて分かったなら「もう一度」": "If the answer was new to you, choose Again",
   "この文だけの英訳は未対応です（全文の英訳と文の区切りが合いません）": "A translation of this sentence is unavailable because the sentence boundaries do not match.",
   "未": "New",
   "学習中": "Learning",
@@ -1163,8 +1157,8 @@ function frameFront() {
 
 function startSession() {
   const q = buildQueue(ctx.deck, ctx.state, new Date(), ctx.prefs.newPerDay, { skip: skipFor(ctx.prefs.mode), buried: buriedToday(ctx.storage, ctx.deck.id, new Date()) });
-  // one more sitting of this deck: the tap and swipe hints count these (HINT_SITTINGS). Not stored
-  // (storage full) only means they show a little longer.
+  // one more sitting of this deck: the question over the passage counts these (HINT_SITTINGS). Not stored
+  // (storage full) only means it shows a little longer.
   const prefs = { ...ctx.prefs, sittings: (Number(ctx.prefs.sittings) || 0) + 1 };
   storePrefs(prefs);
   ctx.prefs = prefs;
@@ -1288,10 +1282,8 @@ function cardMode() {
   const card = id ? ctx.index.cards.get(id)?.card : null;
   return ctx.prefs.mode !== 'self' && card?.type === 'kanji' ? 'self' : ctx.prefs.mode;
 }
-/** the first sittings of a deck explain the gestures; after HINT_SITTINGS they retire */
+/** the first sittings of a deck name the question; after HINT_SITTINGS it retires */
 const hintsOn = () => (Number(ctx.prefs.sittings) || 0) <= HINT_SITTINGS;
-/** the swipe hint under the grade pads: the first card of the deck's first sitting only */
-const swipeHintOn = () => (Number(ctx.prefs.sittings) || 0) <= 1 && ui.done === 0;
 
 function choicesFor(word) {
   const pool = ctx.deck.words.filter((w) => w.id !== word.id && w.pos === word.pos && w.term !== word.term);
@@ -1392,10 +1384,6 @@ function studyScreen() {
       // in the app the right half of the screen turns the card, like a page (John, 2026-10-13); the
       // left half stays still, so a tap while reading never gives the answer away
       const turnsCard = (e) => !ctx.focusRoom || !Number.isFinite(e.clientX) || e.clientX >= innerWidth / 2;
-      // with no button to name, the focus room's hint says where the tap goes (the right half)
-      if (hintsOn()) face.append(el('p', 'kp-taphint', ctx.focusRoom
-        ? mode === 'read' ? t("意味を思い出してから、右側をタップ", "Recall the meaning, then tap the right side") : t("右側をタップして答えを見る", "Tap the right side to reveal the answer")
-        : mode === 'read' ? t("意味を思い出してからタップ") : t("タップして答えを見る")));
       face.addEventListener('click', (e) => {
         if (turnsCard(e)) reveal();
       });
@@ -2564,9 +2552,7 @@ const GRADES = [
   ['good', '正解', 'Good', '良', '3'],
   ['easy', '簡単', 'Easy', '易', '4'],
 ];
-/** Under the bar, once per deck until dismissed or answered, the rule for choosing, said so it cannot be read backwards
- * (Hfix-1B; Kimi KH1-2, HG-2): an answer that was new to him is もう一度. */
-const RULE = '答えを見て初めて分かったなら「もう一度」';
+/** The four buttons and nothing under them: each says its name and when the card returns (A119). */
 function gradeBar(id) {
   // each pad shows the interval the pinned scheduler gives that answer, now (engine preview)
   const pv = preview(fsrsApi, ctx.scheduler, ctx.state, id, new Date());
@@ -2585,24 +2571,6 @@ function gradeBar(id) {
         'aria-keyshortcuts': key,
       }),
     );
-  }
-  // a card whose Good keeps it in its learning steps says so, quietly: it will be back (Kimi's note, lead's ruling 10-19)
-  const st = ctx.state.cards[id];
-  if ((!st || st.state !== 2) && pv.good < DAY) bar.append(el('p', 'kp-stepnote', t(`学習中：正解でも ${fmtWait(pv.good)}後にもう一度出ます。`, `Learning: Good brings it back in ${fmtWait(pv.good)}.`)));
-  // the gesture is explained once: on the first back of the deck's first sitting (help never sits in the
-  // pads' way after that)
-  if (swipeHintOn()) bar.append(el('p', 'kp-swipehint', t("← もう一度　　左右をタップ・スワイプ　　正解 →")));
-  // The old ruleSeen preference belonged to the previous hint; returning decks get this coach once too.
-  if (!ctx.prefs.againCoachSeen) {
-    const rule = el('p', 'kp-rule', el('span', null, t(RULE)));
-    rule.id = 'kp-rule';
-    const dismiss = () => {
-      if (!savePrefQuiet({ againCoachSeen: true })) return;
-      rule.remove();
-      fitBar();
-    };
-    rule.append(btn('kp-rule-x', '×', dismiss, { id: 'kp-rule-dismiss', 'aria-label': t("このヒントを閉じる") }));
-    bar.append(rule);
   }
   return bar;
 }
@@ -3132,7 +3100,7 @@ function revealInPlace() {
   }
   const sentence = sentenceNodes(card, { split: passage, clamp: passage, taps: backTaps(card, word) });
   face.querySelector('.kp-sentence').replaceWith(sentence);
-  for (const n of face.querySelectorAll('.kp-taphint, .kp-rhint')) n.remove();
+  for (const n of face.querySelectorAll('.kp-rhint')) n.remove();
   face.removeEventListener('click', reveal);
   const { nodes, answer } = backParts(card, word);
   face.append(...nodes);
@@ -3169,14 +3137,6 @@ function polish(face, sentence) {
     const y = Math.min(1, Math.max(0, (r.top - box.top) / view));
     rt.style.setProperty('--kp-rt-delay', `${Math.round(x * 36 + y * 24)}ms`);
   }
-}
-
-/** the rule under the grade bar is shown once: answering the card it sat under retires it.
- * Not stored (storage full) only means it shows again. */
-function retireRule() {
-  if (ctx.prefs.againCoachSeen) return;
-  const prefs = { ...ctx.prefs, againCoachSeen: true };
-  if (storePrefs(prefs)) ctx.prefs = prefs;
 }
 
 async function commit(rating) {
@@ -3234,7 +3194,6 @@ async function commit(rating) {
     return;
   }
   askToKeepStorage();
-  retireRule();
   ui.toast = '';
   ui.undo = { change: changeOf(r.before, r.state), sitting };
   ui.done++;

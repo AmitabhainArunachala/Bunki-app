@@ -267,7 +267,7 @@ defs['redesign-docks'] = named({
           ['palette', 390],
           ['sheet', 390],
           ['palette', 320],
-          ['rule', 768],
+          ['grades', 768],
         ].map(([k, w]) => `${e}/${l}/${w}/${k}`),
       ),
     ),
@@ -833,7 +833,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K087',
     phase: 'browser',
-    name: "e) the zoom toggle and the rule's × each have a 44px hit area on a phone without growing on screen",
+    name: 'e) the zoom toggle has a 44px hit area on a phone without growing on screen',
     dynamic: false,
   },
   {
@@ -851,8 +851,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K090',
     phase: 'browser',
-    // INT-VH: Hfix-1B's rule wording (Kimi KH1-2), the producer's exact title
-    name: 'e) the grade bar is pinned to the bottom of the phone screen and shows its rule (Hfix-1B: "If the answer was new to you, choose Again" · 「答えを見て初めて分かったなら「もう一度」」) until dismissed; dismissing is remembered in prefs and keeps an open fold open',
+    name: 'e) the grade bar is pinned to the bottom of the phone screen and holds the four grades and nothing else: no sentence stands under them (A119), on the first back of a new deck',
     dynamic: false,
   },
   {
@@ -864,7 +863,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K092',
     phase: 'browser',
-    name: 'e) the rule is shown once: after the card it sat under is answered, the next back has none (prefs againCoachSeen)',
+    name: 'e) the back after the first answered card holds the four grades and nothing else as well (A119)',
     dynamic: false,
   },
   {
@@ -912,7 +911,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K100',
     phase: 'browser',
-    name: '6) each sitting counts (prefs.sittings); the tap hint shows in the first three sittings of a deck and is gone from the fourth, on both decks; the swipe hint shows on the first back of the first sitting only',
+    name: '6) each sitting counts (prefs.sittings); no sentence says how a card is turned or answered (A119), in the first sitting or a later one, on both decks',
     dynamic: false,
   },
   {

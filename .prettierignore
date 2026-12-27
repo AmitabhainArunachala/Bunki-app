@@ -22,6 +22,8 @@ docs/build-evidence/
 # verbatim file would be editing his words. It moved, with docs/design/, into
 # design/archive/ on 2026-12-24.
 design/archive/
+# The log of test changes stayed where it was: it is still written to.
+docs/redesign/VERIFIER_CHANGES.md
 
 # The master plan's public edition is written by the plan's own tool and compared with its source byte
 # by byte. Reformatting it would show up there as a difference.

@@ -2,7 +2,7 @@
 
 **This is history, not guidance.** For how Bunki should look now, open the [design target](../target/README.md); what the owner said is kept privately.
 
-**Addresses changed on 24 December 2026.** `docs/redesign/X` is now `design/archive/redesign/X`, and `docs/design/X` is now `design/archive/standards/X`. Two colour briefs of 13 and 14 August, `KAIRO_GOSAI_REBUILD_SPEC` and `KAIRO_INK_REDIRECT`, came from `docs/briefs/` to `design/archive/standards/`. The contents are unchanged except for links. Older documents and code comments still give the old addresses.
+**Addresses changed on 24 December 2026.** `docs/redesign/X` is now `design/archive/redesign/X`, and `docs/design/X` is now `design/archive/standards/X`. Two colour briefs of 13 and 14 August, `KAIRO_GOSAI_REBUILD_SPEC` and `KAIRO_INK_REDIRECT`, came from `docs/briefs/` to `design/archive/standards/`. One file kept its address because it is still written to: the log of [test changes](../../docs/redesign/VERIFIER_CHANGES.md). The contents are unchanged except for links. Older documents and code comments still give the old addresses.
 
 28 looks, newest first, all from 2026. Quotation marks hold the owner's words, typos kept. "Worth reusing" is an agent's suggestion, not something he said; it is empty where nobody named anything.
 

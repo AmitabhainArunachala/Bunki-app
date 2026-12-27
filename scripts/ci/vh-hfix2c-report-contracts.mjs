@@ -395,9 +395,7 @@ export function validateHfix2cContrast(raw, adapter, p) {
     validateHfix2cContrastScene(scene);
     const text = scene.pairs.map((pair) => pair.text).join(' ');
     assert(
-      text.includes(
-        { page: 'lesson', 'deck-front': 'Undo', 'deck-back': 'If the answer was new' }[scene.state],
-      ),
+      text.includes({ page: 'lesson', 'deck-front': 'Undo', 'deck-back': 'Again' }[scene.state]),
     );
   }
   exact(

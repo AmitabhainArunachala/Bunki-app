@@ -2,7 +2,7 @@
 
 The foundation lets a chosen concept change room materials and chrome through tokens, CSS and markup while using the existing learning and navigation paths. Work remains on `claude/redesign-20261008`; no merge to main is authorized by this handoff.
 
-[BASELINE.md](BASELINE.md) records F1 against clean commit `2ba2967f36b9ee80030ebb088e2c75cc6503c138`: 11 of 14 processes passed. Doors already failed at T13/T14, relief had 13 missing edge/shadow/accent checks, and six day worlds used the wrong sheet paper. Compare final results with that baseline. [AFTER.md](AFTER.md) records the consolidated full rerun and focused follow-ups: 13 of 14 pass, with only the inherited doors fixture failure remaining. Deliberate verifier changes belong in [VERIFIER_CHANGES.md](VERIFIER_CHANGES.md); keep storage, SRS, ledger, offline, deck-front concealment, hit-size, contrast and overflow assertions intact.
+[BASELINE.md](BASELINE.md) records F1 against clean commit `2ba2967f36b9ee80030ebb088e2c75cc6503c138`: 11 of 14 processes passed. Doors already failed at T13/T14, relief had 13 missing edge/shadow/accent checks, and six day worlds used the wrong sheet paper. Compare final results with that baseline. [AFTER.md](AFTER.md) records the consolidated full rerun and focused follow-ups: 13 of 14 pass, with only the inherited doors fixture failure remaining. Deliberate verifier changes belong in [VERIFIER_CHANGES.md](../../../docs/redesign/VERIFIER_CHANGES.md); keep storage, SRS, ledger, offline, deck-front concealment, hit-size, contrast and overflow assertions intact.
 
 ## Tokens and room styling
 

@@ -14,9 +14,9 @@ describe('one folder for design', () => {
     expect(read('AGENTS.md')).toContain('design/README.md');
   });
 
-  it('design work has no second home under docs', () => {
-    for (const old of ['docs/design', 'docs/redesign'])
-      expect(existsSync(at(old)), old).toBe(false);
+  it('design work has no second home under docs, where only the log of test changes stays', () => {
+    expect(existsSync(at('docs/design'))).toBe(false);
+    expect(readdirSync(at('docs/redesign'))).toEqual(['VERIFIER_CHANGES.md']);
   });
 
   it('every file its pages link to exists', () => {
