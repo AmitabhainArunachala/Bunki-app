@@ -11,6 +11,31 @@
 const HOST_FORBIDDEN_SCHEME_RE = /^\s*(?:javascript|data|vbscript|blob|about)\s*:/iu;
 const HOST_ANY_SCHEME_RE = /^\s*([a-z][a-z0-9+.-]*)\s*:/iu;
 
+// The day shelf and speech start independently. Share the parsed reply, including
+// an in-flight request, only for this document and this exact host address.
+const routeAnswers = new WeakMap();
+export function hostRoutes(env, address, refresh = false) {
+  const page = env.document;
+  const prior = routeAnswers.get(page);
+  if (!refresh && prior?.address === address) return prior.answer;
+  const answer = (async () => {
+    const response = await env.fetch(address, {
+      cache: 'no-store', mode: 'same-origin', credentials: 'same-origin',
+      redirect: 'error', referrerPolicy: 'no-referrer',
+    });
+    return response.ok ? response.json() : null;
+  })();
+  if (page && typeof page === 'object') {
+    routeAnswers.set(page, { address, answer });
+    // A lost connection says nothing about what this host offers. Try again
+    // on the next request, without discarding a newer answer.
+    answer.catch(() => {
+      if (routeAnswers.get(page)?.answer === answer) routeAnswers.delete(page);
+    });
+  }
+  return answer;
+}
+
 let hostCachedSegmenter;
 let hostSegmenterChecked = false;
 

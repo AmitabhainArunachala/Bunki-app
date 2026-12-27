@@ -10,6 +10,7 @@
  * What was read once is kept in a cache of this page's own and opens without a connection.
  */
 import { addDayWords } from './article-words.mjs';
+import { hostRoutes } from './host.mjs';
 import { registerEnglishEditions } from './reader-english.mjs';
 
 export const DAY_LIST = 'api/day-articles/index.json';
@@ -52,6 +53,11 @@ const dayCache = () => globalThis.caches?.open(DAY_CACHE).catch(() => null) ?? P
 async function dayFile(path) {
   const cache = await dayCache();
   const address = new URL(path, document.baseURI).href;
+  if (globalThis.navigator?.onLine === false) {
+    const kept = await cache?.match(address);
+    if (kept) return kept;
+    throw new TypeError('Day article unavailable offline');
+  }
   try {
     const response = await fetch(address, { cache: 'no-cache' });
     if (response.ok) await cache?.put(address, response.clone()).catch(() => {});
@@ -66,10 +72,10 @@ async function dayFile(path) {
 /** The host's list, or null. A host that answers and names no days takes back what was kept of them. */
 async function askDayHost() {
   if (window.__CORRIDOR_BUNDLE__ || window.__CORRIDOR_STANDALONE__ === true || !/^https?:$/u.test(location.protocol)) return null;
+  if (globalThis.navigator?.onLine === false) return keptDayList();
   let named = DAY_LIST;
   try {
-    const response = await fetch(new URL('api/voice-route.json', document.baseURI).href, { cache: 'no-store' });
-    const answer = response.ok ? await response.json() : null;
+    const answer = await hostRoutes(globalThis, new URL('api/voice-route.json', document.baseURI).href);
     named = answer?.dayArticles === DAY_LIST ? DAY_LIST : '';
   } catch { /* no connection: what was kept of the days, if anything */
     const cache = await dayCache();
