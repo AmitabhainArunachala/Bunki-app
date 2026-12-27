@@ -21,30 +21,32 @@ export function pageMoved(scroller) {
 // a scroll inside a page (any scroller but the window, whose cards ride in its own layer) carries its word's card along
 if (typeof document !== 'undefined') document.addEventListener('scroll', (event) => pageMoved(event.target), { capture: true, passive: true });
 
-/** The entry a word of the sentence leads to: as the page gives it, else read as printed text is (得た: 得る), else its
- * longest piece that has one (ている: いる, 中です: 中). Without any, the word as it is, and the card says so. */
-export async function entryWord(word, given) {
-  const answers = async (text, context) => {
-    await ensureJapaneseLookupRows(text, context).catch(() => {});
-    return japaneseLookupRecord(text, context) ? { text, context } : null;
+/** The entry a word of the sentence leads to. The page names it (`named`: spelling, reading, entry number) where the
+ * spelling alone would lead to another word (もつ "to have" is 持つ, never もつ "entrails"), and says 0 where the dictionary
+ * has none. Else the word as the page gives it, or a bent form read as printed text is (見た: 見る). Never a part of the
+ * word, and never the same letters read another way: with no entry of its own the card says what the page says. */
+export async function entryWord(word, given = {}, named) {
+  if (named) return { text: named[0], context: { reading: named[1], sense: { door: { b: named[0], r: named[1], seq: named[2] } } } };
+  const answers = async (context) => {
+    await ensureJapaneseLookupRows(word, context).catch(() => {});
+    return japaneseLookupRecord(word, context);
   };
-  const whole = await answers(word, given) || (given.reading || given.pos ? await answers(word, {}) : null);
-  if (whole || typeof Intl.Segmenter !== 'function') return whole || { text: word, context: given };
-  const pieces = [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(word)].map((part) => part.segment)
-    .filter((part) => part !== word && !/^[\p{N}\p{P}\p{S}]+$/u.test(part)).sort((a, b) => b.length - a.length);
-  for (const piece of pieces) {
-    const found = await answers(piece, {});
-    if (found) return found;
+  if (named !== 0) {
+    if (await answers(given)) return { text: word, context: given };
+    const printed = given.reading || given.pos ? await answers({}) : null;
+    // a particle is read otherwise than it is written (は: わ)
+    if (printed && (given.pos || printed.head !== word)) return { text: word, context: {} };
   }
-  return { text: word, context: given };
+  return { text: word, context: { ...given, kanjiOnly: true }, alone: true };
 }
 
 /** One touch on a word. `read` and `mean` draw its reading and its English in the page's own hand, with the meaning the word
- * has in that sentence; `here` is the word the page is about, whose card has no door to where the reader already is. */
-export async function touchWord(anchor, { surface, word, reading, spoken, here, helper, read, mean, keyboard }) {
+ * has in that sentence (`english`); `here` is the word the page is about, whose card has no door to where the reader already is. */
+export async function touchWord(anchor, { surface, word, reading, spoken, here, helper, named, english, read, mean, keyboard }) {
   if (diveFromSlip(anchor)) return;
-  const { text, context } = await entryWord(word, { ...(reading && reading !== word ? { reading } : {}), ...(helper ? { pos: '助詞' } : {}) });
+  const { text, context, alone } = await entryWord(word, { ...(reading && reading !== word ? { reading } : {}), ...(helper ? { pos: '助詞' } : {}) }, named);
   if (!anchor.isConnected) return;
   await openJapaneseLookup(anchor, text, { ...context, surface, surfaceReading: spoken, reveal: read, gloss: mean, entry: !here,
+    ...(alone && english ? { look: { gloss: english, glossLang: 'en' } } : {}),
     focusPopup: keyboard, readingVisible: () => !!anchor.querySelector('rt') || !/[\p{Script=Han}々]/u.test(surface) });
 }

@@ -11359,7 +11359,7 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard',
       inheritSourceContext: context.inheritSourceContext !== false });
   }, { record, entryAvailable: context.entry !== false && (!!record || hasKanjiEntry), from: context.from || null, sentence: context.sentence?.() || null,
-    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null });
+    focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null, look: context.look });
   // G1 · a page opened while the lookup was answering keeps a word below it from floating a card over it
   if (!mini) return;
   japaneseLookupMini = { mini, anchor };

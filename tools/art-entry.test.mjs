@@ -113,7 +113,7 @@ const HANDS_OVER = String(function mount(host, word, app) {
         spoken,
         here: base === word.data.word,
         helper: false,
-        read: drawn(''),
+        read: drawn(spoken),
         mean: drawn(english),
         keyboard: e.detail === 0,
       }),
@@ -680,9 +680,13 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await stands(page);
           const words = page.locator('#sheet > .art-entry .word');
           const rung = () => words.nth(1).getAttribute('data-ladder-rung');
+          // its reading is not printed, so it comes first; then the English, then the card
+          await words.nth(1).click();
+          await expect.poll(rung).toBe('reading');
+          expect(await words.nth(1).textContent()).toBe('見たみた');
           await words.nth(1).click();
           await expect.poll(rung).toBe('gloss');
-          expect(await words.nth(1).textContent()).toBe('見たsaw');
+          expect(await words.nth(1).textContent()).toBe('見たみたsaw');
           expect(await page.locator('#mini').count()).toBe(0);
           await words.nth(1).click();
           await page.locator('#mini .mini-word').waitFor();
@@ -697,7 +701,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
               .shadowRoot.querySelector('.hall').scrollTop += 24;
           });
           await expect.poll(async () => Math.round(from - (await top()))).toBe(24);
-          // a third press on the word opens its page, and Back returns to the sentence
+          // the next press on the word opens its page, and Back returns to the sentence
           await words.nth(1).click();
           await expect
             .poll(() => page.locator('#sheet h2.headword').last().textContent())
@@ -705,8 +709,10 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await page.locator('#sheet-back').click();
           await stands(page);
           // the page's own word has a card and no door to where the reader already is
-          await words.nth(0).click();
-          await words.nth(0).click();
+          for (const step of ['reading', 'gloss', 'stage']) {
+            await words.nth(0).click();
+            await expect.poll(() => words.nth(0).getAttribute('data-ladder-rung')).toBe(step);
+          }
           await page.locator('#mini').waitFor();
           expect(await page.locator('#mini button.mini-word').count()).toBe(0);
           await page.keyboard.press('Escape');
@@ -730,27 +736,33 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     90_000,
   );
 
-  it('leads a bent form or a piece with an ending to the word it is made of', async () => {
+  it('leads a word to the entry the page names, a bent form to its word, and nothing to a word spelled alike', async () => {
     await visit('mac', async (page) => {
-      const found = await page.evaluate(async () => {
+      // as text: the test tool would rewrite an import inside a function
+      const found = await page.evaluate(`(async () => {
         const { entryWord } = await import('/modules/entry-words.mjs');
-        const out = {};
-        for (const [word, reading] of [
-          ['空', 'そら'],
-          ['見た', 'みた'],
-          ['ている', ''],
-          ['中です', 'なかです'],
-          ['ぬぺぽ', ''],
-        ])
-          out[word] = (await entryWord(word, reading ? { reading } : {})).text;
-        return out;
-      });
+        const led = async (word, reading, named) => {
+          const { text, context, alone } = await entryWord(word, reading ? { reading } : {}, named);
+          return [text, context.sense?.door.seq ?? '', !!alone];
+        };
+        return {
+          plain: await led('空', 'そら'),
+          bent: await led('見た', 'みた'),
+          named: await led('もつ', '', ['持つ', 'もつ', '1315720']),
+          none: await led('もつ', '', 0),
+          part: await led('中です', 'なかです'),
+          otherwise: await led('空', 'ぬぺ'),
+          unknown: await led('ぬぺぽ', ''),
+        };
+      })()`);
       expect(found).toEqual({
-        空: '空',
-        見た: '見た',
-        ている: 'いる',
-        中です: '中',
-        ぬぺぽ: 'ぬぺぽ',
+        plain: ['空', '', false],
+        bent: ['見た', '', false],
+        named: ['持つ', '1315720', false],
+        none: ['もつ', '', true],
+        part: ['中です', '', true],
+        otherwise: ['空', '', true],
+        unknown: ['ぬぺぽ', '', true],
       });
     });
   }, 60_000);
