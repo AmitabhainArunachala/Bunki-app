@@ -10,41 +10,61 @@ const fixture = `
   import { setTimeout as delay } from 'node:timers';
   import { pathToFileURL } from 'node:url';
   const need = createRequire(process.argv[1]);
-  // The fixture paints immediately. Keep the deadlines, skip the animation waits.
-  globalThis.setTimeout = (fn, ms) => delay(fn, ms < 1000 ? 0 : ms);
+  const { FAULT } = process.env;
+  // The fixture paints immediately. Fire the shutdown deadline immediately only for a hung browser.
+  globalThis.setTimeout = (fn, ms) => delay(fn, ms < 1000 || (FAULT === 'hung' && ms === 5000) ? 0 : ms);
   const events = {};
   let url = 'about:blank';
   let menu = false;
+  let presses = 0;
   const page = {
     on(name, fn) { events[name] = fn; },
     url() { return url; },
+    async screenshot() {
+      if (FAULT === 'picture') throw Error('camera failed');
+      if (FAULT === 'missing') return null;
+      if (FAULT === 'empty') return Buffer.alloc(0);
+      const { PNG } = need('pngjs');
+      return PNG.sync.write(new PNG({ width: 1, height: 1 }));
+    },
     goto(to) {
-      if (to !== 'about:blank' && process.env.FAULT === 'stop') throw Error('stopped during navigation');
+      if (to !== 'about:blank' && FAULT === 'stop') throw Error('stopped during navigation');
       url = to;
       if (url !== 'about:blank') console.log('visit', url);
     },
     touchscreen: { tap() {
-      if (menu && process.env.FAULT === 'late') events.pageerror(Error('broken destinations'));
+      presses++;
+      if (menu && FAULT === 'late') events.pageerror(Error('broken destinations'));
       menu = true;
     } },
     evaluate(fn, arg) { return fn(arg); },
   };
   globalThis.document = { querySelector: () => ({ innerText: 'The first screen is ready' }) };
+  globalThis.innerWidth = 393;
+  globalThis.innerHeight = 659;
   globalThis.window = { __eyes: {
     state: () => ({ room: process.env.WITHOUT_SKY ? 'tray' : 'drift', stands: true,
-                    whole: true, names: [['A', 1, 1, 1]], menu, view: 'sky' }),
+                    whole: true, names: [['A', 1, 1, 1]], menu, char: presses ? '水' : '',
+                    view: presses === 2 ? 'word' : 'sky' }),
+    all: () => [{ dataset: { char: '水' } }],
+    shown: () => true, over: () => false, middle: () => [120, 200], empty: () => [48, 48],
     find: () => ({ x: 1, y: 1 }),
     shape: () => 'stable',
     faults() {
       console.log('audit', url);
-      return process.env.FAULT === 'covered' ? ['covered word'] : [];
+      if (FAULT === 'crash') events.crash?.();
+      return FAULT === 'covered' ? ['covered word'] : [];
     },
-    old: () => process.env.FAULT === 'old' ? ['older sky'] : [],
+    old: () => FAULT === 'old' ? ['older sky'] : [],
   }};
   const context = { addInitScript() {}, route() {}, newPage() { return page; } };
   const fixture = { launch() {
     console.log('launch');
-    return { newContext() { return context; }, async close() {} };
+    return { newContext() { return context; }, async close() {
+      if (FAULT === 'close') throw Error('could not close');
+      if (FAULT === 'last') events.pageerror(Error('error at shutdown'));
+      if (FAULT === 'hung') return new Promise(() => {});
+    } };
   }};
   need.cache[need.resolve('playwright')] = { loaded: true, exports: { fixture } };
   await import(pathToFileURL(process.argv[1]).href);
@@ -129,3 +149,33 @@ test('a page error in j fails the walk even after i or without it', () => {
     assert.doesNotMatch(log, /paths ok/u);
   }
 });
+
+for (const [PATHS, OUT] of [
+  ['i', '.'],
+  ['a', ''],
+]) {
+  test(`path ${PATHS} requires a complete ${OUT ? 'screenshot' : 'opening film'}`, () => {
+    const control = run({ PATHS, OUT });
+    assert.equal(control.status, 0, control.log);
+    for (const FAULT of ['picture', 'missing', 'empty']) {
+      const { status, log } = run({ PATHS, OUT, FAULT });
+      assert.equal(status, 1, FAULT + log);
+      assert.match(log, /camera failed|missing picture/u);
+      assert.doesNotMatch(log, /paths ok/u);
+    }
+  });
+}
+
+for (const [FAULT, cause] of [
+  ['crash', /page crashed/u],
+  ['close', /could not close/u],
+  ['last', /error at shutdown/u],
+  ['hung', /browser did not close/u],
+]) {
+  test(`no passing summary after ${FAULT}`, () => {
+    const { status, log } = run({ PATHS: 'i', FAULT });
+    assert([1, 2].includes(status), log);
+    assert.match(log, cause);
+    assert.doesNotMatch(log, /paths ok/u);
+  });
+}

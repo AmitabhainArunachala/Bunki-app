@@ -551,6 +551,7 @@ class Walk {
       );
     this.page = await this.context.newPage();
     const at = (url) => url.replace(this.url, '/').slice(0, 90);
+    this.page.on('crash', () => this.trouble.add(`${this.place}: page crashed`));
     this.page.on('pageerror', (e) =>
       this.trouble.add(`${this.place}: page error ${oneLine(e, 140)}`),
     );
@@ -603,6 +604,16 @@ class Walk {
   find(what) {
     return this.ask((q) => window.__eyes.find(q), what);
   }
+  async picture(options) {
+    try {
+      const bytes = await this.page.screenshot(options);
+      if (!bytes?.length) throw new Fault('missing picture');
+      return bytes;
+    } catch (error) {
+      this.trouble.add(`${this.place}: ${oneLine(error, 140)}`);
+      return null;
+    }
+  }
   async shot(name) {
     if (!this.out || (this.slow > 1 && !name.startsWith('fault'))) return;
     const number = String((this.shots += 1)).padStart(2, '0');
@@ -614,7 +625,7 @@ class Walk {
       scale: 'css',
       timeout: 5000 * this.slow,
     };
-    await this.page.screenshot(how).catch(() => {});
+    await this.picture(how);
   }
   async ground() {
     return tone(
@@ -882,8 +893,9 @@ async function film(w, bad) {
   const camera = (async () => {
     for (; watching; await sleep(15)) {
       const at = Date.now() - from;
-      const shot = await w.page.screenshot({ clip, scale: 'css', timeout: 4000 }).catch(() => null);
-      if (shot) band.push([at, shot]);
+      const shot = await w.picture({ clip, scale: 'css', timeout: 4000 });
+      if (!shot) break;
+      band.push([at, shot]);
     }
   })();
   const sky = await w.stands().finally(() => {
@@ -1486,8 +1498,14 @@ async function walk(options, paths) {
       );
     }
   } finally {
-    await Promise.race([w.browser?.close().catch(() => {}), sleep(5000)]);
+    await Promise.race([
+      w.browser?.close(),
+      sleep(5000).then(() => {
+        throw new Fault('browser did not close within 5 s');
+      }),
+    ]);
   }
+  if (w.trouble.size) throw new Fault([...w.trouble].join(' | '));
   const seconds = Math.round((Date.now() - w.t0) / 1000);
   console.log(
     `${w.tag} ${failed ? `${failed} of ${paths.length} paths failed` : `all ${paths.length} paths ok`} in ${seconds} s`,
