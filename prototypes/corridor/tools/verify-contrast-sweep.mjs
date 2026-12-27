@@ -760,6 +760,21 @@ async function versionSample(page, world, choice, picture) {
     const x = Math.floor(box.left), y = Math.floor(box.top);
     const clip = { x, y, width: Math.ceil(box.right) - x, height: Math.ceil(box.bottom) - y };
     const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    function strokePaint(css) {
+      const opacity = Number(css.opacity) * Number(css.strokeOpacity);
+      const width = Number.parseFloat(css.strokeWidth);
+      const painted =
+        css.visibility === 'visible' &&
+        css.display !== 'none' &&
+        typeof css.stroke === 'string' &&
+        css.stroke !== '' &&
+        css.stroke !== 'none' &&
+        Number.isFinite(width) &&
+        width > 0 &&
+        Number.isFinite(opacity) &&
+        opacity > 0;
+      return { colour: css.stroke, opacity: painted ? opacity : 0 };
+    }
     function field(role, node) {
       const r = node.getBoundingClientRect(), css = getComputedStyle(node);
       const mark = role === 'info', text = mark ? 'ⓘ' : node.innerText.trim();
@@ -767,11 +782,18 @@ async function versionSample(page, world, choice, picture) {
         !node.closest('button, summary').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) throw Error('Unexposed switch ' + role);
       let opacity = 1;
       for (let n = node; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
-      ink.clearRect(0, 0, 1, 1);
-      ink.fillStyle = mark ? css.stroke : css.webkitTextFillColor || css.color;
-      ink.fillRect(0, 0, 1, 1);
-      const [red, green, blue, alpha] = ink.getImageData(0, 0, 1, 1).data;
-      return { role, text, fg: { r: red, g: green, b: blue, a: opacity * alpha / 255 },
+      // Read the ring and stem themselves. A canvas ignores 'none' and otherwise keeps the preceding level's paint.
+      const paints = mark ? ['circle', 'path'].map((part) => strokePaint(getComputedStyle(node.querySelector(part))))
+        : [{ colour: css.webkitTextFillColor || css.color, opacity: 1 }];
+      const inks = paints.map((paint) => {
+        ink.clearRect(0, 0, 1, 1);
+        ink.fillStyle = 'transparent';
+        ink.fillStyle = paint.colour;
+        ink.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = ink.getImageData(0, 0, 1, 1).data;
+        return { r: red, g: green, b: blue, a: opacity * paint.opacity * alpha / 255 };
+      });
+      return { role, text, inks,
         left: r.left - x, right: r.right - x, top: r.top - y, bottom: r.bottom - y };
     }
     const fields = [...el.querySelectorAll('.version-choice')].flatMap((b, i) => {
@@ -790,11 +812,14 @@ async function versionSample(page, world, choice, picture) {
   let shot;
   try { shot = decodePng(await page.screenshot({ type: 'png', scale: 'css', clip: data.clip })); }
   finally { await mask.evaluate((el) => el.remove()); }
-  const fields = data.fields.map(({ role, text, fg, left, right, top, bottom }) => {
-    let worst = Infinity, ground;
+  const fields = data.fields.map(({ role, text, inks, left, right, top, bottom }) => {
+    let worst = Infinity, fg, ground;
     for (let y = Math.ceil(top); y < Math.floor(bottom); y++) for (let x = Math.ceil(left); x < Math.floor(right); x++) {
-      const bg = pixel(shot, x, y), score = ratio(over(fg, bg), bg);
-      if (score < worst) { worst = score; ground = bg; }
+      const bg = pixel(shot, x, y);
+      for (const ink of inks) {
+        const score = ratio(over(ink, bg), bg);
+        if (score < worst) { worst = score; fg = ink; ground = bg; }
+      }
     }
     return { role, text, fg: hex(fg), bg: hex(ground), ratio: worst };
   });
@@ -821,6 +846,16 @@ async function versionScenes(page, world, story = VERSION_STORY) {
       }
       const row = await versionSample(page, world, choice, picture);
       assert.deepEqual(row.choices, ids.map((id, j) => [id, String(i === j)]));
+      if (world === 'hokusai' && picture && choice === 'original') {
+        for (const bad of ['stroke: none', 'stroke-opacity: 0']) {
+          const style = await page.addStyleTag({ content: '.version-help svg { ' + bad + ' !important }' });
+          try {
+            const hidden = await versionSample(page, world, choice, picture);
+            assert.equal(hidden.fields.find((f) => f.role === 'info').ratio, 1, 'Invisible info mark: ' + bad);
+          } finally { await style.evaluate((el) => el.remove()); }
+        }
+        assert.deepEqual(await versionSample(page, world, choice, picture), row, 'Restore the actual switch after the controls');
+      }
       rows.push(row);
     }
   }
