@@ -186,19 +186,30 @@ describe('host discovery when the network indicator is off', () => {
     const list = { schemaVersion: 1, kind: DAY_KIND, days: [day] };
     const path = '/api/day-articles/2026-01-05/bridge.json';
     const replies = new Map([
-      ['/api/voice-route.json', { voice: true, recordings: 'api/recordings/index.json', dayArticles: DAY_LIST }],
-      ['/api/recordings/index.json', { schemaVersion: 1, edition: 'bridge', model: 'test', voices: ['reader'], rows: '' }],
+      [
+        '/api/voice-route.json',
+        { voice: true, recordings: 'api/recordings/index.json', dayArticles: DAY_LIST },
+      ],
+      [
+        '/api/recordings/index.json',
+        { schemaVersion: 1, edition: 'bridge', model: 'test', voices: ['reader'], rows: '' },
+      ],
       ['/' + DAY_LIST, list],
       [path, { text: TEXT }],
     ]);
-    const page = openPage(origin, async (address) => Response.json(replies.get(new URL(address).pathname)));
+    const page = openPage(origin, async (address) =>
+      Response.json(replies.get(new URL(address).pathname)),
+    );
     vi.stubGlobal('location', new URL(origin));
     vi.stubGlobal('navigator', { onLine });
     if (!reachable) {
-      page.stores.set('bunki-day-articles', new Map([
-        [origin + '/' + DAY_LIST, JSON.stringify(list)],
-        [origin + path, JSON.stringify({ text: 'kept' })],
-      ]));
+      page.stores.set(
+        'bunki-day-articles',
+        new Map([
+          [origin + '/' + DAY_LIST, JSON.stringify(list)],
+          [origin + path, JSON.stringify({ text: 'kept' })],
+        ]),
+      );
     }
     const { installDayArticles } = await visit();
     const { appVoiceEndpoint } = await import('../prototypes/corridor/modules/voice-client.mjs');
