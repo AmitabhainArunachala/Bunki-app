@@ -2,6 +2,7 @@
 // A key pressed under a layer is not the card's (decks/player/card-keys.mjs). The engine's own key listener is stood in for
 // by one on the same document, set up after the room's, as shared-frame.mjs does it.
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { cardInSight, keepCardKeys } from '../prototypes/corridor/decks/player/card-keys.mjs';
 
@@ -10,17 +11,25 @@ const KEYS = ['1', '2', '3', '4', ' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'u', 
 /** a small page: a node knows its parent, and a key travels down (capture) and up again (bubble) as in a browser */
 function node(name, parent = null) {
   const heard = [];
-  return {
+  const self = {
     name,
     parent,
     heard,
+    closest(selector) {
+      for (let at = self; at; at = at.parent)
+        if (at.name.startsWith('button') && selector.split(',').includes('button')) return at;
+      return null;
+    },
     addEventListener: (type, fn, capture = false) => heard.push({ type, fn, capture }),
     contains(other) {
       for (let at = other; at; at = at.parent) if (at === this) return true;
       return false;
     },
   };
+  return self;
 }
+const read = (path) =>
+  readFileSync(new URL(`../prototypes/corridor/${path}`, import.meta.url), 'utf8');
 function room({ keep = true } = {}) {
   const document = node('document');
   document.documentElement = node('html', document);
@@ -29,7 +38,7 @@ function room({ keep = true } = {}) {
   const card = node('card', root);
   const box = node('engine box', root);
   const sheet = node('sheet', document.body);
-  const row = node('sheet row', sheet);
+  const row = node('button in the sheet', sheet);
   const outer = { over: () => null };
   const frame = {
     size: { left: 0, top: 0, width: 393, height: 852 },
@@ -66,6 +75,40 @@ function room({ keep = true } = {}) {
   };
   return { win, root, card, box, sheet, row, frame, inner, outer, engine, press, document };
 }
+/** the engine's own key handler, cut from its file, with a Today that Enter starts and a card that is turned and graded */
+function engineOn(r) {
+  const file = read('vendor/shared-study-engine/client/app/app.mjs');
+  const from = file.indexOf('  function onKey(event){');
+  const to = file.indexOf("  document.addEventListener('keydown',onKey);", from);
+  expect(from).toBeGreaterThan(0);
+  expect(to).toBeGreaterThan(from);
+  const did = [];
+  const start = {
+    click() {
+      did.push('start');
+      Object.assign(engine, { screen: 'study', current: { revealed: false, committed: false } });
+    },
+  };
+  const engine = {
+    document: { querySelector: () => null },
+    win: { performance: { now: () => 1000 }, getSelection: () => null },
+    main: { querySelector: (selector) => (selector.includes('data-start') ? start : null) },
+    screen: 'today',
+    current: null,
+    busy: false,
+    pop: null,
+    lastReview: null,
+    lastInputSource: '',
+    revealCard(card) {
+      did.push('turn');
+      Object.assign(card, { revealed: true, revealedAt: 0 });
+    },
+    grade: (rating) => did.push(`grade ${rating}`),
+  };
+  vm.runInNewContext(`${file.slice(from, to)}\nthis.onKey = onKey;`, engine);
+  r.document.addEventListener('keydown', engine.onKey);
+  return did;
+}
 const LAYERS = {
   "the room's own sheet": (r) => (r.inner.over = () => r.sheet),
   'a dialog or page of the app': (r) => (r.outer.over = () => ({ name: 'dialog' })),
@@ -89,6 +132,24 @@ describe('the card in the Study Room gets a key only when one sees it', () => {
           expect(event.prevented).toBe(true);
         }
       });
+
+  // seen in the build of 27 December 2026, in Safari's engine and Chromium: a card started, turned and graded under the sheet
+  it('Today with the Colour sheet open, a press on its heading or a look chosen with the mouse, then Enter, Space, 3: nothing starts and nothing is written', () => {
+    const walk = ({ keep, sheet, on = (r) => r.document.body }) => {
+      const r = room({ keep });
+      const did = engineOn(r);
+      if (sheet) r.inner.over = () => r.sheet;
+      for (const key of ['Enter', ' ', '3']) r.press(key, on(r));
+      return did;
+    };
+    // both presses leave the focus on the page's body; that is where the keys then go
+    expect(walk({ keep: false, sheet: true })).toEqual(['start', 'turn', 'grade 3']);
+    expect(walk({ keep: true, sheet: true })).toEqual([]);
+    // Chromium keeps the focus on the look that was chosen
+    expect(walk({ keep: true, sheet: true, on: (r) => r.row })).toEqual([]);
+    // the sheet closed again: the same three keys are the room's
+    expect(walk({ keep: true, sheet: false })).toEqual(['start', 'turn', 'grade 3']);
+  });
 
   it('nothing over the card: every key reaches the engine, untouched', () => {
     for (const key of KEYS) {
@@ -137,10 +198,7 @@ describe('the card in the Study Room gets a key only when one sees it', () => {
   });
 
   it("the room sets the rule up before the engine's own listener", () => {
-    const frame = readFileSync(
-      new URL('../prototypes/corridor/decks/player/shared-frame.mjs', import.meta.url),
-      'utf8',
-    );
+    const frame = read('decks/player/shared-frame.mjs');
     const rule = frame.indexOf('if(room)keepCardKeys({win:window,root});');
     expect(rule).toBeGreaterThan(0);
     expect(rule).toBeLessThan(frame.indexOf('mountStudyApp(root,{'));
