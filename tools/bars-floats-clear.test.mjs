@@ -1,4 +1,4 @@
-/* global document, window, process, innerWidth, innerHeight, URL, console */
+/* global document, window, process, innerWidth, innerHeight, URL, console, NodeFilter, getComputedStyle */
 // No floating button over another button. Three buttons float over the page: Notes, Look and the report sign. Two
 // places were found on the build of 2026-12-27 where one of them took another button's tap:
 //   - a word's page on a phone, the word kept in a list: Save printed the whole of "図書館で出会った言葉 ✓", the head let
@@ -8,17 +8,24 @@
 // Save is now the one control of the head that gives way, and the report sign stands above the stations on every
 // page that has them and no head. This walks the pages at the widths of a phone, a tablet and a Mac and asks, at each
 // point of each button, whether a floating button takes the tap the button would have had without it.
+// A third place was found on the same build: a card of one's own texts has a bar of its own above the stations, and
+// just above the stations the sign lay over the end of Show answer and of the fourth grade. It stands in that bar's
+// first line, at its end, and the bar is no taller for it: asked in three languages, at six widths, in the page's own
+// font and in two wider ones. One thing is not claimed, and the walk says where: a wider font that wraps a grade's own
+// words makes the grades taller than the bar's measure, and the sign's place against them is then left open.
 // On GitHub's machines Safari's engine now and then gives up on opening a page ("page.goto: WebKit encountered an
 // internal error"); it turned this file red at two different places in one evening, with no claim of it failed. That
 // one fault gets the one second try of scripts/prototype/second-try.mjs: a fresh browser, and the device's whole walk
 // again, because the list the walk keeps lives in the browser that is gone. It is said in the log at once, and an
 // overlap the first walk has seen stays seen.
+import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 import { GAVE_UP, lookAgain, saidAgain } from '../scripts/prototype/second-try.mjs';
 
@@ -158,6 +165,44 @@ describe('the rules that keep the floating buttons clear', () => {
     expect(above.length).toBe(1);
     expect(above[0].selector).toContain(":not(:has(#app > .chrome[data-bar='room']))");
   });
+
+  it('on a card of one’s own texts the sign stands in the card’s bar, and up to 600 wide the line keeps no room for it', () => {
+    // the one rule above the stations reads two measures, and the card's bar sets them
+    const above = rules.filter(
+      ({ selector, body }) =>
+        selector.endsWith('> #bunki-reports-root > .br-rail') &&
+        /--primary-tabs-height/u.test(body),
+    );
+    expect(above.map(({ body }) => body).join(' ')).toMatch(/var\(--bars-sign-in, 4px\)/u);
+    expect(above.map(({ body }) => body).join(' ')).toMatch(/var\(--bars-sign-up, 4px\)/u);
+    const card = rules.filter(({ selector }) => selector.endsWith(':has(#app .pc-controls)'));
+    expect(card.some(({ body }) => /--bars-sign-up:/u.test(body))).toBe(true);
+    // the hairline that parted the sign from the stations is not drawn in the bar's line
+    const hairline = rules.filter(({ selector }) =>
+      selector.endsWith(':has(#app .pc-controls) > #bunki-reports-root > .br-rail::before'),
+    );
+    expect(hairline.map(({ body }) => body).join(' ')).toMatch(/content:\s*none\s*!important/u);
+    // up to 600 wide: the key's name is not drawn, and nothing takes room from the line
+    const blocks = (condition) =>
+      css
+        .split(`@media ${condition} {`)
+        .slice(1)
+        .map((rest) => rest.slice(0, rest.indexOf('\n}')))
+        .filter((block) => block.includes('.pc-dock-label'));
+    const narrow = blocks('(max-width: 600px)');
+    expect(narrow.length).toBe(1);
+    expect(narrow[0]).toMatch(
+      /\.pc-dock-label > span:last-child \{ visibility: hidden !important; \}/u,
+    );
+    expect(narrow[0]).not.toMatch(/padding|margin|width|gap|font|display/u);
+    // wider: the key's name ends before the sign
+    const wide = blocks('not all and (max-width: 600px)');
+    expect(wide.length).toBe(1);
+    expect(wide[0]).toMatch(/\.pc-dock-label \{ padding-right: 2\.5rem !important; \}/u);
+    // and outside those two, nothing in this sheet touches the line
+    const elsewhere = css.split('.pc-dock-label').length - 1;
+    expect(elsewhere).toBe(2);
+  });
 });
 
 const MIME = {
@@ -289,8 +334,8 @@ function takenTaps() {
     const entry = found.get(key) || {
       float: name(float),
       control: name(control),
-      // the head, a word page's bar and the stations stand still: no scrolling frees a button there
-      fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs'),
+      // the head, a word page's bar, the stations and a card's own bar stand still: no scrolling frees a button there
+      fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs, .pc-controls'),
       // the path under the head scrolls sideways and keeps room at its end for the report sign
       path: !!control.closest('.scale-thread'),
       points: 0,
@@ -315,6 +360,81 @@ function scrollPage(toEnd) {
   ].filter((n) => n && n.scrollHeight - n.clientHeight > 1);
   for (const n of scrollers) n.scrollTop = toEnd ? n.scrollHeight : 0;
 }
+
+/** The report sign against the bar of a card of one's own texts: what of the bar it lies over, and where it stands. */
+function signInCardBar() {
+  const box = (n) => n.getBoundingClientRect();
+  const over = (a, b) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const sign = document.querySelector('#bunki-report-bug');
+  const bar = document.querySelector('#app .pc-controls');
+  const line = bar.querySelector(':scope > .pc-dock-label');
+  const s = box(sign);
+  const controls = [...bar.querySelectorAll('button')];
+  // the words the line draws, each run of them where it stands
+  const words = [];
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (!text.textContent.trim()) continue;
+    if (getComputedStyle(text.parentElement).visibility !== 'visible') continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    words.push(...[...range.getClientRects()].filter((r) => r.width && r.height));
+  }
+  const middle = s.top + s.height / 2;
+  const at = document.elementFromPoint(s.left + s.width / 2, middle);
+  // the bar as high as it would be with no room kept for the sign
+  const high = box(bar).height;
+  line.style.setProperty('padding-right', '0', 'important');
+  const bare = box(bar).height;
+  line.style.removeProperty('padding-right');
+  return {
+    controls: controls.length,
+    covered: controls
+      .filter((control) => over(s, box(control)) > 0)
+      .map((control) => control.textContent.trim().slice(0, 24)),
+    wordsUnder: words.filter((r) => over(s, r) > 0).length,
+    stations: over(s, box(document.querySelector('#primary-tabs'))),
+    size: [Math.round(s.width), Math.round(s.height)],
+    pressed: !!at && sign.contains(at),
+    inFirstLine: middle >= box(line).top && middle <= box(line).bottom,
+    inBar: s.left >= box(bar).left && s.right <= box(bar).right,
+    keyDrawn: getComputedStyle(line.lastElementChild).visibility === 'visible',
+    tallerForIt: Math.round(high - bare),
+    // the button, or a grade, taller than the bar's own measure for it (44, 66): its own words have wrapped
+    grown: controls.some((control) => box(control).height > (controls.length === 1 ? 44.5 : 66.5)),
+    // the hairline that parted the sign from the stations, where the sign stood at their end
+    hairline: getComputedStyle(sign.closest('.br-rail'), '::before').content !== 'none',
+  };
+}
+
+/** The card's bar in another font: `style` is what every part of the bar is given, or nothing for the page's own. */
+function setBarFont(style) {
+  document.querySelector('#bars-test-font')?.remove();
+  if (!style) return;
+  const sheet = document.createElement('style');
+  sheet.id = 'bars-test-font';
+  sheet.textContent = `#app .pc-controls, #app .pc-controls * { ${style} }`;
+  document.head.append(sheet);
+}
+
+// the card's bar at the widths of two phones, on both sides of the line at 600, on a tablet and on a Mac
+const CARD_SIZES = [
+  [320, 568],
+  [390, 844],
+  [600, 900],
+  [601, 900],
+  [820, 1180],
+  [1440, 900],
+];
+// the page's own font, a font with wider letters, and every letter a seventh of its size further apart, which is
+// what a wider font does to a line
+const CARD_FONTS = [
+  ['the page’s own font', ''],
+  ['a wider font', 'font-family: ui-monospace, Menlo, "Courier New", monospace !important;'],
+  ['letters a seventh further apart', 'letter-spacing: 0.14em !important;'],
+];
 
 const LIST = '図書館で出会った言葉';
 const WORD = '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD';
@@ -505,5 +625,115 @@ describe.skipIf(!BROWSERS).each([
     },
     // room for two walks and a fresh browser: one walk took 62 to 92 s, here and on GitHub's machines (2026-12-27)
     420_000,
+  );
+
+  it.each([
+    ['English', 'en'],
+    ['日本語', 'ja'],
+    ['both languages', 'bi'],
+  ])(
+    'on a card of one’s own texts the report sign stands in the first line of the card’s bar, clear of Show answer and of the four grades, and the bar is no taller for it, in %s',
+    async (language, lang) => {
+      /** The card before and after the answer, at every width and in every font; what is wrong goes into `faults`. */
+      const walk = async (faults) => {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          serviceWorkers: 'block',
+        });
+        await context.route('**/v1/audio/**', (route) =>
+          route.request().method() === 'POST' ? route.abort() : route.continue(),
+        );
+        await context.addInitScript(() => {
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(30_000);
+        try {
+          // a made-up collection, brought as the file a reader would bring
+          const texts = await fixture();
+          await page.goto(`${origin}/?entry=shelf&ui=${lang}&deck=personal`);
+          await page
+            .locator('body[data-view="personaldeck"] .pc-file')
+            .waitFor({ state: 'attached' });
+          await page.locator('.pc-file').setInputFiles({
+            name: 'own-texts.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(
+              JSON.stringify({ ...texts, enrichment: await enrichmentFixture(texts) }),
+            ),
+          });
+          await page.locator('[data-action="confirm-import"]').click();
+          await page.locator('[data-card]').waitFor();
+
+          const look = async (what, controls) => {
+            for (const [width, height] of CARD_SIZES) {
+              await page.setViewportSize({ width, height });
+              for (const [font, style] of CARD_FONTS) {
+                await page.evaluate(setBarFont, style);
+                await page.waitForTimeout(250);
+                const where = `${what} at ${width}, ${font}`;
+                const seen = await page.evaluate(signInCardBar);
+                const asked = {
+                  controls,
+                  covered: [],
+                  wordsUnder: 0,
+                  stations: 0,
+                  size: [44, 44],
+                  pressed: true,
+                  inFirstLine: true,
+                  inBar: true,
+                  // up to 600 wide the key's name keeps its room and is not drawn; wider it is drawn
+                  keyDrawn: width > 600,
+                  tallerForIt: 0,
+                  grown: false,
+                  hairline: false,
+                };
+                // What is not claimed, in plain words. The sign takes its height from the bar's own measures: the
+                // button is 44 high, a grade 66. A wider font can wrap a grade's own words on the narrowest phone
+                // ("もう一\n度" at 320); the grades are then taller than their measure, with or without the sign,
+                // and the sign's box reaches the top of the fourth grade (19 px, seen on 28 December 2026). In the
+                // page's own font nothing may have grown; in a wider font, where something has, the sign's place
+                // against the grown button is not claimed here. Everything else still is.
+                const limit = seen.grown && font !== CARD_FONTS[0][0];
+                if (limit) for (const key of ['grown', 'covered', 'inFirstLine']) delete asked[key];
+                const off = Object.keys(asked).filter(
+                  (key) => JSON.stringify(seen[key]) !== JSON.stringify(asked[key]),
+                );
+                if (off.length) {
+                  faults.push(
+                    `${where}: ${off.map((key) => `${key} is ${JSON.stringify(seen[key])}, not ${JSON.stringify(asked[key])}`).join('; ')}`,
+                  );
+                }
+                // and no floating button, Notes among them, takes a tap of the bar or of the stations
+                for (const taken of await page.evaluate(takenTaps)) {
+                  if (!taken.fixed || (limit && taken.float === '#bunki-report-bug')) continue;
+                  faults.push(`${where}: ${taken.float} takes the tap of ${taken.control}`);
+                }
+              }
+            }
+            await page.evaluate(setBarFont, '');
+            await page.setViewportSize({ width: 390, height: 844 });
+          };
+          await look('before the answer', 1);
+          await page.locator('.pc-controls [data-action="reveal"]').click();
+          await page.locator('.pc-controls [data-grade]').first().waitFor();
+          await look('the four grades', 4);
+        } finally {
+          await context.close();
+        }
+      };
+      const fresh = async () => {
+        await browser.close().catch(() => {});
+        browser = await launch();
+      };
+      expect(
+        await walkedWithOneSecondTry(
+          walk,
+          fresh,
+          `a card of one’s own texts, ${language} · ${engineName}`,
+        ),
+      ).toEqual([]);
+    },
+    240_000,
   );
 });
