@@ -18,7 +18,7 @@ import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/v
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
 import { followUpdates } from './modules/app-update.mjs';
-import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
+import { owns, loadForPage, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
@@ -3928,14 +3928,9 @@ addEventListener('focusout', (event) => {
 }, { capture: true });
 
 
-/** Hfix-1A (W-2, W-1) · the app's own data loads. The page abandons them itself when it goes (pagehide): a load the
- * navigation would cut became a page error in WebKit ("… examples/manifest.json due to access control checks", R3's
- * reading-truth); abandoned, it is an AbortError its caller already answers. A network failure is asked again once,
- * a moment later (a phone's network drops one request; W-1 saw a dict shard fail so under load), and only then counts;
- * an HTTP answer is an answer, never asked again. */
+/** WebKit can cut requests before pagehide. Retire the page's data loads and optional imports
+ * at beforeunload too. Only a network error gets one retry, never an HTTP response or an abort. */
 let pageLoads = new AbortController();
-// WebKit cancels in-flight loads before pagehide while the next document is pending (departArticlePrefetch's note): the
-// page lets go at beforeunload too
 addEventListener('beforeunload', () => pageLoads.abort(), { capture: true });
 addEventListener('pagehide', () => pageLoads.abort());
 addEventListener('pageshow', () => { if (pageLoads.signal.aborted) pageLoads = new AbortController(); });
@@ -4999,7 +4994,7 @@ async function boot() {
   if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
-  if (!sharedBootDeferredRefs) bootKanjiPoster();
+  if (!sharedBootDeferredRefs) bootKanjiPoster(pageLoads.signal);
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
   whenIdle(() => warmWordArt(pageLoads.signal), { after: 600, timeout: 2000 });
 }
@@ -20575,9 +20570,10 @@ const KANJI_JOURNEY_DAY_FULL = Object.freeze(['event-bound', 'attempt-bound', 'v
  * served build's identity (lastWriterBuild); without one the journey cannot start, and course reviews refuse while practice
  * continues */
 async function adoptJourney(epoch, app) {
-  kanjiJourneyModule ||= import('./journey-lifecycle.mjs').catch((err) => { console.warn('journey unavailable', err); return null; });
-  const module = await kanjiJourneyModule;
-  if (!module || !srsCore || epoch !== recordEpoch || app !== recordApp || typeof app?.journeyAuthority !== 'function') return;
+  const module = await (kanjiJourneyModule ||= loadForPage(pageLoads.signal, () => import('./journey-lifecycle.mjs'))
+    .catch((err) => { console.warn('journey unavailable', err); return null; }));
+  if (!module) { kanjiJourneyModule = null; return; }
+  if (!srsCore || epoch !== recordEpoch || app !== recordApp || typeof app?.journeyAuthority !== 'function') return;
   let buildId = 'journey-off';
   if (JOURNEY_WRITES) {
     const served = await maintenanceServedBuild();
@@ -20994,9 +20990,10 @@ const KANJI_QUEST_FAILED = Object.freeze({ create: 'Q-20', complete: 'Q-22', end
 /** ON, once the owner's lifecycle is ready: this owner's quest memory, then one try at retiring quests already done (§2.3). A run
  * lives only in this page's memory, so a quest present at load restarts its set (Q-15, once) */
 async function kanjiQuestAdopt(journey) {
-  kanjiQuestModule ||= import('./m4-quest.mjs').catch((err) => { console.warn('quests unavailable', err); return null; });
-  const module = await kanjiQuestModule;
-  if (!module || kanjiJourney !== journey || journey.epoch !== recordEpoch) return;
+  const module = await (kanjiQuestModule ||= loadForPage(pageLoads.signal, () => import('./m4-quest.mjs'))
+    .catch((err) => { console.warn('quests unavailable', err); return null; }));
+  if (!module) { kanjiQuestModule = null; return; }
+  if (kanjiJourney !== journey || journey.epoch !== recordEpoch) return;
   const present = module.quests(journey.lifecycle.inspect().root);
   journey.quest = { module, state: module.createQuestState(), restarted: present.some((goal) => goal.status === 'unfinished'), toldHold: false };
   await module.recoverCompleted(journey.lifecycle, journey.quest.state, { owned: kanjiQuestOwner(journey) });
@@ -41046,16 +41043,15 @@ function posterHost() {
 }
 
 let posterReady = null;
-function bootKanjiPoster() {
+function bootKanjiPoster(signal) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
-  return posterReady ||= import('./poster/poster-app.mjs')
-    .then(async (mod) => {
-      // The Wall snapshots the host for its filters and games. A failed reference
-      // load leaves radicals unclassified until its own SKIP index arrives.
-      if (referenceExtraTask) await referenceExtraTask;
-      return mod.mountKanjiPoster(posterHost());
-    })
-    .then(poster => (mountedWall = poster))
+  return posterReady ||= loadForPage(signal, async () => {
+    const mod = await import('./poster/poster-app.mjs');
+    // The Wall snapshots the host for its filters and games.
+    if (referenceExtraTask) await referenceExtraTask;
+    return mod;
+  }).then(mod => mod ? mod.mountKanjiPoster(posterHost()) : null)
+    .then(poster => poster ? (mountedWall = poster) : (posterReady = null))
     .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
 }
 
@@ -47228,7 +47224,7 @@ function render() {
     if (sharedBootDeferredRefs) {
       sharedBootDeferredRefs = false;
       void loadReferenceExtra();
-      bootKanjiPoster();
+      bootKanjiPoster(pageLoads.signal);
       void ensureKkld();
     }
     if (sharedPrefetchSuspended) {

@@ -11,6 +11,22 @@
 const HOST_FORBIDDEN_SCHEME_RE = /^\s*(?:javascript|data|vbscript|blob|about)\s*:/iu;
 const HOST_ANY_SCHEME_RE = /^\s*([a-z][a-z0-9+.-]*)\s*:/iu;
 
+// A module request cannot be aborted. Retire its result before WebKit
+// rejects a departing document's pending loads, even before pagehide.
+// The losing promise stays observed. An active failure still rejects.
+export async function loadForPage(signal, load) {
+  if (!signal) return load();
+  if (signal.aborted) return null;
+  let retire;
+  const departure = new Promise(resolve => { retire = () => resolve(null); });
+  signal.addEventListener('abort', retire, { once: true });
+  try {
+    return await Promise.race([load(), departure]);
+  } finally {
+    signal.removeEventListener('abort', retire);
+  }
+}
+
 // The day shelf and speech start independently. Share the parsed reply, including
 // an in-flight request, only for this document and this exact host address.
 const routeAnswers = new WeakMap();
