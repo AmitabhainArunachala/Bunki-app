@@ -751,6 +751,24 @@ async function lazySheets(page) {
 }
 // Reader C1 also covers a story that offers both editions. The startup story has no switch.
 const VERSION_STORY = 'global-voices:2026-09-28-65726';
+// The selected side is filled by day and outlined at night. Read both straight edges
+// at device resolution, against both adjacent surfaces and the other button.
+function versionMark(shot, boxes, selected) {
+  const box = boxes[selected], opp = boxes[1 - selected];
+  const edgeAt = (b, side) => side < 0 ? Math.round(b.left) : Math.round(b.right) - 1;
+  const at = (b, side, y) => {
+    const x = edgeAt(b, side);
+    return { edge: pixel(shot, x, y), inside: pixel(shot, x - side * 4, y), outside: pixel(shot, x + side, y) };
+  };
+  let fill = Infinity, edge = Infinity;
+  for (const side of [-1, 1]) for (const f of [1 / 3, 1 / 2, 2 / 3]) {
+    const a = at(box, side, box.top + (box.bottom - box.top) * f);
+    const b = at(opp, side, opp.top + (opp.bottom - opp.top) * f);
+    fill = Math.min(fill, ratio(a.inside, b.inside), ratio(a.inside, a.outside));
+    edge = Math.min(edge, ratio(a.edge, a.inside), ratio(a.edge, a.outside), ratio(a.edge, b.edge));
+  }
+  return { fill, edge };
+}
 async function versionSample(page, world, choice, picture) {
   const toggle = page.locator('.version-toggle');
   await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -802,7 +820,12 @@ async function versionSample(page, world, choice, picture) {
     });
     fields.push(field('info', el.querySelector('.version-help summary svg')));
     const img = document.querySelector('figure.reader-hero img');
-    return { clip, fields, theme: document.documentElement.dataset.theme || 'hokusai',
+    const boxes = [...el.querySelectorAll('.version-choice')].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { left: (r.left - x) * devicePixelRatio, right: (r.right - x) * devicePixelRatio,
+        top: (r.top - y) * devicePixelRatio, bottom: (r.bottom - y) * devicePixelRatio };
+    });
+    return { clip, boxes, dpr: devicePixelRatio, fields, theme: document.documentElement.dataset.theme || 'hokusai',
       picture: img ? img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().height > 0 : false,
       choices: [...el.querySelectorAll('.version-choice')].map((b) => [b.dataset.version, b.getAttribute('aria-pressed')]) };
   });
@@ -810,20 +833,26 @@ async function versionSample(page, world, choice, picture) {
   assert.equal(data.picture, picture);
   const mask = await page.addStyleTag({ content: '.version-toggle :is(.l-ja, .version-level, .version-help svg) { visibility: hidden !important }' });
   let shot;
-  try { shot = decodePng(await page.screenshot({ type: 'png', scale: 'css', clip: data.clip })); }
+  try { shot = decodePng(await page.screenshot({ type: 'png', scale: 'device', clip: data.clip })); }
   finally { await mask.evaluate((el) => el.remove()); }
+  assert.equal(shot.width, data.clip.width * data.dpr);
+  assert.equal(shot.height, data.clip.height * data.dpr);
+  const kind = NIGHT.has(world) ? 'edge' : 'fill';
+  const mark = versionMark(shot, data.boxes, choice === 'original' ? 0 : 1);
   const fields = data.fields.map(({ role, text, inks, left, right, top, bottom }) => {
     let worst = Infinity, fg, ground;
-    for (let y = Math.ceil(top); y < Math.floor(bottom); y++) for (let x = Math.ceil(left); x < Math.floor(right); x++) {
-      const bg = pixel(shot, x, y);
-      for (const ink of inks) {
-        const score = ratio(over(ink, bg), bg);
-        if (score < worst) { worst = score; fg = ink; ground = bg; }
+    for (let y = Math.ceil(top * data.dpr); y < Math.floor(bottom * data.dpr); y++) {
+      for (let x = Math.ceil(left * data.dpr); x < Math.floor(right * data.dpr); x++) {
+        const bg = pixel(shot, x, y);
+        for (const ink of inks) {
+          const score = ratio(over(ink, bg), bg);
+          if (score < worst) { worst = score; fg = ink; ground = bg; }
+        }
       }
     }
     return { role, text, fg: hex(fg), bg: hex(ground), ratio: worst };
   });
-  return { picture, choice, choices: data.choices, fields };
+  return { picture, choice, choices: data.choices, mark: { kind, ratio: mark[kind] }, fields };
 }
 async function versionScenes(page, world, story = VERSION_STORY) {
   const rows = [];
@@ -846,6 +875,13 @@ async function versionScenes(page, world, story = VERSION_STORY) {
       }
       const row = await versionSample(page, world, choice, picture);
       assert.deepEqual(row.choices, ids.map((id, j) => [id, String(i === j)]));
+      if ((world === 'hokusai' || world === 'rokusho') && picture && choice === 'original') {
+        const plain = await page.addStyleTag({ content: '.version-choice { background: transparent !important; box-shadow: none !important }' });
+        try {
+          const hidden = await versionSample(page, world, choice, picture);
+          assert.ok(hidden.mark.ratio < 3, 'A switch without a visible selection must fail');
+        } finally { await plain.evaluate((el) => el.remove()); }
+      }
       if (world === 'hokusai' && picture && choice === 'original') {
         for (const bad of ['stroke: none', 'stroke-opacity: 0']) {
           const style = await page.addStyleTag({ content: '.version-help svg { ' + bad + ' !important }' });
@@ -868,12 +904,13 @@ function versionInkPass(rows) {
   const states = new Set();
   return rows.every((row) => {
     if (!row || typeof row.picture !== 'boolean' || !['original', 'easy'].includes(row.choice)) return false;
+    if (!['edge', 'fill'].includes(row.mark?.kind) || !Number.isFinite(row.mark.ratio) || row.mark.ratio < 3) return false;
     if (!Array.isArray(row.fields) || row.fields.length !== 5) return false;
     const seen = new Set();
     for (const field of row.fields) {
       if (!field || !versionRoles.includes(field.role)) return false;
       if (typeof field.ratio !== 'number' || !Number.isFinite(field.ratio)) return false;
-      if (field.ratio < (field.role === 'info' ? 3 : 4.5)) return false;
+      if (field.ratio < (field.role === 'info' && row.mark.kind === 'fill' ? 3 : 4.5)) return false;
       seen.add(field.role);
     }
     states.add(`${row.picture}:${row.choice}`);
