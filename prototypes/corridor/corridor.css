@@ -77,6 +77,14 @@ html:has(> body:not([data-view='drift'])) { overscroll-behavior-y: contain; }
 html:has(> body[data-view='drift']),
 body[data-view='drift'] { overscroll-behavior-y: none; }
 
+/* WebKit blocks trackpad scrolling over the reader when its root is contained.
+   On touch phones, prevent rubber-banding and pull-to-refresh in either orientation. */
+html:has(> body[data-view='reader']) { overscroll-behavior-y: auto; }
+@media (pointer: coarse) and (max-width: 960px) {
+  html:has(> body[data-view='reader']),
+  body[data-view='reader'] { overscroll-behavior-y: none; }
+}
+
 /* S1 living paper — the per-world procedural ground grown by corridor.js and
  * hung here through --paper-url. A fixed layer painted once and composited,
  * never per-frame; it sits above the flat ground colour (which the canvas
