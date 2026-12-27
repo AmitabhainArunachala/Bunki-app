@@ -937,8 +937,7 @@ async function g6Activate(page, locator, modality) {
   assert(await locator.evaluateAll(nodes=>nodes.length===1&&document.activeElement===nodes[0]),'native keyboard focus reaches actual control');
   await page.keyboard.press('Enter');
 }
-// The merged shelf (N2's twenty more articles and the rest) holds 171 focusable stops at 390 px, and focus lands on the
-// rail's inward door, after its 宙: forward Tab reaches 宙 at the 171st press. The budget covers the real order, not a count.
+// The shelf has many stops between the return door and Back. Walk the native order.
 const G6_TAB_BUDGET = 400;
 async function g6TabReach(page, locator) {
   // Start from the current real focus; no tabindex changes or private focus model.
@@ -1696,10 +1695,31 @@ async function g6PendingGuard(page,{context,emit,kind}){
     // No DB read while the real write transaction is deliberately outstanding.
     const held=await g6SkyFacts(page),point=await g6SkyPoint(page);assert(point);
     assert(kind==='cue'||held.grades.some(text=>text.includes(gestureAt.label)),'pending grade names the exact hit-owned word');
+    // Test the real Read tab before the spread. Drift suppresses clicks just
+    // after a two-finger gesture, which could otherwise mask a broken guard.
+    const read=g6ControlFor(page,'sky','shelf');
+    await page.evaluate(()=>{
+      window.__g6ReadInputs=[];
+      document.addEventListener('click',event=>{
+        if(event.target.closest?.('#primary-tabs #tab-read'))window.__g6ReadInputs.push({
+          trusted:event.isTrusted,detail:event.detail,pending:window.__DRIFT__.canNavigate()===false,
+        });
+      },{capture:true});
+    });
+    const steps=[];
+    for(const mode of ['touch','keyboard']){
+      await g6Activate(page,read,mode);
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      steps.push(await g6SkyFacts(page));
+    }
+    const inputs=await page.evaluate(()=>window.__g6ReadInputs);
+    const blocked=inputs.length===2&&inputs[0].detail>0&&inputs[1].detail===0&&inputs.every(e=>e.trusted&&e.pending)&&
+      steps.length===2&&steps.every(step=>step.allowed===false&&step.view==='drift'&&step.sheet===held.sheet);
     const hand=await g6Hand(page,context,false);try{await g6Spread(hand,point);}finally{await hand.close();}
-    const out=page.locator(`${G6_RAIL} [data-scale-in]`);if(await out.count()&&await out.isEnabled())await out.tap();
     const after=await g6SkyFacts(page),hold=await page.evaluate(()=>({fired:window.__g6CommitHold.fired,completed:window.__g6CommitHold.completed,aborted:window.__g6CommitHold.aborted}));
-    emit('pending.block','real pending cue/judgment blocks sky gesture and scale controls before native acknowledgment',!after.allowed&&after.view==='drift'&&after.sheet===held.sheet&&hold.fired===1&&!hold.completed&&!hold.aborted,{kind,held,after,hold,gradeInput});
+    emit('pending.block','a pending cue or grade blocks Read by touch and keyboard and the sky spread until acknowledgment',
+      blocked&&after.allowed===false&&after.view==='drift'&&after.sheet===held.sheet&&hold.fired===1&&!hold.completed&&!hold.aborted,
+      {kind,held,after,hold,gradeInput,inputs,steps});
     await page.evaluate(()=>window.__g6CommitHold.release());await page.waitForFunction(()=>window.__g6CommitHold.completed&&window.__DRIFT__.canNavigate());
     const durable=await readAppRecordSnapshot(page);
     const b=before.record.driftState?.store||{cue:0,lk:0,lu:0},a=durable.record.driftState.store;

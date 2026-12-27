@@ -45454,18 +45454,16 @@ function buildGateMenu(root, over = false) {
       void saveReaderPosition(S.passageId, Math.round(window.scrollY));
     }
   };
-  // the five places of the layout in use, as its tab bar names them, each with a plain line of what is inside, only where
-  // the tabs do not stand under the menu (a word's own page, the sky — which hides its tabs while the gate stands open —
-  // or a focused stage): where they stand over an ordinary room, the menu does not name them a second time
+  // The menu repeats the tab destinations when it hides the tab bar.
   const due = S.taken.length && scheduler ? todayQueue().order.length : 0;
   const places = el('div', 'nav-stations');
   const tabsStand = over && primaryTabsShown();
   for (const tab of tabsStand ? [] : primaryTabs()) {
     const row = navStation(`nav-${tab.id}`, [tab.ja, tab.en], placeLines(due)[tab.id], () => {
       if (S.view === tab.view && !S.stack.length) { closeGateMenu(); return; }
+      if (!over && skyReadPending(tab)) return;
       const go = () => enterTab(tab, row, !over);
-      if (tab.view === 'search') go();
-      else roomTransition(go);
+      if (tab.view === 'search') go(); else roomTransition(go);
     }, { count: tab.due ? due : 0 });
     row.dataset.tab = tab.id;
     // the bookshelf's door, by the class every walk presses
@@ -45538,8 +45536,10 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   station.addEventListener('click', onClick);
   return station;
 }
-/** Read follows the retained visit, as a spread does. Other tabs open a detour. */
+// Check both the press and the delayed room transition.
+function skyReadPending(tab) { return tab.view === 'shelf' && window.__DRIFT__?.canNavigate?.() === false; }
 function enterTab(tab, invoker, fromSky) {
+  if (fromSky && skyReadPending(tab)) return;
   closeWorldPicker();
   S.navOpen = false;
   if (fromSky && !S.driftDepth && tab.view === 'shelf' && scaleSource()) return scaleIn();
@@ -45917,11 +45917,9 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
         url.searchParams.set('ui', S.lang);
         location.assign(url); return;
       }
-      if (S.view === tab.view) return;
-      // from the first screen a tab is a door: its room keeps Back to the sky, as the lone Today door's did
+      if (S.view === tab.view || (sky && skyReadPending(tab))) return;
       const navigate = () => enterTab(tab, button, sky);
-      if (tab.view === 'search') navigate();
-      else roomTransition(navigate);
+      if (tab.view === 'search') navigate(); else roomTransition(navigate);
     });
     bar.append(button);
   }
