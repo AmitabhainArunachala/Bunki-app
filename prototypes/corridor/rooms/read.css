@@ -1450,24 +1450,6 @@ html[data-room='reader'] #mini.is-compact .mini-gloss { font-size: var(--type-bo
   }
 }
 
-/* On the shortest screens put the heading alongside plain tiles.
-   Rows with keywords or readings still get the full width. */
-@media (max-height: 550px) {
-  #mini.is-compact.is-cut > .mini-actions:not(.is-saved, .is-note):has(+ .mini-web .mini-kanji-row + .mini-kanji-row) {
-    padding-block: 0;
-    gap: 0;
-  }
-  #mini.is-compact.is-cut .mini-web:has(.mini-kanji-row + .mini-kanji-row):not(:has(.mini-kanji-readings, .mini-kanji-meaning)) {
-    grid-template-columns: minmax(44px, 1fr) auto;
-  }
-  #mini.is-compact.is-cut .mini-web:has(.mini-kanji-row + .mini-kanji-row):not(:has(.mini-kanji-readings, .mini-kanji-meaning)) .mini-band-head {
-    grid-area: 1 / 2;
-    flex-direction: column;
-    justify-content: center;
-  }
-  #mini.is-compact.is-cut .mini-cards { grid-column: 1 / -1; }
-}
-
 /* press: the house's one press rule (editorial.css) answers the finger; focus is a clear ring */
 #mini :is(button, [tabindex]):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 #mini .mini-head :is(button):focus-visible { outline-color: var(--mini-gold); }
