@@ -2603,7 +2603,12 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   sheet.append(head, rows);
 }
 
-function sentenceDoor(ex, target, targetOffset = ex?.targetOffset ?? null) {
+/** `word` is the word the sentence is opened for: its spelling, or the word itself (a page's node, a saved card). Its
+ * entry and reading then travel along, so that Save on the sentence's page keeps that word and never the quick
+ * dictionary's word of the same spelling (居る from 済んでいます, not 要る "to be needed"). */
+function sentenceDoor(ex, word, targetOffset = ex?.targetOffset ?? null) {
+  const target = (typeof word === 'string' ? word : word?.id) || null;
+  const seq = word?.seq ?? word?.entrySeq, reading = word?.reading ?? word?.cueReading;
   const door = el('button', 'sent-door', '▷');
   door.type = 'button';
   door.setAttribute('aria-label', tx('この文だけをひらく', 'open this sentence on its own page'));
@@ -2618,7 +2623,8 @@ function sentenceDoor(ex, target, targetOffset = ex?.targetOffset ?? null) {
       ...(ex.credit ? { credit: ex.credit } : {}),
       passage: ex.passage || null,
       start: ex.start,
-      target: target || null,
+      target,
+      ...(seq || reading ? { targetWord: { ...(seq ? { seq: String(seq) } : {}), ...(reading ? { reading } : {}) } } : {}),
       ...(Number.isInteger(targetOffset) && targetOffset >= 0 ? { targetOffset } : {}),
     }, { invoker: door });
   });

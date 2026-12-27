@@ -105,12 +105,14 @@ function sense(engine = 'chromium') {
     });
   return { report, context };
 }
-test('independent Sense registry includes 135 data and 1493 browser rows; Speak actual per-engine assertion coverage', () => {
+test('independent Sense registry includes 135 data and 1496 browser rows; Speak actual per-engine assertion coverage', () => {
   // FULL-R1 D (2026-10-21): + the 28 C4 rows Ladder's sense sidecar adds (1462 → 1490 per engine)
   // M12 (2026-12-25): + the counters 隻, 校 and 択, which now have a full entry (1490 → 1493 per engine);
   // 本 (ほん) takes the place of 匹, whose reading after 2万 is now the voiced びき
-  assert.equal(voiceReportContracts['sense-truth'].expectedCases('chromium').length, 1628);
-  assert.equal(voiceReportContracts['sense-truth'].expectedCases('all').length, 3121);
+  // Saved sentence (2026-12-27): + three senses reviewed by hand, each a row of the sidecar and so a case (1493 → 1496 per
+  // engine): 注意がいる is 要る (ise-time 497, feel-jingu-forest 545), 白神山地につぐ is 次ぐ (wikinews:1403 108)
+  assert.equal(voiceReportContracts['sense-truth'].expectedCases('chromium').length, 1631);
+  assert.equal(voiceReportContracts['sense-truth'].expectedCases('all').length, 3127);
   const { report, context } = speak();
   const judged = validateVoiceReport('speak', report, context);
   assert(judged.passed, judged.errors.join(';'));
@@ -978,7 +980,7 @@ test('independent admission requires all 22 WebKit or 21 Chromium applicable con
 test('Sense first eligible source/data representatives equal both independent engine rosters', () => {
   const source = senseSourceInventory(fileURLToPath(new URL('../..', import.meta.url)));
   assert.equal(source.data.length, 135);
-  assert.equal(source.browser.length, 1493);
+  assert.equal(source.browser.length, 1496);
   assert.deepEqual(
     Object.fromEntries(
       ['C1', 'C2', 'C3', 'C4'].map((cls) => [
@@ -986,7 +988,7 @@ test('Sense first eligible source/data representatives equal both independent en
         source.classes.filter((c) => c.cls === cls).length,
       ]),
     ),
-    { C1: 54, C2: 22, C3: 212, C4: 1029 },
+    { C1: 54, C2: 22, C3: 212, C4: 1032 },
   );
   assert.deepEqual(
     source.occurrences.slice(0, 2).map(({ at, index }) => ({ at, index })),
@@ -1009,10 +1011,10 @@ test('Sense first eligible source/data representatives equal both independent en
   ]);
 });
 for (const engine of ['chromium', 'webkit']) {
-  test(`Sense ${engine} complete fixture retains 135 data + 1493 browser rows`, () => {
+  test(`Sense ${engine} complete fixture retains 135 data + 1496 browser rows`, () => {
     const { report, context } = sense(engine);
     assert.equal(report.rows.filter((row) => row.engine === 'data').length, 135);
-    assert.equal(report.rows.filter((row) => row.engine === engine).length, 1493);
+    assert.equal(report.rows.filter((row) => row.engine === engine).length, 1496);
     const result = validateVoiceReport('sense-truth', report, context);
     assert.equal(result.passed, true, result.errors.join('; '));
   });

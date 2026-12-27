@@ -300,6 +300,7 @@ const offsets = {
     78,
     466,
     479,
+    497,
     649,
     786
   ],
@@ -456,6 +457,7 @@ const offsets = {
     170,
     322,
     328,
+    545,
     729
   ],
   "bunki-graded-n3-gratitude-week": [
@@ -1253,6 +1255,7 @@ const offsets = {
     77,
     83,
     87,
+    108,
     115,
     126,
     129,
