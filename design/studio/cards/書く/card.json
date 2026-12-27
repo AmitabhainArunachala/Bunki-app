@@ -1,0 +1,445 @@
+{
+ "word": "書く",
+ "reading": "かく",
+ "made_by": "maker-書く",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The brush in the painting has just written the word: the last stroke of く ends at the tip of the calligrapher’s own brush.",
+ "acts": "書く stands on the bare wall over Hokusai’s calligrapher, whose brush has just finished く. A letter is being written, a poem goes over cranes, a writer sits in front of blank paper, the hand with the brush turns out to be the upper half of 書, what was written lies open as books, and a name is still there on a box.",
+ "directions": [
+  {
+   "idea": "The last stroke of the word ends at the tip of a painted brush",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "Only 書く says what the brush is doing to it."
+  },
+  {
+   "idea": "The same painting small and whole, with the inkstone",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "The tools are all there, but the word and the brush are smaller."
+  },
+  {
+   "idea": "A writer in front of blank paper, the word in the sky above",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Funny, but the word lies on a roof and nothing is being written. Kept for “What shall I write?”"
+  },
+  {
+   "idea": "The word in gold on a black writing box",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The lid is full of real writing already. Kept for the last section."
+  }
+ ],
+ "moves": [
+  "tip-of-the-brush",
+  "written-before-you",
+  "part-upside-down",
+  "object-fills-the-wall",
+  "bare-ground"
+ ],
+ "grounds": [
+  "aged paper",
+  "ink black",
+  "olive silk",
+  "pale mica paper",
+  "the red of a robe",
+  "brown silk",
+  "white, with black lacquer"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.214",
+  "nmaa-F1903.128",
+  "nmaa-F1903.309",
+  "nmaa-F1901.166",
+  "nmaa-F1905.309",
+  "nmaa-F1906.288a-d"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.214",
+   "hand": "kokutei-1918-2",
+   "chosen": true,
+   "why": "The brush has just finished the word, and one warm hand wrote both characters."
+  },
+  {
+   "work": "nmaa-F1904.214",
+   "hand": "azuma-yoshisada with kagawa-shoseki",
+   "chosen": false,
+   "why": "Sharper, but the two characters come from two writers and く is thin at the top."
+  },
+  {
+   "work": "nmaa-F1904.214",
+   "hand": "kokutei-1918-2, the whole sheet with the inkstone",
+   "chosen": false,
+   "why": "Smaller word, smaller brush."
+  },
+  {
+   "work": "nmaa-F1901.166",
+   "hand": "kokutei-1918-2",
+   "chosen": false,
+   "why": "The word lies over a roof, and nobody is writing yet."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.214"
+   ],
+   "text": [
+    "書く"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "書く",
+    "掻く"
+   ]
+  },
+  {
+   "id": "letter",
+   "role": "use",
+   "works": [
+    "nmaa-F1903.128"
+   ],
+   "text": [
+    "手紙を書く"
+   ]
+  },
+  {
+   "id": "cranes",
+   "role": "use: 書く and 描く",
+   "works": [
+    "nmaa-F1903.309"
+   ],
+   "text": [
+    "字は書く",
+    "絵は描く"
+   ]
+  },
+  {
+   "id": "genji",
+   "role": "use: a question",
+   "works": [
+    "nmaa-F1901.166"
+   ],
+   "text": [
+    "何を書こうか"
+   ]
+  },
+  {
+   "id": "hand",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.214"
+   ],
+   "text": [
+    "書",
+    "聿",
+    "筆"
+   ]
+  },
+  {
+   "id": "books",
+   "role": "the kanji, another word",
+   "works": [
+    "nmaa-F1905.309"
+   ],
+   "text": [
+    "書物",
+    "本"
+   ]
+  },
+  {
+   "id": "box",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1906.288a-d"
+   ],
+   "text": [
+    "箱に名前が書いてある",
+    "貫之"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "書く かく: to write. The text takes を and the place takes に",
+   "source": "JMdict in Bunki dictionary, studio context 書く, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "書く is the same old word as 掻く, to scratch",
+   "source": "デジタル大辞泉 書く, 「掻く」と同語源, https://kotobank.jp/word/書く-459993 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "手紙を書く てがみをかく write a letter",
+   "source": "Bunki dictionary, studio context 書く and 手紙",
+   "kind": "fact"
+  },
+  {
+   "says": "The woman in Hokusai’s painting is writing; the long paper is a letter",
+   "source": "The museum’s title, Interior: a courtesan writing; another looking on, in shelf/works.tsv; the long written paper and the writing box are seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "かく is written 書く for characters and 描く for pictures",
+   "source": "デジタル大辞泉 書く, senses 1 and 4, https://kotobank.jp/word/書く-459993 (read 2026-12-24); Bunki dictionary, studio context 書く, “not the same: 描く (かく)”",
+   "kind": "fact"
+  },
+  {
+   "says": "字は書く、絵は描く: you write characters, you draw pictures",
+   "source": "Written for this page on 字を書く (studio context 筆) and 絵を描く (studio context 描く, which gives えをかく as a reading)",
+   "kind": "fact"
+  },
+  {
+   "says": "何を書こうか What shall I write?",
+   "source": "Written for this page. 書こう is the volitional form of 書く",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows Murasaki Shikibu composing the Tale of Genji",
+   "source": "Title, https://asia.si.edu/object/F1901.166/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "書 is read ショ, and か in かく",
+   "source": "JMdict in Bunki dictionary, studio context 書く, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "書 is 聿 over 日, and 聿 is a hand holding a brush",
+   "source": "Parts: https://eleschool-compass.com/contents/kanji/g2/066f8.php; 白川静 常用字解 on 筆, 聿は筆を手に持つ形, https://www.ritsumei.ac.jp/acd/re/k-rsc/sio/about/column/02.html (both read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "書 also means a book",
+   "source": "書物 books, 図書 books, studio context 書く, kanji entry",
+   "kind": "fact"
+  },
+  {
+   "says": "筆 ふで a writing brush",
+   "source": "JMdict in Bunki dictionary, studio context 筆",
+   "kind": "fact"
+  },
+  {
+   "says": "書物 しょもつ books; it sounds bookish, and 本 is the usual word in talk",
+   "source": "Bunki dictionary, studio context 書物, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "箱に名前が書いてある There is a name written on the box: 〜てある tells what is there because somebody wrote it",
+   "source": "Written for this page on 問題は15ページに書いてあります, Japan Foundation, https://www.jpf.go.jp/j/urawa/j_rsorcs/textbook/setsumei_pdf/setsumei12_2.pdf (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The name on the box is 貫之 つらゆき, and the figure in gold is that poet",
+   "source": "Ki no Tsurayuki, label at https://asia.si.edu/object/F1906.288a-d/ (read 2026-12-24); 貫之 read on the lid at full size",
+   "kind": "fact"
+  },
+  {
+   "says": "The order of the strokes when the word is written again",
+   "source": "KanjiVG 書, prototypes/corridor/data/share_alike/strokes.json: the upright is sixth, after the five strokes it crosses",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over Hokusai’s painting, so that it ends at the painted brush. The great 書 was laid over a closer view of the same painting, its upper part in red. Printed type lies on both paintings by Hokusai, the cranes, the painting of the books and the white around the box.",
+ "not_checked": [
+  "字は書く、絵は描く, 何を書こうか and 箱に名前が書いてある were written for this page and no native reader has seen them.",
+  "The copybook names no writer.",
+  "The pages for the calligrapher and the courtesan weren’t opened at the museum. Their data come from its published catalogue on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1904.214",
+    "title": "The Calligrapher",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.214",
+    "page": "https://asia.si.edu/object/F1904.214/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the text is two characters on a door",
+    "state": "checked",
+    "shows": [
+     "brush",
+     "writing",
+     "door",
+     "inkstone"
+    ],
+    "acts": "Someone writes with a long brush held out at the end of the arm.",
+    "crop": "First screen: 1719,256,5516,9833. Kanji: 4845,1199,2158,4061",
+    "px": "8554 across",
+    "watch": "The brush tip is at about 0.80, 0.31 of the photograph."
+   },
+   {
+    "id": "nmaa-F1903.128",
+    "title": "Interior: a courtesan writing; another looking on",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.128",
+    "page": "https://asia.si.edu/object/F1903.128/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the inscription above is cropped off",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "brush",
+     "letter",
+     "writing box"
+    ],
+    "acts": "A long letter runs down from one hand while the other holds the brush.",
+    "crop": "555,4930,1940,3178",
+    "px": "2829 across",
+    "watch": "The bare floor at the lower right holds type."
+   },
+   {
+    "id": "nmaa-F1903.309",
+    "title": "Imperial Anthology, Kokinshu",
+    "maker": "unknown",
+    "maker_as_given": "Tawaraya Sōtatsu, designs, and Hon’ami Kōetsu, writing",
+    "date": "early 1600s",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.309",
+    "page": "https://asia.si.edu/object/F1903.309/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese poems in a Japanese hand; no line is quoted",
+    "state": "checked",
+    "shows": [
+     "crane",
+     "writing",
+     "gold",
+     "bare paper"
+    ],
+    "acts": "A brushed poem goes across gold and dark cranes.",
+    "crop": "21,37,1491,2301",
+    "px": "5400 across",
+    "watch": "The cranes were printed from blocks, not painted: the museum’s label."
+   },
+   {
+    "id": "nmaa-F1901.166",
+    "title": "Murasaki Shikibu composing the Tale of Genji at Ishiyamadera",
+    "maker": "unknown",
+    "maker_as_given": "Gakutei Harunobu (active ca. 1813-ca. 1868)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1901.166",
+    "page": "https://asia.si.edu/object/F1901.166/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; a plaque on the roof can be read",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "brush",
+     "desk",
+     "blank paper"
+    ],
+    "acts": "A writer has chin in hands and brush in hand, and the paper is blank.",
+    "crop": "1840,470,1400,1620",
+    "px": "3860 across",
+    "watch": "The figure is small: about 400 px wide at the shoulders."
+   },
+   {
+    "id": "nmaa-F1905.309",
+    "title": "Women Airing Books and Clothes",
+    "maker": "unknown",
+    "maker_as_given": "Katsukawa Shunsho 勝川春章 (1726-1792)",
+    "date": "Late 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.309",
+    "page": "https://asia.si.edu/object/F1905.309/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "books",
+     "women",
+     "child",
+     "red cloth"
+    ],
+    "acts": "Books are opened out on a red cloth, and two people have begun to look into them.",
+    "crop": "60,130,2030,3700",
+    "px": "2140 across",
+    "watch": "The bare silk above the roof line holds type."
+   },
+   {
+    "id": "nmaa-F1906.288a-d",
+    "title": "Writing box",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.288a-d",
+    "page": "https://asia.si.edu/object/F1906.288a-d/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese lacquer; a Japanese poem and the name of its poet, 貫之",
+    "state": "checked",
+    "shows": [
+     "writing box",
+     "lacquer",
+     "gold",
+     "poet",
+     "writing"
+    ],
+    "acts": "A poet in gold sits under his own poem, and his name is written beside it.",
+    "crop": "1120,0,1320,1978",
+    "px": "2700 across",
+    "watch": "The photograph’s white is not quite even."
+   }
+  ],
+  "moves": [
+   {
+    "id": "tip-of-the-brush",
+    "does": "The last stroke of the brushed word ends exactly at the tip of a brush that somebody in the picture holds, so that the word has just been written.",
+    "how": "Find the tip at full size, set the end of the last stroke on it, and let the word be written again up to that point on request.",
+    "state": "trial",
+    "seen_in": "書く: Hokusai’s calligrapher",
+    "watch": "The last character must end at a lower corner, near the brush, and stay clear of the hand."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 442999,
+  "minutes": 18,
+  "tries": 2
+ },
+ "line": "A hand moves a brush, and what was only thought is there to read.",
+ "hands": [
+  "kokutei-1918-2"
+ ],
+ "also_red": [
+  "書いてある"
+ ]
+}

@@ -1,0 +1,236 @@
+{
+ "word": "矛盾",
+ "reading": "むじゅん",
+ "tier": "picture",
+ "state": "reworked, waiting for the owner",
+ "idea": "A face that looks frightening is made of kind men: two things that can’t both be true, in one picture.",
+ "acts": "Kuniyoshi’s scowling giant fills the screen under the brushed word. His own title says it: he looks scary, but he’s a really good man. Then the spear that goes through anything and the shield nothing goes through, each alone and large.",
+ "directions": [
+  {
+   "idea": "A spear and a shield face each other, or the spear strikes the shield",
+   "expected": 0.9,
+   "chosen": false,
+   "why": "Drawn, it only illustrates the old story. It was turned down for that, and came back when the real spear and the real shield were both to hand: see the last direction."
+  },
+  {
+   "idea": "The two characters crash, crack or overlap until neither can be read",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "衝突 or 対立 would do as well. A 矛盾 isn’t a crash: both statements stay perfectly readable, and that is the trouble."
+  },
+  {
+   "idea": "An impossible figure or endless stair, the kind the eye can’t settle",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Says “paradox” in any language, needs a drawn figure, and the famous ones are not Japanese."
+  },
+  {
+   "idea": "The page says something about itself, breaks it further down, and waits for the reader to catch it",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Lively, but 嘘 would fit it too, and a dictionary page that tells untruths about itself costs trust. What is good in it, the reader pointing at the fault, is kept in the demon section."
+  },
+  {
+   "idea": "A demon in a priest’s robe leads the whole page",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "A real Japanese picture of it, but 偽善 could take the page. It works as one use of the word, not as the idea."
+  },
+  {
+   "idea": "Two boasts, each sound alone, stand one above the other, and their first characters read down as 矛盾. Take either away and the word is gone.",
+   "expected": 0.12,
+   "chosen": false,
+   "why": "Chosen for the first page and dropped: the two boasts are the Chinese story itself, and the page is to rest on Japanese things."
+  },
+  {
+   "idea": "A real bronze spear comes down on a real clay shield and is stopped dead, and the two characters meet as one word on the very edge where it stops",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Made twice. It is a museum case, and the owner turned it down."
+  },
+  {
+   "idea": "Somebody who looks like one thing and is the opposite, seen in one glance",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Kuniyoshi drew exactly this and wrote the contradiction on it himself."
+  }
+ ],
+ "moves": [
+  "object-fills-the-wall",
+  "hard-edge-flip"
+ ],
+ "grounds": [
+  "the print’s own blue",
+  "warm paper",
+  "the print’s own orange",
+  "the wall behind the spear",
+  "the dark behind the shield",
+  "warm paper"
+ ],
+ "season": "none",
+ "works": [
+  "commons-kuniyoshi-mikake",
+  "met-27612",
+  "cma-1999.170"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "real-untouched",
+  "japanese-sources"
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "commons-kuniyoshi-mikake"
+   ],
+   "text": [
+    "矛盾"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "矛盾"
+   ]
+  },
+  {
+   "id": "title",
+   "role": "why the picture is the word",
+   "works": [
+    "commons-kuniyoshi-mikake"
+   ],
+   "text": [
+    "見かけは怖いが、とんだいい人だ。"
+   ]
+  },
+  {
+   "id": "hoko",
+   "role": "矛",
+   "works": [
+    "met-27612"
+   ],
+   "text": [
+    "矛"
+   ]
+  },
+  {
+   "id": "tate",
+   "role": "盾",
+   "works": [
+    "cma-1999.170"
+   ],
+   "text": [
+    "盾"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [],
+   "text": [
+    "話が矛盾している。",
+    "矛盾だらけ"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "矛盾 is read むじゅん and means a contradiction, an inconsistency (on the page: two things that can’t both be true, or don’t fit together); noun, and with する an intransitive verb",
+   "source": "Bunki dictionary, `studio context 矛盾`",
+   "kind": "reading"
+  },
+  {
+   "says": "矛 is ほこ, a double-edged blade on a shaft, for thrusting",
+   "source": "デジタル大辞泉, 矛, https://kotobank.jp/word/%E7%9F%9B-132877",
+   "kind": "fact"
+  },
+  {
+   "says": "The museum calls this spearhead ceremonial. Japanese, bronze, probably 1st to 2nd century",
+   "source": "https://www.metmuseum.org/art/collection/search/27612",
+   "kind": "fact"
+  },
+  {
+   "says": "On-readings ム (矛) and ジュン (盾), kun ほこ and たて",
+   "source": "Bunki dictionary, `studio context 矛盾`",
+   "kind": "reading"
+  },
+  {
+   "says": "盾 is たて, a shield",
+   "source": "Bunki dictionary, `studio context 盾`",
+   "kind": "fact"
+  },
+  {
+   "says": "The word comes from an old Chinese story of a man who sold both, as the Japanese dictionary Daijisen tells it",
+   "source": "デジタル大辞泉, 矛盾 sense 2 (「韓非子」難一の故事から), https://kotobank.jp/word/矛盾-140478, opened by the first planner. One line only; nothing is quoted.",
+   "kind": "story"
+  },
+  {
+   "says": "The clay shield is Japanese, about 500",
+   "source": "https://www.clevelandart.org/art/1999.170 (Haniwa in the Form of a Shield, c. 500), read 2026-12-22 for library/works.jsonl",
+   "kind": "fact"
+  },
+  {
+   "says": "The print’s title means: he looks scary, but he’s a really good man. みかけハこハゐがとんだいゝ人だ is 見かけは怖いが、とんだいい人だ in modern spelling",
+   "source": "https://commons.wikimedia.org/wiki/File:At_first_glance_he_looks_very_fiarce,_but_he_s_really_a_nice_person.jpg",
+   "kind": "reading"
+  }
+ ],
+ "changed": "the print’s writing at the left is covered with its own plain blue, and its sky is carried up to hold the word. The title box is shown close. The brushed characters are a typeface, laid over the pictures. The shield is cropped.",
+ "cost": {
+  "first": {
+   "tokens_thousands": {
+    "plan": 279,
+    "make": 312,
+    "judge_1": 696,
+    "mend": 298,
+    "judge_2": 546
+   },
+   "total_thousands": 2131,
+   "minutes_end_to_end": 27,
+   "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
+  },
+  "lift": {
+   "tokens_thousands": {
+    "plan_and_make": 310,
+    "design_judge": 166
+   },
+   "minutes": 8.7,
+   "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
+  }
+ },
+ "not_checked": [
+  "The museum’s number for this impression of the print.",
+  "話が矛盾している。 was written on a dictionary pattern. A native reader should see it.",
+  "矛盾だらけ, full of contradictions: common, but its dictionary entry wasn’t opened."
+ ],
+ "spacing": "eye",
+ "hands": [
+  "yuji-boku"
+ ],
+ "openings": [
+  {
+   "work": "commons-kuniyoshi-mikake",
+   "hand": "yuji-boku",
+   "chosen": true,
+   "why": "You stop, you laugh, and you have the word. It stands up beside the approved page."
+  },
+  {
+   "work": "met-27612 against cma-1999.170",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Two museum objects side by side say spear and shield, not contradiction. Kept lower down for the two kanji."
+  },
+  {
+   "work": "cma-1982.26",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "A demon dressed as a priest is a hypocrite first and a contradiction second."
+  }
+ ]
+}

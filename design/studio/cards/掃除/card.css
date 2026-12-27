@@ -1,0 +1,14 @@
+/* 掃除. Every ground is a tone of the work on it: Hokusai's paper, the hermit's brown paper, the sheet behind the stencil. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 825u; background: #cdb599; }
+.hit { left: 88u; top: 130u; width: 172u; height: 290u; cursor: pointer; }
+#meaning { height: 386u; background: #cdb599; }
+#sweep { height: 964u; background: #bb9f74; color: #080706; }
+#big1 { left: 48u; top: 56u; width: 304u; height: 292u; cursor: pointer; }
+#cut { height: 840u; background: #ffeed3; }
+#big2 { left: 74u; top: 364u; width: 252u; height: 232u; cursor: pointer; }
+#big { height: 603u; background: #e3d9c7; }
+#year { height: 859u; background: #aa9170; color: #080706; }
+#year .h { color: #860d02; }
+#credits { color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }

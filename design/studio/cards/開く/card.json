@@ -1,0 +1,590 @@
+{
+ "word": "開く",
+ "reading": "あく",
+ "made_by": "maker-開く",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is a pair of doors: 開 is split down the middle between two real sliding doors that have just begun to part, and behind them a shrine stands with its own doors open on gold.",
+ "acts": "The doors part, and slide right away when touched. Then the shrine opens, a shop is open, a curtain is drawn, a second pair of doors waits for the reader’s own hand, fans are spread, a gate stands open under a great 門, cherry is in full bloom, and the last doors only rattle.",
+ "directions": [
+  {
+   "idea": "開 split between two real sliding doors that part on the open shrine",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "The character has two leaves with a seam between them, and here the seam opens. No other word can be split there."
+  },
+  {
+   "idea": "開く written on the bare gold under a curtain drawn aside",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Handsome, but 金 or 春 could stand there. Kept for 幕が開く."
+  },
+  {
+   "idea": "The word in the air over the open shrine",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "A label over an object."
+  },
+  {
+   "idea": "The word laid across the shrine and its two doors",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It covers the Buddha."
+  },
+  {
+   "idea": "The word on the dark doors with mandarin ducks",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The same idea, but the birds run into the strokes and the photograph is small. Kept for 戸を開ける."
+  }
+ ],
+ "moves": [
+  "splits-with-the-doors",
+  "object-fills-the-wall",
+  "one-giant",
+  "bare-ground",
+  "picture-runs-on"
+ ],
+ "grounds": [
+  "black door frames",
+  "blue-grey studio wall",
+  "green street of a print",
+  "gold leaf",
+  "dark doors with ducks",
+  "dark painted water",
+  "grey street of a print"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1903.11",
+  "nmaa-F1903.12",
+  "nmaa-F1903.185a-b",
+  "chsdm-1941-31-218",
+  "nmaa-F1897.3",
+  "nmaa-F1903.139",
+  "nmaa-F1903.140",
+  "nmaa-F1903.120-121",
+  "chsdm-1941-31-321",
+  "nmaa-F1903.13",
+  "nmaa-F1903.10"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1903.11 and .12 over nmaa-F1903.185a-b",
+   "hand": "kagawa-shoseki, pale",
+   "chosen": true,
+   "why": "The word itself opens."
+  },
+  {
+   "work": "nmaa-F1897.3",
+   "hand": "kagawa-shoseki, black",
+   "chosen": false,
+   "why": "Beautiful, but the word only stands there."
+  },
+  {
+   "work": "nmaa-F1903.139 and .140 over nmaa-F1903.185a-b",
+   "hand": "kagawa-shoseki, pale",
+   "chosen": false,
+   "why": "Birds run into the strokes."
+  },
+  {
+   "work": "nmaa-F1903.185a-b",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "Small, and a label."
+  },
+  {
+   "work": "nmaa-F1903.185a-b",
+   "hand": "yuji-boku, pale",
+   "chosen": false,
+   "why": "It hides the Buddha."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1903.11",
+    "nmaa-F1903.12",
+    "nmaa-F1903.185a-b"
+   ],
+   "text": [
+    "開く"
+   ]
+  },
+  {
+   "id": "word",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "開く",
+    "が"
+   ]
+  },
+  {
+   "id": "to",
+   "role": "use: a door opens",
+   "works": [
+    "nmaa-F1903.185a-b"
+   ],
+   "text": [
+    "戸が開く"
+   ]
+  },
+  {
+   "id": "mise",
+   "role": "use: is open",
+   "works": [
+    "chsdm-1941-31-218"
+   ],
+   "text": [
+    "店が開いている"
+   ]
+  },
+  {
+   "id": "maku",
+   "role": "use: a curtain opens",
+   "works": [
+    "nmaa-F1897.3"
+   ],
+   "text": [
+    "幕が開く"
+   ]
+  },
+  {
+   "id": "tobira",
+   "role": "its pair: somebody opens it",
+   "works": [
+    "nmaa-F1903.139",
+    "nmaa-F1903.140",
+    "nmaa-F1897.3"
+   ],
+   "text": [
+    "戸を開ける"
+   ]
+  },
+  {
+   "id": "ogi",
+   "role": "the other reading",
+   "works": [
+    "nmaa-F1903.120-121"
+   ],
+   "text": [
+    "扇子を開く",
+    "ひらく"
+   ]
+  },
+  {
+   "id": "mon",
+   "role": "the kanji",
+   "works": [
+    "chsdm-1941-31-321"
+   ],
+   "text": [
+    "門",
+    "開"
+   ]
+  },
+  {
+   "id": "mankai",
+   "role": "a word with it",
+   "works": [
+    "nmaa-F1897.3"
+   ],
+   "text": [
+    "満開"
+   ]
+  },
+  {
+   "id": "last",
+   "role": "a sentence: it won’t open",
+   "works": [
+    "nmaa-F1903.13",
+    "nmaa-F1903.10"
+   ],
+   "text": [
+    "押しても開かない。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "開く あく: to open, to be open; what opens takes が",
+   "source": "JMdict in Bunki dictionary, studio context 開く, second entry, “mark what opens with が”",
+   "kind": "fact"
+  },
+  {
+   "says": "戸が開く とがあく the door opens",
+   "source": "JMdict in Bunki dictionary, studio context 開く, ドアが開く ドアがあく, and studio context 戸 for the noun; あく suits sliding doors best: https://www.tofugu.com/japanese/akeru-aku-hirakeru-hiraku/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "店が開いている the shop is open",
+   "source": "JMdict in Bunki dictionary, studio context 開く, “common for doors and shops opening”, 店が開く時間 みせがあくじかん",
+   "kind": "fact"
+  },
+  {
+   "says": "幕が開く まくがあく the curtain opens",
+   "source": "JMdict in Bunki dictionary, studio context 幕, 幕が開く (まくがあく) the curtain opens",
+   "kind": "fact"
+  },
+  {
+   "says": "The cloth in the gold screen is a 幕",
+   "source": "The museum’s title 桜に幔幕図屏風 and its label on decorative curtains hung among cherry trees, https://si.edu/object/wind-screen-and-cherry-tree-ying-niman-mu-tu-ping-feng:fsg_F1897.3 (read 2026-12-24); 幕 in 大辞泉, https://kotobank.jp/word/%E5%B9%95",
+   "kind": "fact"
+  },
+  {
+   "says": "戸を開ける とをあける open the door; 開ける is for somebody who opens something",
+   "source": "JMdict in Bunki dictionary, studio context 戸, 戸を開ける (とをあける) open the door; studio context 開ける, “Use ドアを開ける when someone opens the door and ドアが開く (あく) when the door opens”",
+   "kind": "fact"
+  },
+  {
+   "says": "扇子を開く せんすをひらく open a folding fan, with 開く read ひらく",
+   "source": "JMdict in Bunki dictionary, studio context 扇子, 扇子を開く (せんすをひらく) open a folding fan",
+   "kind": "fact"
+  },
+  {
+   "says": "The painted doors with pines were sliding doors in a room",
+   "source": "“these sliding-door panels once adorned a room in an elite residence”, https://asia.si.edu/object/F1903.11 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The doors with mandarin ducks are sliding doors",
+   "source": "“paper sliding door”, https://asia.si.edu/object/F1903.139/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "開 is read カイ, and あ and ひら",
+   "source": "JMdict in Bunki dictionary, studio context 開く, kanji entry; あく in the word’s own entry",
+   "kind": "reading"
+  },
+  {
+   "says": "門, a gate, is the outer part of 開; 門 is read もん",
+   "source": "JMdict in Bunki dictionary, studio context 開く, parts 門 开; studio context 門; https://en.wiktionary.com/wiki/%E9%96%8B (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "満開 まんかい in full bloom, said mostly of cherry",
+   "source": "JMdict in Bunki dictionary, studio context 満開, full bloom (esp. of cherry blossom)",
+   "kind": "fact"
+  },
+  {
+   "says": "The gate print is by Hiroshige II, 1861-64, and shows Denzū-in",
+   "source": "https://hiroshigeii.net/series/ViewsEdo.html (read 2026-12-24); 傳通院 and the series title are printed on the sheet itself. The museum’s own record gives Hiroshige I",
+   "kind": "fact"
+  },
+  {
+   "says": "押しても開かない。 I push, and it still won’t open.",
+   "source": "Written for this page from 押す and 開く, studio context 押す and 開く",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The first screen is made of three works: the word was laid over two painted sliding doors, and the shrine was set behind them. The doors part, slide and rattle on this page only. The great 門 was laid over the print of the temple gate. The cherry behind the doors with ducks comes from the gold screen. Printed type lies on the shrine photograph, the shop print, the gold screen, the fans and the last pair of doors.",
+ "not_checked": [
+  "押しても開かない。, the last sentence, was written for this page and no native reader has seen it.",
+  "戸が開く and 店が開いている are put together from the dictionary’s own examples, not quoted from one.",
+  "That F1903.11 and .12, .13 and .10, and .139 and .140 hung side by side is judged from their pictures, which run on, and their handles; no source says so.",
+  "The gate print is given to Hiroshige II against the museum’s own record.",
+  "The Cooper Hewitt pages weren’t opened; the site can’t be reached from here.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1903.11",
+    "title": "Pine trees, water and clouds (sliding-door panel)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.11",
+    "page": "https://asia.si.edu/object/F1903.11",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "pines",
+     "gold cloud"
+    ],
+    "acts": "One leaf of a real pair of doors, its handle at the edge that meets the next.",
+    "crop": "whole height",
+    "px": "1058 across",
+    "watch": "Its picture runs on into F1903.12."
+   },
+   {
+    "id": "nmaa-F1903.12",
+    "title": "Pine trees, water and clouds (sliding-door panel)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.12",
+    "page": "https://asia.si.edu/object/F1903.12/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "pines",
+     "gold cloud"
+    ],
+    "acts": "The other leaf: cloud and water run on across the gap.",
+    "crop": "whole height",
+    "px": "1067 across",
+    "watch": "Stand it to the right of F1903.11."
+   },
+   {
+    "id": "nmaa-F1903.185a-b",
+    "title": "Amitabha (Amida), contained within a closed shrine",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.185a-b",
+    "page": "https://asia.si.edu/object/F1903.185a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese sculpture; no text",
+    "state": "checked",
+    "shows": [
+     "shrine",
+     "open doors",
+     "gold",
+     "Buddha"
+    ],
+    "acts": "Both doors stand open and the gold is on their inside.",
+    "crop": "the shrine with its doors, from the top of the photograph",
+    "px": "11235 across",
+    "watch": "The wall above the lid is short: about a third of the phone’s width."
+   },
+   {
+    "id": "chsdm-1941-31-218",
+    "title": "Tororojiru Shop at Mariko, from the series 53 Stations of Tokaido",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-218",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74668",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; the shop’s own signs show",
+    "state": "checked",
+    "shows": [
+     "open shop",
+     "eating",
+     "shop curtain",
+     "signs"
+    ],
+    "acts": "The front of the shop is open and people sit in it, eating.",
+    "crop": "456,2600,956,1680: the shop on the left",
+    "px": "3101 across",
+    "watch": "Two round seals stand at the lower left."
+   },
+   {
+    "id": "nmaa-F1897.3",
+    "title": "Wind-screen and cherry tree 桜に幔幕図屏風",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.3",
+    "page": "https://asia.si.edu/object/F1897.3/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "curtain",
+     "cherry blossom",
+     "gold leaf",
+     "red cord"
+    ],
+    "acts": "A great curtain is drawn aside; further on a cherry stands in full bloom.",
+    "crop": "the left end; the third panel; a piece right of the middle",
+    "px": "5600 across",
+    "watch": "The folds of the screen stand every sixth of its width."
+   },
+   {
+    "id": "nmaa-F1903.139",
+    "title": "On one side mandarin ducks; on the other, poems, bamboos, storks, etc (sliding door)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.139",
+    "page": "https://asia.si.edu/object/F1903.139/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "mandarin ducks",
+     "gold"
+    ],
+    "acts": "A closed door with a gold handle where the hand goes.",
+    "crop": "whole",
+    "px": "746 across",
+    "watch": "Too small for a full-width crop; half a phone is fine."
+   },
+   {
+    "id": "nmaa-F1903.140",
+    "title": "On one side mandarin ducks; on the other, poems, bamboos, storks, etc (sliding door)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.140",
+    "page": "https://asia.si.edu/object/F1903.140/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "mandarin ducks",
+     "gold"
+    ],
+    "acts": "The door that meets F1903.139, handle to handle.",
+    "crop": "whole",
+    "px": "736 across",
+    "watch": "Too small for a full-width crop."
+   },
+   {
+    "id": "nmaa-F1903.120-121",
+    "title": "Fans and clouds over rocks and water",
+    "maker": "unknown",
+    "maker_as_given": "Hon'ami Kōetsu, as calligrapher",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.120-121",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.120-121",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "open fans",
+     "irises",
+     "lilies",
+     "dark water"
+    ],
+    "acts": "Every fan is spread wide, with bare dark between them for type.",
+    "crop": "the left end, 100,163,1010,1684",
+    "px": "5200 across",
+    "watch": "The museum lists Kōetsu as calligrapher and names no painter."
+   },
+   {
+    "id": "chsdm-1941-31-321",
+    "title": "Visiting a Temple (Denzū-in), from Views of Famous Places in Edo",
+    "maker": "unknown",
+    "maker_as_given": "Utagawa Hiroshige II",
+    "date": "1861-64",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-321",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74782",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; no text shown but two lanterns",
+    "state": "checked",
+    "shows": [
+     "gate",
+     "open doors",
+     "crowd",
+     "umbrellas"
+    ],
+    "acts": "A black gate with red doors thrown open, and a crowd going in and out.",
+    "crop": "1044,1780,1252,2424",
+    "px": "3027 across",
+    "watch": "The museum gives Hiroshige I; the series is by his pupil Hiroshige II."
+   },
+   {
+    "id": "nmaa-F1903.13",
+    "title": "Pine trees, water and clouds (sliding-door panel)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.13",
+    "page": "https://asia.si.edu/object/F1903.13/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "pines",
+     "gold cloud"
+    ],
+    "acts": "Shut against the next door.",
+    "crop": "the half by the handle",
+    "px": "1067 across",
+    "watch": "Its handle is at the right."
+   },
+   {
+    "id": "nmaa-F1903.10",
+    "title": "Pine trees, water and clouds (sliding-door panel)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.10",
+    "page": "https://www.freersackler.si.edu/object/F1903.10",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "sliding door",
+     "pines",
+     "gold cloud"
+    ],
+    "acts": "Shut against F1903.13.",
+    "crop": "the half by the handle",
+    "px": "1047 across",
+    "watch": "Its handle is at the left."
+   }
+  ],
+  "moves": [
+   {
+    "id": "splits-with-the-doors",
+    "does": "A character that has two halves is written across two things that part, so that the word comes apart at its own seam.",
+    "how": "Lay the character over the joined pair with the seam in its gap, cut the picture there, and move the halves a little way apart.",
+    "state": "trial",
+    "seen_in": "開く: 開 on two painted sliding doors",
+    "watch": "A rest gap of about a seventh of the phone still reads at once; much wider and it becomes two characters."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 461918,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "Something that was shut comes apart, and you can see in.",
+ "hands": [
+  "kagawa-shoseki"
+ ],
+ "also_red": [
+  "開いている",
+  "開ける"
+ ]
+}

@@ -1,0 +1,52 @@
+/* 迷う. Columns hang true. Only the word itself is ever out of line. */
+html,body{background:#15110d}
+#open{height:680u;background:#7fa9bf;isolation:isolate;--s:-62u}
+/* Dyed into the cloth, so its threads show through; the stitching lies over it. */
+#open .v i{mix-blend-mode:multiply;color:#26324d}
+#open .v .h{color:#ff1e05;transform:translateX(var(--s));transition:transform 4.4s cubic-bezier(.4,.05,.25,1)}
+#open.true .v .h{transform:none}
+#open.back .v .h{transform:none;transition-duration:.7s}
+#open>.front{top:233.33u;pointer-events:none}
+#meaning{height:318u;background:#ece4d3;color:#17120e}
+.say{position:absolute;left:20u;top:264u;min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
+.say::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+/* the slip: a third of the character, sideways, and its reading goes with it */
+.slip .h,.slip .rb:nth-last-child(-n+2){transform:translateX(-.36em)}
+.slip .h,.stray .h{font-weight:800}
+#road{height:520u;background:#101010;color:#f6f1e6;--red:#ff6a3a}
+#road .v{color:#8f8b80}
+#road .slip .h,#road .slip .rb:nth-last-child(-n+2){transform:translateX(-19u)}
+#road .slip .rb{color:#f6f1e6}
+#hat{height:406u;background:#7fa9bf;color:#0b1420}
+#hat .p{font-weight:640}
+#choice{height:1000u;background:#e5a11c;color:#1b1206;--red:#a01204}
+#choice .slip .h,#choice .slip .rb:nth-last-child(-n+2){transform:translateX(-17u)}
+#torn{left:0;top:0;width:390u;height:560u;pointer-events:none}
+#torn i{pointer-events:auto}
+#torn .de{left:20u;top:158u;width:64u;font-size:64u;line-height:64u;font-weight:800}
+#torn .m{left:84u;top:196u;width:210u;font-size:210u;line-height:210u;font-weight:800;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
+#torn .u{left:186u;top:380u;width:200u;font-size:200u;line-height:200u;font-weight:800;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
+#torn .rb{left:300u;top:212u;width:28u;font-size:28u;line-height:27u;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
+#torn.r .m,#torn.r .rb{transform:translateX(20u)}#torn.l .u{transform:translateX(-20u)}
+#sentence{height:566u;background:#efeadf;color:#17120e}
+#sentence .slip .h{transform:translateX(-22u)}#sentence .slip .rb{transform:translateX(-22u)}
+#sentence .sway .h,#sentence .sway .rb{animation:sway 5s ease-in-out}
+@keyframes sway{0%,100%{transform:translateX(-22u)}20%{transform:translateX(6u)}42%{transform:translateX(-26u)}64%{transform:translateX(4u)}}
+#poem{height:960u;background:#a89079;color:#120d09;--red:#7a0700}
+.stray .h{transform:translateX(-20u)}
+#kanji{height:544u;background:#1f3328;color:#f1ecdc;--red:#ff7d50}
+/* 迷, then a place kept exactly one character wide, then the child */
+#maigo{left:14u;top:18u;width:362u;height:150u;font-weight:800}
+#maigo .a,#maigo .b{width:120u;font-size:120u;line-height:120u;top:28u}
+#maigo .a{left:0}#maigo .b{left:242u;transition:transform 2.6s cubic-bezier(.4,.05,.25,1)}
+#maigo .rb{top:0;font-size:22u;line-height:26u}
+#maigo i.b:not(.rb){color:#a9ad99}
+#maigo.home .b{transform:translateX(-121u);transition-duration:.8s}
+#others{height:500u;background:#27496b;color:#f4efe2;--red:#ff8a60}
+#others .slip .rb,#others .slip .h{transform:translateX(-32u)}
+/* each step down is shorter than the last, and then it doesn't go on */
+#hold{left:20u;top:14u;width:72u;height:340u;font-weight:600}
+#hold i{left:0;width:72u;font-size:72u;line-height:72u}
+#hold i:nth-child(2){top:120u}#hold i:nth-child(3){top:203u}#hold i:nth-child(4){top:270u}
+#credits{color:#d9cfba}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}
+@media (prefers-reduced-motion:reduce){#w *{transition:none!important;animation:none!important}}

@@ -1,0 +1,462 @@
+{
+ "word": "花火",
+ "reading": "はなび",
+ "made_by": "maker-花火",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "Hokusai’s sparklers burn in their bowl and the word stands beside them, in the red of the painted sparks and deeper. Further down the page the same word goes up into the sky.",
+ "acts": "Sparklers spit red over 花火. Crowds come to the river, どかん goes off across a star, 花 stands in a tree in blossom, 火 rises over a fire of flowering branches, and 花火 lights a black sky at the end.",
+ "directions": [
+  {
+   "idea": "The word beside burning sparklers, in the sparks’ red",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Every spark can be seen, so the picture says fireworks before the word is read."
+  },
+  {
+   "idea": "Each character on top of its own sparkler, as the burst",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "花 hid the very sparks it was meant to grow from."
+  },
+  {
+   "idea": "Black characters over the same sparklers",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "They lie over the sparks and put them out."
+  },
+  {
+   "idea": "A red word on a black stencil of white bursts",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Loud, but a pattern: snow or stars could stand there. Kept for the last section."
+  },
+  {
+   "idea": "The word up the trunk of a huge tree in blossom",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "It says 花 and nothing of 火. Kept for the kanji 花."
+  },
+  {
+   "idea": "The word on a great cut star",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Hard to read across brown and white. Kept for the bang."
+  }
+ ],
+ "moves": [
+  "beside-the-burst",
+  "one-giant",
+  "object-fills-the-wall"
+ ],
+ "grounds": [
+  "Hokusai’s paper",
+  "the bowl’s blue",
+  "dark green of a parasol",
+  "pale paper behind the star",
+  "cherry blossom",
+  "the robe’s black",
+  "black stencil paper"
+ ],
+ "season": "summer",
+ "works": [
+  "nmaa-F1904.221",
+  "nmaa-F1903.217",
+  "chsdm-1976-103-69",
+  "chsdm-1941-31-316",
+  "nmaa-F1898.135g",
+  "chsdm-1948-128-37"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "sentence-whole"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.221",
+   "hand": "kagawa-shoseki, red",
+   "chosen": true,
+   "why": "Both characters on the bare paper, every sparkler free beside them."
+  },
+  {
+   "work": "nmaa-F1904.221",
+   "hand": "kagawa-shoseki, red, on the sparks",
+   "chosen": false,
+   "why": "花 covered the pale sparks."
+  },
+  {
+   "work": "nmaa-F1904.221",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "The black puts the sparks out."
+  },
+  {
+   "work": "chsdm-1941-31-316",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "A tree in flower, no fire."
+  },
+  {
+   "work": "chsdm-1948-128-37",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Strong, but a pattern."
+  },
+  {
+   "work": "chsdm-1976-103-69",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "The word is broken up by brown and white."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.221"
+   ],
+   "text": [
+    "花火"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning, use: light your own",
+   "works": [],
+   "text": [
+    "花火",
+    "花火をする"
+   ]
+  },
+  {
+   "id": "show",
+   "role": "use: go to a show",
+   "works": [
+    "nmaa-F1903.217"
+   ],
+   "text": [
+    "花火大会に行く"
+   ]
+  },
+  {
+   "id": "bang",
+   "role": "use: send them up",
+   "works": [
+    "chsdm-1976-103-69"
+   ],
+   "text": [
+    "花火をどかんと打ち上げた。"
+   ]
+  },
+  {
+   "id": "tree",
+   "role": "the kanji 花",
+   "works": [
+    "chsdm-1941-31-316"
+   ],
+   "text": [
+    "花",
+    "花見"
+   ]
+  },
+  {
+   "id": "fire",
+   "role": "the kanji 火, and 火花",
+   "works": [
+    "nmaa-F1898.135g"
+   ],
+   "text": [
+    "火",
+    "火花"
+   ]
+  },
+  {
+   "id": "sky",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-128-37"
+   ],
+   "text": [
+    "空は花火で光り輝いていた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "花火 はなび: fireworks, both the kind you hold and the kind in the sky",
+   "source": "JMdict in Bunki dictionary, studio context 花火, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "花火をする often means setting off small fireworks yourself",
+   "source": "JMdict in Bunki dictionary, studio context 花火, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The things burning in the bowl are sparklers",
+   "source": "The museum’s title, Sparklers, crab and bulb, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.221 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "花火大会に行く go to a fireworks show",
+   "source": "JMdict in Bunki dictionary, studio context 花火, example phrases",
+   "kind": "fact"
+  },
+  {
+   "says": "In Edo, crowds came in summer and big fireworks went up near Ryōgoku Bridge",
+   "source": "精選版日本国語大辞典 花火, 隅田川の両国橋付近で大花火をあげるようになった, https://kotobank.jp/word/%E8%8A%B1%E7%81%AB-115692 (read 2026-12-24); National Diet Library, https://jpsearch.go.jp/gallery/ndl-jQAZK4a6rAn (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows Ryōgoku Bridge and people walking to and from it",
+   "source": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.217 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "花火をどかんと打ち上げた。 They set off fireworks with a great bang.",
+   "source": "JMdict in Bunki dictionary, studio context 花火, example bank, sentence 7204",
+   "kind": "fact"
+  },
+  {
+   "says": "花 flower, on カ, kun はな",
+   "source": "JMdict in Bunki dictionary, studio context 花火, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "花見 はなみ cherry-blossom viewing",
+   "source": "JMdict in Bunki dictionary, studio context 花見",
+   "kind": "fact"
+  },
+  {
+   "says": "火 fire, on カ, kun ひ; び in はなび",
+   "source": "JMdict in Bunki dictionary, studio context 花火, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "The fire is of flowering branches",
+   "source": "The museum’s title, Buddhist allegory of a priest burning cherry branches, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.135g (read 2026-12-24); seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "火花 ひばな a spark",
+   "source": "JMdict in Bunki dictionary, studio context 火花; デジタル大辞泉, https://kotobank.jp/word/%E7%81%AB%E8%8A%B1-120484 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "空は花火で光り輝いていた。 The sky was ablaze with fireworks.",
+   "source": "JMdict in Bunki dictionary, studio context 花火, example bank, sentence 7203",
+   "kind": "fact"
+  },
+  {
+   "says": "The blossom street is by Hiroshige II, 1862",
+   "source": "江戸名勝図会 吉原, 歌川広重（二代）/画, 文久2年（1862）閏8月, https://ndlsearch.ndl.go.jp/en/books/R100000094-I905 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [
+  {
+   "id": "cma-1940.986",
+   "for": "花火大会",
+   "must_show": "Hiroshige’s fireworks at Ryōgoku. The museum’s site couldn’t be reached from here."
+  }
+ ],
+ "changed": "All the pictures are cropped. 花火 was laid on the bare paper beside Hokusai’s sparklers, どかん over the star stencil, 花 over the tree in blossom, 火 over the smoke in the fan painting, and 花火で over the punched stencil. The museum gives the blossom print to the first Hiroshige; the National Diet Library gives it to Hiroshige II, 1862, and this page follows the library.",
+ "not_checked": [
+  "No native reader has seen the page. Both sentences come from the example bank.",
+  "The holder’s own pages for the three Cooper Hewitt works weren’t opened: holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "No picture of a firework in the sky could be reached from here, so 花火大会 has the crowd at the bridge."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "hiroshige-ii",
+    "name": "Utagawa Hiroshige II",
+    "ja": "二代歌川広重",
+    "lived": "1826-1869",
+    "does": "print designer"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "beside-the-burst",
+    "does": "The word stands on the bare paper beside the thing that bursts, in the colour of the burst.",
+    "how": "Crop so the whole burst shows, set the word in a column on the bare side, and take the ink from the sparks, a little deeper.",
+    "state": "trial",
+    "seen_in": "花火: Hokusai’s sparklers in a bowl",
+    "watch": "Never on the sparks: they’re pale and thin, and a big character puts them out."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.221",
+    "title": "Sparklers, crab and bulb",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.221",
+    "page": "https://asia.si.edu/object/F1904.221/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "sparklers",
+     "bowl",
+     "sparks"
+    ],
+    "acts": "Sparklers spit red in a blue and white bowl.",
+    "crop": "1391,13,1787,2347: the right half",
+    "px": "3300 across",
+    "watch": "A rake-shaped thing on the left runs off the crop."
+   },
+   {
+    "id": "nmaa-F1903.217",
+    "title": "Ryogoku Bridge",
+    "maker": "unknown",
+    "maker_as_given": "Utagawa Toyoharu (1735-1814)",
+    "date": "early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.217",
+    "page": "https://asia.si.edu/object/F1903.217/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; small shop signs",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "crowd",
+     "river",
+     "boats"
+    ],
+    "acts": "A crowd streams to and from the bridge.",
+    "crop": "1400,82,1045,896",
+    "px": "2537 across",
+    "watch": "Only 2537 across for a very wide painting: no crop under 1000."
+   },
+   {
+    "id": "chsdm-1976-103-69",
+    "title": "Circle and Star Motif",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "mid 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-69",
+    "page": "https://collection.cooperhewitt.org/objects/155949/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "star",
+     "circles",
+     "teeth"
+    ],
+    "acts": "A white star bursts between dark circles.",
+    "crop": "1420,450,1690,1905",
+    "px": "4476 across",
+    "watch": "The top and bottom rows are cut off by the stencil’s own edge."
+   },
+   {
+    "id": "chsdm-1941-31-316",
+    "title": "Spring Festival",
+    "maker": "hiroshige-ii",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1862",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-316",
+    "page": "https://collection.cooperhewitt.org/objects/74777/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print; its own title box",
+    "state": "checked",
+    "shows": [
+     "tree",
+     "blossom",
+     "street",
+     "crowd",
+     "lanterns"
+    ],
+    "acts": "One huge tree in blossom fills a street of people.",
+    "crop": "215,365,2575,3875",
+    "px": "2986 across",
+    "watch": "The title box stands in the upper right corner. The museum gives it to the first Hiroshige, 1797–1858; the National Diet Library gives the print with this title box to Hiroshige II, 1862."
+   },
+   {
+    "id": "nmaa-F1898.135g",
+    "title": "Buddhist allegory of a priest burning cherry branches",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.135g",
+    "page": "https://asia.si.edu/object/F1898.135g/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; signature and seals",
+    "state": "checked",
+    "shows": [
+     "fire",
+     "smoke",
+     "blossom",
+     "axe"
+    ],
+    "acts": "Flowering branches burn, and a man leans back to follow the smoke.",
+    "crop": "1315,375,1635,1052",
+    "px": "3667 across",
+    "watch": "A fan: keep clear of its curved edges."
+   },
+   {
+    "id": "chsdm-1948-128-37",
+    "title": "Punch-Carving Pattern",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-128-37",
+    "page": "https://collection.cooperhewitt.org/objects/97831/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "bursts",
+     "dots",
+     "black"
+    ],
+    "acts": "Row after row of small white bursts on black.",
+    "crop": "900,560,2100,1290",
+    "px": "4972 across",
+    "watch": "Some of the bursts are torn at the edge."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 780327,
+  "minutes": 12,
+  "tries": 2
+ },
+ "line": "Fire that opens like a flower, in a bowl at your feet or all over the sky.",
+ "hands": [
+  "kagawa-shoseki",
+  "kokutei-1918",
+  "nakabayashi-gochiku",
+  "yuji-boku"
+ ],
+ "also_red": [],
+ "plan_changes": [
+  "The word moved off the sparks to the bare paper beside them: 花 had hidden them.",
+  "火 moved up off the burning branches so that they show.",
+  "The blossom print is credited to Hiroshige II, 1862, after the National Diet Library.",
+  "花, 火 and で in the closing were set apart; 花 used to run into 火."
+ ]
+}

@@ -1,0 +1,17 @@
+/* まっすぐ. The word is written on the road. Every ground is a tone of the work beside it. */
+html, body { background: #14243b; }
+body { color: #17181a; }
+#open { height: 640u; background: #d5c2a6; }
+#meaning { height: 386u; background: #dcc7a8; }
+.say { position: absolute; left: 306u; top: 146u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#home { height: 640u; background: #ac9775; }
+#back { height: 577u; background: #e7b26c; }
+#cedar { height: 948u; background: #c79a45; }
+#cedar img + .v { color: #fff8ea; }
+#kanji { height: 927u; background: #3e2b28; color: #f6efe0; }
+#big { left: 40u; top: 180u; width: 310u; height: 350u; cursor: pointer; }
+#bamboo { height: 842u; background: #2b3323; color: #f4ead6; }
+#bamboo .v .h { color: var(--red-on-dark); }
+#fuji { height: 1241u; background: #f1d3ac; }
+#credits { color: #cfd3d6; } #credits b { color: #f4ead6; font-weight: 600; }

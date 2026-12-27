@@ -1,0 +1,17 @@
+/* 対立. Two sides on every screen, and the word where they meet. Every ground is a tone of the work on it. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 780u; background: #b59b6b; }
+#meaning { height: 326u; background: #d0ba8e; }
+.say { position: absolute; left: 20u; top: 254u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#views { height: 635u; background: #2f2c29; color: #f6eedb; }
+#rift { height: 746u; background: #26405a; }
+#rift .v:last-of-type, #rift .gm { color: #f6eedb; }
+#pair { height: 662u; background: #3a352f; color: #f6eedb; }
+#big1 { left: 210u; top: 8u; width: 160u; height: 140u; cursor: pointer; }
+#stand { height: 674u; background: #d8c9b4; }
+#big2 { left: 14u; top: 50u; width: 356u; height: 336u; cursor: pointer; }
+#bout { height: 832u; background: #d9b98d; }
+#views .h { color: var(--red-on-dark); }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

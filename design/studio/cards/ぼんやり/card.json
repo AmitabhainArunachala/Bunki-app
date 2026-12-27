@@ -1,0 +1,443 @@
+{
+ "word": "ぼんやり",
+ "reading": "ぼんやり",
+ "made_by": "maker-ぼんやり",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is the dim thing a man is trying to make out: it stands in the painted haze like the mountain, sharp at its first letter and nearly gone at its last, and he shades his eyes to see it.",
+ "acts": "ぼんやり comes into the picture sharp and the haze takes it. After it somebody stares at peonies with an open mouth, far pines go pale beside near ones, a tarnished moon glows, Fuji hangs in cloud like a half-remembered dream, a pipe is forgotten in a hand, and someone looks up to find the day gone.",
+ "directions": [
+  {
+   "idea": "The word stands in the haze where the mountain loses its foot, and a man shades his eyes to read it",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for dim can be what he is squinting at."
+  },
+  {
+   "idea": "The word over Hokusai’s man who stares at peonies",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "He is ぼんやり himself, but black letters over him are a title. Kept for the second screen."
+  },
+  {
+   "idea": "The word behind the pines of an ink painting, as grey as the farthest of them",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "True to the word, but slow to read and no person in it."
+  },
+  {
+   "idea": "Fuji as a paler shape and the word as pale as Fuji",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The first idea anyone has, and a word pale on pale can’t be read at a glance."
+  }
+ ],
+ "moves": [
+  "lost-in-the-haze",
+  "object-fills-the-wall",
+  "bare-ground",
+  "one-giant"
+ ],
+ "grounds": [
+  "hazy grey and gold paper",
+  "deep green",
+  "grey silk bands",
+  "bare paper",
+  "tarnished dark ground",
+  "ochre silk",
+  "brown",
+  "dusk paper"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.204-205",
+  "nmaa-F1903.216",
+  "nmaa-F1896.40a-c",
+  "nmaa-F1898.50",
+  "nmaa-F1904.386",
+  "nmaa-F1898.429"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.204-205",
+   "hand": "yuji-syuku, dark at the top and dissolving in the painted haze",
+   "chosen": true,
+   "why": "The word is what he is trying to see, and it still reads at once."
+  },
+  {
+   "work": "nmaa-F1904.204-205",
+   "hand": "yuji-syuku, all black",
+   "chosen": false,
+   "why": "Strong, but a title: 遠い could stand there."
+  },
+  {
+   "work": "nmaa-F1904.204-205",
+   "hand": "yuji-syuku, two giant columns",
+   "chosen": false,
+   "why": "Bigger, but the letters collide and the order isn’t clear."
+  },
+  {
+   "work": "nmaa-F1903.216",
+   "hand": "yuji-boku, a little paler in the pale bands",
+   "chosen": false,
+   "why": "A wonderful face, but any word fits over it."
+  },
+  {
+   "work": "nmaa-F1896.40a-c",
+   "hand": "yuji-boku, grey, behind the pines",
+   "chosen": false,
+   "why": "Too slow to read."
+  },
+  {
+   "work": "nmaa-F1904.204-205",
+   "hand": "yuji-syuku, black, beside the moon panel",
+   "chosen": false,
+   "why": "A title in a sky. Kept for the last screen."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.204-205"
+   ],
+   "text": [
+    "ぼんやり"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "ぼんやり"
+   ]
+  },
+  {
+   "id": "gaze",
+   "role": "use: look at something with an absent mind",
+   "works": [
+    "nmaa-F1903.216"
+   ],
+   "text": [
+    "花をぼんやり眺める"
+   ]
+  },
+  {
+   "id": "pines",
+   "role": "use: seen dimly, and its opposite",
+   "works": [
+    "nmaa-F1896.40a-c"
+   ],
+   "text": [
+    "ぼんやり",
+    "はっきり",
+    "遠くの松がぼんやり見える"
+   ]
+  },
+  {
+   "id": "moon",
+   "role": "use: a dim light",
+   "works": [
+    "nmaa-F1898.50"
+   ],
+   "text": [
+    "月がぼんやり光る"
+   ]
+  },
+  {
+   "id": "dream",
+   "role": "use: a hazy memory",
+   "works": [
+    "nmaa-F1904.386"
+   ],
+   "text": [
+    "夢をぼんやり覚えている"
+   ]
+  },
+  {
+   "id": "idle",
+   "role": "use: with する",
+   "works": [
+    "nmaa-F1898.429"
+   ],
+   "text": [
+    "ぼんやりする"
+   ]
+  },
+  {
+   "id": "dusk",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1904.204-205"
+   ],
+   "text": [
+    "ぼんやりしていたら、日が暮れていた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "ぼんやり: dimly, vaguely; absent-mindedly, lost in thought. An adverb, and a する verb",
+   "source": "Bunki dictionary, studio context ぼんやり; デジタル大辞泉 ぼんやり, 物の形や色などがはっきりせず and 気持ちが集中しないさま, https://kotobank.jp/word/%E3%81%BC%E3%82%93%E3%82%84%E3%82%8A (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "花をぼんやり眺める gaze blankly at the flowers",
+   "source": "Bunki dictionary, studio context ぼんやり has 窓の外をぼんやり眺める; the thing in view takes を, Bunki dictionary, studio context 眺める",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hokusai’s painting a man looks at potted peonies",
+   "source": "The museum’s title, A Seated Man Looking at Potted Peonies, in design/studio/shelf/works.tsv; seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "はっきり is clearly, the opposite of ぼんやり",
+   "source": "Bunki dictionary, studio context はっきり, はっきり見える be clearly visible; デジタル大辞泉 ぼんやり, はっきりせず, https://kotobank.jp/word/%E3%81%BC%E3%82%93%E3%82%84%E3%82%8A (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "遠くの松がぼんやり見える the far pines show dimly",
+   "source": "Bunki dictionary, studio context ぼんやり has ぼんやりと見える; デジタル大辞泉 has 島影がぼんやり（と）見える, https://kotobank.jp/word/%E3%81%BC%E3%82%93%E3%82%84%E3%82%8A (read 2026-12-24); 山が遠くにぼんやり見える at https://ono.jepang.org/en/entry/bonyari-1011920 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "月がぼんやり光る the moon glows dimly",
+   "source": "精選版日本国語大辞典 ぼんやり ①, ぼけていてはっきりしないさま, of a lamp that burns ぼんやり, https://kotobank.jp/word/%E3%81%BC%E3%82%93%E3%82%84%E3%82%8A (read 2026-12-24); 霧の中にぼんやりした光が見えた at https://ono.jepang.org/en/entry/bonyari-1011920",
+   "kind": "fact"
+  },
+  {
+   "says": "夢をぼんやり覚えている have a dim memory of a dream",
+   "source": "子供の頃の出来事をぼんやり覚えている at https://ono.jepang.org/en/entry/bonyari-1011920 (read 2026-12-24); デジタル大辞泉 記憶がぼんやり（と）している, https://kotobank.jp/word/%E3%81%BC%E3%82%93%E3%82%84%E3%82%8A (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "ぼんやりする space out, daydream",
+   "source": "Bunki dictionary, studio context ぼんやり, With する, this often describes zoning out",
+   "kind": "fact"
+  },
+  {
+   "says": "ぼんやりしていたら、日が暮れていた。 I was lost in thought, and the day was gone.",
+   "source": "Written for this page. 日が暮れる it gets dark, Bunki dictionary, studio context 暮れる",
+   "kind": "fact"
+  },
+  {
+   "says": "The first and the last picture come from Hokusai’s Six Tama Rivers, 1833",
+   "source": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.204-205 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. ぼんやり was laid into the haze of the first painting and grows paler downwards; for a moment at the start it is shown sharp. Printed type lies on the peony painting, the pines, the moon screen, Mount Fuji and the last painting.",
+ "not_checked": [
+  "ぼんやりしていたら、日が暮れていた。, 月がぼんやり光る, 花をぼんやり眺める, 遠くの松がぼんやり見える and 夢をぼんやり覚えている as set here have not been seen by a native reader.",
+  "The museum tags the pine painting, F1896.40a-c, with the topic “forgery” but names Komai Genki as its artist without a reservation. The page follows the artist line.",
+  "Which of the six rivers the first and last panels stand for is not said on the page, because the museum doesn’t say.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "okyo",
+    "name": "Maruyama Ōkyo",
+    "ja": "円山応挙",
+    "lived": "1733-1795",
+    "does": "painter"
+   },
+   {
+    "id": "genki",
+    "name": "Komai Genki",
+    "ja": "駒井源琦",
+    "lived": "1747-1797",
+    "does": "painter"
+   },
+   {
+    "id": "choshun",
+    "name": "Miyagawa Chōshun",
+    "ja": "宮川長春",
+    "lived": "1683-1753",
+    "does": "painter"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "lost-in-the-haze",
+    "does": "The word stands in the painted haze of a picture, sharp at its first letter and nearly gone at its last, and a figure strains to see it.",
+    "how": "Find a figure who looks up into haze. Lay the letters there and lower the ink letter by letter, each paler at its foot, as the painter’s own mountain is.",
+    "state": "trial",
+    "seen_in": "ぼんやり: Hokusai’s man with a hand to his brow",
+    "watch": "The last letter still needs about a third of the ink, or the word is not read."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.204-205",
+    "title": "Six Tama Rivers",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1833",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.204-205",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.204-205",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "man",
+     "brushwood",
+     "mountain",
+     "haze",
+     "moon",
+     "armrest"
+    ],
+    "acts": "A man shades his eyes and looks up into haze; on another panel someone leans back under a full moon.",
+    "crop": "Second and fourth of the six figure panels, from the left",
+    "px": "24552 across",
+    "watch": "The second panel holds the title, signature and seal at the lower left."
+   },
+   {
+    "id": "nmaa-F1903.216",
+    "title": "A Seated Man Looking at Potted Peonies",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.216",
+    "page": "https://asia.si.edu/object/F1903.216/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "man",
+     "peony",
+     "pot",
+     "haze"
+    ],
+    "acts": "A man sits with his chin up and his mouth open and looks at flowers.",
+    "crop": "400,1440,1500,2200",
+    "px": "1950 across",
+    "watch": "The signature stands at the lower left."
+   },
+   {
+    "id": "nmaa-F1896.40a-c",
+    "title": "Landscape with hill, trees, and moonrise",
+    "maker": "genki",
+    "maker_as_given": "Komai Genki 駒井源琦 (1747-1797)",
+    "date": "1747-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1896.40a-c",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1896.40a-c",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "pine",
+     "hill",
+     "mist",
+     "moon"
+    ],
+    "acts": "Pines on a slope go from dark to almost nothing.",
+    "crop": "500,470,2400,2500",
+    "px": "5600 across",
+    "watch": "The museum tags it “forgery” under topics, but names Komai Genki as the artist."
+   },
+   {
+    "id": "nmaa-F1898.50",
+    "title": "Moon Over a Moor",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 17th-early 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.50",
+    "page": "https://asia.si.edu/object/F1898.50/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text",
+    "state": "checked",
+    "shows": [
+     "moon",
+     "bush clover",
+     "bellflower",
+     "grass"
+    ],
+    "acts": "A great tarnished moon sinks behind a flowering bush.",
+    "crop": "1500,95,1105,1195",
+    "px": "2964 across",
+    "watch": "The folds between the panels are black lines."
+   },
+   {
+    "id": "nmaa-F1904.386",
+    "title": "Mount Fuji",
+    "maker": "okyo",
+    "maker_as_given": "Maruyama Okyo 円山応挙 (1733-1795)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.386",
+    "page": "https://asia.si.edu/object/F1904.386/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "Mount Fuji",
+     "cloud",
+     "geese"
+    ],
+    "acts": "Fuji is bare silk with dark cloud round it and nothing under it.",
+    "crop": "440,225,1100,1525",
+    "px": "2537 across",
+    "watch": "Inscription and seals at the lower left; a red stain on the right flank."
+   },
+   {
+    "id": "nmaa-F1898.429",
+    "title": "Landscape: a yujo sitting on a bench",
+    "maker": "choshun",
+    "maker_as_given": "Miyagawa Choshun 宮川長春 (1683-1753)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.429",
+    "page": "https://asia.si.edu/object/F1898.429/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "pipe",
+     "bench",
+     "willow",
+     "stream"
+    ],
+    "acts": "A woman sits alone with lowered eyes, a long pipe idle in her hand.",
+    "crop": "985,262,1040,1470",
+    "px": "2537 across",
+    "watch": "The signature stands on the tree at the right."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 508856,
+  "minutes": 20,
+  "tries": 2
+ },
+ "line": "The view is hazy, or the mind is, and nothing has a clear edge.",
+ "hands": [
+  "yuji-syuku"
+ ]
+}

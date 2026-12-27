@@ -1,0 +1,478 @@
+{
+ "word": "大きい",
+ "reading": "おおきい",
+ "made_by": "maker-大きい",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is a giant. 大 stands on its own two legs over a red temple gate, and people with umbrellas walk in under it. In every section after it something is too big for the sheet it is on.",
+ "acts": "大 stands over a temple gate with the gate between its legs. A shrine gate runs off its print, an elephant fills its paper from side to side, a tiger opens its mouth over the largest type on the page, 大 stands three times on shop curtains, one pine spreads over a bay above tiny people, and big crabs sit among tiny ones.",
+ "directions": [
+  {
+   "idea": "大 as a giant astride a temple gate, with people walking in under it",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "Only a character with two legs can stand over a gate, and only big makes the gate a toy."
+  },
+  {
+   "idea": "大 beside a shrine gate that runs off its print",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The gate is the big thing and the word is only its neighbour. It comes back as the first use."
+  },
+  {
+   "idea": "大きい in the dusk over a traveller by a tall tree",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Handsome, but 高い or 夕方 could stand there."
+  },
+  {
+   "idea": "大 on Mount Fuji, legs along the slopes",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "The folds of the screen cut the word, and 山 would do as well."
+  }
+ ],
+ "moves": [
+  "stands-astride",
+  "one-giant",
+  "object-fills-the-wall",
+  "far-is-small"
+ ],
+ "grounds": [
+  "snow and pale green sky",
+  "temple red",
+  "cream sky over a harbour",
+  "aged paper",
+  "black of a tiger’s stripes",
+  "shop-curtain blue",
+  "sky over a bay",
+  "gold silk over dark"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1941-31-291",
+  "chsdm-1941-31-236",
+  "nmaa-F1904.415",
+  "nmaa-F1905.262",
+  "chsdm-1941-31-300",
+  "chsdm-1941-31-263",
+  "nmaa-F1902.254"
+ ],
+ "texts": [
+  "miyazawa-yamanashi-1923"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "idea-to-the-foot",
+  "printed-form-too",
+  "words-need-life",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-291",
+   "hand": "yuji-boku for 大, as wide as the screen, yuji-syuku for きい",
+   "chosen": true,
+   "why": "The red gate stands whole between the legs and people walk under. It is big before you can read it. The two kana come from the sister face, whose い stands closer."
+  },
+  {
+   "work": "chsdm-1941-31-291",
+   "hand": "taisho-kanban-moji for 大, kokutei-1918-2 for きい",
+   "chosen": false,
+   "why": "Heavier still, but the legs cover the gate and the kana are another hand."
+  },
+  {
+   "work": "chsdm-1941-31-236",
+   "hand": "yuji-boku behind the gate post",
+   "chosen": false,
+   "why": "Boats, people and post crowd the word."
+  },
+  {
+   "work": "nmaa-F1904.186",
+   "hand": "yuji-boku in the dusk",
+   "chosen": false,
+   "why": "The word hangs in the air and doesn’t do anything."
+  },
+  {
+   "work": "nmaa-F1902.94",
+   "hand": "yuji-boku on Mount Fuji",
+   "chosen": false,
+   "why": "The screen’s folds run through the strokes."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-291"
+   ],
+   "text": [
+    "大きい"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "大きい"
+   ]
+  },
+  {
+   "id": "gate",
+   "role": "use: before a noun",
+   "works": [
+    "chsdm-1941-31-236"
+   ],
+   "text": [
+    "大きい鳥居"
+   ]
+  },
+  {
+   "id": "elephant",
+   "role": "use: a body",
+   "works": [
+    "nmaa-F1904.415"
+   ],
+   "text": [
+    "象は体が大きい"
+   ]
+  },
+  {
+   "id": "tiger",
+   "role": "use: a voice",
+   "works": [
+    "nmaa-F1905.262"
+   ],
+   "text": [
+    "声が大きい"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji 大, and a name with it",
+   "works": [
+    "chsdm-1941-31-300"
+   ],
+   "text": [
+    "大",
+    "大丸"
+   ]
+  },
+  {
+   "id": "tree",
+   "role": "a word with 大 read タイ",
+   "works": [
+    "chsdm-1941-31-263"
+   ],
+   "text": [
+    "大木"
+   ]
+  },
+  {
+   "id": "crabs",
+   "role": "the opposite, and a sentence",
+   "works": [
+    "nmaa-F1902.254"
+   ],
+   "text": [
+    "やっぱり僕の方大きいよ。",
+    "僕の方が大きい",
+    "大きい",
+    "小さい"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "大きい おおきい: big; with 声 it means loud",
+   "source": "JMdict in Bunki dictionary, studio context 大きい",
+   "kind": "fact"
+  },
+  {
+   "says": "A body and a voice can be 大きい: からだの大きい人, 声が大きい",
+   "source": "デジタル大辞泉 大きい 1 and 2, https://kotobank.jp/word/%E5%A4%A7%E3%81%8D%E3%81%84-449759 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "大きな goes before a noun, with the same meaning",
+   "source": "JMdict in Bunki dictionary, studio context 大きい, not the same: 大きな",
+   "kind": "fact"
+  },
+  {
+   "says": "鳥居 とりい: the archway of a Shinto shrine; 大きい鳥居 a big one",
+   "source": "JMdict in Bunki dictionary, studio context 鳥居; 日本全国の大きい鳥居BEST5, https://www.tsunagujapan.com/ja/wow_02568/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "体 からだ body; 象は体が大きい elephants have big bodies",
+   "source": "デジタル大辞泉 大きい 1, からだの大きい人, https://kotobank.jp/word/%E5%A4%A7%E3%81%8D%E3%81%84-449759 (read 2026-12-24); JMdict in Bunki dictionary, studio context 体; 体が大きいゾウは…, https://zatsuneta.com/archives/006252.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "声が大きい have a loud voice",
+   "source": "JMdict in Bunki dictionary, studio context 大きい, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "大 is read ダイ, タイ, and おお in おおきい",
+   "source": "JMdict in Bunki dictionary, studio context 大きい, kanji entry; https://en.wiktionary.org/wiki/%E5%A4%A7 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "大 shows a person with arms stretched wide",
+   "source": "https://en.wiktionary.org/wiki/%E5%A4%A7, glyph origin: a person 人 with arms stretched out as far as possible (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The shop in the print is Daimaru, and its sign is 大 in a ring",
+   "source": "https://www.nippon.com/ja/guide-to-japan/gu004078/ (「大」の字を丸で囲んだ屋号紋; 大丸屋, a kimono shop in 大伝馬町; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "大木 たいぼく: a huge tree",
+   "source": "デジタル大辞泉 大木, 大きな木。大樹。巨木。, https://kotobank.jp/word/%E5%A4%A7%E6%9C%A8-558378 (read 2026-12-24); JMdict in Bunki dictionary, studio context 大木",
+   "kind": "fact"
+  },
+  {
+   "says": "小さい ちいさい: small",
+   "source": "JMdict in Bunki dictionary, studio context 小さい",
+   "kind": "fact"
+  },
+  {
+   "says": "やっぱり僕の方大きいよ。 is said when two young crabs compare their bubbles in やまなし by Miyazawa Kenji, printed on 8 April 1923. It leaves out the が of 僕の方が",
+   "source": "青空文庫, https://www.aozora.gr.jp/cards/000081/files/46605_31178.html (岩手毎日新聞, 1923; read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over Hiroshige’s snowy temple, with the umbrellas at the right left in front of it. Type also stands on the harbour print, the elephant, the pine and the crabs.",
+ "not_checked": [
+  "No native reader has seen the page. 象は体が大きい was written for it.",
+  "The English of Miyazawa’s line is ours.",
+  "The museums’ own pages for the seven works weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "The calligrapher behind Yuji Boku is named from Google Fonts, not from the type foundry.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "miyazawa-kenji",
+    "name": "Miyazawa Kenji",
+    "ja": "宮沢賢治",
+    "lived": "1896-1933",
+    "does": "writer of poems and children’s stories",
+    "known_for": "やまなし, in which two young crabs talk under a stream"
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1941-31-291",
+    "title": "Asakua Temple, No 99 from One Hundred Famous Views of Edo (Asakua Kinryuzan) (the museum’s spelling; the place is Asakusa)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1856",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-291",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74749",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "temple gate",
+     "umbrellas",
+     "lantern"
+    ],
+    "acts": "A red temple gate stands small at the end of a snowy avenue, with people no bigger than seeds.",
+    "crop": "1150,1640,1420,2330: under the lantern, left of the pagoda and the signature",
+    "px": "3080 across",
+    "watch": "The lantern above carries a temple crest and large letters, and the signature box is at the lower right."
+   },
+   {
+    "id": "chsdm-1941-31-236",
+    "title": "Miya: Atsuta Terminal of the Shichiri Ferry (Miya: Atsuta no eki Shichri no wata)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "undated",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-236",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74688",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "torii",
+     "harbour",
+     "boats",
+     "people"
+    ],
+    "acts": "A gate is too big for the print: one post and part of the top fit.",
+    "crop": "900,890,1750,3390",
+    "px": "3177 across",
+    "watch": "Title boxes at the top right, signature box at the lower left."
+   },
+   {
+    "id": "nmaa-F1904.415",
+    "title": "Fugen Bosatsu seated on an elephant",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.415",
+    "page": "https://asia.si.edu/object/F1904.415/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; the only text is the signature, if any",
+    "state": "checked",
+    "shows": [
+     "elephant",
+     "bodhisattva",
+     "halo",
+     "lotus"
+    ],
+    "acts": "An elephant lies down under a seated figure and fills the sheet from side to side.",
+    "crop": "40,20,2440,3230",
+    "px": "2526 across",
+    "watch": "The edges of the sheet are uneven."
+   },
+   {
+    "id": "nmaa-F1905.262",
+    "title": "Zhong Kui (Shoki) on a tiger",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "16th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.262",
+    "page": "https://asia.si.edu/object/F1905.262/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; the only text is the signature, if any",
+    "state": "checked",
+    "shows": [
+     "tiger",
+     "open mouth",
+     "paw"
+    ],
+    "acts": "A tiger opens its mouth wide.",
+    "crop": "1580,4430,1600,1700: the tiger without its rider",
+    "px": "3248 across",
+    "watch": "The rider’s robe hangs over the tiger’s back."
+   },
+   {
+    "id": "chsdm-1941-31-300",
+    "title": "Drapery Land on Odemma Street (Odemma-cho, Gofuku-dana) From the Series One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-300",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74760",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "shop curtains",
+     "大",
+     "ring",
+     "street"
+    ],
+    "acts": "大 in a ring, three times over, on the curtains of a shop.",
+    "crop": "385,1930,1162,1010",
+    "px": "3158 across",
+    "watch": "Signature box at the lower left."
+   },
+   {
+    "id": "chsdm-1941-31-263",
+    "title": "Typical Scene on the Tokaido",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "undated",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-263",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74719",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "pine tree",
+     "bay",
+     "people",
+     "bench"
+    ],
+    "acts": "One pine spreads over a whole bay, and the people at its foot are smaller than its roots.",
+    "crop": "182,402,1886,2967",
+    "px": "2901 across",
+    "watch": "Title boxes at the top right and the signature box at the lower left are outside the crop."
+   },
+   {
+    "id": "nmaa-F1902.254",
+    "title": "Crustaceans",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1825-1830",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.254",
+    "page": "https://asia.si.edu/object/F1902.254/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; the only text is the signature, if any",
+    "state": "checked",
+    "shows": [
+     "crabs",
+     "horseshoe crab",
+     "weed"
+    ],
+    "acts": "A few big crabs sit in a crowd of tiny ones.",
+    "crop": "1610,3476,2190,2500",
+    "px": "4560 across",
+    "watch": "Signature at the lower left."
+   }
+  ],
+  "texts": [
+   {
+    "id": "miyazawa-yamanashi-1923",
+    "author": "miyazawa-kenji",
+    "where": "やまなし, 二 十二月, 岩手毎日新聞, 8 April 1923",
+    "original": "やっぱり僕の方大きいよ。",
+    "reading": "やっぱり ぼくの ほう おおきいよ",
+    "sense": "Mine’s bigger, you see.",
+    "source": "https://www.aozora.gr.jp/cards/000081/files/46605_31178.html",
+    "terms": "Public domain in Japan",
+    "japanese": "A Japanese writer, printed in a Japanese newspaper",
+    "state": "checked"
+   }
+  ],
+  "moves": [
+   {
+    "id": "stands-astride",
+    "does": "A brushed character that has two legs stands over something real in the picture, which shows whole between them.",
+    "how": "Centre the crop on the thing, set the fork of the strokes above its roof and the feet on its ground line, and put the nearest people back in front of one foot.",
+    "state": "trial",
+    "seen_in": "大きい: 大 over the red gate in Hiroshige’s snow at Asakusa",
+    "watch": "A slim hand leaves the thing visible; a fat one covers it."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 738926,
+  "minutes": 15,
+  "tries": 2
+ },
+ "line": "Something takes up far more room than what is around it.",
+ "hands": [
+  "yuji-boku",
+  "yuji-syuku"
+ ],
+ "plan_changes": [
+  "大木: Hokusai’s traveller by a slim tree went out, since it is the main picture of 寒い and the tree looked thin. Hiroshige’s great pine took its place.",
+  "体が大きい became 象は体が大きい, so that the big body is plainly the elephant’s."
+ ]
+}

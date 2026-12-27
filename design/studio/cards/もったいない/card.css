@@ -1,0 +1,32 @@
+/* もったいない. Good things on the point of being lost. Every flat ground is the darkest ink of the work beside it. */
+html, body { background: #1d1f1c; }
+body { color: #17181a; }
+#open { height: 680u; background: #dedee5; }
+.sc > #ground { left: 262u; top: 488u; width: 128u; visibility: hidden; }
+.sc > #scrap { left: 272u; top: 498u; width: 110u; visibility: hidden; }
+.sc > #ink { left: 275u; top: 461u; width: 115u; visibility: hidden; }
+#cut { left: 0; top: 0; width: 390u; height: 680u; cursor: pointer; }
+/* One more scrap comes away along the tear, slips under the word and lies there. */
+#open.go > #ground, #open.go > #scrap, #open.go > #ink { visibility: visible; }
+#open.go > #scrap { animation: falls 6s linear 1 both; }
+@keyframes falls {
+  0%, 14% { transform: translate(33u, -420u) rotate(-25deg); animation-timing-function: ease-in; }
+  26% { transform: translate(37u, -404u) rotate(-14deg); animation-timing-function: ease-in-out; }
+  47% { transform: translate(8u, -290u) rotate(-42deg); animation-timing-function: ease-in-out; }
+  67% { transform: translate(27u, -170u) rotate(-12deg); animation-timing-function: ease-in-out; }
+  87% { transform: translate(-2u, -34u) rotate(-24deg); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+#meaning { height: 284u; background: #1d1f1c; color: #f1e9d8; }
+.say { position: absolute; left: 20u; top: 223u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#burn { height: 603.5u; background: #e7c18e; }
+#bowl { height: 612u; background: #f1f1f1; }
+#desk { height: 636u; background: #e6d09e; }
+#robe { height: 712u; background: #471712; color: #f6e8c9; --red: #ffab5e; }
+#turn { position: absolute; left: 20u; top: 642u; min-height: 48u; font: 540 20u/26u GME, GM, serif; }
+#ask { text-decoration: underline; text-decoration-thickness: 1u; text-underline-offset: 4u; }
+#peony { height: 763u; background: #aaa28f; --red: #860a00; }
+#rats { height: 1042u; background: #2b1d10; color: #f3e6c4; --red: #ffa24d; }
+#rats > img { top: 246u; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

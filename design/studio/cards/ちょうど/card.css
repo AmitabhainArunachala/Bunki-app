@@ -1,0 +1,20 @@
+/* ちょうど. The word fits the target from rim to rim, and every section below holds something that is just there, just now or just enough. */
+html, body { background: #191a1c; }
+body { color: #17181a; }
+#open { height: 684u; background: #70ac7b; }
+#meaning { height: 406u; background: #f2d6b2; }
+.say { position: absolute; left: 20u; top: 344u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#sail { height: 582u; background: #44aeb8; }
+#birds { height: 557u; background: #3c4846; color: #fbf3e2; }
+#birds .h { color: #ff6a45; }
+#sake { height: 412u; background: #c2ac87; }
+#sake .h { color: #7a0c00; }
+#crane { height: 619u; background: #fffbf3; }
+#crane > img { top: 138u; }
+#seki { height: 590u; background: #47877e; color: #050505; }
+#bridge { height: 886u; background: #163355; color: #fffaf0; }
+#bridge > img { top: 304u; }
+#bridge .h { color: #ff6a45; }
+#bridge .gm { color: #17181a; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

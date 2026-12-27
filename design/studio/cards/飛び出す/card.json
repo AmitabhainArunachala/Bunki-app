@@ -1,0 +1,512 @@
+{
+ "word": "飛び出す",
+ "reading": "とびだす",
+ "made_by": "maker-飛び出す",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is thrown out of the wall with the man: it comes out of the hole, crosses the sill and lands in the garden under his bare foot, and in every section after it something is suddenly outside the place that held it.",
+ "acts": "飛び出す leaps out of the hole in the wall, two characters still on the plaster, one across the sill, one in the garden. Then a snipe is up and out of the reeds, a foot is outside the house, eyes are outside their sockets, a dragon is outside its cloud, and a frog is on the rim of a jar.",
+ "directions": [
+  {
+   "idea": "The word comes out of the broken wall with Kunisada’s actor and ends under his foot in the garden",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The wall, the sill and the garden are the word’s own inside and outside. No other word can cross them there."
+  },
+  {
+   "idea": "The print as a framed picture, with the actor’s foot and sword sticking out of the frame over giant letters",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Loud and clear, but half the screen is flat colour and it looks like a poster."
+  },
+  {
+   "idea": "The word beside the one sparrow that has left the pattern",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "The idea is good and small. The squares break up the letters. Kept for a phrase."
+  },
+  {
+   "idea": "The word around Hokusai’s dragon as it comes out of the cloud",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The word is split in two and only labels the dragon."
+  }
+ ],
+ "moves": [
+  "leaps-out-of-the-picture",
+  "object-fills-the-wall",
+  "behind-the-net",
+  "bare-ground",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "grey plaster and pale paper",
+  "pale paper",
+  "the darkest ink of a painting over its brown silk",
+  "the yellow of the sill",
+  "pale grey photograph",
+  "white openings and brown paper",
+  "tan paper with ink cloud, and its darkest ink",
+  "pale grey behind a blue glaze"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1966-7-30",
+  "nmaa-F1904.372",
+  "chsdm-1980-14-1311",
+  "chsdm-1946-104-8",
+  "nmaa-F1904.276",
+  "nmaa-F1898.446a-b"
+ ],
+ "texts": [
+  "basho-furuike"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": [
+   {
+    "id": "",
+    "take": "",
+    "leave": ""
+   }
+  ]
+ },
+ "openings": [
+  {
+   "work": "chsdm-1966-7-30",
+   "hand": "kusakabe-meikaku 飛, yuji-boku び, kokutei-1918 出, kokutei-1919-kana す, black",
+   "chosen": true,
+   "why": "The word breaks out with him, and his foot stands on it."
+  },
+  {
+   "work": "chsdm-1966-7-30",
+   "hand": "yuji-boku, black on yellow, under a framed print the foot sticks out of",
+   "chosen": false,
+   "why": "Half of it is flat colour."
+  },
+  {
+   "work": "chsdm-1966-7-30",
+   "hand": "yuji-boku, pale on black, under a framed print",
+   "chosen": false,
+   "why": "Heavy, and the print grows small."
+  },
+  {
+   "work": "chsdm-1966-7-30",
+   "hand": "yuji-boku, red, in the print",
+   "chosen": false,
+   "why": "The red sits on top of the print and the last kana is clumsy."
+  },
+  {
+   "work": "chsdm-1948-128-49",
+   "hand": "yuji-boku, red over the squares",
+   "chosen": false,
+   "why": "The squares break up the letters."
+  },
+  {
+   "work": "nmaa-F1904.276",
+   "hand": "yuji-boku, black, two above and two below",
+   "chosen": false,
+   "why": "The word comes apart."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1966-7-30"
+   ],
+   "text": [
+    "飛び出す"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "飛び出す"
+   ]
+  },
+  {
+   "id": "birds",
+   "role": "use: fly up out of a place",
+   "works": [
+    "nmaa-F1904.372"
+   ],
+   "text": [
+    "草むらから飛び出す"
+   ]
+  },
+  {
+   "id": "leg",
+   "role": "the kanji 出, and use: leave a house",
+   "works": [
+    "chsdm-1966-7-30"
+   ],
+   "text": [
+    "出",
+    "家を飛び出す"
+   ]
+  },
+  {
+   "id": "eyes",
+   "role": "use: stick out",
+   "works": [
+    "chsdm-1980-14-1311"
+   ],
+   "text": [
+    "目玉が飛び出す"
+   ]
+  },
+  {
+   "id": "fish",
+   "role": "the kanji 飛",
+   "works": [
+    "chsdm-1946-104-8"
+   ],
+   "text": [
+    "飛",
+    "飛び魚"
+   ]
+  },
+  {
+   "id": "dragon",
+   "role": "use: all of a sudden",
+   "works": [
+    "nmaa-F1904.276"
+   ],
+   "text": [
+    "急に飛び出す"
+   ]
+  },
+  {
+   "id": "frog",
+   "role": "a sentence, and the opposite in a haiku",
+   "works": [
+    "nmaa-F1898.446a-b"
+   ],
+   "text": [
+    "ふたを開けると、かえるが飛び出した。",
+    "古池や蛙飛びこむ水の音",
+    "飛び込む"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "飛び出す とびだす: to jump out, to dash out; a verb; the place one leaves can take を or から",
+   "source": "JMdict in Bunki dictionary, studio context 飛び出す, meaning and usage notes (家を飛び出す, 茂みから飛び出す)",
+   "kind": "fact"
+  },
+  {
+   "says": "草むらから飛び出す くさむらからとびだす fly up out of the grass",
+   "source": "草むら くさむら (thick) grass: プログレッシブ和英中辞典, https://kotobank.jp/jeword/%E8%8D%89%E3%82%80%E3%82%89 (read 2026-12-24); …から飛び出す as in 茂みから飛び出す, Bunki dictionary, studio context 飛び出す, usage notes; to fly out is one of its meanings there",
+   "kind": "fact"
+  },
+  {
+   "says": "家を飛び出す いえをとびだす: dash out of the house, or run away from home",
+   "source": "デジタル大辞泉 飛び出す, https://kotobank.jp/word/%E9%A3%9B%E5%87%BA%E3%81%99-584580 (read 2026-12-24): 遅刻しそうになって家を飛び出す, and 親とけんかして家を飛び出す; studio context 飛び出す",
+   "kind": "fact"
+  },
+  {
+   "says": "目玉が飛び出す: eyes stick out",
+   "source": "デジタル大辞泉 飛び出す, https://kotobank.jp/word/%E9%A3%9B%E5%87%BA%E3%81%99-584580 (read 2026-12-24): 外の方へ突き出る。「目玉が飛び出す」",
+   "kind": "fact"
+  },
+  {
+   "says": "急に飛び出す: jump out all of a sudden",
+   "source": "デジタル大辞泉 飛び出す, https://kotobank.jp/word/%E9%A3%9B%E5%87%BA%E3%81%99-584580 (read 2026-12-24): 「車の前に急に飛び出す」",
+   "kind": "fact"
+  },
+  {
+   "says": "出 is read シュツ, and で and だ in 出る and 出す; it means go out",
+   "source": "JMdict in Bunki dictionary, studio context 飛び出す, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "One dictionary, 字通, explains 出 as a foot with the mark of its heel, for going out",
+   "source": "普及版 字通 出: 歩行を示す止(あし)のかかとの部分に、かかとのあとの曲線を加えた形。そこより出行する意を示す。 https://kotobank.jp/word/%E5%87%BA-335209 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "飛 is read ヒ, and と in 飛ぶ; it means fly",
+   "source": "JMdict in Bunki dictionary, studio context 飛び出す, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "飛び魚 とびうお flying fish",
+   "source": "デジタル大辞泉 飛魚, とび‐うお, https://kotobank.jp/word/%E9%A3%9B%E9%AD%9A-584532 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The stencil shows flying fish; the bird over the marsh is a snipe (the page only says bird); the metal insect is a cicada",
+   "source": "The museum’s titles, in design/studio/shelf/works.tsv; seen in the stencils",
+   "kind": "fact"
+  },
+  {
+   "says": "The dragon is attributed to Hokusai",
+   "source": "The museum’s record, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "古池や蛙飛びこむ水の音, ふるいけやかわずとびこむみずのおと, Matsuo Bashō, 1686",
+   "source": "https://www.weblio.jp/content/%E5%8F%A4%E6%B1%A0%E3%82%84%E8%9B%99%E9%A3%9B%E3%81%B3%E8%BE%BC%E3%82%80%E6%B0%B4%E3%81%AE%E9%9F%B3 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "飛び込む とびこむ to jump in",
+   "source": "JMdict in Bunki dictionary, studio context 飛び込む",
+   "kind": "fact"
+  },
+  {
+   "says": "The cicada is a matchsafe, probably made in Japan",
+   "source": "Cooper Hewitt, “probably Japan”, late 19th century, plated metal, https://www-4.collection.cooperhewitt.org/objects/18502393 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over the print of the actor, and the actor’s arm, sword and foot were kept in front of it. 出 was laid over the same print beside the foot. 飛 was laid in red over the stencil of the flying fish: the long lines go behind it and the fish stay in front. Printed type stands on the photographs of the cicada and the jar.",
+ "not_checked": [
+  "ふたを開けると、かえるが飛び出した。 was written for this page, after the dictionary’s own 箱を開けると人形が飛び出す, and no native reader has seen it.",
+  "The word is set from three masters and, for び, a typeface. No native reader has judged them side by side.",
+  "The museum pages weren’t opened: this machine can’t reach them. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "草むらから飛び出す joins two dictionary entries, and no native reader has seen it."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kunisada",
+    "name": "Utagawa Kunisada",
+    "ja": "歌川国貞",
+    "lived": "1786-1864",
+    "does": "print designer",
+    "known_for": "actors at the height of the action"
+   },
+   {
+    "id": "kato-buemon",
+    "name": "Kato Buemon",
+    "ja": "加藤武右衛門",
+    "lived": "died 1827",
+    "does": "potter",
+    "known_for": "Seto ware"
+   },
+   {
+    "id": "basho",
+    "name": "Matsuo Bashō",
+    "ja": "松尾芭蕉",
+    "lived": "1644-1694",
+    "does": "poet",
+    "known_for": "haiku that hear one small thing"
+   }
+  ],
+  "texts": [
+   {
+    "id": "basho-furuike",
+    "author": "basho",
+    "where": "Kawazu awase, 1686",
+    "original": "古池や蛙飛びこむ水の音",
+    "reading": "ふるいけや かわずとびこむ みずのおと",
+    "sense": "The old pond. A frog jumps in. The sound of water.",
+    "turns": "飛びこむ: the frog is gone and only the sound is left.",
+    "words": [
+     "池",
+     "蛙",
+     "飛び込む",
+     "水",
+     "音"
+    ],
+    "season": "spring",
+    "source": "https://www.weblio.jp/content/%E5%8F%A4%E6%B1%A0%E3%82%84%E8%9B%99%E9%A3%9B%E3%81%B3%E8%BE%BC%E3%82%80%E6%B0%B4%E3%81%AE%E9%9F%B3",
+    "japanese": "A Japanese poet",
+    "state": "used"
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1966-7-30",
+    "title": "Matsumoto Koshiro leaping through a wall",
+    "maker": "kunisada",
+    "maker_as_given": "Attributed to Utagawa Kunisada, 1786 – 1864",
+    "date": "ca. 1835",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1966-7-30",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/137814",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is the actor’s name, the role and the signature",
+    "state": "checked",
+    "shows": [
+     "wall",
+     "sword",
+     "bare foot",
+     "hole",
+     "bamboo"
+    ],
+    "acts": "A man bursts through a plaster wall, one bare foot already out over the sill.",
+    "crop": "88,113,2074,3935 for the opening; 92,2080,1500,1330 for the foot",
+    "px": "3226 across",
+    "watch": "The actor’s name stands at the upper right: crop before it."
+   },
+   {
+    "id": "nmaa-F1904.372",
+    "title": "Snipe Over a Marsh from the Three Dusks",
+    "maker": "kano-tanyu",
+    "maker_as_given": "Kano Tan'yu 狩野探幽 (1602-1674)",
+    "date": "1665",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.372",
+    "page": "https://asia.si.edu/object/F1904.372/",
+    "japanese": "Japanese painter; the poem and signature aren’t shown",
+    "shows": [
+     "snipe",
+     "reeds",
+     "marsh"
+    ],
+    "acts": "A snipe flies straight up out of the reeds, beak to the sky.",
+    "crop": "3300,3035,2400,2520",
+    "px": "10139 across",
+    "watch": "A poem stands right above the bird and the signature is at the left: crop under the one and beside the other.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "chsdm-1980-14-1311",
+    "title": "Matchsafe in the form of a Cicada",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1980-14-1311",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/162100",
+    "japanese": "The museum says probably Japan; no text",
+    "shows": [
+     "cicada",
+     "round eyes",
+     "wings",
+     "metal"
+    ],
+    "acts": "Two ball eyes stand out from the corners of a metal cicada’s head.",
+    "crop": "2140,0,2300,3200",
+    "px": "5280 across",
+    "watch": "The museum gives the country only as probably Japan.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "chsdm-1946-104-8",
+    "title": "Flying Fish",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th–early 20th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1946-104-8",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/95046",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "flying fish",
+     "fins",
+     "lines",
+     "bubbles"
+    ],
+    "acts": "Flying fish cut across long lines with their fins spread.",
+    "crop": "440,1080,3960,5250",
+    "px": "4811 across",
+    "watch": "The openings are white, so a colour can show through them."
+   },
+   {
+    "id": "nmaa-F1904.276",
+    "title": "Dragon emerging from clouds",
+    "maker": "hokusai",
+    "maker_as_given": "Attributed to Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.276",
+    "page": "https://asia.si.edu/object/F1904.276/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Attributed to a Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "dragon",
+     "cloud",
+     "claw",
+     "eye"
+    ],
+    "acts": "A dragon’s head comes out of dark cloud, claw first.",
+    "crop": "3700,150,4900,6740",
+    "px": "9735 across",
+    "watch": "The sheet’s white edge starts right under the crop."
+   },
+   {
+    "id": "nmaa-F1898.446a-b",
+    "title": "Container with frog at rim",
+    "maker": "kato-buemon",
+    "maker_as_given": "Kato Buemon (Shun'u) (died 1827)",
+    "date": "1770-1827",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.446a-b",
+    "page": "https://asia.si.edu/object/F1898.446a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese Seto ware; no text shown",
+    "state": "checked",
+    "shows": [
+     "frog",
+     "jar",
+     "lid",
+     "blue and green glaze"
+    ],
+    "acts": "A frog holds on to the rim of a tall jar, just under the lid.",
+    "crop": "1500,0,3260,7860",
+    "px": "6219 across",
+    "watch": "The wall behind goes from grey to white."
+   }
+  ],
+  "moves": [
+   {
+    "id": "leaps-out-of-the-picture",
+    "does": "The word comes out of an opening in the picture, crosses the picture’s own threshold, and its last character lands outside.",
+    "how": "Lay the characters down the side the figure leaps to, one across the threshold, and put the figure’s own foot and arm back in front.",
+    "state": "trial",
+    "seen_in": "飛び出す: a plaster wall, its sill and the garden",
+    "watch": "Leave a gap for the foot, or the character under it can’t be read."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 679652,
+  "minutes": 45,
+  "tries": 2
+ },
+ "line": "Something is inside, and all at once it is out.",
+ "hands": [
+  "kusakabe-meikaku",
+  "yuji-boku",
+  "kokutei-1918",
+  "kokutei-1919-kana"
+ ],
+ "also_red": [
+  "飛び出した"
+ ],
+ "plan_changes": [
+  "Mended: the sparrow stencil chsdm-1948-128-49 was dropped, because its one bird outside the pattern flies in. Tan’yu’s snipe goes up out of the reeds, so the phrase is now 草むらから飛び出す.",
+  "Mended: the carved demon chsdm-1931-61-12 was dropped, because its eyes lie deep. The metal cicada’s eyes stand out.",
+  "Mended: the stencil’s lines go behind 飛."
+ ]
+}

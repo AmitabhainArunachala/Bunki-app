@@ -1,0 +1,403 @@
+{
+ "word": "矢",
+ "reading": "や",
+ "made_by": "maker-矢",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is the head of the arrow: 矢 stands on the end of a real stencil’s giant shaft, with the stencil’s own feathers below it, and it flies up into place.",
+ "acts": "矢 shoots up the shaft and sticks. Then a rider aims one at a fan, a huge arrow sends the reader down the page, a figure holds one opposite its bow, they fill the air over a battle, three characters have one inside, and at the end they have all missed the target.",
+ "directions": [
+  {
+   "idea": "矢 as the head of the stencil’s giant arrow",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only this word can stand there: the shaft and the feathers finish it."
+  },
+  {
+   "idea": "矢 stuck in Hiroshige’s blank target, over the arrows that missed",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Strong, but it says target first, and two other cards use the target. Kept for the last sentence."
+  },
+  {
+   "idea": "矢 huge in the gold cloud over the battle of Yashima",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "War or battle could stand there as well. Kept for 矢が飛び交う."
+  },
+  {
+   "idea": "矢 between the rider’s bow and the fan",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Too little bare ground: the word stays small. Kept for 矢を射る."
+  }
+ ],
+ "moves": [
+  "becomes-the-tip",
+  "whole-length-object",
+  "bare-ground",
+  "one-giant"
+ ],
+ "grounds": [
+  "brown stencil paper",
+  "cream, from the cut holes",
+  "slate blue",
+  "brown stencil paper",
+  "cool museum wall",
+  "gold and dark sea",
+  "cream again",
+  "Hiroshige’s target and grass"
+ ],
+ "season": "any",
+ "works": [
+  "chsdm-1976-103-289",
+  "nmaa-F1905.311",
+  "nmaa-F1909.346",
+  "nmaa-F1902.93",
+  "chsdm-1941-31-267"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "real-untouched"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "chsdm-1976-103-289",
+   "hand": "maki-ryotan, white, on the shaft",
+   "chosen": true,
+   "why": "The whole screen is one arrow and the word is its head."
+  },
+  {
+   "work": "chsdm-1941-31-267",
+   "hand": "kokutei-1919, black in the target",
+   "chosen": false,
+   "why": "Says target before arrow."
+  },
+  {
+   "work": "chsdm-1976-103-289",
+   "hand": "kokutei-1919, white, on the shaft",
+   "chosen": false,
+   "why": "The scan has a torn left foot."
+  },
+  {
+   "work": "nmaa-F1902.93",
+   "hand": "maki-ryotan, black on gold",
+   "chosen": false,
+   "why": "Other words fit there too."
+  },
+  {
+   "work": "nmaa-F1905.311",
+   "hand": "maki-ryotan, black, small",
+   "chosen": false,
+   "why": "The word is too small."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1976-103-289"
+   ],
+   "text": [
+    "矢"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "矢"
+   ]
+  },
+  {
+   "id": "rider",
+   "role": "use: shoot one",
+   "works": [
+    "nmaa-F1905.311"
+   ],
+   "text": [
+    "矢を射る"
+   ]
+  },
+  {
+   "id": "sign",
+   "role": "use: the arrow on a sign",
+   "works": [
+    "chsdm-1976-103-289"
+   ],
+   "text": [
+    "矢印の方向に進む",
+    "矢印"
+   ]
+  },
+  {
+   "id": "guardian",
+   "role": "another word with it",
+   "works": [
+    "nmaa-F1909.346"
+   ],
+   "text": [
+    "矢",
+    "弓",
+    "弓矢"
+   ]
+  },
+  {
+   "id": "battle",
+   "role": "use: many of them",
+   "works": [
+    "nmaa-F1902.93"
+   ],
+   "text": [
+    "矢が飛び交う"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji, and three others that hold it",
+   "works": [],
+   "text": [
+    "矢",
+    "知る",
+    "短い",
+    "医者"
+   ]
+  },
+  {
+   "id": "target",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-267"
+   ],
+   "text": [
+    "矢は的からひどく外れた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "矢 や is a noun meaning arrow; on シ, kun や",
+   "source": "Bunki dictionary, studio context 矢",
+   "kind": "fact"
+  },
+  {
+   "says": "矢 is the arrow shot from a bow; 矢印 is the arrow symbol on signs",
+   "source": "Bunki dictionary, studio context 矢印, note on 矢",
+   "kind": "fact"
+  },
+  {
+   "says": "矢を射る やをいる shoot an arrow",
+   "source": "https://jisho.org/search/%E7%9F%A2%20%23sentences (Jreibun: 的に矢を射る); Bunki dictionary, studio context 射る (いる, to shoot an arrow)",
+   "kind": "fact"
+  },
+  {
+   "says": "矢印の方向に進む やじるしのほうこうにすすむ follow the arrow",
+   "source": "Bunki dictionary, studio context 矢印, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "弓 ゆみ bow; 弓矢 ゆみや bow and arrow",
+   "source": "Bunki dictionary, studio context 弓 and 弓矢",
+   "kind": "fact"
+  },
+  {
+   "says": "飛び交う とびかう to fly about, to fly past each other",
+   "source": "Bunki dictionary, studio context 飛び交う",
+   "kind": "fact"
+  },
+  {
+   "says": "矢 was drawn from an arrow with its head",
+   "source": "普及版 字通, 矢: 象形, 矢の鏃のある形, https://kotobank.jp/word/%E7%9F%A2",
+   "kind": "fact"
+  },
+  {
+   "says": "知, 短 and 医 each contain 矢",
+   "source": "Bunki dictionary, studio context 知る, 短い and 医者 (parts)",
+   "kind": "fact"
+  },
+  {
+   "says": "知る しる know; 短い みじかい short; 医者 いしゃ doctor",
+   "source": "Bunki dictionary, studio context 知る, 短い and 医者",
+   "kind": "reading"
+  },
+  {
+   "says": "矢は的からひどく外れた。 The arrow fell wide of the mark.",
+   "source": "example bank, sentence 4824; also https://jisho.org/search/%E7%9F%A2%20%23sentences",
+   "kind": "fact"
+  },
+  {
+   "says": "的 is read まと when it is a target; 外れる はずれる, to miss the mark",
+   "source": "Bunki dictionary, studio context 的 (kun まと) and 外れる",
+   "kind": "reading"
+  },
+  {
+   "says": "The figure holds an arrow in one hand and a bow in another",
+   "source": "seen in the museum’s photograph of F1909.346; the museum lists bow, bell, vajra and wheel among its subjects",
+   "kind": "fact"
+  },
+  {
+   "says": "The rider in the parody aims at a fan",
+   "source": "seen in the painting F1905.311; the museum’s title names the tale of Nasu no Yoichi, and its subjects archery, fan, bow, shamisen",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "The pictures are cropped. On the first screen the word was laid on the stencil, over its shaft, with the specks of the old scan filled in, and it moves. Printed type lies on the other half of the stencil, on the photograph of the wooden figure and on Hiroshige’s target. In 知, 短 and 医 the arrow was turned red.",
+ "not_checked": [
+  "矢が飛び交う is put together from two dictionary words; no native reader has checked it.",
+  "The museums’ records don’t name the arrow in the figure’s hand; it is read from the photograph.",
+  "The large feathers on the lower half point down like an arrow sign, but the stencil shows arrow feathers.",
+  "The card has been photographed in Chromium only, never on a phone.",
+  "No native reader has seen the page."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "tsuneyuki",
+    "name": "Kawamata Tsuneyuki",
+    "ja": "川又常行",
+    "lived": "1676?-1741?",
+    "did": "painter",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1905.311"
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1976-103-289",
+    "title": "Arrow Design",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th–early 20th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1976-103-289",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155902",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "stencil",
+     "arrow feathers",
+     "shaft"
+    ],
+    "acts": "Giant arrow feathers point up on one half of the sheet and down on the other.",
+    "crop": "Up: 150,690,1000,1960. Down: 905,330,1100,2420.",
+    "px": "2131 across",
+    "watch": "Enlarged about 1.2 times on the first screen; don’t crop closer."
+   },
+   {
+    "id": "nmaa-F1905.311",
+    "title": "Parody of the tale of Nasu no Yoichi",
+    "ja": "",
+    "maker": "tsuneyuki",
+    "maker_as_given": "Kawamata Tsuneyuki 川又常行 (1676?-1741?)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.311",
+    "page": "https://asia.si.edu/object/F1905.311/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; only a seal in the crop",
+    "state": "checked",
+    "shows": [
+     "rider",
+     "bow",
+     "arrow",
+     "fan",
+     "shamisen",
+     "pine tree"
+    ],
+    "acts": "A rider in the water aims an arrow at a fan.",
+    "crop": "Box 58,1205,1120,1400: the lower half.",
+    "px": "1251 across",
+    "watch": "The painter’s seal is at the lower left. At 1120 wide this is as close as it goes."
+   },
+   {
+    "id": "nmaa-F1909.346",
+    "title": "Vajrayaksha (Kongo Yasha)",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1185-1333",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.346",
+    "page": "https://asia.si.edu/object/F1909.346/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese sculpture; no text",
+    "state": "checked",
+    "shows": [
+     "six arms",
+     "arrow",
+     "bow",
+     "bell",
+     "wheel"
+    ],
+    "acts": "One hand holds an arrow and another a bow.",
+    "crop": "Box 200,560,3500,4500.",
+    "px": "3850 across",
+    "watch": "The wall has one even light grey at the foot."
+   },
+   {
+    "id": "nmaa-F1902.93",
+    "title": "Battle of Yashima, from the Tale of the Heike",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.93",
+    "page": "https://asia.si.edu/object/F1902.93/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text",
+    "state": "checked",
+    "shows": [
+     "battle",
+     "arrows",
+     "archers",
+     "boats",
+     "gold"
+    ],
+    "acts": "Arrows are painted in mid-air over the beach and the sea.",
+    "crop": "Box 2358,2010,960,1010: the beach and the boats, where the arrows are.",
+    "px": "7000 across",
+    "watch": "The arrows are thin: keep the crop close. Enlarged about 1.2 times."
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "becomes-the-tip",
+    "does": "The brushed word stands at the end of a long real thing in the picture and finishes it, so that word and picture together are one object.",
+    "how": "Look for a line in the picture that runs up the middle of a bare field, and set the character so that its own axis lies on that line.",
+    "state": "trial",
+    "seen_in": "矢, first screen",
+    "watch": "The character’s axis must sit exactly on the line, and its feet must stay inside the bare field."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 484016,
+  "minutes": 18,
+  "tries": 2
+ },
+ "line": "矢 is the thing that leaves the bow and flies to its mark.",
+ "hands": [
+  "maki-ryotan",
+  "yuji-boku"
+ ]
+}

@@ -1,0 +1,24 @@
+/* 振り返る. Somebody has gone by and turns the head, and the word stands where they were. Grounds come from each work: robe, travelling clothes, bare paper. */
+html, body { background: #c5a16a; }
+body { color: #17181a; }
+#open { height: 693.6u; background: #c5a16a; }
+.hit { left: 10u; top: 10u; width: 165u; height: 460u; cursor: pointer; }
+#meaning { height: 318u; background: #1c4f33; color: #f5ecd6; }
+#meaning .say, #again { position: absolute; left: 20u; font-size: 21u; line-height: 26u; min-height: 44u; padding: 9u 0; text-decoration: underline; text-decoration-thickness: 1u; text-underline-offset: 6u; white-space: nowrap; }
+#meaning .say { top: 262u; }
+#fuji { height: 706u; background: #1b2c5a; color: #f5ecd6; }
+#fuji .h, #year .h { color: var(--red-on-dark); }
+#deer { height: 533u; background: #d2b490; }
+#year { height: 902u; background: #2a1c14; color: #f1e2bd; }
+#swing { height: 962u; background: #c8ae8d; }
+#swing i, #return i { font-style: italic; }
+#swing .v i, #return .v i { font-style: normal; }
+.big { cursor: pointer; }
+#swing .big { left: 16u; top: 716u; width: 250u; height: auto; }
+#return { height: 912u; background: #9a9581; }
+#return .big { left: 15u; top: 88u; width: 192u; height: 180u; }
+#end { height: 706u; background: #1c4f33; }
+#end .gm { color: #f5ecd6; }
+#end .h { color: #8a0f02; }
+#again { top: 646u; color: #f5ecd6; }
+#credits { background: #121b16; color: #d8d0bd; } #credits b { color: #f5ecd6; font-weight: 600; } #credits cite { font-style: normal; }

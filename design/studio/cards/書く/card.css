@@ -1,0 +1,25 @@
+/* 書く. Every ground is a tone of a work on the page: ink, silk, paper, a red robe, brown silk, the white around the box. */
+html, body { background: #0f1113; }
+body { color: #17181a; }
+#open { height: 695u; background: #d5c8b8; }
+#write { position: absolute; left: 0; top: 0; width: 390u; height: 250u; visibility: hidden; }
+#write svg { display: block; width: 100%; height: 100%; }
+#write path { stroke-dasharray: 1 2; stroke-dashoffset: 1.01; }
+.writing #write { visibility: visible; }
+.writing #write path { animation: stroke .4s cubic-bezier(.4,.1,.5,1) both; }
+@keyframes stroke { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .writing #write { visibility: hidden; } }
+#meaning { height: 292u; background: #151211; color: #f3e9da; --red: #f0401c; }
+.say { position: absolute; top: 232u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#letter { height: 638u; background: #b08b51; color: #000; }
+#cranes { height: 601u; background: #d3ccc3; }
+#genji { height: 649u; background: #a5331f; color: #fff6ea; }
+#genji > img { top: 198u; }
+#hand { height: 733u; background: #d5c8b8; }
+#hand [aria-label="筆"], #hand p:last-of-type { color: #000; }
+#big { left: 6u; top: 72u; width: 254u; height: 278u; cursor: pointer; }
+#books { height: 710u; background: #4d3520; color: #fbf1df; }
+#box { height: 884u; background: #f9f7f5; }
+#box > img { top: 300u; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

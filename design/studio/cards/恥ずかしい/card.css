@@ -1,0 +1,15 @@
+/* 恥ずかしい. Every ground is a tone of the work on it. The page opens on a face behind a sleeve and goes red. */
+html, body { background: #17191a; }
+body { color: #17181a; }
+#open { height: 770u; background: #33393a; }
+/* the red of the sleeve on the first screen */
+#meaning { height: 272u; background: #a92f2a; color: #fff6e6; --red: #fff6e6; }
+.say { position: absolute; left: 20u; top: 216u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#curled { height: 642u; background: #dec49e; }
+#letter { height: 782u; background: #c7b594; }
+#kanji { height: 431u; background: #d2c4ab; }
+#big { left: 8u; top: 20u; width: 206u; height: 180u; cursor: pointer; }
+#hole { height: 907u; background: #464141; color: #fbf4e6; }
+#in { color: #17181a; } #in .rb { color: #fff6e6; margin-left: 29u; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

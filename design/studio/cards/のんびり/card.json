@@ -1,0 +1,465 @@
+{
+ "word": "のんびり",
+ "reading": "のんびり",
+ "made_by": "maker-のんびり",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is the fisherman’s slack line: it comes loosely down through the empty sky he looks up into, each character leaning back a little, and its foot settles behind a swell.",
+ "acts": "のんびり hangs in the old fisherman’s sky and comes to rest in the water. Two men lounge in the heat, a passenger yawns on the ferry, turtles sit on a rock beside a life’s length of type, a long-armed man stretches through 伸, a picnic goes nowhere, and at the end a slow buffalo carries a rider who is at ease.",
+ "directions": [
+  {
+   "idea": "The word comes down like a slack line in the sky an old fisherman looks up into, and sinks behind a swell",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "The face says the word before it is read, and the loose fall of the letters is the word. A taut or busy word can’t hang there."
+  },
+  {
+   "idea": "The word sags across the sky like a hammock",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "A joke on one line: small letters, and り tips too far to be read at once."
+  },
+  {
+   "idea": "The word in red behind the two men lounging in summer",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Very funny figures, but the word covers a face. Kept for のんびりする."
+  },
+  {
+   "idea": "The word beside a boy who fishes from a willow",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The word is only placed there, and the boy is busy with his rod."
+  },
+  {
+   "idea": "A courtier leans back, robe spread like water",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Wide, and small on a phone, with no bare ground for the word."
+  }
+ ],
+ "moves": [
+  "sink-below",
+  "behind-the-object",
+  "object-fills-the-wall",
+  "whole-length-object",
+  "one-giant"
+ ],
+ "grounds": [
+  "pale silk sky over grey-green swells",
+  "the blue of the fisherman’s jacket",
+  "bare drawing paper",
+  "deep print blue",
+  "olive-gold silk",
+  "brick red, from the fisherman’s sleeve",
+  "old brown",
+  "ochre silk"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.181",
+  "nmaa-F1904.277",
+  "chsdm-1948-134-32",
+  "nmaa-F1904.398",
+  "nmaa-F1904.275",
+  "nmaa-F1904.53",
+  "nmaa-F1898.119"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "no-text-on-detail",
+  "real-untouched"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.181",
+   "hand": "yuji-syuku, black, falling loosely to the swell",
+   "chosen": true,
+   "why": "Large, read at once, and the man looks up at it."
+  },
+  {
+   "work": "nmaa-F1904.181",
+   "hand": "yuji-syuku, black, a wider arc",
+   "chosen": false,
+   "why": "The curve is clearer, but the letters are smaller."
+  },
+  {
+   "work": "nmaa-F1904.181",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "Heavier at the edges and more broken; び falls apart."
+  },
+  {
+   "work": "nmaa-F1904.181",
+   "hand": "yuji-syuku, sagging across the sky",
+   "chosen": false,
+   "why": "り is tipped too far."
+  },
+  {
+   "work": "nmaa-F1904.277",
+   "hand": "yuji-syuku, red, over the two men",
+   "chosen": false,
+   "why": "It covers a face."
+  },
+  {
+   "work": "nmaa-F1902.222",
+   "hand": "yuji-boku, black, beside the willow",
+   "chosen": false,
+   "why": "A word placed on a fine painting."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.181"
+   ],
+   "text": [
+    "のんびり"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "のんびり"
+   ]
+  },
+  {
+   "id": "men",
+   "role": "use: with する",
+   "works": [
+    "nmaa-F1904.277"
+   ],
+   "text": [
+    "のんびりする"
+   ]
+  },
+  {
+   "id": "ferry",
+   "role": "use: of a trip",
+   "works": [
+    "chsdm-1948-134-32"
+   ],
+   "text": [
+    "のんびり旅をする"
+   ]
+  },
+  {
+   "id": "turtles",
+   "role": "use: of a life",
+   "works": [
+    "nmaa-F1904.398"
+   ],
+   "text": [
+    "のんびり暮らす"
+   ]
+  },
+  {
+   "id": "stretch",
+   "role": "a kanji it has been written with",
+   "works": [
+    "nmaa-F1904.275"
+   ],
+   "text": [
+    "伸",
+    "伸びをする",
+    "伸びり"
+   ]
+  },
+  {
+   "id": "picnic",
+   "role": "use: of time",
+   "works": [
+    "nmaa-F1904.53"
+   ],
+   "text": [
+    "のんびり過ごす"
+   ]
+  },
+  {
+   "id": "two",
+   "role": "not the same",
+   "works": [],
+   "text": [
+    "ゆっくり",
+    "のんびり"
+   ]
+  },
+  {
+   "id": "ride",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1898.119"
+   ],
+   "text": [
+    "のんびり行こう。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "のんびり: at ease, unhurried; an adverb, used of days off, trips and ways of spending time",
+   "source": "JMdict in Bunki dictionary, studio context のんびり, meaning and usage notes; デジタル大辞泉, ゆったりとしてくつろいださま, https://kotobank.jp/word/%E3%81%AE%E3%82%93%E3%81%B3%E3%82%8A-597756 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "のんびりする take it easy, relax",
+   "source": "JMdict in Bunki dictionary, studio context のんびり: 家でのんびりする take it easy at home",
+   "kind": "fact"
+  },
+  {
+   "says": "のんびり旅をする travel at an easy pace",
+   "source": "Studio context のんびり, usage note: common for unhurried trips; 旅 たび in studio context 旅. The phrase itself is ours",
+   "kind": "fact"
+  },
+  {
+   "says": "のんびり暮らす lead an unhurried life; 暮らす is くらす",
+   "source": "JMdict in Bunki dictionary, studio context のんびり and 暮らす",
+   "kind": "fact"
+  },
+  {
+   "says": "のんびり過ごす spend time at leisure; 過ごす is すごす",
+   "source": "JMdict in Bunki dictionary, studio context のんびり and 過ごす",
+   "kind": "fact"
+  },
+  {
+   "says": "伸 is read シン, and の in 伸びる, 伸ばす and 伸び",
+   "source": "JMdict in Bunki dictionary, studio context 伸びる, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "伸びをする to have a stretch",
+   "source": "JMdict in Bunki dictionary, studio context 伸び: stretching (one’s body, e.g. when waking up)",
+   "kind": "fact"
+  },
+  {
+   "says": "In one novel Shiga Naoya wrote のんびり with the kanji 伸: 伸びり",
+   "source": "精選版 日本国語大辞典 のんびり, example from 暗夜行路 (1921–37) by 志賀直哉, 伸(ノン)びりと, https://kotobank.jp/word/%E3%81%AE%E3%82%93%E3%81%B3%E3%82%8A-597756 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "ゆっくり can be about speed; のんびり is about an unhurried, relaxed manner",
+   "source": "Studio context のんびり, not the same",
+   "kind": "fact"
+  },
+  {
+   "says": "のんびり行こう。 Let’s take it easy.",
+   "source": "Example bank, sentence 60, in studio context のんびり",
+   "kind": "fact"
+  },
+  {
+   "says": "The two men are relaxing in summer, and the long-armed man is stretching",
+   "source": "The museum’s titles in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "The animal is a water buffalo; the two figures are kabuki actors in the roles of a courtesan and a traveling priest",
+   "source": "The museum’s title, F1898.119, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. のんびり was laid over the sky of Hokusai’s Fisherman, and the painter’s own swell was put back in front of its foot. The red 伸 was laid into his Long-armed man stretching, under the ink lines. Printed type lies on Two men relaxing in summer, the turtles, the picnic party and the painting of the water buffalo.",
+ "not_checked": [
+  "のんびり旅をする was put together for this page. No native reader has seen it.",
+  "Whether のんびり comes from 伸びる: no source opened says so, and the page doesn’t either.",
+  "Only the Fisherman’s page was opened at the museum. Holder, number, date and terms of the others come from the published catalogue data on the shelf.",
+  "Whose brush the Yuji Syuku letters come from isn’t confirmed at a source.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "works": [
+   {
+    "id": "nmaa-F1904.181",
+    "title": "Fisherman",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.181",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.181",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "fisherman",
+     "rod",
+     "basket",
+     "bare sky",
+     "swells"
+    ],
+    "acts": "An old fisherman folds his hands, turns his face up to an empty sky and smiles.",
+    "crop": "546,3340,1442,2755",
+    "px": "2520 across with the mount, 1442 inside it",
+    "watch": "The signature stands under the basket."
+   },
+   {
+    "id": "nmaa-F1904.277",
+    "title": "Two men relaxing in summer",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.277",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.277",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "two men",
+     "fan",
+     "bare feet",
+     "book"
+    ],
+    "acts": "One leans back with a foot in the air, the other sits and looks up.",
+    "crop": "108,92,1750,2340",
+    "px": "1964 across",
+    "watch": "The bare paper at the lower right holds a column of type."
+   },
+   {
+    "id": "chsdm-1948-134-32",
+    "title": "Arai Ferryboat, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-32",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97963",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "ferry",
+     "passengers",
+     "yawn",
+     "blue water"
+    ],
+    "acts": "Passengers slump in the bottom of a ferry and one of them yawns with an arm in the air.",
+    "crop": "94,790,1200,975",
+    "px": "3000 across",
+    "watch": "The lower left corner of the print is cut in.",
+    "ja": "東海道五拾三次之内 荒井"
+   },
+   {
+    "id": "nmaa-F1904.398",
+    "title": "Turtles",
+    "maker": "okyo",
+    "maker_as_given": "Maruyama Okyo 円山応挙 (1733-1795)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.398",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.398",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "turtles",
+     "rock",
+     "quiet water"
+    ],
+    "acts": "Three turtles swim in slow rings and two sit on a rock.",
+    "crop": "34,340,1190,2500",
+    "px": "1280 across",
+    "watch": "The signature stands at the lower left."
+   },
+   {
+    "id": "nmaa-F1904.275",
+    "title": "Long-armed man stretching",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.275",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.275",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "stretch",
+     "long arms",
+     "grin"
+    ],
+    "acts": "A long-armed man bends like a bow into one great stretch.",
+    "crop": "490,45,2150,2060",
+    "px": "3000 across",
+    "watch": "The face is small: keep type off it."
+   },
+   {
+    "id": "nmaa-F1904.53",
+    "title": "A picnic party: eight people seated under blossoming trees",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.53",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.53",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "picnic",
+     "blossom",
+     "lacquer boxes",
+     "fans"
+    ],
+    "acts": "Eight people sit about on the ground under blossom and nobody is going anywhere.",
+    "crop": "62,952,2715,3416",
+    "px": "2827 across",
+    "watch": "Dark and brown: only pale type reads on it."
+   },
+   {
+    "id": "nmaa-F1898.119",
+    "title": "Two kabuki actors in the roles of a courtesan on a water buffalo and a traveling priest",
+    "maker": "unknown",
+    "maker_as_given": "Okumura Masanobu",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.119",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.119",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "water buffalo",
+     "rider",
+     "traveller",
+     "red leaves"
+    ],
+    "acts": "One rides sideways at ease on a slow animal, the other walks beside.",
+    "crop": "85,350,2680,4660",
+    "px": "2829 across",
+    "watch": "The signature stands at the lower left."
+   }
+  ],
+  "texts": [],
+  "moves": []
+ },
+ "cost": {
+  "tokens": 457065,
+  "minutes": 14,
+  "tries": 2
+ },
+ "line": "Nothing presses, and body and mind let go: you sit, float or ride along at your ease.",
+ "hands": [
+  "yuji-syuku"
+ ],
+ "also_red": [
+  "伸"
+ ]
+}

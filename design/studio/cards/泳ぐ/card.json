@@ -1,0 +1,426 @@
+{
+ "word": "泳ぐ",
+ "reading": "およぐ",
+ "made_by": "maker-泳ぐ",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word swims with the fish: it hangs in dark water between the near carp and the far ones, and further down it goes behind weed and under a running stream.",
+ "acts": "泳ぐ is one of a school of carp. A carp streamer swims in the wind, 平泳ぎ goes behind the weed with a turtle, three fish cut the lines of a stencil, a stream runs over 泳 as it runs over a tortoise, Okame’s eyes swim to one side, and at the end the carp fade out of sight.",
+ "directions": [
+  {
+   "idea": "The word is one of the carp: far ones behind it, the near one in front",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The word is in the water, at its own depth. Only something that swims could be there."
+  },
+  {
+   "idea": "A stream runs over the word and over the tortoise under it",
+   "expected": 0.25,
+   "chosen": false,
+   "why": "Quiet and true, but less strong at first sight. Kept for the kanji."
+  },
+  {
+   "idea": "The word flies beside the giant carp streamer",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The best colour, but the word is only placed beside the fish, and it covers the pole and the town."
+  },
+  {
+   "idea": "The word swims behind weed with the turtle",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Good, but the turtle is small. Kept for 平泳ぎ."
+  }
+ ],
+ "moves": [
+  "one-of-the-school",
+  "one-giant",
+  "object-fills-the-wall",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "dark olive silk",
+  "the same dark, flat",
+  "cream sky",
+  "aged paper with weed, then ink brown",
+  "brown stencil paper",
+  "aged paper with blue wash",
+  "face white",
+  "near black"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1896.92",
+  "chsdm-1941-31-297",
+  "nmaa-F1904.416",
+  "chsdm-1946-104-8",
+  "nmaa-F1904.224",
+  "nmaa-F1904.34"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1896.92",
+   "hand": "yuji-boku, pale, the near carp in front",
+   "chosen": true,
+   "why": "The word swims in the school, and nothing on the approved page looks like it."
+  },
+  {
+   "work": "nmaa-F1904.224",
+   "hand": "yuji-boku, black, under the stream",
+   "chosen": false,
+   "why": "Lovely, quieter. Kept for the kanji."
+  },
+  {
+   "work": "chsdm-1941-31-297",
+   "hand": "yuji-boku, red, beside the pole",
+   "chosen": false,
+   "why": "A word placed on a fine print."
+  },
+  {
+   "work": "nmaa-F1904.416",
+   "hand": "yuji-boku, red, behind the weed",
+   "chosen": false,
+   "why": "The turtle is too small beside the word."
+  },
+  {
+   "work": "nmaa-F1896.92",
+   "hand": "kokutei-1920-4 with the く of kokutei-1918-2, pale",
+   "chosen": false,
+   "why": "A master’s hand, but thin in dark water, and its ぐ has to be put together from two characters."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1896.92"
+   ],
+   "text": [
+    "泳ぐ"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "泳ぐ",
+    "水泳"
+   ]
+  },
+  {
+   "id": "sky",
+   "role": "use: を, what you swim through",
+   "works": [
+    "chsdm-1941-31-297"
+   ],
+   "text": [
+    "こいのぼりが空を泳ぐ"
+   ]
+  },
+  {
+   "id": "sea",
+   "role": "use: で, where you swim",
+   "works": [
+    "chsdm-1946-104-8"
+   ],
+   "text": [
+    "海で泳ぐ"
+   ]
+  },
+  {
+   "id": "turtle",
+   "role": "a word made from it",
+   "works": [
+    "nmaa-F1904.416"
+   ],
+   "text": [
+    "平泳ぎ"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.224"
+   ],
+   "text": [
+    "泳",
+    "氵",
+    "永"
+   ]
+  },
+  {
+   "id": "eyes",
+   "role": "use: of the eyes",
+   "works": [
+    "nmaa-F1904.34"
+   ],
+   "text": [
+    "目が泳ぐ"
+   ]
+  },
+  {
+   "id": "pond",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1896.92"
+   ],
+   "text": [
+    "水が濁ってくると、泳いでいる鯉の姿が見えなくなる。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "泳ぐ およぐ: to swim; で for where you swim, を for the water you move through or cross",
+   "source": "JMdict in Bunki dictionary, studio context 泳ぐ, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "水泳 すいえい is the noun for swimming as a sport",
+   "source": "JMdict in Bunki dictionary, studio context 泳ぐ, not the same",
+   "kind": "fact"
+  },
+  {
+   "says": "Carp streamers are said to swim, 泳ぐ, in the sky",
+   "source": "“空を泳ぐ鯉のぼり”, https://imayorilife.com/archives/3478 (read 2026-12-24); 空を泳ぐ is also the title of a page on carp streamers by the town of Kami, Hyogo, https://www.town.mikata-kami.lg.jp/www/contents/1587950135631/index.html (title seen in search, page not opened)",
+   "kind": "fact"
+  },
+  {
+   "says": "The great fish in Hiroshige’s print is a koinobori, a carp streamer",
+   "source": "https://www.nippon.com/en/guide-to-japan/gu004006/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "平泳ぎ ひらおよぎ breaststroke",
+   "source": "https://kotobank.jp/word/%E5%B9%B3%E6%B3%B3%E3%81%8E-121512 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "海で泳ぐ swim in the sea",
+   "source": "デジタル大辞泉 泳ぐ, first example, https://kotobank.jp/word/%E6%B3%B3%E3%81%90-452989 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The stencil shows flying fish",
+   "source": "The museum’s title, Flying Fish, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "泳 is read エイ and およ",
+   "source": "JMdict in Bunki dictionary, studio context 泳ぐ, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "In 泳, 氵 is water and 永 gives the sound エイ",
+   "source": "普及版 字通 泳, 形声, 声符は永, https://kotobank.jp/word/%E6%B3%B3-442935 (read 2026-12-24); 部首 さんずい in https://okjiten.jp/kanji399.html",
+   "kind": "fact"
+  },
+  {
+   "says": "目が泳ぐ: the eyes dart about, when someone is shaken",
+   "source": "デジタル大辞泉 目が泳ぐ, https://kotobank.jp/word/%E7%9B%AE%E3%81%8C%E6%B3%B3%E3%81%90-2879723 (read 2026-12-24); JMdict in Bunki dictionary, studio context 泳ぐ",
+   "kind": "fact"
+  },
+  {
+   "says": "The round-faced figure is Okame",
+   "source": "The museum’s title, Uzume (Okame) and flowers, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "水が濁ってくると、泳いでいる鯉の姿が見えなくなる。 When the water gets cloudy, you can no longer see the carp swimming.",
+   "source": "Bunki deck kotoba-mcd, card km-323-m03, first sentence without its first words 庭の池の; English shortened the same way",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. 泳ぐ was laid into Kuroda Tōkō’s carp painting, behind its nearest fish. 平泳ぎ was laid into Hokusai’s drawing of the turtle, behind the drawn weed. 泳 was laid over his tortoise, with its three left strokes in red and the painted stream showing through. 海で泳ぐ is set over the stencil’s paper border.",
+ "not_checked": [
+  "The sentence about the pond is shortened: its first words, 庭の池の, are left out. No native reader has seen the short form.",
+  "Whose brush the Yuji Boku letters come from isn’t confirmed at a source.",
+  "The museum pages weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1896.92",
+    "title": "Carp",
+    "maker": "unknown",
+    "maker_as_given": "Kuroda Tōkō",
+    "date": "early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1896.92",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1896.92",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "carp",
+     "dark water",
+     "blue flowers"
+    ],
+    "acts": "A great carp comes out of dark water, and the farther ones are fainter.",
+    "crop": "1190,26,1262,1540 and 400,26,1240,1540",
+    "px": "3001 across",
+    "watch": "The signature stands at the left.",
+    "ja": "鯉図"
+   },
+   {
+    "id": "chsdm-1941-31-297",
+    "title": "Suido Bridge and Surugadai, from One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-297",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74755",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "carp streamer",
+     "pole",
+     "Mount Fuji",
+     "town",
+     "bridge"
+    ],
+    "acts": "A carp streamer as tall as the print swims in the wind above the town.",
+    "crop": "180,222,2512,3790",
+    "px": "2863 across",
+    "watch": "The green and red title strips stand at the top right.",
+    "ja": "名所江戸百景 水道橋駿河台"
+   },
+   {
+    "id": "nmaa-F1904.416",
+    "title": "Swimming turtle amongst sea-weeds",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.416",
+    "page": "https://asia.si.edu/object/F1904.416/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "turtle",
+     "weed",
+     "lines of water"
+    ],
+    "acts": "A turtle swims away through weed, cut across by the lines of the water.",
+    "crop": "20,20,2180,3270",
+    "px": "2217 across",
+    "watch": "Small patches of newer paper in the middle band of weed."
+   },
+   {
+    "id": "chsdm-1946-104-8",
+    "title": "Flying Fish",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th–early 20th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1946-104-8",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/95046",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "flying fish",
+     "lines",
+     "bubbles",
+     "stencil"
+    ],
+    "acts": "Three flying fish cut across long curling lines.",
+    "crop": "262,250,4330,6225",
+    "px": "4811 across",
+    "watch": "The lower corners are clipped."
+   },
+   {
+    "id": "nmaa-F1904.224",
+    "title": "A Tortoise",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.224",
+    "page": "https://asia.si.edu/object/F1904.224/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "tortoise",
+     "stream",
+     "blue wash"
+    ],
+    "acts": "A blue stream runs over the back of a tortoise as it swims.",
+    "crop": "40,20,2290,3260",
+    "px": "2385 across",
+    "watch": "The upper third is bare paper with faint currents."
+   },
+   {
+    "id": "nmaa-F1904.34",
+    "title": "Uzume (Okame) and flowers, signed Ogata Kenzan",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.34",
+    "page": "https://asia.si.edu/object/F1904.34/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no text used",
+    "state": "checked",
+    "shows": [
+     "Okame",
+     "fan",
+     "round face",
+     "eyes to the side"
+    ],
+    "acts": "Round-faced Okame looks away to the side.",
+    "crop": "2950,470,2560,3000",
+    "px": "6300 across",
+    "watch": "An inscription stands at the left of the fan."
+   }
+  ],
+  "moves": [
+   {
+    "id": "one-of-the-school",
+    "does": "The word hangs in a painted depth, between a near figure that passes in front of it and far ones that show behind it, so that it is one of them.",
+    "how": "Lay one joined mask of the letters, cut out the near figure by its own outline, and let the far ones stay behind.",
+    "state": "trial",
+    "seen_in": "泳ぐ: pale word among carp in dark water",
+    "watch": "Hide only stroke ends, never a crossing, or the word can’t be read at a glance."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 475410,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "A body moves through water, or through air as if it were water.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "also_red": [
+  "泳いでいる"
+ ]
+}

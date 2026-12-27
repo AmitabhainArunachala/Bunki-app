@@ -1,0 +1,482 @@
+{
+ "word": "だんだん",
+ "reading": "だんだん",
+ "tier": "picture",
+ "state": "ready",
+ "line": "Something is changing while you watch it, a step at a time, and you only notice because it has already gone some way.",
+ "idea": "The word turns from autumn into winter as it is read: the first character is the red of the vine leaves, and each one after it is larger and whiter, until the last is as white as the snow below.",
+ "acts": "In every phrase the letters change bit by bit the way the phrase says: they stand on the land as it goes from autumn into snow, settle from a buck to horses at rest, darken into the night sky, dwindle beside the last grains, and come nearer out of the mist.",
+ "directions": [
+  {
+   "idea": "One wide screen of autumn and winter, walked sideways as you scroll, with one character at each stage",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "True to the word, but the word could never be seen whole. The screen stays for だんだん寒くなる, where the phrase stands inside one panel."
+  },
+  {
+   "idea": "Figures in fog: the word pale and far at the top, black and near at the foot",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The print is too full for four big characters. It became the last section, where voices come nearer."
+  },
+  {
+   "idea": "Four steps of a stair, from the old meaning of 段々",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "A step is a hard edge, and the word is about a change with none."
+  },
+  {
+   "idea": "Type alone, four times the same letter pair, each a little heavier",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Clear but cold, and any word about change would do in it."
+  },
+  {
+   "idea": "A screen with red vine leaves above and snowy trees below, and the word turning from red to white on the way down",
+   "expected": 0.1,
+   "chosen": true,
+   "why": "The painting already does it: snow is settling on the leaves. No other word needs both ends of this picture and the bare paper between."
+  }
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1898.477",
+   "hand": "hidaka-chichibu-1905 and kokutei-1919-kana",
+   "chosen": true,
+   "why": "Read at once, and the change is seen before it is understood."
+  },
+  {
+   "work": "nmaa-F1898.477",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "All black: strong, but nothing changes."
+  },
+  {
+   "work": "nmaa-F1906.234",
+   "hand": "hidaka-chichibu-1905 and kokutei-1919-kana",
+   "chosen": false,
+   "why": "A fine picture, but the word covers the mountains."
+  },
+  {
+   "work": "chsdm-1948-134-12",
+   "hand": "hidaka-chichibu-1905 and kokutei-1919-kana",
+   "chosen": false,
+   "why": "The letters fight the travellers."
+  }
+ ],
+ "moves": [
+  "turns-as-it-is-read",
+  "walk-the-screen",
+  "picture-runs-on",
+  "one-giant",
+  "bare-ground"
+ ],
+ "grounds": [
+  "old brown paper, red above and snow below",
+  "the hill’s olive green",
+  "grey silver screen",
+  "grey-brown paper, the rider’s dark ink, then deep green grass",
+  "evening paper into black",
+  "bare cream paper",
+  "the print’s night-blue edge into morning mist"
+ ],
+ "season": "autumn into winter",
+ "works": [
+  "nmaa-F1898.477",
+  "nmaa-F1906.234",
+  "nmaa-F1901.191",
+  "chsdm-1948-134-40",
+  "chsdm-1948-134-16",
+  "nmaa-F1904.222",
+  "chsdm-1948-134-12"
+ ],
+ "texts": [
+  "nankichi-gongitsune-4"
+ ],
+ "hands": [
+  "hidaka-chichibu-1905",
+  "kokutei-1919-kana"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "meaning-first",
+  "sentence-whole",
+  "subtract",
+  "idea-to-the-foot",
+  "several-works"
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.477"
+   ],
+   "text": [
+    "だんだん"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "だんだん",
+    "だんだんと"
+   ]
+  },
+  {
+   "id": "cold",
+   "role": "use: getting colder",
+   "works": [
+    "nmaa-F1906.234"
+   ],
+   "text": [
+    "だんだん寒くなる"
+   ]
+  },
+  {
+   "id": "tame",
+   "role": "use: getting used to it",
+   "works": [
+    "nmaa-F1901.191",
+    "chsdm-1948-134-40"
+   ],
+   "text": [
+    "だんだん慣れてくる"
+   ]
+  },
+  {
+   "id": "dark",
+   "role": "use: getting dark",
+   "works": [
+    "chsdm-1948-134-16"
+   ],
+   "text": [
+    "だんだん暗くなる"
+   ]
+  },
+  {
+   "id": "few",
+   "role": "use: getting fewer",
+   "works": [
+    "nmaa-F1904.222"
+   ],
+   "text": [
+    "だんだんと減っていく"
+   ]
+  },
+  {
+   "id": "near",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-134-12"
+   ],
+   "text": [
+    "話声はだんだん近くなりました。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "だんだん: gradually, little by little; an adverb, also だんだんと",
+   "source": "JMdict, in Bunki dictionary, studio context だんだん",
+   "kind": "fact"
+  },
+  {
+   "says": "It is often said of a change noticed over time",
+   "source": "Bunki dictionary, studio context だんだん, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "だんだん寒くなる, さむくなる: gradually get colder",
+   "source": "Bunki dictionary, studio context だんだん, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "だんだん慣れてくる, なれてくる: gradually get used to it",
+   "source": "Bunki dictionary, studio context だんだん, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "だんだんと減っていく, へっていく: gradually decrease, here get fewer",
+   "source": "Bunki dictionary, studio context だんだん and Bunki dictionary, studio context 減る (客が減る, get fewer customers)",
+   "kind": "fact"
+  },
+  {
+   "says": "暗くなる, くらくなる: get dark",
+   "source": "Bunki dictionary, studio context 暗い (暗くなる前に, before it gets dark)",
+   "kind": "fact"
+  },
+  {
+   "says": "話声はだんだん近くなりました。 The voices came gradually nearer.",
+   "source": "example bank, sentence 11961; 新美南吉「ごん狐」四, 青空文庫, https://www.aozora.gr.jp/cards/000121/files/628_14895.html",
+   "kind": "fact"
+  },
+  {
+   "says": "話声 is read はなしごえ",
+   "source": "The text’s own reading, 話声（はなしごえ）, 青空文庫, https://www.aozora.gr.jp/cards/000121/files/628_14895.html",
+   "kind": "reading"
+  },
+  {
+   "says": "近 is read ちか in 近くなりました",
+   "source": "JMdict 近い ちかい",
+   "kind": "reading"
+  },
+  {
+   "says": "The first screen shows red vine leaves with snow on them, and snowy trees below",
+   "source": "The museum’s title, Autumn vine, distant trees and snow, in design/studio/shelf/works.tsv; seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "The wide screen goes from autumn on the right to winter on the left",
+   "source": "The museum’s title, Landscape: two of the four seasons; autumn and winter, in design/studio/shelf/works.tsv; seen in the painting",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The brushed characters come from two school copybooks and are laid over the painted screen from the red of its leaves to the white of its snow. Printed type lies on the wide screen and on the pigeon’s paper. The wide screen moves sideways as you scroll.",
+ "not_checked": [
+  "The new phrase だんだん暗くなる was put together from two dictionary notes; a native reader hasn’t seen it.",
+  "The two brushed characters come from two books. The style matches closely, and one is attributed to the same writer, but that isn’t certain.",
+  "The museums’ own web pages could not be opened from here. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The story’s text was read through a search result of 青空文庫, since the page itself couldn’t be opened from here.",
+  "Seen in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "hishikawa-sori",
+    "name": "Hishikawa Sōri",
+    "ja": "菱川宗理",
+    "lived": "active 1789-1818",
+    "does": "painter",
+    "known_for": "the autumn and winter screen used here"
+   },
+   {
+    "id": "nankichi",
+    "name": "Niimi Nankichi",
+    "ja": "新美南吉",
+    "lived": "1913-1943",
+    "does": "writer of children’s stories",
+    "known_for": "Gon, the Fox"
+   }
+  ],
+  "texts": [
+   {
+    "id": "nankichi-gongitsune-4",
+    "author": "nankichi",
+    "where": "ごん狐, part 4",
+    "original": "話声はだんだん近くなりました。",
+    "reading": "はなしごえは だんだん ちかく なりました。",
+    "sense": "The voices came gradually nearer.",
+    "turns": "",
+    "words": [
+     "話声",
+     "近い"
+    ],
+    "source": "https://www.aozora.gr.jp/cards/000121/files/628_14895.html",
+    "japanese": "A Japanese writer, in a Japanese children’s story of 1932",
+    "state": "used"
+   }
+  ],
+  "moves": [
+   {
+    "id": "turns-as-it-is-read",
+    "does": "The characters of one word change step by step, in colour or size, from one end of the picture to the other.",
+    "how": "Take the two end colours from the two ends of the picture and give each character its own step. Grow the size at the same time, so the change also shows in grey.",
+    "state": "trial",
+    "seen_in": "だんだん: leaf red to snow white",
+    "watch": "The faintest step must still be read at a glance."
+   },
+   {
+    "id": "walk-the-screen",
+    "does": "A painting wider than the phone moves sideways with its phrase as the page is scrolled, rests while the phrase is read, and walks on afterwards.",
+    "how": "Set the phrase on the painting itself, inside one panel of the screen, and tie the picture’s place to the section’s place on the phone.",
+    "state": "trial",
+    "seen_in": "だんだん寒くなる: autumn to winter",
+    "watch": "The phrase must fit between two folds, on sky."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1898.477",
+    "title": "Autumn vine, distant trees and snow",
+    "maker": "unknown",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.477",
+    "page": "https://asia.si.edu/object/F1898.477/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "vine",
+     "red leaves",
+     "snow",
+     "trees",
+     "hill"
+    ],
+    "acts": "Red leaves are taking snow at the top; at the foot the trees are already white.",
+    "crop": "The left panel inside the mount: box 375,447,1895,3802.",
+    "px": "3810 across",
+    "season": "autumn into winter",
+    "watch": "Two panels; the join runs down the middle."
+   },
+   {
+    "id": "nmaa-F1906.234",
+    "title": "Landscape: two of the four seasons; autumn and winter",
+    "maker": "hishikawa-sori",
+    "date": "late 18th-early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.234",
+    "page": "https://asia.si.edu/object/F1906.234/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "autumn",
+     "snow",
+     "maple",
+     "hills",
+     "water"
+    ],
+    "acts": "Autumn turns to snow from right to left across one screen.",
+    "crop": "The whole painting inside its mount.",
+    "px": "5600 across",
+    "season": "autumn into winter",
+    "watch": "Six panels: a fold every 265 units at 700 high. Keep type between two of them."
+   },
+   {
+    "id": "nmaa-F1901.191",
+    "title": "Horse and Rider",
+    "maker": "unknown",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1901.191",
+    "page": "https://asia.si.edu/object/F1901.191/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "horse",
+     "rider",
+     "bucking"
+    ],
+    "acts": "The rider isn’t used to this horse, or the horse to the rider.",
+    "crop": "Horse and rider: box 560,80,2640,2150.",
+    "px": "3300 across",
+    "season": ""
+   },
+   {
+    "id": "chsdm-1948-134-40",
+    "title": "Chiryu, The Horse Fair, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "date": "1833–34",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-40",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "horses",
+     "field",
+     "grass",
+     "posts",
+     "people"
+    ],
+    "acts": "Horses stand and graze on their tethers, and two people are close beside them.",
+    "crop": "box 1058,985,1138,880: horses and people in the middle, clear of the title.",
+    "px": "3000 across",
+    "season": "",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858"
+   },
+   {
+    "id": "chsdm-1948-134-16",
+    "title": "Kambara, Snow at Twilight, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-16",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "night",
+     "people walking",
+     "roofs"
+    ],
+    "acts": "The sky goes from pale to black in one printed shade.",
+    "crop": "box 900,120,2560,1862.",
+    "px": "3000 across",
+    "season": "winter",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858"
+   },
+   {
+    "id": "nmaa-F1904.222",
+    "title": "Pigeon",
+    "maker": "hokusai",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.222",
+    "page": "https://asia.si.edu/object/F1904.222/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "pigeon",
+     "grains",
+     "bare paper"
+    ],
+    "acts": "The grains are going, one by one.",
+    "crop": "box 440,60,2700,2330.",
+    "px": "3300 across",
+    "season": "",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)"
+   },
+   {
+    "id": "chsdm-1948-134-12",
+    "title": "Mishima, Morning Mist, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-12",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "mist",
+     "travellers",
+     "horse",
+     "litter",
+     "torii"
+    ],
+    "acts": "People come out of the mist: grey, then blue, then in full colour.",
+    "crop": "box 212,112,2110,1864.",
+    "px": "3000 across",
+    "season": "",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858"
+   }
+  ]
+ },
+ "spacing": "eye",
+ "cost": {
+  "tokens": 1194406,
+  "minutes": 13,
+  "tries": 3
+ },
+ "made_by": "maker-だんだん"
+}

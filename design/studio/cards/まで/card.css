@@ -1,0 +1,42 @@
+/* まで. Units are 1/390 of the phone’s width. What a section shows runs on until まで. */
+html,body{background:#1d2740}
+body{color:#1a1712}
+.red{color:var(--red)}
+#open{height:1191u;background:#1d2740;color:#f1ead9}
+#open img{width:206u;height:1191u}
+#open .h,#even .h,#day>.v .h{color:var(--red-on-dark)}
+.act{position:absolute;left:235u;top:184u}
+.act button{min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
+.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+#place{height:646u;background:#f0f2f1}
+#day{height:1002u;background:#16233f;color:#eef0ea}
+#sun{position:absolute;inset:0 0 auto;height:786u;background:#e8b83a;color:#1a1408}
+#sun.wait{clip-path:inset(0 0 calc(100% - 278u) 0)}
+#sun.fall{clip-path:inset(0);transition:clip-path 3.4s cubic-bezier(.35,.05,.5,1)}
+/* The bone, and the ground its feet stand in, are one colour, so the last hollow is closed and まで lies at the bottom of it. */
+#marrow{height:872u;background:linear-gradient(#cfe0e8 0 607u,#15324f 0);color:#eef4f5}
+.deep{left:0;top:0;width:390u;height:618u;color:#15324f}
+#bone{position:absolute;inset:0;transform-origin:195u 610u;font-weight:800}
+#bone.far{transform:scale(.6)}
+#bone.near{transition:transform 3.2s cubic-bezier(.3,0,.25,1)}
+.bone{left:-116u;top:-20u;width:620u;font-size:620u;line-height:620u}
+.in{left:-24u;width:390u;font-size:46u;line-height:46u}
+#even{height:1284u;background:#2c1527;color:#f6e9e4}
+#even .spy{width:236u;height:362.7u}
+#even .dog{top:492u;height:792u}
+.step{position:absolute;left:0;top:492u;width:284u;height:77u;background:#2c1527}
+/* Seven o’clock is one edge across both halves: 待つ runs right up to it, 帰る lands once above it. */
+#made-ni{height:958u;background:linear-gradient(#12402f 0 440u,#dbe5d3 0);color:#123022}
+.field{position:absolute;left:195u;top:0;width:181u;height:440u;writing-mode:vertical-rl;font-size:44u;line-height:45.25u;color:#eef1e2;overflow:hidden}
+.field i{font-style:normal}
+.once{left:75u;top:120u;font-size:44u;line-height:48u;writing-mode:vertical-rl;color:#eef1e2}
+.seven{left:0;top:440u;width:390u;text-align:center;font-size:180u;line-height:180u;font-weight:800}
+/* Row after row of waiting, down to seven. 帰る appears once, when its hour comes, and that is all it does. */
+#made-ni.wait .field{clip-path:inset(0 0 100% 0)}
+#made-ni.wait .once{opacity:0}
+#made-ni.go .field{animation:wait 4.4s steps(5,end) both}
+#made-ni.go .once{animation:home 4.4s step-end both}
+@keyframes wait{from{clip-path:inset(0 0 80% 0)}to{clip-path:inset(0 0 -20% 0)}}
+@keyframes home{from{opacity:0}40%{opacity:1}to{opacity:1}}
+#end{height:626u;background:#fbfaf6}
+#credits{color:#cfd3dc}#credits b{color:#fff;font-weight:600}#credits cite{font-style:normal;color:#f1ead9}

@@ -1,0 +1,60 @@
+/* びっくり. A tiger glares on the left, the man is thrown back on the right, and the word goes up into the air over both. */
+html, body { background: #000; }
+body { color: #15120f; --red: #a30f08; }
+#open { height: 841u; background: #b07c4d; overflow: hidden; }
+#scene > img:first-child, #meaning > img { display: block; width: 390u; }
+#scene { transform-origin: 40% 82%; }
+.k { position: absolute; }
+#k1 { left: 22u; top: 10u; width: 196u; --x: -4u; --y: 16u; --s: .9; --r: 8deg; }
+#k2 { left: 228u; top: 112u; width: 122u; --x: -8u; --y: 8u; --s: .92; --r: -6deg; }
+#k3 { left: 72u; top: 222u; width: 118u; --x: 4u; --y: 14u; --s: .9; --r: 7deg; }
+#k4 { left: 226u; top: 220u; width: 122u; --x: 5u; --y: 12u; --s: .9; --r: -9deg; }
+#boo { left: 0; top: 0; width: 390u; height: 841u; cursor: pointer; }
+/* The painting jolts once, and the word is in the air. */
+#open.go > #scene { animation: starts 1.9s linear 1 both; }
+@keyframes starts {
+  0%, 47% { transform: none; animation-timing-function: cubic-bezier(.1,.8,.2,1); }
+  54% { transform: translate(5u, -3u) scale(1.035); animation-timing-function: ease-in-out; }
+  66% { transform: translateX(-1.5u) scale(1.012); }
+  74% { transform: translateX(1u) scale(1.006); }
+  84%, 100% { transform: none; }
+}
+#open.go > .k { animation: jumps 1.9s linear 1 both; }
+#open.go > #k2 { animation-delay: .05s; } #open.go > #k3 { animation-delay: .02s; } #open.go > #k4 { animation-delay: .07s; }
+@keyframes jumps {
+  0%, 48% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s)); animation-timing-function: cubic-bezier(.1,.8,.3,1); }
+  60% { transform: translateY(-13u) rotate(calc(var(--r) * -.9)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+  78% { transform: translateY(5u) rotate(calc(var(--r) * .25)); animation-timing-function: ease-out; }
+  88% { transform: translateY(-3u); }
+  100% { transform: none; }
+}
+#meaning { height: 308u; color: #080605; overflow: hidden; --red: #6a0502; background: #b98655; }
+#meaning > img { position: absolute; left: 0; top: 0; }
+.say { position: absolute; left: 20u; top: 246u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#shout { height: 760u; background: #b0aca7; overflow: hidden; }
+#shout > img { display: block; width: 420u; margin-left: -30u; }
+#gape { height: 868u; background: #d9c5a8; overflow: hidden; }
+#gape > img { position: absolute; left: 0; top: 349u; width: 350u; }
+/* No red can be read on this silk, so the word is as pale as the quills. */
+#tail { height: 981.3u; background: #a37c4f; --red: #fbf0d8; }
+/* Touch it and it comes at you. */
+#tiger { height: 827u; --red: #8c0a04; background: #c0a978; overflow: hidden; }
+#beast { transform-origin: 62% 56%; }
+#roar { left: 0; top: 250u; width: 390u; height: 577u; cursor: pointer; }
+#tiger.up > #beast { animation: lunges 1.5s linear 1; }
+@keyframes lunges {
+  0% { transform: none; animation-timing-function: ease-in; }
+  12% { transform: scale(1.0) translateY(5u); animation-timing-function: cubic-bezier(.1,.8,.2,1); }
+  32% { transform: scale(1.3); }
+  38% { transform: scale(1.3) translateX(-1.4%); }
+  44% { transform: scale(1.29) translateX(1.2%); }
+  50% { transform: scale(1.28); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+#mark { height: 576u; background: #cdb691; }
+@media (prefers-reduced-motion: reduce) { #open.go *, #tiger.up > #beast { animation: none; } }
+#credits { background: #000; color: #cfc4ae; } #credits b { color: #f3e9d2; font-weight: 600; } #credits cite { font-style: normal; }
+/* く and り sit too close in the printed form beside the wide っ. */
+:is(#meaning, #gape, #tiger, #mark) .h:nth-child(3) { margin-left: -.05em; }
+:is(#meaning, #gape, #tiger, #mark) .h:nth-child(4) { margin-left: .035em; }

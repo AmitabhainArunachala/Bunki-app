@@ -1,0 +1,26 @@
+/* 見下ろす. The word falls away from the eagle and shrinks. Every ground is a tone of the work on it. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 760u; background: #ddcaa9; }
+#open img { cursor: pointer; }
+#meaning { height: 322u; background: #ddcaa9; }
+.say { position: absolute; left: 20u; top: 258u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#cliff { height: 593u; background: #85a764; }
+#door { height: 820u; background: #3a2c1c; color: #fbf3e2; }
+/* a little dusk behind the column, so its small readings stay clear of the wood */
+#door { isolation: isolate; }
+#door > img { z-index: -1; }
+#door::before { content: ""; position: absolute; inset: 0 0 auto; height: 697u; background: linear-gradient(90deg, rgba(30, 18, 12, .42) 22%, transparent 38%); pointer-events: none; }
+#see { height: 616u; background: #e2cfb4; }
+#big1 { left: 208u; top: 308u; width: 172u; height: 170u; cursor: pointer; }
+#hana { height: 556u; background: #8fb3b0; }
+#down { height: 960u; background: #b39a6e; }
+/* the ground line runs between 地 and 下 */
+#down::before { content: ""; position: absolute; left: 0; top: 826u; width: 390u; height: 134u; background: #2c281c; }
+#chika i:nth-of-type(2n), #chika ~ .p { color: #f3ead2; }
+#big2 { left: 222u; top: 288u; width: 160u; height: 146u; cursor: pointer; }
+#small { height: 922u; background: #20383a; color: #fbf3e2; }
+#small .h { color: var(--red-on-dark); }
+#up { height: 1048u; background: #2b2f30; color: #f6eedb; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

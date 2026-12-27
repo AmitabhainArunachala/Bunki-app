@@ -1,0 +1,443 @@
+{
+ "word": "引く",
+ "reading": "ひく",
+ "made_by": "maker-引く",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The ox on the gold screen has the last stroke of 引 on its ropes, and has already pulled it down out of line, so that the word itself is being pulled.",
+ "acts": "The ox hauls 丨 out of 引. Below it a child has a turtle on a string, the tide draws back from the sand, a rider draws a bow, one bird is taken from three, two strong men tug at a suit of armour, and at the end a whole beach leans on two ropes.",
+ "directions": [
+  {
+   "idea": "The ox’s ropes run to the foot of the last stroke of 引, which has slid down out of line",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "Only a word for pulling can be pulled apart by the ox. The word happens to its own stroke."
+  },
+  {
+   "idea": "The word in the bare paper beside Hokusai’s child, who has a turtle on a string",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Charming, and the same ink, but the word only stands next to it. The picture is used for the first phrase."
+  },
+  {
+   "idea": "The word over the rope between a trainer and a dancing monkey",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The rope hangs slack, and the figures are small."
+  },
+  {
+   "idea": "The word on the bay above the people who haul ropes on the beach",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Boats and trees run into the strokes. The picture closes the page instead."
+  }
+ ],
+ "moves": [
+  "pulled-out-of-line",
+  "behind-the-object",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "gold leaf",
+  "the ox’s black",
+  "aged paper",
+  "tidal blue and yellow sky",
+  "deep blue",
+  "grey-green sea",
+  "dark ink",
+  "painted red",
+  "grey sand"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1906.43",
+  "nmaa-F1904.232",
+  "chsdm-1941-31-188",
+  "nmaa-F1905.311",
+  "nmaa-F1903.237b",
+  "nmaa-F1902.251",
+  "chsdm-1941-31-210"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.232",
+   "hand": "yuji-boku with the く of kokutei-1918-2, beside the child",
+   "chosen": false,
+   "why": "The word stands next to the pulling and takes no part in it."
+  },
+  {
+   "work": "nmaa-F1906.43",
+   "hand": "yuji-boku, the last stroke of 引 slid down to the ox’s ropes",
+   "chosen": true,
+   "why": "The word itself is pulled, on gold, and it reads at once."
+  },
+  {
+   "work": "nmaa-F1903.61",
+   "hand": "yuji-boku with the く of yuji-syuku",
+   "chosen": false,
+   "why": "The rope is slack and く lands on the trainer’s face."
+  },
+  {
+   "work": "chsdm-1941-31-210",
+   "hand": "yuji-boku across the bay",
+   "chosen": false,
+   "why": "The strokes get lost among the pines."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1906.43"
+   ],
+   "text": [
+    "引く"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "引く"
+   ]
+  },
+  {
+   "id": "turtle",
+   "role": "use: pull a string",
+   "works": [
+    "nmaa-F1904.232"
+   ],
+   "text": [
+    "ひもを引く"
+   ]
+  },
+  {
+   "id": "tide",
+   "role": "use: the tide draws back",
+   "works": [
+    "chsdm-1941-31-188"
+   ],
+   "text": [
+    "潮が引く"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji and the bow in it",
+   "works": [],
+   "text": [
+    "引",
+    "弓"
+   ]
+  },
+  {
+   "id": "archer",
+   "role": "use: draw a bow",
+   "works": [
+    "nmaa-F1905.311"
+   ],
+   "text": [
+    "弓を引く"
+   ]
+  },
+  {
+   "id": "minus",
+   "role": "use: take away a number",
+   "works": [
+    "nmaa-F1903.237b"
+   ],
+   "text": [
+    "三引く一は二"
+   ]
+  },
+  {
+   "id": "armour",
+   "role": "the word made stronger",
+   "works": [
+    "nmaa-F1902.251"
+   ],
+   "text": [
+    "引っ張る"
+   ]
+  },
+  {
+   "id": "rope",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-210"
+   ],
+   "text": [
+    "みんなで綱を引く。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "引く ひく: to pull; a verb; what is pulled takes を",
+   "source": "JMdict in Bunki dictionary, studio context 引く, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The ox on the screen pulls: ropes run from its harness to a plough",
+   "source": "The museum’s title, Two farmers ploughing and harrowing a rice field, in design/studio/shelf/works.tsv; the ropes, the yoke bar and the plough’s beam are seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "The last stroke of 引 stands lower here than it should",
+   "source": "Our own setting; the printed form is right under it",
+   "kind": "fact"
+  },
+  {
+   "says": "ひもを引く pull the string",
+   "source": "JMdict in Bunki dictionary, studio context 引く has ロープを引く; ひも, string or a light cord, is in studio context 紐 and 綱",
+   "kind": "fact"
+  },
+  {
+   "says": "潮が引く しおがひく the tide goes out",
+   "source": "https://kotobank.jp/word/%E5%BC%95%E3%81%8F-609321 (デジタル大辞泉, read 2026-12-24): 向こうへ離れる, 潮が引く; 潮が引いている, The tide is on the ebb, studio context 潮",
+   "kind": "fact"
+  },
+  {
+   "says": "The print shows people gathering shellfish at low tide at Susaki",
+   "source": "The same design: 江都名所 洲崎しほ干狩, https://www.clevelandart.org/art/152493 (read 2026-12-24); the title is printed on this sheet too",
+   "kind": "fact"
+  },
+  {
+   "says": "引 is read イン, and ひ in ひく; it means pull",
+   "source": "JMdict in Bunki dictionary, studio context 引く, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "弓 ゆみ, a bow, is the left part of 引",
+   "source": "JMdict in Bunki dictionary, studio context 弓, and parts 弓 丨 in studio context 引く; 字通 at https://kotobank.jp/word/%E5%BC%95-437073 explains 引 by drawing a bow (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "弓を引く ゆみをひく draw a bow",
+   "source": "https://kotobank.jp/word/%E5%BC%95%E3%81%8F-609321 (デジタル大辞泉, read 2026-12-24): 弓を引く",
+   "kind": "fact"
+  },
+  {
+   "says": "引く is also minus: 三引く一は二",
+   "source": "https://kotobank.jp/word/%E5%BC%95%E3%81%8F-609321 (デジタル大辞泉, read 2026-12-24): 除き去る。減ずる。三から二を引く; 100から33.7を引くと in studio context 引く",
+   "kind": "fact"
+  },
+  {
+   "says": "The three birds are a goose and two herons",
+   "source": "The museum’s title, Two herons and a goose, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "引っ張る ひっぱる to tug, to pull hard",
+   "source": "JMdict in Bunki dictionary, studio context 引っ張る: to pull, to pull tight; it makes the pulling or tugging more explicit than 引く",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows two men struggling over a suit of armour",
+   "source": "The museum’s title, The armor-pulling scene from a Soga play, and its label at https://asia-archive.si.edu/object/F1902.251/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "みんなで綱を引く。 Everyone pulls the rope.",
+   "source": "Written for this page. 綱を引く, pull on the rope, is in studio context 綱",
+   "kind": "fact"
+  },
+  {
+   "says": "In the print people haul on ropes on the beach",
+   "source": "The museum’s title, Men Pulling in a Ship, in design/studio/shelf/works.tsv; the two ropes are seen in the print",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the gold screen, with the last stroke of 引 set lower than it is written, and the yoke bar and its ropes left in front of it. Printed type lies on Hokusai’s drawing, on both of Hiroshige’s prints and on the painting of the rider.",
+ "not_checked": [
+  "みんなで綱を引く。, the last sentence, was written for this page and no native reader has seen it.",
+  "The setting of 引 with its last stroke pulled down hasn’t been seen by a native reader.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "pulled-out-of-line",
+    "does": "One stroke of the brushed word is on the ropes of an animal in the picture and has been pulled down out of its place.",
+    "how": "Take the character apart where two parts don’t touch, set one part lower with its foot on the thing in the picture, and put that thing back in front.",
+    "state": "trial",
+    "seen_in": "引く: an ox at the plough and the last stroke of 引",
+    "watch": "About a fifth of the character’s height still reads at once. Show the printed form right under it."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1906.43",
+    "title": "Two farmers ploughing and harrowing a rice field",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.43",
+    "page": "https://asia.si.edu/object/F1906.43/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text shown",
+    "state": "checked",
+    "shows": [
+     "ox",
+     "horse",
+     "plough",
+     "ropes",
+     "gold leaf"
+    ],
+    "acts": "An ox leans into its harness and hauls a plough across gold.",
+    "crop": "3060,60,2640,3370",
+    "px": "7200 across",
+    "watch": "Folds between the panels cross any wide crop."
+   },
+   {
+    "id": "nmaa-F1904.232",
+    "title": "Man and boy",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.232",
+    "page": "https://asia.si.edu/object/F1904.232/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "child",
+     "string",
+     "turtle",
+     "man"
+    ],
+    "acts": "A child has a turtle on a string.",
+    "crop": "1345,1640,1105,1822",
+    "px": "2597 across",
+    "watch": "The man’s robe comes into the upper left of a close crop."
+   },
+   {
+    "id": "chsdm-1941-31-188",
+    "title": "Summer Harvest",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-188",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74633",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the title, 洲崎しほ干狩, is outside the crop",
+    "state": "checked",
+    "shows": [
+     "low tide",
+     "shellfish",
+     "baskets",
+     "shore"
+    ],
+    "acts": "The water has drawn back and people wade out for shellfish.",
+    "crop": "1230,200,1900,2560",
+    "px": "4519 across",
+    "watch": "A pale fold runs down the middle.",
+    "ja": "江都名所 洲崎しほ干狩"
+   },
+   {
+    "id": "nmaa-F1903.237b",
+    "title": "Two herons and a goose",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1573-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.237b",
+    "page": "https://asia.si.edu/object/F1903.237b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text",
+    "state": "checked",
+    "shows": [
+     "goose",
+     "heron",
+     "ink"
+    ],
+    "acts": "One goose comes down between two herons.",
+    "crop": "40,120,2250,1540",
+    "px": "2403 across",
+    "watch": "The paper is torn at the right edge."
+   },
+   {
+    "id": "nmaa-F1902.251",
+    "title": "The armor-pulling scene from a Soga play",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.251",
+    "page": "https://asia.si.edu/object/F1902.251/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; only a seal",
+    "state": "checked",
+    "shows": [
+     "armour",
+     "actors",
+     "fists",
+     "robes"
+    ],
+    "acts": "Two strong men tug at one suit of armour.",
+    "crop": "52,60,1224,2420",
+    "px": "1329 across",
+    "watch": "At full width this is as close as it goes."
+   },
+   {
+    "id": "chsdm-1941-31-210",
+    "title": "Men Pulling in a Ship",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-210",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74660",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the title is outside the crop",
+    "state": "checked",
+    "shows": [
+     "ropes",
+     "beach",
+     "pines",
+     "bay"
+    ],
+    "acts": "Two rows of people lean back on two ropes.",
+    "crop": "500,1960,1240,1900",
+    "px": "3166 across",
+    "watch": "The red signature box stands at the left, at about 320 to 480.",
+    "ja": "五十三次名所図会 十 小田原"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 471315,
+  "minutes": 16,
+  "tries": 2
+ },
+ "line": "Something at one end moves because someone at the other end draws it in.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "also_red": [
+  "引"
+ ],
+ "texts": []
+}

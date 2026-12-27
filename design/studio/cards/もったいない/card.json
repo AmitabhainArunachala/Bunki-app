@@ -1,0 +1,518 @@
+{
+ "word": "もったいない",
+ "reading": "もったいない",
+ "made_by": "maker-もったいない",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "A crane, superbly painted, on paper that has been torn to pieces: half the bird is gone. Something splendid is lost, and you see how good it was.",
+ "acts": "One more scrap comes away where the crane’s other half should be, flutters down under the word and lies there. Then flowers burn, a broken bowl turns out to have been too good to throw away, a man sits his time away, a fine robe hangs unworn, a poor man looks up at flowers too good for him, and the rats let nothing go to waste.",
+ "directions": [
+  {
+   "idea": "A splendid crane on paper torn to pieces, the word on the table below, one more scrap falling",
+   "expected": 0.1,
+   "chosen": true,
+   "why": "Cover the word and anybody says it: that beautiful thing, ruined."
+  },
+  {
+   "idea": "The same torn crane whole, under the word",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The bird gets small and the falling scrap has nowhere to come from."
+  },
+  {
+   "idea": "Another torn sheet of the same set, a brown heron, under the word",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "Fine ragged outline, but the heron itself is whole: less is lost."
+  },
+  {
+   "idea": "The torn crane with the word on its paper",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The word tangles with the flowers."
+  },
+  {
+   "idea": "A tea bowl broken and put together again",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Reads as old, or as mended. The mended bowl further down says it better."
+  },
+  {
+   "idea": "Red maple leaves burned to warm sake",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "A stranger sees a cosy fire."
+  },
+  {
+   "idea": "The cut branch alone, without axe and robe",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Only flowers: nobody would see a loss."
+  },
+  {
+   "idea": "Rats on the rice, close up",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Greedy, or cute. They stay as the last picture."
+  }
+ ],
+ "moves": [
+  "living-picture",
+  "bare-ground",
+  "object-fills-the-wall",
+  "done-twice"
+ ],
+ "grounds": [
+  "the museum’s pale grey table under torn paper",
+  "the robe’s dark ink",
+  "a fan on its yellow mount",
+  "grey studio light round a red bowl",
+  "a page of a sketch album",
+  "gold leaf",
+  "grey evening paper",
+  "the dark between rice bales"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1962-4-1-a_f",
+  "nmaa-F1898.135g",
+  "nmaa-F1897.61",
+  "nmaa-F1904.357",
+  "nmaa-F1905.17-18",
+  "nmaa-F1903.216",
+  "nmaa-F1904.132"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-acts-the-word",
+  "small-movement",
+  "printed-form-too",
+  "several-works",
+  "real-untouched"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "kokutei-1919-kana and kokutei-1918-2, black, on the table under the torn edge",
+   "chosen": true,
+   "why": "The crane is large, its loss is larger, and the word has clear ground."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, over the whole sheet",
+   "chosen": false,
+   "why": "The bird is small."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, over the sheet with the heron",
+   "chosen": false,
+   "why": "The heron is whole."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, on the paper itself",
+   "chosen": false,
+   "why": "Tangled in the flowers."
+  },
+  {
+   "work": "nmaa-F1898.3",
+   "hand": "the same hand, over a cracked tea bowl",
+   "chosen": false,
+   "why": "Old or mended, not wasted."
+  },
+  {
+   "work": "nmaa-F1904.131",
+   "hand": "the same hand, over burning maple leaves",
+   "chosen": false,
+   "why": "Cosy."
+  },
+  {
+   "work": "nmaa-F1904.220",
+   "hand": "the same hand, over the cut branch alone",
+   "chosen": false,
+   "why": "Only flowers."
+  },
+  {
+   "work": "nmaa-F1904.132",
+   "hand": "the same hand, white, on the rice bales",
+   "chosen": false,
+   "why": "Hard to read, and greedy rather than wasteful."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1962-4-1-a_f"
+   ],
+   "text": [
+    "もったいない"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "もったいない",
+    "勿体無い"
+   ]
+  },
+  {
+   "id": "burn",
+   "role": "the word as a cry",
+   "works": [
+    "nmaa-F1898.135g"
+   ],
+   "text": [
+    "ああ、もったいない！"
+   ]
+  },
+  {
+   "id": "bowl",
+   "role": "use: too good to throw away",
+   "works": [
+    "nmaa-F1897.61"
+   ],
+   "text": [
+    "捨てるのはもったいない"
+   ]
+  },
+  {
+   "id": "desk",
+   "role": "use: time",
+   "works": [
+    "nmaa-F1904.357"
+   ],
+   "text": [
+    "時間がもったいない。"
+   ]
+  },
+  {
+   "id": "robe",
+   "role": "use: a waste not to, and too good to; a touch turns one into the other",
+   "works": [
+    "nmaa-F1905.17-18"
+   ],
+   "text": [
+    "着ないのはもったいない。",
+    "もったいなくて着られない。"
+   ]
+  },
+  {
+   "id": "peony",
+   "role": "use: too good for me",
+   "works": [
+    "nmaa-F1903.216"
+   ],
+   "text": [
+    "わたしにはもったいない。"
+   ]
+  },
+  {
+   "id": "rats",
+   "role": "use: もったいないから, too good to waste, so",
+   "works": [
+    "nmaa-F1904.132"
+   ],
+   "text": [
+    "もったいないから、ぜんぶ食べる。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "もったいない: too good to waste; i-adjective",
+   "source": "JMdict in Bunki dictionary, studio context もったいない",
+   "kind": "fact"
+  },
+  {
+   "says": "In kanji it is 勿体無い",
+   "source": "Headword 勿体無い, デジタル大辞泉 and 精選版 日本国語大辞典, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881",
+   "kind": "fact"
+  },
+  {
+   "says": "It is said when something still good is thrown away, spoiled or never used",
+   "source": "デジタル大辞泉 sense 1, 有用なのにそのままにしておいたり、むだにしてしまったりするのが惜しい, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881 (read again 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The opening is painted paper, torn, with a crane; the small scrap belongs to the same set",
+   "source": "“Hand painted on handmade paper”, made in Japan, 1885–1895, “d) Sandhill crane among blue and orange blooms”, the museum’s own record of 1962-4-1-a/f, https://collection.cooperhewitt.org/view/objects/asitem/id/132607; seen in the photographs",
+   "kind": "fact"
+  },
+  {
+   "says": "ああ、もったいない！ Oh, what a waste!",
+   "source": "“what a waste, what a shame”, https://kaikki.org/dictionary/Japanese/meaning/%E5%8B%BF/%E5%8B%BF%E4%BD%93/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84.html; ああ、もったいないことした。 in https://www.tofugu.com/japanese/mottainai/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "On the fan, branches with white blossom are burning in front of a man with an axe at his feet",
+   "source": "Seen in the painting; the museum’s title, Buddhist allegory of a priest burning cherry branches, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/cc.txt",
+   "kind": "fact"
+  },
+  {
+   "says": "捨てるのはもったいない it’s too good to throw away",
+   "source": "デジタル大辞泉 sense 1 has 捨てるのはもったいない as its example, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881; studio context もったいない",
+   "kind": "fact"
+  },
+  {
+   "says": "The bowl was broken and repaired with gold",
+   "source": "“gold lacquer repair”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/9b.txt; seen in the photograph",
+   "kind": "fact"
+  },
+  {
+   "says": "時間がもったいない。 What a waste of time.",
+   "source": "studio context もったいない; Tatoeba sentence at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence",
+   "kind": "fact"
+  },
+  {
+   "says": "着ないのはもったいない。 The pattern 〜ないのはもったいない, a waste not to",
+   "source": "料理に使わないのはもったいない, “it’s a waste not to use them in cooking”, Jreibun sentence at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "もったいなくて着られない。 The pattern もったいなくて + cannot, too good to use",
+   "source": "もったいなくて使えない, in the title of https://kinarino.jp/cat6/44635; 口にするのがもったいないほど美しい, Jreibun at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence",
+   "kind": "fact"
+  },
+  {
+   "says": "The screen shows garments hung up, with nobody there",
+   "source": "“assorted women’s garments draped over”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/83.txt; seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "わたしにはもったいない。 That’s too good for me.",
+   "source": "この服はわたしにはもったいない, “This suit is too good for me”, Tatoeba at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence; the section on “too good for” in https://www.tofugu.com/japanese/mottainai/; デジタル大辞泉 sense 2, 身に過ぎておそれ多い, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881",
+   "kind": "fact"
+  },
+  {
+   "says": "もったいないから gives the reason: too good to waste, so",
+   "source": "勿体ないからいらないよ, Jreibun at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence; 捨てたらもったいないからマフィンでも作ろう, https://www.tofugu.com/japanese/mottainai/",
+   "kind": "fact"
+  },
+  {
+   "says": "The heap in Hokusai’s painting is rice bales",
+   "source": "The museum’s title, Rats and rice bales, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/b9.txt",
+   "kind": "fact"
+  },
+  {
+   "says": "捨てる すてる, 時間 じかん, 着る きる, 食べる たべる",
+   "source": "JMdict in Bunki dictionary",
+   "kind": "reading"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The torn sheet with the crane and the small torn scrap are two pieces of one set, photographed apart. Here they lie on one table, the scrap scaled down more than the crane, and the museum’s grey is carried on below them for the word. When the page opens, the scrap falls to where it lies. No tear was made or mended. Type also stands on the mount under the fan, on the floor under the bowl, on the album page and on the sky over the peonies. The rats are shown a little larger than their file.",
+ "not_checked": [
+  "ああ、もったいない！, 着ないのはもったいない, もったいなくて着られない and もったいないから、ぜんぶ食べる were put together for this page from known patterns, and no native reader has seen them.",
+  "No native reader has seen how the sentences sit with the pictures.",
+  "The museum calls the man with the axe a priest and the scene an allegory. The page says neither, since no source was found that tells the story.",
+  "The museum’s record calls the bird a sandhill crane. The page says only crane.",
+  "The museum dates Hiroshige’s album to the mid-eighteenth century, before he was born, so the page says undated.",
+  "The kokutei copybooks name no writer. っ is their つ, set small.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "chsdm-1962-4-1-a_f",
+    "title": "Scenic, hand-painted wallpaper",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1885–1895",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1962-4-1-a/f",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/132607",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Made in Japan, in the museum’s own record; no text",
+    "state": "checked",
+    "shows": [
+     "crane",
+     "paper",
+     "torn",
+     "flower"
+    ],
+    "acts": "A finely painted crane on paper torn away through the bird itself.",
+    "crop": "The lower right of the sheet with the crane, and the whole of the narrow sheet with a chrysanthemum",
+    "px": "6770 across, and 2934 across",
+    "watch": "Several sheets under one number, three photographs: _01 heron, _04 crane, _07 chrysanthemum. The shelf shows only the heron."
+   },
+   {
+    "id": "nmaa-F1898.135g",
+    "title": "Buddhist allegory of a priest burning cherry branches",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.135g",
+    "page": "https://asia.si.edu/object/F1898.135g/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; his signature is cut off by the crop",
+    "state": "checked",
+    "shows": [
+     "fire",
+     "branch",
+     "blossom",
+     "man",
+     "axe",
+     "smoke"
+    ],
+    "acts": "Branches still in flower burn, and the man who cut them watches the smoke.",
+    "crop": "The right half of the fan with the mount below it",
+    "px": "3667 across",
+    "watch": "The flowers are small."
+   },
+   {
+    "id": "nmaa-F1897.61",
+    "title": "Ohi ware shallow tea bowl",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "18th–19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.61",
+    "page": "https://asia.si.edu/object/F1897.61/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese ware, Kanazawa, in the museum’s own record",
+    "state": "checked",
+    "shows": [
+     "bowl",
+     "gold",
+     "repair",
+     "red"
+    ],
+    "acts": "A broken rim has been set back in with gold.",
+    "crop": "The middle of the bowl, running off both sides",
+    "px": "10636 across",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1904.357",
+    "title": "Album: Miscellaneous Sketches",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa Hiroshige",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.357",
+    "page": "https://asia.si.edu/object/F1904.357/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; only his seal shows",
+    "state": "checked",
+    "shows": [
+     "man",
+     "desk",
+     "sleep",
+     "haze"
+    ],
+    "acts": "A man at his writing table, chin on hand, writes nothing.",
+    "crop": "The right-hand page of one opening, FS-6342_08",
+    "px": "2403 across",
+    "watch": "75 pictures in one album; the shelf shows only the wave."
+   },
+   {
+    "id": "nmaa-F1905.17-18",
+    "title": "Garments hung on screens",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "first half 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.17-18",
+    "page": "https://asia.si.edu/object/F1905.17-18/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screens; no text shown",
+    "state": "checked",
+    "shows": [
+     "robe",
+     "rack",
+     "gold",
+     "nobody"
+    ],
+    "acts": "A fine robe hangs on its rack, and nobody wears it.",
+    "crop": "The small rack on the right-hand screen",
+    "px": "7968 across both",
+    "watch": "A fold runs down through the robe."
+   },
+   {
+    "id": "nmaa-F1903.216",
+    "title": "A Seated Man Looking at Potted Peonies",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.216",
+    "page": "https://asia.si.edu/object/F1903.216/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; his signature stands at the lower left",
+    "state": "checked",
+    "shows": [
+     "man",
+     "peony",
+     "pot",
+     "looking up"
+    ],
+    "acts": "A man in straw and bare feet looks up at flowers far finer than he is.",
+    "crop": "Nearly the whole width, from the bare sky down",
+    "px": "1950 across",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1904.132",
+    "title": "Rats and rice bales",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "1843",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.132",
+    "page": "https://asia.si.edu/object/F1904.132/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; his signature stands at the lower right",
+    "state": "checked",
+    "shows": [
+     "rat",
+     "rice",
+     "bale"
+    ],
+    "acts": "Rats at the foot of a heap of rice bales, and on it.",
+    "crop": "The lower two thirds",
+    "px": "983 across",
+    "watch": "A small file: it is shown 1.2 times its size."
+   }
+  ],
+  "moves": [
+   {
+    "id": "sewn-from-scraps",
+    "does": "Each character of the word is cut from the photograph of a different old cloth, and the ground’s own stitches pass over it.",
+    "how": "Fill each brushed character with a pale or strong-coloured piece of real cloth, then multiply in the relief of the stitched ground.",
+    "state": "trial",
+    "seen_in": "もったいない: six characters on a mat of indigo scraps",
+    "watch": "Each cloth needs one main light colour. Busy cloth breaks the strokes."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 2003469,
+  "minutes": 56,
+  "tries": 2
+ },
+ "line": "Something still good is about to be lost, and somebody minds.",
+ "hands": [
+  "kokutei-1919-kana",
+  "kokutei-1918-2"
+ ],
+ "plan_changes": [
+  "The whole card was made again: the mat, the paper undershirt, the kimono, the two Tōkaidō prints and the torn sheet are gone, because each only had something to do with the word.",
+  "The opening was made again: the axe, the headless robe and the cut branch are gone, because a stranger couldn’t tell what was happening."
+ ]
+}

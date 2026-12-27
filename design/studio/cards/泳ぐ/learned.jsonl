@@ -1,0 +1,1 @@
+{"tag":"part-in-red","rule":"To colour one part of a brush-typeface character, cut its mask along the gap between the strokes at full size: the strokes can touch, and a straight cut leaves half a stroke in the wrong colour.","because":"The third stroke of 氵 in 泳 came out half red and half black, and it was seen only at full size.","kind":"failed"}

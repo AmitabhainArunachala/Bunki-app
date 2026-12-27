@@ -1,0 +1,464 @@
+{
+ "word": "捕まえる",
+ "reading": "つかまえる",
+ "made_by": "maker-捕まえる",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word itself is caught: a hawk already has a fish in its beak, and its claws close over the strokes of 捕. Every section after it shows one more thing that didn’t get away.",
+ "acts": "The hawk grips 捕 in its real claws. Then a demon, a cicada, a ride, a beast from an old tale and a mouse are caught, and at the end a firefly is in its cage.",
+ "directions": [
+  {
+   "idea": "The word in the hawk’s claws, with the fish in its beak",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for catching can be held in claws. The word happens to its own letters."
+  },
+  {
+   "idea": "The word over the one who holds the box down on the mouse",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The funniest picture, but the word is a label there and 押さえる could stand in its place. Kept for the look-alike 捕まる."
+  },
+  {
+   "idea": "The word over Shoki and the demon in his grip",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Strong, but the picture says fight first. Kept for “Got you!”"
+  },
+  {
+   "idea": "捕 pressed down under the two hands in place of the box",
+   "expected": 0.15,
+   "chosen": false,
+   "why": "It hides the box and the tail, which tell the story, and the rest of the word has nowhere to go."
+  }
+ ],
+ "moves": [
+  "held-in-claws",
+  "object-fills-the-wall",
+  "bare-ground",
+  "one-giant",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "pale silk",
+  "green-grey silk",
+  "cold grey",
+  "indigo",
+  "brick red",
+  "dark green",
+  "brown night silk"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1902.258",
+  "nmaa-F1902.221",
+  "chsdm-1980-14-1311",
+  "chsdm-1948-134-12",
+  "chsdm-1955-111-91",
+  "nmaa-F1898.96"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first",
+  "meaning-first"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1902.258",
+   "hand": "hidaka-chichibu-1906 with the kokutei kana, claws over the strokes",
+   "chosen": true,
+   "why": "The word itself is caught."
+  },
+  {
+   "work": "chsdm-1955-111-91",
+   "hand": "the same hand, on the bare paper above the head",
+   "chosen": false,
+   "why": "A label over a good joke."
+  },
+  {
+   "work": "nmaa-F1902.221",
+   "hand": "the same hand, on the bare silk above the raised arm",
+   "chosen": false,
+   "why": "Says fight before it says catch."
+  },
+  {
+   "work": "chsdm-1955-111-91",
+   "hand": "捕 alone under the two hands",
+   "chosen": false,
+   "why": "Hides the box and the tail."
+  },
+  {
+   "work": "nmaa-F1902.258",
+   "hand": "hisanaga-kiei and kagawa-shoseki-1911",
+   "chosen": false,
+   "why": "捕 is too heavy beside the thinner kana."
+  },
+  {
+   "work": "nmaa-F1902.258",
+   "hand": "hidaka-chichibu-1906, 捕 larger, half of it behind the claws and feathers",
+   "chosen": false,
+   "why": "捕 loses its dot and reads slower."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1902.258"
+   ],
+   "text": [
+    "捕まえる"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "捕まえる"
+   ]
+  },
+  {
+   "id": "oni",
+   "role": "use: what you shout",
+   "works": [
+    "nmaa-F1902.221"
+   ],
+   "text": [
+    "捕まえた！",
+    "鬼"
+   ]
+  },
+  {
+   "id": "bug",
+   "role": "use: catch a small thing",
+   "works": [
+    "chsdm-1980-14-1311"
+   ],
+   "text": [
+    "虫を捕まえる"
+   ]
+  },
+  {
+   "id": "taxi",
+   "role": "use: get hold of",
+   "works": [
+    "chsdm-1948-134-12"
+   ],
+   "text": [
+    "タクシーを捕まえる",
+    "駕籠"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "chsdm-1955-111-91"
+   ],
+   "text": [
+    "捕",
+    "扌",
+    "捕獲"
+   ]
+  },
+  {
+   "id": "pair",
+   "role": "the look-alike",
+   "works": [
+    "chsdm-1955-111-91"
+   ],
+   "text": [
+    "ねずみを捕まえる",
+    "ねずみが捕まる"
+   ]
+  },
+  {
+   "id": "hotaru",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1898.96"
+   ],
+   "text": [
+    "蛍を捕まえて、かごに入れた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "捕まえる つかまえる: to catch, to get hold of; what is caught takes を",
+   "source": "JMdict in Bunki dictionary, studio context 捕まえる, meaning and usage notes; デジタル大辞泉, 逃げようとするものをとりおさえる, https://www.weblio.jp/content/%E6%8D%95%E3%81%BE%E3%81%88%E3%82%8B (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "捕まえた！ is what you shout in tag: Got you!",
+   "source": "“Tag!” for 捕まえた！, https://fujisaya.com/english-conversation/chasetag-onigokko/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In tag, the one who is “it” is the 鬼 おに, the demon, who chases and catches the others",
+   "source": "JMdict in Bunki dictionary, studio context 鬼, usage notes; デジタル大辞泉 鬼ごっこ, 一人が鬼になって、他の者たちを追い回し, https://kotobank.jp/word/%E9%AC%BC%E3%81%94%E3%81%A4%E3%81%93-3146456 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "虫を捕まえる catch a bug",
+   "source": "JMdict in Bunki dictionary, studio context 捕まえる, usage; デジタル大辞泉 has 虫を捕まえる, https://www.weblio.jp/content/%E6%8D%95%E3%81%BE%E3%81%88%E3%82%8B (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The metal cicada was made to hold matches",
+   "source": "The museum’s title, Matchsafe in the form of a Cicada, plated metal, design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "タクシーを捕まえる get a taxi",
+   "source": "JMdict in Bunki dictionary, studio context 捕まえる, usage; IPAL has タクシーをつかまえる, https://www2.ninjal.ac.jp/dictionaries/IPALBV/pdf_dir/つかまえる.pdf (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In the Edo period a 駕籠 かご for hire waited in the street for customers",
+   "source": "精選版 日本国語大辞典 町駕籠, 江戸時代、街路で客を待っていて、求めに応じて人を乗せた駕籠, https://kotobank.jp/word/%E7%94%BA%E9%A7%95%E7%B1%A0-634589 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "捕 is read ホ, とらえる and とる, and means catch",
+   "source": "JMdict in Bunki dictionary, studio context 捕まえる, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "扌, the left part of 捕, is a hand",
+   "source": "JMdict in Bunki dictionary, studio context 捕まえる, parts 扌 手",
+   "kind": "fact"
+  },
+  {
+   "says": "捕獲 ほかく: capture, of an animal",
+   "source": "デジタル大辞泉 捕獲, 動物などを捕らえること。いけどること, https://kotobank.jp/word/%E6%8D%95%E7%8D%B2-132605 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The small picture shows I no Hayata killing the nue, a beast from an old tale, and the large one a rat or mouse trapped under a box",
+   "source": "“Parody of the Killing of the Nue, from the series Picture Siblings”, https://collections.mfa.org/objects/230690 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "ねずみを捕まえる catch a mouse",
+   "source": "JMdict in Bunki dictionary, studio context 鼠, usage",
+   "kind": "fact"
+  },
+  {
+   "says": "捕まる つかまる: to be caught; what is caught takes が",
+   "source": "JMdict in Bunki dictionary, studio context 捕まる, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "蛍を捕まえて、かごに入れた。 I caught a firefly and put it in a cage.",
+   "source": "Written for this page. 蛍 ほたる in the kanji entry of studio context 蛍; 籠 かご basket, cage in studio context 籠; the cage of fireflies is the museum’s title",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over Hokusai’s hawk, with the bird’s claws kept in front of it. Printed type was laid on the painting of Shoki, the photograph of the cicada, the small inset picture in Utamaro’s print and the painting of the fireflies. The great 捕 has its left part in a pale tone.",
+ "not_checked": [
+  "蛍を捕まえて、かごに入れた。 was written for this page and no native reader has seen it.",
+  "The museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kokan",
+    "name": "Shiba Kōkan",
+    "ja": "司馬江漢",
+    "lived": "1747-1818",
+    "does": "painter, print designer",
+    "known_for": "night scenes with figures, and later pictures in the Western manner"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "held-in-claws",
+    "does": "The brushed word is held in the real claws of a creature in the picture, which pass in front of its strokes.",
+    "how": "Look for claws or fingers that close on empty silk. Lay the character there and put the claws, cut along their outline, back in front.",
+    "state": "trial",
+    "seen_in": "捕まえる: Hokusai’s hawk",
+    "watch": "The claws may cover the foot of a stroke, never a dot or a crossing."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1902.258",
+    "title": "Hawk and fish",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.258",
+    "page": "https://asia.si.edu/object/F1902.258/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "hawk",
+     "fish",
+     "claws",
+     "eye"
+    ],
+    "acts": "A hawk has a fish in its beak, and its claws are closed on nothing.",
+    "crop": "60,880,1330,2430",
+    "px": "2284 across",
+    "watch": "Signature right of the head, red seal at the lower left."
+   },
+   {
+    "id": "nmaa-F1902.221",
+    "title": "Zhong Kui (Shoki) killing a demon",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Katsushika Hokusai",
+    "date": "1760-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.221",
+    "page": "https://asia-archive.si.edu/object/F1902.221/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Attributed to a Japanese painter; signature cropped away",
+    "state": "checked",
+    "shows": [
+     "Shoki",
+     "demon",
+     "long pale bar",
+     "wild hair"
+    ],
+    "acts": "Shoki has a red demon upside down in his grip.",
+    "crop": "130,250,1300,2235",
+    "px": "1504 across",
+    "watch": "The museum says attributed. The signature is at the lower left."
+   },
+   {
+    "id": "chsdm-1980-14-1311",
+    "title": "Matchsafe in the form of a Cicada",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1980-14-1311",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/162100",
+    "japanese": "The museum says probably Japan; no text",
+    "shows": [
+     "cicada",
+     "round eyes",
+     "wings",
+     "metal"
+    ],
+    "acts": "Two ball eyes stand out from the corners of a metal cicada’s head.",
+    "crop": "1060,20,4200,4180",
+    "px": "5280 across",
+    "watch": "The museum gives the country only as probably Japan.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "chsdm-1948-134-12",
+    "title": "Mishima, Morning Mist, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-12",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "mist",
+     "travellers",
+     "horse",
+     "litter",
+     "torii"
+    ],
+    "acts": "People come out of the mist: grey, then blue, then in full colour.",
+    "crop": "830,640,1170,1200: the litter and its two bearers, clear of title and signature",
+    "px": "3000 across",
+    "season": "",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858"
+   },
+   {
+    "id": "chsdm-1955-111-91",
+    "title": "Catching a mouse",
+    "maker": "utamaro",
+    "maker_as_given": "Kitagawa Utamaro, 1754 – 1806",
+    "date": "ca. 1800",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-91",
+    "page": "https://collection.cooperhewitt.org/objects/1955-111-91/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "mouse",
+     "box",
+     "tray",
+     "hands",
+     "nue",
+     "warrior",
+     "snake"
+    ],
+    "acts": "The mouse is under the box and only its tail is out.",
+    "crop": "560,3440,1170,1010: the hands and the box; and 225,1280,835,1030: the lower half of the inset picture",
+    "px": "3151 across",
+    "watch": "A second figure stands to the right; the edge of that robe shows.",
+    "ja": "絵兄弟"
+   },
+   {
+    "id": "nmaa-F1898.96",
+    "title": "A Young Woman with a Cage of Fireflies",
+    "maker": "kokan",
+    "maker_as_given": "Shiba Kokan 司馬江漢 (1747-1818)",
+    "date": "ca. 1770",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.96",
+    "page": "https://asia.si.edu/object/F1898.96/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature, cropped away",
+    "state": "checked",
+    "shows": [
+     "night",
+     "moon",
+     "veranda",
+     "cage",
+     "fireflies"
+    ],
+    "acts": "Somebody has caught fireflies and looks into the little cage.",
+    "crop": "50,110,1360,3300",
+    "px": "1476 across",
+    "watch": "Dark and brown all over: only pale type reads on it."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 505273,
+  "minutes": 16,
+  "tries": 2
+ },
+ "line": "Something would get away, and somebody closes on it and has it.",
+ "hands": [
+  "hidaka-chichibu-1906",
+  "kokutei-1918-2",
+  "kokutei-1919-kana"
+ ],
+ "also_red": [
+  "捕まえて"
+ ]
+}

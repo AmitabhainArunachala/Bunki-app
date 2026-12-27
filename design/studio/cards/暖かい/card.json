@@ -1,0 +1,508 @@
+{
+ "word": "暖かい",
+ "reading": "あたたかい",
+ "made_by": "maker-暖かい",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word warms up like the hands: it comes down into the fire, black, then ember, then flame, and the man holds his palms up to it. After it every screen has cold outside and warmth within, until spring makes the whole air warm.",
+ "acts": "暖かい glows where it meets the fire. Then a quilt with snow outside the window, a thick coat in the snow, a bonfire in a bare field with 暖まる in its smoke, a sun with 日 on it, warm sake written the other way, and cherry blossom.",
+ "directions": [
+  {
+   "idea": "The word comes down into the fire and heats up on the way",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "The fire does to the letters what it does to the hands. No other word could stand there."
+  },
+  {
+   "idea": "The whole word red over the fire",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Bold, but it is a red title over a picture. 熱い would do as well."
+  },
+  {
+   "idea": "The word on the wall of the room with the kitten",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Lovely, but the word only sits on the wall. Kept for 暖かい部屋."
+  },
+  {
+   "idea": "The word in the smoke of Hiroshige’s bonfire",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The tree crowds it. Kept for 暖まる."
+  }
+ ],
+ "moves": [
+  "heats-in-the-fire",
+  "one-giant",
+  "inside-the-smoke",
+  "object-fills-the-wall"
+ ],
+ "grounds": [
+  "Hokusai’s bare paper",
+  "the ink of the bowl",
+  "old gold-brown silk",
+  "a snowy night",
+  "bark brown",
+  "a hazy sky",
+  "maple red",
+  "blossom pink"
+ ],
+ "season": "winter into spring",
+ "works": [
+  "nmaa-F1904.210",
+  "nmaa-F1903.132",
+  "chsdm-1955-111-85",
+  "chsdm-1948-134-30",
+  "nmaa-F1898.475",
+  "nmaa-F1900.114",
+  "chsdm-1960-9-2"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.210",
+   "hand": "yuji-syuku, black, ember, flame red",
+   "chosen": true,
+   "why": "The word is warmed by the fire."
+  },
+  {
+   "work": "nmaa-F1904.210",
+   "hand": "yuji-syuku, black with only い red",
+   "chosen": false,
+   "why": "The jump from black to red is sudden."
+  },
+  {
+   "work": "nmaa-F1904.210",
+   "hand": "yuji-syuku, all red",
+   "chosen": false,
+   "why": "A title over a picture."
+  },
+  {
+   "work": "nmaa-F1904.210",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "The kana are harder to read and the word stays cold."
+  },
+  {
+   "work": "nmaa-F1903.132",
+   "hand": "yuji-syuku, black on the wall",
+   "chosen": false,
+   "why": "The word only sits on the wall."
+  },
+  {
+   "work": "chsdm-1948-134-30",
+   "hand": "yuji-syuku, black in the smoke",
+   "chosen": false,
+   "why": "The branches crowd the word."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.210"
+   ],
+   "text": [
+    "暖かい"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "暖かい"
+   ]
+  },
+  {
+   "id": "room",
+   "role": "use: rooms",
+   "works": [
+    "nmaa-F1903.132"
+   ],
+   "text": [
+    "暖かい部屋"
+   ]
+  },
+  {
+   "id": "coat",
+   "role": "use: clothes",
+   "works": [
+    "chsdm-1955-111-85"
+   ],
+   "text": [
+    "暖かい服"
+   ]
+  },
+  {
+   "id": "fire",
+   "role": "the verb",
+   "works": [
+    "chsdm-1948-134-30"
+   ],
+   "text": [
+    "暖まる",
+    "たき火で暖まる"
+   ]
+  },
+  {
+   "id": "sun",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1898.475"
+   ],
+   "text": [
+    "暖",
+    "日"
+   ]
+  },
+  {
+   "id": "sake",
+   "role": "not the same: 温かい",
+   "works": [
+    "nmaa-F1900.114"
+   ],
+   "text": [
+    "温かいお酒",
+    "温"
+   ]
+  },
+  {
+   "id": "spring",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1960-9-2"
+   ],
+   "text": [
+    "春になって、暖かくなった。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "暖かい あたたかい: warm, an i-adjective, for weather, rooms and clothes",
+   "source": "Bunki dictionary, studio context 暖かい: usage notes; https://oggi.jp/7090563 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "In the story the monk Tanka burned a wooden Buddha on a cold night to keep warm",
+   "source": "JAANUS, Tanka shōbutsu, https://projects.mcah.columbia.edu/jaanus/node/787 (read 2026-12-24); the museum’s title for the drawing is Burning a Buddhist Image. The page calls it a story",
+   "kind": "fact"
+  },
+  {
+   "says": "暖かい部屋 a warm room",
+   "source": "Bunki dictionary, studio context 暖かい: phrases",
+   "kind": "fact"
+  },
+  {
+   "says": "暖かい服 warm clothes",
+   "source": "Bunki dictionary, studio context 暖かい: 暖かい服装 warm clothing; 暖かいコート, https://oggi.jp/7090563 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "暖まる あたたまる to warm up; たき火で暖まる warm up at a bonfire",
+   "source": "Bunki dictionary, studio context 暖かい: 暖まる to warm up; 火が燃えている間に暖まれ, https://jisho.org/search/%E6%9A%96%E3%81%BE%E3%82%8B%20%23sentences (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The people in Hamamatsu are at a fire",
+   "source": "Seen in the print: smoke and embers behind the seated figure",
+   "kind": "fact"
+  },
+  {
+   "says": "暖 is read ダン and, in 暖かい, あたた",
+   "source": "Bunki dictionary, studio context 暖かい: kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "日, the sun, is the left part of 暖",
+   "source": "Bunki dictionary, studio context 暖かい: parts of 暖; https://www.kanji-trainer.org/Mnemonic_phrase/Mnemonic_%e6%9a%96.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The disc on the screen is a sun",
+   "source": "The museum’s note on F1898.475 calls it the setting sun, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "温かい, also あたたかい, is the usual writing for warm food, drinks and kindness",
+   "source": "Bunki dictionary, studio context 暖かい: not the same; https://oggi.jp/7090563 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "温かいお酒 warm sake; the sake in the painting was heated over a fire of leaves",
+   "source": "The museum’s title for F1900.114, in design/studio/shelf/works.tsv; 温かい for drinks as above",
+   "kind": "fact"
+  },
+  {
+   "says": "春になって、暖かくなった。 Spring came, and it got warm.",
+   "source": "Written for this page. Bunki dictionary, studio context 暖かい: 暖かくなる, of the weather as spring approaches",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over Hokusai’s drawing and the bare paper above was grown from the same sheet. 暖まる was laid into the smoke of Hiroshige’s bonfire, and 暖, with its left part in red, under the sun of Nichokuan’s screen. Printed words stand on the wall of Shunchō’s room and in the sky of the screen. The brushed characters are set in the typeface Yuji Syuku.",
+ "not_checked": [
+  "春になって、暖かくなった。, たき火で暖まる, 暖かい服 and 温かいお酒 were put together for this page, and no native reader has seen them.",
+  "The museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kunisada",
+    "name": "Utagawa Kunisada",
+    "ja": "歌川国貞",
+    "lived": "1786-1864",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1955-111-85"
+   },
+   {
+    "id": "shuncho",
+    "name": "Katsukawa Shunchō",
+    "ja": "勝川春潮",
+    "lived": "active ca. 1780-1795",
+    "did": "painter and print designer",
+    "japanese": true,
+    "source": "Museum catalogue data for F1903.132"
+   },
+   {
+    "id": "nichokuan",
+    "name": "Soga Nichokuan",
+    "ja": "曾我二直庵",
+    "lived": "",
+    "did": "painter",
+    "japanese": true,
+    "source": "Museum catalogue data for F1898.475"
+   },
+   {
+    "id": "hokuga",
+    "name": "Hokuga",
+    "ja": "",
+    "lived": "active early 19th century",
+    "did": "painter",
+    "japanese": true,
+    "source": "Museum catalogue data for F1900.114"
+   }
+  ],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1904.210",
+    "title": "Burning a Buddhist Image",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.210",
+    "page": "https://asia.si.edu/object/F1904.210/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "fire",
+     "raised palms",
+     "fire bowl",
+     "hatchet",
+     "lotus stand"
+    ],
+    "acts": "A man holds both palms up to a fire in a bowl.",
+    "crop": "300,200,2140,2100",
+    "px": "3300 across",
+    "watch": "A brown band crosses the top of the sheet: crop below it."
+   },
+   {
+    "id": "nmaa-F1903.132",
+    "title": "Interior: a girl and a kitten",
+    "ja": "",
+    "maker": "shuncho",
+    "maker_as_given": "Katsukawa Shuncho 勝川春潮 (active ca. 1780-1795)",
+    "date": "late 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.132",
+    "page": "https://asia.si.edu/object/F1903.132/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "room",
+     "kitten",
+     "quilt",
+     "pipe",
+     "snow on plum blossom"
+    ],
+    "acts": "A girl sits on a quilt with a kitten while snow lies on the plum outside.",
+    "crop": "950,5900,2200,4990: the silk inside its mount",
+    "px": "4178 across",
+    "watch": "The signature stands at the left edge."
+   },
+   {
+    "id": "chsdm-1955-111-85",
+    "title": "Part of a triptych: man with a parasol",
+    "ja": "",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864",
+    "date": "1854",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-85",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1955-111-85",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "hood",
+     "padded coat",
+     "umbrella"
+    ],
+    "acts": "A man in a hood and a thick coat stands in falling snow.",
+    "crop": "60,60,3280,4500",
+    "px": "3450 across",
+    "watch": "The right edge of the sheet is worn."
+   },
+   {
+    "id": "chsdm-1948-134-30",
+    "title": "Hamamatsu, Wintertime, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "東海道五拾三次之内 浜松",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-30",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97961",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "fire",
+     "smoke",
+     "tree",
+     "people warming themselves"
+    ],
+    "acts": "People stand and squat round a fire while the smoke goes up past the tree.",
+    "crop": "896,44,1294,1824",
+    "px": "3000 across",
+    "watch": "The title stands just left of the crop."
+   },
+   {
+    "id": "nmaa-F1898.475",
+    "title": "An eagle on a snow-laden blossoming plum tree",
+    "ja": "",
+    "maker": "nichokuan",
+    "maker_as_given": "Soga Nichokuan",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.475",
+    "page": "https://asia.si.edu/object/F1898.475/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "great sun",
+     "cloud bars",
+     "folding screen"
+    ],
+    "acts": "A sun as wide as two panels sinks behind bars of cloud.",
+    "crop": "15260,470,6480,9230: the two panels at the right",
+    "px": "22098 across",
+    "watch": "The join of two panels runs through the sun."
+   },
+   {
+    "id": "nmaa-F1900.114",
+    "title": "Three shirabyoshi drinking sake heated over a fire of autumn leaves",
+    "ja": "",
+    "maker": "hokuga",
+    "maker_as_given": "Hokuga (fl. early 19th century)",
+    "date": "1800-1850",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1900.114",
+    "page": "https://asia.si.edu/object/F1900.114/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "sake",
+     "pot",
+     "cup",
+     "fire of maple leaves"
+    ],
+    "acts": "Warm sake goes from a pot into a flat red cup.",
+    "crop": "1953,3262,1869,1977",
+    "px": "4851 across",
+    "watch": "A vertical crease runs down the silk at the middle."
+   },
+   {
+    "id": "chsdm-1960-9-2",
+    "title": "Woman viewing Cherry Blossoms on the Bank of the Sumida River",
+    "ja": "すみだ川花の景",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864",
+    "date": "ca. 1840",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1960-9-2",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1960-9-2",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese maker; no Chinese text shown",
+    "state": "checked",
+    "shows": [
+     "cherry blossom",
+     "river bank",
+     "robe"
+    ],
+    "acts": "A woman turns her head among pink blossom.",
+    "crop": "90,100,2850,4080",
+    "px": "3032 across",
+    "watch": "The title stands in a red label at the upper right and stays in the crop."
+   }
+  ],
+  "moves": [
+   {
+    "id": "heats-in-the-fire",
+    "does": "The word comes down into a painted fire and its characters glow the more the nearer they are.",
+    "how": "Give each character one flat ink: black, ember, then the flame’s own red for the one that stands in the flames.",
+    "state": "trial",
+    "seen_in": "暖かい: Hokusai’s man at a fire bowl",
+    "watch": "One ink to a character. A blend inside a stroke looks made."
+   },
+   {
+    "id": "inside-the-smoke",
+    "does": "A brushed word rises in the smoke of a printed fire.",
+    "how": "Lay the characters in the pale smoke, largest at the top, clear of branches and people.",
+    "state": "trial",
+    "seen_in": "暖かい: 暖まる in Hiroshige’s Hamamatsu",
+    "watch": "The smoke narrows near the fire: keep the kana small."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 462080,
+  "minutes": 18,
+  "tries": 2
+ },
+ "line": "Something takes the cold off you, and it feels good.",
+ "hands": [
+  "yuji-syuku"
+ ],
+ "also_red": [
+  "暖かくなった"
+ ]
+}

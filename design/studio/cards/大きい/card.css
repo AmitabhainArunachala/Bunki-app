@@ -1,0 +1,16 @@
+/* 大きい. The word stands over a temple gate; after it, everything is too big for its sheet. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 640u; background: #bfc1a5; }
+.hit { left: 0; top: 40u; width: 390u; height: 540u; cursor: pointer; }
+#meaning { height: 258u; background: #a4262a; color: #fdf3dc; }
+#gate { height: 755u; background: #aab0a4; }
+#elephant { height: 516u; background: #cebb9d; }
+#tiger { height: 716u; background: #211916; color: #f6e9d2; }
+#tiger .h { color: var(--red-on-dark); }
+#kanji { height: 662u; background: #022e59; color: #fbf3df; }
+#tree { height: 613u; background: #c9cdb5; }
+#crabs { height: 773u; background: #23231b; color: #f3e8cb; }
+#crabs .h { color: var(--red-on-dark); }
+#oo, #chi, .ink2 { color: #17150f; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

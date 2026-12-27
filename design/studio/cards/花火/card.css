@@ -1,0 +1,17 @@
+/* 花火. The word stands beside Hokusai’s sparklers while they burn. Grounds: the bowl’s blue, a parasol’s green, the paper behind the star, the blossom, the robe. */
+html, body { background: #14161f; }
+body { color: #17181a; }
+#open { height: 512u; background: #cdb68e; }
+#meaning { height: 452u; background: #202a42; color: #f8f0dc; --red: #ff6f52; }
+.say { position: absolute; left: 20u; top: 226u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#show { height: 540u; background: #1f3a34; color: #f8f0dc; --red: #ff8a68; }
+#bang { height: 732u; background: #dfe7ea; }
+#dokan { left: 10u; top: 60u; width: 370u; height: 310u; cursor: pointer; }
+#tree { height: 854u; background: #fbe9d6; }
+#hana { left: 100u; top: 120u; width: 205u; height: 205u; cursor: pointer; }
+#fire { height: 662u; background: #1d1a19; color: #f8f0dc; --red: #ff5a36; }
+#hi { left: 12u; top: 6u; width: 122u; height: 132u; cursor: pointer; }
+#sky { height: 770u; background: #202a42; color: #f8f0dc; --red: #ff6f52; }
+#hanabide { left: 0; top: 130u; width: 390u; height: 480u; cursor: pointer; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

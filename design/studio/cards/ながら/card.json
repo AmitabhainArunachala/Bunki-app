@@ -1,0 +1,420 @@
+{
+ "word": "ながら",
+ "reading": "ながら",
+ "made_by": "maker-ながら",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word stands between the two things a boy is doing: it comes down from Mount Fuji, which he looks at, and its last character sits on the willow where he plays the flute. In every section after it one person does two things and ながら stands between them.",
+ "acts": "ながら comes down the snow of Fuji and sits on the trunk beside the boy with the flute. A woman lies and reads, a dancer laughs, rain spoils the day, and a traveller’s thought comes while climbing.",
+ "directions": [
+  {
+   "idea": "The word runs from what the boy looks at to where he plays, and sits on the trunk with him",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "The word joins two real actions of one person, so only a word for doing two things at once fits."
+  },
+  {
+   "idea": "A woman lying down and reading, the word on the silk above her",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Clear and handsome, but the word is a label over her, and the silk is too short to hold it. Kept for lower down."
+  },
+  {
+   "idea": "Murasaki Shikibu looks at the moon with her brush in hand, the word across the balcony",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "There is no bare ground large enough, and the letters fight the house."
+  },
+  {
+   "idea": "Type alone: two lines of verbs run side by side with ながら between them",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "A diagram. It explains the word and shows nobody doing anything."
+  }
+ ],
+ "moves": [
+  "sits-with-the-figure",
+  "one-giant",
+  "bare-ground",
+  "whole-length-object",
+  "walk-the-screen",
+  "object-fills-the-wall"
+ ],
+ "grounds": [
+  "the snow and dusk of Fuji",
+  "the black cloud at the peak",
+  "gold silk",
+  "brown paper",
+  "black of the rain",
+  "night hill"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1898.110",
+  "nmaa-F1903.135a-c",
+  "nmaa-F1901.171",
+  "chsdm-1948-134-50",
+  "chsdm-1941-31-212"
+ ],
+ "texts": [
+  "soseki-kusamakura-1"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "sentence-whole"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "kokutei-1918-2, from the peak down to the trunk",
+   "chosen": true,
+   "why": "The word links what he sees and what he plays, and sits where he sits."
+  },
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Its thin turns run off the edge and into the trunk, and it has less weight than the mountain."
+  },
+  {
+   "work": "nmaa-F1903.135a-c",
+   "hand": "kokutei-1918-2",
+   "chosen": false,
+   "why": "A word over a picture. The silk ends too soon and the rest would be flat colour."
+  },
+  {
+   "work": "nmaa-F1901.166",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "The letters lie on the house and the pine."
+  },
+  {
+   "work": "nmaa-F1898.110",
+   "hand": "kokutei-1918-2, wider crop",
+   "chosen": false,
+   "why": "The same idea with a smaller word and a smaller boy."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.110"
+   ],
+   "text": [
+    "ながら"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "meaning and form",
+   "works": [],
+   "text": [
+    "ながら",
+    "見る",
+    "見ながら"
+   ]
+  },
+  {
+   "id": "boy",
+   "role": "use: the opening said in words",
+   "works": [
+    "nmaa-F1898.110"
+   ],
+   "text": [
+    "富士山を見ながら笛を吹く"
+   ]
+  },
+  {
+   "id": "lie",
+   "role": "use: lying down",
+   "works": [
+    "nmaa-F1903.135a-c"
+   ],
+   "text": [
+    "寝ながら本を読む"
+   ]
+  },
+  {
+   "id": "dance",
+   "role": "use: laughing",
+   "works": [
+    "nmaa-F1901.171"
+   ],
+   "text": [
+    "笑いながら踊る"
+   ]
+  },
+  {
+   "id": "rain",
+   "role": "use: the set phrase and the other sense",
+   "works": [
+    "chsdm-1948-134-50"
+   ],
+   "text": [
+    "残念ながら、雨です。"
+   ]
+  },
+  {
+   "id": "night",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-212"
+   ],
+   "text": [
+    "山路を登りながら、こう考えた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "ながら: while doing; also though, although",
+   "source": "JMdict in Bunki dictionary, studio context ながら; tkgje, a grammar reference, https://www.tkgje.jp/entries/10500/10530_nagara.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "One person does both things",
+   "source": "“cannot be used to describe simultaneous actions that are carried out by different people”, https://www.tofugu.com/japanese-grammar/verb-nagara/ (read 2026-12-24); the same subject in both clauses, tkgje, a grammar reference, https://www.tkgje.jp/entries/10500/10530_nagara.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "ながら goes on the stem of a verb: 見る, 見ながら",
+   "source": "“V (Masu-Stem) + ながら”, https://www.tofugu.com/japanese-grammar/verb-nagara/; 原稿を見ながら教える, example bank, sentence 5975",
+   "kind": "fact"
+  },
+  {
+   "says": "The boy sits in the willow and plays a flute while looking at Mount Fuji",
+   "source": "The museum’s label: “A young boy nestles in the tree, playing a flute while gazing at the mountain.” https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "寝 in 寝ながら is lying down here, not sleeping",
+   "source": "JMdict in Bunki dictionary, studio context 寝る: to lie down; 寝ている can describe someone simply lying down; 寝ながら読書, https://www.businessinsider.jp/post-289988 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows a woman lying down and reading",
+   "source": "The museum’s title, Yujo reclining and reading a musical score, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.135a-c (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The figure in the striped robe is dancing",
+   "source": "The museum’s title, Dancing the Bon Odori, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1901.171 (read 2026-12-24); the open mouth is seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "笑いながら踊る: 笑う is both to smile and to laugh, 踊る to dance",
+   "source": "JMdict in Bunki dictionary, studio context 笑う and 踊る",
+   "kind": "fact"
+  },
+  {
+   "says": "残念ながら unfortunately",
+   "source": "studio context 残念: 残念ながら often opens a refusal or introduces bad news; 残念ながら、その日は参加できません。, tkgje, a grammar reference, https://www.tkgje.jp/entries/10500/10530_nagara.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The ながら of 残念ながら is close to “although”",
+   "source": "Given under the sense of contrast, with 知っていながら教えてくれなかった, tkgje, a grammar reference, https://www.tkgje.jp/entries/10500/10530_nagara.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "It is raining in the print",
+   "source": "The museum’s title, Tsuchi-yama, Spring Rain, in design/studio/shelf/works.tsv; the rain is seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "山路を登りながら、こう考えた。 is the first line of 草枕, and 山路 is read やまみち",
+   "source": "https://www.aozora.gr.jp/cards/000148/files/776_14941.html (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The print shows night travel through the Hakone mountains, with torches and palanquins",
+   "source": "Another impression of the same print: https://spencerart.ku.edu/art/collections-online/object/6978 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over the painting of Mount Fuji, printed type lies on the painting of the dancers, and the painting of the reader moves sideways as you scroll.",
+ "not_checked": [
+  "富士山を見ながら笛を吹く, 寝ながら本を読む, 笑いながら踊る and 残念ながら、雨です。 were put together for this page from ordinary parts, and no native reader has seen them.",
+  "The English of the 草枕 line is ours.",
+  "Whether the dancer is laughing or singing is not recorded. The open mouth is what can be seen.",
+  "The Cooper Hewitt pages for the two prints weren’t opened. Number, date and terms come from the published catalogue data on the shelf.",
+  "The kokutei copybook names no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [
+   {
+    "id": "soseki-kusamakura-1",
+    "author": "soseki",
+    "where": "草枕, chapter 1, the first line",
+    "original": "山路を登りながら、こう考えた。",
+    "reading": "やまみちを のぼりながら、こう かんがえた。",
+    "sense": "Climbing a mountain path, I thought:",
+    "turns": "",
+    "words": [
+     "登る",
+     "考える"
+    ],
+    "source": "https://www.aozora.gr.jp/cards/000148/files/776_14941.html",
+    "japanese": "A Japanese novelist, in a Japanese novel",
+    "state": "used"
+   }
+  ],
+  "moves": [
+   {
+    "id": "sits-with-the-figure",
+    "does": "The brushed word comes down from what a figure looks at and its last character sits on the same branch, seat or ground as the figure.",
+    "how": "Crop so that the thing looked at, the bare ground and the seat stand in one column, then let the last character’s foot touch the seat.",
+    "state": "trial",
+    "seen_in": "ながら: Mount Fuji, a willow trunk, a boy with a flute",
+    "watch": "The foot must meet the seat, not cross it."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1898.110",
+    "title": "Boy Viewing Mount Fuji",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1839",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.110",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "boy",
+     "flute",
+     "willow",
+     "Mount Fuji",
+     "stream"
+    ],
+    "acts": "He looks at the mountain and plays the flute at the same time.",
+    "crop": "2322,1050,3577,6486 for the word; 3991,4567,1609,1788 for the boy",
+    "px": "11177 across",
+    "watch": "Signature at the far right. The dark patches of the mountain take the ink’s edges."
+   },
+   {
+    "id": "nmaa-F1903.135a-c",
+    "title": "Yujo reclining and reading a musical score",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.135a-c",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.135a-c",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "book",
+     "lying down",
+     "bamboo robe"
+    ],
+    "acts": "She lies at full length and reads.",
+    "crop": "120,190,2080,890: her whole length",
+    "px": "2247 across",
+    "watch": "Only 890 px high: under 300u of picture height at 3x."
+   },
+   {
+    "id": "nmaa-F1901.171",
+    "title": "Dancing the Bon Odori",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "second quarter, 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1901.171",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1901.171",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "dancer",
+     "umbrella",
+     "drum",
+     "flute",
+     "shamisen"
+    ],
+    "acts": "A dancer steps out with an arm flung up and an open mouth.",
+    "crop": "4989,1807,1583,2613: the dancer in stripes",
+    "px": "14777 across",
+    "watch": "Every dancer is sharp enough to fill a phone alone."
+   },
+   {
+    "id": "chsdm-1948-134-50",
+    "title": "Tsuchi-yama, Spring Rain, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-50",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97983",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "rain",
+     "hats",
+     "bridge",
+     "trees"
+    ],
+    "acts": "Hats and backs bend under straight rain.",
+    "crop": "880,232,2810,3890: clear of the title",
+    "px": "6608 across",
+    "watch": "The top edge is printed black, so black type ground joins it."
+   },
+   {
+    "id": "chsdm-1941-31-212",
+    "title": "Night Trek",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-212",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74662",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the text shown is a small seal",
+    "state": "checked",
+    "shows": [
+     "night",
+     "mountain road",
+     "torches",
+     "palanquin",
+     "river"
+    ],
+    "acts": "Bearers climb a stony road by torchlight.",
+    "crop": "1177,1426,1719,2896",
+    "px": "3145 across",
+    "watch": "Title boxes at the upper right."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 526289,
+  "minutes": 40,
+  "tries": 2
+ },
+ "line": "One person does two things at the same time, and ながら joins them.",
+ "hands": [
+  "kokutei-1918-2"
+ ]
+}
