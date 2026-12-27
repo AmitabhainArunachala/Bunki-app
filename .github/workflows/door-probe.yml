@@ -1,0 +1,24 @@
+# Throwaway: runs only on its own branch, never merged. Why does the journal door go under a held press on Linux WebKit?
+name: door probe
+on:
+  push:
+    branches: [claude/door-probe-20261227]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        load: ['0', '6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: webkit
+      - run: node scripts/door-probe.mjs
+        env:
+          LOAD: ${{ matrix.load }}
+          N: '45'
