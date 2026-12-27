@@ -749,6 +749,190 @@ async function eagerImages(page) {
 async function lazySheets(page) {
   await page.waitForFunction(() => [...document.querySelectorAll('link[rel="stylesheet"]')].every((l) => !!l.sheet), null, { timeout: 8000 }).catch(() => {});
 }
+// Reader C1 also covers a story that offers both editions. The startup story has no switch.
+const VERSION_STORY = 'global-voices:2026-09-28-65726';
+// The selected side is filled by day and outlined at night. Read both straight edges
+// at device resolution, against both adjacent surfaces and the other button.
+function versionMark(shot, boxes, selected) {
+  const box = boxes[selected], opp = boxes[1 - selected];
+  const edgeAt = (b, side) => side < 0 ? Math.round(b.left) : Math.round(b.right) - 1;
+  const at = (b, side, y) => {
+    const x = edgeAt(b, side);
+    return { edge: pixel(shot, x, y), inside: pixel(shot, x - side * 4, y), outside: pixel(shot, x + side, y) };
+  };
+  let fill = Infinity, edge = Infinity;
+  for (const side of [-1, 1]) for (const f of [1 / 3, 1 / 2, 2 / 3]) {
+    const a = at(box, side, box.top + (box.bottom - box.top) * f);
+    const b = at(opp, side, opp.top + (opp.bottom - opp.top) * f);
+    fill = Math.min(fill, ratio(a.inside, b.inside), ratio(a.inside, a.outside));
+    edge = Math.min(edge, ratio(a.edge, a.inside), ratio(a.edge, a.outside), ratio(a.edge, b.edge));
+  }
+  return { fill, edge };
+}
+async function versionSample(page, world, choice, picture) {
+  const toggle = page.locator('.version-toggle');
+  await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await settle(page, 120);
+  const data = await toggle.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const x = Math.floor(box.left), y = Math.floor(box.top);
+    const clip = { x, y, width: Math.ceil(box.right) - x, height: Math.ceil(box.bottom) - y };
+    const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    function strokePaint(css) {
+      const opacity = Number(css.opacity) * Number(css.strokeOpacity);
+      const width = Number.parseFloat(css.strokeWidth);
+      const painted =
+        css.visibility === 'visible' &&
+        css.display !== 'none' &&
+        typeof css.stroke === 'string' &&
+        css.stroke !== '' &&
+        css.stroke !== 'none' &&
+        Number.isFinite(width) &&
+        width > 0 &&
+        Number.isFinite(opacity) &&
+        opacity > 0;
+      return { colour: css.stroke, opacity: painted ? opacity : 0 };
+    }
+    function field(role, node) {
+      const r = node.getBoundingClientRect(), css = getComputedStyle(node);
+      const mark = role === 'info', text = mark ? 'ⓘ' : node.innerText.trim();
+      if (!text || !r.width || !r.height || css.visibility !== 'visible' ||
+        !node.closest('button, summary').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) throw Error('Unexposed switch ' + role);
+      let opacity = 1;
+      for (let n = node; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+      // Read the ring and stem themselves. A canvas ignores 'none' and otherwise keeps the preceding level's paint.
+      const paints = mark ? ['circle', 'path'].map((part) => strokePaint(getComputedStyle(node.querySelector(part))))
+        : [{ colour: css.webkitTextFillColor || css.color, opacity: 1 }];
+      const inks = paints.map((paint) => {
+        ink.clearRect(0, 0, 1, 1);
+        ink.fillStyle = 'transparent';
+        ink.fillStyle = paint.colour;
+        ink.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = ink.getImageData(0, 0, 1, 1).data;
+        return { r: red, g: green, b: blue, a: opacity * paint.opacity * alpha / 255 };
+      });
+      return { role, text, inks,
+        left: r.left - x, right: r.right - x, top: r.top - y, bottom: r.bottom - y };
+    }
+    const fields = [...el.querySelectorAll('.version-choice')].flatMap((b, i) => {
+      const role = i === 0 ? 'original' : 'easy';
+      return [field(role, b.querySelector('.l-ja')), field(role + 'Level', b.querySelector('.version-level'))];
+    });
+    fields.push(field('info', el.querySelector('.version-help summary svg')));
+    const img = document.querySelector('figure.reader-hero img');
+    const boxes = [...el.querySelectorAll('.version-choice')].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { left: (r.left - x) * devicePixelRatio, right: (r.right - x) * devicePixelRatio,
+        top: (r.top - y) * devicePixelRatio, bottom: (r.bottom - y) * devicePixelRatio };
+    });
+    return { clip, boxes, dpr: devicePixelRatio, fields, theme: document.documentElement.dataset.theme || 'hokusai',
+      picture: img ? img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().height > 0 : false,
+      choices: [...el.querySelectorAll('.version-choice')].map((b) => [b.dataset.version, b.getAttribute('aria-pressed')]) };
+  });
+  assert.equal(data.theme, world);
+  assert.equal(data.picture, picture);
+  const mask = await page.addStyleTag({ content: '.version-toggle :is(.l-ja, .version-level, .version-help svg) { visibility: hidden !important }' });
+  let shot;
+  try { shot = decodePng(await page.screenshot({ type: 'png', scale: 'device', clip: data.clip })); }
+  finally { await mask.evaluate((el) => el.remove()); }
+  assert.equal(shot.width, data.clip.width * data.dpr);
+  assert.equal(shot.height, data.clip.height * data.dpr);
+  const kind = NIGHT.has(world) ? 'edge' : 'fill';
+  const mark = versionMark(shot, data.boxes, choice === 'original' ? 0 : 1);
+  const fields = data.fields.map(({ role, text, inks, left, right, top, bottom }) => {
+    let worst = Infinity, fg, ground;
+    for (let y = Math.ceil(top * data.dpr); y < Math.floor(bottom * data.dpr); y++) {
+      for (let x = Math.ceil(left * data.dpr); x < Math.floor(right * data.dpr); x++) {
+        const bg = pixel(shot, x, y);
+        for (const ink of inks) {
+          const score = ratio(over(ink, bg), bg);
+          if (score < worst) { worst = score; fg = ink; ground = bg; }
+        }
+      }
+    }
+    return { role, text, fg: hex(fg), bg: hex(ground), ratio: worst };
+  });
+  return { picture, choice, choices: data.choices, mark: { kind, ratio: mark[kind] }, fields };
+}
+async function versionScenes(page, world, story = VERSION_STORY) {
+  const rows = [];
+  const ids = [story, 'adapt-n3:' + story];
+  await page.goto(origin + '/index.html?entry=shelf&ui=bi');
+  await ready(page);
+  await page.locator('#shelf-body [data-passage="' + story + '"] .shelf-open').first().evaluate((button) => button.click());
+  for (const [i, choice] of ['original', 'easy'].entries()) {
+    const button = page.locator('.version-toggle [data-version="' + ids[i] + '"]');
+    if (i) await button.click();
+    await page.locator('.version-toggle [data-version="' + ids[i] + '"][aria-pressed="true"]').waitFor();
+    await page.locator('#reader .tok[data-index]').first().waitFor();
+    await page.locator('figure.reader-hero img').evaluate((img) => img.decode());
+    await settle(page);
+    for (const picture of [true, false]) {
+      if (!picture) {
+        // Exercise the reader's own failed-picture fallback, keeping the story and both levels identical.
+        await page.locator('figure.reader-hero img').evaluate((img) => img.dispatchEvent(new Event('error')));
+        await page.locator('figure.reader-hero').waitFor({ state: 'detached' });
+      }
+      const row = await versionSample(page, world, choice, picture);
+      assert.deepEqual(row.choices, ids.map((id, j) => [id, String(i === j)]));
+      if ((world === 'hokusai' || world === 'rokusho') && picture && choice === 'original') {
+        const plain = await page.addStyleTag({ content: '.version-choice { background: transparent !important; box-shadow: none !important }' });
+        try {
+          const hidden = await versionSample(page, world, choice, picture);
+          assert.ok(hidden.mark.ratio < 3, 'A switch without a visible selection must fail');
+        } finally { await plain.evaluate((el) => el.remove()); }
+      }
+      if (world === 'hokusai' && picture && choice === 'original') {
+        for (const bad of ['stroke: none', 'stroke-opacity: 0']) {
+          const style = await page.addStyleTag({ content: '.version-help svg { ' + bad + ' !important }' });
+          try {
+            const hidden = await versionSample(page, world, choice, picture);
+            assert.equal(hidden.fields.find((f) => f.role === 'info').ratio, 1, 'Invisible info mark: ' + bad);
+          } finally { await style.evaluate((el) => el.remove()); }
+        }
+        assert.deepEqual(await versionSample(page, world, choice, picture), row, 'Restore the actual switch after the controls');
+      }
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+// Both choices, with and without the picture. Each sample must have the five roles, readable on the actual ground.
+const versionRoles = ['original', 'originalLevel', 'easy', 'easyLevel', 'info'];
+function versionInkPass(rows) {
+  if (!Array.isArray(rows) || rows.length !== 4) return false;
+  const states = new Set();
+  return rows.every((row) => {
+    if (!row || typeof row.picture !== 'boolean' || !['original', 'easy'].includes(row.choice)) return false;
+    if (!['edge', 'fill'].includes(row.mark?.kind) || !Number.isFinite(row.mark.ratio) || row.mark.ratio < 3) return false;
+    if (!Array.isArray(row.fields) || row.fields.length !== 5) return false;
+    const seen = new Set();
+    for (const field of row.fields) {
+      if (!field || !versionRoles.includes(field.role)) return false;
+      if (typeof field.ratio !== 'number' || !Number.isFinite(field.ratio)) return false;
+      if (field.ratio < (field.role === 'info' && row.mark.kind === 'fill' ? 3 : 4.5)) return false;
+      seen.add(field.role);
+    }
+    states.add(`${row.picture}:${row.choice}`);
+    return seen.size === 5;
+  }) && states.size === 4;
+}
+async function versionCheck(browser, world) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    deviceScaleFactor: DPR, serviceWorkers: 'block', reducedMotion: 'reduce', colorScheme: 'light' });
+  try {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await silenceBrowserAudio(page.context());
+    await page.addInitScript((theme) => localStorage.setItem('kairo-theme', theme), world);
+    await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    const rows = await versionScenes(page, world);
+    assert.deepEqual(errors, []);
+    return { rows, ok: versionInkPass(rows) };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error).slice(0, 400) };
+  } finally { await page.close(); }
+}
 const STEPS = {
   async shelf(page) {
     await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await ready(page);
@@ -1988,14 +2172,15 @@ try {
           chromeClear(chrome), { applicability: chrome ? 'measured' : 'vacuous-no-fixed-chrome', ...(chrome || {}) });
         if (world === 'hokusai' && state === 'deck-front') await chromeControls(page, world, state, chrome, report);
         report.results.push(result);
+        if (state === 'reader') result.versions = await versionCheck(browser, world);
         const fails = result.pairs.filter((p) => !p.ok).sort((a, b) => a.ratio / a.required - b.ratio / b.required);
         const worstPair = result.pairs.slice().sort((a, b) => a.ratio / a.required - b.ratio / b.required)[0];
         // VC-1 · each failing pair names its native occurrence (text node, reader token, line); a named unresolved failure
         // (unexposed, missing native occurrence, positioning timeout, duplicate completion, unresolved paint) fails C1 too
         const named = (p) => `node ${p.occurrence}${p.index !== null && p.index !== undefined ? ` token ${p.index}` : ''}`;
         check(`${world}/${state}.C1`, `${world}/${state}: every visible text run reads, each line in the open reading area and clear of every overlay (${result.pairs.length} runs, ${result.reread.read} lines read again at a clear position; worst ${worstPair ? `${worstPair.ratio}:1 "${worstPair.text}"` : '—'})`,
-          fails.length === 0 && result.unresolved.length === 0,
-          { fails: fails.slice(0, 12).map((p) => `${p.ratio}<${p.required} ${p.fg} on ${p.bg} "${p.text}" ${named(p)} line ${p.lines.find((l) => !l.ok)?.line} ${p.sel}${p.pass ? ` (${p.pass})` : ''}`),
+          fails.length === 0 && result.unresolved.length === 0 && (state !== 'reader' || result.versions.ok),
+          { versions: result.versions, fails: fails.slice(0, 12).map((p) => `${p.ratio}<${p.required} ${p.fg} on ${p.bg} "${p.text}" ${named(p)} line ${p.lines.find((l) => !l.ok)?.line} ${p.sel}${p.pass ? ` (${p.pass})` : ''}`),
             unresolved: result.unresolved.slice(0, 8).map((u) => ({ ...u, attempts: u.attempts?.slice(0, 6) })), barred: result.reread.barred.slice(0, 6) });
         if (result.figures.length) check(`${world}/${state}.C2`, `${world}/${state}: the overlay stands as a figure on its page (≥ 3:1 fill or lit edge on one whole side)`,
           result.figures.every((f) => f.ok), result.figures);
