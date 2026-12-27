@@ -200,6 +200,23 @@ function fixture(view = 'search') {
   return { api, ctx, find, open, main, hits, stack, S, doc, window };
 }
 
+test('every door and the first page name the level the three stories really have', async () => {
+  const levels = stories.map((story) => story.authorLevel);
+  assert.deepEqual(levels, ['N4', 'N3', 'N3']);
+  const named = `${levels[0]} to ${levels.at(-1)}`;
+  for (const [view, from] of Object.entries({ shelf: 'read', dojo: 'learn', search: 'word' })) {
+    const { api } = fixture(view);
+    const door = api.paperQuestDoor(from);
+    const text = [door, ...door.children].map((node) => node.textContent).join(' ');
+    assert.ok(text.includes(named), `${from}: ${text}`);
+    assert.doesNotMatch(text.replace(named, ''), /N[1-5]/u);
+  }
+  const { find, open } = fixture('dojo');
+  open();
+  await turn();
+  assert.ok(find(named), 'the first page');
+});
+
 test('three doors, real source, focus, route, search context and no changed selection', async () => {
   for (const view of ['search', 'dojo', 'shelf']) {
     const { api, find, open, hits, stack, S, doc, window } = fixture(view);
