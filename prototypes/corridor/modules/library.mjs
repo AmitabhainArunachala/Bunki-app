@@ -2,7 +2,7 @@
 import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readingAsksIndex, readingToken, readingTokenEntry, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
@@ -870,12 +870,15 @@ function readerEntryNode(token, index, p) {
 
 const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
 
-/** The rows a waiting page is matched with. A printed piece without any may stand for a longer word (スーペル|リーガ,
- * 一神|教): that word's entry is asked for too, as the small card asks for it. */
+/** The rows a waiting page is matched with. A printed form without any may stand for another word (スーペル|リーガ, 一神|教,
+ * 読み取れる → 読み取る): everything the small card asks for there is asked for here too. */
 async function readerChoiceRows(choice) {
   const rows = await ensureDictionaryRowsForForm(choice.form || choice.b || choice.s);
   const token = rows.length ? null : readerChoicePassage(choice)?.tokens?.[choice.index];
-  if (token) await ensureSense(token, readingTokenEntry(token)).catch(() => {});
+  if (token) {
+    await readyTokenReading(token);
+    await ensureSense(token, readingTokenEntry(token)).catch(() => {});
+  }
   return rows;
 }
 
