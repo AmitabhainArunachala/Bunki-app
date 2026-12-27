@@ -39,6 +39,13 @@ export class VitestResults {
   }
   onTestCaseResult(test) {
     const result = test.result();
+    if (result.state === 'failed') {
+      // Keep the case visible in the shard log without dumping assertion values or paths.
+      const at = result.errors?.[0]?.stacks?.[0];
+      const file = basename(at?.file || test.module?.moduleId || 'Vitest');
+      const title = String(test.fullName || test.id).replace(/\s+/gu, ' ').slice(0, 300);
+      console.error(`FAIL ${file}${at?.line ? ':' + at.line : ''} ${title}`);
+    }
     this.receipt.completed.push({
       id: test.id,
       status: result.state === 'skipped' && test.options.mode === 'todo' ? 'todo' : result.state,
