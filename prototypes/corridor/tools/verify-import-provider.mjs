@@ -6,6 +6,7 @@ import { selectBackupFile } from './record-fixture-support.mjs';
  * --boundary-only runs the two original P0 reproductions before/after a patch.
  */
 import { openShelfDoor } from './shelf-tools-support.mjs';
+import { openTutorConnection } from './tutor-fixture-support.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -95,6 +96,10 @@ async function fresh(record = seed, extraStorage = {}) {
   } });
   await page.goto(`${base}/index.html?entry=shelf&ui=bi`);
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 });
+  // Journey bootstrap commits after the screen is ready. Include that first
+  // write in the baseline so a rejected import must preserve every byte.
+  await waitForAppRecord(page, (value) => value.m4Journey?.revision >= 1,
+    { description: 'first journey write after boot' });
   return { context, page, calls, pageErrors, behavior };
 }
 
@@ -205,7 +210,7 @@ try {
         assert.match(await page.locator('#ai-config-note').textContent(), /Reconnect/);
         assert.equal(await page.evaluate((name) => localStorage.getItem(name), LEGACY_KEY), key, 'upgrade preserves the old key locally');
         assert.equal(await page.evaluate((name) => localStorage.getItem(name), DEVICE_KEY), null);
-        await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+        await openTutorConnection(page);
         await page.fill('#ai-base-url', origin);
         await page.fill('#ai-model-input', 'synthetic-reconnected-model');
         await page.fill('#ai-key-input', key);
@@ -271,7 +276,7 @@ try {
       assert.equal(fault.fired, 1, 'The real target restore transaction reached the quota fault');
       const after = await state(page);
       assert.deepEqual(after, before, 'The rejected transaction leaves record, archive, revision and source fences unchanged');
-      assert.match(await page.locator('#store-alert').textContent(), /record is protected|could not be confirmed/);
+      assert.match(await page.locator('#store-alert').textContent(), /We couldn’t confirm the import\. Reload to check your record\./);
       await page.reload();
       await page.waitForFunction(() => document.body.dataset.ready === '1');
       assert.deepEqual(await state(page), before, 'Reload does not replay the rejected restore');
@@ -302,7 +307,7 @@ try {
     await test('explicit-custom-provider-and-origin-switch', async ({ page, calls }) => {
       await openShelfDoor(page, '#ai-link');
       assert.equal(await page.inputValue('#ai-key-input'), DEFAULT_CREDENTIAL);
-      await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+      await openTutorConnection(page);
       await page.fill('#ai-base-url', 'https://custom-provider.invalid/proxy/');
       assert.equal(await page.inputValue('#ai-key-input'), '', 'switching origin clears the previous key');
       await page.fill('#ai-model-input', 'synthetic-custom-model');
@@ -316,7 +321,7 @@ try {
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), DEVICE_KEY), configured, 'restore cannot change device provider settings');
       await ask(page, 'The explicitly configured provider survives a restore.');
       assert.ok(calls.every((call) => call.origin === 'https://custom-provider.invalid' && call.credential === 'custom-synthetic'));
-      await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+      await openTutorConnection(page);
       await page.fill('#ai-base-url', 'https://second-provider.invalid');
       assert.equal(await page.inputValue('#ai-key-input'), '');
       await page.click('#ai-key-save');
@@ -332,7 +337,7 @@ try {
       await openShelfDoor(page, '#ai-link');
       const before = await page.evaluate((key) => localStorage.getItem(key), DEVICE_KEY);
       for (const url of ['http://unsafe.invalid', 'https://user:secret@unsafe.invalid', '/relative', 'https://unsafe.invalid?key=x', 'https://unsafe.invalid#route', 'https://unsafe.invalid\\elsewhere']) {
-        await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+        await openTutorConnection(page);
         await page.fill('#ai-base-url', url);
         await page.click('#ai-key-save');
         assert.equal(await page.evaluate((key) => localStorage.getItem(key), DEVICE_KEY), before);

@@ -2,6 +2,7 @@
 /* global AbortController */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
@@ -94,11 +95,25 @@ test('regular file reads reject symlinks, empty files and oversized sparse files
   await fs.writeFile(big, ''); await assert.rejects(readChosenFile(big));
   const fd = await fs.open(big, 'r+'); await fd.truncate(20 * 1024 * 1024 + 1); await fd.close(); await assert.rejects(readChosenFile(big));
 });
-test('one-shot helper transport rejects non-JSON, oversized output, timeout and launch failure', { skip: process.platform !== 'darwin' }, async t => {
+test('one-shot helper transport rejects non-JSON, oversized output, timeout and launch failure', async t => {
   const f = await setup(t), helper = path.join(f.directory, 'protocol-fixture');
-  for (const [source, code, timeoutMs] of [['#!/bin/sh\nprintf nope', 'extraction-response', 1000],
-    ['#!/bin/sh\n/usr/bin/yes x', 'extraction-capacity', 1000], ['#!/bin/sh\n/bin/sleep 1', 'extraction-timeout', 30]]) {
-    await fs.writeFile(helper, source, { mode: 0o700 });
+  if (process.platform !== 'darwin') {
+    // Exercise the actual pipes and child lifecycle in Linux CI. Only macOS has sandbox-exec.
+    const { spawn } = childProcess;
+    t.mock.method(childProcess, 'spawn', (command, args, options) => {
+      assert.equal(command, '/usr/bin/sandbox-exec');
+      assert.deepEqual(args.slice(0, -1), ['-p', '(version 1) (allow default) (deny network*)']);
+      assert.equal(path.dirname(args.at(-1)), f.directory);
+      return spawn(args.at(-1), [], options);
+    });
+  }
+  for (const [command, code, timeoutMs] of [
+    ['printf nope', 'extraction-response', 1000],
+    ['/usr/bin/yes x', 'extraction-capacity', 1000],
+    ['/bin/sleep 1', 'extraction-timeout', 30],
+  ]) {
+    // Consume the request first so an immediate reply cannot race stdin with EPIPE.
+    await fs.writeFile(helper, '#!/bin/sh\n/bin/cat >/dev/null\n' + command, { mode: 0o700 });
     await assert.rejects(launchNativeText({ executable: helper, request: { fixture: true }, timeoutMs }), e => e.code === code);
   }
   await assert.rejects(launchNativeText({ executable: path.join(f.directory, 'absent'), request: {} }));

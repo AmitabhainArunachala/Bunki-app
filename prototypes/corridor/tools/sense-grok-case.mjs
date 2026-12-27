@@ -1,6 +1,12 @@
 /** SENSE G: one fixture's tap and card, read against the fixture's own law. The suite supplies the browser steps. */
 import { readingInteraction } from './vh-voice-contracts.mjs';
 
+export function matchesArticleCard(got, expected) {
+  return got?.word === expected.word && got.reading === expected.reading
+    && got.sense === expected.sense && got.lines.length === 1
+    && got.lines[0] === expected.gloss && got.more === (expected.more ?? '');
+}
+
 /** The sink commits a semantic observation BEFORE the next navigation. The fixture, never the DOM, selects the law. */
 export async function grokCase(page, fixture, emit, { openArticle, card, cardState, closeMini, delay, pageSense, glossesOf, sidecarRow, led, pageNames,
   vhControl, vhMutations }) {
@@ -33,6 +39,11 @@ export async function grokCase(page, fixture, emit, { openArticle, card, cardSta
     got = await cardState(page);
     vhMutations.push({ control: vhControl, fixture: `${fixture.at}#${fixture.index}`, observed: got.lines, phase: 'real card DOM before semantic observation' });
   }
+  if (fixture.articleCard) {
+    publish(`G.${fixture.name}`, `${fixture.at} #${fixture.index}: the full article entry, never "${fixture.never}"`,
+      matchesArticleCard(got, fixture.articleCard) && !got.lines.includes(fixture.never), got);
+    return;
+  }
   if (fixture.kind === 'name') {
     publish(`G.${fixture.name}`, `${fixture.at} #${fixture.index}: a name, never "${fixture.never}"`,
       got?.word === fixture.s && got.lines[0] === 'a name in this text' && !got.lines.includes(fixture.never), got);
@@ -40,7 +51,8 @@ export async function grokCase(page, fixture, emit, { openArticle, card, cardSta
   }
   if (fixture.kind === 'reading') {
     publish(`G.${fixture.name}`, `${fixture.at} #${fixture.index}: exactly the reading in this text`,
-      got?.word === fixture.s && got.lines[0] === 'a reading in this text' && !got.more && !got.lines.includes(fixture.never) && !got.sense, got);
+      got?.word === fixture.s && got.lines.length === 1 && got.lines[0] === 'a reading in this text'
+        && !got.more && !got.lines.includes(fixture.never) && got.sense === '', got);
     return;
   }
   const lead = fixture.kind === 'gloss' ? sidecarRow(fixture.at, fixture.index)?.[3] : undefined;

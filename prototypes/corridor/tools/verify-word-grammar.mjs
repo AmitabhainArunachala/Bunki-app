@@ -856,7 +856,7 @@ function g6ExactPageThread(facts,expected){
 
 const G6_ORDER = Object.freeze(['sky', 'shelf', 'article', 'sentence', 'word', 'kanji', 'part']);
 const G6_RAIL = '.scale-thread:not([inert]):not([aria-hidden="true"]):not([inert] .scale-thread):not([aria-hidden="true"] .scale-thread):visible';
-const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 76, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
+const G6_ORIGIN = Object.freeze({ passage: STORY.id, index: 28, word: '総理', kanji: '総', part: '糸', reading: 'そうり' });
 const G6_EDGES = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article']);
 const G6_FORTY = Object.freeze(['article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','kanji','part','kanji','word','sentence','article','shelf','sky','shelf','article','sentence','word','sentence','article']);
 assert.equal(G6_EDGES.length, 13);
@@ -935,7 +935,8 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   }
   }
   const word=page.locator(`#reader .tok[data-index="${index}"][data-prose-label="${G6_ORIGIN.word}"]`);
-  await word.waitFor();await word.scrollIntoViewIfNeeded();await delay(300);
+  // 総理 stands alone only near the top of the story: brought to the upper third of the glass, its line is one scrolled to
+  await word.waitFor();await word.evaluate(n=>scrollBy({top:n.getBoundingClientRect().top-innerHeight*.3,behavior:'instant'}));await delay(300);
   const occurrence=await word.elementHandle();
   assert(occurrence && await occurrence.evaluate(n=>n.isConnected));
   // Ladder · the reading, the English, then the stage: one observed rung per activation, by the same modality
@@ -3640,7 +3641,7 @@ try {
       });
       const web = mini.querySelector(':scope > .mini-web')?.getBoundingClientRect();
       return { mini: true, scrollTop: mini.scrollTop, more, compact: mini.classList.contains('is-compact'), glide: mini.dataset.glide ?? null,
-        mustFoot: web ? Math.round(web.bottom - box.top + mini.scrollTop) : null, scrollY: Math.round(scrollY),
+        mustFoot: web ? Math.round(web.bottom - box.top + mini.scrollTop) : null, scrollY: Math.round(scrollY), cut: mini.classList.contains('is-cut'),
         box: { top: Math.round(box.top), bottom: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right) }, ceiling, floor, rows };
     });
     // the word as the card's seat counts it before the stage (its reading over it, its English under it), and the two rooms
@@ -3683,13 +3684,16 @@ try {
         const seen = await d7Facts(word), clear = await boxClear(page, word);
         const moved = seen.mini && before ? seen.scrollY - before.scrollY : null;
         // the print stays still, unless even the compact card's kanji rows had no room beside the word where it stood (D7's
-        // case 3), and then it moved exactly the glide the card records
+        // case 3), or the whole card lacked at most 24 px (2026-12-27: it stands whole for those), and then it moved exactly
+        // the glide the card records
         const still = moved !== null && Math.abs(moved) < 1 && seen.glide === null;
         // the room below ends at the 層 mark where the box, as it stands, spans it (G5: no box over the mark)
         const overMark = !!before?.mark && seen.box && seen.box.left < before.mark.right && seen.box.right > before.mark.left;
         const roomBelow = before && overMark ? Math.min(before.roomBelow, Math.round(before.mark.top - 8 - (before.wordBottom + 10))) : before?.roomBelow;
+        const had = Math.max(before?.roomAbove, roomBelow), lacked = seen.box ? seen.box.bottom - seen.box.top - had : NaN;
+        const fewPx = !seen.cut && lacked > 0 && lacked <= 25 && Math.abs(moved) <= 24 && Math.abs(moved) <= lacked + 3;
         const glideJustified = moved !== null && seen.glide !== null && seen.compact && seen.mustFoot !== null &&
-          Math.max(before.roomAbove, roomBelow) < seen.mustFoot - 1 && Math.abs(moved - Number(seen.glide)) <= 2;
+          (had < seen.mustFoot - 1 || fewPx) && Math.abs(moved - Number(seen.glide)) <= 2;
         places.push({ where, placed, before, overMark, roomBelow, moved, still, glideJustified, ...seen, clear: clear.clear, overReading: clear.overReading, overWord: clear.overWord });
         if (where !== 'high') await page.screenshot({ path: resolve(evidence, `${engine}-L-d7-${viewport.width}-${where}.png`) });
         await page.keyboard.press('Escape'); await delay(400);
@@ -4079,7 +4083,7 @@ try {
             from: "    if (top == null && !sentence && anchor?.matches?.('#reader .tok, .japanese-lookup-word, .sentence-tok') &&\n        card.querySelector(':scope > .mini-web') && !card.classList.contains('is-compact')) {",
             to: '    if (false) { // Ladder negative: no compact card' },
           { file: 'corridor.js', key: 'no-glide',
-            from: '    if (top == null && !sentence && scroller && card._mayGlide && Math.max(roomAbove - shift, roomBelow + shift) < mustShowHeight(card)) {',
+            from: '    if (top == null && !sentence && scroller && card._mayGlide && (m.height - had <= 24 || had < mustShowHeight(card))) {',
             to: '    if (false) { // Ladder negative: no room made; the card is cut where it stands' }] },
         { id: 'no-aside-mark', run: 'L-climb', body: ladderClimb, options: ladderView, kills: ['L.dots'], witness: (row) => row.observed.aside === null,
           edits: [{ file: 'corridor.js', key: 'english-without-aside', from: "  if (hasEn) span.dataset.depthAside = 'meaning';",

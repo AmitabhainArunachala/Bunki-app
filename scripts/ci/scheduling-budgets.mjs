@@ -40,6 +40,18 @@ export function scheduledBudget(gateTimeouts) {
   };
 }
 
+// Reserve enough lanes before placing the longest gates. Adding overflow lanes
+// only after the first ones fill leaves the last jobs with just the short tail.
+export function minimumShardCount(gateTimeouts) {
+  const budget = scheduledBudget(gateTimeouts);
+  const stepMinutes = Math.min(
+    budget.stepLimitMinutes,
+    budget.hostedJobMinutes - budget.setupMinutes - budget.retentionMinutes,
+  );
+  const workMinutes = budget.stepTimeoutMinutes - budget.wrapperMinutes;
+  return Math.ceil(workMinutes / (stepMinutes - budget.wrapperMinutes));
+}
+
 export function budgetFits(gateTimeouts) {
   const budget = scheduledBudget(gateTimeouts);
   return (

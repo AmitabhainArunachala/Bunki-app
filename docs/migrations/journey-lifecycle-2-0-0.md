@@ -9,7 +9,9 @@ compatibility boundary.
 
 The integration line (`1.3.0-rc.1` through `1.3.0-rc.5`) already enables `JOURNEY_WRITES = true` in
 `prototypes/corridor/corridor.js` while `release.json` still records `learnerDataEpoch: 1` and
-`rollbackCompatible: true` (and `scripts/release/version.mjs` does not inspect `JOURNEY_WRITES`).
+`rollbackCompatible: true`. Stable admission checks `JOURNEY_WRITES` and requires at least
+major version 2 and epoch 2 when enabled. Upgrading from epoch 1 with journey writes enabled
+also requires `rollbackCompatible: false` and a migration plan.
 Any test or preview profile opened on `1.3.0-rc.1`–`1.3.0-rc.5` with `JOURNEY_WRITES = true` may
 already contain `journey.lifecycle/1` entries and must not be assumed readable by `1.2.3` without
 checking its store against an untouched pre-`rc` / `1.2.3` backup.

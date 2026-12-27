@@ -320,7 +320,8 @@ function json(status, body, headers = {}) {
  * key); `limiter(request)` may refuse a new clip, and the phone copy's Worker always gives one. It is
  * asked before the loop guard, which every visitor shares: a refused client uses up nobody's turn.
  * `recordings` is the address of the list of recordings this host serves as files (modules/voice-client.mjs,
- * createRecordings); the route's answer passes it on. `credit` remembers that the account was empty (`until`): hand the
+ * createRecordings); the route's answer passes it on, as it does `dayArticles`, the address of the list of day folders
+ * the host has (services/day-articles/node.mjs). `credit` remembers that the account was empty (`until`): hand the
  * same object to every route of one server.
  */
 export function createSpeakRoute({
@@ -336,6 +337,7 @@ export function createSpeakRoute({
   now = () => Date.now(),
   recorded = RECORDED_VOICES,
   recordings = null,
+  dayArticles = null,
   credit = { until: 0 },
 } = {}) {
   const noBalance = () => credit.until > now();
@@ -465,6 +467,7 @@ export function createSpeakRoute({
         voiceId: VOICE_ID,
         voices: VOICE_ROSTER,
         ...(typeof recordings === 'string' && recordings ? { recordings } : {}),
+        ...(typeof dayArticles === 'string' && dayArticles ? { dayArticles } : {}),
         ...(!keyNow() || noBalance() ? { newClips: false, ...(await keptNames()) } : {}),
       });
     }

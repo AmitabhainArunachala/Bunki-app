@@ -30,10 +30,13 @@ function setup(){
     },
   });
   const h={D,kataToHira:kana,tokenReading:t=>t.r,READER_KANA:/^[ぁ-ん]+$/u,
-    exampleOwnRows:()=>[],dictionaryRowBySeq:()=>null,
+    articleEnglish:exec(app,'articleEnglish'),exampleReadingStem:exec(dict,'exampleReadingStem',{kataToHira:kana}),
+    exampleKanji:exec(dict,'exampleKanji'),exampleOwnRows:()=>[],dictionaryRowBySeq:()=>null,
     learnerSourceLabel:p=>p.title,readerRenderedTokens:p=>p.tokens.map((token,index)=>({token,index})),glossaryCrossRefPlan:()=>null};
   h.exampleIdentity=exec(dict,'exampleIdentity',h);
   h.exampleTokenIsWord=exec(dict,'exampleTokenIsWord',h);
+  // no reader beside this text: the place is what its token says
+  h.readingToken=t=>t;h.wordStandsAt=exec(dict,'wordStandsAt',h);
   const ensure=Function('D','window','async '+get(app,'ensureBankExamples')+'\nreturn ensureBankExamples;')(D,{});
   return {article,D,calls,desk,ensure,
     match:exec(dict,'reviewTokenMatcher',h), find:exec(dict,'findExamples',h),

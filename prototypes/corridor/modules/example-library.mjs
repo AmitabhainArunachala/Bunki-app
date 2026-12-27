@@ -67,7 +67,7 @@ const sameRaw = (raw, seal) => value => value === raw ? seal : sha256(value);
 // Package descriptors are trusted host inputs. Query data never selects a
 // manifest, digest, path, lesson, provider or local record.
 export function createExampleLibrary({
-  loadText, eligible, loadArticle, label, creditLabel, inflate,
+  loadText, eligible, loadArticle, indexedBody, label, creditLabel, inflate,
   permitted, beginShelf, translate, allowToken = () => true,
 }, { owners = EXAMPLE_MANIFEST_SHA256, shelf = SHELF_SHA } = {}) {
   const indexes = cache(5), sets = cache(4), printed = cache(15), header = cache(2);
@@ -136,7 +136,7 @@ export function createExampleLibrary({
         if (!live()) return [];
         const rows = await findShelfExamples({
           personalHost: false, book, query, form, preferred, purpose, signal, cap: 6,
-          eligible: visible, manifestSha256: shelf,
+          eligible: visible, manifestSha256: shelf, indexedBody,
           onIncomplete() { complete = false; },
           accept(hit) {
             const page = seenSheets.get(hit.passage);

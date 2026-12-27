@@ -1,7 +1,7 @@
 /** teacher seam: split out of corridor.js (G3); now edited here directly. */
 import { $, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_KEY_STORE, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, D, S, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, bi, biLabel, buildTeacherChatLog, commitCapture, el, enhanceJapaneseProse, kagamiLevel, nonEmptyString, owns, plainRecord, render, renderTeacherDoor, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, tx, withEn } from '../corridor.js';
 import { dictionaryRowsForForm, lookup } from './dictionary.mjs';
-import { validArchiveTurn } from './learner.mjs';
+import { learnerLevel, validArchiveTurn } from './learner.mjs';
 import { takenContext, wordArchiveRef } from './word-entry.mjs';
 import { GRAMMARS } from './worlds.mjs';
 
@@ -69,6 +69,33 @@ function aiQuizParse(raw) {
       typeof q.why === 'string',
   );
   return ok.length >= 3 ? ok.slice(0, 5) : null;
+}
+
+/** The level the learner has chosen for the whole app (M10), as the tutor is told it; '' while none is chosen. A choice, and
+ * said as one: never a measure of what they can do. */
+function chosenLevelLine() {
+  const level = learnerLevel();
+  return level ? ` Level the learner has chosen: ${level}.` : '';
+}
+
+/** Five questions on the learner's own words, written at the chosen level; null when the answer is no quiz. */
+async function aiQuizAsk(words) {
+  return aiQuizParse(await aiAsk(
+    'You write a short quiz inside a Japanese-learning app. Output ONLY a JSON array, no prose, no markdown fences. Five items, each exactly {"q": string, "opts": [4 strings], "right": 0-3, "why": string}. Each q is one short Japanese question or cloze sentence testing one of the given words in context; add readings in parentheses where the separate reading evidence is sparse or shows difficulty. Where a chosen level is given, keep the vocabulary and grammar around the tested word at that level. Opts are four plausible answers in Japanese or English; right is the index of the correct one; why is one short English sentence explaining it. Vary the words tested.',
+    `Words to test: ${words.join('、')}.${chosenLevelLine()}`,
+    { surface: 'quiz' },
+  ));
+}
+
+/** The reading preferences the tutor writes by: with no starting difficulty of its own, the level chosen for the app. */
+function readingAtLevel(settings) {
+  return { ...settings, startingLevel: settings.startingLevel || learnerLevel() };
+}
+
+/** What the reading page's starting difficulty says before one is chosen there: the app's level, which it then follows. */
+function readingStart() {
+  const level = learnerLevel();
+  return level ? [`選んだレベル（${level}）`, `Your level (${level})`] : ['指定なし・学習記録を参考に', 'Not set — use available learning evidence'];
 }
 
 function activeTeacherContext() {
@@ -325,8 +352,8 @@ function renderAiExamples(sheet, node, rec) {
       const senses = (rec?.m || []).slice(0, 4).join('; ');
       const wordLv = kagamiLevel(rec?.jlpt);
       const raw = await aiAsk(
-        'You are a Japanese tutor inside a dictionary app. Write 6 to 8 natural example sentences for the given word across a useful range of difficulty, easiest first, using the separate learning dimensions. Keep an unrecorded word classification unknown; a word tag alone does not establish a sentence\'s difficulty. Output ONE sentence per line and nothing else. Each line MUST be exactly: Nx | Japanese sentence | full reading of the sentence in hiragana | English. Nx is your provisional N5–N1 difficulty estimate for that example, not an official classification or a claim about the learner. No numbering, no markdown, no extra commentary.',
-        `Word: ${node.id}${rec?.r ? ` (${rec.r})` : ''}. Source word JLPT classification: ${wordLv || 'not recorded'}. Dictionary senses: ${senses || 'none recorded'}.`,
+        'You are a Japanese tutor inside a dictionary app. Write 6 to 8 natural example sentences for the given word across a useful range of difficulty, easiest first, using the separate learning dimensions. Where a chosen level is given, write most of them at that level and the others one step easier or harder. Keep an unrecorded word classification unknown; a word tag alone does not establish a sentence\'s difficulty. Output ONE sentence per line and nothing else. Each line MUST be exactly: Nx | Japanese sentence | full reading of the sentence in hiragana | English. Nx is your provisional N5–N1 difficulty estimate for that example, not an official classification or a claim about the learner. No numbering, no markdown, no extra commentary.',
+        `Word: ${node.id}${rec?.r ? ` (${rec.r})` : ''}. Source word JLPT classification: ${wordLv || 'not recorded'}. Dictionary senses: ${senses || 'none recorded'}.${chosenLevelLine()}`,
         { surface: 'examples', ref: exRef },
       );
       aiSheetNotes.delete(`examples|${exRef}`);
@@ -438,4 +465,4 @@ function askOnRequest(stage, plan, readingLine) {
   }
 }
 
-export { teacherWindowDraftKey, teacherDraftStatus, sizeTeacherQuestion, validAiEvidenceTurn, aiQuizParse, activeTeacherContext, teacherSentence, teacherSourceError, teacherDoorKey, aiChatTurns, refreshTeacherChatHistory, teacherChatStatus, teacherDraftCopyButton, aiKey, aiTeachingSubject, aiRequestTimeoutMs, canonicalAiBaseUrl, aiTransport, aiProvider, aiAsk, aiCreateCards, aiLastReply, aiSheetTurn, aiSheetSettle, renderAiTutor, renderAiExamples, renderAiCoach, aiReadingSegments, askOnRequest };
+export { teacherWindowDraftKey, teacherDraftStatus, sizeTeacherQuestion, validAiEvidenceTurn, aiQuizParse, aiQuizAsk, readingAtLevel, readingStart, activeTeacherContext, teacherSentence, teacherSourceError, teacherDoorKey, aiChatTurns, refreshTeacherChatHistory, teacherChatStatus, teacherDraftCopyButton, aiKey, aiTeachingSubject, aiRequestTimeoutMs, canonicalAiBaseUrl, aiTransport, aiProvider, aiAsk, aiCreateCards, aiLastReply, aiSheetTurn, aiSheetSettle, renderAiTutor, renderAiExamples, renderAiCoach, aiReadingSegments, askOnRequest };

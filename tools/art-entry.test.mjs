@@ -1,4 +1,4 @@
-/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone */
+/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone, setTimeout */
 // A word's art entry inside the app: it opens in the word's own page, from an article and from its address, speaks through
 // the app's own voice, writes nothing itself, gives way to the old page on one touch, and when anything about it is missing
 // the page is as it always was. The entry's content is invented (design/studio/dictionary/sample.mjs).
@@ -102,7 +102,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   });
 
   /** Opens the app on a clean record, then `use`. `route` may change what it is served. */
-  async function visit(size, use, { look = '', query = '', route = null } = {}) {
+  async function visit(size, use, { look = '', query = '', route = null, voice = false } = {}) {
     const context = await browser.newContext({
       viewport: SIZES[size],
       hasTouch: size === 'phone',
@@ -114,6 +114,9 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         r.request().method() === 'POST' ? r.abort() : r.continue(),
       );
       if (route) await context.route('**/word-entries/**', route);
+      // the files alone say "no voice here", and the app then draws no speaker; the real address says this
+      if (voice)
+        await context.route('**/api/voice-route.json', (r) => r.fulfill({ json: { voice: true } }));
       await context.addInitScript(listen);
       await context.addInitScript((look) => {
         if (!window.location.origin.startsWith('http')) return;
@@ -464,6 +467,40 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
   }, 60_000);
 
+  it('keeps the page’s own text when the dictionary fails before the entry has arrived', async () => {
+    const late = async (route) => {
+      if (route.request().url().endsWith('/entry.json'))
+        await new Promise((r) => setTimeout(r, 2500));
+      if (!route.request().url().endsWith('/index.json')) return route.continue();
+      const only = structuredClone(index); // the one entry of its spelling: drawn before the dictionary has given its number
+      only.entries[0].sole = true;
+      return route.fulfill({ json: only });
+    };
+    await visit(
+      'phone',
+      async (page, open) => {
+        let refused = 0;
+        await page.route(/\/dict[^?]*\/[0-9a-f]{2}\.json/u, (r) => {
+          refused += 1;
+          return r.fulfill({ status: 503 });
+        });
+        const came = page.waitForResponse((r) => r.url().endsWith('/inu/entry.json'));
+        await open('犬');
+        await came;
+        await page.waitForTimeout(900);
+        expect(refused).toBeGreaterThan(0);
+        const seen = await page.evaluate(() => {
+          const sheet = document.querySelector('#sheet');
+          const art = Boolean(sheet.querySelector(':scope > .art-entry')?.shadowRoot);
+          return { said: sheet.dataset.art ?? null, art, text: sheet.innerText.trim().length };
+        });
+        expect(seen.said === 'on').toBe(seen.art);
+        if (!seen.art) expect(seen.text).toBeGreaterThan(20);
+      },
+      { route: late },
+    );
+  }, 60_000);
+
   const other = (change) => (route) => {
     if (!route.request().url().endsWith('/index.json')) return route.continue();
     const q = structuredClone(index);
@@ -484,9 +521,26 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await visit(
         'phone',
         async (page, open) => {
+          await page.evaluate(() => {
+            globalThis.__hidden = 0;
+            new globalThis.MutationObserver((list) => {
+              for (const m of list)
+                if (m.target.dataset.art === 'opening' && m.oldValue !== 'opening')
+                  globalThis.__hidden += 1;
+            }).observe(document.body, {
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['data-art'],
+              attributeOldValue: true,
+            });
+          });
           await open('犬');
           await page.locator('#sheet .dictionary-senses').first().waitFor();
           await expect.poll(() => page.locator('#sheet .art-entry').count()).toBe(0);
+          expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
+          // the page waits for its entry once; the redraws that follow never take it away again
+          await page.waitForTimeout(900);
+          expect(await page.evaluate(() => globalThis.__hidden)).toBeLessThanOrEqual(1);
           expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
         },
         { route },
@@ -494,6 +548,48 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     },
     60_000,
   );
+
+  it('says the word in the app’s own voice when its entry has no recordings, and nothing else can be pressed for sound', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page
+          .locator('#sheet > .voice-say[data-voice-say="entry-headword"]')
+          .waitFor({ state: 'attached' });
+        await page.evaluate(() => {
+          window.__own = 0;
+          document.addEventListener(
+            'click',
+            (e) => {
+              if (e.target.closest?.('[data-voice-say="entry-headword"]')) window.__own += 1;
+            },
+            true,
+          );
+        });
+        await page.locator('#sheet > .art-entry #word').click();
+        await expect.poll(() => page.evaluate(() => window.__own)).toBe(1);
+        const { asked, device } = await page.evaluate(() => window.__sounds);
+        expect(asked.filter((s) => s.includes('/word-entries/'))).toEqual([]);
+        expect(device).toBe(0);
+      },
+      {
+        voice: true,
+        route: async (r) => {
+          const url = r.request().url();
+          if (url.endsWith('/word-entries/index.json')) {
+            const own = structuredClone(index);
+            for (const e of own.entries) e.sound = null;
+            return r.fulfill({ json: own });
+          }
+          if (!url.endsWith('/inu/entry.json')) return r.continue();
+          const body = await (await r.fetch()).json();
+          return r.fulfill({ json: { ...body, voice: {} } });
+        },
+      },
+    );
+  }, 60_000);
 
   it('stays silent when a recording is not in an approved voice', async () => {
     await visit(

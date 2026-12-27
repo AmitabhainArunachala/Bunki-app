@@ -6,8 +6,9 @@
  *
  * 1. Default: a fresh device opens the current layout, unmarked, and its Settings does not offer the
  *    second skin (Hfix-1B, H-hokusai-07: no Layout section).
- * 2. Switched on by the layout link (?layout=places, a seeded 140-word record, 57 cards today): the bar's five names
- *    and no two labels touching; each room's top bar holding only Back and search and lighting its
+ * 2. Switched on by the layout link (?layout=places, a seeded 140-word record, 57 cards today): the bar's six names
+ *    (the five places and, since 2026-12-19, the SRS Study Room) and no two labels touching; each room's top bar
+ *    holding only Back, Home, the gate and search and lighting its
  *    own station; Review's one number (Begin, the deck row, the badge); every deck and list in
  *    Review and no tests there; Begin and the way back; Saved, its lists, Browse, the backup door
  *    and each way back; Tests and each of its rooms' way back; today's reading; the day's word;
@@ -145,7 +146,7 @@ try {
     await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`);
     await ready(page);
     check('default · the current layout, unmarked', (await layout(page)) === 'current', await layout(page));
-    check('default · the current tab bar', (await tabNames(page)).join() === 'Today,Read,Learn,Words,Me', (await tabNames(page)).join());
+    check('default · the current tab bar', (await tabNames(page)).join() === 'Today,SRS Study Room,Read,Learn,Words,Me', (await tabNames(page)).join());
     await openSettings(page);
     const offered = await page.locator('#settings-layout, .settings-layout').count();
     check('default · Settings does not offer the second skin (no Layout section: Hfix-1B, H-hokusai-07)', offered === 0, offered);
@@ -171,7 +172,8 @@ try {
     const back = async () => { await page.locator('#back').click(); await wait(); };
 
     const names = await tabNames(page);
-    check('bar · five places: Review · Bookshelf · Dictionary · Tests · Progress', names.join() === 'Review,Bookshelf,Dictionary,Tests,Progress', names.join());
+    // John, 2026-12-19: the SRS Study Room is a station of the bar in either layout (35335058e), after the day's first place
+    check('bar · six places: Review · SRS Study Room · Bookshelf · Dictionary · Tests · Progress', names.join() === 'Review,SRS Study Room,Bookshelf,Dictionary,Tests,Progress', names.join());
     const labelGaps = await page.locator('#primary-tabs .primary-tab-label').evaluateAll(labels => {
       const rects = labels.map(label => {
         const range = document.createRange();
@@ -185,15 +187,15 @@ try {
         gap: Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom),
       })));
     });
-    check('bar · all ten pairs of rendered labels are at least 4px apart at 390px',
-      labelGaps.length === 10 && labelGaps.every(p => p.gap >= 4), JSON.stringify(labelGaps));
+    check('bar · all fifteen pairs of rendered labels are at least 4px apart at 390px',
+      labelGaps.length === 15 && labelGaps.every(p => p.gap >= 4), JSON.stringify(labelGaps));
     for (const tab of ['review', 'bookshelf', 'dictionary', 'tests', 'progress']) {
       await page.locator(`#tab-${tab}`).click();
       await wait(700);
       const bar = await page.evaluate(() => [...document.querySelectorAll('#app > .chrome > button, #app > .chrome > .lang-seg')]
         .filter((n) => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width && s.display !== 'none' && s.visibility !== 'hidden'; }).map((n) => n.id));
-      // the gate on every bar (frame, 2026-11-10): Back, the gate, search
-      check(`${tab} · the top bar holds only Back, the gate and search`, bar.includes('bar-gate') && bar.every((id) => ['back', 'bar-gate', 'chrome-search'].includes(id)), bar.join(',') || '(empty)');
+      // the gate on every bar (frame, 2026-11-10): Back, the gate, search; and Home from any depth (John's visit, 2026-12-17, aae47cbd0)
+      check(`${tab} · the top bar holds only Back, Home, the gate and search`, bar.includes('bar-gate') && bar.includes('bar-home') && bar.every((id) => ['back', 'bar-home', 'bar-gate', 'chrome-search'].includes(id)), bar.join(',') || '(empty)');
       check(`${tab} · its station is lit`, (await station(page)) === tab, await station(page));
     }
 
@@ -330,8 +332,9 @@ try {
       await page.locator('#ginga-symbol').click();
       await wait(400);
       if (tab === 'review') {
-        const rows = await page.locator('.gate-panel .nav-stations:not(.nav-more) .nav-station').evaluateAll((ns) => ns.map((n) => `${n.querySelector('.nav-station-t').textContent} | ${n.querySelector('.nav-station-sub').textContent}`));
-        check('door · the menu: each place with a line saying what is inside', rows.length === 5 && rows.every((r) => r.split(' | ')[1].length > 5), rows.join(' ; '));
+        // a place without its line is a finding of this check, never a crash of the run
+        const rows = await page.locator('.gate-panel .nav-stations:not(.nav-more) .nav-station').evaluateAll((ns) => ns.map((n) => `${n.querySelector('.nav-station-t').textContent} | ${n.querySelector('.nav-station-sub')?.textContent ?? ''}`));
+        check('door · the menu: each of the six places with a line saying what is inside', rows.length === 6 && rows.every((r) => r.split(' | ')[1].length > 5), rows.join(' ; '));
         // the gate's one panel (frame, 2026-11-10): after the places, the doors that are not places; Review is a place here.
         // No Language row since the lean pass (2026-11-22): the language is set in Settings and by the top bar's EN
         const more = await page.locator('.gate-panel .nav-more .nav-station .nav-station-t').allTextContents();
@@ -356,7 +359,7 @@ try {
     check('switch back · Settings offers no Layout again (Hfix-1B)', (await page.locator('#settings-layout, .settings-layout').count()) === 0);
     await page.goto(`${host.origin}/index.html?entry=shelf&ui=bi`);
     await ready(page);
-    check('switch back · the current tab bar after a reload', (await tabNames(page)).join() === 'Today,Read,Learn,Words,Me', (await tabNames(page)).join());
+    check('switch back · the current tab bar after a reload', (await tabNames(page)).join() === 'Today,SRS Study Room,Read,Learn,Words,Me', (await tabNames(page)).join());
     await context.close();
   }
 
@@ -368,7 +371,7 @@ try {
     // a layout link is applied and kept on the device, and its word leaves the address
     check('link · ?layout=places applies, stays chosen and leaves the address',
       (await page.evaluate(() => [location.search, localStorage.getItem('kairo-layout')].join(' '))) === '?entry=shelf&ui=bi places' &&
-        (await tabNames(page)).join() === 'Review,Bookshelf,Dictionary,Tests,Progress',
+        (await tabNames(page)).join() === 'Review,SRS Study Room,Bookshelf,Dictionary,Tests,Progress',
       await page.evaluate(() => location.search));
     await page.locator('#tab-review').click();
     await page.waitForTimeout(1200);

@@ -84,6 +84,23 @@ function seatInlineGloss(line) {
   if (Math.abs(shift) > 0.5) ink.style.translate = `${shift}px 0`;
 }
 
+/** An article's text as it was saved. A tapped word's reading and English stand inside the article, and on a slow device they
+ * land after a Save or an Open was pressed. They are the app's words, never a change of the article: an action starts on bare
+ * text, but one under way, and the selection, outlive them. */
+function textWithoutHelp(node) {
+  if (node.matches?.('rt, rp, .tok-en')) return '';
+  return node.childNodes.length ? Array.from(node.childNodes, textWithoutHelp).join('') : node.textContent;
+}
+
+/** What is selected in an article, by its place in the saved text. Null when the article is not that text. */
+function selectedOriginal(range, body, original) {
+  const read = (part) => body.textContent === original ? part.toString() : textWithoutHelp(part.cloneContents());
+  const before = range.cloneRange(); before.selectNodeContents(body); before.setEnd(range.startContainer, range.startOffset);
+  const quote = read(range), start = read(before).length, end = start + quote.length;
+  return quote.length > 0 && quote.length <= 4000 && textWithoutHelp(body) === original &&
+    original.slice(start, end) === quote ? { start, end, quote } : null;
+}
+
 function touchReading(rt) {
   const ruby = rt?.parentElement;
   if (!rt?.isConnected || ruby?.tagName !== 'RUBY' || rt.classList.contains('hidden-rt')) return false;
@@ -431,4 +448,4 @@ function renderEncounterTrail(sheet, node) {
   sheet.append(box);
 }
 
-export { rememberFileDraft, fileIntakeFailure, filePageLabel, sourceInboxEntries, reconcileSourceInboxEntries, seatGlossRow, seatInlineGloss, touchReading, touchRows, pinTouchRows, unpinTouchRows, clearTouchReadingSeat, stopTouchReadingFade, finishTouchReadingFade, touchReadingFading, setTouchReadingShown, seatTouchReading, sourceLadderAction, readerQuickRecord, readerQuickRecordAsRead, sourceProcessingScope, encounterIdentity, encounterPatch, readerTakeCurrent, readerTakeNode, syncReaderTakeSeal, readerCaptureReasonText, readerCaptureReason, holdReaderCapture, encounterTrail, renderEncounterTrail };
+export { rememberFileDraft, fileIntakeFailure, filePageLabel, sourceInboxEntries, reconcileSourceInboxEntries, seatGlossRow, seatInlineGloss, textWithoutHelp, selectedOriginal, touchReading, touchRows, pinTouchRows, unpinTouchRows, clearTouchReadingSeat, stopTouchReadingFade, finishTouchReadingFade, touchReadingFading, setTouchReadingShown, seatTouchReading, sourceLadderAction, readerQuickRecord, readerQuickRecordAsRead, sourceProcessingScope, encounterIdentity, encounterPatch, readerTakeCurrent, readerTakeNode, syncReaderTakeSeal, readerCaptureReasonText, readerCaptureReason, holdReaderCapture, encounterTrail, renderEncounterTrail };

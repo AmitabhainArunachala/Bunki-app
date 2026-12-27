@@ -31,6 +31,8 @@ const base = {
 };
 const DIGEST = Object.freeze({
   'corridor.js': 'd'.repeat(64),
+  'modules/drift.mjs': '2'.repeat(64),
+  'modules/teacher.mjs': '3'.repeat(64),
   'data/articles/aozora-046605.json': '1'.repeat(64),
 });
 const FOREIGN = 'f'.repeat(64);
@@ -168,7 +170,16 @@ function record(engines = ['chromium']) {
       control: phase === 'mutant' ? name : null,
     },
     rows: rowsFor(engine, phase === 'candidate' ? undefined : [spec.case]),
-    ...(phase === 'mutant' ? {} : { delivered: delivered(), deliveryError: null }),
+    ...(phase === 'mutant'
+      ? {}
+      : {
+          delivered: [
+            ...delivered(),
+            ...delivered('modules/drift.mjs'),
+            ...delivered('modules/teacher.mjs'),
+          ],
+          deliveryError: null,
+        }),
   });
   const child = (dir, receipt, code) => {
     files.set(`${dir}/verify-record-depth.json`, clone(receipt));
@@ -185,7 +196,12 @@ function record(engines = ['chromium']) {
         name === 'kagami-spelling-only'
           ? { rowReading: 'ねん', mirror: { toshi: true } }
           : { head: '訳', reading: 'やく', tutor: true, page: 'STALE_WAKE_REASON' };
-      mutant.control = { served: served(name === 'kagami-spelling-only' ? 'door' : 'ref') };
+      mutant.control = {
+        served:
+          name === 'kagami-spelling-only'
+            ? served('door', 'modules/drift.mjs')
+            : served('ref', 'modules/teacher.mjs'),
+      };
       report.controls.push({
         name,
         engine,
@@ -1006,6 +1022,20 @@ test('record served base and candidate/restore page loads are bound to the teste
       (r) => onBoth(r, 'restore', 1, (x) => (x.delivered[0].sha256 = FOREIGN)),
     ],
     ['restore loaded nothing', (r) => onBoth(r, 'restore', 0, (x) => (x.delivered = []))],
+    [
+      'restore omitted the module under test',
+      (r) =>
+        onBoth(
+          r,
+          'restore',
+          0,
+          (x) => (x.delivered = x.delivered.filter((row) => row.file !== 'modules/drift.mjs')),
+        ),
+    ],
+    [
+      'tutor edit applied to the entry script',
+      (r) => onBoth(r, 'mutant', 1, (x) => (x.control.served = served('ref'))),
+    ],
     ['restore delivery absent', (r) => onBoth(r, 'restore', 0, (x) => delete x.delivered)],
     [
       'restore delivery failed',

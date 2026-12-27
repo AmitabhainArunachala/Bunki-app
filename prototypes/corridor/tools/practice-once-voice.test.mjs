@@ -38,12 +38,16 @@ let server;
 let base;
 let fake;
 let browser;
-let pairedContext;
+let voiceContext;
 
 before(async () => {
   const compiled = new Map(buildCorridorModules(REPO).map((m) => [m.path, m.bytes]));
   server = createServer((request, response) => {
     const rawPath = decodeURIComponent((request.url || '/').split('?')[0]);
+    if (rawPath.startsWith('/v1/') || rawPath === '/api/voice-route.json') {
+      fake.handle(request, response);
+      return;
+    }
     const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
     if (compiled.has(rel)) {
       response.writeHead(200, { 'content-type': MIME['.mjs'], 'cache-control': 'no-store' });
@@ -61,10 +65,10 @@ before(async () => {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${server.address().port}/`;
-  fake = await startFakeVoiceServer({ origins: [base.slice(0, -1)], missesPerMinute: 100000 });
+  fake = await startFakeVoiceServer({ origins: [base.slice(0, -1)], missesPerMinute: 100000, open: true });
   browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
 
-  pairedContext = await browser.newContext({
+  voiceContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     hasTouch: true,
@@ -73,8 +77,8 @@ before(async () => {
     timezoneId: 'Asia/Tokyo',
     serviceWorkers: 'block',
   });
-  await silenceBrowserAudio(pairedContext);
-  await pairedContext.addInitScript(() => {
+  await silenceBrowserAudio(voiceContext);
+  await voiceContext.addInitScript(() => {
     if (globalThis.speechSynthesis) Object.getPrototypeOf(globalThis.speechSynthesis).speak = function () {};
     window.__PRACTICE_AUDIO_PLAYS__ = 0;
     document.addEventListener(
@@ -91,38 +95,21 @@ before(async () => {
       localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
     } catch { /* ignore */ }
   });
-  await pairedContext.route('**/*', (route) =>
+  await voiceContext.route('**/*', (route) =>
     new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
   );
 
-  // Pair once via Settings against the local stand-in server (nothing leaves 127.0.0.1)
-  const pairPage = await pairedContext.newPage();
-  pairPage.setDefaultTimeout(20000);
-  await pairPage.goto(`${base}?ui=bi&room=me`, { waitUntil: 'load' });
-  await pairPage.waitForFunction(() => document.body.dataset.ready === '1' && !!document.getElementById('read-selection-style'), null, { timeout: 30000 });
-  await pairPage.locator('#me-settings').click();
-  await pairPage.locator('#voice-connect').click();
-  await pairPage.locator('#voice-pair-learner').fill(
-    `Bunki voice code: ${fake.issue({ learner: 'practice-test' })} (10 minutes) · learner: practice-test · server: ${fake.origin}`,
-  );
-  await pairPage.locator('#voice-pair-submit').click();
-  await pairPage.waitForFunction(
-    () => document.getElementById('settings-voice-server')?.dataset.paired === 'true',
-    null,
-    { timeout: 30000 },
-  );
-  await pairPage.close();
 });
 
 after(async () => {
-  await pairedContext?.close().catch(() => {});
+  await voiceContext?.close().catch(() => {});
   await browser?.close().catch(() => {});
   await fake?.close().catch(() => {});
   await new Promise((done) => server?.close(done) ?? done());
 });
 
 async function openWordSheet({ lang = 'bi', query = `?read=${ARTICLE}&word=${encodeURIComponent(WORD)}` } = {}) {
-  const page = await pairedContext.newPage();
+  const page = await voiceContext.newPage();
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err.message || err)));

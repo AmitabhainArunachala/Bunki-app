@@ -1,3 +1,13 @@
+/** With a saved provider, the connection details sit inside a second, closed disclosure. */
+export async function openTutorConnection(page) {
+  await page.locator('#ai-connection').waitFor({ state: 'attached' });
+  for (const id of ['ai-setup', 'ai-connection']) {
+    const toggle = page.locator(`details#${id}:not([open]) > summary`);
+    if (await toggle.count()) await toggle.click();
+  }
+  await page.locator('#ai-base-url').waitFor({ state: 'visible' });
+}
+
 /**
  * A device tutor for the checks whose door needs one (Hfix-1B, item 11, the lead's ruling on H0-5 and H-kaku-04): since
  * 2026-10-19 every "Ask the tutor" door (the hold strip's, a sentence's, a word page's, the guided room's Sensei doors)

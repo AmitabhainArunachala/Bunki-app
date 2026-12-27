@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticHost } from '../prototypes/bunki-desktop/lib/static-host.cjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from './resolve-corridor-site.mjs';
+import { createDayHost, dayVoice, readDays } from '../services/day-articles/node.mjs';
 import { voiceFromEnvironment } from '../services/voice/node.mjs';
 
 /** `voice`: the app's own voice route (services/voice/node.mjs), or null for files only. The command
@@ -42,15 +43,26 @@ export async function startCorridorDev(port = 8000, { voice = null } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let host;
   try {
-    const args = process.argv.slice(2);
-    assert(
-      args.length === 0 || (args.length === 2 && args[0] === '--port'),
-      'Usage: serve-corridor-dev.mjs [--port <number>]',
-    );
-    host = await startCorridorDev(args.length ? Number(args[1]) : 8000, {
-      voice: voiceFromEnvironment(),
+    const usage = 'Usage: serve-corridor-dev.mjs [--port <number>] [--day-articles <folder>]';
+    const args = new Map();
+    for (let i = 2; i < process.argv.length; i += 2) {
+      const [name, value] = process.argv.slice(i, i + 2);
+      assert(['--port', '--day-articles'].includes(name) && value && !args.has(name), usage);
+      args.set(name, value);
+    }
+    // the day folders lie outside the repository (services/day-articles/node.mjs); without them the host is as it was
+    const dir = args.has('--day-articles') ? resolve(args.get('--day-articles')) : null;
+    const found = dir ? await readDays(dir) : { days: [], leftOut: [] };
+    const voice = voiceFromEnvironment(process.env, dayVoice(found));
+    host = await startCorridorDev(args.has('--port') ? Number(args.get('--port')) : 8000, {
+      voice: found.days.length ? createDayHost({ dir, days: found.days, voice }) : voice,
     });
-    console.log(JSON.stringify(host.receipt));
+    console.log(
+      JSON.stringify({
+        ...host.receipt,
+        ...(dir ? { days: found.days.map(({ sheet }) => sheet.day), leftOut: found.leftOut } : {}),
+      }),
+    );
     const stop = () => {
       void host.close().catch((error) => {
         console.error(error.message);

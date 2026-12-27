@@ -1,12 +1,54 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
-import { dayAge, dayKey } from './drift.mjs';
+import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
+
+/** One article of the older news, the same card wherever it stands. */
+function archiveRow(a) {
+  const row = el('button', 'archive-row shelf-row');
+  row.type = 'button';
+  row.dataset.passage = a.id;
+  const head = el('div', 'archive-row-head');
+  const lv = levelPhrase(a.grading);
+  const meta = el('div', 'archive-row-meta shelf-row-meta');
+  meta.append(el('span', 'level-chip', bi() ? lv.level : lv.ja));
+  meta.append(el('span', null, `${a.date || ''} · ${a.chars}字${owns(S.readDone, a.id) ? ' · 読了' : ''}`));
+  head.append(meta, el('span', 'archive-row-title shelf-title', a.title));
+  if (bi() && a.titleEn) head.append(el('span', 'archive-row-title-en shelf-row-line', a.titleEn));
+  row.append(head, el('i', 'shelf-row-chev'));
+  row.addEventListener('click', () => openPassage(a.id));
+  return row;
+}
+
+/** The slider's level for the readability band an older article's card names (the archive has no level of its own). */
+const BAND_LEVEL = { 初級前半: 5, 初級後半: 4, 中級前半: 3, 中級後半: 2, 上級前半: 1, 上級後半: 1 };
+
+/** Kept out of the row near the level: no swimsuit or gravure stories, no crimes against people, no bare result tables; all of them stay in the list itself. */
+const NOT_NEAR_LEVEL = new Set([45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map((id) => `wikinews:${id}`));
+
+/** The older articles near the level (M10): at most three, the nearest first, the newest first among the equally near.
+ * None without a level, or where fewer than three stand within one step of it. */
+function nearArchive(articles, level) {
+  const step = (a) => BAND_LEVEL[a.grading?.signals?.jreadability?.band];
+  const near = level ? articles.filter((a) => levelDistance(step(a), level) <= 1 && !NOT_NEAR_LEVEL.has(a.id)) : [];
+  return near.length < 3 ? [] : nearLevelFirst(near.sort(byNewest), step, level).slice(0, 3);
+}
+
+function archiveNear(articles) {
+  const level = learnerLevel(), near = nearArchive(articles, level);
+  if (!near.length) return null;
+  const sec = el('section', 'shelf-sec'), head = el('div', 'shelf-sec-head'), sheet = el('div', 'shelf-sheet');
+  sec.dataset.nearLevel = level;
+  head.append(el('h2', 'eyebrow shelf-sec-title', tx('選んだレベルに近い記事', 'Near your level')));
+  sheet.append(...near.map(archiveRow));
+  sec.append(head, sheet);
+  return sec;
+}
 
 function levelPhrase(grading) {
   const band = grading.signals.jreadability.band || '';
@@ -1000,37 +1042,37 @@ function jinguFilm(id) {
   switch (id) {
     case 'bunki-graded-n3-feel-jingu-forest':
       return {
-        url, titleEn: 'A Walk Through the Forest of Ise Jingu',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
         en: 'Follow the light between the trees and listen for water in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-graded-n3-musubi-visual':
       return {
-        url, titleEn: 'Sky, Earth and Prayer at Ise Jingu',
+        url,
         ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
         en: 'What connects the sky between the trees, flowing water and hands at prayer in Ise Jingu’s short film “Musuhi Digest”?',
       };
     case 'bunki-essay-n2-feel-jingu-musubi':
       return {
-        url, titleEn: 'Musuhi in Ise Jingu’s Film of Forest, Water and Prayer',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
         en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-essay-n2-prayer-on-screen':
       return {
-        url, titleEn: 'How Ise Jingu Films a Prayer',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
         en: 'Watch the bows and pauses in Ise Jingu’s short film “Musuhi Digest”. How much can a camera tell us about a person at prayer?',
       };
     case 'bunki-essay-n1-sacred-media':
       return {
-        url, titleEn: 'How Ise Jingu Makes a Place Feel Sacred on Film',
+        url,
         ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
         en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi Digest” creates a sense of the sacred.',
       };
     case 'bunki-essay-n1-ise-time':
       return {
-        url, titleEn: 'The Rhythm of Time at Ise Jingu',
+        url,
         ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
         en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi Digest”. How do they change your sense of time?',
       };
@@ -1038,4 +1080,4 @@ function jinguFilm(id) {
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };

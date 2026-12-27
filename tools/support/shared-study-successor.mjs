@@ -1,4 +1,7 @@
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
+
+import { assertTransition } from '../../scripts/release/version.mjs';
 
 const GIT_ID = /^[0-9a-f]{40}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -106,4 +109,19 @@ export function assertStudySuccessor({ changes, tree, work, index, others, read 
   }
 
   return true;
+}
+
+/** The product's release number is no part of the study engine: a release has to raise it. It is either exactly as it was
+ * at the approval, or a whole release that the release rules themselves accept as the next one. An edit without a new
+ * number, a lower number and a file that differs between Git and the disk all fail. */
+export function assertReleaseSuccessor({ before, index, work }) {
+  for (const bytes of [before, index, work])
+    if (!(bytes instanceof Uint8Array)) reject('release.json must be given as raw bytes');
+  if (Buffer.compare(index, work)) reject('release.json differs between Git and the working tree');
+  if (!Buffer.compare(work, before)) return 'unchanged';
+  const [previous, next] = [before, work].map((bytes) =>
+    JSON.parse(Buffer.from(bytes).toString('utf8')),
+  );
+  assertTransition(previous, next);
+  return 'released';
 }

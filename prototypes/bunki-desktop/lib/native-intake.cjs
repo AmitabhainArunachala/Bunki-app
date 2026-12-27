@@ -6,7 +6,7 @@ const constants = require('node:fs').constants;
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { Buffer } = require('node:buffer');
-const { spawn } = require('node:child_process');
+const childProcess = require('node:child_process');
 const { setTimeout, clearTimeout } = require('node:timers');
 const { TextDecoder } = require('node:util');
 
@@ -21,7 +21,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function launchNativeText({ executable, request, timeoutMs = 35000, signal }) {
   if (signal?.aborted) return Promise.reject(error('extraction-cancelled'));
   return new Promise((resolve, reject) => {
-    const child = spawn('/usr/bin/sandbox-exec', ['-p', '(version 1) (allow default) (deny network*)', executable],
+    const child = childProcess.spawn('/usr/bin/sandbox-exec', ['-p', '(version 1) (allow default) (deny network*)', executable],
       { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, detached: true });
     let chunks = [], size = 0, diagnostics = 0, settled = false;
     const timer = setTimeout(() => finish('extraction-timeout'), timeoutMs);

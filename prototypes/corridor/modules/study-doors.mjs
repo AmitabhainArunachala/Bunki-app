@@ -13,6 +13,32 @@ const at = (file) => new URL(`journal/${file}`, document.baseURI).href;
 
 let carried = null; // null until it was asked
 let left = false; // the door was pressed on this very page
+const turns = new Set();
+let owed = 0; // turns of 25 ms in which the click of a lifted finger may still come
+let owedTimer;
+/** Runs `draw` in a turn of its own, once however often it was asked for. An answer that lands while a press is being
+ * told to its listeners runs between two of them, before the app knows that a finger is down. A phone sends the click a
+ * moment after the finger is up: until it has come, or for half a second when none does, `draw` waits. The half second
+ * is counted in turns, not by the clock: a page that stands still for longer would find it over before its click. */
+export function inItsOwnTurn(draw) {
+  if (turns.has(draw)) return;
+  turns.add(draw);
+  const turn = () => {
+    if (owed) return void setTimeout(turn, 25);
+    turns.delete(draw);
+    draw();
+  };
+  setTimeout(turn);
+}
+const countOwed = () => { if (owed && --owed) owedTimer = setTimeout(countOwed, 25); };
+window.addEventListener('pointerup', (event) => {
+  if (event.pointerType !== 'touch') return;
+  owed = 20;
+  clearTimeout(owedTimer);
+  owedTimer = setTimeout(countOwed, 25);
+}, true);
+window.addEventListener('click', () => { owed = 0; }, true);
+
 /** Asks once whether this build carries the journal; `arrived` draws the row again when it does. */
 export function askForJournal(arrived) {
   if (carried !== null) return;

@@ -7,6 +7,11 @@ import { lstatSync, readFileSync, realpathSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { kt3LabelContract } from '../../prototypes/corridor/tools/hfix2e-kt3-proof.test.mjs';
+import {
+  CONTRAST_WORLDS as worlds,
+  contrastExpectedCases,
+} from './vh-existing-report-contracts.mjs';
+import { validateHfix2cContrastScene } from './vh-hfix2c-report-contracts.mjs';
 
 export const BATCH3 = JSON.parse(
   readFileSync(new URL('./vh-batch3-rosters.json', import.meta.url)),
@@ -61,6 +66,7 @@ export const BATCH3_DYNAMIC_SOURCES = Object.freeze({
   hfix2b: Object.freeze([
     'prototypes/drift/data/wbig.json',
     'prototypes/corridor/data/share_alike/words.json',
+    'prototypes/corridor/tools/word-corrections.json',
   ]),
 });
 const shared = 'prototypes/corridor/tools/verify-contrast-sweep.mjs';
@@ -288,19 +294,6 @@ export function readBatch3Base(out, p) {
   return { dir, metadata, files };
 }
 
-const worlds = [
-  'hokusai',
-  'sumi',
-  'shu',
-  'akafuji',
-  'iwa',
-  'rokusho',
-  'yoru',
-  'nami',
-  'keyblock',
-  'hakuu',
-  'kaku',
-];
 export function batch3NativeFile(suite, engine) {
   assert(BATCH3_SUITES.includes(suite));
   assert(['chromium', 'webkit'].includes(engine));
@@ -464,7 +457,7 @@ function rows(v, p) {
     if ('error' in row) assert.equal(row.error, null, row.name);
     if ('errors' in row) exact(row.errors, [], row.name);
   }
-  if ('total' in v) {
+  if ('total' in v || p.suite === 'hfix2e2') {
     const count = p.suite === 'hfix2e2' ? rs.length - 2 : rs.length;
     assert.equal(v.total, count);
     assert.equal(v.green, count);
@@ -671,7 +664,8 @@ function validateB(v, p) {
   const versions = new Set(rs.map((r) => r.name.split(' · ')[0]));
   assert.equal(versions.size, 1);
   assert.match(ds[0], /^[1-9]\d* rows, 0 still cut$/u);
-  assert.match(ds[1], /to pick up; to adopt/u);
+  // Require the entire reviewed gloss, including its final word.
+  assert.equal(JSON.parse(ds[1]), 'to pick up, to take up; to take away');
   assert.match(ds[2], /^[1-9]\d* glosses, \d+ at the cap, 0 unproven$/u);
   assert.equal(ds[3], '16 of 16 repaired');
   const mounted = ds[4].match(/^(\d+) of (\d+) saved words lit \((\d+) stars mounted\):/u);
@@ -708,54 +702,126 @@ function validateB(v, p) {
     assert.equal(ds[i + 3], '');
   }
 }
-/** Preserve the whole diagnostic sweep, but only admit the explicitly authorized target pairs. */
-function sweepHeader(raw, p, ws, states) {
+/** The shared sweep exits 3 only on a successful diagnostic. All selected checks must hold. */
+export function validateBatch3Sweep(raw, p, exit) {
+  assert.equal(exit, 3, 'Expected a completed, passing diagnostic sweep (exit 3)');
+  assert(['hfix2e-contrast', 'hfix2e2'].includes(p.suite));
+  nonempty(p.runId);
+  assert.match(p.identity.gitSha || '', /^[a-f0-9]{40}$/u);
+  sha(p.identity.artifactSha256);
+  sha(p.sources[shared]);
+  sha(p.sources[arrival]);
+  const x19 = p.suite === 'hfix2e-contrast',
+    ws = x19 ? worlds : ['nami'],
+    states = x19 ? ['learn', 'words'] : ['learn', 'words', 'speak', 'speak-key'];
   assert.equal(raw.schemaVersion, 2);
   assert.equal(raw.runId, p.runId);
   assert.equal(raw.artifactSha256, p.identity.artifactSha256);
   assert.equal(raw.gitSha, p.identity.gitSha);
-  assert.equal(raw.sourceDirty, false);
+  // A standalone diagnostic may use a pinned local build. CI pins require a clean one.
+  assert.equal(typeof p.identity.sourceDirty, 'boolean');
+  assert.equal(raw.sourceDirty, p.identity.sourceDirty);
   exact(raw.identity, { gitSha: p.identity.gitSha, artifactSha256: p.identity.artifactSha256 });
   assert.equal(raw.verifierSha256, p.sources[shared]);
   assert.equal(raw.arrivalPredicateSha256, p.sources[arrival]);
   assert.equal(raw.partial, true);
+  assert.equal(raw.selectedPassed, true);
   assert.equal(raw.fullAcceptance, false);
   assert.equal(raw.requestedScope, 'diagnostic');
   exact(raw.worlds, ws);
   exact(raw.states, states);
-  exact(raw.selectors, { worlds: ws.length === 11 ? null : ws, states, demoOnly: false });
+  exact(raw.selectors, { worlds: x19 ? null : ws, states, demoOnly: false });
   exact(Object.keys(raw.engines), [p.engine]);
   nonempty(raw.engines[p.engine]);
   assert.equal(raw.error, undefined);
+  exact(raw.controls, []);
+  const declarations = new Set();
+  for (const row of raw.source) {
+    nonempty(row.file);
+    assert(Number.isSafeInteger(row.start) && row.start >= 0);
+    assert.equal(row.ok, true);
+    assert.equal(row.why, '');
+    assert(['mask', 'picture', 'drawn', 'bokashi'].includes(row.kind));
+    declarations.add(`${row.file}:${row.start}`);
+  }
+  assert(
+    declarations.size > 0 && declarations.size === raw.source.length,
+    'Missing or repeated C7 declaration',
+  );
+  const scenes = ws.flatMap((w) => states.map((s) => `${p.engine}/${w}/${s}`));
   exact(
     raw.results.map((r) => `${r.engine}/${r.world}/${r.state}`),
-    ws.flatMap((w) => states.map((s) => `${p.engine}/${w}/${s}`)),
+    scenes,
   );
-  for (const r of raw.results) {
-    assert(Array.isArray(r.pairs) && r.pairs.length > 0);
-    assert.equal(r.error, undefined);
+  // Project the independent app-wide roster onto the selected scenes, source audit and page errors.
+  // The producer measures C8 before C1. Sorting preserves multiplicity across the two orders.
+  const scopes = new Set(['source/C7', ...ws.map((w) => `${p.engine}/${w}`), ...scenes]);
+  const expected = contrastExpectedCases(p.engine);
+  exact(raw.expectedCases, expected);
+  const observed = raw.rows.map((row) => row.id);
+  exact(raw.observedCases, observed);
+  exact(
+    observed.sort(),
+    expected.filter((id) => scopes.has(id.split('.')[0])).sort(),
+    'Missing, duplicate or extra diagnostic row',
+  );
+  // A green check cannot contradict its measurements. All remaining rows list failures only.
+  const evidence = new Map();
+  const counts = new Map(ws.map((world) => [world, 0]));
+  for (const [i, scene] of raw.results.entries()) {
+    counts.set(scene.world, counts.get(scene.world) + scene.pairs.length);
+    const prefix = scenes[i] + '.';
+    evidence.set(prefix + 'world', scene.world);
+    evidence.set(prefix + 'C1', {
+      fails: [],
+      unresolved: [],
+      barred: scene.reread.barred.slice(0, 6),
+    });
+    evidence.set(prefix + 'C3', { pigments: scene.pigmentCount, off: [] });
+    evidence.set(prefix + 'C5', {
+      applicability: scene.kanji.length ? 'measured' : 'vacuous-no-key-kanji-sheet',
+      measured: scene.kanji.length,
+      sheets: scene.kanji,
+    });
+    evidence.set(prefix + 'C8', {
+      applicability: scene.chrome ? 'measured' : 'vacuous-no-fixed-chrome',
+      ...scene.chrome,
+    });
   }
+  exact(
+    raw.table.map(({ engine, world, runs, unresolved }) => [engine, world, runs, unresolved]),
+    [...counts].map(([world, runs]) => [p.engine, world, runs, 0]),
+    'World totals disagree with the measured text runs',
+  );
+  for (const row of raw.rows) {
+    assert.equal(row.ok, true, row.id);
+    exact(row.observed, evidence.get(row.id) ?? [], row.id);
+  }
+  return raw.results.map((scene, i) => {
+    assert.equal(scene.error, undefined);
+    assert(Array.isArray(scene.pairs));
+    validateHfix2cContrastScene(scene);
+    if (!x19) {
+      const selector =
+        i < 2 ? 'button#yoji-link > span.l-ja' : 'button#entry-sentence-practice > span.l-ja';
+      return targetPairs(scene, (sel) => sel === selector, 4.6);
+    }
+    const pairs = targetPairs(scene, (sel) => /\.?thes-(gloss|rel)\b/u.test(sel), 4.5);
+    assert(pairs.some((pair) => /thes-rel/u.test(pair.sel)));
+    if (scene.state === 'words') assert(pairs.some((pair) => /thes-gloss/u.test(pair.sel)));
+    return pairs;
+  });
 }
 function targetPairs(scene, predicate, minimum) {
   const pairs = scene.pairs.filter((pair) => predicate(pair.sel || ''));
   assert(pairs.length > 0, 'No target pair');
   for (const pair of pairs) {
-    assert.equal(pair.ok, true);
-    finite(pair.required);
-    assert(pair.required >= 4.5);
-    finite(pair.ratio);
-    assert(pair.ratio >= Math.max(minimum, pair.required));
+    // validateHfix2cContrastScene already requires every line to pass and the ratio to be its minimum.
+    assert.equal(pair.required, 4.5);
+    assert(pair.ratio >= minimum);
     assert.equal(pair.hidden, false);
     positive(pair.opacity);
     nonempty(pair.text);
-    if (pair.lines) {
-      assert(pair.lines.length > 0);
-      for (const line of pair.lines) {
-        assert.equal(line.ok, true);
-        finite(line.ratio);
-        assert(line.ratio >= Math.max(minimum, pair.required));
-      }
-    }
   }
   return pairs;
 }
@@ -765,10 +831,6 @@ function validateContrast(v, p, extra) {
   exact(v.problems, []);
   assert.equal(v.mutations, null);
   assert.equal(v.viewport, p.engine === 'webkit' ? 'phone' : 'desktop');
-  assert(
-    [1, 3].includes(v.sweepExit),
-    'Diagnostic child must have completed; preserve its red or diagnostic success',
-  );
   exact(v.surfaces, {
     words: 'thesaurus (word web 橋)',
     learn: 'search 歩く, near-in-meaning rows',
@@ -779,12 +841,10 @@ function validateContrast(v, p, extra) {
   sha(v.adapter.runnerSha256);
   assert.equal(extra.runnerSha256, v.adapter.runnerSha256);
   const raw = extra.sweep;
-  sweepHeader(raw, p, worlds, ['learn', 'words']);
+  const targets = validateBatch3Sweep(raw, p, v.sweepExit);
   assert.equal(v.browser, raw.engines[p.engine]);
-  for (const scene of raw.results) {
-    const pairs = targetPairs(scene, (sel) => /\.?thes-(gloss|rel)\b/u.test(sel), 4.5);
-    assert(pairs.some((pair) => /thes-rel/u.test(pair.sel)));
-    if (scene.state === 'words') assert(pairs.some((pair) => /thes-gloss/u.test(pair.sel)));
+  for (const [index, pairs] of targets.entries()) {
+    const scene = raw.results[index];
     const summary = v.perWorld[scene.world][scene.state],
       worst = pairs.reduce((a, b) => (a.ratio <= b.ratio ? a : b));
     assert.equal(summary.pairs, pairs.length);
@@ -799,6 +859,7 @@ function validateContrast(v, p, extra) {
 }
 function validateE2(v, p, extra) {
   base(v, p);
+  assert.equal(v.pass, true);
   exact(extra.baseline?.metadata, p.baseline, 'Missing independently verified E2 base');
   nonempty(extra.baseline.dir);
   exact(
@@ -918,7 +979,6 @@ function validateE2(v, p, extra) {
     } else if (r.name.startsWith('G61.press '))
       exact(d, { count: 599, base: 599, freshDiffer: 0, foldedDiffer: 0, firstDiffer: [] });
     else if (r.name.startsWith('NAMI.sweep ')) {
-      assert([1, 3].includes(d.exit));
       assert.equal(d.swaps, null);
       assert.equal(d.viewport, 'phone');
       nonempty(d.browser);
@@ -933,20 +993,11 @@ function validateE2(v, p, extra) {
   assert.equal(trace.load, rs.find((r) => r.name.startsWith('G61 · ')).detail.load);
   exact(trace.fold.frames, rs.find((r) => r.name.startsWith('G61.fade ')).detail.frames);
   exact(trace.reveal.first, rs.find((r) => r.name.startsWith('G61.reveal ')).detail.first);
-  const raw = extra.sweep;
-  sweepHeader(raw, p, ['nami'], ['learn', 'words', 'speak', 'speak-key']);
-  for (const [index, state] of ['learn', 'words', 'speak', 'speak-key'].entries()) {
-    const scene = raw.results[index];
-    assert.equal(scene.state, state);
-    const selector =
-      index < 2 ? 'button#yoji-link > span.l-ja' : 'button#entry-sentence-practice > span.l-ja';
-    const pairs = targetPairs(scene, (sel) => sel === selector, 4.6),
-      suffix = [
-        ['tools', 'rest'],
-        ['tools', 'pointer'],
-        ['practice', 'rest'],
-        ['practice', 'pointer'],
-      ][index].join('.');
+  const sweep = rs.find((r) => r.name.startsWith('NAMI.sweep ')).detail;
+  const targets = validateBatch3Sweep(extra.sweep, p, sweep.exit);
+  assert.equal(sweep.browser, extra.sweep.engines[p.engine]);
+  for (const [index, pairs] of targets.entries()) {
+    const suffix = ['tools.rest', 'tools.pointer', 'practice.rest', 'practice.pointer'][index];
     const d = rs.find((r) => r.name.startsWith(`NAMI.${suffix} `)).detail;
     assert.equal(d.pairs, pairs.length);
     assert.equal(d.ratio, Math.min(...pairs.map((pair) => pair.ratio)));
@@ -986,12 +1037,9 @@ export function readBatch3Evidence(out, p) {
     extras.sweep = JSON.parse(sweepBytes);
     extras.runnerSha256 = files[runner];
     // The duplicate native full diagnostic remains available verbatim, never rewritten into green.
-    files['contrast-sweep.json'] = batch3Digest(regular(out, 'contrast-sweep.json'));
-    exact(
-      JSON.parse(regular(out, 'contrast-sweep.json')),
-      extras.sweep,
-      'Native diagnostic copies disagree',
-    );
+    const copy = regular(out, 'contrast-sweep.json');
+    assert(sweepBytes.equals(copy), 'Native diagnostic copies disagree');
+    files['contrast-sweep.json'] = batch3Digest(copy);
   }
   if (p.suite === 'hfix2e2') {
     extras.baseline = readBatch3Base(out, p);

@@ -22,7 +22,7 @@
  *          counter's or a suffix's sense shows one
  *       C3 ない after a verb's stem or after the copula's, an adjective's or an auxiliary's conjunctive form never shows
  *          "nonexistent"
- *       C4 every row of the sense sidecar, tapped: the card shows the row's sense (or a name)
+ *       C4 every sidecar row, tapped: the row's sense or the reviewed entry for the whole expression
  *   S   recorded: taps, the sidecar's rows, coverage and agreement (from its receipts)
  * Negative controls: the sense rules off → G and C1–C3 go red; one sidecar row moved to another sense → F0 goes red
  * (the row and its receipts' agreement), and F0 stops the run; the slip's placeholder off (a slip drawn before its sense
@@ -31,7 +31,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { selection, SENSE_GROUPS, exactRoster, senseAttempts } from './vh-voice-contracts.mjs';
-import { grokCase } from './sense-grok-case.mjs';
+import { grokCase, matchesArticleCard } from './sense-grok-case.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -291,19 +291,34 @@ const IMPRECISE = Object.freeze([
   fx('成果をあげた, to achieve (sports)', 'sports:sports-b_menu-houdou-31-09-1420919_00007', 39, 'あげ', '1352320', 7, 'to raise'),
   fx('小・中・高校, junior high', 'env:press-press_05584', 528, '中', '1620400', 6, 'medium (size)'),
 ]);
-// names in their text: the card says so, never a dictionary homograph
+// The sidecar classifies a single token. These reviewed entries cover the
+// whole expression and must win over the token's unrelated dictionary sense.
+const GON_FOX = { word: 'ごん狐', reading: 'ごんぎつね', sense: '90000010:0',
+  gloss: "Gon, the Little Fox (a children's story by Niimi Nankichi, and the fox in it)" };
+const GON = { word: 'ごん', reading: '', sense: '90000011:0', gloss: 'Gon (the little fox in the story ごん狐)' };
+const WUTAI = { word: '五台山', reading: 'ごだいさん', sense: '90000103:0',
+  gloss: 'Mount Wutai (a sacred Buddhist mountain in Shanxi, China)' };
+const ICHICHU = { word: 'いちちゅう', reading: '', sense: '90000025:0',
+  gloss: '“ichichū”, a wrong reading of 一柱 (ひとはしら)' };
+const KIRIHIRAKU = { word: '切り拓く', reading: 'きりひらく', sense: '90000177:0',
+  gloss: "to open up (a path, one's own future)", more: 'to clear (land)' };
+
 const NAMES = Object.freeze([
-  fx('ごん, the fox', 'aozora:000628', 76, 'ごん', null, null, 'great burdock'),
-  fx('台 in 五台山, a name', 'bunki-read-n2-bodhisena', 232, '台', null, null, 'stand'),
+  fx('ごん, the fox', 'aozora:000628', 76, 'ごん', null, null, 'great burdock', { articleCard: GON_FOX }),
+  fx('台 in 五台山, a name', 'bunki-read-n2-bodhisena', 232, '台', null, null, 'stand', { articleCard: WUTAI }),
 ]);
-const NAME = NAMES[0];
 // readings, not words: the kana a text spells a word's reading in (悉曇（しったん）), and the readings it talks about
 // (「いちちゅう」「さんちゅう」とは読まない: the sidecar's reading rows)
 const READINGS = Object.freeze([
   fx('悉曇（しったん）: しっ', 'bunki-read-n3-gojuon-sanskrit', 232, 'しっ', null, null, 'to know', { expectedInteraction: 'inert-annotation' }),
   fx('悉曇（しったん）: た', 'bunki-read-n3-gojuon-sanskrit', 233, 'た', null, null, 'did', { expectedInteraction: 'inert-annotation' }),
   fx('悉曇（しったん）: ん', 'bunki-read-n3-gojuon-sanskrit', 234, 'ん', null, null, 'yes', { expectedInteraction: 'inert-annotation' }),
-  fx('「いちちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 242, 'ちゅう', null, null, 'kiss', { row: true, expectedInteraction: 'reading-card' }),
+  // This quoted misreading has its own article entry. Either piece opens the
+  // complete correction, while the token's sidecar still identifies a reading.
+  fx('「いちちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 242, 'ちゅう', null, null, 'kiss', {
+    row: true, expectedInteraction: 'reading-card',
+    articleCard: ICHICHU,
+  }),
   fx('「さんちゅう」: さん', 'bunki-graded-n3-hashira-counter', 245, 'さん', null, null, 'Mr', { row: true, expectedInteraction: 'reading-card' }),
   fx('「さんちゅう」: ちゅう', 'bunki-graded-n3-hashira-counter', 246, 'ちゅう', null, null, 'kiss', { row: true, expectedInteraction: 'reading-card' }),
 ]);
@@ -646,6 +661,16 @@ function classCases() {
   return [...keys.values()];
 }
 
+function reviewedArticleCard({ at, index, token }, row) {
+  if (at === 'aozora:000628' && token.s === 'ごん' && row[0] === 'name') {
+    return tokensOf(at)[index + 1]?.s === '狐' ? GON_FOX : GON;
+  }
+  if (at === 'bunki-read-n2-bodhisena' && index === 232 && row[0] === 'name') return WUTAI;
+  if (at === 'bunki-graded-n3-hashira-counter' && [241, 242].includes(index) && row[0] === 'reading') return ICHICHU;
+  if (at === 'kantei:jp-105-actions-202609-25startup' && index === 406 && row[0] === '1384830' && row[1] === 5) return KIRIHIRAKU;
+  return null;
+}
+
 async function classSweep(fresh, cases) {
   const report = { cls: {}, failures: [] };
   const byArticle = new Map();
@@ -689,9 +714,11 @@ async function classSweep(fresh, cases) {
       if (item.cls === 'C3') ok = ok && !got.lines.includes('nonexistent');
       if (item.cls === 'C4') {
         const row = sidecarRow(item.at, item.index);
-        // the row's sense; a glossed row's lead gloss is the meaning line
-        ok = ok && (row[0] === 'name' ? got.lines[0] === 'a name in this text' : row[0] === 'reading' ? got.lines[0] === 'a reading in this text' : got.sense === `${row[0]}:${row[1]}`
-          && (row.length < 4 || got.lines[0] === glossesOf(row[0], row[1])[row[3]]));
+        const articleCard = reviewedArticleCard(item, row);
+        if (articleCard) ok = matchesArticleCard(got, articleCard);
+        else if (row[0] === 'name' || row[0] === 'reading') ok = ok && got.lines[0] === `a ${row[0]} in this text`;
+        else ok = ok && got.sense === `${row[0]}:${row[1]}`
+          && (row.length < 4 || got.lines[0] === glossesOf(row[0], row[1])[row[3]]);
       }
       check(`C.case.${item.cls}.${item.at}.${item.index}`, 'the scheduled class occurrence completed and met its sense law', ok, { got, token: item.token });
       if (!ok) { cls.failed += 1; report.failures.push({ cls: item.cls, at: item.at, index: item.index, s: item.token?.s, got }); }
@@ -767,7 +794,7 @@ try {
           c('C2').tapped > 0 && !c('C2').failed, list('C2'));
         check('C3', `no ない after a verb's stem or the copula's or an adjective's conjunctive form shows "nonexistent" (${c('C3').tapped} distinct, ${c('C3').occurrences} occurrences)`,
           c('C3').tapped > 0 && !c('C3').failed, list('C3'));
-        check('C4', `every row of the sense sidecar shows its sense (${c('C4').tapped} rows tapped)`, c('C4').tapped > 0 && !c('C4').failed, list('C4'));
+        check('C4', `every sidecar row shows its reviewed sense or whole expression (${c('C4').tapped} rows tapped)`, c('C4').tapped > 0 && !c('C4').failed, list('C4'));
         record('S.taps', 'the class sweep\'s taps', report.cls);
       }
     }

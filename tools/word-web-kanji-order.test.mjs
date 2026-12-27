@@ -1,4 +1,4 @@
-/* global URL */
+/* global URL, Event, EventTarget */
 /** John saw 職業 drawn with ぎょう on the left and しょく on the right: words.json lists many words' kanji out of
  * reading order (業 before 職). Builder C made the word web hang a word's kanji in reading order (wwKanjiOf); this
  * guards it over every such word in the data (owed repair 5, 2026-11-10: proved on the screen, kept by this test).
@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { expect, test } from 'vitest';
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, CORRIDOR), 'utf8'));
@@ -23,6 +24,55 @@ vm.runInContext(
   web,
 );
 const kanjiOf = (word) => [...vm.runInContext('wwKanjiOf', web)(word)];
+
+test('a late example cannot replace a word under a finger before its hold commits', () => {
+  const button = new EventTarget();
+  button.dataset = {};
+  const section = {
+    isConnected: true,
+    classList: { contains: () => false },
+    contains: () => false,
+    dataset: { wwCentre: 'word:元気' },
+    querySelector: (selector) =>
+      selector === '[data-ww-holding]' && button.dataset.wwHolding ? button : null,
+    replaceWith: () => {
+      section.isConnected = false;
+    },
+  };
+  const timers = new Map();
+  const host = vm.createContext({
+    window: new EventTarget(),
+    document: { activeElement: null, getElementById: () => null },
+    warmSealStripFaces() {},
+    GESTURE: { RING_MS: 150, MENU_MS: 650 },
+    setTimeout(callback, delay) {
+      timers.set(delay, callback);
+      return delay;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    wwTrail: () => [{ type: 'word', key: '元気' }],
+    D: { exampleDesk: { ready: () => true } },
+    sealStrip: null,
+    sealPending: null,
+    wwPassages: () => [{}],
+    renderWordWeb: () => ({}),
+  });
+  vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+  vm.runInContext(
+    corridorDeclarations('corridor.js', ['wireWordWebHold', 'wwWatchPassages']),
+    host,
+  );
+  host.wireWordWebHold(button, () => ({ t: 'word', id: '健康' }));
+  host.wwWatchPassages(section, 0);
+  const touch = (type) =>
+    button.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch', pointerId: 41 }));
+  touch('pointerdown');
+  timers.get(1800)();
+  expect(section.isConnected).toBe(true);
+  touch('pointercancel');
+  timers.get(1800)();
+  expect(section.isConnected).toBe(false);
+});
 
 test('職業 and the words stored out of order hang their kanji in reading order, the first on the left', () => {
   expect(D.words['職業'].k).toEqual(['業', '職']);
@@ -346,6 +396,122 @@ test('the Speak tutor is told the learner’s level (none chosen: none)', () => 
   expect(levelApp(null)('speakHost().level()')).toBeNull();
 });
 
+/** The tutor's own surfaces with a made-up tutor: what each one sends it. Nothing leaves this test. */
+const TUTOR_LEVEL = ['chosenLevelLine', 'aiQuizAsk', 'readingAtLevel', 'readingStart'];
+function tutorPage(level, readingSettings = null) {
+  const sent = [];
+  const nodes = [];
+  const el = (tag, cls = '', textContent = '') => {
+    const node = { tag, cls, textContent, children: [], dataset: {}, on: {}, isConnected: true };
+    Object.assign(node, {
+      append: (...rows) => node.children.push(...rows),
+      setAttribute() {},
+      addEventListener: (kind, run) => (node.on[kind] = run),
+    });
+    nodes.push(node);
+    return node;
+  };
+  const quiz = Array(5).fill({ q: '問', opts: ['a', 'b', 'c', 'd'], right: 0, why: 'why' });
+  const S = {
+    taken: [{ t: 'word', id: '学校' }],
+    aiQuiz: null,
+    aiReading: null,
+    aiReadings: [],
+    readingSettings,
+  };
+  const defaults = {
+    genre: 'explainer',
+    interests: [],
+    startingLevel: null,
+    challenge: 'comfortable',
+  };
+  const context = vm.createContext({
+    S,
+    D: { passages: [], libraryDiscoverable: () => true },
+    el,
+    biLabel: (tag, cls, ja, en) => el(tag, cls, en),
+    withEn: (node) => node,
+    tx: (ja, en) => en,
+    ROOM_NAMES: { rooms: { airead: ['読み物', 'Reading'] } },
+    learnerLevel: () => level,
+    aiKey: () => 'made-up',
+    aiAsk: async (system, user, meta) => {
+      sent.push({ system, user, surface: meta.surface });
+      return meta.surface === 'quiz' ? JSON.stringify(quiz) : '';
+    },
+    generatePersonalReading: async (settings) => sent.push({ surface: 'reading', settings }),
+    commitStorePatch: async (patch) => Object.assign(S, patch(S)),
+    readingModule: { readingSettings: (raw) => ({ ...defaults, ...raw }) },
+    aiReadingJob: null,
+    aiReadingNotice: '',
+    recordWritable: () => true,
+    recordEpoch: 1,
+    canonicalRecordJson: JSON.stringify,
+    kagamiLevel: (n) => (n ? `N${n}` : null),
+    wordArchiveRef: () => 'word:made-up',
+    aiSheetNotes: new Map(),
+    aiLastReply: async () => null,
+    aiSheetTurn: () => 1,
+    aiSheetSettle: () => {},
+  });
+  vm.runInContext(
+    [
+      corridorDeclarations('corridor.js', [
+        'aiQuizPending',
+        'aiQuizStarting',
+        'aiQuizStart',
+        'renderAiReading',
+        'sentenceReadingOptions',
+      ]),
+      corridorDeclarations(
+        'modules/teacher.mjs',
+        ['aiQuizParse', 'renderAiExamples', ...TUTOR_LEVEL],
+        TUTOR_LEVEL,
+      ),
+      'aiQuizCommit = async () => true;',
+    ].join('\n'),
+    context,
+  );
+  const run = (code) => vm.runInContext(code, context);
+  const byId = (id) => nodes.find((node) => node.id === id);
+  return { S, sent, nodes, run, el, byId };
+}
+
+test('the tutor’s quiz and its examples are written at the chosen level; no level, none is named', async () => {
+  for (const level of ['N5', 'N2', null]) {
+    const { sent, nodes, run } = tutorPage(level);
+    await run('aiQuizStart()');
+    run('renderAiExamples(el("div"), { id: "学校" }, { r: "がっこう", jlpt: 5, m: ["school"] })');
+    await nodes.find((node) => node.textContent === 'write examples at my level').on.click();
+    expect(sent.map((row) => row.surface)).toEqual(['quiz', 'examples']);
+    for (const { user } of sent) {
+      if (level) expect(user).toContain(`Level the learner has chosen: ${level}.`);
+      else expect(user).not.toContain('has chosen');
+    }
+  }
+});
+
+test('Your reading starts at the chosen level and follows it, until another is chosen there', async () => {
+  const start = async (level, settings) => {
+    const page = tutorPage(level, settings);
+    page.run('renderAiReading(el("main"))');
+    const select = page.byId('airead-startingLevel');
+    const shown = select.children.find((option) => option.value === select.value).textContent;
+    await page.byId('airead-make').on.click();
+    return [
+      shown,
+      page.sent[0].settings.startingLevel,
+      page.S.readingSettings.startingLevel,
+      page.run('sentenceReadingOptions(null).startingLevel'),
+    ];
+  };
+  // what the page shows, what the tutor is asked for, what is kept as the learner's own choice, what practice goes on with
+  expect(await start('N3', null)).toEqual(['Your level (N3)', 'N3', null, 'N3']);
+  expect(await start('N1', { startingLevel: null })).toEqual(['Your level (N1)', 'N1', null, 'N1']);
+  expect(await start('N3', { startingLevel: 'N5' })).toEqual(['N5', 'N5', 'N5', 'N5']);
+  expect((await start(null, null)).slice(1)).toEqual([null, null, null]);
+});
+
 test('a word page’s sentences nearest the level first, behind his article’s own sentence; nothing removed', () => {
   // the word itself (開催, N1) is not what makes a sentence hard: its other content words are
   const line = (id, other) => ({
@@ -624,17 +790,23 @@ test('the shelf’s six: nearest the level, no reading with a review open, none 
 
 test('the shelf’s list: the preview’s candidate readings take their level’s place too; no level, they close the list', () => {
   const source = readFileSync(new URL('corridor.js', CORRIDOR), 'utf8');
-  const [lines] =
-    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(
-      source,
-    );
+  const [line] = / {2}matches = nearStories\([^\n]*\n/u.exec(source);
+  const near =
+    corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']) +
+    corridorDeclarations('modules/worlds.mjs', [
+      'storyLevel',
+      'storyVersions',
+      'nearerVersion',
+      'nearStories',
+    ]);
   const list = (lean) => {
-    const context = vm.createContext({ lean, storyLevel: (p) => ({ step: p.step }) });
+    const context = vm.createContext({ lean, D: { passages: [] } });
     vm.runInContext(
-      `const matches = ['N1','N5','N3'].map((step) => ({ step }));
-       const candidateMatches = ['N3','N5','N1'].map((step) => ({ step, new: 1 }));
-       ${lines}
-       globalThis.out = matches.map((p) => p.step + (p.new ? 'c' : ''));`,
+      `${near}
+       let matches = ['N1','N5','N3'].map((authorLevel) => ({ authorLevel }));
+       const candidateMatches = ['N3','N5','N1'].map((authorLevel) => ({ authorLevel, new: 1 }));
+       ${line}
+       globalThis.out = matches.map((p) => p.authorLevel + (p.new ? 'c' : ''));`,
       context,
     );
     return [...context.out];
@@ -642,6 +814,126 @@ test('the shelf’s list: the preview’s candidate readings take their level’
   expect(list('N5')).toEqual(['N5', 'N5c', 'N3', 'N3c', 'N1', 'N1c']);
   expect(list('N1')).toEqual(['N1', 'N1c', 'N3', 'N3c', 'N5', 'N5c']);
   expect(list(null)).toEqual(['N1', 'N5', 'N3', 'N3c', 'N5c', 'N1c']);
+});
+
+/** The real shelf page over the shipped catalogue and a made-up day beside it. What the page draws around its cards (the
+ * masthead, the tools, the footers) is stood in for by one node that takes anything; each card is kept as what it stands for. */
+const SHELF_PARTS = ['nearerVersion', 'nearStories', 'cardVersion'];
+let shelfSource = null;
+function shelfPage(level, { filters = {}, readerPos = {}, readDone = {} } = {}) {
+  const row = (id, jlpt, basedOn) => ({
+    id,
+    title: id,
+    file: `${id}.json`,
+    source: 'bunki-day',
+    addedAt: '2026-12-26',
+    readingFacets: { jlpt, forms: [], topics: [] },
+    ...(basedOn ? { adaptation: { basedOn } } : {}),
+  });
+  const day = [row('day-n1', 'N1'), row('day-n1-easy', 'N3', 'day-n1'), row('day-n2', 'N2')];
+  shelfSource ??= [
+    corridorDeclarations('corridor.js', [
+      'ISO_DAY',
+      'LEADING_DROP_DAYS',
+      'shelfDay',
+      'gatherSeries',
+      'renderShelfBody',
+    ]),
+    corridorDeclarations('modules/drift.mjs', [
+      'byNewest',
+      'newestDropDay',
+      'leadingDropDays',
+      'byLeadingDrops',
+    ]),
+    corridorDeclarations('modules/library.mjs', [
+      'shelfStories',
+      'shelfDailyOrder',
+      'shelfDailySix',
+    ]),
+    corridorDeclarations(
+      'modules/worlds.mjs',
+      ['storyLevel', 'storyVersions', 'storySeries', ...SHELF_PARTS],
+      SHELF_PARTS,
+    ),
+    corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']),
+  ].join('\n');
+  const cards = [];
+  const node = new Proxy(function () {}, {
+    get: (_, key) =>
+      key === Symbol.toPrimitive ? () => '' : key === Symbol.iterator ? () => [].values() : node,
+    set: () => true,
+    apply: () => node,
+  });
+  const known = {
+    D: {
+      passages: [...json('data/articles/index.json').articles, ...day],
+      libraryDiscoverable: () => true,
+    },
+    S: {
+      query: '',
+      taken: [],
+      readDone,
+      readerPos,
+      shelfFilters: { sort: 'today', topic: '', jlpt: '', grade: '', text: '', ...filters },
+    },
+    learnerLevel: () => level,
+    owns: (object, key) => Object.hasOwn(object, key),
+    bi: () => true,
+    tx: (ja, en) => en,
+    placesLayout: () => false,
+    shelfCurrentDay: () => '2026-12-27',
+    allAssessmentEvidence: () => ({ priorities: { targets: [] } }),
+    articleVocabulary: () => ({ forms: [] }),
+    readingTitle: (p) => p.title,
+    window: { __CORRIDOR_STANDALONE__: true },
+    shelfCard: (p, rank) => {
+      cards.push({ id: p.id, rank, level: stepOfRow(p) });
+      return node;
+    },
+  };
+  // a name the page asks for and this test does not hold is the node; what the lifted source or JavaScript itself has is not
+  const names = new Proxy(known, {
+    has: (_, key) =>
+      typeof key === 'string' && key !== 'undefined' && !(key in globalThis && !(key in known)),
+    get: (_, key) => (key === Symbol.unscopables ? undefined : key in known ? known[key] : node),
+  });
+  Function(
+    'names',
+    `with (names) { return (() => { ${shelfSource}\n return renderShelfBody(); })(); }`,
+  )(names);
+  return cards;
+}
+const stepOfRow = (p) => (p.authorLevel || p.readingFacets?.jlpt || '').replace('+', '');
+
+test('the shelf at N3: a story that has an N3 version stands among the N3 ones, and its card is that version', () => {
+  const ids = (cards) => cards.map((card) => card.id);
+  const three = shelfPage('N3');
+  expect(three[0]).toEqual({ id: 'day-n1-easy', rank: 'lead', level: 'N3' });
+  expect(ids(three)).not.toContain('day-n1');
+  // the same stories as with no level: only the order and the version of a card are another
+  const originals = (cards) => ids(cards).map((id) => (id === 'day-n1-easy' ? 'day-n1' : id));
+  const adapted = json('data/articles/index.json').articles.filter((p) => p.adaptation?.basedOn);
+  const story = (id) => adapted.find((p) => p.id === id)?.adaptation.basedOn || id;
+  const all = shelfPage(null);
+  expect(originals(three).map(story).sort()).toEqual(ids(all).sort());
+  // the levels run outward from N3 in the list
+  const away = three
+    .filter((card) => card.rank === 'row')
+    .slice(6)
+    .map((card) => Math.abs(3 - card.level.slice(1)));
+  expect(away).toEqual([...away].sort());
+});
+
+test('the shelf: an original the learner has opened keeps its card; at N2, N1, with no level or in a filtered list all do', () => {
+  const card = (cards) => cards.find((one) => one.id.startsWith('day-n1')).id;
+  expect(card(shelfPage('N3', { readerPos: { 'day-n1': 0 } }))).toBe('day-n1');
+  expect(card(shelfPage('N3', { readDone: { 'day-n1': 1 } }))).toBe('day-n1');
+  expect(card(shelfPage('N3', { readerPos: { 'day-n1-easy': 900 } }))).toBe('day-n1-easy');
+  for (const level of ['N2', 'N1', null]) {
+    const cards = shelfPage(level);
+    expect(cards.filter((one) => /easy|^adapt-/u.test(one.id))).toEqual([]);
+  }
+  expect(card(shelfPage('N3', { filters: { jlpt: 'N1' } }))).toBe('day-n1');
 });
 
 test('Today’s stars: his misses first whatever the level, then the story’s words and the day word’s family nearest it', () => {
@@ -658,4 +950,164 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
   expect(stars(null).slice(-2)).toEqual(['飲酒', '飲み物']);
   expect(stars('N5').slice(-2)).toEqual(['飲み物', '飲酒']);
   expect(stars('N5', [[Date.now(), 'word:換算', 1]])[0]).toBe('換算');
+});
+
+test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
+  // as the app builds it: the graded words first, the easiest level first, then the shorter ones
+  const rank = (w) => (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
+  const listed = [
+    ...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)]),
+  ];
+  const kanjiWords = {};
+  const source = [
+    corridorDeclarations('corridor.js', ['livingWorldHost']),
+    corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
+    corridorDeclarations('modules/learner.mjs', [
+      'listedLevelNumber',
+      'levelDistance',
+      'nearLevelFirst',
+    ]),
+  ].join('\n');
+  const under = (level, ch, limit) => {
+    kanjiWords[ch] ??= listed
+      .filter((w) => w.includes(ch))
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+    const context = vm.createContext({
+      D: { ...D, kanjiWords },
+      learnerGlosses,
+      learnerLevel: () => level,
+    });
+    vm.runInContext(source, context);
+    return [...vm.runInContext('livingWorldHost()', context).findWords(ch, limit)];
+  };
+  const level = (word) => D.words[word]?.jlpt ?? (Number(D.dict[word].jlpt?.slice(1)) || null);
+  const words = (rows) => rows.map((row) => row.word);
+  expect(words(under(null, '生'))).toEqual(['先生', '学生', '生徒']);
+  expect(words(under('N5', '生')).map(level)).toEqual([5, 5, 5]);
+  expect(words(under('N1', '生')).map(level)).toEqual([1, 1, 1]);
+  for (const want of ['N5', 'N4', 'N3', 'N2', 'N1']) {
+    const away = words(under(want, '生', 40)).map((w) =>
+      level(w) ? Math.abs(level(w) - want.slice(1)) : 9,
+    );
+    expect(away, want).toEqual([...away].sort((a, b) => a - b));
+  }
+  // the same words, each with its reading and meaning, in another order
+  const all = (want) => under(want, '生', 999).map((row) => JSON.stringify(row));
+  expect(all('N1').sort()).toEqual(all(null).sort());
+});
+
+/** The real page of the older news over the real archive, with the smallest page that keeps what is put on it. */
+function olderNews(level, { articles, open = [] } = {}) {
+  const NEAR = ['BAND_LEVEL', 'NOT_NEAR_LEVEL', 'nearArchive', 'archiveNear', 'archiveRow'];
+  const el = (tag, cls, text) => ({
+    tag,
+    cls: cls || '',
+    text,
+    kids: [],
+    dataset: {},
+    append(...kids) {
+      this.kids.push(...kids.filter(Boolean));
+    },
+    setAttribute() {},
+    addEventListener() {},
+  });
+  const context = vm.createContext({
+    D: { archive: articles || json('data/articles/archive-index.json').articles },
+    S: { archiveYears: new Set(open), readDone: {} },
+    ROOM_NAMES: { rooms: { archive: ['記事の書庫', 'Older news'] } },
+    el,
+    bi: () => true,
+    tx: (ja, en) => en,
+    owns: (object, key) => Object.hasOwn(object, key),
+    learnerLevel: () => level,
+    shelfPageHead: (page) => page.append(el('header', 'head')),
+  });
+  vm.runInContext(
+    [
+      corridorDeclarations('corridor.js', ['ISO_DAY', 'shelfDay', 'renderArchive']),
+      corridorDeclarations('modules/drift.mjs', ['byNewest']),
+      corridorDeclarations('modules/library.mjs', ['levelPhrase', ...NEAR], NEAR),
+      corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']),
+    ].join('\n'),
+    context,
+  );
+  const main = el('main');
+  vm.runInContext('renderArchive', context)(main);
+  const all = (node) => [node, ...node.kids.flatMap((kid) => (kid.kids ? all(kid) : []))];
+  const parts = main.kids[0].kids;
+  const near = parts.find((node) => node.dataset.nearLevel);
+  const rows = (node) => all(node).filter((one) => one.dataset.passage);
+  return {
+    parts: parts.map((node) => (node === near ? 'near' : node.cls)),
+    near: near && { level: near.dataset.nearLevel, rows: rows(near) },
+    title: near && all(near).find((node) => node.tag === 'h2')?.text,
+    list: rows(parts.at(-1)),
+    years: all(parts.at(-1))
+      .map((node) => node.dataset.year)
+      .filter(Boolean),
+  };
+}
+
+test('older news: a row of at most three near the chosen level stands above the list, which stays newest first', () => {
+  const archive = json('data/articles/archive-index.json').articles;
+  const bands = ['上級', '中級後半', '中級前半', '初級後半', '初級前半'];
+  const step = (id) => {
+    const { band } = archive.find((a) => a.id === id).grading.signals.jreadability;
+    return bands.findIndex((name) => band.startsWith(name)) + 1;
+  };
+  const dates = (ids) => ids.map((id) => archive.find((a) => a.id === id).date);
+  for (const [level, steps] of [
+    ['N1', [1, 1, 1]],
+    ['N2', [2, 2, 2]],
+    ['N3', [3, 3, 3]],
+    ['N4', [4, 3, 3]],
+  ]) {
+    const page = olderNews(level);
+    expect(page.parts, level).toEqual(['head', 'near', 'shelf-sec']);
+    expect(page.title).toBe('Near your level');
+    const ids = page.near.rows.map((row) => row.dataset.passage);
+    expect([page.near.level, ids.map(step)]).toEqual([level, steps]);
+    const nearest = dates(ids.filter((id) => step(id) === steps.at(-1)));
+    expect(nearest).toEqual([...nearest].sort().reverse());
+    const open = archive.filter((a) => step(a.id) === steps.at(-1) && !KEPT_OUT.includes(a.id));
+    const newest = dates(open.map((a) => a.id)).sort();
+    expect(nearest[0]).toBe(newest.at(-1));
+  }
+  // the same card as in the list: an article that stands in both is drawn alike
+  const { near, list } = olderNews('N2', { open: ['2026', '2025'] });
+  const twin = list.find((row) => row.dataset.passage === near.rows[0].dataset.passage);
+  expect(JSON.stringify(near.rows[0])).toBe(JSON.stringify(twin));
+});
+
+// swimsuit and gravure stories, crimes against people, bare result tables
+const KEPT_OUT = [45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map(
+  (id) => `wikinews:${id}`,
+);
+
+test('older news: some stories never stand in the row near the level, and all of them stay in the list', () => {
+  for (const level of ['N1', 'N2', 'N3', 'N4']) {
+    const ids = olderNews(level).near.rows.map((row) => row.dataset.passage);
+    expect(
+      ids.filter((id) => KEPT_OUT.includes(id)),
+      level,
+    ).toEqual([]);
+  }
+  const list = olderNews('N3', { open: ['2026'] }).list.map((row) => row.dataset.passage);
+  expect(KEPT_OUT.filter((id) => !list.includes(id))).toEqual([]);
+});
+
+test('older news: no level, or fewer than three articles within a step of it, and the page is as it was', () => {
+  const before = olderNews(null, { open: ['2026'] });
+  expect([before.parts, before.near]).toEqual([['head', 'shelf-sec'], undefined]);
+  // two of the 686 are at N5 or N4
+  expect(olderNews('N5').near).toBeUndefined();
+  const three = json('data/articles/archive-index.json').articles.slice(0, 2);
+  expect(olderNews('N1', { articles: three }).near).toBeUndefined();
+  for (const level of ['N1', 'N3', 'N5']) {
+    const page = olderNews(level, { open: ['2026'] });
+    expect(page.years).toEqual(before.years);
+    expect(page.list.map((row) => row.dataset.passage)).toEqual(
+      before.list.map((row) => row.dataset.passage),
+    );
+  }
 });

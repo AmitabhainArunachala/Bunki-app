@@ -140,6 +140,7 @@ function fixture(view = 'reader') {
       if (stack.length) stack[0].returnFocus = d.id;
     },
     restoreDialogInvoker: noop,
+    finishClampedReturn: noop,
     closeWorldPicker: noop,
     stopReadAloud: noop,
     ensureArticle: async (d) => d,

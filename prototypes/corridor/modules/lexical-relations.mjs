@@ -1114,9 +1114,12 @@ export function createLexicalRelationsResolver({
     return res;
   }
 
-  function getWordRelationsBySurface(surface) {
+  function getWordRelationsBySurface(surface, reading = '') {
     const wi = resolveWordIdx(surface);
     if (wi == null) return null;
+    // The sky has one row per spelling. Its sound matches for 年 (とし) don't belong to 年 (ねん).
+    const requested = normalizeReadingKey(reading);
+    if (requested && requested !== normalizeReadingKey(resolvedWordRows[wi]?.[1])) return null;
     return getWordRelations(wi);
   }
 

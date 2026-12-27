@@ -28,8 +28,11 @@ const PRODUCER_PINS = Object.freeze({
   // strip's Remove reached through the pick of Review. Re-pin of the producer bytes only; its expansion is unchanged.
   // SAVE pass 2 and 3: the strip's chooser is read by its title ("Save 共和国 to") and its acts by their names in the
   // interface's language ("Full entry"). Re-pin of the producer bytes only; its expansion is unchanged.
+  // 2026-12-27: the walk opens its story in the list of articles (a reading in progress also stands under Continue), and
+  // judges the move of a tapped word by the room its card had (word-seat-support.mjs). No check is added, dropped or
+  // renamed. Re-pin of the producer bytes only, by the builder that made the change: not yet read by a second reviewer.
   [`${P}verify-corridor-accessibility.mjs`]:
-    '54c0ffad5590e6713b05eeabcc0e0c8469ec61838c3086294818f0d885915d5b',
+    '403a5e8f8acdc9a698c79e16b7741203902e9138691c7be5ffb9f98656a66bd8',
   // 2026-11-06 (G3): the builder folds the eleven corridor seams back into the standalone document; the recordImports
   // map it declares is unchanged (9 rows) — reviewed re-pin of the producer bytes only
   // 2026-11-10 (pull request #146): the builder also folds device-voice.mjs, which corridor.js has imported since
@@ -52,10 +55,14 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-12-09 (PR-7 canonical-sheets): embedded canonical Wall/V14/iji-dokun JSON pools for standalone file:// sheets;
   // the recordImports map still declares 9 rows.
   // 372becef6 added the shared study engine and its adapter after srs-core, expanding 9 rows to 11.
-  [`${P}build-standalone.mjs`]: '4bb52bca3fdd281ec8cb00f9c4fb26d13fb7923e069d800866fe2869bac7589d',
+  // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
+  // 2026-12-27: b50f1511a bundles the stroke player with the brush the file carries (one resolve rule, one load rule); the
+  // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
+  [`${P}build-standalone.mjs`]: '9cfc4f7b742b3763862a126cbdd53dcd12bb732436cdd89f6317e12ef50c6954',
+  // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   [`${P}verify-sense-truth.mjs`]:
-    '315786beb7763d8d847d5eb04a8e399df769aa1a07ece364a15795181c6854f6',
-  [`${P}sense-grok-case.mjs`]: 'f968617684b38ece18d40cde2d645ae3f8c2de0eb0e59d5b7f7f0e5e3eaab367',
+    'db0a2f05d4d86c2a2744018bfc427d8d7d038539845d12fbafa0a4575c524b1d',
+  [`${P}sense-grok-case.mjs`]: 'c9e641ce44634e2bf003d2c6a3a84c6539b0f5e25235e38e15596454d5fcbc67',
   [`${P}vh-voice-contracts.mjs`]:
     '9e25ca9e0b4e2365db3f9d26a51ae14cd53a787de9d450995225e50d82dc7a3e',
 });
@@ -432,7 +439,7 @@ export function senseSourceInventory(root) {
     'c.page-errors',
   ];
   assert.equal(data.length, 135);
-  assert.equal(browser.length, 1493);
+  assert.equal(browser.length, 1496);
   assert.equal(new Set(browser).size, browser.length);
   const receiptsPath = `${P}sense-sidecar-receipts.json`;
   inputs.set(receiptsPath, digest(readFileSync(resolve(root, receiptsPath))));
@@ -802,7 +809,7 @@ export function inventoryCensus(root, gates, out = '/inventory-census/no-executi
         compareInventory(row.reviewedRoster.rows, actual, sense.ordering, gate.name);
         row.sourceSchedule = { status: 'VERIFIED', rows: actual };
         row.reviewedRoster.ordering = sense.ordering;
-        row.expansion.data = { shared: 135, perEngine: 1493, inputs: sense.inputs };
+        row.expansion.data = { shared: 135, perEngine: 1496, inputs: sense.inputs };
       }
       if (gate.name === 'standalone-journey') {
         standalone ||= standaloneModuleSourceInventory(root);

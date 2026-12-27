@@ -125,6 +125,7 @@ const mountPath = resolve(site, 'decks/player/mount.js');
 const mount = readFileSync(mountPath, 'utf8');
 const substitutions = [
   "import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';",
+  "import { quickAnswers } from './quick-answer.js';",
   "const sharedPlayer = () => import('./shared-mount.mjs');",
   "const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));",
 ];

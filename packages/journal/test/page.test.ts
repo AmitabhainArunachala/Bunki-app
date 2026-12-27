@@ -468,6 +468,9 @@ describe.each(engines)('the journal page in %s', (engine, type) => {
 
   it('opens an older page to be read, and comes back', async () => {
     await page.getByRole('button', { name: 'Hiratsuka' }).click();
+    expect(await page.locator('.place small').textContent()).toMatch(
+      /^Hiratsuka · [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/,
+    );
     await page.getByText('Your page, put right').waitFor();
     expect(await page.locator('.printed mark').allTextContents()).toEqual(['カフェで']);
     await button(/Back to today/).click();

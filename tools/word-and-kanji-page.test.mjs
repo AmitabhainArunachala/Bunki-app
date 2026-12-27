@@ -222,6 +222,40 @@ function underTag() {
   return { found, upright: t.height > t.width, left: t.left, right: t.right };
 }
 
+/** Runs in the page: Home in the page's bar, the way out under 1520 px: its size, whether a hand at its middle reaches
+ * it, and every other control or word of the page its box lies over. */
+function homeDoor() {
+  const home = document.querySelector('#sheet > .sheet-bar > .bar-home');
+  if (!home?.getClientRects().length) return { found: false };
+  const h = home.getBoundingClientRect();
+  const meets = (r) =>
+    r.width > 1 &&
+    r.height > 1 &&
+    r.left < h.right - 1 &&
+    r.right > h.left + 1 &&
+    r.top < h.bottom - 1 &&
+    r.bottom > h.top + 1;
+  const at = document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2);
+  const over = [...document.querySelectorAll('button, a[href], [role=button], input, summary')]
+    .filter(
+      (n) =>
+        n !== home && !home.contains(n) && !n.closest('[inert], [hidden], [aria-hidden="true"]'),
+    )
+    .filter((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .filter((n) => meets(n.getBoundingClientRect()))
+    .map((n) => n.id || n.className || n.tagName);
+  return {
+    found: true,
+    size: h.width >= 44 && h.height >= 44,
+    inView: h.left >= 0 && h.top >= 0 && h.right <= window.innerWidth,
+    reached: !!at && home.contains(at),
+    over,
+  };
+}
+
+/** The way out of a page. At 1520 px and wider it is 宙 on the cord beside the column. Under 1520 the cord is the
+ * bar's second line and Home in the bar above is that same door (bars.css; the owner's yes of 2026-12-27): there 宙
+ * waits in the line at no width, and a keyboard that reaches it prints it. */
 describe('the tag that leads back out', () => {
   for (const [kind, id] of [
     ['word', '会う'],
@@ -246,14 +280,67 @@ describe('the tag that leads back out', () => {
             expect(rest.left).toBeGreaterThanOrEqual(0);
           }
           expect(rest.upright).toBe(width >= 1520);
-          // pressed at its own middle, as a hand presses it
-          await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          if (width >= 1520) {
+            // pressed at its own middle, as a hand presses it
+            await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          } else {
+            // Home in the page's bar: 44 by 44 at least, over no other control, and a hand at its middle reaches it
+            expect(await page.evaluate(homeDoor)).toEqual({
+              found: true,
+              size: true,
+              inView: true,
+              reached: true,
+              over: [],
+            });
+            await page.locator('#sheet > .sheet-bar > .bar-home').click();
+          }
           await page.waitForFunction(() => !document.getElementById('sheet'));
         });
       },
       60000,
     );
   }
+
+  it.each([390, 1024])(
+    'at %i px 宙 waits in the line at no width, and a keyboard that reaches it prints it and leads out',
+    async (width) => {
+      await onPage(
+        { kind: 'word', id: '会う', width, height: width < 600 ? 844 : 1050 },
+        async (page) => {
+          const door = () =>
+            page.evaluate(() => {
+              const out = document.querySelector('#sheet > .scale-thread [data-scale-out]');
+              if (!out) return null;
+              const box = out.getBoundingClientRect();
+              const caption = out.querySelector(':scope > .seal-caption')?.getBoundingClientRect();
+              return {
+                width: Math.round(box.width),
+                focused: document.activeElement === out,
+                // its sign and its name are both inside its box, and its box is inside the window
+                printed:
+                  !!caption &&
+                  caption.width > 2 &&
+                  caption.left >= box.left &&
+                  caption.right <= box.right + 0.5 &&
+                  box.left >= 0 &&
+                  box.right <= window.innerWidth,
+              };
+            });
+          expect(await door()).toEqual({ width: 0, focused: false, printed: false });
+          // by the keyboard alone, from the bar's first control
+          await page.locator('#sheet > .sheet-bar > [data-bar-back]').focus();
+          for (let press = 0; press < 30 && !(await door()).focused; press += 1)
+            await page.keyboard.press('Tab');
+          const reached = await door();
+          expect(reached).toMatchObject({ focused: true, printed: true });
+          expect(reached.width).toBeGreaterThanOrEqual(44);
+          await page.keyboard.press('Enter');
+          await page.waitForFunction(() => !document.getElementById('sheet'));
+        },
+      );
+    },
+    60000,
+  );
 });
 
 /** Runs in the page: each seal there is, its caption, its accessible name, and any other control the caption lies over. */
@@ -304,40 +391,136 @@ function sealCaptions(selectors) {
   });
 }
 
-/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): every seal of
- * the chrome shows its name in the interface's one language, by one rule (corridor.js sealCaption). In English each
- * seal's caption is English and in Japanese it is Japanese; none is left a bare stamp beside a captioned one, and each
- * seal's accessible name is in the same language. The same seal carries the same name on every screen, and a switch of
- * the language on the bar leaves no caption behind in the other one. */
+/** Runs in the page: every item of the head on top (a room's bar, or a page's bar when a page stands), the three that
+ * stand over it (Look, Notes, the report sign) and the root of the path under it: what each prints and where it
+ * stands. A word is printed when its type is 9 px or more, it is not clipped away and it has a box; a word that a rule
+ * of bars.css prints (Search, the two languages, the path's root) is read from that rule. A sign is drawn: a picture,
+ * or the stroke of Back. */
+function headItems() {
+  const shown = (n) =>
+    n.getClientRects().length > 0 &&
+    n.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const printed = (control) => {
+    const words = [];
+    let drawn = 0;
+    const walk = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      const text = node.nodeValue.trim();
+      if (!text || !shown(node.parentElement)) continue;
+      const style = getComputedStyle(node.parentElement);
+      if (parseFloat(style.fontSize) < 9 || style.clipPath !== 'none') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (r.width >= 2 && r.height >= 2) words.push(text);
+    }
+    for (const n of [control, ...control.querySelectorAll('*')]) {
+      if (!shown(n)) continue;
+      if (n.nodeName === 'svg' && n.getBoundingClientRect().width >= 8) drawn += 1;
+      for (const pseudo of ['::before', '::after']) {
+        const style = getComputedStyle(n, pseudo);
+        if (style.display === 'none' || !style.content.startsWith('"')) continue;
+        const text = style.content.slice(1, -1).trim();
+        const masked = (style.maskImage || style.webkitMaskImage || 'none') !== 'none';
+        if (text) {
+          if (parseFloat(style.fontSize) >= 9) words.push(text);
+        } else if (parseFloat(style.width) >= 6 && parseFloat(style.height) >= 6 && masked)
+          drawn += 1;
+      }
+    }
+    return { words, drawn };
+  };
+  const role = (n) => {
+    const id = n.id || '';
+    if (/back$/.test(id)) return 'back';
+    if (/home$/.test(id)) return 'home';
+    if (n.matches('.bar-gate')) return 'gate';
+    if (/search$/.test(id)) return 'search';
+    if (/keep$|take$/.test(id)) return 'save';
+    return id || n.className;
+  };
+  const bar =
+    document.querySelector('#sheet > .sheet-bar[data-bar]') ||
+    document.querySelector('#app > .chrome[data-bar]');
+  if (!bar) return [];
+  const found = [
+    ...[...bar.children].flatMap((n) =>
+      n.matches('.lang-switch')
+        ? [...n.querySelectorAll('button')].map((button) => ['lang', button])
+        : [[role(n), n]],
+    ),
+    ['look', document.querySelector('#bunki-look-seal')],
+    ['notes', document.querySelector('#prototype-open')],
+    ['report', document.querySelector('#bunki-reports-root .br-bug')],
+    ['root', bar.parentElement.querySelector(':scope > .scale-thread > [data-scale-home]')],
+    // a line of one pixel is the bar's own unseen text for a screen reader, not an item
+  ].filter(([, n]) => n && shown(n) && n.getBoundingClientRect().width > 1.5);
+  const meets = (a, b) =>
+    a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  return found.map(([name, n]) => {
+    const r = n.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      role: name,
+      ...printed(n),
+      spoken: n.getAttribute('aria-label') || n.textContent.trim(),
+      size: [Math.round(r.width), Math.round(r.height)],
+      inView:
+        r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight,
+      reached: !!at && n.contains(at),
+      over: found
+        .filter(([, other]) => other !== n && meets(r, other.getBoundingClientRect()))
+        .map(([other]) => other),
+    };
+  });
+}
+
+/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): everything
+ * the chrome names is named in the interface's one language. Since the new bars (bars.css; the owner's yes of
+ * 2026-12-27) the head is printed words, not seals with captions: every item of the head (Back, Home, Menu, search,
+ * Save, Look, Notes, the report sign, and the root of the path under it) prints its word or carries its drawn sign;
+ * each word is English in the English interface and Japanese in the Japanese one; each item is seen, inside the window,
+ * 44 by 44 at least, reached by a hand at its middle and over no other item; its spoken name is in the same language.
+ * Only the language control names both languages. What is still a seal keeps the seal's rule (corridor.js
+ * sealCaption): the first screen's gate, look and notes, the reader's 層, and 宙 on the cord of a wide window. The
+ * same thing carries the same name on every screen, and a switch of the language on the bar leaves nothing behind in
+ * the other one. */
 describe('every seal says what it is in the interface language (M13, A64)', () => {
   const JA = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
   const LATIN = /[A-Za-z]/;
+  const SIGN = /^\p{Script=Han}$/u;
   const ARTICLE = 'wikinews:1403';
-  const SCREENS = {
-    'word page': {
-      '#sheet > .sheet-bar > .bar-gate': '⛩',
-      '#sheet > .scale-thread [data-scale-out]': '宙',
-      '#bunki-look-seal': '藍',
-      '#prototype-open': '試',
-    },
+  /** The head on top of each screen that has one. */
+  const HEAD = {
+    'word page': '#sheet > .sheet-bar[data-bar]',
+    article: '#app > .chrome[data-bar]',
+  };
+  /** What is still a seal with its caption; 宙 only where the cord stands beside the column. */
+  const SEALS = {
+    'word page': { '#sheet > .scale-thread [data-scale-out]': '宙' },
     'first screen': {
       '#ginga-symbol': '⛩',
       '#ginga-theme-seal': '藍',
       '#prototype-open': '試',
     },
     article: {
-      '#app > .chrome > .bar-gate': '⛩',
       '#app > .scale-thread [data-scale-out]': '宙',
-      '#bunki-look-seal': '藍',
-      '#prototype-open': '試',
       '#layers-mark': '層',
     },
   };
-  /** Every seal of the screen is drawn and stands still, read each frame: a page that opens drops its slip in from the
-   * top margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any
-   * box around it plays a transition or an animation that ends. The first screen brings its own 藍, and the page's 藍
-   * leaves up to 120 ms later (look-seal.js): until then the two lie on each other. */
-  const ready = (page, screen) =>
+  const sealsOf = (screen, width) =>
+    Object.fromEntries(
+      Object.entries(SEALS[screen]).filter(
+        ([selector]) => width >= 1520 || !selector.includes('scale-out'),
+      ),
+    );
+  /** The first screen's seals and the head's items that are one thing. */
+  const ROLE = { '⛩': 'gate', 藍: 'look', 試: 'notes' };
+  /** The screen's head and every seal of it are drawn and stand still, read each frame: a page that opens drops its
+   * slip in from the top margin, and a seal read in the middle of that move stands above the window. A thing is moving
+   * while it or any box around it plays a transition or an animation that ends. */
+  const ready = (page, screen, width) =>
     page.waitForFunction(
       (selectors) => {
         const moving = (n) => {
@@ -350,8 +533,6 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
                 return true;
           return false;
         };
-        if (selectors.includes('#ginga-theme-seal') && document.querySelector('#bunki-look-seal'))
-          return false;
         return selectors.every((selector) => {
           const seal = [...document.querySelectorAll(selector)].find(
             (n) => n.getClientRects().length,
@@ -359,15 +540,15 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
           return seal && !moving(seal);
         });
       },
-      Object.keys(SCREENS[screen]),
+      [...(HEAD[screen] ? [HEAD[screen]] : []), ...Object.keys(sealsOf(screen, width))],
       { polling: 'raf' },
     );
   /** Every seal of the screen in the language `lang`; returns each seal's caption by its mark. */
-  function inLanguage(seen, screen, lang, width, when = '') {
+  function inLanguage(seen, marks, screen, lang, width, when = '') {
     const names = {};
     for (const seal of seen) {
       const where = `${screen}${when} ${seal.selector}`;
-      expect(seal, where).toMatchObject({ found: true, glyph: SCREENS[screen][seal.selector] });
+      expect(seal, where).toMatchObject({ found: true, glyph: marks[seal.selector] });
       // a caption, seen, in the window, on its own seal and over no other control
       expect(seal.caption, where).toBeTruthy();
       expect(seal, where).toMatchObject({ seen: true, inView: true, onSeal: true, over: [] });
@@ -385,7 +566,43 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
       // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
       if (!(width >= 1520 && seal.selector.includes('scale-out')))
         expect(seal.size, where).toEqual([44, 44]);
-      names[seal.glyph] = seal.caption;
+      names[ROLE[seal.glyph] || seal.glyph] = seal.caption;
+    }
+    return names;
+  }
+  /** Every item of the head in the language `lang`; returns each item's word by what it is. */
+  function headInLanguage(items, screen, lang, when = '') {
+    const names = {};
+    const where = `${screen}${when}`;
+    // the head as it is on every page: Back, Home, Menu from the left; Notes and the report sign from the right
+    expect(items.map((item) => item.role).slice(0, 3), where).toEqual(['back', 'home', 'gate']);
+    expect(
+      items.map((item) => item.role),
+      where,
+    ).toEqual(expect.arrayContaining(['notes', 'report']));
+    for (const item of items) {
+      const at = `${where} ${item.role} ${JSON.stringify(item.words)}`;
+      expect(item, at).toMatchObject({ inView: true, reached: true, over: [] });
+      expect(item.size[0], at).toBeGreaterThanOrEqual(44);
+      expect(item.size[1], at).toBeGreaterThanOrEqual(44);
+      // its word, or its sign: a picture, a stroke, or the one character that is the thing's own mark
+      const words = item.words.filter((word) => !SIGN.test(word));
+      expect(item.words.length + item.drawn, at).toBeGreaterThan(0);
+      expect(item.spoken, at).toBeTruthy();
+      // the language control is the one item that names both languages
+      if (item.role === 'lang') continue;
+      for (const word of words) {
+        if (lang === 'bi') expect(word, at).toMatch(/^[A-Za-z][A-Za-z ]*$/);
+        else {
+          expect(word, at).toMatch(JA);
+          expect(word, at).not.toMatch(LATIN);
+        }
+      }
+      if (lang === 'bi') {
+        expect(item.spoken, at).toMatch(LATIN);
+        expect(item.spoken, at).not.toMatch(JA);
+      } else expect(item.spoken, at).toMatch(JA);
+      if (words.length) names[item.role] = words[0];
     }
     return names;
   }
@@ -401,6 +618,30 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
           .filter((t) => new RegExp(lang === 'bi' ? ja : latin, 'u').test(t)),
       [lang, JA.source, LATIN.source],
     );
+  /** One screen: its head (if it has one) and its seals, each in the language. */
+  async function screenInLanguage(page, screen, lang, width, when = '') {
+    await ready(page, screen, width);
+    const marks = sealsOf(screen, width);
+    let seals, items;
+    // a new screen's marks come apart up to 120 ms after it is drawn: the page's 藍 leaves (look-seal.js) and 試 moves
+    // to its place (prototype-layer.mjs). Marks that stay on each other still fail, by name
+    await expect
+      .poll(
+        async () => {
+          seals = await page.evaluate(sealCaptions, Object.keys(marks));
+          items = HEAD[screen] ? await page.evaluate(headItems) : [];
+          return [...seals, ...items]
+            .filter((mark) => mark.over?.length)
+            .map((mark) => `${mark.selector ?? mark.role} over ${mark.over.join(', ')}`);
+        },
+        { timeout: 5000, message: `${screen}${when}` },
+      )
+      .toEqual([]);
+    return {
+      ...(HEAD[screen] ? headInLanguage(items, screen, lang, when) : {}),
+      ...inLanguage(seals, marks, screen, lang, width, when),
+    };
+  }
   for (const [width, height] of [
     [390, 844],
     [1728, 1117],
@@ -410,41 +651,41 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
         await onPage({ kind: 'word', id: '会う', lang, width, height }, async (page) => {
           const other = lang === 'bi' ? 'ja' : 'bi';
           const names = [];
-          await ready(page, 'word page');
-          const word = await page.evaluate(sealCaptions, Object.keys(SCREENS['word page']));
-          names.push(inLanguage(word, 'word page', lang, width));
-          await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          names.push(await screenInLanguage(page, 'word page', lang, width));
+          // the way out: 宙 on the cord of a wide window, Home in the page's bar under 1520
+          await page
+            .locator(
+              width >= 1520
+                ? '#sheet > .scale-thread [data-scale-out]'
+                : '#sheet > .sheet-bar > .bar-home',
+            )
+            .click();
           await page.waitForFunction(() => !document.getElementById('sheet'));
-          await ready(page, 'first screen');
+          names.push(await screenInLanguage(page, 'first screen', lang, width));
           expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
-          const sky = await page.evaluate(sealCaptions, Object.keys(SCREENS['first screen']));
-          names.push(inLanguage(sky, 'first screen', lang, width));
           expect(await strays(page, lang)).toEqual([]);
           await page.goto(`${origin}/index.html?read=${encodeURIComponent(ARTICLE)}`, {
             waitUntil: 'domcontentloaded',
           });
           await page.waitForSelector('#reader .tok[data-index]');
-          await ready(page, 'article');
+          names.push(await screenInLanguage(page, 'article', lang, width));
           expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
-          const article = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
-          names.push(inLanguage(article, 'article', lang, width));
           expect(await strays(page, lang)).toEqual([]);
-          // one name per seal: the same mark says the same word on every screen
-          for (const [glyph, caption] of Object.entries(Object.assign({}, ...names)))
+          // one name per thing: the same item or mark says the same word on every screen
+          for (const [thing, word] of Object.entries(Object.assign({}, ...names)))
             for (const screen of names)
-              if (glyph in screen) expect(screen[glyph], glyph).toBe(caption);
-          // the bar's language switch: every seal follows at once, and nothing of the other language stays
+              if (thing in screen) expect(screen[thing], thing).toBe(word);
+          // the bar's language switch: everything follows at once, and nothing of the other language stays
           await page.locator('#app > .chrome #lang button').click();
           await page.waitForFunction(
             (word) => document.querySelector('#primary-tabs #tab-read')?.innerText === word,
             other === 'bi' ? 'Read' : '読む',
           );
-          await ready(page, 'article');
+          await ready(page, 'article', width);
           await expect
             .poll(async () => (await strays(page, other)).length, { timeout: 5000 })
             .toBe(0);
-          const switched = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
-          inLanguage(switched, 'article', other, width, ' after the switch');
+          await screenInLanguage(page, 'article', other, width, ' after the switch');
         });
       }, 120000);
 });
@@ -807,54 +1048,107 @@ describe('the kanji page, one character and one order', () => {
   );
 });
 
+/** The path through the text on a phone is the head's second line (bars.css). The step you are on is free under a
+ * finger and nothing stands over it. A word's page has no sign in that line; on an article narrower than 430 px the
+ * report sign closes the line at its right end, and the room the path has ends before it. */
 describe('the strip on a phone', () => {
-  /** Runs in the page: the step you are on, whether a finger at its middle reaches it, and where the first seal starts. */
+  /** Runs in the page: the step you are on, whether a finger at its middle reaches it, the signs that stand in its line,
+   * and where the path's own room ends (its box less what it keeps free at its end). */
   const strip = () => {
-    const rail = document.querySelector('#sheet > .scale-thread');
+    const sheet = document.getElementById('sheet');
+    const rail =
+      sheet?.querySelector(':scope > .scale-thread') ||
+      document.querySelector('#app > .scale-thread');
     const now = rail.querySelector('[aria-current="step"]');
     const r = now.getBoundingClientRect();
     const seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    const sheet = document.getElementById('sheet');
     const seals = [...document.querySelectorAll('button, a')]
-      .filter((n) => !n.closest('.scale-thread') && !sheet.contains(n) && n.checkVisibility())
+      .filter((n) => !n.closest('.scale-thread') && !sheet?.contains(n) && n.checkVisibility())
+      .filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"]'))
+      // what is on top there, not what a page above it covers
+      .filter((n) => {
+        const q = n.getBoundingClientRect();
+        const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return !!top && n.contains(top);
+      })
       .map((n) => n.getBoundingClientRect())
       .filter((q) => q.width && q.top < r.bottom && q.bottom > r.top);
     const steps = [...rail.children].map((n) => n.getBoundingClientRect().width);
+    const box = rail.getBoundingClientRect();
     return {
       step: now.textContent.trim(),
       free: !!seen && now.contains(seen),
       clear: seals.every((q) => r.right <= q.left),
       seals: seals.length,
       steps: steps.length,
-      end: rail.getBoundingClientRect().left + rail.clientLeft + rail.clientWidth,
-      firstSeal: Math.min(...seals.map((q) => q.left)),
+      end:
+        box.left +
+        rail.clientLeft +
+        rail.clientWidth -
+        (parseFloat(getComputedStyle(rail).paddingInlineEnd) || 0),
+      firstSeal: seals.length ? Math.min(...seals.map((q) => q.left)) : null,
     };
   };
+  const onPhone = async (width, address, use) => {
+    const context = await browser.newContext({ viewport: { width, height: 844 } });
+    try {
+      await context.addInitScript(() =>
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'),
+      );
+      const page = await context.newPage();
+      await page.goto(`${origin}/index.html?${address}`);
+      await use(page);
+    } finally {
+      await context.close();
+    }
+  };
   it.each([390, 320])(
-    'at %i px the word and then its kanji stand clear of the seals',
+    'at %i px the word and then its kanji stand free in the line, and no sign stands in it',
     async (width) => {
-      const context = await browser.newContext({ viewport: { width, height: 844 } });
-      try {
-        await context.addInitScript(() =>
-          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'),
-        );
-        const page = await context.newPage();
-        await page.goto(
-          `${origin}/index.html?read=bunki-read-n2-japan-us-chip-fab&word=${encodeURIComponent('運営')}`,
-        );
-        await page.waitForSelector('#sheet [data-word-sheet-footer]', { timeout: 30000 });
+      await onPhone(
+        width,
+        `read=bunki-read-n2-japan-us-chip-fab&word=${encodeURIComponent('運営')}`,
+        async (page) => {
+          await page.waitForSelector('#sheet [data-word-sheet-footer]', { timeout: 30000 });
+          await page.waitForTimeout(1500);
+          expect(await page.evaluate(strip)).toMatchObject({
+            step: '運営',
+            free: true,
+            clear: true,
+            seals: 0,
+          });
+          await page.locator('#sheet .entry-rows .entry-row').first().click();
+          await page.waitForSelector('#sheet .kj-hero .sp-stage svg', { timeout: 30000 });
+          await page.waitForTimeout(1500);
+          expect(await page.evaluate(strip)).toMatchObject({
+            step: '運',
+            free: true,
+            clear: true,
+            seals: 0,
+          });
+        },
+      );
+    },
+    90000,
+  );
+  it.each([390, 320])(
+    "at %i px the report sign closes an article's line, and the path ends before it",
+    async (width) => {
+      await onPhone(width, 'read=bunki-read-n2-japan-us-chip-fab', async (page) => {
+        await page.waitForSelector('#reader .tok[data-index]', { timeout: 30000 });
+        await page.waitForSelector('#app > .scale-thread [aria-current="step"]');
         await page.waitForTimeout(1500);
-        const word = await page.evaluate(strip);
-        expect(word).toMatchObject({ step: '運営', free: true, clear: true });
-        expect(word.seals).toBeGreaterThan(0);
-        expect(word.end).toBeLessThanOrEqual(word.firstSeal);
-        await page.locator('#sheet .entry-rows .entry-row').first().click();
-        await page.waitForSelector('#sheet .kj-hero .sp-stage svg', { timeout: 30000 });
-        await page.waitForTimeout(1500);
-        expect(await page.evaluate(strip)).toMatchObject({ step: '運', free: true, clear: true });
-      } finally {
-        await context.close();
-      }
+        const line = await page.evaluate(strip);
+        expect(line).toMatchObject({ free: true, clear: true, seals: 1 });
+        expect(line.end).toBeLessThanOrEqual(line.firstSeal);
+        // scrolled to its end, the last place of the path still ends before the sign
+        const last = await page.evaluate(() => {
+          const rail = document.querySelector('#app > .scale-thread');
+          rail.scrollLeft = rail.scrollWidth;
+          return Math.max(...[...rail.children].map((n) => n.getBoundingClientRect().right));
+        });
+        expect(last).toBeLessThanOrEqual(line.firstSeal + 0.5);
+      });
     },
     90000,
   );

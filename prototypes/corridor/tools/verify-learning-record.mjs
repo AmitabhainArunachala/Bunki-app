@@ -84,7 +84,7 @@ const names = new Set([
   // the review's next card by the app's one schedule owner (srs-core.mjs, given to the sandbox below)
   'reviewNextStep', 'reviewPauseTimer', 'srsWordAnswerIdentity',
   'reviewCounts', 'srsCardKind', 'SRS_KINDS',
-  'aiQuizPending', 'aiQuizStarting', 'aiQuizParse', 'aiQuizCommit', 'aiQuizStart', 'renderAiQuiz',
+  'aiQuizPending', 'aiQuizStarting', 'aiQuizParse', 'aiQuizAsk', 'chosenLevelLine', 'aiQuizCommit', 'aiQuizStart', 'renderAiQuiz',
   'learningEnrollmentPending', 'commitLearningEnrollment', 'captureStorePatch', 'commitCapture',
   'savedItemNeedsStart', 'promoteSavedItem',
   'srsPrefsPending', 'NODE_KIND', 'YOMI_RT_LABEL', 'dayKey', 'renderMockItem', 'kankenGradeLabel',
@@ -188,7 +188,7 @@ function fixture(overrides = {}, options = {}) {
     focusKanjiReadingReview: () => {},
     endLessonRun: () => {}, srsCustom: null, srsNewPerDay: () => S.srsPrefs.newPerDay, srsReviewLimit: () => S.srsPrefs.reviewLimit,
     mockPending: null, leaveMockRun: () => {}, dropMockRun: () => {},
-    aiLevelGuess: () => 'N5', aiAsk: async () => JSON.stringify(questions),
+    aiLevelGuess: () => 'N5', learnerLevel: () => null, aiAsk: async () => JSON.stringify(questions),
     commitStorePatch: (producer) => new Promise((settle) => queue.push({ producer, settle, epoch: sandbox.recordEpoch })),
   };
   const context = vm.createContext(sandbox);
@@ -514,7 +514,7 @@ await check('probe-mint-and-evidence-wait-together-and-double-input-cannot-mint-
   assert.equal(f.queue.length, 1); assert.equal(probe.ix, 0); f.ack(false); await promise; assert.deepEqual(f.durable(), before);
   promise = byClass(f.render('renderProbe'), 'g-again').fire(); f.ack(); await promise;
   assert.equal(probe.ix, 1); assert.equal(probe.minted, 1); assert.equal(f.S.taken.length, 2); assert.equal(f.S.obslog[0][4], 1);
-  assert.equal(f.S.taken.find((row) => row.id === word.w)?.started, undefined);
+  assert(Number.isFinite(f.S.taken.find((row) => row.id === word.w)?.started), 'The missed word is a card at once');
   assert.deepEqual(f.S.srs, before.srs); assert.deepEqual(f.S.revlog, before.revlog);
 });
 await check('preference-step-merges-latest-pacing-without-publishing-unacknowledged-value', async () => {
@@ -1395,8 +1395,8 @@ async function browserChecks() {
           const after = await pollDisk(page, (state) => state.obslog.some((row) => row[1] === 'probe'));
           const captures = after.taken.filter((row) => row.t === 'word' && row.id === word);
           assert.equal(captures.length, 1);
-          assert.equal(captures[0].started, undefined);
-          assert(!await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
+          assert(Number.isFinite(captures[0].started), 'The missed word is a card at once');
+          assert(await page.evaluate((key) => window.__KAIRO_SRS__.today().keys.includes(key), 'word:' + word));
           assert.equal(after.obslog.filter((row) => row[1] === 'probe' && row[2] === 'word:' + word).length, 1);
           assert.equal(after.taken.length, before.taken.length + 1); assert.deepEqual(after.srs, before.srs); assert.deepEqual(after.revlog, before.revlog);
         });

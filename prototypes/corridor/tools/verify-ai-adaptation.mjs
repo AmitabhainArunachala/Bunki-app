@@ -5,6 +5,7 @@
  */
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { closeShelfTools, openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
+import { openTutorConnection } from './tutor-fixture-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -33,10 +34,13 @@ assert.ok(!existsSync(out), 'Evidence directory must be fresh; preserve earlier 
 mkdirSync(out, { recursive: true });
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const json = (path) => JSON.parse(readFileSync(resolve(site, path), 'utf8'));
-const identity = json('build-identity.json');
+const identityBytes = readFileSync(resolve(site, 'build-identity.json'));
+const identity = JSON.parse(identityBytes.toString('utf8'));
 assert.match(process.env.KAIRO_ARTIFACT_SHA256 || '', /^[0-9a-f]{64}$/u, 'Set the expected artifact pin');
 assert.equal(identity.artifactSha256, process.env.KAIRO_ARTIFACT_SHA256);
 const files = new Map(identity.files.map((row) => [row.path, row]));
+// The app reads the manifest too. Pin its exact bytes since it cannot list its own hash.
+files.set('build-identity.json', { sha256: sha(identityBytes) });
 const selected = option('--case', 'all');
 const caseNames = ['surfaces', 'privacy', 'freshness', 'undo', 'failed-write', 'provider-change', 'import-epoch', 'source-context'];
 const selectedCases = selected === 'all' ? caseNames : selected.split(',');
@@ -160,7 +164,7 @@ async function importFixture(name, record, { navigate = true } = {}) {
 }
 async function configure(model = modelName) {
   if (!await page.locator('#ai-base-url').count()) await openShelfDoor(page, '#ai-link');
-  await page.evaluate(() => { const d = document.getElementById('ai-connection'); if (d) d.open = true; }); // Q · the address and model fold under the tutor's Details
+  await openTutorConnection(page);
   await page.locator('#ai-base-url').fill(endpoint);
   await page.locator('#ai-model-input').fill(model);
   await page.locator('#ai-key-input').fill('SYNTHETIC_TEST_KEY');
@@ -272,12 +276,16 @@ try {
     await importFixture('selected-n1-unassessed', fixture(words.n1));
     const tutor = await wordRequest();
     check('selected N1 cards without judged evidence remain four sparse dimensions', () => assert.ok(teaching(tutor).bands.every((entry) => entry.evidence === 'sparse' && entry.workingBand === null && entry.cells.length === 0)));
+    // M10 · the level chosen for the app reaches the tutor from its three writing surfaces; it is set for these requests alone
+    await page.evaluate(() => localStorage.setItem('kairo-exam-level-v1', 'N3'));
+    const told = (request) => request.body.messages.at(-1).content.includes('Level the learner has chosen: N3.');
     await openWord(words.unknown);
     let before = learning(await readAppRecord(page));
     const examples = await send('examples', () => page.locator('#sheet .ai-ask').filter({ hasText: 'write examples at my level' }).click());
     await page.locator('#sheet .ai-ex').first().waitFor();
     const learningAfterExamples = learning(await readAppRecord(page));
     check('unknown source word classification stays unknown in actual examples request', () => assert.ok(examples.body.messages.at(-1).content.includes('Source word JLPT classification: not recorded')));
+    check('examples are asked for at the chosen level', () => assert.ok(told(examples)));
     check('examples guidance cannot grade or capture', () => assert.deepEqual(learningAfterExamples, before));
     await page.screenshot({ path: resolve(out, 'examples-mobile.png'), fullPage: true });
     await openShelf(); await visitRecord(page);
@@ -285,11 +293,18 @@ try {
     const quiz = await send('quiz', () => page.locator('#aiq-start').click());
     await page.locator('.aiq-q').waitFor();
     const learningAfterQuiz = learning(await readAppRecord(page));
+    check('the quiz is asked for at the chosen level', () => assert.ok(told(quiz)));
     check('quiz request uses the vector without a scheduled grade', () => { teaching(quiz); assert.deepEqual(learningAfterQuiz, before); });
     await openShelf(); await openShelfDoor(page, '#airead-link');
     before = learning(await readAppRecord(page));
+    const startsAt = await page.locator('#airead-startingLevel option:checked').textContent();
     const reading = await send('reading', () => page.locator('#airead-make').click());
     const readState = await waitForAppRecord(page, (record) => !!record.aiReading);
+    check('Your reading starts at the chosen level and keeps no choice of its own', () => {
+      assert.equal(startsAt, 'Your level (N3)'); assert.equal(JSON.parse(reading.body.messages.at(-1).content).startingLevel, 'N3');
+      assert.equal(readState.readingSettings.startingLevel, null);
+    });
+    await page.evaluate(() => localStorage.removeItem('kairo-exam-level-v1'));
     check('reading keeps its version 1 learner brief and creates no review debt', () => {
       assert.ok(!reading.body.system.includes(LABEL)); assert.equal(JSON.parse(reading.body.messages.at(-1).content).schemaVersion, 1);
       assert.deepEqual(learning(readState), before);
@@ -297,6 +312,15 @@ try {
     await openShelf(); await openShelfDoor(page, '#ai-link');
     before = learning(await readAppRecord(page));
     const cards = await send('cards', () => page.locator('#ai-cards-make').click());
+    const suggestions = page.locator('#ai-card-proposal [data-ai-card-confirm]');
+    await suggestions.first().waitFor();
+    assert.deepEqual(await suggestions.evaluateAll(nodes => nodes.map(node => node.dataset.aiCardConfirm)), ['散歩', '音楽']);
+    assert.deepEqual(learning(await readAppRecord(page)), before, 'Suggestions alone must never save cards');
+    await page.locator('[data-ai-card-confirm="散歩"]').click();
+    const first = await waitForAppRecord(page, record => record.taken.some(entry => entry.id === '散歩'));
+    assert.equal(first.taken.length, before.taken.length + 1);
+    assert.ok(!first.taken.some(entry => entry.id === '音楽'), 'The second card still needs confirmation');
+    await page.locator('[data-ai-card-confirm="音楽"]').click();
     const curated = await waitForAppRecord(page, (record) => ['散歩', '音楽'].every((form) => record.taken.some((entry) => entry.id === form)));
     check('explicit card request receives guidance and only performs its bounded capture action', () => {
       teaching(cards); assert.equal(curated.taken.length, before.taken.length + 2);
@@ -373,6 +397,9 @@ try {
       assert.equal(graded.revlog.length, 1); assert.equal(undone.revlog.length, 2); assert.equal(undone.revlog[1][3], 0);
       assert.deepEqual(undone.srs, initial.record.srs);
     });
+    // Undo reopens the card. End the session so reloading cannot resume it over the shelf.
+    await page.locator('#zen-exit').click();
+    await page.locator('#zen-exit').waitFor({ state: 'detached' });
     const after = teaching(await wordRequest());
     check('next teaching request excludes the undone review judgment', () => {
       assert.deepEqual(cell(after, 'lexis', 'N1').measured, { seen: 3, right: 3 });

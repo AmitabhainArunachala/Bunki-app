@@ -68,6 +68,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -767,8 +768,25 @@ def calendar_tokens(ja: str, tokens: list[dict], bc) -> list[dict]:
     return result
 
 
+@cache
+def shared_readings(bc) -> list[dict]:
+    """Only borrow reviewed sequences from the article lexicon, in longest-first order.
+
+    Article rules can depend on context absent on cards (e.g. 大谷 in 大谷翔平 vs 大谷石).
+    Keep both deck profiles and their token side files on the same set of readings.
+    """
+    sequences = json.loads((SRC / "readings.json").read_text("utf-8"))["sharedSurfaces"]
+    wanted = {tuple(seq) for seq in sequences}
+    entries = [e for e in bc.load_reading_overrides() if tuple(e["surfaces"]) in wanted]
+    found = {tuple(e["surfaces"]) for e in entries}
+    if found != wanted or len(entries) != len(wanted) or len(sequences) != len(wanted):
+        raise SystemExit(f"readings.json: duplicate or missing shared sequences: {sorted(wanted - found)}")
+    return entries
+
+
 def deck_tokens(text: str, tagger, bc) -> list[dict]:
-    tokens = calendar_tokens(text, _cover(text, bc.tokenise(text, tagger)), bc)
+    tokens = bc.tokenise(text, tagger, reading_overrides=shared_readings(bc))
+    tokens = calendar_tokens(text, _cover(text, tokens), bc)
     return apply_reading_rules(text, tokens, bc)
 
 

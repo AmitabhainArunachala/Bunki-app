@@ -2399,6 +2399,8 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
 }
 .layers-mark[aria-pressed='true'] { color: var(--color-seal); }
 .layers-mark:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* The opaque word page covers the mounted reader. Its fixed 層 button returns with Back. */
+#app > main[inert]:has(~ #sheet) > #layers-mark { display: none; }
 @media (max-width: 520px) {
   body[data-view='reader'] .layers-mark { right: calc(var(--s2) + 44px + 8px); bottom: calc(8px + env(safe-area-inset-bottom)); }
   body.has-primary-tabs[data-view='reader'] .layers-mark { bottom: calc(var(--nav-clearance) + 4px); }
@@ -6048,6 +6050,7 @@ body .sheet .entry-row .word-kanji-sound,
 :is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
   color: inherit;
   font-weight: 650;
+  /* bokashi: atenashi — the kanji key — brush of gold under the shared meaning */
   background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;

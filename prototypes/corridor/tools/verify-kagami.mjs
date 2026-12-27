@@ -375,7 +375,8 @@ async function main() {
   );
   check(
     'the page says outright that a pass is not knowable here',
-    /ここでは分からない/u.test(pageText) || /not knowable from here/iu.test(pageText),
+    // the sentence as it stands since it was put back (lost with 90f6b033c, 2026-12-17): one of the two, by language
+    /合格するかどうかは、ここでは分かりません。/u.test(pageText) || /Whether you would pass can't be known from here\./u.test(pageText),
   );
 
   // determinism — twice in a row, and again after a reload

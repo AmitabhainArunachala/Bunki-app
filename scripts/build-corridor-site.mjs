@@ -130,6 +130,7 @@ try {
     'modules/article-source.mjs',
     'modules/article-vocabulary.mjs',
     'modules/article-words.mjs',
+    'modules/day-articles.mjs',
     'modules/article-vocabulary-index.mjs',
     'modules/article-vocabulary-host.mjs',
     'modules/further-english.mjs',

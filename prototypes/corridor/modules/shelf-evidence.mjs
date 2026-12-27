@@ -208,6 +208,15 @@ export async function findShelfExamples(options = {}) {
   if (signal?.aborted) return [];
   const hits = collect(manifest, bins, { ...options, fit, purpose }, target);
   const incomplete = () => options.onIncomplete?.();
+  // The reader replaces film codes with Japanese captions at the same token
+  // offsets. Verify the indexed text and tokens, keeping the live catalogue's
+  // identity, attribution and paragraph breaks. Return only displayed rows.
+  const matchesIndex = (article, doc) => {
+    const body = options.indexedBody ? options.indexedBody(article) : article;
+    if (!body || body.id !== article.id || body.tokens.length !== article.tokens.length) return false;
+    const source = body === article ? article : { ...article, text: body.text, tokens: body.tokens };
+    return sha256(shelfArticleMaterial(source)) === manifest.docs[doc][3];
+  };
   const loaded = new Map(), shown = new Set(), out = [];
   const maxLoads = Math.min(16, Math.max(4, cap * 2));
   for (const hit of hits) {
@@ -222,7 +231,7 @@ export async function findShelfExamples(options = {}) {
         if (signal?.aborted) return [];
         if (allowed(eligible, hit) && shelfArticleAllowed(p, hit.archive) &&
             p.id === hit.passage && p.pool === hit.pool && text(p.text) && Array.isArray(p.tokens) &&
-            sha256(shelfArticleMaterial(p)) === manifest.docs[hit.doc][3]) verified = p;
+            matchesIndex(p, hit.doc)) verified = p;
       } catch { /* Unavailable locally. A following hit can still be useful. */ }
       if (!verified) incomplete();
       loaded.set(hit.doc, verified);
@@ -243,7 +252,7 @@ export async function findShelfExamples(options = {}) {
     const p = loaded.get(hit.doc);
     try {
       if (!shelfArticleAllowed(p, hit.archive)) { incomplete(); continue; }
-      if (!same.has(hit.doc) && sha256(shelfArticleMaterial(p)) !== manifest.docs[hit.doc][3]) { incomplete(); continue; }
+      if (!same.has(hit.doc) && !matchesIndex(p, hit.doc)) { incomplete(); continue; }
       same.add(hit.doc);
       const row = sourceRow(p, hit);
       if (row) result.push(row);

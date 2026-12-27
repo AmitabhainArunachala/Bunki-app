@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { run } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, relative } from 'node:path';
 import { digest, requireNodeSuite } from './verification-admission.mjs';
 
 const args = process.argv.slice(2);
@@ -44,7 +44,12 @@ try {
         nesting: data.nesting,
         line: data.line,
       });
-    if (event.type === 'test:pass' || event.type === 'test:fail')
+    if (event.type === 'test:pass' || event.type === 'test:fail') {
+      if (event.type === 'test:fail' || data.skip || data.todo) {
+        const status = data.skip ? 'SKIP' : data.todo ? 'TODO' : 'FAIL';
+        const file = data.file ? relative(process.cwd(), data.file) : 'node:test';
+        console.error(`${status} ${file}:${data.line ?? '?'} ${JSON.stringify(data.name)}`);
+      }
       receipt.tests.push({
         file: data.file,
         name: data.name,
@@ -56,6 +61,7 @@ try {
         todo: !!data.todo,
         error: data.details?.error ? String(data.details.error.stack || data.details.error) : null,
       });
+    }
     if (event.type === 'test:summary') {
       if (data.file)
         receipt.files.push({
@@ -71,6 +77,7 @@ try {
 } catch (error) {
   receipt.fullAcceptance = false;
   receipt.error = String(error.stack || error);
+  console.error(`Node suite rejected: ${JSON.stringify(error.message)}`);
 } finally {
   receipt.completedAt = new Date().toISOString();
   mkdirSync(dirname(out), { recursive: true });

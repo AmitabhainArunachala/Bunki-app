@@ -67,7 +67,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   });
 
   /** Opens the app on a clean record and goes to the room that holds the row. */
-  async function row(site, size, layout, use) {
+  async function row(site, size, layout, use, before) {
     const context = await browser.newContext({
       viewport: SIZES[size],
       hasTouch: size === 'phone',
@@ -83,6 +83,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
       page.on('pageerror', (e) => errors.push(e.message));
+      await before?.(page);
       await page.goto(`${sites[site].origin}/index.html?entry=shelf`, {
         waitUntil: 'domcontentloaded',
       });
@@ -105,6 +106,27 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       }
       return !!now && Date.now() - window.__since > 700;
     });
+  /** Puts the button down on the door and leaves that very door in `window.__door`. On a slow machine two counts can
+   * come further apart than `settled` waits, and the row is drawn once more before the press. So the door is looked up
+   * in the same breath as its place, and the one under the finger is the one that has to stay. */
+  const pressDown = async (page) => {
+    const place = await page.waitForFunction(() => {
+      const now = document.querySelector('[data-study-door="write"]');
+      now?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const { x, y, width, height } = now?.getBoundingClientRect() ?? {};
+      return height ? { x, y, width, height } : null;
+    });
+    const at = await place.jsonValue();
+    await page.evaluate(() => {
+      window.__door = null;
+      const pressed = (e) => (window.__door = e.target.closest('[data-study-door="write"]'));
+      window.addEventListener('pointerdown', pressed, { capture: true, once: true });
+    });
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    expect(await page.evaluate(() => !!window.__door)).toBe(true);
+    return at;
+  };
   const names = (page) =>
     page.evaluate(() =>
       [...document.querySelectorAll('[data-study-door]')].map((d) => d.dataset.studyDoor),
@@ -144,6 +166,121 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       await page.close();
     }
   }, 30_000);
+
+  it.each([
+    ['current', 'opens at the first press', 'data/assessment/catalog.json'],
+    ['places', 'opens at the first press', 'data/assessment/catalog.json'],
+    ['current', 'draws them once the press is over', 'data/assessment/catalog.json'],
+    ['current', 'opens at the first press', 'decks/kotoba-mine/deck.json'],
+    ['current', 'draws them once the press is over', 'decks/kotoba-mine/deck.json'],
+  ])(
+    'when the counts arrive under a press, %s: %s (%s)',
+    async (layout, then, late) => {
+      let arrive;
+      const held = new Promise((go) => (arrive = go));
+      const press = async (page) => {
+        await settled(page);
+        const { y, height } = await pressDown(page);
+        const answered = page.waitForResponse(`**/${late}`);
+        arrive();
+        await answered;
+        await page.waitForTimeout(700);
+        const same = () => page.evaluate(() => window.__door.isConnected);
+        expect(await same()).toBe(true);
+        if (then.startsWith('opens')) {
+          await page.mouse.up();
+          await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
+          return;
+        }
+        await page.mouse.move(2, y + height / 2);
+        await page.mouse.up();
+        await page.waitForFunction(() => !window.__door.isConnected);
+        expect(await names(page)).toContain('write');
+      };
+      await row('with', 'mac', layout, press, (page) =>
+        page.route(`**/${late}`, async (route) => {
+          await held;
+          await route.continue();
+        }),
+      );
+    },
+    45_000,
+  );
+
+  it('counts that arrive in the very moment of the press leave the door under it', async () => {
+    // The answer comes between two listeners of one press: the window has heard it, the document hasn't yet.
+    const holdCounts = () => {
+      const pressed = new Promise((go) =>
+        window.addEventListener(
+          'pointerdown',
+          (e) => e.target.closest('[data-study-door="write"]') && go(),
+          true,
+        ),
+      );
+      const own = window.fetch;
+      window.fetch = (url, ...rest) =>
+        String(url).endsWith('mock/index.json')
+          ? pressed.then(() => ({ ok: true, json: () => Promise.resolve({ sets: [] }) }))
+          : own(url, ...rest);
+    };
+    const use = async (page) => {
+      await settled(page);
+      await pressDown(page);
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.__door.isConnected)).toBe(true);
+      await page.mouse.up();
+      await page.waitForURL(/\/journal\/index\.html\?from=dojo$/u);
+    };
+    await row('with', 'mac', 'current', use, (page) => page.addInitScript(holdCounts));
+  }, 45_000);
+
+  it.each([
+    ['its click', 'are drawn after it', 0],
+    ['no click at all', 'are drawn half a second later', 0],
+    ['its click', 'are drawn after it', 900],
+    ['no click at all', 'are drawn half a second later', 900],
+  ])(
+    'counts that arrive between the lifted finger and %s %s, on a page that stands still for %i ms',
+    async (then, _drawn, still) => {
+      // A phone sends the click a moment after the finger is up, and none after a long press. How long that takes
+      // varies, so the case plays the tap. A page that stands still for longer than the half second may not count
+      // that time: the click is told only once the page goes on.
+      const holdCounts = () => {
+        const lifted = new Promise((go) => (window.__answer = go));
+        const own = window.fetch;
+        window.fetch = (url, ...rest) =>
+          String(url).endsWith('mock/index.json')
+            ? lifted.then(() => ({ ok: true, json: () => Promise.resolve({ sets: [] }) }))
+            : own(url, ...rest);
+      };
+      const use = async (page) => {
+        await settled(page);
+        const stands = await page.evaluate(async (still) => {
+          // the door that stands now, as in pressDown
+          const door = (window.__door = document.querySelector('[data-study-door="write"]'));
+          const finger = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch' };
+          for (const type of ['pointerdown', 'pointerup'])
+            door.dispatchEvent(new window.PointerEvent(type, finger));
+          window.__answer();
+          setTimeout(() => {
+            for (const end = Date.now() + still; Date.now() < end;);
+          }, 10);
+          await new Promise((go) => setTimeout(go, 120));
+          return door.isConnected;
+        }, still);
+        expect(stands).toBe(true);
+        // the click lands elsewhere, so the room still stands
+        if (then === 'its click') await page.evaluate(() => document.body.click());
+        const drawn = page.waitForFunction(() => !window.__door.isConnected, null, {
+          timeout: 5000,
+        });
+        expect(await (await drawn).jsonValue()).toBe(true);
+        expect(await names(page)).toContain('write');
+      };
+      await row('with', 'phone', 'current', use, (page) => page.addInitScript(holdCounts));
+    },
+    45_000,
+  );
 
   it.each([
     ['after', 'row.html'],
@@ -211,17 +348,23 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         );
         expect(write.height).toBeGreaterThanOrEqual(44);
         expect(Math.abs(write.width - speak.width)).toBeLessThan(1.5);
-        await door.scrollIntoViewIfNeeded();
-        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
+        if (SHOTS) {
+          await door.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: join(SHOTS, `${name}-${layout}-${size}.png`) });
+        }
+        // the press scrolls by itself, and finds the new door when the room draws itself again
         await door.click();
         await page.waitForURL(/\/journal\/index\.html\?from=(?:dojo|tests)$/u);
         expect(await page.locator('h1').textContent()).toBe('日記');
         await page.goBack();
         await settled(page);
-        const seen = await door.evaluate((d) => {
+        // The door that stands is found and asked in one breath. A late count can draw the row again between the two,
+        // and a door that has left the page has no focus and measures 0 by 0.
+        const seen = await page.evaluate(() => {
+          const d = document.querySelector('[data-study-door="write"]');
           const r = d.getBoundingClientRect();
           return {
-            inView: r.top >= 0 && r.bottom <= window.innerHeight,
+            inView: r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
             focused: document.activeElement === d,
             address: window.location.search + window.location.hash,
           };

@@ -25,7 +25,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildVocabulary, looksClipped, tidyGloss, useVocabulary } from './gloss-text.mjs';
+import { buildVocabulary, CLIP_CAP, looksClipped, tidyGloss, useVocabulary } from './gloss-text.mjs';
 
 const corridor = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const drift = resolve(corridor, '../drift');
@@ -72,6 +72,18 @@ export const CHECKED_WORDS = [...CHECKED.values()].flatMap((row) => row[2].split
 export function checkedLine(headword, reading) {
   const row = CHECKED.get(headword);
   return row && (row[1] === reading || row[3] === reading) ? { reading: row[1], gloss: row[2] } : null;
+}
+
+/** Prove the served text against the reviewed line when one exists. At the old cut,
+ * a short final word such as "up" needs the complete checked spelling, reading and gloss. */
+export function provenGloss([headword, reading, gloss], oracle) {
+  if (typeof gloss !== 'string' || !gloss || /[\s([,;]$/u.test(gloss)
+    || (gloss.match(/\(/gu) || []).length > (gloss.match(/\)/gu) || []).length) return false;
+  const checked = checkedLine(headword, reading);
+  if (checked && (checked.reading !== reading || checked.gloss !== gloss)) return false;
+  if (gloss.length !== CLIP_CAP) return true;
+  const last = /([A-Za-z][A-Za-z'-]*)[)"'’.!?]*$/u.exec(gloss)?.[1];
+  return !!last && oracle.words.has(last.toLowerCase()) && (last.length >= 3 || !!checked);
 }
 
 /** The gloss a row should carry. Returns null when the row is already whole. */

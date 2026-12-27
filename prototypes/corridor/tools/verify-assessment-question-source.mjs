@@ -19,7 +19,8 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 const sources = [];
 for (const module of buildCorridorModules(root)) writeFileSync(resolve(stage, module.path), module.bytes);
 for (const name of ['assessment-question-source.mjs', 'assessment-question-practice.mjs', 'assessment-v2-controller.mjs',
-  'assessment-learning.mjs', 'assessment-cloze.mjs', 'sentence-practice.mjs', 'teacher-context.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs']) {
+  'assessment-learning.mjs', 'assessment-cloze.mjs', 'sentence-practice.mjs', 'modules/article-source.mjs',
+  'modules/word-examples.mjs', 'teacher-context.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs']) {
   const path = resolve(root, 'prototypes/corridor', name), bytes = readFileSync(path);
   sources.push({ path, sha256: sha(bytes) }); writeFileSync(resolve(stage, name), bytes);
 }

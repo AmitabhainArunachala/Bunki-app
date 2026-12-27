@@ -29,7 +29,7 @@ const fixture = Buffer.concat([original, Buffer.from(shim)]);
 // Negative control: a build that re-enables the list form before reload must fail the read-only case. SAVE (2026-11-11):
 // the form stands in two surfaces now, the Save's chooser (its name field `field`) and the lists popover a caller opens
 // directly (`name`); each control re-enables the one its case reaches
-const reenable = ['create.disabled = busy || !recordWritable();\n    field.readOnly = busy;', 'create.disabled = busy;\n    field.readOnly = busy;'];
+const reenable = ['create.disabled = busy || !recordWritable();\n      field.readOnly = busy;', 'create.disabled = busy;\n      field.readOnly = busy;'];
 assert.equal(original.toString().split(reenable[0]).length, 2, 'The control mutation must target one exact line');
 const reenabled = Buffer.concat([Buffer.from(original.toString().replace(...reenable)), Buffer.from(shim)]);
 const reenablePopover = ['create.disabled = busy || !recordWritable();\n    name.readOnly = busy;', 'create.disabled = busy;\n    name.readOnly = busy;'];
@@ -38,13 +38,15 @@ const reenabledPopover = Buffer.concat([Buffer.from(original.toString().replace(
 // Negative control: a build that declares every kana parenthetical after a kanji an annotation by its shape alone must
 // fail the plain-prose case at its first door.
 const byShape = ['.filter(([open, , inner]) => annotationReadsAs(source, open, annotationKana(inner), tokenReadings, wordStarts))', '.filter(() => true)'];
-assert.equal(original.toString().split(byShape[0]).length, 2, 'The control mutation must target one exact line');
-const shapeOnly = Buffer.concat([Buffer.from(original.toString().replace(...byShape)), Buffer.from(shim)]);
+const dictionary = readFileSync(resolve(site, 'modules/dictionary.mjs'));
+assert.equal(dictionary.toString().split(byShape[0]).length, 2, 'The control mutation must target one exact line');
+const shapeOnly = dictionary.toString().replace(...byShape);
 const controls = [['failed-list-write-is-honest-and-recoverable', 'list-form-reenabled-before-reload', reenabled, /must stay disabled until reload/],
   ['failed-capture-inside-a-list-is-honest-and-recoverable', 'list-form-reenabled-before-reload-after-capture', reenabledPopover, /A failed native write protects the host until reload/],
-  ['plain-prose-parentheticals-are-annotations-only-when-they-read', 'annotation-by-kana-shape', shapeOnly, /keeps its door/]];
+  ['plain-prose-parentheticals-are-annotations-only-when-they-read', 'annotation-by-kana-shape', fixture, /keeps its door/, shapeOnly]];
 const sourceFiles = new Map(identity.files.map(file => [file.path, file.sha256]));
 assert.equal(sha(original), sourceFiles.get('corridor.js'));
+assert.equal(sha(dictionary), sourceFiles.get('modules/dictionary.mjs'));
 const engines = process.env.KAIRO_BROWSER && process.env.KAIRO_BROWSER !== 'all' ? [process.env.KAIRO_BROWSER] : ['chromium', 'webkit'];
 assert(engines.every(engine => ['chromium', 'webkit'].includes(engine)));
 const host = await startStaticHost({ site, port: 0 });
@@ -330,6 +332,8 @@ const cases = [
     await page.locator('#nav-search-input').fill('1-3-8');
     await page.locator('.skip-hit').first().click();
     await page.locator('#strokes-door').waitFor();
+    // Kanji readings and facts can repaint the entry, replacing its stroke button.
+    await page.locator('#sheet [data-kanji-readings="pending"], #sheet [data-kanji-facts-state="pending"]').first().waitFor({ state: 'detached' });
     const diagnostic = await page.evaluate(() => {
       const old = document.querySelector('#sheet button[aria-label*="stroke order"], #sheet button[aria-label*="筆順"]');
       const current = document.getElementById('strokes-door');
@@ -347,7 +351,8 @@ const cases = [
   ['shelf-filters-match-and-survive-navigation', async page => {
     const readings = await page.evaluate(() => window.annotationFixture.D.passages
       .filter(row => !String(row.file || '').startsWith('archive/'))
-      .map(row => ({ id: row.id, title: row.title, titleEn: row.titleEn || '', snippet: row.snippet || '', facets: row.readingFacets || {}, basedOn: row.adaptation?.basedOn || null })))
+      .map(row => ({ id: row.id, title: row.title, titleEn: row.titleEn || '', snippet: row.snippet || '', facets: row.readingFacets || {},
+        candidate: !!row.libraryCandidate, basedOn: row.adaptation?.basedOn || null })))
       // one card per story (design pass 2026-09-30): an N3 rewrite whose original stands on the
       // shelf is that story's やさしい版 inside the article, not a card of its own
       .then(rows => rows.filter(row => !(row.basedOn && rows.some(other => other.id === row.basedOn))));
@@ -357,7 +362,7 @@ const cases = [
     });
     assert(topic, 'The staged library must supply at least one bounded topic fixture');
     const expected = readings.filter(row => row.facets.topics?.includes(topic));
-    const ids = () => page.locator('#shelf-reading-results > [data-passage]').evaluateAll(rows => rows.map(row => row.dataset.passage));
+    const ids = () => page.locator('#shelf-reading-results .shelf-item[data-passage]').evaluateAll(rows => rows.map(row => row.dataset.passage));
     await openShelfTools(page);
     await page.locator('#shelf-filter-topic').focus();
     await page.locator('#shelf-filter-topic').selectOption(topic);
@@ -365,7 +370,8 @@ const cases = [
       document.activeElement?.id === 'shelf-filter-topic', topic);
     assert.deepEqual((await ids()).sort(), expected.map(row => row.id).sort(), 'Topic change must rerender the actual matches, not just update the select');
     await page.locator('#shelf-filter-sort').selectOption('title');
-    const sorted = [...expected].sort((a, b) => a.title.localeCompare(b.title, 'ja'));
+    // The shelf sorts both groups by title, keeping candidate readings after the main collection.
+    const sorted = [...expected].sort((a, b) => Number(a.candidate) - Number(b.candidate) || a.title.localeCompare(b.title, 'ja'));
     assert.deepEqual(await ids(), sorted.map(row => row.id));
     const chosen = sorted[0];
     await page.locator('#shelf-reading-search').fill(chosen.title);
@@ -454,8 +460,8 @@ const cases = [
 const filter = new Set(process.argv.slice(2).map(arg => { assert(arg.startsWith('--case=')); return arg.slice(7); }));
 for (const name of filter) assert(cases.some(([candidate]) => candidate === name), `Unknown case: ${name}`);
 const jobs = cases.filter(([name]) => !filter.size || filter.has(name)).map(([name, run]) => ({ name, run, body: fixture }));
-for (const [target, name, body, expect] of controls) {
-  if (!filter.size || filter.has(target)) jobs.push({ name: `control:${name}`, run: cases.find(([candidate]) => candidate === target)[1], body, expect });
+for (const [target, name, body, expect, dictionaryOverride] of controls) {
+  if (!filter.size || filter.has(target)) jobs.push({ name: `control:${name}`, run: cases.find(([candidate]) => candidate === target)[1], body, expect, dictionaryOverride });
 }
 let browser;
 try {
@@ -463,13 +469,15 @@ try {
     browser = await ({ chromium, webkit })[engine].launch();
     browserVersions[engine] = browser.version();
     console.log(`BROWSER ${engine} ${browserVersions[engine]}`);
-    for (const { name, run, body, expect } of jobs) {
+    for (const { name, run, body, expect, dictionaryOverride } of jobs) {
       const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: 'en-US', serviceWorkers: 'block' });
       await silenceBrowserAudio(context);
       await context.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin !== host.origin) return route.abort();
         if (url.pathname === '/corridor.js') return route.fulfill({ contentType: 'text/javascript', body });
+        if (dictionaryOverride && url.pathname === '/modules/dictionary.mjs')
+          return route.fulfill({ contentType: 'text/javascript', body: dictionaryOverride });
         return route.continue();
       });
       const page = await context.newPage(), errors = [];

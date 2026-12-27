@@ -8,7 +8,7 @@ import { calendarAllowsWord, calendarPlan, bankAllowsWord } from './calendar-con
 import { exampleEnglish } from './further-english.mjs';
 
 export function createPublicExamples({
-  dictionary, generation, permitted, passage, discoverable, hydrate, openArchive,
+  dictionary, generation, permitted, passage, discoverable, hydrate, indexedBody, openArchive,
   fetchFile, mark, label, creditLabel, inflate,
   openLibrary = () => import('./example-library.mjs'),
 }) {
@@ -46,7 +46,7 @@ export function createPublicExamples({
       if (!response.ok || !permitted()) throw new Error('Examples unavailable');
       return response.text();
     },
-    eligible,
+    eligible, indexedBody,
     async loadArticle(id, options) {
       if (!eligible(id, options)) return null;
       const p = article(id);

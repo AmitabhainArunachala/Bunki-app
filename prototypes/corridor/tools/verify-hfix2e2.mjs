@@ -47,8 +47,9 @@
    requestAnimationFrame, NodeFilter */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,7 @@ import { startCorridorDev } from '../../../scripts/serve-corridor-dev.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { readAppRecordSnapshot } from './record-test-support.mjs';
+import { hfix2e2Tally, runHfix2eSweep } from './hfix2e-sweep.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../..');
@@ -79,6 +81,7 @@ assert(!BASE_DIR || (BASE_PIN.length === 2 && BASE_PIN.every((v) => /^[a-f0-9]{6
 const SERVE_DIR = process.env.HFIX2E2_SERVE_DIR || '';
 const ONLY = (process.env.HFIX2E2_CASE || '').split(',').map((s) => s.trim()).filter(Boolean);
 assert(ONLY.every((c) => ['X13', 'G61', 'NAMI'].includes(c)), `unknown HFIX2E2_CASE ${ONLY}`);
+assert.equal(new Set(ONLY).size, ONLY.length, 'Duplicate HFIX2E2_CASE');
 const runs = (item) => !ONLY.length || ONLY.includes(item);
 const NAMI_VIEWPORT = process.env.HFIX2E2_NAMI_VIEWPORT || 'phone';
 assert(['phone', 'desktop'].includes(NAMI_VIEWPORT) && !(NAMI_VIEWPORT === 'desktop' && engine === 'webkit'), `bad HFIX2E2_NAMI_VIEWPORT ${NAMI_VIEWPORT}`);
@@ -86,7 +89,6 @@ const out = resolveCorridorEvidence();
 mkdirSync(out, { recursive: true });
 const identity = JSON.parse(readFileSync(join(process.env.KAIRO_SITE_DIR, 'build-identity.json'), 'utf8'));
 const load = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
-const load1 = () => Number(execFileSync('sysctl', ['-n', 'vm.loadavg'], { encoding: 'utf8' }).trim().replace(/[{}]/gu, '').trim().split(/\s+/u)[0]);
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 const STORY = 'wikinews:1403'; // 知床: 17 paragraphs, the long article the X-13 walk and G6's 599 press regions are taken on
@@ -557,7 +559,7 @@ async function g61() {
   const phone = engine === 'webkit';
   const [width, height] = phone ? [390, 844] : [1440, 900];
   const device = phone ? PHONE : MAC;
-  const quiet = load1();
+  const [quiet] = loadavg();
   await row(`G61 · ${engine} ${width}×${height} · a reading folded away fades, moves no line, writes nothing; its reveal stands at once (load ${quiet} ≤ 20)`, 'G61', async () => {
     assert(quiet <= 20, `the frame-timed fold runs only at a 1-minute load of 20 or less: ${quiet}`);
     const { context, page, errors } = await session({ width, height, device });
@@ -790,6 +792,8 @@ const tools = async (page, hover) => {
 const practice = async (page, hover) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await ORIGINAL.reader(page);
+  const layers = page.locator('#layers-mark');
+  await layers.waitFor({ state: 'visible', timeout: 6000 });
   // the word climbs its ladder one press a rung until its box stands (the reading, then, once Ladder's English rung is
   // woven, the English under it), then its headword opens the page: a finger on the phone, a mouse on the Mac
   const desktop = ${NAMI_VIEWPORT === 'desktop'};
@@ -803,6 +807,8 @@ const practice = async (page, hover) => {
   await page.waitForFunction(() => !document.querySelector('.cut-word') && !document.getAnimations().some((a) => a.id === 'kairo-cut' || String(a.effect?.pseudoElement || '').startsWith('::view-transition')), null, { timeout: 5000 }).catch(() => {});
   await settle(page, 600);
   await ORIGINAL.examples(page);
+  if (!(await layers.evaluate((mark) => !!mark.closest('main[inert]') && !mark.getClientRects().length)))
+    throw new Error('The reader layers button still occupies space behind the word page');
   await page.locator('#entry-sentence-practice').scrollIntoViewIfNeeded();
   if (hover) await page.locator('#entry-sentence-practice').hover(); else await nowhere(page);
   await settle(page, 600);
@@ -817,10 +823,8 @@ STEPS['speak-key'] = (page) => practice(page, true);
   const runner = join(out, 'hfix2e2-nami-runner.mjs');
   writeFileSync(runner, adapted);
   const before = load();
-  const child = spawnSync(process.execPath, [runner], { stdio: 'inherit', env: { ...process.env, SWEEP_WORLDS: 'nami', SWEEP_STATES: 'learn,words,speak,speak-key' } });
-  if (child.error) throw child.error;
-  const report = JSON.parse(readFileSync(join(out, `sweep-${engine}.json`), 'utf8'));
-  const swaps = BYTES === 'branch' && !SERVE_DIR ? null : JSON.parse(readFileSync(join(out, 'contrast-sweep.json'), 'utf8')).hfix2e2Swaps;
+  const { report, status, problem } = runHfix2eSweep({ suite: 'hfix2e2', runner, original, identity });
+  const swaps = BYTES === 'branch' && !SERVE_DIR ? null : report.hfix2e2Swaps;
   const slots = { learn: ['tools', 'rest', 'button#yoji-link > span.l-ja'], words: ['tools', 'pointer', 'button#yoji-link > span.l-ja'],
     speak: ['practice', 'rest', 'button#entry-sentence-practice > span.l-ja'], 'speak-key': ['practice', 'pointer', 'button#entry-sentence-practice > span.l-ja'] };
   const found = {};
@@ -833,14 +837,15 @@ STEPS['speak-key'] = (page) => practice(page, true);
     found[`${where}.${how}.siblings`] = (result?.pairs || []).filter((p) => p.sel !== sel && /grammar-link > span\.l-ja|teacher-door .*btn-tertiary|#entry-sentence-ask|teacher-actions > button\.chip/u.test(p.sel || ''))
       .map((p) => [p.sel, p.ratio, p.fg, p.bg]).slice(0, 12);
   }
-  results.push({ name: `NAMI.sweep · ${engine}`, item: 'NAMI', pass: child.status !== null, detail: { exit: child.status, swaps, viewport: NAMI_VIEWPORT, browser: report.engines?.[engine], loadBefore: before, loadAfter: load() },
-    error: null, before, after: load() });
+  if (problem) console.log(` FAIL NAMI.sweep · ${engine} · ${problem}`);
+  results.push({ name: `NAMI.sweep · ${engine}`, item: 'NAMI', pass: !problem, detail: { exit: status, swaps, viewport: NAMI_VIEWPORT, browser: report.engines?.[engine], loadBefore: before, loadAfter: load() },
+    error: problem, before, after: load() });
   for (const [key, label] of [['tools', 'the idioms label on the shelf tools\' door'], ['practice', '"Practice it"']]) {
     for (const how of ['rest', 'pointer']) {
       const f = found[`${key}.${how}`];
-      const ok = !!f && f.ratio >= 4.6 && ((BYTES === 'branch' && !SERVE_DIR) || swaps > 0);
+      const ok = !problem && !!f && f.ratio >= 4.6 && ((BYTES === 'branch' && !SERVE_DIR) || swaps > 0);
       results.push({ name: `NAMI.${key}.${how} · ${engine} ${NAMI_VIEWPORT === 'desktop' ? '1440×900' : '390×844'} · in nami ${label} reads 4.6:1 or more ${how === 'rest' ? 'at rest' : 'under a pointer'}`, item: 'NAMI', pass: ok,
-        detail: { ...f, siblings: found[`${key}.${how}.siblings`] }, error: ok ? null : `measured ${JSON.stringify(f)}`, before, after: load() });
+        detail: { ...f, siblings: found[`${key}.${how}.siblings`] }, error: problem || (ok ? null : `measured ${JSON.stringify(f)}`), before, after: load() });
       console.log(`${ok ? '  ok  ' : ' FAIL '} NAMI.${key}.${how} · ${engine} · ${f ? `${f.ratio} (${f.fg} on ${f.bg})` : 'not measured'}`);
     }
   }
@@ -861,15 +866,14 @@ try {
   await host.close?.();
 }
 if (runs('NAMI')) nami();
-const counted = results.filter((r) => !/^(G61\.trace|NAMI\.sweep) /u.test(r.name));
-const green = counted.filter((r) => r.pass).length;
-const report = { engine, version, mode, control: CONTROL || null, base: BASE_DIR ? { dir: BASE_DIR, sha256: BASE_PIN,
+const { pass, green, total } = hfix2e2Tally(results, engine, ONLY, NAMI_VIEWPORT);
+const report = { engine, version, mode, pass, control: CONTROL || null, base: BASE_DIR ? { dir: BASE_DIR, sha256: BASE_PIN,
     head: (() => { try { return JSON.parse(readFileSync(join(BASE_DIR, 'base.json'), 'utf8')).head; } catch { return null; } })() } : BASE_SHA,
   only: ONLY, build: identity.gitSha, artifact: identity.artifactSha256,
   serveDir: SERVE_DIR || null, served: SERVE_DIR ? Object.fromEntries(Object.keys(FILES).map((f) => [f, sha(readFileSync(join(SERVE_DIR, f), 'utf8'))])) : null,
-  mutations: mutated.filter((m, i, all) => all.findIndex((n) => n.file === m.file && n.served === m.served) === i), rows: results, green, total: counted.length,
+  mutations: mutated.filter((m, i, all) => all.findIndex((n) => n.file === m.file && n.served === m.served) === i), rows: results, green, total,
   loadAtEnd: load() };
+if (mode === 'control') assert(report.mutations.length > 0, `control ${CONTROL}: missing mutation`);
 writeFileSync(join(out, `hfix2e2-${engine}-${mode}${CONTROL ? `-${CONTROL}` : ''}.json`), `${JSON.stringify(report, null, 2)}\n`);
-console.log(`HFIX-2E2 ${engine} ${version} · ${mode}${CONTROL ? ` ${CONTROL}` : ''} · ${green}/${counted.length} rows green · load at end: ${load()}`);
-if (mode === 'control') assert(report.mutations.length > 0, `control ${CONTROL}: its mutation fired`);
-process.exitCode = green === counted.length ? 0 : 1;
+console.log(`HFIX-2E2 ${engine} ${version} · ${mode}${CONTROL ? ` ${CONTROL}` : ''} · ${pass ? 'PASS' : 'FAIL'} · ${green}/${total} rows green · load at end: ${load()}`);
+process.exitCode = pass ? 0 : 1;

@@ -18,6 +18,7 @@ import {
   createPlan,
   createRetryPlan,
   digest,
+  failureLines,
   failureSummary,
   gateForShard,
   withRunnerSignals,
@@ -190,6 +191,20 @@ test('budgeted deterministic partition covers every original and supplemental ga
   const e = f.plan.shards.find((s) => s.gates.includes('e2e'));
   assert(e.gates.includes('e2e-build'));
   assert(e.gates.indexOf('e2e-build') < e.gates.indexOf('e2e'));
+});
+test('the eleventh slow gate gets a free lane before the first ten fill up', () => {
+  const { requiredNames, shards } = createPlan({ identity });
+  const slow = shards
+    .filter((s) => s.id.startsWith('balanced-'))
+    .flatMap((s) => s.gates)
+    .filter((name) => name !== 'e2e-build' && name !== 'e2e')
+    .slice(0, 11);
+  const timings = {
+    gates: requiredNames.map((name) => ({ name, maxSeconds: slow.includes(name) ? 120 : 1 })),
+  };
+  const plan = createPlan({ identity, timings });
+  const lanes = plan.shards.filter((s) => s.gates.some((name) => slow.includes(name)));
+  assert.equal(lanes.length, 11);
 });
 test('partition rejects deletion even with recomputed digest', () => {
   const f = fixture();
@@ -441,6 +456,35 @@ test('real canonical runGates rejects command failure, missing file, timeout, in
   assert.equal(interrupted.exitCode, 130);
 });
 
+test('failure annotations retain browser cases and the assertion before a long diff', () => {
+  const log = [
+    'webkit/branch/W7-hold: FAIL Error: the hold opened no strip',
+    '\u001B[31mAssertionError [ERR_ASSERTION]: missing gate\u001B[0m',
+    'x'.repeat(20000),
+    "operator: 'strictEqual',",
+    'Node.js v22',
+  ].join('\n');
+  assert.deepEqual(failureLines(log), [
+    'webkit/branch/W7-hold: FAIL Error: the hold opened no strip',
+    'AssertionError [ERR_ASSERTION]: missing gate',
+  ]);
+  assert.deepEqual(failureLines('first\nsecond\n'), ['first', 'second']);
+});
+test('failure summary links first and retry observations to their own jobs', () => {
+  const f = withRetry();
+  const first = f.receipts.find((r) => r.shardId === 'practice-history');
+  const text = failureSummary({ ...f, error: new Error('other shard failed') });
+  const row = text.split('\n').find((line) => line.startsWith('| practice-history |'));
+  assert(
+    row.includes(
+      `[REPORTED FAILED](https://github.com/${identity.repository}/actions/runs/42/job/${first.jobId})`,
+    ),
+  );
+  assert(
+    row.includes(`[PASSED](https://github.com/${identity.repository}/actions/runs/42/job/999)`),
+  );
+  assert.equal(text.split('job/999)').length, 2);
+});
 test('failure summary retains expected rows, cancelled/missing shards, retry durations and slow ten without proof', () => {
   const f = withRetry();
   const row = f.receipts.pop();
@@ -725,35 +769,47 @@ test('measured healthy canonical gate durations stay below half their selected t
   const timings = JSON.parse(
     readFileSync(new globalThis.URL('../../docs/ci/gate-timings.json', import.meta.url), 'utf8'),
   );
+  // Every gap is named in one run: a gate that never passed has no healthy duration, and only its own pass gives one.
+  const open = [];
   for (const original of batteryGates('/unused', {})) {
     const measured = timings.gates.find((g) => g.name === original.name);
-    assert(measured, `Missing scheduling measurement for ${original.name}`);
-    assert.notEqual(
-      measured.measurementStatus,
-      'unmeasured',
-      `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
-    );
-    assert(
-      Number.isFinite(measured.maxSeconds) && measured.maxSeconds > 0,
-      `Missing observed duration for ${original.name}`,
-    );
+    if (!measured) {
+      open.push(`Missing scheduling measurement for ${original.name}`);
+      continue;
+    }
+    if (measured.measurementStatus === 'unmeasured') {
+      open.push(
+        `Unmeasured current contract: ${original.name}; FULL must record an actual completed measurement`,
+      );
+      continue;
+    }
+    if (!Number.isFinite(measured.maxSeconds) || !(measured.maxSeconds > 0)) {
+      open.push(`Missing observed duration for ${original.name}`);
+      continue;
+    }
     const selected = gateForShard(
       original,
       plan.shards.find((s) => s.gates.includes(original.name)),
       {},
     );
-    assert(
-      measured.maxSeconds * 1000 < selected.timeoutMs / 2,
-      `${original.name} healthy duration approaches timeout`,
-    );
+    if (!(measured.maxSeconds * 1000 < selected.timeoutMs / 2))
+      open.push(`${original.name} healthy duration approaches timeout`);
   }
+  assert.deepEqual(open, []);
 });
 
-test('CI contracts provision pytest for actual framework admission regressions', () => {
-  const shard = createPlan({ identity }).shards.find((s) => s.gates.includes('ci-contracts'));
-  assert(shard, 'Required CI contracts shard');
-  assert.equal(shard.python, true);
-  assert.equal(shard.corpus, true);
+test('CI contracts provision pytest and both engines for the practice and layout regressions', () => {
+  for (const scope of ['full', 'docs']) {
+    const shard = createPlan({ scope, identity }).shards.find((s) =>
+      s.gates.includes('ci-contracts'),
+    );
+    assert(shard, 'Required CI contracts shard');
+    assert.equal(shard.python, true);
+    assert.equal(shard.corpus, true);
+    assert.equal(shardMatrix([shard]).include[0].browsers, 'chromium webkit');
+    const budget = shard.budget.gateTimeouts.find((g) => g.name === 'ci-contracts');
+    assert(budget.timeoutMs > 2 * 20 * 60 * 1000);
+  }
 });
 
 test('Vitest shared-browser guard receives the composed artifact and evidence environment in a real npm child', async (t) => {
@@ -1261,6 +1317,8 @@ test('scheduling budgets bind all 217 actual descriptor ceilings and normalized 
     assert(shard.budget.jobTimeoutMinutes <= SCHEDULING_POLICY.hostedJobMinutes);
   }
   // Current slow gates retain their authoritative descriptor floors; no timing weight supplies a ceiling.
+  const unit = plan.shards.find((s) => s.gates.includes('vitest'));
+  assert(unit.budget.gateTimeouts.find((g) => g.name === 'vitest').timeoutMs > 2 * 47 * 60 * 1000);
   const long = plan.shards.find((s) => s.gates.includes('reading-truth-webkit'));
   assert(
     long.budget.gateTimeouts.find((g) => g.name === 'reading-truth-webkit').timeoutMs >=

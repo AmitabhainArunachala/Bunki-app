@@ -9,7 +9,7 @@ import { extname, resolve } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { createAppBackupFixture, restoreAppFixture, selectBackupFile } from './record-fixture-support.mjs';
-import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot } from './record-test-support.mjs';
+import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForJourneyStart } from './record-test-support.mjs';
 
 const SITE = resolveCorridorSite();
 const OUT = resolveCorridorEvidence();
@@ -121,6 +121,7 @@ try {
       try {
         await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
         await page.waitForFunction(() => document.body.dataset.ready === '1');
+        await waitForJourneyStart(page); // the start's own write, before any whole-record baseline
         await body({ page, directory });
         results.push({ engine, name, pass: true, elapsedMs: Date.now() - began });
       } catch (error) {
@@ -135,18 +136,19 @@ try {
         const initial = await readAppRecordSnapshot(page);
         const { old } = await journals(page);
         const record = { ...initial.record, futureBackupRoot: { retained: 'synthetic original root' } };
-        await restoreAppFixture(page, record, { archive, journal: old });
+        const restored = await restoreAppFixture(page, record, { archive, journal: old });
         const native = await nativeReplica(page);
         assert.deepEqual(native.replica.operations, old.operations);
         assert.deepEqual(native.outbox, old.operations);
         assert.equal(native.actor.sequence, 0, 'Restore must not allocate a new local event');
         const file = await exported(page, directory);
         assert.equal(file.version, 2);
-        assert.deepEqual(file.record, record);
+        assert.deepEqual(file.record, restored.record, 'The backup holds the restored record, with the one journey started since');
+        assert.deepEqual(file.record.futureBackupRoot, record.futureBackupRoot);
         assert.deepEqual(file.archive.turns, archive);
         assert.deepEqual(file.journal, old);
         assert.equal(file.counts.syncOperations, 1);
-        assert.deepEqual(file.sha256, { record: digest(record), archive: digest(file.archive), journal: digest(old) });
+        assert.deepEqual(file.sha256, { record: digest(restored.record), archive: digest(file.archive), journal: digest(old) });
         assert.deepEqual((await readAppRecordSnapshot(page)).installation, initial.installation);
       });
       await test('old-ui-backup-preserves-current-tombstone-and-unrelated-work', async ({ page }) => {

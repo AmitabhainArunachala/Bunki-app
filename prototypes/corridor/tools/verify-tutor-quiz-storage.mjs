@@ -1,15 +1,15 @@
 /** Actual UI save-failure regressions on a supplied, byte-verified artifact.
  * Questions, credentials and learner records are synthetic; no public network. */
-import { visitToday } from './navigation-runtime-support.mjs';
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecord, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
+import { readAppRecord, armRecordWriteFailure, clearRecordWriteFailure, waitForJourneyStart } from './record-test-support.mjs';
 
 const require = createRequire(import.meta.url);
 const { verifyBundledArtifact } = require('../../bunki-desktop/lib/artifact.cjs');
@@ -82,6 +82,7 @@ async function check(name, run, action) {
       await page.locator('#aiq-resume').click();
       await page.locator(run.ix === questions.length ? '#aiq-close' : '.aiq-q').waitFor();
     }
+    await waitForJourneyStart(page); // the start's own write, before the baseline the rejected save is compared with
     const before = JSON.stringify(await readAppRecord(page));
     await armRecordWriteFailure(page, 'quota', { roots: ['aiQuiz'] });
     await action(page, run);
@@ -132,6 +133,7 @@ try {
     assert.equal(await page.locator('#aiq-resume').count(), 1, 'Failed discard retains the saved run and its resume door');
   });
   await check('generate', null, async (page) => {
+    await visitRecord(page);
     await page.locator('#aiq-start').click();
     await rejected(page);
     await page.waitForFunction(() => document.querySelector('.aiq-q') || document.querySelector('#aiq-start')?.disabled === false);
@@ -144,6 +146,8 @@ try {
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
   const receipt = { format: 'kairo-tutor-quiz-storage-verification', v: 1,
+    runId: process.env.KAIRO_GATE_RUN_ID || randomUUID(),
+    verifierSha256: textHash(readFileSync(new URL(import.meta.url))),
     artifactSha256: identity.artifactSha256, engine, version, results, errors, external,
     limits: ['Synthetic questions/provider and injected quota; no Japanese quality or physical device acceptance claim'],
   };

@@ -205,6 +205,23 @@ describe('the one audio element: a pause from outside is told; the app’s own a
     await tick(5);
     expect(r.told).toEqual([]);
   });
+  it('a WebKit final tick without an ended event releases only the finished clip', async () => {
+    const r = rig();
+    const first = r.player.play(r.clip(), 1);
+    r.audio.duration = 1.76;
+    r.audio.currentTime = 1.76;
+    r.audio.dispatchEvent(new Event('timeupdate'));
+    expect(r.audio.paused).toBe(false);
+    r.audio.ended = true;
+    r.audio.dispatchEvent(new Event('timeupdate'));
+    expect(r.audio.paused).toBe(true);
+    expect(await first).toBe('ended');
+    const next = r.player.play(r.clip(), 1);
+    r.player.stop();
+    expect(await next).toBe('stopped');
+    await tick(5);
+    expect(r.told).toEqual([]);
+  });
   it('a new clip in place of the one playing is not a pause from outside', async () => {
     const r = rig();
     void r.player.play(r.clip(), 1);

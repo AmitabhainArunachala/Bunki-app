@@ -5,6 +5,21 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 
+/** Sentence and source reviews start face down. Again queues a distinct attempt. */
+export async function assertFreshReviewAttempt(page, previous) {
+  const session = await page.evaluate(() => window.__KAIRO_SRS__.session());
+  assert.ok(session?.attemptId, 'Each review has an attempt ID');
+  assert.notEqual(session.attemptId, previous?.attemptId, 'Again must start a new attempt');
+  assert.deepEqual(session, {
+    queue: previous ? previous.queue + 1 : 1,
+    ix: previous ? previous.ix + 1 : 0,
+    deferred: previous?.deferred ?? 0,
+    attemptId: session.attemptId,
+    revealed: false,
+    promptMode: null,
+  });
+}
+
 export async function readAppRecordSnapshot(page) {
   // Playwright's object codec drops own __proto__ keys; cross as JSON text.
   const text = await page.evaluate(async () => {
@@ -54,6 +69,46 @@ export async function waitForAppRecord(page, predicate, { timeout = 10000, descr
     await delay(25);
   } while (Date.now() < deadline);
   assert.fail(`Timed out waiting for ${description}`);
+}
+
+/** The commands of a snapshot in commit order, and those since its latest restore: the journey's current generation. */
+export function recordCommands(snapshot) {
+  return snapshot.documents.filter((row) => row.collection === 'kairo:record-host-commands').map((row) => row.value)
+    .sort((a, b) => a.committedRevision - b.committedRevision);
+}
+const CREATIONS = ['bootstrap', 'activate', 'retire-generation'];
+/** The latest restore (null before the first), every command since, and the journey writes among them. */
+const generationOf = (snapshot) => {
+  const commands = recordCommands(snapshot);
+  const at = commands.findLastIndex((row) => /^host\.restore\/[12]$/u.test(row.type));
+  const later = commands.slice(at + 1);
+  return { restore: commands[at] ?? null, later, starts: later.filter((row) => row.type === 'journey.lifecycle/1') };
+};
+
+/** The app reports ready first and starts the learner's journey beside it (adoptJourney in corridor.js): exactly one
+ * `journey.lifecycle/1` command follows the first start of a record, and one more follows each restore. A check that compares
+ * whole records takes its baseline after that write. The wait accepts only the durable receipt and its root, returns the
+ * snapshot they stand in with its `generation`, and fails when the write never comes or a second start follows it. */
+export async function waitForJourneyStart(page, { timeout = 15000 } = {}) {
+  const deadline = Date.now() + timeout;
+  do {
+    const snapshot = await readAppRecordSnapshot(page);
+    const { restore, later, starts } = generationOf(snapshot);
+    if (starts.length) {
+      const root = snapshot.record.m4Journey;
+      assert.equal(root?.id, starts[0].journey.journeyId, 'The started journey is the one in the record');
+      assert.equal(root.generation, starts[0].journey.generation);
+      assert.equal(root.revision, starts.length, 'Every journey write has its one receipt');
+      assert.equal(starts[0].journey.action, root.retired ? 'retire-generation' : 'bootstrap');
+      await delay(150); // a start that writes twice does it at once
+      const settled = generationOf(await readAppRecordSnapshot(page)).starts;
+      assert.deepEqual(settled.map((row) => CREATIONS.includes(row.journey.action)), settled.map((_, index) => index === 0),
+        'A generation starts once, before every other journey write');
+      return { ...snapshot, generation: { restore, later, starts: settled } };
+    }
+    await delay(25);
+  } while (Date.now() < deadline);
+  assert.fail('Timed out waiting for the journey start of this record generation');
 }
 
 /** Fail an ordinary host transaction after real native puts have been queued.

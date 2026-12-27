@@ -144,6 +144,14 @@ test('RT1 keeps the existing global ruby list, sole size rule and pseudo-reading
   const global = collect(readFileSync(new URL('../rooms/motion.css', import.meta.url), 'utf8'), 'rooms/motion.css');
   assert(global.some(rule => rule.selector === 'rt.hidden-rt' && rule.prop === 'display' && rule.value === 'none'));
   assert.equal(l2(global).passed, true);
+  const calendar = 'ruby.calendar-reading > rt';
+  const layout = collect(`${calendar} { margin: 0; }`, 'rooms/motion.css');
+  assert.equal(l2(layout).passed, true);
+  for (const css of [
+    `${calendar} { margin: 1em; }`,
+    `${calendar} { display: none; }`,
+    `@media (max-width: 400px) { ${calendar} { margin: 0; } }`,
+  ]) assert.equal(l2(collect(css, 'rooms/motion.css')).passed, false);
   assert.equal(l2([], { rubyRules: ['rooms/motion.css|rt|0.5em', 'editorial.css|rt|12px'] }).passed, false);
   assert.equal(l2([], { pseudoReadings: ['editorial.css rt::before'] }).passed, false);
   const gates = supplementalGates('/tmp/ruby-registry-probe');

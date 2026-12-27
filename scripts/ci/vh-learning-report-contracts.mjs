@@ -68,9 +68,20 @@ const RECORD_ROWS = Object.freeze({
   T: Object.freeze(['T.archive', 'T.page-errors']),
 });
 const RECORD_CONTROLS = Object.freeze({
-  'kagami-spelling-only': Object.freeze({ case: 'R', kill: 'R.mirror' }),
-  'tutor-spelling-key': Object.freeze({ case: 'T', kill: 'T.archive' }),
+  'kagami-spelling-only': Object.freeze({
+    case: 'R',
+    kill: 'R.mirror',
+    file: 'modules/drift.mjs',
+    key: 'door',
+  }),
+  'tutor-spelling-key': Object.freeze({
+    case: 'T',
+    kill: 'T.archive',
+    file: 'modules/teacher.mjs',
+    key: 'ref',
+  }),
 });
+const RECORD_FILES = ['corridor.js', ...Object.values(RECORD_CONTROLS).map(({ file }) => file)];
 function recordCompletion(rows, engines, cases = Object.keys(RECORD_ROWS)) {
   const expected = engines.flatMap((engine) =>
     cases.flatMap((name) => RECORD_ROWS[name].map((id) => `${engine}/${id}`)),
@@ -527,25 +538,33 @@ function validateRecord(report, context, require, engines) {
       mutant: fresh.mutant,
       restore: fresh.restore,
     });
-    const served = fresh.mutant?.control?.served,
-      digest = runtime(context, 'corridor.js');
-    require(sha(digest), `${control.name}: tested artifact manifest has no corridor.js digest`);
-    for (const phase of ['candidate', 'restore'])
-      require(deliveredExactly(
-        fresh[phase]?.delivered,
-        'corridor.js',
-        digest,
-      ), `${control.name}/${phase}: page did not load the tested artifact's corridor.js`);
+    const served = fresh.mutant?.control?.served;
+    const digest = runtime(context, spec.file);
+    for (const phase of ['candidate', 'restore']) {
+      const rows = fresh[phase]?.delivered;
+      if (!Array.isArray(rows) || rows.some((row) => !RECORD_FILES.includes(row?.file))) {
+        require(false, `${control.name}/${phase}: missing or unexpected delivery`);
+        continue;
+      }
+      for (const file of RECORD_FILES) {
+        const received = rows.filter((row) => row.file === file);
+        require(deliveredExactly(
+          received,
+          file,
+          runtime(context, file),
+        ), `${control.name}/${phase}: page did not load the tested artifact's ${file}`);
+      }
+    }
     require(Array.isArray(served) &&
       served.length > 0 &&
       served.every(
         (row) =>
-          row.file === 'corridor.js' &&
+          row.file === spec.file &&
           row.baseSha256 === digest &&
           sha(row.mutantSha256) &&
           row.baseSha256 !== row.mutantSha256 &&
           row.applied?.length === 1 &&
-          row.applied[0].key === (control.name === 'kagami-spelling-only' ? 'door' : 'ref'),
+          row.applied[0].key === spec.key,
       ), `${control.name}: served edit digest/witness invalid`);
     require(verdict.verdict === 'killed' &&
       control.verdict ===

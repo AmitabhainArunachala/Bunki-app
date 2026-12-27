@@ -53,7 +53,17 @@ async function open(context) {
       consoleErrorDetails.push({ text: e.text(), location: e.location(), afterCheck: checks.at(-1)?.name || 'boot' });
     }
   });
-  p.on('requestfailed', request => failedRequests.push({ url: request.url(), method: request.method(), failure: request.failure(), afterCheck: checks.at(-1)?.name || 'boot' }));
+  // maintenanceServedBuild reads the two digests, then cancels the rest of the manifest.
+  const identityResponses = new WeakSet();
+  p.on('response', response => {
+    if (response.url() === `${base}/build-identity.json` && response.status() === 200 &&
+        response.request().method() === 'GET') identityResponses.add(response.request());
+  });
+  p.on('requestfailed', request => {
+    const failure = request.failure();
+    if (identityResponses.has(request) && failure?.errorText === 'net::ERR_ABORTED') return;
+    failedRequests.push({ url: request.url(), method: request.method(), failure, afterCheck: checks.at(-1)?.name || 'boot' });
+  });
   await p.goto(`${base}/?entry=shelf`);
   const kanjidex = p.locator('#kanjidex-link');
   await openShelfTools(p); // the dictionary door sits in the shelf's 学習ツール panel
@@ -178,8 +188,13 @@ try {
   await query('4-6-4');
   await page.locator('[data-skip-hit="㐆"]').click();
   await pageSettled();
-  check('fallback opens ordinary kanji sheet', await page.locator('.skip-fallback-note').count() === 1);
+  const source = data.entries.find(entry => entry.literal === '㐆');
+  const glyph = page.locator('#sheet .kj-hero .kj-glyph');
+  const meanings = page.locator('#sheet .kj-hero .kj-mean');
+  check('fallback opens ordinary kanji sheet', await glyph.innerText() === source.literal &&
+    await meanings.innerText() === source.meanings.join('; '));
   check('ordinary kanji sheet has no visible SKIP code', await page.locator('.sheet .skip-code-door-wrap').count() === 0);
+  await page.locator('#kanji-books > summary').click();
   await page.locator('#kanji-shape-lookup').click();
   await pageSettled();
   check('code-free shape door opens nested lookup', await page.locator('.sheet .skip-ui').count() === 1);
@@ -187,8 +202,12 @@ try {
   await pageSettled();
   check('nested Back returns to same fallback entry', await page.locator('.sheet .hero-glyph').innerText() === '㐆');
   await page.locator(await entryCloseSelector(page)).click();
-  await page.locator('.theme-seal').first().click();
+  await page.locator('#bar-gate').click();
+  await page.locator('#nav-look').click();
   await page.locator('.world-stone[aria-label="Gold on indigo"]').click();
+  await page.locator('.world-picker').waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await page.locator('#gate-menu').waitFor({ state: 'hidden' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await query('1-3-8');
   await page.locator('#skip-wheel-search-3-option-64').click();
@@ -203,7 +222,6 @@ try {
   await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
   const captured = await waitForAppRecord(page, record => !!record.taken.find(item => item.t === 'kanji' && item.id === '㐆')?.kanjiRecord);
   const kept = captured.taken.find(item => item.t === 'kanji' && item.id === '㐆').kanjiRecord;
-  const source = data.entries.find(entry => entry.literal === '㐆');
   check('capture confirms a complete exact-source kanji answer on durable storage', kept.version === 1 && kept.c === '㐆' &&
     JSON.stringify(kept.meanings) === JSON.stringify(source.meanings) &&
     JSON.stringify(kept.on) === JSON.stringify(source.readings.on) &&
@@ -217,9 +235,9 @@ try {
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   await visitToday(page);
   await page.locator('.tray-line').filter({ hasText: '㐆' }).click();
-  await page.locator('.skip-fallback-note').waitFor();
-  check('saved fallback reopens from its exact snapshot when the sidecar is unavailable', await page.locator('.sheet .hero-glyph').innerText() === '㐆' &&
-    (await page.locator('.sheet').innerText()).includes(source.meanings[0]));
+  await glyph.waitFor();
+  check('saved fallback reopens from its exact snapshot when the sidecar is unavailable', await glyph.innerText() === kept.c &&
+    await meanings.innerText() === kept.meanings.join('; '));
   check('cold ordinary sheet does not expose SKIP codes or fetch the sidecar', await page.locator('.sheet .skip-code-door-wrap').count() === 0 &&
     await page.evaluate(() => !performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/skip.json'))));
   await page.screenshot({ path: resolve(out, 'skip-cold-captured-sheet.png') });

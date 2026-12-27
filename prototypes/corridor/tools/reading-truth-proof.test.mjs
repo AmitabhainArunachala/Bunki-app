@@ -138,9 +138,14 @@ test('the two attested additions prove their exact sense; removing source eviden
     const entry = meaningEntry(form, reading, gloss);
     assert.deepEqual(entry.proofs, [{ seq, form, reading, senseIndex: 0, gloss, pos }]);
     assert(classEvidence('動詞', entry).proved);
-    for (const missing of [resolver(detailOf, () => []), resolver(() => null)]) {
-      const unproved = missing(form, reading, gloss);
-      assert(unproved); assert.deepEqual(unproved.proofs, []);
+    const noIndex = resolver(detailOf, () => [])(form, reading, gloss);
+    const noDetail = resolver(() => null)(form, reading, gloss);
+    // Only 仕上がる has this exact gloss in the quick dictionary.
+    if (form === '違える') assert.equal(noIndex, null);
+    else assert.equal(noIndex.from, 'quick');
+    assert.equal(noDetail.from, entry.from);
+    for (const unproved of [noIndex, noDetail]) {
+      if (unproved) assert.deepEqual(unproved.proofs, []);
       const verdict = classEvidence('動詞', { ...unproved, p: 'verb', pos: ['v1'] });
       assert(verdict.unknown && !verdict.proved, 'quick prose POS cannot replace missing index or detail');
     }

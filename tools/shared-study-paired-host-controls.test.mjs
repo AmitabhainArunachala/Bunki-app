@@ -652,8 +652,8 @@ const BROWSER_FAULTS = [
   [
     'the server is the one the voice client keeps',
     PAIRING,
-    'return isStudyServer(address) ? address : null;',
-    'return null;',
+    'store.get(VOICE_ADDRESS));\n    return isStudyServer(address) ? address : null;',
+    'store.get(VOICE_ADDRESS));\n    return null;',
   ],
   [
     'a pairing the server ended keeps no credential on the device',

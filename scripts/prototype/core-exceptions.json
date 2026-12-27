@@ -1,0 +1,48 @@
+{
+  "tools/aged-grade.test.mjs": {
+    "skipped": [
+      "a grade on a year of history, in chromium at a quarter of the speed > a year of history with a receipt row for each past save (a measurement, on request)"
+    ]
+  },
+  "tools/musts.test.mjs": {
+    "todo": [
+      "M4 · the Study Room is Nihongo Study’s exact engine and content, on the latest build; one study record across both apps > one study record: after a rehearsal on a test learner, with a backup and an undo (the owner, 2026-12-22)",
+      "M6 · speed: a grade moves straight to the next card with no second click; a tapped word becomes a card in 5 seconds > the next card’s sound is ready before it is asked for: it can make a paid recording nobody plays, so the owner decides",
+      "M8 · sync is one button; by itself only every 15 minutes, on the button, and on close > one button in the Mac app too: Settings there can show a second one for notes and bookmarks",
+      "M9 · everything works on both the Mac and the iPhone > the learner walk in the iPhone’s own browser engine, in the merge gate",
+      "M10 · the level slider changes the whole app: the universe, the Wall, the articles, the tests > the star sky’s own two walls light up at the level too (the sky is being reworked in #193)",
+      "M11 · every card back carries the whole front in English, furigana, an explanation, and English and Japanese definitions > saved kanji, grammar and whole sentences: English and an explanation on every back",
+      "M12 · any tapped word, conjugated forms included, opens a full dictionary entry in the same format everywhere > the Study Room opens Bunki’s entry: its engine has its own word box, so this starts in Nihongo Study",
+      "M15 · a card graded Good never comes back within seconds or minutes > Good on a brand-new card: 10 minutes today, by the pinned schedule; a day or more is the owner’s call",
+      "M16 · nothing speaks by itself: a sound comes when a speaker is pressed > a card turned in one of the six deck players follows the same switch"
+    ]
+  },
+  "tools/shared-study-paired-host-controls.test.mjs": {
+    "skipped": [
+      "faults only a browser can see turn the browser test red (asked for with BUNKI_PAIRED_BROWSER_CONTROLS=1)"
+    ]
+  },
+  "tools/sky-first-screen.test.mjs": {
+    "skipped": [
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > the three context files are joined and handed to the engine; each grammar pattern is shown once",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > orders: setLens('sound' | 'mean' | 'read' | 'form') sets W.lens and names parts of the ring; in 'mean' the first realms are the largest radicals",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > from above: overview(true) rises over the whole ring; a vertical drag tilts it within 0.44 to 1.32; a touch on the ring comes down there",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > a word opens: its centre and characters are items, its notes wait 0.3 s, its stored sentence shows; Escape closes, and nothing is left leaving after 3 s",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > grammar: a look upward shows the patterns; a touch on one opens it with its stored examples",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > the keyboard: Tab from the page reaches a word of the sky; Enter opens it, the live region says so; Escape closes",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > the app's own buttons over the sky: the mount gives their boxes and skips what is not there; the sky masks them, and a word under one is not a touch target",
+      "the sky (宙) as the app’s first screen, in chromium > version 3: the context, the orders, the view from above, a word opened, grammar, the keyboard > no page errors through all of the above",
+      "the sky (宙) as the app’s first screen, in chromium > version 3, reduced motion (the browser asks for less motion) > S.reduced; the eye stands still for a second; an order change is instant; no page errors",
+      "the sky (宙) as the app’s first screen, in chromium > version 3 on a phone, 390 x 844 (the window that kept the old screen until now) > it mounts, a touched word opens, the view from above works, no page errors"
+    ]
+  },
+  "tools/sky-search-enter.test.mjs": {
+    "skipped": [
+      "the sky: search, doors, and a family that stays put > search: \"/\" and typed letters give live matches; Enter flies there and lands it in the middle; Escape leaves the sky",
+      "the sky: search, doors, and a family that stays put > areas: one click on a constellation's name, or on its body, flies there and opens its whole family in the middle",
+      "the sky: search, doors, and a family that stays put > words: a click on a radical opens its family; coming nearer lists every word of a character, where two stood at rest",
+      "the sky: search, doors, and a family that stays put > family: it stays put; wheel, pinch and two fingers zoom and move it about the hand; clicks open from where they land; Escape is one layer",
+      "the sky: search, doors, and a family that stays put > family on glass: two fingers spread and squeeze it at phone size; a tap on a listed word opens it; the search seal opens the field"
+    ]
+  }
+}

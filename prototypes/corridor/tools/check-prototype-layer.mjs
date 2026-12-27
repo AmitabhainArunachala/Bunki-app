@@ -20,7 +20,7 @@
  * feedback.py pointed at that folder (BUNKI_FEEDBACK_DIR), then stops the server and deletes the folder. Every test
  * note's text starts with "[check]".
  *
- *   node prototypes/corridor/tools/check-prototype-layer.mjs [--base http://127.0.0.1:18841/] [--engine webkit]
+ *   node prototypes/corridor/tools/check-prototype-layer.mjs [--site <built site folder> | --base http://127.0.0.1:18841/] [--engine webkit]
  *        [--only <name,name>] [--shots <dir>]
  *        [--server <built site folder> [--preview <folder holding serve.mjs and feedback-endpoints.mjs>]]
  */
@@ -31,12 +31,14 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startStaticHost } from '../../bunki-desktop/lib/static-host.cjs';
 import { ROWS } from '../whats-new.mjs';
+import { lookAgain, saidAgain } from '../../../scripts/prototype/second-try.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
-const BASE = arg('--base', 'http://127.0.0.1:18841/').replace(/\/?$/, '/');
+const SITE = arg('--site', '');
 const ONLY = arg('--only', '').split(',').filter(Boolean);
 const SHOTS = arg('--shots', '');
 const SERVER_SITE = arg('--server', '');
@@ -45,13 +47,18 @@ const ENGINE = arg('--engine', 'chromium');
 if (SHOTS) mkdirSync(resolve(SHOTS), { recursive: true });
 const engines = createRequire(join(repo, 'package.json'))('playwright-core');
 if (!['chromium', 'webkit'].includes(ENGINE)) { console.error('--engine is chromium or webkit'); process.exit(2); }
+if (SITE && arg('--base', '')) throw new Error('Select one of --site or --base');
+if (SITE && !existsSync(join(SITE, 'build-identity.json'))) throw new Error(`--site needs a built site folder: ${SITE}`);
+const host = SITE ? await startStaticHost({ site: SITE, port: 0 }) : null;
+const BASE = (host?.origin || arg('--base', 'http://127.0.0.1:18841/')).replace(/\/?$/, '/');
 const ORIGIN = new URL(BASE).origin;
 const DEVICES = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ENGINE === 'chromium' },
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
 };
 const results = [];
-const browser = await engines[ENGINE].launch({ headless: true });
+const again = []; // what was looked at once more, because the test browser gave up
+let browser = await engines[ENGINE].launch({ headless: true });
 const must = (ok, message) => { if (!ok) throw new Error(message); };
 
 /** a throwaway server for the note check: the same site, the real endpoint code, its own empty store in a temp folder */
@@ -99,7 +106,10 @@ async function fresh(device, { store = [], dismissed = false, base = null } = {}
   const press = (target) => (typeof target === 'string' ? page.locator(target).first() : target)[touch ? 'tap' : 'click']();
   const tapAt = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const open = async (path = '') => {
-    await page.goto(`${base || BASE}${path}`, { waitUntil: 'load' });
+    const response = await page.goto(`${base || BASE}${path}`, { waitUntil: 'load' }).catch((error) => {
+      throw new Error(`opening ${path || '/'}: ${error.message}`, { cause: error });
+    });
+    must(response?.ok(), `opening ${path || '/'} returned HTTP ${response?.status()}`);
     await page.waitForFunction(() => document.body.dataset.ready === '1' || document.querySelector('[data-shared-study]'), null, { timeout: 45000 });
     await page.locator('#prototype-open').waitFor();
   };
@@ -113,10 +123,15 @@ async function fresh(device, { store = [], dismissed = false, base = null } = {}
 }
 async function check(name, device, expected, options, fn) {
   if (ONLY.length && !ONLY.includes(name)) return;
-  const session = await fresh(device, options);
+  let session = await fresh(device, options);
   const row = { check: name, device, expected, pass: false, detail: '' };
   try {
-    row.detail = String((await fn(session)) || '');
+    const freshBrowser = async () => {
+      await browser.close().catch(() => {});
+      browser = await engines[ENGINE].launch({ headless: true });
+      session = await fresh(device, options);
+    };
+    row.detail = String((await lookAgain(() => fn(session), freshBrowser, () => again.push(`${name} @ ${device}`))) || '');
     row.pass = session.problems.length === 0;
     if (!row.pass) row.detail += ` | FIRST ERROR: ${session.problems[0]}${session.problems.length > 1 ? ` (+${session.problems.length - 1} more)` : ''}`;
   } catch (error) {
@@ -302,6 +317,8 @@ await check('japanese', 'phone', 'in the Japanese interface the mark reads 新',
 });
 
 await browser.close();
+await host?.close();
 const failed = results.filter((row) => !row.pass);
 console.log(`\n${results.length - failed.length} passed, ${failed.length} failed. ${BASE} (${ENGINE}${SERVER_SITE ? ', notes on a throwaway server' : ''}; the served store is never asked or written)`);
+if (again.length) console.log(saidAgain(again));
 process.exit(failed.length ? 1 : 0);

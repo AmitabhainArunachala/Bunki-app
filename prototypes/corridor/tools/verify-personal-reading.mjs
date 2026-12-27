@@ -124,7 +124,9 @@ try {
   assert.equal(version.candidate.article.lineage.generation.requestedModel, 'requested-model-alias');
   assert.equal(version.candidate.article.body.text, first.aiReading.text);
   assert.deepEqual(first.aiReading.candidates.wordIds, ['犬', '猫']);
-  assert.equal(await page.locator('.airead-status').textContent(), 'AI original · awaiting editorial review');
+  assert.equal(version.candidate.article.lineage.kind, 'original-factual');
+  assert.equal(await page.locator('.airead-body + .airead-meta').innerText(),
+    'The Japanese and the article’s claims have not been editorially reviewed.');
   results.push({ name: 'preferences-and-separate-kagami-bands-reach-provider-without-private-record', pass: true });
   results.push({ name: 'full-version-brief-and-reported-model-preserved-with-pending-editorial-state', pass: true });
   await page.screenshot({ path: resolve(out, 'desktop-reading.png'), fullPage: true });
@@ -182,8 +184,10 @@ try {
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   assert.equal(await page.locator('#airead-link').count(), 1, 'saved readings remain reachable without a provider key');
   await openShelfDoor(page, '#airead-link');
-  assert.equal(await page.locator('#airead-make').isDisabled(), true);
   assert.equal(await page.locator('#airead-title').textContent(), replacement.aiReading.readingVersion.candidate.article.title);
+  assert.equal(await page.locator('#airead-make').count(), 0, 'Generation is unavailable without a provider');
+  await page.locator('#airead-connect').waitFor({ state: 'visible' });
+  assert(await page.locator('#airead-connect').isEnabled(), 'The learner can connect a tutor');
   assert.equal(requests.length, callsBeforeKeyRemoval, 'reopening saved content makes no provider request');
   assert.deepEqual((await record()).aiReading, replacement.aiReading);
   results.push({ name: 'saved-reading-remains-accessible-without-provider-credentials', pass: true });

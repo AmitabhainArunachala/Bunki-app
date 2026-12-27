@@ -7,8 +7,11 @@ an old version number, in `releases/baseline-2026-10-12.json`.
 
 ## One product and one production line
 
-`main` is the production line. Short-lived task branches hold work until one
-reviewable release PR integrates it. Every merge to `main` requires a higher
+Start development branches from `next` and open PRs against `next`. The release
+check accepts unchanged metadata there. Changing the metadata requires a higher
+version, and existing notes are checked against the PR base on both branches.
+
+The owner promotes a reviewed release to `main`. Every merge to `main` requires a higher
 version and its own completed release notes; combine related changes on one
 branch when they should ship together. Keep experiments on clearly named
 branches, not on a second phone address or in a new competing app directory.
@@ -59,8 +62,8 @@ must check these declarations against code; metadata alone cannot prove safety.
 
 ## Normal release procedure
 
-1. Start a task branch from current `main`. Integrate product work there and
-   establish the actual source ancestry of any donor branch.
+1. Prepare a release branch from the reviewed `next` candidate. Check it against
+   current `main` and establish the actual source ancestry of any donor branch.
 2. Run `npm run release:prepare -- 1.0.1` (choose the correct higher number).
    This updates the authoritative manifest, root package/lock metadata, and the
    generated installed-version constant. Complete the new release notes; the
@@ -75,6 +78,10 @@ must check these declarations against code; metadata alone cannot prove safety.
    full proof for the exact source tree and transfers the same artifact, or
    runs the complete battery. It checks an existing version's identity before
    deployment and refuses replacement with different source or build bytes.
+   A manual Pages run compares the candidate to the nearest earlier stable
+   version tag on the first-parent history of `main`. This covers a rebase
+   merge whose version bump precedes its final commit. Before the first
+   version tag, the comparison uses the parent commit.
 5. The release job verifies the public manifest and core assets, retrieves the
    admitted package, re-verifies the original producer and full evidence, and
    creates a draft GitHub Release. It uploads all assets before publication.

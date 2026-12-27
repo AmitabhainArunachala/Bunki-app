@@ -1,9 +1,21 @@
-/** Pure receipt-consumer tests. Synthetic fixtures are never runtime acceptance evidence. */
+/** Source and receipt checks. Synthetic fixtures are never runtime acceptance evidence. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { contrastExpectedCases } from './vh-existing-report-contracts.mjs';
+import { hfix2e2Tally, runHfix2eSweep } from '../../prototypes/corridor/tools/hfix2e-sweep.mjs';
 import {
   registerKt3ProofTests,
   kt3LabelContract,
@@ -47,10 +59,137 @@ try {
   )
     throw error;
 }
-function sample(suite, engine) {
+const sweepSource = readFileSync(
+  new URL('../../prototypes/corridor/tools/verify-contrast-sweep.mjs', import.meta.url),
+  'utf8',
+);
+
+test('C1 sees low-contrast stripes between samples and refuses missing pixels', () => {
+  // Exercise the real text calculation without starting a browser. A DPR 2 screenshot has
+  // two rows per CSS pixel. One of those rows used to be skipped across the entire label.
+  const part = (start, end) => {
+    const from = sweepSource.indexOf(start);
+    const to = sweepSource.indexOf(end, from);
+    assert(from >= 0 && to > from);
+    return sweepSource.slice(from, to);
+  };
+  const read = runInNewContext(
+    [
+      part('const DPR =', 'const JND ='),
+      part('function parseColour(', 'function lab('),
+      part('const pixel = (img', 'const median ='),
+      part('function readRun(', 'const atLabel ='),
+      'readRun',
+    ].join('\n'),
+  );
+  const label = { text: 'Menu', colour: '#11273b', opacity: 1, fontPx: 9, weight: 600 };
+  const line = { line: 0, rect: { left: 5, right: 23, top: 34.5, bottom: 46.5 } };
+  const capture = (stripe, { height = 96, column = false, fontPx = 9 } = {}) => {
+    const width = 56;
+    const px = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const at = column ? Math.floor(i / 3) % width : Math.floor(i / (width * 3));
+      return (at === stripe ? [114, 124, 130] : [232, 229, 218])[i % 3];
+    });
+    return read({ ...label, fontPx }, [line], { width, height, px }, 'stood');
+  };
+  assert.equal(capture(-1).pair.lines[0].ok, true);
+  for (const stripe of [74, 75, 86, 87]) {
+    const measured = capture(stripe).pair.lines[0];
+    assert.equal(measured.ok, false, `missed device row ${stripe}`);
+    assert.equal(measured.ratio, 3.57);
+  }
+  assert.equal(capture(11, { column: true }).pair.lines[0].ok, false);
+  assert.equal(capture(74, { fontPx: 24 }).pair.lines[0].ok, true);
+  assert.match(capture(-1, { height: 80 }).unresolved.why, /pixels/u);
+});
+
+test('C7 checks the loaded stylesheets even when every target label passes', () => {
+  // Run the sweep's own source check without starting its browser or allowing a second parser to drift.
+  const site = fileURLToPath(new URL('../../prototypes/corridor/', import.meta.url));
+  const audits = sweepSource.match(/^function sourceAudit\(\) \{[\s\S]*?^\}/gmu);
+  assert.equal(audits?.length, 1);
+  const rows = runInNewContext(`${audits[0]}\nsourceAudit()`, {
+    site,
+    existsSync,
+    readFileSync,
+    resolve,
+  });
+  assert(rows.length > 0);
+  assert.deepEqual(
+    Array.from(
+      rows.filter((r) => r.ok !== true),
+      (r) => `${r.file}:${r.line} ${r.why}`,
+    ),
+    [],
+  );
+  const { value, pins, extras } = syntheticSample('hfix2e-contrast', 'chromium');
+  extras.sweep.source = rows;
+  assert.equal(validateBatch3Native(value, pins, extras), true);
+});
+
+// Build a healthy synthetic successor. The frozen X19 sample intentionally contains an unrelated red.
+function syntheticSweep(raw, engine) {
+  const observedCases = ['source/C7'];
+  const observations = {};
+  const table = raw.worlds.map((world) => ({ engine, world, runs: 0, unresolved: 0 }));
+  for (const world of raw.worlds) {
+    for (const state of raw.states) {
+      const checks = ['world', 'C8', 'C1', 'C3', 'C4', 'C5'];
+      if (!['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'].includes(world)) checks.push('C6');
+      const prefix = `${engine}/${world}/${state}.`;
+      for (const check of checks) observedCases.push(prefix + check);
+      observations[prefix + 'world'] = world;
+      observations[prefix + 'C1'] = { fails: [], unresolved: [], barred: [] };
+      observations[prefix + 'C3'] = { pigments: 24, off: [] };
+      observations[prefix + 'C5'] = {
+        applicability: 'vacuous-no-key-kanji-sheet',
+        measured: 0,
+        sheets: [],
+      };
+      observations[prefix + 'C8'] = { applicability: 'vacuous-no-fixed-chrome' };
+    }
+    observedCases.push(`${engine}/${world}.page-errors`);
+  }
+  return {
+    ...raw,
+    selectedPassed: true,
+    rows: observedCases.map((id) => ({ id, ok: true, observed: observations[id] ?? [] })),
+    observedCases,
+    expectedCases: contrastExpectedCases(engine),
+    source: [{ file: 'editorial.css', start: 0, kind: 'drawn', ok: true, why: '' }],
+    table,
+    controls: [],
+    results: raw.results.map((scene) => {
+      const labels = scene.pairs.filter((p) => p.sel !== 'unrelated-unit-control');
+      table.find((row) => row.world === scene.world).runs += labels.length + 1;
+      return {
+        ...scene,
+        pairs: [...labels, { ...labels[0], sel: 'unrelated-unit-control' }].map((pair, i) => ({
+          ...pair,
+          occurrence: i,
+          fontPx: 14,
+          weight: 400,
+          lines: [{ line: 0, ratio: pair.ratio, ok: true, at: 'stood' }],
+        })),
+        census: { lines: { wait: 0 }, waiting: [] },
+        reread: { waiting: 0, passes: 0, read: 0, barred: [], positions: [] },
+        unresolved: [],
+        figures: [],
+        kanji: [],
+        banding: [],
+        roots: [],
+        muddy: [],
+        pigmentCount: 24,
+      };
+    }),
+  };
+}
+function syntheticSample(suite, engine) {
   const native = unitFixture(suite, engine),
     value = native.value,
-    sweep = native.extras.sweep || null;
+    sweep = native.extras.sweep && syntheticSweep(native.extras.sweep, engine);
+  if (suite === 'hfix2e-contrast') value.sweepExit = 3;
+  if (suite === 'hfix2e2') value.pass = true;
   if (suite === 'hfix2e-x10-kt3') {
     // Explicit synthetic successor fixture; retained historical native receipts are never changed.
     value.kt3Source = { ...kt3.source };
@@ -119,7 +258,7 @@ function sample(suite, engine) {
       head: identity.gitSha,
     };
   }
-  const fixture = {
+  return {
     value,
     pins,
     extras,
@@ -129,6 +268,9 @@ function sample(suite, engine) {
       'editorial.css': 'synthetic editorial',
     },
   };
+}
+function sample(suite, engine) {
+  const fixture = syntheticSample(suite, engine);
   if (suite === 'hfix2e2' && historicalFixtureModule) {
     return historicalFixtureModule.createHistoricalFixture({ ...fixture, engine });
   }
@@ -231,39 +373,168 @@ for (const suite of BATCH3_SUITES)
       if (suite === 'hfix2e2') assert(!Object.keys(env).some((key) => key.startsWith('GIT_')));
     });
   }
-test('X19 retains unrelated diagnostic reds; a target red, missing scene, stale nonce or false app-wide acceptance fails', () => {
+test('X19 rejects the frozen failing fixture and foreign adapter or runner bytes', () => {
   const f = sample('hfix2e-contrast', 'chromium');
-  assert.equal(f.value.sweepExit, 1);
-  assert.equal(f.extras.sweep.selectedPassed, false);
-  assert(
-    f.extras.sweep.results.some((r) =>
-      r.pairs.some((p) => !p.ok && !/thes-(?:gloss|rel)/u.test(p.sel)),
-    ),
-  );
   validateBatch3Native(f.value, f.pins, f.extras);
-  for (const mutate of [
-    (x) => {
-      x.extras.sweep.runId = 'stale';
-    },
-    (x) => {
-      x.extras.sweep.fullAcceptance = true;
-    },
-    (x) => {
-      x.value.sweepExit = null;
-    },
-    (x) => {
-      x.value.adapter.originalSha256 = sha2;
-    },
-    (x) => {
-      x.extras.runnerSha256 = sha2;
-    },
-    (x) => {
-      x.extras.sweep.results[0].pairs.find((p) => /thes-rel/u.test(p.sel)).ratio = 4.49;
-    },
-  ]) {
-    const x = structuredClone(f);
-    mutate(x);
-    assert.throws(() => validateBatch3Native(x.value, x.pins, x.extras));
+  const red = unitFixture('hfix2e-contrast', 'chromium');
+  assert.throws(() => validateBatch3Native(red.value, f.pins, red.extras));
+  f.value.adapter.originalSha256 = sha2;
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
+  f.value.adapter.originalSha256 = sha;
+  f.extras.runnerSha256 = sha2;
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
+});
+test('Measured sheets and fixed bars agree with their check rows', () => {
+  const f = syntheticSample('hfix2e2', 'chromium');
+  const { results, rows } = f.extras.sweep;
+  const sheet = { ok: true, radial: true, rootsOk: true, wash: 3, glyphRatio: 6 };
+  results[0].kanji.push(sheet);
+  results[0].chrome = { bars: 1, fades: [], invalid: [], through: [], translucent: [] };
+  const sheets = rows.find((r) => r.id.endsWith('.C5'));
+  const chrome = rows.find((r) => r.id.endsWith('.C8'));
+  sheets.observed = { applicability: 'measured', measured: 1, sheets: [sheet] };
+  chrome.observed = { applicability: 'measured', ...results[0].chrome };
+  assert.equal(validateBatch3Native(f.value, f.pins, f.extras), true);
+  chrome.observed.through = ['visible behind the bar'];
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras), /\.C8/u);
+});
+for (const suite of ['hfix2e-contrast', 'hfix2e2'])
+  test(`${suite}: selected labels cannot hide a failed, truncated, doubled or foreign sweep`, () => {
+    const f = syntheticSample(suite, 'webkit');
+    const validate = (x) => validateBatch3Native(x.value, x.pins, x.extras);
+    assert.equal(validate(f), true);
+    for (const exit of [0, 1, 7, 124, null]) {
+      const x = structuredClone(f);
+      if (suite === 'hfix2e2')
+        x.value.rows.find((r) => r.name.startsWith('NAMI.sweep ')).detail.exit = exit;
+      else x.value.sweepExit = exit;
+      assert.throws(() => validate(x), /exit 3/u);
+    }
+    for (const mutate of [
+      (s) => (s.selectedPassed = false),
+      (s) => (s.fullAcceptance = true),
+      (s) => (s.runId = 'stale'),
+      (s) => (s.artifactSha256 = sha2),
+      (s) => (s.identity.gitSha = '2'.repeat(40)),
+      (s) => (s.sourceDirty = true),
+      (s) => (s.source[0].ok = false),
+      (s) => (s.source[0].why = 'literal white'),
+      (s) => (s.source[0].kind = 'unclassified'),
+      (s) => s.source.push({ ...s.source[0] }),
+      (s) => s.results[0].pairs.pop(),
+      (s) => s.table.pop(),
+      (s) => s.table.push(s.table[0]),
+      (s) => (s.table[0].engine = 'chromium'),
+      (s) => (s.table[0].unresolved = 1),
+      (s) => (s.rows.at(-1).ok = false),
+      (s) => s.rows.at(-1).observed.push('page error behind a green summary'),
+      (s) => (s.rows.find((r) => r.id.endsWith('.world')).observed = 'another world'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C1')).observed.fails.push('2.1<4.5'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C1')).observed.unresolved.push('covered'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C3')).observed.off.push('unrooted'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C4')).observed.push({ ok: false }),
+      (s) => (s.rows.find((r) => r.id.endsWith('.C5')).observed.measured = 1),
+      (s) => delete s.rows.find((r) => r.id.endsWith('.C8')).observed,
+      (s) => s.expectedCases.pop(),
+      (s) => s.observedCases.pop(),
+      (s) => {
+        s.rows.pop();
+        s.observedCases.pop();
+      },
+      (s) => {
+        s.rows[1] = s.rows[0];
+        s.observedCases[1] = s.observedCases[0];
+      },
+      (s) => s.results.pop(),
+      (s) => (s.results[1] = s.results[0]),
+      (s) => s.results[0].unresolved.push({ why: 'unexposed' }),
+      (s) => (s.results[0].pairs.at(-1).ok = false),
+      (s) => (s.results[0].pairs.at(-1).lines[0].ok = false),
+      (s) => {
+        const target = s.results[0].pairs[0];
+        target.ratio = target.lines[0].ratio = suite === 'hfix2e2' ? 4.59 : 4.49;
+      },
+    ]) {
+      const x = structuredClone(f);
+      mutate(x.extras.sweep);
+      assert.throws(() => validate(x), String(mutate));
+    }
+  });
+test('E2 requires every selected row exactly once, including the two uncounted diagnostics', () => {
+  for (const engine of ['chromium', 'webkit']) {
+    const { value, pins, extras } = syntheticSample('hfix2e2', engine);
+    const { rows, total } = value;
+    assert.deepEqual(hfix2e2Tally(rows, engine), { pass: true, green: total, total });
+    for (const item of ['X13', 'G61', 'NAMI']) {
+      const selected = rows.filter((row) => row.item === item);
+      assert.equal(hfix2e2Tally(selected, engine, [item]).pass, true);
+      if (item === 'NAMI' && engine === 'chromium') {
+        const desktop = selected.map((row) => ({
+          ...row,
+          name: row.name.replace('390×844', '1440×900'),
+        }));
+        assert.equal(hfix2e2Tally(desktop, engine, [item], 'desktop').pass, true);
+      }
+    }
+    for (const broken of [
+      [],
+      rows.slice(0, -1),
+      [...rows.slice(0, -1), rows[0]],
+      rows.filter((row) => !row.name.startsWith('NAMI.sweep ')),
+      rows.map((row) => (row.name.startsWith('NAMI.sweep ') ? { ...row, detail: null } : row)),
+      rows.map((row) => (row.name.startsWith('G61.trace ') ? { ...row, pass: false } : row)),
+    ])
+      assert.equal(hfix2e2Tally(broken, engine).pass, false);
+    for (const change of [{ pass: false }, { total: undefined }, { green: undefined }])
+      assert.throws(() => validateBatch3Native({ ...value, ...change }, pins, extras));
+  }
+});
+test('Both adapters require a fresh diagnostic child even when its report looks healthy', () => {
+  const parent = join(homedir(), '.dharma', 'bunki', 'vh-batch3-consumer-tests');
+  mkdirSync(parent, { recursive: true });
+  const original = 'synthetic sweep';
+  const arrival = readFileSync(
+    new URL('../../prototypes/corridor/tools/vh-contrast-arrival.mjs', import.meta.url),
+  );
+  for (const suite of ['hfix2e-contrast', 'hfix2e2']) {
+    const {
+      extras: { sweep },
+      pins: { identity, engine },
+    } = syntheticSample(suite, 'chromium');
+    sweep.sourceDirty = identity.sourceDirty = true; // A standalone pinned local diagnostic.
+    sweep.verifierSha256 = batch3Digest(original);
+    sweep.arrivalPredicateSha256 = batch3Digest(arrival);
+    const env = { KAIRO_BROWSER: engine, KAIRO_ARTIFACT_SHA256: identity.artifactSha256 };
+    function run(end) {
+      const out = mkdtempSync(join(parent, 'sweep-'));
+      const runner = join(out, 'synthetic.mjs');
+      try {
+        writeFileSync(
+          runner,
+          `
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const report = ${JSON.stringify(sweep)};
+          report.runId = process.env.KAIRO_GATE_RUN_ID;
+          const put = (name) => writeFileSync(join(process.env.KAIRO_EVIDENCE_DIR, name), JSON.stringify(report));
+          put('sweep-chromium.json');
+          ${end}
+        `,
+        );
+        return runHfix2eSweep({ suite, runner, original, identity, env });
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    }
+    const complete = "put('contrast-sweep.json');";
+    assert.equal(run(`${complete} process.exitCode = 3`).problem, null);
+    assert.match(run(`${complete} process.exitCode = 7`).problem, /exit 3/u);
+    assert.throws(() => run(`${complete} process.kill(process.pid, 'SIGTERM')`), /interrupted/u);
+    assert.throws(() => run('process.exitCode = 3'), /Missing contrast evidence/u);
+    assert.throws(
+      () => run(`report.runId = 'old'; ${complete} process.exitCode = 3`),
+      /copies disagree/u,
+    );
   }
 });
 test('KT6 cannot become vacuous or omit the same-kanji rows', () => {
@@ -487,6 +758,11 @@ for (const suite of BATCH3_SUITES)
       };
       put('native-process.json', child);
       const evidence = readBatch3Evidence(out, f.pins);
+      if (f.extras.sweep) {
+        writeFileSync(join(out, 'contrast-sweep.json'), JSON.stringify(f.extras.sweep) + '\n');
+        assert.throws(() => readBatch3Evidence(out, f.pins), /copies disagree/u);
+        put('contrast-sweep.json', f.extras.sweep);
+      }
       const receipt = makeBatch3Admission(evidence, f.pins, child);
       assert.equal(validateBatch3Admission(receipt, out, f.pins), true);
       for (const change of [
@@ -517,6 +793,7 @@ test('Hfix2b oracle JSON inputs are mandatory source pins, not only static impor
   assert.deepEqual(BATCH3_DYNAMIC_SOURCES.hfix2b, [
     'prototypes/drift/data/wbig.json',
     'prototypes/corridor/data/share_alike/words.json',
+    'prototypes/corridor/tools/word-corrections.json',
   ]);
   for (const path of BATCH3_DYNAMIC_SOURCES.hfix2b) {
     const f = sample('hfix2b', 'webkit');

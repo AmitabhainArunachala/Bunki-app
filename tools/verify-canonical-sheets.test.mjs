@@ -4,6 +4,7 @@
  * Strict V14 Joined Judge, Genuine 3-Client Replica/Intent Golden Parity,
  * Packaged Standalone & Offline PWA Launch, & Learner Journey Quarantine Retirement Suite.
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -21,7 +22,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright-core';
-import { assertStudySuccessor } from './support/shared-study-successor.mjs';
+import { assertReleaseSuccessor, assertStudySuccessor } from './support/shared-study-successor.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
@@ -2192,8 +2193,8 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(currentPin.sourceCommit).toBe(review.sourceCommit);
     expect(currentPin.closureSha256).toBe(review.closureSha256);
+    // The release number has its own rule (assertReleaseSuccessor below): frozen here, no release could ever pass.
     const scope = [
-      'release.json',
       'prototypes/corridor/vendor/',
       'prototypes/corridor/shared-study-boot.mjs',
       'prototypes/corridor/shared-study-pairing.mjs',
@@ -2219,7 +2220,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         ...scope,
       );
     const tree = gitText('ls-tree', '-rz', historical, '--', ...scope);
-    expect(tree.split('\0')).toHaveLength(369); // 368 blobs and the final delimiter
+    expect(tree.split('\0')).toHaveLength(368); // 367 blobs and the final delimiter
     assertStudySuccessor({
       changes: review.changes,
       tree,
@@ -2232,6 +2233,14 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         if (!info.isFile() || info.mode & 0o111) throw new Error('Unexpected mode: ' + path);
         return readFileSync(file);
       },
+    });
+    expect(gitText('ls-files', '--stage', '--', 'release.json')).toMatch(
+      /^100644 [0-9a-f]{40} 0\trelease\.json\n$/u,
+    );
+    assertReleaseSuccessor({
+      before: Buffer.from(gitText('show', historical + ':release.json')),
+      index: Buffer.from(gitText('show', ':release.json')),
+      work: readFileSync(join(REPO, 'release.json')),
     });
 
     const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')

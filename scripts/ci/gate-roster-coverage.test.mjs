@@ -801,7 +801,8 @@ put('lane-admission.json',admission);
 test('standalone module inventory independently equals the builder ordered map', () => {
   const actual = standaloneModuleSourceInventory(root);
   assert.equal(actual.rows.length, 11);
-  assert.deepEqual(actual.rows.slice(6, 8), [
+  assert.deepEqual(actual.rows.slice(5, 8), [
+    './modules/srs-days.mjs',
     './vendor/shared-study-engine/client/engine.mjs',
     './study-engine-adapter.mjs',
   ]);

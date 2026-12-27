@@ -420,6 +420,27 @@ try {
     );
     const results = [];
     const errors = [];
+    const cutLoads = [];
+    // Safari's engine names a load that starts while the page is leaving as a page error, "Fetch API cannot load <address>
+    // due to access control checks", and reports no request for it. The app asks for its picture list in an idle moment, and a
+    // reload can fall into just that moment. The sentence counts as the reload's own only between that page's request for
+    // itself and the arrival of the new document, and only for a file of this very origin; the end of the case asks the server
+    // for that file. Everything else stays an error, the same sentence without a reload too.
+    const watchErrors = (name, page) => {
+      const bare = (url) => url.split('#')[0];
+      let reloading = false;
+      page.on('request', (request) => {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) reloading = bare(request.url()) === bare(page.url());
+      });
+      page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) reloading = false; });
+      page.on('requestfailed', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) reloading = false; });
+      page.on('pageerror', (error) => {
+        const row = { name, message: error.message, stack: error.stack || null };
+        const address = /^Fetch API cannot load (\S+) due to access control checks\.?$/.exec(row.stack?.split('\n')[0] || '')?.[1];
+        const cut = engine === 'webkit' && reloading && address && URL.canParse(address) && new URL(address).origin === origin;
+        (cut ? cutLoads : errors).push(cut ? { ...row, address } : row);
+      });
+    };
     const network = [];
     const startedAt = new Date().toISOString();
     const newContext = async (name) => {
@@ -430,7 +451,7 @@ try {
         acceptDownloads: true,
       });
       context.setDefaultTimeout(15_000);
-      context.on('page', (page) => page.on('pageerror', (error) => errors.push({ name, message: error.message })));
+      context.on('page', (page) => watchErrors(name, page));
       await context.route('**/*', (route) => {
         const requested = new URL(route.request().url());
         if (requested.origin === origin) return route.continue();
@@ -460,7 +481,13 @@ try {
             timer = setTimeout(() => reject(new Error('Actual app journey timed out')), 80_000);
           }),
         ]);
-        assert.equal(errors.filter((error) => error.name === name).length, 0, 'Journey has no uncaught page errors');
+        for (const { address } of cutLoads.filter((row) => row.name === name)) {
+          const answer = await fetch(address, { redirect: 'error' });
+          assert.equal(answer.status, 200, `A load cut by the reload is a file this site serves: ${address}`);
+          await answer.body?.cancel();
+        }
+        const uncaught = errors.filter((error) => error.name === name);
+        assert.equal(uncaught.length, 0, `Journey has no uncaught page errors: ${JSON.stringify(uncaught)}`);
         await fullPageScreenshot(page, resolve(caseOut, 'completed.png'));
         results.push({ name, status: 'passed', elapsedMs: Date.now() - start, ...details });
       } catch (error) {
@@ -518,8 +545,30 @@ try {
           assert.deepEqual(after.record.revlog, before.record.revlog);
         }
         details.reloads = 2;
+        // The control beside it: the engine's own sentence, on this origin, for the very file a reload can cut. Here a frame
+        // reloads itself and the page stays, so nothing excuses it.
+        if (engine === 'webkit') {
+          const sentence = `Fetch API cannot load ${origin}/word-art/index.json due to access control checks.`;
+          const said = (rows) => rows.filter((row) => row.name === 'fresh-reload-recovers-one-transient-open-and-retains-identity'
+            && row.stack?.startsWith(sentence)).length;
+          const cutBefore = said(cutLoads);
+          assert.equal(said(errors), 0, 'The reloads themselves leave no such error');
+          await page.evaluate(async () => {
+            const frame = document.createElement('iframe');
+            frame.src = '/build-identity.json';
+            await new Promise((done) => { frame.onload = done; document.body.append(frame); });
+            const inner = frame.contentWindow;
+            inner.addEventListener('pagehide', () => { inner.fetch('/word-art/index.json').then(() => {}, () => {}); });
+            await new Promise((done) => { frame.onload = done; inner.location.reload(); });
+            frame.remove();
+          });
+          for (const end = Date.now() + 5000; !said(errors) && Date.now() < end;) await page.waitForTimeout(50);
+          assert.equal(said(cutLoads), cutBefore, 'Without a reload the sentence is never put down to one');
+          assert.equal(said(errors), 1, 'Without a reload the sentence stays an uncaught error');
+          errors.splice(errors.findIndex((row) => row.stack?.startsWith(sentence)), 1); // asked for here; any other still fails the case
+          details.refusedWithoutReload = 1;
+        }
       });
-
       await test('restored-pointers-without-the-record-stay-protected', async ({ page, newPage }) => {
         const original = await boot(page);
         const copy = await newPage();
@@ -735,12 +784,18 @@ try {
           await page.keyboard.press('Enter');
           await page.locator('#vocabulary-list-popover.is-drawer').waitFor();
           await page.locator('#sheet #sheet-take[aria-expanded="true"]').waitFor();
+          // Save's drawer lies over the page: one Back folds the drawer alone, the next one leaves the page
           await page.locator(await entryCloseSelector(page)).click();
+          await page.locator('#vocabulary-list-popover').waitFor({ state: 'detached' });
+          assert.equal(await page.locator('#sheet').count(), 1, 'Folding the drawer leaves the word page open');
+          await page.locator(await entryCloseSelector(page)).click();
+          await page.locator('#sheet').waitFor({ state: 'detached' });
           await deliverHeldResponse(page, examples);
           assert.equal(await page.locator('#sheet').count(), 0, 'A late response never reopens a dismissed entry');
           assert.deepEqual(await disk(page), initial, 'Cancelled activation and late responses write no learner evidence');
           details.outsideReleaseUnblockedRefresh = true;
           details.keyboardActivationWorks = true;
+          details.drawerFoldsBeforeThePage = true;
           details.dismissedEntryRemainsClosed = true;
         } finally {
           examples.release();
@@ -994,7 +1049,7 @@ try {
         artifactSha256: artifact.artifactSha256, verifierSha256,
         runtimeAssets: ['corridor.js', 'drift-layer.js', 'record-app.mjs', 'record-host.mjs', 'record-controller.mjs', 'record-binding.mjs', 'modules/record-core.mjs'].map((path) => manifest.files.find((file) => file.path === path)),
         results, failures: results.filter((result) => result.status !== 'passed').length,
-        pageErrors: errors, blockedExternalRequests: network, externalRequestsSent: 0,
+        pageErrors: errors, loadsCutByReload: cutLoads, blockedExternalRequests: network, externalRequestsSent: 0,
         limitation: 'Synthetic isolated origins and desktop browser input; no live operator data, physical mobile gesture, cross-device sync or live provider acceptance.',
       };
       writeFileSync(resolve(engineOut, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);

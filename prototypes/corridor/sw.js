@@ -73,6 +73,8 @@ const SHELL = [
   'tighten.css',
   'depth.css',
   'word-art.css',
+  // the two bars that frame every page; one layer, linked last by index.html
+  'bars.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
@@ -125,6 +127,7 @@ const SHELL = [
   'modules/srs-ui-copy.mjs',
   'modules/study-day.mjs',
   'modules/app-update.mjs',
+  'modules/art-entry.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
@@ -141,6 +144,7 @@ const SHELL = [
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
   'modules/article-words.mjs',
+  'modules/day-articles.mjs',
   // the pictures' record only: a picture is fetched, and then kept, when its word is opened
   'modules/word-art.mjs',
   'word-art/index.json',

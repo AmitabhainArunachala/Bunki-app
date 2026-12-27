@@ -33,6 +33,10 @@ test('Recheck recorded-only article availability once the current reader actuall
   refresh(row, prose);
   await run();
   assert.equal(calls.length, 1);
+  // At an address without a voice the row is built hidden: before the prose there is no text its recordings could cover.
+  refresh({ isConnected: true, hidden: true, dataset: {} }, prose);
+  await run();
+  assert.equal(calls.length, 2);
 });
 test('A silent article gets a readable status without inheriting the floating player. Empty plans do not offer play', () => {
   const layer = corridorDeclarations('modules/voice-layer.mjs', ['installVoiceLayer']);

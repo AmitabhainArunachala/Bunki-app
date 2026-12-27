@@ -24,6 +24,9 @@ class N {
   get textContent() {
     return this._text + this.children.map((n) => n.textContent).join('');
   }
+  get childElementCount() {
+    return this.children.filter((child) => child.tagName !== '#TEXT').length;
+  }
   append(...nodes) {
     this.children.push(
       ...nodes.map((n) => (typeof n === 'string' ? document.createTextNode(n) : n)),
@@ -311,19 +314,18 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
   assert.ok(checked.includes('（V4）町から町へ。'));
   assert.equal(node(host, 'listen-origin'), undefined);
   assert.equal(node(host, 'listen-target'), undefined);
-  // Layer loads with only origin recorded: syncListen reveals listen-origin in exact order (before next).
+  // Each sentence owns its read and listen controls. The page turn follows both groups.
+  const actionRows = () =>
+    walk(host)
+      .filter((x) => x.attr.class === 'pl-actions' || x.attr.class === 'pl-turn')
+      .map((row) => row.children.map((x) => x.id));
   allowed = new Set([filmOrigin.passage]);
   control.syncListen();
-  const row = walk(host).find((x) => x.attr.class === 'pl-actions');
-  assert.deepEqual(
-    row.children.map((x) => x.id),
-    [
-      'page-light-read-origin',
-      'page-light-read-target',
-      'page-light-listen-origin',
-      'page-light-next',
-    ],
-  );
+  assert.deepEqual(actionRows(), [
+    ['page-light-read-origin', 'page-light-listen-origin'],
+    ['page-light-read-target'],
+    ['page-light-back', 'page-light-next'],
+  ]);
   const revealedOrigin = node(host, 'listen-origin');
   assert.equal(revealedOrigin.getAttribute('data-excerpt-idle'), revealedOrigin.textContent);
   // Idempotent syncListen keeps the exact DOM node without duplicating buttons.
@@ -334,19 +336,15 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
   assert.equal(events.at(-1)[0], 'hear');
   assert.equal(events.at(-1)[1], filmOrigin);
   assert.match(events.at(-1)[1].quote, /（V4）/u);
-  // When target also becomes playable, syncListen reveals listen-target between listen-origin and next.
+  // When the target becomes playable its button appears beside its own passage.
   allowed = new Set([filmOrigin.passage, to.passage]);
   control.syncListen();
-  assert.deepEqual(
-    row.children.map((x) => x.id),
-    [
-      'page-light-read-origin',
-      'page-light-read-target',
-      'page-light-listen-origin',
-      'page-light-listen-target',
-      'page-light-next',
-    ],
-  );
+  const bothPlayable = [
+    ['page-light-read-origin', 'page-light-listen-origin'],
+    ['page-light-read-target', 'page-light-listen-target'],
+    ['page-light-back', 'page-light-next'],
+  ];
+  assert.deepEqual(actionRows(), bothPlayable);
   // Retiring the focused origin button shifts focus cleanly to the remaining listen-target button.
   revealedOrigin.focus();
   assert.equal(document.activeElement, revealedOrigin);
@@ -354,28 +352,15 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
   control.syncListen();
   assert.equal(node(host, 'listen-origin'), undefined);
   assert.equal(document.activeElement, node(host, 'listen-target'));
-  // Also verify insertBefore zero-churn insertion path (real browser DOM).
-  row.insertBefore = (child, ref) => {
-    const i = row.children.indexOf(ref);
-    if (i < 0) return row.appendChild(child);
-    row.children.splice(i, 0, child);
-    child.parentNode = row;
-    return child;
-  };
+  // Reinstating the origin preserves the other controls and current focus.
+  const listenTargetBefore = node(host, 'listen-target');
   const readOriginBefore = node(host, 'read-origin');
   const nextBefore = node(host, 'next');
   allowed = new Set([filmOrigin.passage, to.passage]);
   control.syncListen();
-  assert.deepEqual(
-    row.children.map((x) => x.id),
-    [
-      'page-light-read-origin',
-      'page-light-read-target',
-      'page-light-listen-origin',
-      'page-light-listen-target',
-      'page-light-next',
-    ],
-  );
+  assert.deepEqual(actionRows(), bothPlayable);
+  assert.equal(node(host, 'listen-target'), listenTargetBefore);
+  assert.equal(document.activeElement, listenTargetBefore);
   assert.equal(node(host, 'read-origin'), readOriginBefore);
   assert.equal(node(host, 'next'), nextBefore);
   control.destroy();

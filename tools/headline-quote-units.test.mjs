@@ -131,3 +131,134 @@ test('at 36 px in 640 px the first title keeps both quotes whole and does not ov
   expect(seen.lines.some((line) => line.includes('「成熟ノード」と'))).toBe(true);
   expect(seen.lines.some((line) => line.includes('「2ナノ」'))).toBe(true);
 });
+
+// A word's card ends with one line of the word's own sentence. The card is seated beside its word in the same step it is
+// made, so that line must have its final height at once: with a break allowed at each word's edge Chromium set it in five
+// lines until the next frame, the card was measured about 80 px too tall, and the text under the tapped word moved that
+// much too far (2026-12-27). The actual row and the actual el() are lifted and set with the app's own styles.
+const row = corridorDeclarations('corridor.js', [
+  'el',
+  'JA_FLOW_SKIP',
+  'jaFlowCache',
+  'jaFlow',
+  'jaNowrapQueue',
+  'queueJaNowrap',
+  'readerSentenceRow',
+]);
+const SENTENCE =
+  '共和国の議会は、来年の春から全国の小学校と中学校で新しい時間割をためすことを、長い話し合いのあとで決めた。';
+
+const setRow = (sentence) => `(async () => {
+  document.documentElement.dataset.room = 'reader';
+  document.body.dataset.view = 'reader';
+  document.body.innerHTML = '<div id="mini"></div>';
+  const card = document.getElementById('mini');
+  Object.assign(card.style, { position: 'fixed', left: '16px', top: '100px', width: '358px', animation: 'none' });
+  await document.fonts.ready;
+  var jaRuleReady = true;
+  const tx = (ja, en) => en, queueJaFit = () => {}, S = {}, sentencePracticeModule = null, miniAnchor = null;
+  const teacherSentence = () => ({ quote: ${JSON.stringify(sentence)}, start: 0, end: 1, index: 0, p: { tokens: [{ s: ${JSON.stringify(sentence)} }] } });
+  const readerTicketOrdinary = () => false, recordWritable = () => true, aiKey = () => '', sentenceKept = () => false;
+  const saveOne = () => document.createElement('button'), readerSpeakEligible = () => false;
+  ${rule}
+  ${row}
+  const height = () => card.querySelector('.mini-sentence-wrap').getBoundingClientRect().height;
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  card.append(readerSentenceRow({}, 0));
+  const first = height();
+  for (let i = 0; i < 4; i += 1) await frame();
+  const quote = card.querySelector('.mini-sentence-quote');
+  return { first, settled: height(), text: quote.textContent, lang: quote.lang, white: getComputedStyle(quote).whiteSpace,
+    cut: quote.scrollWidth > quote.clientWidth };
+})()`;
+
+test('the sentence line of a word card has its final height in the step that makes it', async () => {
+  const seen = await host.page.evaluate(setRow(SENTENCE));
+  expect(seen).toMatchObject({ text: SENTENCE, lang: 'ja', white: 'nowrap', cut: true });
+  expect(seen.settled).toBeGreaterThan(40);
+  expect(seen.first).toBe(seen.settled);
+});
+
+// A word's card that lacks only a few px of room beside its word: the text moves by just those and the card stands whole
+// (its last row, "Study this sentence", stood under the cut for 2 to 6 px at 393 x 852; 2026-12-27). At most 24 px; more
+// than that keeps the cut below the kanji rows, and nothing moves. The actual placeFloating seats a card of the app's own
+// bands over a word in a scrolling page.
+const seat = corridorDeclarations('corridor.js', [
+  'rowCut',
+  'MINI_FADE',
+  'MINI_FADE_ROWS',
+  'MINI_INK',
+  'fadeCut',
+  'placeFloating',
+  'mustShowHeight',
+  'roomForCard',
+]);
+const ink = corridorDeclarations('modules/study-host.mjs', ['cardInk']);
+
+/** Seats the card over a word that leaves it `short` px less than its whole height, the page `scrolled` px down. */
+const seatCard = (short, scrolled = 600) => `(async () => {
+  document.documentElement.dataset.room = 'reader';
+  document.body.dataset.view = 'reader';
+  document.body.innerHTML = '<div id="app"></div><main id="reader" style="position:absolute;top:0;left:0;width:390px;height:4000px;max-width:none;overflow:visible"><span class="tok" style="position:absolute;left:150px;height:24px;width:48px">正月</span></main></div>'
+    + '<nav id="primary-tabs" style="position:fixed;left:0;right:0;height:90px;bottom:auto"></nav>'
+    + '<div id="mini" class="is-compact"><div class="mini-head"><div class="mini-head-text"><b class="mini-word">正月</b><span class="mini-gloss">New Year</span></div></div>'
+    + '<div class="mini-actions"><button class="mini-take">Save</button></div>'
+    + '<div class="mini-web"><div class="mini-band-head">KANJI</div><div class="mini-kanji"><button class="mini-kanji-row"><span class="mini-kanji-glyph">正</span></button><button class="mini-kanji-row"><span class="mini-kanji-glyph">月</span></button></div></div>'
+    + '<div class="mini-sentence-wrap"><button class="mini-sentence-open" style="min-height:80px">Study this sentence</button></div></div>';
+  Object.assign(document.documentElement.style, { scrollBehavior: 'auto', height: 'auto', overflow: 'auto' });
+  Object.assign(document.body.style, { height: '4000px', overflow: 'visible' });
+  await document.fonts.ready;
+  const S = { view: 'reader', stack: [] }, ladderVisit = null, recordEpoch = 0;
+  const frameFoot = () => 0, layersMarkTop = () => null, markCardMore = () => {}, revealFloatingFocus = () => {};
+  const slipScroller = () => 'window', pageCutAllowed = () => false, checkReaderGlide = () => {};
+  ${ink}
+  ${seat}
+  const card = document.getElementById('mini'), word = document.querySelector('.tok');
+  card.style.animation = 'none';
+  const whole = card.getBoundingClientRect().height;
+  scrollTo(0, ${scrolled});
+  // the frame's edge is 8 px, the card stands 10 px over its word
+  word.style.top = (8 + whole - ${short} + 10 - document.getElementById('reader').getBoundingClientRect().top) + 'px';
+  // the tabs stand 150 px under the word: less room below it than above it, and far too little for the card
+  document.getElementById('primary-tabs').style.top = word.getBoundingClientRect().bottom + 150 + 'px';
+  const before = word.getBoundingClientRect();
+  card._kept = { anchor: word };
+  placeFloating(card, before);
+  const box = card.getBoundingClientRect(), after = word.getBoundingClientRect(), last = card.querySelector('.mini-sentence-open').getBoundingClientRect();
+  return { room: Math.round((before.top - 18 - whole) * 10) / 10, moved: after.top - before.top, glide: card.dataset.glide ?? null,
+    cut: card.classList.contains('is-cut'), rowShown: last.bottom <= box.bottom + 0.5 && last.height > 20, clear: box.bottom <= after.top || box.top >= after.bottom };
+})()`;
+
+test('a card short of a few px of room stands whole: the text moves by those, 24 px at the most', async () => {
+  for (const short of [2, 6, 24]) {
+    const seen = await host.page.evaluate(seatCard(short));
+    expect(seen).toMatchObject({ room: -short, cut: false, rowShown: true, clear: true });
+    expect(seen.moved).toBeGreaterThanOrEqual(short);
+    expect(seen.moved).toBeLessThan(short + 1.01);
+    expect(Number(seen.glide)).toBe(-seen.moved);
+  }
+});
+
+test('with room for the whole card, more than 24 px short, or no way to scroll, the text stands still', async () => {
+  expect(await host.page.evaluate(seatCard(0))).toMatchObject({
+    moved: 0,
+    glide: null,
+    cut: false,
+    rowShown: true,
+  });
+  expect(await host.page.evaluate(seatCard(26))).toMatchObject({
+    moved: 0,
+    glide: null,
+    cut: true,
+    rowShown: false,
+    clear: true,
+  });
+  // the page's own top: the text can't come down, so the card is cut as before
+  expect(await host.page.evaluate(seatCard(6, 0))).toMatchObject({
+    moved: 0,
+    glide: null,
+    cut: true,
+    rowShown: false,
+    clear: true,
+  });
+});

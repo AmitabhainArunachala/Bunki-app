@@ -187,7 +187,9 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
   // P4 precedes a5: malformed/future/oversize import cannot be laundered by retirement.
   if(!['absent','valid'].includes(rootQuality))return held('invalid-root-hold');
   if(rootQuality==='absent'){
-   if(auth.everCreated)return held('missing-root-hold');
+   // A restore replaces the whole record, and a backup from before the journey (1.2.3) brings no root. A root is missing only
+   // when one was created since the latest restore, or ever where nothing was restored.
+   if(auth.latestRestore?auth.activated.length:auth.everCreated)return held('missing-root-hold');
    root=fresh(auth);if(!(yield* write(root,'bootstrap',{control:true})))return inspect();
    return held('cold-activation');
   }

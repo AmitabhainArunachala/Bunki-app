@@ -1,5 +1,6 @@
 /** Actual rest/wake controls must refresh the mirror when only card identities change. */
 import { openShelfDoor } from './shelf-tools-support.mjs';
+import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
@@ -56,7 +57,8 @@ try {
       assert.deepEqual(await displayed(page), ['word:天気']);
       const before = await snapshot(page, engine, 'before');
       result.initial = { displayed: await displayed(page), native: before.file, sha256: before.sha256 };
-      await page.locator('#tray').click();
+      // Today's door is the tab since the gate frame of 2026-11-10 (81480a673); the bookmark #tray stands only without tabs
+      await visitToday(page);
       const school = page.locator('.tray-line').filter({ has: page.locator('.w', { hasText: /^学校$/u }) });
       const weather = page.locator('.tray-line').filter({ has: page.locator('.w', { hasText: /^天気$/u }) });
       await school.getByRole('button', { name: 'wake this card', exact: true }).click();

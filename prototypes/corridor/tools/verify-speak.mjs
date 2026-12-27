@@ -63,6 +63,7 @@ import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { startMockPartner } from './speak-mock-partner.mjs';
+import { SPEAK_PROFILE } from '../modules/nihongo-speech/audio/speak-keys.mjs';
 import * as core from '../speak-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -94,7 +95,7 @@ const FAULTS = {
     to: "      const evidence = found.map((f) => [Date.now(), 'sensei', f.subjectType + ':' + f.subject, f.polarity, f.code, xid]);" },
   // Codex at acb125d2, the six groups: each fix with its own witness
   'late-opening-voice': { file: 'speak.js', witness: { S17: /Back while the opening waits/u },
-    from: '      if (epoch !== st.epoch || s !== st.session || s.ended) return;\n      voiceLine(line);', to: "      if (s !== st.session) void host.sayLine({ sentences: voiceLine(line), conversation: s.id });" },
+    from: '      if (epoch !== st.epoch || s !== st.session || s.ended) return false;\n      voiceLine(line);', to: "      if (s !== st.session) void host.sayLine({ sentences: voiceLine(line), conversation: s.id });" },
   'queued-voice': { file: 'speak.js', witness: { S17: /sentence two/u },
     // End lets the queued second sentence escape after stopping the first.
     from: '    abortRequests();\n    s.ended = true;',
@@ -120,7 +121,7 @@ const FAULTS = {
     from: "    const targetKana = tokened ? readingOf(line) : tr.targetKana || '';", to: '    const targetKana = readingOf(line);' },
   // the Save takes the whole token (Codex: the surface was dropped before R could derive identity). Since Hfix-1A the Save
   // is the word's own slip's, drawn from the token Kore's line renders for it: here it gets the base alone
-  'token-dropped': { file: 'corridor.js', witness: { S5: /whole token he touched/u },
+  'token-dropped': { file: 'modules/voice.mjs', witness: { S5: /whole token he touched/u },
     from: '    renderSentenceTokens(container, [{ s, b, r, c: true, f }], { contextId });', to: "    renderSentenceTokens(container, [{ s: b, b, r: '', c: true, f }], { contextId });" },
   'blob-kept': { file: 'speak.js', witness: { S12: /plays on, not only starts/u },
     // Keep the binding checks and shared player. Change only the URL of the saved media it receives.
@@ -140,7 +141,7 @@ const FAULTS = {
   'ended-no-shadow': { file: 'speak.js', witness: { S23: /after End/u },
     from: "    const open = () => !s.ended || mode === 'shadow';", to: '    const open = () => !s.ended;' },
   overlap: { file: 'speak.js', witness: { S22: /never overlap/u },
-    from: '    if (st.turnBusy) return false;\n    const token = ++st.turnToken;', to: '    const token = ++st.turnToken;' },
+    from: '    if (st.turnBusy || st.waitingForOpening) return false;\n    const token = ++st.turnToken;', to: '    if (st.waitingForOpening) return false;\n    const token = ++st.turnToken;' },
 };
 
 // Only these exact additional rows are necessary consequences of the named fault. The primary witness remains
@@ -148,9 +149,9 @@ const FAULTS = {
 const DOWNSTREAM = {
   'no-gate': { S4: ['a planted word said unaided is prod-gap 3', "the room's gate and the sensei mine's gate agree on one fixture"] },
   'settings-claim': { S19: ['and when the device takes them, Saved — the key and the limit are both held'] },
-  'device-voice': { S9: ['a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device'] },
-  'charon-main': { S9: ["with V's lock in the app, the room voices in the lock's model, not its own pin",
-    'a two-person scene uses Charon only for the second character', 'a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device'] },
+  'device-voice': { S9: ['a failed voice shows the reason, never Charon or the device'] },
+  'charon-main': { S9: ["the archive uses the app model, not its own pin, and playback keeps the approved profile",
+    'a two-person scene uses Charon only for the second character', 'a failed voice shows the reason, never Charon or the device'] },
   'auto-save': { S8: ['FSRS untouched: no review row, no card state', 'Save, then the pick of Review, makes the card'] },
   'mic-on-entry': { S3: ['the ring opens to listen on its own after her line, and only then asks for the microphone',
     'every take ends with all tracks stopped', 'leaving the room stops every track'] },
@@ -330,6 +331,7 @@ const BRIDGE = `
     reader: async (id) => { const p = D.passages.find((x) => x.id === id); await ensureArticle(p); openPassage(id); },
     back: () => back(),
     voiceReady: () => !!voiceLayer,
+    voiceStatus: () => voiceLayer?.status(),
     owned: () => !!recAudioEl || !!voiceLayer?.ownsLine(),
     // while her voice is actually sounding, is it the app's one playback owner? null between sentences (nothing sounds)
     ownedNow: () => {
@@ -393,13 +395,13 @@ function seedRecord(plant) {
   };
 }
 
-async function newRoom(browser, { paired = false, plant = false, key = true, cap = 10, usd = 0, reducedMotion = 'no-preference', deny = false, video = null, theme = null, mirror = null } = {}) {
+async function newRoom(browser, { voice = false, plant = false, key = true, cap = 10, usd = 0, reducedMotion = 'no-preference', deny = false, video = null, theme = null, mirror = null } = {}) {
   // the runner's own control (SPEAK_NEGATIVES_BREAK_SETUP=1): a case whose setup fails must count as not run, never a kill
   if (process.env.SPEAK_BREAK_SETUP === '1') throw new Error('the room could not be set up (the runner\'s control)');
   const context = await browser.newContext({ ...PHONE, reducedMotion, ...(video ? { recordVideo: { dir: video, size: { width: 390, height: 844 } } } : {}) });
   const f = { context, page: null, console: [], requests: [], errors: [] };
   await silenceBrowserAudio(context);
-  const base = engines.origin;
+  const base = voice ? engines.voiceOrigin : engines.origin;
   // the site: corridor.js carries the test's hands; a fault serves its one-line mutant; nothing leaves 127.0.0.1
   await context.route((url) => url.origin !== base && url.origin !== engines.mock.origin, (route) => {
     const request = route.request();
@@ -428,12 +430,12 @@ async function newRoom(browser, { paired = false, plant = false, key = true, cap
       content: [{ type: 'text', text: JSON.stringify(fixture) }],
       stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }) });
   });
-  await context.route((url) => url.origin === base && /\/(corridor\.js|speak\.js|speak-core\.mjs|rooms\/speak\.css)$/u.test(url.pathname), async (route) => {
+  await context.route((url) => url.origin === base && /^\/(corridor\.js|speak\.js|speak-core\.mjs|rooms\/speak\.css|modules\/voice\.mjs)$/u.test(url.pathname), async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\//u, '');
-    const name = path.split('/').pop();
+    const name = path === 'rooms/speak.css' ? 'speak.css' : path;
     // SPEAK_OVERLAY_SOURCE=1 (development only, marked in the receipt): the room's own files come from the worktree
     let body = OVERLAY ? readFileSync(join(SOURCE, path), 'utf8') : await (await route.fetch()).text();
-    if (FAULT && FAULT.file === name) {
+    if (FAULT && FAULT.file === path) {
       assert.equal(body.split(FAULT.from).length, 2, `fault anchor must occur once in ${name}`);
       const before = createHash('sha256').update(body).digest('hex');
       body = body.replace(FAULT.from, FAULT.to);
@@ -473,7 +475,8 @@ async function newRoom(browser, { paired = false, plant = false, key = true, cap
         this.addEventListener('ended', () => { spy.ends = (spy.ends || 0) + 1; spy.advanced = Math.max(spy.advanced || 0, this.currentTime || 0, Number.isFinite(this.duration) ? this.duration : 0); });
         this.addEventListener('error', () => { spy.mediaErrors = [...(spy.mediaErrors || []), this.error?.code || 0]; });
       }
-      spy.plays.push({ at: performance.now(), src: String(this.currentSrc || this.src || '').slice(0, 24), rate: this.playbackRate });
+      // currentSrc can still be the previous clip until resource selection runs.
+      spy.plays.push({ at: performance.now(), src: String(this.src || this.currentSrc || '').slice(0, 24), rate: this.playbackRate });
       return realPlay.apply(this, args);
     };
     // device storage that can refuse: the meter's write, the key's write, the key's removal (inert unless a case asks)
@@ -559,16 +562,14 @@ async function newRoom(browser, { paired = false, plant = false, key = true, cap
   page.on('request', (request) => f.requests.push(request.url()));
   await page.goto(`${base}/index.html`);
   await page.waitForFunction(() => window.__SPEAK_TEST__?.ready(), null, { timeout: 30000 });
-  if (paired) {
-    // Pair the real client in this disposable context. The conversation key alone grants no voice.
+  if (voice) {
     await page.waitForFunction(() => window.__SPEAK_TEST__.voiceReady());
-    const ok = await page.evaluate(async ({ code, origin }) => {
+    const ready = await page.evaluate(async () => {
       const { activeVoiceLayer } = await import(new URL(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs', document.baseURI).href);
       const { client } = activeVoiceLayer();
-      const result = await client.pair({ learner: 'speak-fixture', code: code + ' server: ' + origin });
-      return result.ok && client.paired() && client.origin() === origin;
-    }, { code: engines.mock.voiceCode(), origin: engines.mock.origin });
-    assert.equal(ok, true, 'synthetic voice pairing succeeded');
+      return client.origin() === location.origin && await client.discover();
+    });
+    assert.equal(ready, true, 'the app discovers the voice service on its own origin');
   }
   return f;
 }
@@ -622,7 +623,10 @@ async function enter(page, scene = null) {
     throw new Error(`entering the room: ${String(error.message).split('\n')[0]} · ${await diag(page)}`);
   }
 }
-async function opened(page) {
+// Entry and scene selection stay local. Only a deliberate tap requests a first line.
+async function startTalk(page) {
+  await until(page, "s.session && !s.session.lines.length && s.phase === 'rest' && !s.layer");
+  await ring(page).click();
   await until(page, "s.session && s.session.lines.some((l) => l.kind === 'opening')");
 }
 const ensoLocator = (page) => page.locator('#speak-enso');
@@ -650,12 +654,10 @@ const ring = (page) => ({
 async function talk(page, clip, holdMs = 1800, { expectReply = true, mockClip = clip } = {}) {
   engines.mock.set({ clip: mockClip });
   await page.evaluate((c) => { window.__SPEAK_SPY__.clip = c; }, clip);
-  let s = await T(page).snap();
-  if (s.phase !== 'listening') {
-    if (s.phase === 'speaking') await until(page, "s.phase === 'listening'", 20000);
-    else { await ring(page).click(); await until(page, "s.phase === 'listening' && s.take", 20000); }
-  }
-  await until(page, 's.take', 10000);
+  // A pending opening (including its archive write) starts the microphone itself.
+  // A second tap during that handoff can stop the newly opened microphone.
+  if ((await T(page).snap()).phase === 'rest') await ring(page).click();
+  await until(page, "s.phase === 'listening' && s.take", 20000);
   const before = (await T(page).snap()).session.lines.length;
   await page.waitForTimeout(holdMs);
   await ring(page).click();
@@ -747,20 +749,15 @@ const CASES = {
       check('with no key, the ensō is drawn open', (await ring(f.page).getAttribute('data-phase')) === 'open');
       await f.context.close();
     }
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     try {
       const n = engines.mock.requests.length;
       await enter(page);
-      await opened(page);
+      await until(page, 's.session');
       await page.waitForTimeout(1500);
-      const reqs = mockSince(n);
-      const brains = reqs.filter((r) => r.kind === 'brain');
-      const voices = reqs.filter((r) => r.kind === 'voice');
-      const openingSentences = core.splitSentences((await T(page).snap()).session.lines[0].text).length;
-      check('entering makes only the opening line\'s requests: its text, then its voice', brains.length === 1 && brains[0].mode === 'open' && voices.length === openingSentences && reqs.every((r) => r.kind),
-        reqs.map((r) => `${r.kind}:${r.mode || r.voiceName}`).join(' '));
-      check('no audio leaves the phone on entry', brains.every((r) => !r.body.contents.at(-1).parts.some((p) => p.inlineData)));
+      check('entering with a key sends no conversation or voice request',
+        !mockSince(n).length && !(await T(page).snap()).session.lines.length, `requests ${mockSince(n).length}`);
       const spy = await T(page).spy();
       check('nothing plays before his first tap', spy.plays.length === 0, `plays ${spy.plays.length}`);
       check('the device voice is never asked', spy.speech === 0, `speech ${spy.speech}`);
@@ -778,15 +775,28 @@ const CASES = {
       const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && document.querySelector('.speak-room')?.contains(a.effect?.target)).map((a) => a.animationName || a.constructor.name));
       check('nothing animates at rest', moving.length === 0, moving.join(','));
       check('the ring is at rest, unpressed', (await ring(page).getAttribute('data-phase')) === 'rest' && (await ring(page).getAttribute('aria-pressed')) === 'false');
-      // his first tap: her line plays through the one owner
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.phase === 'speaking' || s.phase === 'listening'", 10000);
       await settled(page);
+      const reqs = mockSince(n);
+      const brains = reqs.filter((r) => r.kind === 'brain');
+      const voices = reqs.filter((r) => r.kind === 'voice');
+      const openingSentences = core.splitSentences((await T(page).snap()).session.lines[0].text).length;
+      check('the first tap requests only the opening text, then its voice',
+        brains.length === 1 && reqs[0] === brains[0] && brains[0].mode === 'open' &&
+        voices.length === openingSentences && voices.length > 0 && reqs.length === 1 + voices.length,
+        reqs.map((r) => `${r.kind}:${r.mode || r.voiceName}`).join(' '));
+      check('no audio leaves the phone to request the opening', brains.length === 1 &&
+        !brains[0].body.contents.at(-1).parts.some((p) => p.inlineData));
       const after = await T(page).spy();
-      // the first play is the 50 ms silence that unlocks the one element (iOS); her line is the play after it
-      const asked = mockSince(n).filter((r) => r.kind === 'voice');
-      check('his first tap unlocks the voice and plays her opening', asked.length === openingSentences &&
-        asked.every((r) => r.authorized && r.inputKeyMatches && r.status === 200) && after.plays.length >= 2 && after.plays.slice(1).some((p) => p.src.startsWith('blob:')), JSON.stringify(after.plays.slice(0, 3)));
+      // The silent priming WAV lasts 50 ms. Require real playback beyond it.
+      const advanced = await page.evaluate(() => window.__SPEAK_SPY__.advanced || 0);
+      check('his first tap unlocks the voice and plays her opening', voices.length === openingSentences &&
+        voices.every((r) => r.transport === 'same-origin' && r.origin === engines.voiceOrigin &&
+          !r.sentAuthorization && r.inputKeyMatches && r.status === 200) &&
+        after.plays.length >= 2 && advanced > 0.2 && after.plays.slice(1).some((p) => p.src.startsWith('blob:')),
+        JSON.stringify({ advanced, plays: after.plays.slice(0, 4), voices: voices.map((r) =>
+          [r.origin, r.inputKeyMatches, r.sentAuthorization, r.status]) }));
       check('still no device voice after a line was spoken', after.speech === 0, `speech ${after.speech}`);
     } finally { await f.context.close(); }
   },
@@ -796,10 +806,10 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await until(page, 's.session');
       await page.waitForTimeout(600);
       check('getUserMedia is never called on entry', (await T(page).spy()).gum === 0, `calls ${(await T(page).spy()).gum}`);
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.phase === 'listening' && s.take", 20000);
       const during = await T(page).spy();
       check('the ring opens to listen on its own after her line, and only then asks for the microphone', during.gum === 1 && during.tracks.every((x) => x === 'live'), JSON.stringify(during.tracks));
@@ -819,8 +829,7 @@ const CASES = {
     const g = await newRoom(browser, { deny: true });
     try {
       await enter(g.page);
-      await opened(g.page);
-      await ring(g.page).click();
+      await startTalk(g.page);
       await until(g.page, "s.status === 'mic-denied'", 20000);
       const typed = await g.page.locator('.speak-type-input').count();
       check('a denied microphone leads to one plain line and the typed way', typed === 1 && (await g.page.locator('.speak-status-t').count()) === 1);
@@ -833,11 +842,11 @@ const CASES = {
   },
 
   async S4(browser) {
-    const f = await newRoom(browser, { paired: true, plant: true });
+    const f = await newRoom(browser, { voice: true, plant: true });
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       const before = await T(page).record();
       const commitsBefore = (await page.evaluate(() => window.__SPEAK_TEST__.commits())).length;
       const n = engines.mock.requests.length;
@@ -903,7 +912,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1500);
       await settled(page);
       const bare = await page.evaluate(() => {
@@ -994,13 +1003,12 @@ const CASES = {
   },
 
   async S6(browser) {
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
       engines.mock.set({ voiceDelayMs: 0 });
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.phase === 'speaking'", 10000);
       await page.evaluate((uri) => window.__SPEAK_TEST__.otherSound(uri), SILENT_WAV);
       await until(page, "s.phase !== 'speaking'", 5000);
@@ -1019,11 +1027,13 @@ const CASES = {
   },
 
   async S7(browser) {
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
+      // While the opening plays the ring says Speaking, even with Bridge selected.
+      await until(page, "s.phase === 'listening' && s.take", 20000);
       await page.locator('[data-foot="bridge"]').click();
       await until(page, "s.mode === 'bridge'");
       const label = () => page.locator('.speak-enso-label').textContent();
@@ -1061,7 +1071,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       // the record as the talk begins: nothing he reached for may be kept without his tap, during the talk or after
       const start = await T(page).record();
       await talk(page, '003', 1500);
@@ -1091,22 +1101,26 @@ const CASES = {
   },
 
   async S9(browser) {
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     try {
       const n = engines.mock.requests.length;
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '000', 1200);
       await settled(page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
       // the voice is the app's route: one approved profile for every line, never the lock's retired TTS model
-      check('every voice request names the lock\'s model', voices.length >= 2 && new Set(voices.map((r) => r.model)).size === 1 && voices[0].model !== SITE_LOCK.model,
+      check('every voice request uses the approved speech profile', voices.length >= 2 && voices.every((r) =>
+        r.model === SPEAK_PROFILE.model && r.transport === 'same-origin' && r.inputKeyMatches && r.status === 200),
         [...new Set(voices.map((r) => r.model))].join(','));
       // the tutor's one key, and so one voice, for every line of the talk
       check('every line in a one-person scene is said by Kore', voices.every((r) => r.voiceKey === TUTOR_KEY) && new Set(voices.map((r) => r.voiceName)).size === 1,
         [...new Set(voices.map((r) => `${r.voiceKey}/${r.voiceName}`))].join(','));
-      check('a reading trap is said in kana (令和8年 → ねん)', voices.some((r) => r.text.includes('ねん') && !r.text.includes('年')), voices.map((r) => r.text).join(' | '));
+      const transcript = (await T(page).snap()).session.lines.at(-1).text;
+      check('a reading trap is said in kana (令和8年 → ねん)', transcript.startsWith('令和8年の秋ですね。') &&
+        voices.some((r) => r.text === '令和8ねんの秋ですね。') && voices.every((r) => !r.text.includes('令和8年')),
+        voices.map((r) => r.text).join(' | '));
       const spy = await T(page).spy();
       check('the device voice is never asked', spy.speech === 0, `speech ${spy.speech}`);
     } finally { await f.context.close(); }
@@ -1116,24 +1130,28 @@ const CASES = {
     const [mainId, secondId] = [SITE_LOCK_FILE?.voices?.main?.id || 'main', SITE_LOCK_FILE?.voices?.second?.id || 'second'];
     const mirror = { model: other, voices: { [mainId]: SITE_LOCK_FILE?.voices?.main?.prebuilt || 'Main', [secondId]: SITE_LOCK_FILE?.voices?.second?.prebuilt || 'Second' },
       main: mainId, second: secondId, roles: { narrator: mainId, word: mainId, example: mainId, 'speaker-b': secondId } };
-    const m = await newRoom(browser, { paired: true, mirror });
+    const m = await newRoom(browser, { voice: true, mirror });
     try {
       const n = engines.mock.requests.length;
       await enter(m.page);
-      await opened(m.page);
+      await startTalk(m.page);
       await talk(m.page, '003', 1000);
       await settled(m.page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
-      // the lock no longer reaches the voice: another model in the app's mirror leaves every line on the route, in the tutor's key
-      check('with V\'s lock in the app, the room voices in the lock\'s model, not its own pin', voices.length >= 2 && voices.every((r) => r.model !== other && r.voiceKey === TUTOR_KEY),
+      // The room records its configured model, while the voice service chooses its own approved profile.
+      const turns = await m.page.evaluate(() => window.__SPEAK_TEST__.archive('speak'));
+      const models = turns.filter((r) => r.role === 'app').map((r) => JSON.parse(r.content).voice?.model);
+      check('the archive uses the app model, not its own pin, and playback keeps the approved profile',
+        models.includes(other) && other !== SITE_LOCK.model && voices.length >= 2 &&
+        voices.every((r) => r.model === SPEAK_PROFILE.model && r.voiceKey === TUTOR_KEY && r.status === 200),
         [...new Set(voices.map((r) => `${r.model}/${r.voiceKey}`))].join(','));
     } finally { await m.context.close(); }
     // the two-person scene: Charon only as the second character
-    const g = await newRoom(browser, { paired: true });
+    const g = await newRoom(browser, { voice: true });
     try {
       const n = engines.mock.requests.length;
       await enter(g.page, { id: 'two-shelf' });
-      await opened(g.page);
+      await startTalk(g.page);
       await talk(g.page, '001', 1200);
       await settled(g.page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
@@ -1146,11 +1164,10 @@ const CASES = {
         second.every((r) => tutor.every((t) => t.voiceName !== r.voiceName)), voices.map((r) => `${r.voiceKey}/${r.voiceName}:${r.text}`).join(' | '));
     } finally { await g.context.close(); }
     // a failed voice: the line is visibly silent — never Charon, never the device
-    const h = await newRoom(browser, { paired: true });
+    const h = await newRoom(browser, { voice: true });
     try {
       await enter(h.page);
-      await opened(h.page);
-      await ring(h.page).click();
+      await startTalk(h.page);
       await until(h.page, "s.phase === 'listening' && s.take", 20000);
       engines.mock.set({ fault: 'voice-fail' });
       const n = engines.mock.requests.length;
@@ -1158,15 +1175,21 @@ const CASES = {
       await until(h.page, 's.session.lines.at(-1).silent', 15000);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
       const spy = await T(h.page).spy();
-      check('a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device',
-        (await h.page.locator('.speak-line:last-child .speak-silent').count()) === 1 && voices.every((r) => r.voiceKey === TUTOR_KEY) && spy.speech === 0,
+      const note = h.page.locator('.speak-line:last-child .speak-no-voice[role="status"]');
+      check('a failed voice shows the reason, never Charon or the device',
+        await note.isVisible() && /読み上げられませんでした|couldn't be read aloud/u.test(await note.innerText()) &&
+        voices.length === 1 && voices[0].status === 500 && voices[0].voiceKey === TUTOR_KEY && spy.speech === 0,
         `voices ${voices.map((r) => r.voiceKey).join(',')} · speech ${spy.speech}`);
-      // the model gone (Nov 17): one plain line, and the voice stops
+      // After a 404 the shared voice layer disables dynamic speech for the rest of the page.
       engines.mock.set({ fault: 'voice-gone' });
+      const gone = engines.mock.requests.length;
       await talk(h.page, '005', 900);
-      const retired = await until(h.page, 's.voiceRetired', 15000).then(() => true, () => false);
-      check('model not found: "Kore\'s voice is being replaced", and the voice stops', retired && (await T(h.page).snap()).status === 'voice-replaced',
-        JSON.stringify({ retired, status: (await T(h.page).snap()).status }));
+      await waitPage(h.page, () => window.__SPEAK_TEST__.voiceStatus().blocked === 'not-in-release', null, 15000, 'S9 route unavailable');
+      const missing = mockSince(gone).filter((r) => r.kind === 'voice');
+      check('a missing voice route stops speech for this page and leaves one visible notice',
+        missing.length === 1 && missing[0].status === 404 &&
+        await h.page.locator('.speak-line .speak-no-voice[role="status"]').isVisible(),
+        JSON.stringify(missing.map((r) => r.status)));
       engines.mock.set({ fault: null });
       const m = engines.mock.requests.length;
       await talk(h.page, '000', 900);
@@ -1180,7 +1203,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       engines.mock.set({ fault: 'english' });
       const n = engines.mock.requests.length;
       await talk(page, '003', 1000);
@@ -1207,7 +1230,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1200);
       await settled(page);
       await talk(page, '004', 1200);
@@ -1226,7 +1249,7 @@ const CASES = {
       await page.locator('.speak-scene-door').click();
       await until(page, "s.layer === 'scenes'", 5000);
       await page.locator('.speak-scene').last().click();
-      await until(page, "s.session && s.session.lines.some((l) => l.kind === 'opening')", 15000);
+      await startTalk(page);
       const open = mockSince(n).find((r) => r.kind === 'brain' && r.mode === 'open');
       const system = open?.body?.systemInstruction?.parts?.[0]?.text || '';
       check('the removal folds into the next session\'s prompt', system.includes('皇居の行事に興味がある') && !system.includes('政治のニュースをよく読む'), system.slice(system.indexOf('NOTEBOOK'), system.indexOf('NOTEBOOK') + 120));
@@ -1234,11 +1257,11 @@ const CASES = {
   },
 
   async S12(browser) {
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page, context } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1000);
       await settled(page);
       // keep one line for 影 while online: with the one Save ▾, as everything is kept (MASTER_SPEC: one Save everywhere)
@@ -1294,7 +1317,7 @@ const CASES = {
       await page.reload();
       await page.waitForFunction(() => window.__SPEAK_TEST__?.ready(), null, { timeout: 30000 });
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await page.locator('[data-foot="shadow"]').click();
       await until(page, "s.layer === 'shadow'", 5000);
       const reloaded = await waitPage(page, () => document.querySelectorAll('.speak-saved .speak-row').length === 1, null, 8000, 'S12 the kept line after a reload').then(() => true, () => false);
@@ -1325,7 +1348,7 @@ const CASES = {
     try {
       const n = engines.mock.requests.length;
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1200);
       await settled(page);
       await page.waitForTimeout(1500);
@@ -1362,8 +1385,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.phase === 'listening' && s.take", 20000);
       const n = engines.mock.requests.length;
       await page.evaluate(() => {
@@ -1396,12 +1418,12 @@ const CASES = {
 
   async S15(browser, name) {
     // contrast in all eleven worlds (both engines measure; WebKit's frames gate motion)
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     const sheet = [];
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 900);
       await settled(page);
       const rows = [];
@@ -1466,12 +1488,11 @@ const CASES = {
       } catch (error) { console.log(`  (contact sheet not assembled: ${String(error.message).slice(0, 120)})`); }
     }
     // reduced motion: the ring stands still; a change is a fade ≤ 120 ms
-    const g = await newRoom(browser, { paired: true, reducedMotion: 'reduce' });
+    const g = await newRoom(browser, { voice: true, reducedMotion: 'reduce' });
     try {
       await enter(g.page);
-      await opened(g.page);
+      await startTalk(g.page);
       engines.mock.set({ brainDelayMs: 1500 });
-      await ring(g.page).click();
       await until(g.page, "s.phase === 'listening' && s.take", 20000);
       await g.page.waitForTimeout(600);
       await ring(g.page).click();
@@ -1498,7 +1519,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await until(page, "s.session && s.phase === 'rest'");
       const tag = await ring(page).evaluate((b) => ({ tag: b.tagName, pressed: b.getAttribute('aria-pressed'), label: b.getAttribute('aria-label') }));
       check('the ensō is a button with aria-pressed and a label', tag.tag === 'BUTTON' && tag.pressed === 'false' && !!tag.label, JSON.stringify(tag));
       await ring(page).focus();
@@ -1539,12 +1560,12 @@ const CASES = {
   async S17(browser) {
     // Back while the opening's record write is still unanswered: when the record answers, no voice is asked
     {
-      const f = await newRoom(browser, { paired: true });
+      const f = await newRoom(browser, { voice: true });
       const { page } = f;
       try {
         await page.evaluate(() => window.__SPEAK_TEST__.hold(true));
         await enter(page);
-        await mockSaw((r) => r.kind === 'brain' && r.mode === 'open');
+        await startTalk(page);
         await page.waitForTimeout(400);
         const n = engines.mock.requests.length;
         await page.evaluate(() => window.__SPEAK_TEST__.back());
@@ -1557,11 +1578,11 @@ const CASES = {
     }
     // End while sentence one is still being made: sentence two is never asked
     {
-      const f = await newRoom(browser, { paired: true });
+      const f = await newRoom(browser, { voice: true });
       const { page } = f;
       try {
         await enter(page);
-        await opened(page);
+        await startTalk(page);
         await page.waitForTimeout(600);
         engines.mock.set({ voiceDelayMs: 2600 });
         await talk(page, '003', 1200);
@@ -1576,21 +1597,20 @@ const CASES = {
     }
     // a new scene while the old opening waits on the record: only the new scene's line is voiced
     {
-      const f = await newRoom(browser, { paired: true });
+      const f = await newRoom(browser, { voice: true });
       const { page } = f;
       try {
         await page.evaluate(() => window.__SPEAK_TEST__.hold(true));
         await enter(page);
-        await mockSaw((r) => r.kind === 'brain' && r.mode === 'open');
+        await startTalk(page);
         await page.waitForTimeout(300);
         await page.locator('.speak-scene-door').click();
         await until(page, "s.layer === 'scenes'", 5000);
         const n = engines.mock.requests.length;
         await page.locator('.speak-scene', { hasText: /shelf|棚/u }).first().click();
+        await startTalk(page);
         await mockSaw((r, i) => engines.mock.requests.indexOf(r) >= n && r.kind === 'brain' && r.mode === 'open');
         await page.evaluate(() => window.__SPEAK_TEST__.hold(false));
-        await opened(page);
-        await ring(page).click();
         await page.waitForTimeout(1800);
         const voices = mockSince(n).filter((r) => r.kind === 'voice');
         const old = voices.filter((r) => r.text.includes('話をしましょう') || r.text.includes('はなしをしましょう'));
@@ -1606,9 +1626,8 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
       await page.evaluate(() => { window.__SPEAK_SPY__.holdMic = true; });
-      await ring(page).click();
+      await startTalk(page);
       await waitPage(page, () => window.__SPEAK_SPY__.gum.length >= 1 && typeof window.__SPEAK_SPY__.releaseMic === 'function', null, 20000, 'S18 the microphone is asked');
       await hide(page, true);
       await until(page, "s.phase !== 'listening'", 5000);
@@ -1630,14 +1649,12 @@ const CASES = {
 
   // ---- group 3: accounting fails closed; settings say Saved only for what the device holds
   async S19(browser) {
-    const f = await newRoom(browser, { paired: true, cap: 1, usd: 0.99 });
+    const f = await newRoom(browser, { voice: true, cap: 1, usd: 0.99 });
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
-      // The paired voice starts on the first tap. Wait for both the voice charge and the
-      // opening's separate conversation meter before refusing writes for the next turn.
-      await ring(page).click();
+      await startTalk(page);
+      // Wait for the host's voice charge and the opening's conversation meter.
       await mockSaw((r) => r.kind === 'voice' && r.usage && r.status === 200 && r.chargedCents > 0);
       await until(page, "s.phase === 'listening' && s.take", 20000);
       await waitPage(page, () => (JSON.parse(localStorage.getItem('kairo-speak-spend-v1'))?.usd || 0) > 0.9901, null, 8000, 'S19 the opening\'s cost written');
@@ -1702,7 +1719,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1100);
       await settled(page);
       await talk(page, '004', 1100);
@@ -1732,7 +1749,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       const before = await T(page).record();
       await talk(page, '002', 1100, { mockClip: 'untyped' });
       await settled(page);
@@ -1748,8 +1765,7 @@ const CASES = {
     const { page } = f;
     try {
       await enter(page);
-      await opened(page);
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.status === 'mic-denied'", 20000);
       engines.mock.set({ brainDelayMs: 1600 });
       const n = engines.mock.requests.length;
@@ -1778,7 +1794,7 @@ const CASES = {
   // after End, and a saved line from the saved list each give the three honest things — the kana heard with what was
   // missing, his pitch line over hers, both times — and never a score
   async S23(browser) {
-    const f = await newRoom(browser, { paired: true });
+    const f = await newRoom(browser, { voice: true });
     const { page } = f;
     const shadowOnce = async (label) => {
       await until(page, "s.layer === 'shadow' && s.phase === 'rest' && s.mode === 'shadow'", 10000);
@@ -1803,7 +1819,7 @@ const CASES = {
     const honest = (x) => x.kana.length > 0 && x.missing === 1 && x.extra === 0 && x.hers >= 5 && x.his >= 5 && x.seconds === 2 && !x.score;
     try {
       await enter(page);
-      await opened(page);
+      await startTalk(page);
       await talk(page, '003', 1100);
       await settled(page);
       if ((await T(page).snap()).take) { await ring(page).click(); await page.waitForTimeout(600); await settled(page); }
@@ -1839,10 +1855,9 @@ async function shots(browser) {
     const shot = (name) => page.screenshot({ path: join(SHOTS, `${seal}-${name}.png`) });
     try {
       await enter(page, { kind: 'article', id: 'jawiki:5294446' });
-      await opened(page);
       await page.waitForTimeout(500);
       await shot('01-rest');
-      await ring(page).click();
+      await startTalk(page);
       await until(page, "s.phase === 'listening' && s.take", 20000);
       await page.waitForTimeout(900);
       await shot('02-turn-listening');
@@ -1914,9 +1929,8 @@ async function shots(browser) {
   const started = Date.now();
   try {
     await enter(page, { kind: 'article', id: 'jawiki:5294446' });
-    await opened(page);
     await page.waitForTimeout(1200);
-    await ring(page).click();
+    await startTalk(page);
     await until(page, "s.phase === 'listening' && s.take", 20000);
     await talk(page, '003', 2200);
     await settled(page);
@@ -1951,11 +1965,14 @@ assert(exactRoster(SPEAK_CASE_IDS, Object.keys(CASES)), 'Speak implementation ca
 const receipt = { schemaVersion: 1, runId, nonce: process.env.SPEAK_RUN_NONCE || randomUUID(), phase,
   verifierSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'), at: new Date().toISOString(), site: SITE, overlay: OVERLAY, fault: FAULT_NAME || null, only: ONLY ? [...ONLY] : null, engines: {}, cases: [], checks: results, pageErrors };
 let host = null;
+let voiceHost = null;
 try {
   const { startStaticHost } = require('../../bunki-desktop/lib/static-host.cjs');
   host = await startStaticHost({ site: SITE, port: 0 });
   engines.origin = host.origin;
   engines.mock = await startMockPartner({ corridorDir: SITE, siteOrigin: host.origin });
+  voiceHost = await startStaticHost({ site: SITE, port: 0, voice: engines.mock.voice });
+  engines.voiceOrigin = voiceHost.origin;
   engines.ffmpeg = [process.env.FFMPEG, '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((p) => p && existsSync(p)) || null;
   receipt.mock = engines.mock.endpoint;
   // the instruments themselves, by digest, so a receipt names the verifier and the mock that judged it
@@ -2014,6 +2031,7 @@ try {
   receipt.pass = receipt.selectedPassed;
   writeFileSync(join(EVIDENCE, 'verify-speak.json'), `${JSON.stringify(receipt, null, 2)}\n`);
   await engines.mock?.close().catch(() => {});
+  await voiceHost?.close().catch(() => {});
   await host?.close().catch(() => {});
   const failed = receipt.cases.filter((c) => !c.pass);
   console.log(`\nverify-speak: ${receipt.cases.length - failed.length}/${receipt.cases.length} cases green${failed.length ? ` · red: ${failed.map((c) => `${c.engine} ${c.case}`).join(', ')}` : ''}`);

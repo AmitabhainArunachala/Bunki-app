@@ -39,8 +39,9 @@ describe('short phrases retain one reading for each printed part', () => {
     return tokens;
   };
 
-  const senseTools = () => {
+  const senseTools = (extraForms = []) => {
     const forms = [
+      ...extraForms,
       'うち',
       'いくら',
       'いかが',
@@ -65,7 +66,7 @@ describe('short phrases retain one reading for each printed part', () => {
       dictionaryIndex: { shardCount: index.shardCount },
       dictionaryDetails: new Map(),
       dictionaryByForm: new Map(
-        forms.map((f) => [f, index.entries.filter((r) => r[5].includes(f))]),
+        forms.map((f) => [f, index.entries.filter((r) => r[5].includes(f) || r[4].includes(f))]),
       ),
       dictionaryCompleteForms: new Set(),
       senseSidecar: {},
@@ -86,6 +87,7 @@ describe('short phrases retain one reading for each printed part', () => {
         'senseLed',
         'senseGlosses',
         'senseWeekdayBracket',
+        'senseNumberBefore',
         'SENSE_CLASS',
         'READER_KANA',
         'LOOKUP_HELPER_POS',
@@ -518,9 +520,19 @@ describe('short phrases retain one reading for each printed part', () => {
         assert.notEqual(page.tokens[0], tokens[0]);
         assert.equal(visit.invoker, door);
         assert.equal(visit.inheritSourceContext, false);
-        door.isConnected = false;
+        // a refreshed word page moves the row into the sheet that stands; one that left the page opens nothing
+        for (const [connected, standing] of [
+          [false, sheet],
+          [true, null],
+        ]) {
+          door.isConnected = connected;
+          door.closest = () => standing;
+          door.click();
+          assert.equal(go.length, index + 1);
+        }
+        door.closest = () => ({});
         door.click();
-        assert.equal(go.length, index + 1);
+        assert.equal(go.pop()[0].id, text);
       }
       assert.equal(JSON.stringify(shown), old);
     }
@@ -548,7 +560,119 @@ describe('short phrases retain one reading for each printed part', () => {
       }
     }
     assert.ok(rows.length >= 16098);
-    assert.ok(aligned >= 14500);
+    assert.ok(aligned >= 16000);
+  });
+
+  it('opens at least one example of every word that has examples', () => {
+    const closed = new Set(rows.map(({ word, sound }) => word + '／' + sound));
+    for (const { word, sound, phrase } of rows)
+      if (wordGuideModule.guidePhraseTokens(phrase)) closed.delete(word + '／' + sound);
+    assert.deepEqual([...closed], []);
+    const parts = (key, ja) => tokensFor(key, ja).map((t) => t.s);
+    assert.deepEqual(parts('地下', '地下１階の売り場'), ['地下１階', 'の', '売り場']);
+    assert.deepEqual(parts('花', '花を生ける'), ['花', 'を', '生ける']);
+    assert.equal(tokensFor('添う', 'ご希望に添えず').find((t) => t.s === '添え').b, '添う');
+    assert.equal(tokensFor('明くる', '明くる朝早く')[0].b, '明くる');
+  });
+
+  it('gives each explanation to the one part its list names, and never to a word of its own', () => {
+    const listed = new Map();
+    for (const list of ['notes', 'uses']) {
+      const file = resolve(CORRIDOR, 'tools/guide_phrase_' + list + '.tsv');
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (!line || line.startsWith('#')) continue;
+        const [marked, r, ja, en] = line.split('\t');
+        assert.ok(!listed.has(marked), marked);
+        listed.set(marked, [list, r, ja, en]);
+      }
+    }
+    const met = new Set();
+    for (const { phrase } of rows) {
+      let at = 0;
+      for (const t of wordGuideModule.guidePhraseTokens(phrase) || []) {
+        const end = at + t.s.length;
+        const marked = phrase[0].slice(0, at) + '【' + t.s + '】' + phrase[0].slice(end);
+        at = end;
+        // under its own headword the same words can stand as the entry itself (ございます)
+        if (!t.guideNote) {
+          assert.notEqual(listed.get(marked)?.[0], 'uses', marked);
+          continue;
+        }
+        const [list, ...said] = listed.get(marked);
+        assert.deepEqual([t.r, ...t.guideNote], said, marked);
+        assert.equal(t.c, false, marked);
+        // a whole expression names no dictionary word; a helper keeps the form its verb row reads
+        if (list === 'notes') assert.deepEqual([t.b, t.p], ['', '表現'], marked);
+        else assert.ok(t.b && t.p !== '表現', marked);
+        met.add(marked);
+      }
+    }
+    assert.deepEqual(
+      [...listed.keys()].filter((marked) => !met.has(marked)),
+      [],
+    );
+    assert.equal(tokensFor('材木', '材木を切り出す').at(-1).guideNote[1], 'cut and haul out');
+    assert.equal(tokensFor('別れ', '別れを切り出す').at(-1).guideNote[1], 'bring up');
+  });
+
+  it('refuses a damaged explanation instead of showing part of it', () => {
+    const line = ['窓側の席', 'まどがわのせき', 'a window seat'];
+    const read = (first, second = [1, 1, -10]) =>
+      wordGuideModule.guidePhraseTokens([...line, [first, second, [1, 2, 1]]]);
+    const note = ['窓のそば', 'by the window'];
+    const whole = [2, 4, -16, note];
+    const shown = read(whole, [1, 1, -10, 'の', ['名詞をつなぐ', 'links two nouns']]);
+    assert.deepEqual(
+      shown.map((t) => t.guideNote?.[1]),
+      ['by the window', 'links two nouns', undefined],
+    );
+    shown[0].guideNote[0] = '別の意味';
+    assert.equal(note[0], '窓のそば');
+    const texts = [null, [], ['窓'], ['窓', '  '], ['窓', 3], ['窓', 'a', 'b'], ['窓', '<b>']];
+    texts.push(['窓', 'x\ny'], ['窓', 'x\u202ey'], ['窓', 'x'.repeat(65)], '窓側');
+    for (const bad of texts) {
+      assert.equal(read([2, 4, -16, bad]), null);
+      assert.equal(read(whole, [1, 1, -10, 'の', bad]), null);
+    }
+    assert.equal(read([2, 4, -16]), null);
+    assert.equal(read([2, 4, 1, '窓側', note]), null);
+    assert.equal(read([2, 4, 16, note]), null);
+  });
+
+  it('names a sense only where the shipped dictionary says exactly that, on the line it was checked with', () => {
+    const picks = [];
+    for (const { phrase } of rows)
+      for (const t of wordGuideModule.guidePhraseTokens(phrase) || [])
+        if (t.guideSense) picks.push([phrase[0], t, t.guideSense]);
+    const wanted = new Set(picks.map(([, , pick]) => pick.seq));
+    const details = new Map();
+    for (let i = 0; i < 16; i++) {
+      const name = i.toString(16).padStart(2, '0') + '.json';
+      const file = resolve(CORRIDOR, 'data/share_alike/dict-v2', name);
+      for (const row of JSON.parse(readFileSync(file, 'utf8')).entries)
+        if (wanted.has(String(row[0]))) details.set(String(row[0]), row);
+    }
+    for (const [line, t, pick] of picks) {
+      assert.ok(t.c && !t.guideNote, line);
+      const node = { id: t.b, seq: pick.seq, sense: pick };
+      const said = wordGuideModule.wordSenseLead(node, t.b, pick.reading, [details.get(pick.seq)]);
+      assert.equal(said, pick.gloss, line + ' ' + t.s);
+    }
+    assert.ok(new Set(picks.map(([line, t]) => line + '／' + t.s)).size >= 379);
+
+    const { read } = senseTools(['編む', '噛む', '松']);
+    assert.match(read(tokensFor('史', '社史を編む'), '編む').sense.glosses[0], /^to compile/u);
+    assert.equal(
+      read(tokensFor('編む', '髪を三つ編みに編む'), '編む').sense.glosses[0],
+      'to braid',
+    );
+    assert.match(read(tokensFor('松', 'うな重の松'), '松').sense.glosses[0], /^highest/u);
+    const trial = tokensFor('噛む', 'せりふを噛む');
+    assert.match(read(trial, '噛む').sense.glosses[0], /^to fumble/u);
+    assert.equal(read(trial, '噛む', 'an-article').sense.glosses[0], 'to bite');
+    const stale = structuredClone(trial);
+    stale.at(-1).guideSense.gloss = 'a gloss the dictionary no longer has';
+    assert.equal(read(stale, '噛む').sense.glosses[0], 'to bite');
   });
 
   it('keeps 免許証 whole, including when 運転免許 could have taken the same pieces', () => {

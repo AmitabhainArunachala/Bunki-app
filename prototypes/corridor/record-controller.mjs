@@ -233,7 +233,7 @@ function portableRecord(source) {
 // First launch writes one journey before the user studies anything. Accept that
 // one creation only. A record that merely looks idle, a restore, or a later
 // command is not evidence of an empty installation.
-export function hasOnlyFirstJourney(snapshot, migrationId, binding) {
+export function hasOnlyFirstJourney(snapshot, migrationId, binding, endOfStudyDay) {
   try {
     if (!opaque(migrationId) || snapshot.revision !== 4 || snapshot.documents.length !== 3) return false;
     const record = document(snapshot, RECORD, CURRENT);
@@ -247,7 +247,11 @@ export function hasOnlyFirstJourney(snapshot, migrationId, binding) {
         new Date(occurredAt).toISOString() !== occurredAt) return false;
     const scope = { accountId: binding.accountId, learnerId: binding.learnerId };
     const generation = hash([migrationId, scope, 'origin']);
-    const dayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+    // Earlier builds bootstrapped at calendar midnight. Both formats require
+    // the exact untouched root and the matching first-write receipt below.
+    const { dayEnd } = record.m4Journey;
+    const legacyDayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+    if (dayEnd !== legacyDayEnd && dayEnd !== endOfStudyDay(new Date(occurredAt))) return false;
     const root = {
       version: 1, protocol: 'journey-r2', lastWriterBuild, id, generation, revision: 1,
       dayEpoch: 1, dayEnd, location: 'reading', focus: null, goals: [], projects: [], nextGoal: 0, nextProject: 0,

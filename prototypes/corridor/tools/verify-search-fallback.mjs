@@ -28,16 +28,19 @@ assert.ok(out !== repo && !out.startsWith(repo + sep), 'Runtime evidence belongs
 assert.ok(!existsSync(out), 'Keep earlier evidence intact; choose a fresh directory');
 mkdirSync(out, { recursive: true });
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const identity = JSON.parse(readFileSync(resolve(site, 'build-identity.json'), 'utf8'));
+const identityBytes = readFileSync(resolve(site, 'build-identity.json'));
+const identity = JSON.parse(identityBytes.toString('utf8'));
 assert.match(process.env.KAIRO_ARTIFACT_SHA256 || '', /^[0-9a-f]{64}$/u);
 assert.equal(identity.artifactSha256, process.env.KAIRO_ARTIFACT_SHA256);
 const files = new Map(identity.files.map((entry) => [entry.path, entry]));
+// The app reads the manifest too. Pin its exact bytes since it cannot list its own hash.
+files.set('build-identity.json', { sha256: sha(identityBytes) });
 const selected = argument('--case', 'all'), caseNames = ['pending', 'queries', 'missing', 'homographs', 'lifecycle'];
 const selection = selected === 'all' ? caseNames : selected.split(',');
 assert.ok(selection.length && new Set(selection).size === selection.length && selection.every((name) => caseNames.includes(name)), 'Unknown or repeated case');
 const sourceWords = JSON.parse(readFileSync(resolve(site, 'data/share_alike/words.json'), 'utf8')).words;
 const source = sourceWords['原典'];
-assert.equal(source.r, 'げんてん'); assert.equal(source.g, 'original, source');
+assert.equal(source.r, 'げんてん'); assert.equal(source.g, 'original text, source');
 const indexPath = '/data/share_alike/dict-v2/index.json';
 const checks = [], results = [], externalRequests = [], errors = [], routeErrors = [], indexRequests = [], served = new Map();
 let browser, context, page, origin, timeout, timedOut = false, activeCase = 'startup', indexMode = 'ready', held = null;
@@ -158,7 +161,7 @@ try {
 
   await caseRun('queries', async () => {
     const observations = [];
-    for (const query of ['原典', 'げんてん', 'genten', 'original, source']) {
+    for (const query of ['原典', 'げんてん', 'genten', source.g]) {
       await search(query); const row = exactRow('原典', source.r); await row.waitFor();
       assert.equal(await row.count(), 1);
       await row.focus(); await page.keyboard.press('Enter');

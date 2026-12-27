@@ -1559,6 +1559,8 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.formation { order: 12; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-use'] { order: 24; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.grammar-note { order: 25; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-pair'] { order: 26; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-pair'] + .entry-rows { order: 27; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-rel'] { order: 30; }
 
 /* the word web room before any lookup: what a web is, and one quiet door to look up a word */

@@ -86,19 +86,15 @@ const engine = async (entry, more) => {
   return r.outputFiles[0].text;
 };
 
-/** Every dictionary entry with this spelling and this reading. One means the two name the entry without its number. */
-let rows = null;
-const alone = (w, reading) => {
-  const at = join(APP, 'data/share_alike/dict-v2');
-  rows ??= readdirSync(at).filter((f) => /^[0-9a-f]{2}\.json$/u.test(f)).map((f) => read(join(at, f)));
-  const seen = new Set();
-  const walk = (o) => {
-    if (Array.isArray(o) && /^\d{7}$/u.test(String(o[0])) && Array.isArray(o[1]) && Array.isArray(o[2])) {
-      const has = (list, t) => list.some((x) => (Array.isArray(x) ? x[0] : x) === t);
-      if (has(o[1], w.word) && has(o[2], reading)) seen.add(String(o[0]));
-    } else if (o && typeof o === 'object') Object.values(o).forEach(walk);
-  };
-  rows.filter((t) => t.includes(`"${w.word}"`)).forEach((t) => walk(JSON.parse(t)));
+/** Every dictionary entry with this spelling and this reading. One means the two name the entry without its number.
+ * The dictionary's index names every entry's spellings and readings, as its shards do; it is read once for all words. */
+let spelled = null;
+export const alone = (w, reading) => {
+  if (!spelled) {
+    spelled = new Map();
+    for (const [seq, , , , forms, kana] of JSON.parse(read(join(APP, 'data/share_alike/dict-v2/index.json'))).entries) for (const form of forms) spelled.set(form, [...(spelled.get(form) ?? []), [String(seq), kana]]);
+  }
+  const seen = new Set((spelled.get(w.word) ?? []).filter(([, kana]) => kana.includes(reading)).map(([seq]) => seq));
   if (!seen.has(w.seq)) throw new Error(`${w.word} ${reading}: the app's dictionary has no entry ${w.seq}`);
   return seen.size === 1;
 };

@@ -617,10 +617,28 @@ const TRAP_WORDS = Object.freeze(new Set(['年', '月', '日', '今日', '明日
  * voice cannot read it another way (年 in 令和8年 is said ねん). force(token) may widen the trap list. */
 export function voiceText(tokens, fallbackText = '', force = null) {
   if (!Array.isArray(tokens) || !tokens.length) return String(fallbackText || '');
-  return tokens.map((token) => {
-    const trap = TRAP_WORDS.has(token.s) || (typeof force === 'function' && force(token));
-    return trap && token.r && HAN.test(token.s) ? token.r : token.s;
-  }).join('');
+  // parseTokens permits omitted whitespace. Replace only the matching span in the transcript,
+  // so the speech filter still sees separate words in names such as NHK NEWS.
+  const text = fallbackText || tokens.map((token) => token.s).join('');
+  const letters = text.matchAll(/\S/gu);
+  let spoken = '', copied = 0;
+  for (const token of tokens) {
+    const surface = token.s.replace(/\s+/gu, '');
+    if (!surface) continue;
+    let start, end;
+    for (const letter of surface) {
+      const match = letters.next().value;
+      if (match?.[0] !== letter) return text;
+      start ??= match.index;
+      end = match.index + letter.length;
+    }
+    const trap = TRAP_WORDS.has(surface) || (typeof force === 'function' && force(token));
+    if (trap && token.r && HAN.test(surface)) {
+      spoken += text.slice(copied, start) + token.r;
+      copied = end;
+    }
+  }
+  return letters.next().done ? spoken + text.slice(copied) : text;
 }
 
 /* ---------------------------------------------------------------- audio: pitch, resampling, WAV, base64 */

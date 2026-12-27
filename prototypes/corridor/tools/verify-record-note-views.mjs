@@ -10,8 +10,8 @@ import { extname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { createAppBackupFixture, restoreAppFixture } from './record-fixture-support.mjs';
-import { readAppRecordSnapshot } from './record-test-support.mjs';
+import { createAppBackupFixture, restoreAppFixture, selectBackupFile } from './record-fixture-support.mjs';
+import { readAppRecordSnapshot, waitForJourneyStart } from './record-test-support.mjs';
 
 const SITE = resolveCorridorSite();
 const OUT = resolveCorridorEvidence();
@@ -416,6 +416,7 @@ try {
       const began = Date.now();
       try {
         await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await ready(page);
+        await waitForJourneyStart(page); // the start's own write, before any whole-record baseline
         lifecycle = 'case';
         await body(page, evidence);
         lifecycle = 'screenshot';
@@ -470,8 +471,9 @@ try {
         const record = { ...initial.record, taken: [], obslog: [...initial.record.obslog, feedback] };
         await tray(page);
         const before = await readAppRecordSnapshot(page);
-        await page.locator('#import-file').setInputFiles({ name: 'novel-source-quote.json', mimeType: 'application/json',
-          buffer: Buffer.from(JSON.stringify(createAppBackupFixture(record, initial.archive.turns, backupJournal))) });
+        // The app asks before every restore (d46ebbc1b); the quote is refused after the learner has said yes.
+        await selectBackupFile(page, { name: 'novel-source-quote.json', mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify(createAppBackupFixture(record, initial.archive.turns, backupJournal))) }, { requireConfirmation: true });
         await page.waitForFunction(() => [...document.querySelectorAll('.airead-note')].some((node) => /Import could not finish/u.test(node.textContent)));
         assert.deepEqual(await readAppRecordSnapshot(page), before, 'Novel source quote refusal must leave the complete target unchanged');
         evidence.observations.push({ name: 'novel-validly-encoded-source-quote-import-refused-atomically', pass: true });
@@ -499,7 +501,7 @@ try {
         const initial = await readAppRecordSnapshot(page);
         const quiz = { qs: Array.from({ length: 3 }, (_, index) => ({ q: `Original synthetic question ${index + 1}`, opts: ['a', 'b', 'c', 'd'], right: 0, why: 'Original fixture explanation' })), ix: 0, picked: null, correct: 0, ts: 1700000000000 };
         const record = { ...initial.record, taken: [{ t: 'word', id: '猫', label: '猫', ts: 1700000000000 }], aiQuiz: quiz };
-        await restoreAppFixture(page, record);
+        const restored = await restoreAppFixture(page, record);
         const key = randomUUID();
         const original = await sourceOperation(page, `${key}:peer`, note('foreground-note', 'initial', 'Previously committed note'));
         assert.equal((await receive(page, [original], 'foreground-initial')).status, 'committed');
@@ -521,7 +523,7 @@ try {
         assert.equal((await faultState(page, true)).complete, true);
         state = await admit(page, evidence, 'received-after-held-commit', [original, next]);
         await foreground(page); await assertRendered(page, state); await assertSurface(page, surface, evidence);
-        assert.deepEqual(state.raw.record, record, 'Received notes cannot mint feedback, change the quiz, or rewrite learner roots');
+        assert.deepEqual(state.raw.record, restored.record, 'Received notes cannot mint feedback, change the quiz, or rewrite learner roots');
         assert.equal((await receive(page, [next], 'foreground-duplicate-bytes')).status, 'committed');
         state = await admit(page, evidence, 'duplicate-operation-delivery', [original, next]);
         await foreground(page); await assertRendered(page, state); await assertSurface(page, surface, evidence);

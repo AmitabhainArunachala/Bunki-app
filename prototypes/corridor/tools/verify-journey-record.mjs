@@ -424,6 +424,37 @@ test('P5', 'restoring an older backup over a newer record retires the restored r
   assert.equal(fresh.retired.id, olderRoot.id); assert.notEqual(fresh.id, newerRoot.id); assert.notEqual(fresh.id, olderRoot.id);
   assert.deepEqual(fresh.daily.events, []); assert.equal(fresh.progress.participated, 0);
 });
+/** a backup from before the journey (1.2.3 has none) restored over a record that has one, on the real app */
+async function restoredFromBefore(m) {
+  const before = memoryController({ record: johnShaped() }), backup = (await (await openApp(m, before)).exportBackup()).backup;
+  assert.equal(Object.hasOwn(backup.record, 'm4Journey'), false);
+  const c = memoryController({ record: johnShaped(), migrationId: 'newer' }), app = await openApp(m, c), time = { now: Date.parse(ON) };
+  await fullDay(m, app, time, passRule);
+  const root = c.document(RECORD).m4Journey;
+  assert.equal((await restoreInto(app, backup)).status, 'active'); assert.equal(Object.hasOwn(c.document(RECORD), 'm4Journey'), false);
+  return { c, app, time, root };
+}
+const JOURNEY_ROWS = (c) => c.rows(COMMANDS).filter((row) => row.type === 'journey.lifecycle/1').sort((a, b) => a.committedRevision - b.committedRevision);
+test('P7', 'a backup from before the journey starts a new one after the restore, and reviews open the next day', async (m) => {
+  const { c, app, time, root } = await restoredFromBefore(m), { lc } = lifecycleOn(m, app, { time });
+  assert.equal((await lc.ready).phase, 'cold-activation');
+  const fresh = c.document(RECORD).m4Journey;
+  assert.notEqual(fresh.id, root.id); assert.notEqual(fresh.generation, root.generation); assert.equal(fresh.retired, null);
+  assert.equal(JOURNEY_ROWS(c).at(-1).journey.action, 'bootstrap');
+  time.now = corePort().endOfDay(new Date(time.now)) + 60_000; await lc.tick();
+  assert.equal(lc.inspect().phase, 'active'); await lc.assertReviewable();
+  const again = lifecycleOn(m, app, { time }); assert.equal((await again.lc.ready).phase, 'active'); assert.equal(c.document(RECORD).m4Journey.id, fresh.id);
+});
+test('P8', 'a journey that is lost after the restore still holds reviews, and so does one lost without any restore', async (m) => {
+  const { c, app, time } = await restoredFromBefore(m); await lifecycleOn(m, app, { time }).lc.ready;
+  for (const [source, migrationId] of [[c, 'newer'], [(await bootstrapped(m)).c, 'synthetic-migration']]) {
+    const { m4Journey, ...record } = source.document(RECORD); assert.ok(m4Journey);
+    const damaged = memoryController({ record, migrationId, revision: source.revision, rows: source.rows(COMMANDS).map((row) => ({ collection: COMMANDS, id: row.changeId, value: row })) });
+    const { lc } = lifecycleOn(m, await openApp(m, damaged), { time });
+    assert.equal((await lc.ready).phase, 'missing-root-hold'); assert.equal(Object.hasOwn(damaged.document(RECORD), 'm4Journey'), false);
+    await assert.rejects(async () => lc.assertReviewable());
+  }
+});
 test('P6', 'a full root (128 events, 96 attempts, 32 visits, 8 goals, 16 projects, near 252 KiB) survives export and restore; counts and limits', async (m) => {
   const c = memoryController({ record: johnShaped() }), app = await openApp(m, c), time = { now: Date.parse(ON) };
   const { lc } = lifecycleOn(m, app, { time });
@@ -810,6 +841,8 @@ export const MUTANTS = {
   'no-reconcile': ['L5', 'lifecycle', [['  reconcile();\n', '']]],
   'rotation-clears-hold': ['L6', 'lifecycle', [["if(holdEpoch===holds){phase='active';holdUntil=-Infinity;}", "phase='active';holdUntil=-Infinity;"]]],
   'depth-24': ['D1', 'lifecycle', [[' if(depth>22)return false;', ' if(depth>24)return false;']]],
+  'restore-taken-for-damage': ['P7', 'lifecycle', [['auth.latestRestore?auth.activated.length:auth.everCreated', 'auth.everCreated']]],
+  'damage-taken-for-restore': ['P8', 'lifecycle', [['auth.latestRestore?auth.activated.length:auth.everCreated', '!auth.latestRestore&&auth.everCreated']]],
   // LIFECYCLE-SHRINK: the old order (eligibility decided before the writer stamp), a non-strict shrink, and a reserve for every write
   'shrink-before-stamp': ['S1', 'lifecycle', [['{shrink:shrinkingControl,observe,attempt}', '{control:shrinkingControl&&bytes(next)<bytes(root),observe,attempt}']]],
   'shrink-not-strict': ['S4', 'lifecycle', [['bytes(next)<bytes(prior)', 'bytes(next)<=bytes(prior)']]],

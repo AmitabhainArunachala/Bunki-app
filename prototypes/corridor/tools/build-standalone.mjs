@@ -987,7 +987,8 @@ async function runCli(argv) {
         name: 'corridor-standalone-runtime',
         setup(pluginBuild) {
           pluginBuild.onResolve({ filter: /.*/ }, (resolveArgs) => {
-            if (resolveArgs.kind === 'dynamic-import') {
+            // The kanji page brings the stroke player into this bundle; the writing room's lazy doors open that same one.
+            if (resolveArgs.kind === 'dynamic-import' && !/\/stroke-player\.mjs$/u.test(resolveArgs.path)) {
               return { path: resolveArgs.path, external: true };
             }
             return null;
@@ -1009,6 +1010,20 @@ async function runCli(argv) {
             assert.equal(source.split("import('./corridor-ink.js')").length - 1, 1, 'Standalone writing import changed');
             source = source.replace("import('./corridor-ink.js')", 'import(window.__KAIRO_INK_URL__)');
             return { contents: source, loader: 'js', resolveDir: CORRIDOR };
+          });
+          // The stroke player paints with the brush this file carries. The AnimCJK outlines stay with the served build, so
+          // here no character is approved for them and the approval list is never asked for: every glyph is drawn from KanjiVG.
+          pluginBuild.onLoad({ filter: /stroke-player\.mjs$/ }, (loadArgs) => {
+            let source = readFileSync(loadArgs.path, 'utf8');
+            for (const [original, embedded] of [
+              ["import('../corridor-ink.js')", 'import(window.__KAIRO_INK_URL__)'],
+              ['export function loadAnimcjkEquivalence(options = {}) {',
+                'export function loadAnimcjkEquivalence() {\n  return Promise.resolve(new Set());\n}\nfunction servedAnimcjkEquivalence(options = {}) {'],
+            ]) {
+              assert.equal(source.split(original).length - 1, 1, `Standalone stroke player changed: ${original}`);
+              source = source.replace(original, embedded);
+            }
+            return { contents: source, loader: 'js', resolveDir: dirname(loadArgs.path) };
           });
         },
       },

@@ -13,25 +13,9 @@ import process from 'node:process';
 import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
-import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { armRecordWriteFailure, clearRecordWriteFailure, assertFreshReviewAttempt, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 
-/** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
- * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
-async function answeringRestore(page, run) {
-  let problem;
-  const answer = async (dialog) => {
-    try {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /^Restore saved words, lists, notes, learning records and \d+ conversation turns/u);
-      assert.match(dialog.message(), /Separate deck progress is not included\./u);
-      await dialog.accept();
-    } catch (error) { problem = error; await dialog.dismiss().catch(() => {}); }
-  };
-  page.on('dialog', answer);
-  try { const value = await run(); if (problem) throw problem; return value; }
-  catch (error) { throw problem || error; }
-  finally { page.off('dialog', answer); }
-}
+import { restoreExportedBackup } from './record-fixture-support.mjs';
 
 assert(isAbsolute(process.env.KAIRO_SITE_DIR || ''), 'Supply an immutable staged KAIRO_SITE_DIR');
 const SITE = resolveCorridorSite(), OUT = resolveCorridorEvidence();
@@ -108,8 +92,7 @@ async function againReturns(page, cue, session) {
     && document.getElementById('sentence-recall-answer')?.value === '');
   assert.equal(await page.locator('[data-review-wait]').count(), 0, 'Again holds no countdown');
   assert.equal(await page.locator('.sentence-recall-cue').textContent(), cue, 'Again shows the same card again');
-  assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.session()),
-    { queue: session.queue + 1, ix: session.ix + 1, deferred: session.deferred }, 'Again reinserts the card as the next item');
+  await assertFreshReviewAttempt(page, session);
 }
 for (const engine of engines) for (const width of sizes) {
   const out = join(OUT, `${engine}-${width}`); mkdirSync(out, { recursive: true });
@@ -204,7 +187,7 @@ for (const engine of engines) for (const width of sizes) {
     assert.deepEqual(entry.plan.contracts.map(c => c.skill), productionFirst ? ['meaning_to_production', 'discrimination'] : ['discrimination']);
     assert.equal(Object.keys(enrolled.srs).length, 0); assert.equal(enrolled.revlog.length, 0);
     await page.locator('#sentence-review-start').click(); await page.locator('#sentence-recall-answer').waitFor();
-    assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.session()), { queue: 1, ix: 0, deferred: 0 });
+    await assertFreshReviewAttempt(page);
     assert.equal(await page.locator('.sentence-recall-cue').textContent(), '［ … ］の図書館で本を読みます。');
     await page.locator('#sentence-recall-answer').fill('町'); await page.locator('#sentence-recall-check').click();
     await page.locator('.grade.g-easy').waitFor();
@@ -269,14 +252,13 @@ for (const engine of engines) for (const width of sizes) {
     const restarted = (await readAppRecordSnapshot(page)).record;
     unchanged(written, restarted, ['taken', 'srs', 'revlog', 'sourceInbox', 'teacherContexts', 'sentencePractice']);
     await page.locator('#sentence-practice-back').click();
+    await visitRecord(page);
     const pendingDownload = page.waitForEvent('download'); await page.locator('#export-store').click();
     const download = await pendingDownload, backupPath = join(out, 'sentence-practice-backup.json'); await download.saveAs(backupPath);
     const backup = JSON.parse(readFileSync(backupPath)); assert.deepEqual(backup.record.sentencePractice, restarted.sentencePractice);
     await close(); profile = 'profile-restored'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
     await shelf(page); await lists(page);
-    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-    await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupPath);
-      await page.waitForFunction(old => performance.timeOrigin !== old && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
+    await restoreExportedBackup(page, backupPath);
     await close(); await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
     if (engine === 'webkit') disconnected = true; else await context.setOffline(true);

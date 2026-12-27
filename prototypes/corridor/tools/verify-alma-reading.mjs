@@ -1,5 +1,6 @@
 /** Actual canonical-artifact publisher reading, durable save, and reload in both engines. */
 import { openShelfDoor } from './shelf-tools-support.mjs';
+import { setLanguage } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -196,8 +197,7 @@ async function journey(browser, engine, selected, core, now) {
     result.snapshots.push(saved.evidence);
     result.screenshots.push(await screenshot(page, `${prefix}-credits.png`));
 
-    await page.locator('#lang [data-lang="ja"]').click();
-    assert.equal(await page.locator('#lang [data-lang="ja"]').getAttribute('aria-pressed'), 'true');
+    await setLanguage(page, 'ja');
     assert.equal(await page.locator('.publisher-license').textContent(), selected.license);
     await page.locator('.publisher-details summary').click();
     const japaneseDetails = await page.locator('.publisher-details').innerText();
