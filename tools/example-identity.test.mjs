@@ -451,6 +451,88 @@ test('after the te-form a kana いる is 居る: it keeps its sentence, and 要�
   assert.ok(places >= 2, `${places} places`);
 });
 
+test(
+  'a page opened before the dictionary has answered becomes the page of the word its place names',
+  { timeout: 60_000 },
+  async () => {
+    const R = readerPlaces();
+    const cold = {
+      dictionaryMode: 'core',
+      dictionaryIndex: null,
+      dictionaryBySeq: new Map(),
+      dictionaryByForm: new Map(),
+      dictionaryCompleteForms: new Set(),
+      dictionaryDetails: new Map(),
+      senseSidecar: undefined,
+    };
+    const warm = Object.fromEntries(Object.keys(cold).map((key) => [key, R.D[key]]));
+    const S = { view: 'reader', stack: [] };
+    let answer, sensed;
+    const host = {
+      D: R.D,
+      S,
+      readerEntryNode: R.reader.readerEntryNode,
+      readingTokenEntry: (token) => token,
+      readerSummaryFor: () => [],
+      refreshWordSheet: () => {},
+      // the dictionary: held back until the test lets it answer
+      ensureDictionaryRowsForForm: async (form) => {
+        await answer;
+        return R.D.dictionaryByForm.get(form) || [];
+      },
+      ensureSense: async (token) => sensed.push(token.s),
+    };
+    const resolvePage = new Function(
+      ...Object.keys(host),
+      [
+        corridorDeclarations('corridor.js', [
+          'kataToHira',
+          'KATA_TO_HIRA_OFFSET',
+          'READER_KANA',
+          'READER_KANJI',
+          'readerReadingFits',
+          'resolveReaderChoice',
+        ]),
+        corridorDeclarations('modules/library.mjs', [
+          'readerChoiceMatch',
+          'readerChoicePassage',
+          'readerChoiceRows',
+          'readerChoiceNamed',
+          'readerChoiceTokenHolds',
+        ]),
+        'return resolveReaderChoice;',
+      ].join('\n'),
+    )(...Object.values(host));
+    const seen = { own: 0, dictionary: 0 };
+    for (const id of R.ids) {
+      for (const { index } of R.article(id).rows) {
+        const late = R.opens(id, index);
+        if (late.t !== 'word' || !late.seq) continue;
+        Object.assign(R.D, cold);
+        const page = R.opens(id, index);
+        Object.assign(R.D, warm);
+        const choice = page.readerChoice;
+        if (!choice || R.D.dictionaryByForm.get(choice.form || choice.b)?.length) continue;
+        let arrive;
+        answer = new Promise((done) => (arrive = done));
+        sensed = [];
+        S.passageId = id;
+        S.stack = [page];
+        resolvePage(page);
+        assert.equal(page.readerChoice.state, 'pending', 'while it waits it says so');
+        arrive();
+        for (let turn = 0; turn < 12; turn += 1) await null;
+        assert.deepEqual(page, late, `${id} ${index}`);
+        assert.deepEqual(sensed, [choice.s], 'the longer word was asked for');
+        seen[/^9\d{7}$/u.test(late.seq) ? 'own' : 'dictionary'] += 1;
+      }
+    }
+    assert.ok(seen.own >= 50 && seen.dictionary >= 50, JSON.stringify(seen));
+    const league = R.opens('wikinews:44381', 178);
+    assert.deepEqual([league.id, league.seq], ['スーペルリーガ', '90000034']);
+  },
+);
+
 const REVIEWS = JSON.parse(
   readFileSync(
     new URL('../prototypes/corridor/tools/sense-sidecar-reviews.json', import.meta.url),

@@ -2,7 +2,7 @@
 import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readingAsksIndex, readingToken, readingTokenEntry, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
@@ -868,9 +868,31 @@ function readerEntryNode(token, index, p) {
   return node;
 }
 
+const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
+
+/** The rows a waiting page is matched with. A printed piece without any may stand for a longer word (スーペル|リーガ,
+ * 一神|教): that word's entry is asked for too, as the small card asks for it. */
+async function readerChoiceRows(choice) {
+  const rows = await ensureDictionaryRowsForForm(choice.form || choice.b || choice.s);
+  const token = rows.length ? null : readerChoicePassage(choice)?.tokens?.[choice.index];
+  if (token) await ensureSense(token, readingTokenEntry(token)).catch(() => {});
+  return rows;
+}
+
+/** A page opened before the dictionary had answered becomes the page it would have been a moment later: the word its
+ * place names now. False where it names none. */
+function readerChoiceNamed(node) {
+  const p = readerChoicePassage(node.readerChoice), { index } = node.readerChoice;
+  const named = readerEntryNode(p.tokens[index], index, p);
+  if (named.t !== 'word' || !named.seq) return false;
+  delete node.readerChoice;
+  Object.assign(node, named);
+  return true;
+}
+
 function readerChoiceTokenHolds(choice) {
   if (S.view !== 'reader' || S.passageId !== choice.passage) return false;
-  const token = D.passages?.find((p) => p.id === choice.passage)?.tokens?.[choice.index];
+  const token = readerChoicePassage(choice)?.tokens?.[choice.index];
   return !!token && token.s === choice.s && token.b === choice.b && (token.r || '') === choice.r;
 }
 
@@ -1080,4 +1102,4 @@ function jinguFilm(id) {
   }
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
