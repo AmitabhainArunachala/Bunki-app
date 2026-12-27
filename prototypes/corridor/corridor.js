@@ -8569,9 +8569,10 @@ function bindComparisonDoor(sheet, door, node, source, reading,
     allowed(id) && rowAt(id) === row && row.title === title && row.tokens === tokens && tokens[index] === token &&
     token.s === s && token.b === b && token.r === r && token.c === c);
   let confirmed;
-  // Recheck on activation, including a delayed room transition.
+  // Recheck on activation; a delayed room change asks for the pressed pair again.
+  door.holds = (pair = confirmed) => () => intact(pair);
   door.available = () => {
-    const ready = mounted() && !door.hidden && !door.disabled && !!intact(confirmed);
+    const ready = mounted() && !door.hidden && !door.disabled && intact(confirmed);
     if (!ready) {
       const focused = mounted() && S.stack.at(-1) === node && door.ownerDocument?.activeElement === door;
       show(false);
@@ -8661,31 +8662,27 @@ function pageLightDoor(source, intent) {
   // Both entry points require an ordinary reading context.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
-  const permitted = attached => {
-    if ((attached && (!door.isConnected || (door.available && !door.available()))) ||
-        !recordReady(epoch) || personalHost || S.aiQuiz ||
-      learningSourceVisit || S.focus || S.review?.pending) return false;
-    const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar'];
-    if (!rooms.includes(S.view)) return false;
-    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
+  const permitted = () => {
+    if (!recordReady(epoch) || personalHost || S.aiQuiz || learningSourceVisit || S.focus || S.review?.pending) return false;
+    if (!(fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar']).includes(S.view)) return false;
+    return !(S.navigationReturns || []).some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
-  if ((fresh || source.pair) && !permitted(false)) return null;
+  if ((fresh || source.pair) && !permitted()) return null;
   door.addEventListener('click', () => {
-    if (!permitted(true)) return;
-    // WebKit can leave focus on the dialog: the button stays our anchor while the next room is pending.
+    if (!door.isConnected || (door.available && !door.available()) || !permitted()) return;
+    // WebKit can leave focus on the dialog: the button stays our anchor until the next room.
     if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
+    const { view } = S, holds = door.holds?.(), point = view === 'tray' && door.getBoundingClientRect && todayPoint(door);
     roomTransition(() => {
-      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (!permitted(true)) return;
+      // the press counts, not the door
+      const now = fresh || (door.isConnected ? door : document.getElementById(door.id));
+      if (S.view !== view || !permitted() || !now || (holds && !(holds() && now.available()))) return;
       keepNavigationReturn('page-light', door);
-      if (fresh && S.view === 'tray' && door.getBoundingClientRect)
-        S.navigationReturns.at(-1).todayPoint = todayPoint(door);
       const visit = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       if (fresh) {
-        // Public lines already shown, to avoid repeats: for this open app, this host and this record generation only.
+        // Public lines already shown, so none repeats: this open app, host and record epoch only.
         const owner = () => globalThis.__BUNKI_SHARED_INTENT_BRIDGE__ || globalThis.bunkiSharedStudyHost || S;
         const slots = pageLightDoor.disclosures ||= new WeakMap();
         const paired = globalThis.bunkiSharedStudyHost;
@@ -8696,11 +8693,11 @@ function pageLightDoor(source, intent) {
           globalThis.bunkiSharedStudyHost === paired &&
           (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
         visit.lines = page.lines;
-        // M10 · the learner's level (the slider's; before any choice, the test he is working toward on Me)
+        // M10 · the learner's level (the slider's, else the test chosen on Me)
         const level = typeof learnerLevel === 'function' ? learnerLevel() : null;
-        if (['N1','N2','N3','N4','N5'].includes(level)) visit.level = level;
+        if (/^N[1-5]$/u.test(level)) visit.level = level;
       }
-      S.navigationReturns.at(-1).pageLight = visit;
+      Object.assign(S.navigationReturns.at(-1), { pageLight: visit }, point && { todayPoint: point });
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
   });
