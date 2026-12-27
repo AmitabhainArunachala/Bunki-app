@@ -37,7 +37,7 @@ import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStruct
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -5247,7 +5247,8 @@ function renderArchive(main) {
     `ウィキニュース ${D.archive.length} 本 · ${span} · CC BY 2.5 · 凍結アーカイブ`,
     `${D.archive.length} real news articles · ${span} · CC BY 2.5 · the frozen ja.wikinews archive`);
   S.archiveYears ||= new Set();
-  const sec = el('section', 'shelf-sec');
+  const sec = el('section', 'shelf-sec'), near = archiveNear(D.archive);
+  if (near) page.append(near);
   const sheet = el('div', 'shelf-sheet');
   sec.append(sheet);
   page.append(sec);
@@ -5273,23 +5274,7 @@ function renderArchive(main) {
     });
     sheet.append(toggle);
     if (!open) continue;
-    for (const a of list) {
-      const row = el('button', 'archive-row shelf-row');
-      row.type = 'button';
-      row.dataset.passage = a.id;
-      const head = el('div', 'archive-row-head');
-      const lv = levelPhrase(a.grading);
-      const meta = el('div', 'archive-row-meta shelf-row-meta');
-      meta.append(el('span', 'level-chip', bi() ? lv.level : lv.ja));
-      meta.append(el('span', null, `${a.date || ''} · ${a.chars}字${owns(S.readDone, a.id) ? ' · 読了' : ''}`));
-      head.append(meta, el('span', 'archive-row-title shelf-title', a.title));
-      // archive rows read titleEn from the same schema as the shelf; the
-      // frozen index carries none yet, so this stays silent until it does
-      if (bi() && a.titleEn) head.append(el('span', 'archive-row-title-en shelf-row-line', a.titleEn));
-      row.append(head, el('i', 'shelf-row-chev'));
-      row.addEventListener('click', () => openPassage(a.id));
-      sheet.append(row);
-    }
+    sheet.append(...list.map(archiveRow));
   }
 }
 
