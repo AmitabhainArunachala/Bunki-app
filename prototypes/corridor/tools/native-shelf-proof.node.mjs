@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues } from './native-shelf-proof.mjs';
+import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches } from './native-shelf-proof.mjs';
 
 test('equal shelf counts cannot conceal a missing card, a swapped tag or a candidate out of place', () => {
   const story = { id: 'story', candidate: false, labels: [], className: 'story-lead', today: false, day: null };
@@ -49,6 +49,16 @@ test('reader words carry every source position, including both ends of a diction
   const compound = { start: 0, end: 1, text: '日本語' };
   const stop = { start: 2, end: 2, text: '。' };
   checkNativeReading(plan, [compound, stop]);
+  const source = { occurrenceIndex: 0, surface: '日本語', readingSegments: ['にほん', 'ご'] };
+  const ruby = source.readingSegments.map(text => ({ text, visible: true }));
+  const stage = { index: 0, surface: '日本語', ruby };
+  assert(nativeStageMatches(stage, source));
+  for (const wrong of [
+    { index: 1 }, { surface: '日本' }, { ruby: ruby.slice(0, 1) }, { ruby: ruby.slice(1) },
+    { ruby: ruby.toReversed() }, { ruby: [...ruby, ruby[1]] },
+    { ruby: [ruby[0], { ...ruby[1], visible: false }] },
+    { ruby: [{ text: 'にほんご', visible: true }] },
+  ]) assert.equal(nativeStageMatches({ ...stage, ...wrong }, source), false);
   for (const broken of [
     [compound], [compound, compound], [stop, compound],
     [{ ...compound, end: 0 }, stop], [{ ...compound, text: '日本' }, stop],

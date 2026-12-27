@@ -82,6 +82,14 @@ export function checkNativeReading(expected, actual) {
     assert.deepEqual(actual[index], span, `Reader word at source positions ${span.start}–${span.end}`);
 }
 
+// The first English observation pins the source position and each ruby segment of the
+// printed word. Keep those exact segments through the slip, the full entry and Back.
+export function nativeStageMatches(state, expected) {
+  return state.index === expected.occurrenceIndex && state.surface === expected.surface &&
+    state.ruby.length === expected.readingSegments.length &&
+    state.ruby.every((row, index) => row.visible && row.text === expected.readingSegments[index]);
+}
+
 // A daily recommendation shares a row's markup and owns a separate section.
 export function storyVariant({ className, today }) {
   const classes = className.split(/\s+/u);

@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
-import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, storyVariant } from './native-shelf-proof.mjs';
+import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches, storyVariant } from './native-shelf-proof.mjs';
 import { READER_D1_PICKS } from './vh-learning-contracts.mjs';
 import { englishExpectation, englishSourcePins, assertEnglishSource, observeReaderEnglishRung } from './reader-english-rung.mjs';
 import { runPureEnglishControls, runBrowserEnglishControls } from './reader-english-rung-controls.mjs';
@@ -327,13 +327,12 @@ async function setReaderDial(page, key, index) {
   }
 }
 
-async function openQuickLook(page, articleId, body, preferredIndex = 0) {
+async function openQuickLook(page, articleId, body, expected, preferredIndex = 0) {
   const tokens = page.locator('#reader .tok.content');
   const count = await tokens.count();
   const candidates = [preferredIndex, 0, 1, 2].filter(
     (value, index, values) => value < count && values.indexOf(value) === index,
   );
-  const expected = englishExpectation(articleId, 'native');
   assertEnglishSource(body, expected);
   if (JSON.stringify(candidates) !== JSON.stringify(expected.candidateOrder) || candidates[0] !== expected.contentIndex)
     throw new Error(`Original quick-look candidate ordering changed: ${articleId}`);
@@ -1161,20 +1160,18 @@ try {
       );
     }
 
-    const quick = await openQuickLook(page, id, body, quickTokenIndex.get(id));
+    const expectedWord = englishExpectation(id, 'native');
+    const quick = await openQuickLook(page, id, body, expectedWord, quickTokenIndex.get(id));
     let fullEntry = null, ladderReturn = null;
     if (quick) {
       const quickOrigin = await page.locator('#reader .tok[data-ladder-rung="stage"]').elementHandle();
       if (!quickOrigin) throw new Error(`G3 quick look has no stage occurrence: ${id}`);
       const before = await quickStageState(page, quickOrigin);
-      const token = body.tokens[before.index];
-      const expectedRuby = (token?.f ?? []).filter((pair) => pair.r).map((pair) => pair.r);
-      const sameRuby = (state) => JSON.stringify(state.ruby.map((row) => row.text)) === JSON.stringify(expectedRuby) &&
-        state.ruby.every((row) => row.visible);
-      if (!before.connected || !before.sameOccurrence || before.passage !== id || before.surface !== token?.s ||
-          before.rung !== 'stage' || before.activeRungs !== 1 || before.sheet || !before.always || !sameRuby(before) ||
+      const sameWord = state => nativeStageMatches(state, expectedWord);
+      if (!before.connected || !before.sameOccurrence || before.passage !== id ||
+          before.rung !== 'stage' || before.activeRungs !== 1 || before.sheet || !before.always || !sameWord(before) ||
           !before.mini?.key || before.mini.word !== quick.word || before.mini.reading !== quick.reading || before.mini.gloss !== quick.gloss) {
-        throw new Error(`G3 pre-page stage identity/readings differ: ${JSON.stringify({ id, before, quick, expectedRuby })}`);
+        throw new Error(`G3 pre-page stage identity/readings differ: ${JSON.stringify({ id, before, quick, expectedRuby: expectedWord.readingSegments })}`);
       }
       // Ladder (John, 10-19): the English the climb set under the word stays under it at the stage
       if (!before.inlineGloss) throw new Error(`G3 stage lost the English under its word: ${JSON.stringify({ id, before })}`);
@@ -1196,7 +1193,7 @@ try {
       const returned = await quickStageState(page, quickOrigin);
       if (!returned.connected || !returned.sameOccurrence || returned.passage !== id || returned.index !== before.index ||
           returned.surface !== before.surface || returned.rung !== 'stage' || returned.activeRungs !== 1 || returned.sheet ||
-          !returned.focused || !returned.always || !sameRuby(returned) || JSON.stringify(returned.mini) !== JSON.stringify(before.mini)) {
+          !returned.focused || !returned.always || !sameWord(returned) || JSON.stringify(returned.mini) !== JSON.stringify(before.mini)) {
         throw new Error(`G3 Back did not restore the same occurrence/stage/meaning: ${JSON.stringify({ id, before, returned })}`);
       }
       // Ladder (John, 10-19): Back restores the stage with the English still under its word
@@ -1207,7 +1204,7 @@ try {
       const folded = await quickStageState(page, quickOrigin);
       if (!folded.connected || !folded.sameOccurrence || folded.passage !== id || folded.index !== before.index ||
           folded.surface !== before.surface || folded.rung !== null || folded.activeRungs !== 0 || folded.mini || folded.sheet ||
-          !folded.focused || !folded.always || !sameRuby(folded) || folded.lit || folded.inlineGloss) {
+          !folded.focused || !folded.always || !sameWord(folded) || folded.lit || folded.inlineGloss) {
         throw new Error(`G3 final fold did not leave the same always-reading occurrence at rest: ${JSON.stringify({ id, before, returned, folded })}`);
       }
       ladderReturn = { before, returned, folded };
