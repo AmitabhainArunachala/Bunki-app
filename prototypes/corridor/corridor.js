@@ -18835,7 +18835,7 @@ function renderTodayRecord() {
   fold.id = 'today-record';
   fold.open = S.todayRecordOpen || S.todayDetailHeld;
   const row = el('summary', 'today-detail-toggle today-record-toggle');
-  row.append(el('span', 'today-record-name', tx('記録とバックアップ', 'Your record and backup')), el('i', 'today-detail-caret'));
+  row.append(el('span', 'today-record-name', tx('記録とバックアップ', 'Your progress and backup')), el('i', 'today-detail-caret'));
   fold.append(row);
   fold.addEventListener('toggle', () => {
     if (!fold.isConnected) return;
