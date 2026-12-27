@@ -106,6 +106,27 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       }
       return !!now && Date.now() - window.__since > 700;
     });
+  /** Puts the button down on the door and leaves that very door in `window.__door`. On a slow machine two counts can
+   * come further apart than `settled` waits, and the row is drawn once more before the press. So the door is looked up
+   * in the same breath as its place, and the one under the finger is the one that has to stay. */
+  const pressDown = async (page) => {
+    const place = await page.waitForFunction(() => {
+      const now = document.querySelector('[data-study-door="write"]');
+      now?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const { x, y, width, height } = now?.getBoundingClientRect() ?? {};
+      return height ? { x, y, width, height } : null;
+    });
+    const at = await place.jsonValue();
+    await page.evaluate(() => {
+      window.__door = null;
+      const pressed = (e) => (window.__door = e.target.closest('[data-study-door="write"]'));
+      window.addEventListener('pointerdown', pressed, { capture: true, once: true });
+    });
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    expect(await page.evaluate(() => !!window.__door)).toBe(true);
+    return at;
+  };
   const names = (page) =>
     page.evaluate(() =>
       [...document.querySelectorAll('[data-study-door]')].map((d) => d.dataset.studyDoor),
@@ -159,23 +180,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       const held = new Promise((go) => (arrive = go));
       const press = async (page) => {
         await settled(page);
-        // a slow machine can draw the row once more after that: the door is looked up in the same breath as its
-        // place, and the one under the finger is the one that has to stay
-        const place = await page.waitForFunction(() => {
-          const now = document.querySelector('[data-study-door="write"]');
-          now?.scrollIntoView({ block: 'center', behavior: 'instant' });
-          const { x, y, width, height } = now?.getBoundingClientRect() ?? {};
-          return height ? { x, y, width, height } : null;
-        });
-        const { x, y, width, height } = await place.jsonValue();
-        await page.evaluate(() => {
-          window.__door = null;
-          const pressed = (e) => (window.__door = e.target.closest('[data-study-door="write"]'));
-          window.addEventListener('pointerdown', pressed, { capture: true, once: true });
-        });
-        await page.mouse.move(x + width / 2, y + height / 2);
-        await page.mouse.down();
-        expect(await page.evaluate(() => !!window.__door)).toBe(true);
+        const { y, height } = await pressDown(page);
         const answered = page.waitForResponse(`**/${late}`);
         arrive();
         await answered;
@@ -220,10 +225,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     };
     const use = async (page) => {
       await settled(page);
-      const door = page.locator('[data-study-door="write"]');
-      await door.scrollIntoViewIfNeeded();
-      await door.hover();
-      await page.mouse.down();
+      await pressDown(page);
       await page.waitForTimeout(300);
       expect(await page.evaluate(() => window.__door.isConnected)).toBe(true);
       await page.mouse.up();
@@ -251,7 +253,8 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       const use = async (page) => {
         await settled(page);
         const stands = await page.evaluate(async () => {
-          const door = window.__door;
+          // the door that stands now, as in pressDown
+          const door = (window.__door = document.querySelector('[data-study-door="write"]'));
           const finger = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch' };
           for (const type of ['pointerdown', 'pointerup'])
             door.dispatchEvent(new window.PointerEvent(type, finger));
