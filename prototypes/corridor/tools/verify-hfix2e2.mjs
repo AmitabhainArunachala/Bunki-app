@@ -792,6 +792,8 @@ const tools = async (page, hover) => {
 const practice = async (page, hover) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await ORIGINAL.reader(page);
+  const layers = page.locator('#layers-mark');
+  await layers.waitFor({ state: 'visible', timeout: 6000 });
   // the word climbs its ladder one press a rung until its box stands (the reading, then, once Ladder's English rung is
   // woven, the English under it), then its headword opens the page: a finger on the phone, a mouse on the Mac
   const desktop = ${NAMI_VIEWPORT === 'desktop'};
@@ -805,6 +807,8 @@ const practice = async (page, hover) => {
   await page.waitForFunction(() => !document.querySelector('.cut-word') && !document.getAnimations().some((a) => a.id === 'kairo-cut' || String(a.effect?.pseudoElement || '').startsWith('::view-transition')), null, { timeout: 5000 }).catch(() => {});
   await settle(page, 600);
   await ORIGINAL.examples(page);
+  if (!(await layers.evaluate((mark) => !!mark.closest('main[inert]') && !mark.getClientRects().length)))
+    throw new Error('The reader layers button still occupies space behind the word page');
   await page.locator('#entry-sentence-practice').scrollIntoViewIfNeeded();
   if (hover) await page.locator('#entry-sentence-practice').hover(); else await nowhere(page);
   await settle(page, 600);
