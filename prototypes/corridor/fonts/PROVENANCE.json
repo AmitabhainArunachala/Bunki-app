@@ -2482,5 +2482,23 @@
   }
  ],
  "totalFiles": 270,
- "totalBytes": 14105256
+ "totalBytes": 14105256,
+ "otherFiles": {
+  "note": "Files that did not come through the Google Fonts API. They are not counted in totalFiles and totalBytes above.",
+  "files": [
+   {
+    "path": "eb-garamond-88603384163d301a.woff2",
+    "family": "EB Garamond",
+    "role": "the top bar and the six tabs (bars.css)",
+    "style": "normal",
+    "weight": "400 800",
+    "license": "OFL-1.1",
+    "licenseText": "licenses/eb-garamond-OFL.txt",
+    "bytes": 44336,
+    "sha256": "88603384163d301aebd5bd769832a8bfe3c9004ec24178417b9817f0ad32c63b",
+    "source": "https://github.com/octaviopardo/EBGaramond12",
+    "note": "the word pages' own copy; the address it was fetched from was not recorded"
+   }
+  ]
+ }
 }

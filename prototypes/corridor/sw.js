@@ -73,6 +73,8 @@ const SHELL = [
   'tighten.css',
   'depth.css',
   'word-art.css',
+  // the two bars that frame every page; one layer, linked last by index.html
+  'bars.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot

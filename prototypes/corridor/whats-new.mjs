@@ -359,4 +359,13 @@ export const ROWS = Object.freeze([
     go: '?room=dojo',
     land: { see: '[data-learn-section="decks"]' },
   },
+  {
+    id: 'new-bars',
+    ja: '上のバーと下のタブを新しく',
+    en: 'A new top bar and tabs',
+    lineJa: '上のバーと下の六つのタブを作り直しました。文字は一つの明朝体にそろえ、枠や札をなくして、細い線一本で閉じています。「戻る」「ホーム」「メニュー」などは、どのページでも同じ場所にあります。文字を大きくしても、タブの名前は重なりません。本棚を開いて、上と下を見てください。',
+    lineEn: 'The top bar and the six tabs are made anew: words in one serif on the page’s own ground, closed by one thin line, with no boxes around them. Back, Home, Menu and the rest keep the same place on every page, and with larger text the names of the tabs no longer run into each other. Open the shelf and look at the top and the foot of the page.',
+    go: '?room=shelf',
+    land: { see: '#primary-tabs > .primary-tab' },
+  },
 ]);
