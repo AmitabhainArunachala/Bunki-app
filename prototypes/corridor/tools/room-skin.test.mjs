@@ -168,3 +168,34 @@ test('the asked word’s colour follows the look, and the lake leaves Study’s 
   await pick(page, 'Lake');
   assert.equal(await text(), '');
 });
+
+// Nothing on a card explains the app (A119): Study's line that a word of the answer can be pressed is out of sight.
+test('the line that a word can be pressed stays out of sight in the room, in every look', async (t) => {
+  const page = await open(t);
+  // the frame links this sheet, not the skin (shared-frame.mjs); without it the line is there to see
+  const seen = (what) => page.locator(what).isVisible();
+  await page.evaluate(() => {
+    const line = document.createElement('p');
+    line.className = 'back-lookup-hint';
+    line.setAttribute('data-back-lookup-hint', '');
+    line.textContent = 'Click any word in the passage to see its reading and meaning.';
+    const other = document.createElement('p');
+    other.dataset.beside = '';
+    other.textContent = '先入観なしで聞く。';
+    document.querySelector('#app .today-plan').append(line, other);
+  });
+  assert.equal(await seen('[data-back-lookup-hint]'), true, 'without the room’s sheet the line stands');
+  await page.addStyleTag({ url: '/decks/player/room-skin.css' });
+  for (const name of ['Lake', 'Washi']) {
+    if (name !== 'Lake') await pick(page, name);
+    assert.equal(await seen('[data-back-lookup-hint]'), false, `${name}: the line is out of sight`);
+    assert.equal(await seen('[data-beside]'), true, `${name}: what stands beside it is still there`);
+  }
+});
+
+test('Study still marks that line the way the room looks for it', () => {
+  const study = readFileSync(join(CORRIDOR, 'vendor/shared-study-engine/client/app/app.mjs'), 'utf8');
+  const lines = study.split('\n').filter((line) => line.includes('to see its reading and meaning.'));
+  assert.ok(lines.length > 0, 'the line is still in Study');
+  for (const line of lines) assert.match(line, /'data-back-lookup-hint':''/);
+});
