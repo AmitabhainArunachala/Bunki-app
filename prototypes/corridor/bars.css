@@ -5,7 +5,7 @@
    Under it, on an article and on a word's page, the way through the text is the head's second line.
    The foot carries the six stations: one kanji each, its name under it, the current one stamped.
    Nothing here is a box, a plate or a caption. One cascade layer, loaded last; the app's nodes, ids, order and
-   handlers stay. Rule of this file: it never gives `display` to a bar or to a bar's own child, so whatever the app
+   handlers stay. Rule of this file: it never sets `display` to show a bar or a bar's own child, so whatever the app
    hides (a focus room, a disabled Back, the night reader) stays hidden. */
 
 @font-face {
@@ -93,6 +93,14 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 
   /* fixed places: what comes after the language stands from the right edge (Save; then Look, Notes and report over the bar) */
   & > :is(#chrome-keep, #sheet-take) { margin-left: auto !important; }
+  /* a name the head prints (a test being taken has no tab and no path that says it) stands behind the fixed items and
+     before Save, on the bar's line, so Menu keeps its one place on every page */
+  & > :is(.crumb, .chrome-level) { order: 1 !important; }
+  & > .crumb {
+    align-self: flex-start !important; min-width: 0 !important; margin: 0 0 0 var(--bars-in) !important;
+    overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; line-height: 44px !important;
+  }
+  & > #chrome-keep { order: 2 !important; }
 
   /* Back: one drawn stroke; its word joins it where there is room */
   & > [data-bar-back]::before {
@@ -178,6 +186,13 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
 @media (min-width: 900px) {
   :is(body:not(.zen):not(.ui-bi):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
 }
+/* the layout under test: its gate stood in the middle and left the name the bar's left side; now Menu has one place,
+   so the app's own rule holds there too: where the tabs or the path say the room's name and an article's level, the
+   head does not print them (the name stays the bar's words for a screen reader) */
+html[data-layout='places']:not([data-register='attempt']) :is(body.has-primary-tabs, body:has(#app > .scale-thread)):not(.zen) #app > .chrome[data-bar='room']:has(> .bar-gate) > .crumb {
+  position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important;
+}
+html[data-layout='places'] body.has-primary-tabs:not(.zen) #app > .chrome[data-bar='room']:has(> .bar-gate) > .chrome-level { display: none !important; }
 /* a focus room has no head: nothing is kept free for the three that stand over it */
 body:has(#app .kp-study, #app .kp-done) #app > .chrome[data-bar='room'] { padding-right: var(--bars-pad) !important; }
 

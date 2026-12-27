@@ -419,17 +419,24 @@ test('the cap and the bookmark leave the bar with the tabs; the saved count move
   assert.equal(sky.tabs, false);
   assert.equal(sky.cap, true);
   assert.equal(sky.bookmark, true);
-  // a screen with neither tabs nor a trail (the Field front door) keeps the room's name in the bar, short of the gate
+  // a screen with neither tabs nor a trail (the Field front door) keeps the room's name in the bar: printed behind the
+  // bar's fixed items and over none of them, so the gate stands where it stands on every other page of this width
   const field = await open(DESK, '?entry=field');
   const named = await field.page.evaluate(() => {
-    const crumb = document.querySelector('#app > .chrome > .crumb').getBoundingClientRect();
-    const gate = document.querySelector('#app > .chrome > .bar-gate').getBoundingClientRect();
+    const bar = document.querySelector('#app > .chrome');
+    const crumb = bar.querySelector(':scope > .crumb'), c = crumb.getBoundingClientRect();
+    const fixed = [...bar.querySelectorAll(':scope > :is(button, .lang-switch)')].filter((node) => node.getClientRects().length && node.id !== 'chrome-keep')
+      .map((node) => node.getBoundingClientRect());
     return { tabs: document.body.classList.contains('has-primary-tabs'), trail: !!document.querySelector('#app > .scale-thread'),
-      width: crumb.width, clear: crumb.right <= gate.left, text: document.querySelector('#app > .chrome > .crumb').textContent };
+      width: c.width, behind: fixed.every((box) => box.right <= c.left + 0.5), inBar: c.top >= bar.getBoundingClientRect().top - 0.5 && c.bottom <= bar.getBoundingClientRect().bottom + 0.5,
+      gate: bar.querySelector(':scope > .bar-gate').getBoundingClientRect().left, text: crumb.textContent };
   });
+  await goto(field.page, '?room=shelf');
+  const place = await field.page.evaluate(() => document.querySelector('#app > .chrome > .bar-gate').getBoundingClientRect().left);
   assert.equal(named.tabs, false);
   assert.equal(named.trail, false);
-  assert.ok(named.width > 10 && named.clear && named.text === 'Field', JSON.stringify(named));
+  assert.ok(named.width > 10 && named.behind && named.inBar && named.text === 'Field', JSON.stringify(named));
+  assert.ok(Math.abs(named.gate - place) <= 1, `the gate keeps its place beside a printed name (${named.gate} vs ${place} on the Read tab)`);
 });
 
 test('the language switch is one compact control that still switches', async () => {
@@ -494,9 +501,10 @@ test('Back says Back in every bar, and the trail row waits for a second step', a
   assert.deepEqual(await back(desk, '#sheet-back'), printed, 'wide, the word page says Back');
 });
 
-// The layout under test (?layout=places) gets the same gate and the same panel: its bar becomes Back, the gate, search
-// (its name stays on a wide screen, short of the gate); the panel lists its own five places and, since Review is one of
-// them, does not say Review twice.
+// The layout under test (?layout=places) gets the same gate and the same panel: its bar is Back, Home, the gate, search,
+// and like the owner's layout it does not print the room's name or an article's level in the head, where the tabs or
+// the path say them, so the gate has its one place there too; the panel lists its own five places and, since Review is
+// one of them, does not say Review twice.
 const PLACES_SCREENS = [
   ['review', '?room=dojo', ['back', 'bar-home', 'bar-gate', 'chrome-search']],
   ['bookshelf', '?room=shelf', ['back', 'bar-home', 'bar-gate', 'chrome-search']],
@@ -522,8 +530,7 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     for (const [name, address, controls] of PLACES_SCREENS) {
       await goto(page, address, controls[0] === 'sheet-back' ? '#sheet' : null);
       const bar = await page.evaluate(readBar);
-      const ids = bar.items.map((item) => item.id).filter((id) => !/crumb|chrome-level/.test(id));
-      assert.deepEqual(ids, controls, `${name}@${device}: the bar's controls`);
+      assert.deepEqual(bar.items.map((item) => item.id), controls, `${name}@${device}: the bar's controls, and no name or level among them`);
       place ??= bar.gate.l;
       assertGatePlace(bar, place, `${name}@${device}`);
       for (const item of bar.items) if (!/gate/.test(item.id)) {
