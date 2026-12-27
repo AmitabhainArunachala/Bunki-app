@@ -8519,13 +8519,13 @@ function paperQuestDoor(from) {
   else door.append(el('span', 'study-door-t', title),
     el('span', 'study-door-sub', tx('N4〜N3・「はし」を三つの物語で読む', 'N4 to N3 · Follow はし through three stories')));
   if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
-  const epoch = recordEpoch;
+  const epoch = recordEpoch, view = S.view;
   door.disabled = !paperQuestReady(epoch);
   door.addEventListener('click', () => roomTransition(() => {
-    if (!door.isConnected || !paperQuestReady(epoch) || S.view === 'paper-quest') return;
+    // the press counts, not the door
+    if (S.view !== view || !paperQuestReady(epoch)) return;
     keepNavigationReturn('paper-quest', door);
-    const home = S.navigationReturns.at(-1);
-    home.paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+    S.navigationReturns.at(-1).paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
     S.view = 'paper-quest';
     render();
     window.scrollTo(0, 0);

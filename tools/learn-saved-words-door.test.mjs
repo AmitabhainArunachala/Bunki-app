@@ -98,3 +98,71 @@ test('Q05 #11: Saved words row falls back to saved view preserving Back in place
     ['scrollTo', 0, 0],
   ]);
 });
+
+/** The door's own code; `roomTransition` runs the change when it is told to, as a browser does after its picture. */
+function bookmarksDoor(view) {
+  const start = source.indexOf('function paperQuestDoor(');
+  assert(start >= 0, 'paperQuestDoor exists');
+  const changes = [];
+  const S = { view, tabRoot: view, readerReturn: null, navigationReturns: [] };
+  const el = () => ({
+    style: {},
+    isConnected: true,
+    append() {},
+    addEventListener(_, press) {
+      this.click = press;
+    },
+  });
+  const paperQuestDoor = runInNewContext(
+    `let recordEpoch = 3;\n${source.slice(start, source.indexOf('\n}', start) + 2)}\npaperQuestDoor;`,
+    {
+      S,
+      el,
+      tx: (_, en) => en,
+      paperQuestReady: (epoch) => epoch === 3,
+      roomTransition: (change) => changes.push(change),
+      keepNavigationReturn: (destination, invoker) =>
+        S.navigationReturns.push({ destination, view: S.view, focus: invoker.id }),
+      render() {},
+      window: { scrollTo() {} },
+    },
+  );
+  return { S, changes, paperQuestDoor };
+}
+
+test('a press on Three Lost Bookmarks counts when its room draws the door again before the change', () => {
+  for (const [view, from] of [
+    ['dojo', 'learn'],
+    ['tests', 'learn'],
+    ['shelf', 'read'],
+    ['search', 'word'],
+  ]) {
+    const { S, changes, paperQuestDoor } = bookmarksDoor(view);
+    const pressed = paperQuestDoor(from);
+    pressed.click();
+    pressed.isConnected = false; // a count arrived: Learn is drawn again, with a door of the same id
+    const again = paperQuestDoor(from);
+    changes.shift()();
+    assert.equal(S.view, 'paper-quest', `${view}: the press was lost`);
+    assert.equal(
+      S.navigationReturns.at(-1).focus,
+      again.id,
+      'Back finds the door that stands there now',
+    );
+  }
+});
+
+test('a late change opens nothing once the learner is in another room, and a second press adds no step', () => {
+  const { S, changes, paperQuestDoor } = bookmarksDoor('dojo');
+  paperQuestDoor('learn').click();
+  S.view = 'me';
+  changes.shift()();
+  assert.equal(S.view, 'me');
+  S.view = 'dojo';
+  const door = paperQuestDoor('learn');
+  door.click();
+  door.click();
+  while (changes.length) changes.shift()();
+  assert.equal(S.view, 'paper-quest');
+  assert.equal(S.navigationReturns.length, 1);
+});
