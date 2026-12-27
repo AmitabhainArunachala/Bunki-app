@@ -417,4 +417,14 @@ export const ROWS = Object.freeze([
     go: '?room=shelf',
     land: { see: '#primary-tabs > .primary-tab' },
   },
+  {
+    id: 'fewer-lines',
+    ja: 'カードと記事の説明文をなくしました',
+    en: 'No more how-to lines on cards and articles',
+    lineJa: 'ボタンの使い方を説明する文を、カードと記事から外しました。',
+    lineEn: 'The sentences that explained the buttons are gone from the cards and from under an article.',
+    go: '?read=bunki-graded-n5-morning&pl=fewer-lines',
+    arrive: { show: true },
+    land: { see: '#reader-place-save' },
+  },
 ]);

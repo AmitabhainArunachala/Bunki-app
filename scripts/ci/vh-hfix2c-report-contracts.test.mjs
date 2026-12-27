@@ -429,7 +429,7 @@ function contrast(p) {
         pairs: [
           {
             occurrence: 1,
-            text: 'lesson Undo If the answer was new',
+            text: 'lesson Undo Again',
             fontPx: 14,
             weight: 400,
             required: 4.5,

@@ -44,17 +44,17 @@ STEPS['deck-front'] = async (page) => {
   await lazySheets(page); await resting(page); await settle(page,300);
 };
 STEPS['deck-back'] = async (page) => {
-  await page.evaluate(() => localStorage.setItem('bunki-cloze:prefs:v3:n2',JSON.stringify({sittings:4,ruleSeen:true,againCoachSeen:false})));
+  await page.evaluate(() => localStorage.setItem('bunki-cloze:prefs:v3:n2',JSON.stringify({sittings:4})));
   await page.goto(origin + '/index.html?deck=n2&ui=bi'); await ready(page);
   await page.locator('#kp-start').click(); await page.locator('#kp-reveal').click();
-  await page.locator('#kp-rule').waitFor(); await resting(page); await settle(page,300);
+  await page.locator('#kp-grade-good').waitFor(); await resting(page); await settle(page,300);
 };
 /* ------------------------------------------------------------------ run */`);
 const runner = join(out, 'hfix2c-contrast-runner.mjs'); writeFileSync(runner, adapted);
 writeFileSync(join(out, 'adapter.json'), JSON.stringify({ original: source.href, originalSha256: sha(original),
   adapterSha256: sha(readFileSync(new URL(import.meta.url))), runnerSha256: sha(adapted),
   arrivalPredicateSha256: sha(readFileSync(arrival)), runId, expectedRows: 255, expectedScenes: 33,
-  scope: 'All eleven worlds; kanji review lesson-selection rendering, front Undo, and back coach/grade clearance. All selected-state contrast assertions retained.' }, null, 2));
+  scope: 'All eleven worlds; kanji review lesson-selection rendering, front Undo, and back grade clearance. All selected-state contrast assertions retained.' }, null, 2));
 const result = spawnSync(process.execPath, [runner], { stdio: 'inherit', env: { ...process.env, KAIRO_GATE_RUN_ID: runId, SWEEP_STATES: 'page,deck-front,deck-back' } });
 if (result.error) throw result.error;
 const report = JSON.parse(readFileSync(join(out, `sweep-${process.env.KAIRO_BROWSER}.json`), 'utf8'));
@@ -91,6 +91,6 @@ for (const row of report.results) {
   const texts = row.pairs.map(pair => pair.text).join(' ');
   if (row.state === 'page') assert(texts.includes('lesson'), 'Measured lesson selection label: ' + row.world);
   if (row.state === 'deck-front') assert(texts.includes('Undo'), 'Measured Undo: ' + row.world);
-  if (row.state === 'deck-back') assert(texts.includes('If the answer was new'), 'Measured coach: ' + row.world);
+  if (row.state === 'deck-back') assert(texts.includes('Again'), 'Measured grades: ' + row.world);
 }
 process.exitCode = result.status ?? 1;

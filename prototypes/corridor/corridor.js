@@ -18255,6 +18255,8 @@ function updateReaderPlaceSave({ keepMessage = false } = {}) {
   const here = document.getElementById('reader-place-here');
   const eligible = current && recordWritable();
   button.disabled = button.dataset.pending === '1' || !eligible;
+  const label = button.textContent = current ? tx(`「${current.id}」にしおり`, `Bookmark at ${current.id}`)
+    : tx('語に触れて、栞をはさむ', 'Touch a word to bookmark it');
   if (here) {
     here.hidden = !eligible;
     if (!eligible) delete here.dataset.quote;
@@ -18263,7 +18265,7 @@ function updateReaderPlaceSave({ keepMessage = false } = {}) {
     here.setAttribute('aria-disabled', String(button.disabled || !!saved));
     if (eligible && !button.dataset.pending) {
       if (saved) here.textContent = tx(`「${current.id}」にしおり済み`, `Bookmarked at ${current.id}`);
-      else if (!keepMessage || !here.textContent) here.textContent = tx(`「${current.id}」にしおり`, `Bookmark at ${current.id}`);
+      else if (!keepMessage || !here.textContent) here.textContent = label;
       const article = passage();
       const quote = readerPlaceQuote(article?.tokens, current.index, article?.paras);
       if (quote) here.dataset.quote = quote;
@@ -18273,9 +18275,7 @@ function updateReaderPlaceSave({ keepMessage = false } = {}) {
   }
   if (keepMessage && !button.disabled) return;
   const note = document.getElementById('reader-place-note');
-  if (note && !button.dataset.pending) note.textContent = current
-    ? tx(`「${current.id}」の場所に栞を置く。`, `Keep the place where you met ${current.id}.`)
-    : tx('文章の語に触れて、栞を置く場所を選ぶ。', 'Touch a word in the reading to choose a place to keep.');
+  if (note && !button.dataset.pending) note.textContent = '';
 }
 function updateReadingPlaces(container) {
   const snapshot = currentRecordNoteView();
@@ -18357,13 +18357,11 @@ function renderReadingPlaces(p = null, reader = null) {
   container.setAttribute('aria-label', tx('栞', 'Bookmarks'));
   container.append(el('h2', 'section-title', tx('栞', 'Bookmarks')));
   if (p) {
-    const button = biLabel('button', 'chip', 'ここに栞をはさむ', 'Bookmark this spot');
+    const button = el('button', 'chip');
     button.type = 'button'; button.id = 'reader-place-save';
     button.disabled = !readerTakeCurrent() || !recordWritable();
     const actions = el('div', 'reading-place-actions'); actions.append(button);
     const note = el('p', 'teacher-note'); note.id = 'reader-place-note'; note.setAttribute('role', 'status');
-    note.textContent = readerTakeCurrent() ? tx(`「${readerTakeCurrent().id}」のところに栞をはさむ。`, `Bookmark the spot where you met ${readerTakeCurrent().id}.`)
-      : tx('文章の語をタップして、栞をはさむところを選ぶ。', 'Tap a word in the text to choose where to bookmark.');
     const here = el('button');
     here.type = 'button'; here.id = 'reader-place-here'; here.hidden = button.disabled;
     here.setAttribute('aria-describedby', note.id);
@@ -34471,10 +34469,6 @@ function renderReview(main) {
     const note = el('p', 'teacher-note review-refusal', rv.answerRefusal);
     note.setAttribute('role', 'status');
     main.append(note);
-  }
-  // the fast answers, said once: on the first card of a sitting that offers both sides
-  if (rv.ix === 0 && !rv.history.length && !notRecalled) {
-    main.append(el('p', 'review-quick', tx('← もう一度　　左右をタップ・スワイプ　　ふつう →', '← Again　　Tap a side or swipe　　Good →')));
   }
   main.append(row);
   // rest · undo · the full entry live behind the … mark — the zen glass
