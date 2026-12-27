@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
+import { bindArticleBody, latinSpaces } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -17174,8 +17174,7 @@ function renderReader(main) {
     prevToken = token;
   }
   // Finish the paragraph/word accessibility tree before it joins the live reader.
-  // The same token elements and handlers are mounted; no layout or focus is needed here.
-  installReaderRoving(reader);
+  installReaderRoving(latinSpaces(reader, p));
   main.append(readerHelp(), reader);
   refreshRecordedReader(listenRow, reader);
   paintReaderEnglish(p);
