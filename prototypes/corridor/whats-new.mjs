@@ -333,6 +333,16 @@ export const ROWS = Object.freeze([
     land: { see: 'main .focus-modes' },
   },
   {
+    id: 'bar-save-look',
+    ja: '記事の上の「保存」が、薄いままになりません',
+    en: 'Save above an article no longer stays pale',
+    lineJa: '記事の「博士号」を一度タップして、上の「保存」を見てください。すぐに濃くなり、押せるとわかります。これまでは、押せば保存できるのに、薄いままのことばがありました。',
+    lineEn: 'Tap 博士号 once in this article and look at Save in the top bar: it turns dark within a moment. For some words it used to stay pale, although pressing it kept the word.',
+    go: '?read=bunki-read-n2-pillay-peace-nobel&pl=bar-save-look',
+    arrive: { press: '#reader .tok[data-word="博士号"]' },
+    land: { see: '#chrome-keep[data-save-word="博士号"]:not(.reader-capture-held)' },
+  },
+  {
     id: 'one-step-back',
     ja: '「戻る」は、どの部屋からも一つずつ',
     en: 'Back goes one step, from every room',
