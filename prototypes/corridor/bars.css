@@ -1,0 +1,484 @@
+/* bars.css · the two bars that frame every page.
+   The head (Back, Home, Menu, search, language, Save, Look, Notes, report) is set like the running head of a printed
+   book: words in the print's two voices on the look's own ground, closed by one hairline. Every item keeps its place
+   on every page: from the left Back, Home, Menu, search, language; from the right Save, Look, Notes, report.
+   Under it, on an article and on a word's page, the way through the text is the head's second line.
+   The foot carries the six stations: one kanji each, its name under it, the current one stamped.
+   Nothing here is a box, a plate or a caption. One cascade layer, loaded last; the app's nodes, ids, order and
+   handlers stay. Rule of this file: it never sets `display` to show a bar or a bar's own child, so whatever the app
+   hides (a focus room, a disabled Back, the night reader) stays hidden. */
+
+@font-face {
+  font-family: GM; font-weight: 400 800; font-style: normal; font-display: block;
+  src: url("fonts/eb-garamond-88603384163d301a.woff2") format("woff2");
+}
+
+/* ── each look's ground, ink, line and stamp ──────────────────────────── */
+html {
+  --bars-ground: #f7ebd6; --bars-ink: #14171d;
+  --bars-line: color-mix(in srgb, var(--bars-ink) 85%, transparent);
+  --bars-seal: var(--bars-ink); --bars-seal-ink: var(--bars-ground);
+  --bars-dim: color-mix(in srgb, var(--bars-ink) 76%, var(--bars-ground));
+  --bars-font: GM, "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
+  --bars-ja: "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", serif;
+  --bars-ease: cubic-bezier(.32, .72, 0, 1);
+  --bars-word: 1rem; --bars-step: 1rem; --bars-weight: 700; --bars-pad: 2px; --bars-in: 8px;
+  --bars-w-bug: 2.75rem; --bars-w-notes: 3.375rem; --bars-w-look: 0rem;
+  --bars-edge: calc(var(--bars-pad) + 17px);
+  --bars-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 18'%3E%3Cpath d='M8.2 1.6 1.8 9l6.4 7.4' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-theme='sumi']     { --bars-ground: #f6f1e7; --bars-ink: #211e17; }
+html[data-theme='shu']      { --bars-ground: #faf6ec; --bars-ink: #2b2620; }
+html[data-theme='akafuji']  { --bars-ground: #f6e8d4; --bars-ink: #45291a; }
+html[data-theme='iwa']      { --bars-ground: #e6bd92; --bars-ink: #2e1a0c; }
+html[data-theme='keyblock'] { --bars-ground: #f6f0df; --bars-ink: #26221c; }
+/* the night looks: the stamp is an aged gold (the dust of the word pages), never a bright one; the line is quieter still */
+html[data-theme='yoru']     { --bars-ground: #151d36; --bars-ink: #f4ecd9; --bars-seal: #c9a04a; --bars-line: #96702a; }
+html[data-theme='hakuu']    { --bars-ground: #241c13; --bars-ink: #efe5cf; --bars-seal: #c9a04a; --bars-line: #96702a; }
+html[data-theme='rokusho']  { --bars-ground: #221916; --bars-ink: #f2ecdf; --bars-seal: #d98a75; --bars-line: #8f5a4c; }
+html[data-theme='nami']     { --bars-ground: #0e2336; --bars-ink: #eae6d8; --bars-seal: #86c2cf; --bars-line: #4f7f8b; }
+html[data-theme='kaku']     { --bars-ground: #050d12; --bars-ink: #d8efe9; --bars-seal: #d8efe9; --bars-line: #5f7a76; }
+/* the five skies that stand on a night look and wear their own light over it: the app's own ground and ink for that light */
+html[data-tint] { --bars-ground: color-mix(in srgb, var(--ground) 75%, var(--ground-2)); --bars-ink: var(--ink); --bars-seal: #c9a04a; --bars-line: #96702a; }
+html[data-tint='sumi']  { --bars-seal: #c0b398; --bars-line: #7d7460; }
+html[data-tint='akane'] { --bars-seal: #d98a75; --bars-line: #8f5a4c; }
+
+/* a phone: the narrower it is, the closer the words stand; never under 44 wide each */
+@media (max-width: 479.98px) { html { --bars-in: 6px; } }
+@media (max-width: 344.98px) { html { --bars-in: 3px; --bars-w-notes: 3rem; } }
+@media (min-width: 900px) {
+  html { --bars-word: 1.125rem; --bars-step: 1.0625rem; --bars-weight: 600; --bars-pad: 1.25rem; --bars-in: .8125rem; --bars-w-notes: 4.625rem; --bars-w-look: 5.75rem; --bars-edge: calc(var(--bars-pad) + var(--bars-in)); }
+}
+
+/* a station's type size: outside the layer and not important, so a reader's larger type still enlarges it */
+html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { font-size: .875rem; }
+
+@layer bars {
+
+/* ══ THE HEAD · a room's bar and a word page's bar ════════════════════ */
+:is(body:not(.zen):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen) #sheet > .sheet-bar[data-bar='sheet']) {
+  box-sizing: border-box !important;
+  height: calc(45px + env(safe-area-inset-top, 0px)) !important; min-height: 0 !important;
+  padding: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + var(--bars-w-notes) + var(--bars-w-look) + env(safe-area-inset-right, 0px)) 1px calc(var(--bars-pad) + env(safe-area-inset-left, 0px)) !important;
+  gap: 0 !important; align-items: flex-start !important; justify-content: flex-start !important; flex-wrap: nowrap !important;
+  background: var(--bars-ground) !important; background-blend-mode: normal !important;
+  border: 0 !important; box-shadow: inset 0 -1px 0 var(--bars-line) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  color: var(--bars-ink) !important;
+
+  &::before, &::after { content: none !important; }
+
+  /* every control: a word in the bar's type, 44 high, no ground of its own */
+  & > :is(button, .lang-switch), & > .lang-switch > button {
+    position: static !important; inset: auto !important; transform: none !important; translate: none !important;
+    flex: 0 0 auto !important; align-self: flex-start !important; order: 0 !important;
+    box-sizing: border-box !important; width: auto !important; min-width: 44px !important; max-width: none !important;
+    height: 44px !important; min-height: 44px !important;
+    margin: 0 !important; padding: 0 var(--bars-in) !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; outline-offset: -5px !important;
+    color: var(--bars-ink) !important;
+    font-family: var(--bars-font) !important; font-size: var(--bars-word) !important; font-weight: var(--bars-weight) !important; font-style: normal !important;
+    letter-spacing: .005em !important; line-height: 44px !important; white-space: nowrap !important; text-align: center !important;
+    text-decoration: none !important; text-shadow: none !important; text-transform: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+    /* mark and word in one line, whatever the old sheets stacked */
+    flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: center !important;
+    column-gap: 0 !important; row-gap: 0 !important;
+    grid-auto-flow: column !important; grid-template-columns: none !important; grid-template-rows: none !important; grid-auto-columns: max-content !important;
+    place-content: center !important; place-items: center !important;
+  }
+  & > :is(button, .lang-switch)::before, & > :is(button, .lang-switch)::after { content: none !important; }
+  & button:focus-visible { outline: 2px solid var(--bars-ink) !important; }
+  & > .lang-switch { padding: 0 !important; overflow: visible !important; }
+
+  /* fixed places: what comes after the language stands from the right edge (Save; then Look, Notes and report over the bar) */
+  & > :is(#chrome-keep, #sheet-take) { margin-left: auto !important; }
+  /* a name the head prints (a test being taken has no tab and no path that says it) stands behind the fixed items and
+     before Save, on the bar's line, so Menu keeps its one place on every page */
+  & > :is(.crumb, .chrome-level) { order: 1 !important; }
+  & > .crumb {
+    align-self: flex-start !important; min-width: 0 !important; margin: 0 0 0 var(--bars-in) !important;
+    overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; line-height: 44px !important;
+  }
+  & > #chrome-keep { order: 2 !important; }
+
+  /* Back: one drawn stroke; its word joins it where there is room */
+  & > [data-bar-back]::before {
+    content: '' !important; display: inline-block !important; position: static !important; inset: auto !important;
+    width: .625rem !important; height: 1.125rem !important; margin: 0 !important; vertical-align: -.25rem !important; flex: none !important;
+    border: 0 !important; border-radius: 0 !important; transform: none !important; opacity: 1 !important;
+    background: currentColor !important;
+    -webkit-mask: var(--bars-chevron) center / contain no-repeat !important; mask: var(--bars-chevron) center / contain no-repeat !important;
+  }
+  & > [data-bar-back] > .l-ja {
+    position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important;
+  }
+  /* Home: the word */
+  & > .bar-home > .bar-home-mark { display: none !important; }
+  & > .bar-home > .bar-home-word {
+    display: inline !important; position: static !important; font: inherit !important; color: inherit !important; opacity: 1 !important; margin: 0 !important; padding: 0 !important;
+  }
+  /* Menu: its name is the button */
+  & > .bar-gate > svg { display: none !important; }
+  & > .bar-gate > .seal-caption {
+    display: inline !important; position: static !important; inset: auto !important; transform: none !important; width: auto !important;
+    margin: 0 !important; padding: 0 !important; background: none !important; text-shadow: none !important; opacity: 1 !important;
+    font: inherit !important; letter-spacing: inherit !important; color: inherit !important; pointer-events: none !important;
+  }
+  /* search: the lens, drawn as heavy as the words */
+  & > :is(#chrome-search, #sheet-search) > svg {
+    display: inline-block !important; position: static !important; width: 1.3125rem !important; height: 1.3125rem !important; margin: 0 !important; flex: none !important;
+    vertical-align: -.3125rem !important; opacity: 1 !important; transform: none !important;
+  }
+  & > :is(#chrome-search, #sheet-search) > svg * { stroke-width: 2.2 !important; }
+  & > .bar-gate > svg path { stroke-width: 4.6 !important; }
+  & > .bar-gate > svg circle { stroke: currentColor !important; stroke-width: 1.8 !important; }
+  /* Save: a word like the others; once kept, it is stamped. On a phone it is one word: what it saves is marked in the text. */
+  & > :is(#chrome-keep, #sheet-take) * { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
+  & > :is(#chrome-keep, #sheet-take)[aria-pressed='true'] {
+    background: linear-gradient(var(--bars-seal), var(--bars-seal)) 50% 50% / calc(100% - 6px) 1.75rem no-repeat !important;
+    color: var(--bars-seal-ink) !important;
+  }
+  @media (max-width: 899.98px) { & > #chrome-keep > .save-bar-word { display: none !important; } }
+
+  /* language: both are printed in full ink, the one in use is underlined */
+  & > .lang-switch > button {
+    display: inline-flex !important; font-size: 0 !important; padding-inline: calc(var(--bars-in) - 3px) !important;
+  }
+  & > .lang-switch > button::before, & > .lang-switch > button::after {
+    display: inline-block !important; position: static !important; inset: auto !important; width: auto !important; height: 1.5rem !important;
+    margin: 0 3px !important; padding: 0 1px !important; box-sizing: content-box !important; flex: none !important;
+    border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: none !important;
+    -webkit-mask: none !important; mask: none !important; transform: none !important; opacity: 1 !important;
+    font: var(--bars-weight) var(--bars-word) / 1.5rem var(--bars-font) !important; letter-spacing: .01em !important;
+    color: var(--bars-ink) !important;
+  }
+  & > .lang-switch > button::before { content: 'EN' !important; }
+  & > .lang-switch > button::after { content: '日' !important; font-weight: 800 !important; }
+  & > .lang-switch > button[data-lang='bi']::before, & > .lang-switch > button:not([data-lang='bi'])::after { border-bottom-color: currentColor !important; }
+  /* a phone narrower than 375 prints the one in use, on every page alike */
+  @media (max-width: 374.98px) {
+    & > .lang-switch > button[data-lang='bi']::after, & > .lang-switch > button:not([data-lang='bi'])::before { content: none !important; }
+    & > .lang-switch > button[data-lang='bi']::before, & > .lang-switch > button:not([data-lang='bi'])::after { border-bottom-color: transparent !important; }
+  }
+  /* the narrowest phones: Home is its sign */
+  @media (max-width: 344.98px) {
+    & > .bar-home > .bar-home-word { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+    & > .bar-home > .bar-home-mark { display: inline !important; position: static !important; margin: 0 !important; color: inherit !important; opacity: 1 !important; font: 800 1.0625rem/44px var(--bars-ja) !important; }
+  }
+  /* a wide window: Back and search carry their words, the gate its sign, the language its full name */
+  @media (min-width: 900px) {
+    & > [data-bar-back] > .l-ja {
+      position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip-path: none !important; margin-left: .4375rem !important;
+    }
+    & > .bar-gate > svg {
+      display: inline-block !important; position: static !important; width: 1.375rem !important; height: 1.375rem !important; margin: 0 .4375rem 0 0 !important; flex: none !important;
+      vertical-align: -.3125rem !important; opacity: 1 !important; transform: none !important;
+    }
+    & > :is(#chrome-search, #sheet-search) > svg { margin-right: .4375rem !important; }
+    & > :is(#chrome-search, #sheet-search)::after {
+      content: 'Search' !important; display: inline !important; position: static !important; font: inherit !important; color: inherit !important; opacity: 1 !important;
+      background: none !important; border: 0 !important; transform: none !important;
+    }
+    & > .lang-switch > button::after { content: '日本語' !important; }
+  }
+}
+@media (min-width: 900px) {
+  :is(body:not(.zen):not(.ui-bi):not([data-view='drift']) #app > .chrome[data-bar='room'], body:not(.zen):not(.ui-bi) #sheet > .sheet-bar[data-bar='sheet']) > :is(#chrome-search, #sheet-search)::after { content: '検索' !important; }
+}
+/* the layout under test: its gate stood in the middle and left the name the bar's left side; now Menu has one place,
+   so the app's own rule holds there too: where the tabs or the path say the room's name and an article's level, the
+   head does not print them (the name stays the bar's words for a screen reader) */
+html[data-layout='places']:not([data-register='attempt']) :is(body.has-primary-tabs, body:has(#app > .scale-thread)):not(.zen) #app > .chrome[data-bar='room']:has(> .bar-gate) > .crumb {
+  position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important;
+}
+html[data-layout='places'] body.has-primary-tabs:not(.zen) #app > .chrome[data-bar='room']:has(> .bar-gate) > .chrome-level { display: none !important; }
+/* a focus room has no head: nothing is kept free for the three that stand over it */
+body:has(#app .kp-study, #app .kp-done) #app > .chrome[data-bar='room'] { padding-right: var(--bars-pad) !important; }
+
+/* the three that stand over the head: report, Notes, Look. Placed from the right edge, in the same line of type. */
+body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room']), :has(#sheet > .sheet-bar[data-bar='sheet'])) {
+  & > #bunki-reports-root > .br-rail {
+    position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+    width: var(--bars-w-bug) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
+  }
+  & > #bunki-reports-root > .br-rail::before { content: none !important; }
+  & > #bunki-reports-root > .br-rail > .br-bug {
+    position: static !important; box-sizing: border-box !important; width: 100% !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    color: var(--bars-ink) !important; -webkit-tap-highlight-color: transparent !important;
+  }
+  & > #bunki-reports-root > .br-rail > .br-bug::before { content: none !important; }
+  & > #bunki-reports-root > .br-rail > .br-bug > svg { width: 1.3125rem !important; height: 1.3125rem !important; opacity: 1 !important; }
+  & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg * { stroke-width: 2.4 !important; }
+
+  & > #bunki-prototype-root > .pl-rail[data-pl-cell] {
+    position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + env(safe-area-inset-right, 0px)) auto auto !important;
+    width: var(--bars-w-notes) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
+  }
+  /* Notes: the word; its sign is not printed */
+  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open {
+    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; gap: 0 !important;
+    position: static !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    color: var(--bars-ink) !important; font: 800 0/44px var(--bars-ja) !important; letter-spacing: 0 !important; white-space: nowrap !important; text-align: center !important;
+    text-shadow: none !important; -webkit-tap-highlight-color: transparent !important;
+  }
+  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open::before,
+  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open::after { content: none !important; }
+  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open > .seal-caption,
+  & > #bunki-look-seal > .seal-caption {
+    display: inline !important; position: static !important; inset: auto !important; transform: none !important; width: auto !important;
+    margin: 0 !important; padding: 0 !important; background: none !important; text-shadow: none !important; opacity: 1 !important;
+    font: var(--bars-weight) var(--bars-word) / 44px var(--bars-font) !important; letter-spacing: .005em !important; color: var(--bars-ink) !important; pointer-events: none !important;
+  }
+  /* Look: where the head is wide enough to print it. Its sign is the look's own character, so that one stays. */
+  @media (max-width: 899.98px) { & > #bunki-look-seal { display: none !important; } }
+  @media (min-width: 900px) {
+    & > #bunki-look-seal {
+      position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + var(--bars-w-notes) + env(safe-area-inset-right, 0px)) auto auto !important;
+      box-sizing: border-box !important; width: var(--bars-w-look) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
+      border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; transform: none !important;
+      color: var(--bars-ink) !important; font: 800 1.0625rem/44px var(--bars-ja) !important; letter-spacing: 0 !important; white-space: nowrap !important;
+      text-shadow: none !important;
+    }
+    & > #bunki-look-seal::before, & > #bunki-look-seal::after { content: none !important; }
+    & > #bunki-look-seal > .seal-caption { margin-left: .5rem !important; }
+  }
+}
+/* an article's head carries Save as well: on a phone under 430 the report sign closes the head's second line, at its
+   right end, and the path gives it the room. Where there is no second line it stands above the stations, on the left. */
+@media (max-width: 429.98px) {
+  body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
+  body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+    inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
+  }
+  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+    inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
+  }
+  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) #app > .scale-thread {
+    padding-inline: 0 calc(var(--bars-pad) + 2.75rem + env(safe-area-inset-right, 0px)) !important; scroll-padding-inline-end: calc(var(--bars-pad) + 2.75rem) !important;
+  }
+}
+
+/* ══ THE WAY THROUGH THE TEXT · the head's second line, on an article and on a word's page ═══════════════════════
+   Below 1520 wide it is a strip under the head (wider, it is the cord beside the column; that one stays as it is).
+   Same ground, same type, no cells, and the one hairline now closes both lines. Where you are is underlined, as the
+   language in use is. Its places, the scrolling, and what each press does are the app's and stay.
+   Two things are printed differently, and at landing each is one word in the source, not a rule here:
+   · 宙 does exactly what Home in the head above does (goUniverse; "the ribbon's 宙 is the same door"). While it is
+     that, it stands in the row at no width: still there for the sky, which turns it into its own door to the stars,
+     and for a keyboard, which prints it on focus. When it is the door to the stars it is printed, sign and name.
+   · the door back to the sky where the visit began said Home a second time. It is the root of the path and reads
+     Sky / 空へ (the app's own Japanese for it); the door to the stars reads Stars / 星空. */
+@media (max-width: 1519.98px) {
+  html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']) #app:has(> .scale-thread) > .chrome[data-bar='room'],
+  html:not([data-pl-ito='on']) body:not(.zen) #sheet:has(> .scale-thread:not([hidden])) > .sheet-bar[data-bar='sheet'] { box-shadow: none !important; }
+
+  body:not(.zen) :is(#app, #sheet) > .scale-thread {
+    --bars-out-pad: var(--bars-edge); --bars-out: calc(var(--bars-edge) + 4rem); --bars-root-pad: .625rem; --bars-root: calc(var(--bars-root-pad) + 2.5rem);
+    padding-inline: 0 !important;
+    background: var(--bars-ground) !important; background-blend-mode: normal !important;
+    border: 0 !important; box-shadow: 0 1px 0 var(--bars-line) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    color: var(--bars-ink) !important;
+
+    &::before, &::after { content: none !important; }
+    & > :is(button, .scale-current) {
+      box-sizing: border-box !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; padding-block: 0 !important;
+      border: 0 !important; border-radius: 0 !important; background: var(--bars-ground) !important; box-shadow: none !important;
+      color: var(--bars-ink) !important; opacity: 1 !important;
+      font: 500 var(--bars-step) / 44px var(--bars-font) !important; letter-spacing: .005em !important;
+      text-decoration: none !important; text-shadow: none !important; text-transform: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+    }
+    & > :is(button, .scale-current)::before, & > :is(button, .scale-current)::after { content: none !important; }
+    & > button:focus-visible { outline: 2px solid var(--bars-ink) !important; outline-offset: -5px !important; }
+    & > .scale-current {
+      font-weight: 700 !important;
+      text-decoration: underline !important; text-decoration-thickness: 2px !important; text-underline-offset: .42em !important; text-decoration-skip-ink: none !important;
+    }
+    /* the two that stand still while the path scrolls: the door out, and the root of the path */
+    & > [data-scale-out] {
+      left: 0 !important; width: var(--bars-out) !important; min-width: var(--bars-out) !important; max-width: var(--bars-out) !important; padding-inline: var(--bars-out-pad) 0 !important;
+      overflow: hidden !important; text-align: left !important;
+      font: 800 1.0625rem/44px var(--bars-ja) !important;
+    }
+    & > [data-scale-out] > .seal-caption {
+      display: inline !important; position: static !important; inset: auto !important; transform: none !important; width: auto !important;
+      margin: 0 0 0 .3125rem !important; padding: 0 !important; background: none !important; text-shadow: none !important; opacity: 1 !important;
+      font: 500 var(--bars-step) / 44px var(--bars-font) !important; letter-spacing: .005em !important; color: inherit !important; pointer-events: none !important;
+    }
+    & > [data-scale-home] {
+      left: var(--bars-out) !important; width: var(--bars-root) !important; min-width: var(--bars-root) !important; max-width: var(--bars-root) !important; padding-inline: var(--bars-root-pad) 0 !important;
+      text-align: left !important; font-size: 0 !important;
+    }
+    & > [data-scale-home]::before {
+      content: 'Sky' !important; display: inline !important; position: static !important; font: 500 var(--bars-step) / 44px var(--bars-font) !important; color: inherit !important;
+      background: none !important; border: 0 !important; transform: none !important; opacity: 1 !important;
+    }
+    & > [data-scale-home]:not([lang='en'])::before { content: '空へ' !important; }
+    & > [data-scale-out][data-night-trip] > .seal-caption { font-size: 0 !important; }
+    & > [data-scale-out][data-night-trip] > .seal-caption::before { content: 'Stars' !important; font: 500 var(--bars-step) / 44px var(--bars-font) !important; }
+    & > [data-scale-out][data-night-trip] > .seal-caption:not([lang='en'])::before { content: '星空' !important; }
+  }
+  /* 宙 as Home's twin: in the row, at no width */
+  body:not(.zen):not([data-view='drift']) #app:has(> .chrome[data-bar='room'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)),
+  body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)) { --bars-out: 0px; --bars-out-pad: 0px; --bars-root-pad: var(--bars-edge); }
+}
+/* a phone: the places of the path share what the two standing doors leave */
+@media (min-width: 320px) and (max-width: 599px) {
+  html[data-weave~='sky']:not([data-pl-ito='on']) body:not(.zen) :is(#app, #sheet) > .scale-thread[data-pl-edge]:has(> [data-scale-home]) {
+    scroll-padding-inline-start: calc(var(--bars-out) + var(--bars-root)) !important;
+    & > :is(.scale-bead, .scale-current, .scale-in) {
+      flex-basis: calc((100% - var(--bars-out) - var(--bars-root)) / var(--ws-stops, 1)) !important; font-size: var(--bars-step) !important;
+    }
+  }
+}
+/* a wider window has room for a title */
+@media (min-width: 600px) and (max-width: 1519.98px) {
+  body:not(.zen) :is(#app, #sheet) > .scale-thread > :is(.scale-bead, .scale-current) { max-width: min(26rem, 44vw) !important; padding-inline: .8125rem !important; }
+  body:not(.zen) :is(#app, #sheet) > .scale-thread > .scale-in { padding-inline: .8125rem !important; }
+}
+
+/* ══ THE FOOT · six stations ══════════════════════════════════════════ */
+body:not(.zen) #primary-tabs {
+  box-sizing: border-box !important; height: auto !important; min-height: 0 !important;
+  padding: 8px max(2px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(2px, env(safe-area-inset-left, 0px)) !important;
+  gap: 8px 0 !important; flex-wrap: wrap !important; align-items: flex-start !important; justify-content: flex-start !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  background: var(--bars-ground) !important; background-blend-mode: normal !important;
+  border: 0 !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  color: var(--bars-ink) !important;
+
+  &::before, &::after { content: none !important; }
+  & > .line-car { display: none !important; }
+  /* what was saved today: the bar's own first row, over the full width (where the app does not stand it elsewhere) */
+  & > #saved-row { flex: 0 0 100% !important; }
+
+  & > .primary-tab:not([hidden]) {
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; gap: 1px !important;
+    /* one row of six while the names fit; three by two, then two by three, as the type is set larger */
+    flex: var(--bars-grow, 1) 1 max(clamp(0px, calc((22em - 100%) * 999), 33.333%), clamp(0px, calc((var(--bars-two, 13.6em) - 100%) * 999), 50%)) !important;
+    position: relative !important; box-sizing: border-box !important; width: auto !important; min-width: 44px !important; max-width: none !important;
+    height: auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 2px !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; outline-offset: -3px !important;
+    color: var(--bars-ink) !important; opacity: 1 !important;
+    font-family: var(--bars-font) !important; font-weight: 600 !important; font-style: normal !important; letter-spacing: .01em !important; line-height: 1.2 !important;
+    text-transform: none !important; text-decoration: none !important; -webkit-tap-highlight-color: transparent !important;
+  }
+  & > .primary-tab::before, & > .primary-tab::after { content: none !important; }
+  & > .primary-tab:focus-visible { outline: 2px solid var(--bars-ink) !important; }
+  & > #tab-study-room { --bars-grow: 2.3; }
+  & > #tab-me { --bars-grow: .85; }
+
+  & > .primary-tab > .primary-tab-label {
+    display: block !important; position: static !important; order: 2 !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; opacity: 1 !important;
+    font-size: 1em !important; font-weight: inherit !important; line-height: 1.2 !important; letter-spacing: inherit !important; color: inherit !important;
+    white-space: normal !important; overflow-wrap: anywhere !important; text-wrap: balance !important; text-align: center !important;
+    text-decoration: none !important; text-shadow: none !important;
+  }
+  /* the sign: one kanji for the station; the current one is stamped */
+  & > .primary-tab > .station-node {
+    display: grid !important; place-items: center !important; position: static !important; inset: auto !important; flex: none !important; order: 1 !important;
+    box-sizing: border-box !important; width: 1.3334em !important; height: 1.3334em !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important;
+    -webkit-mask: none !important; mask: none !important; transform: none !important; opacity: 1 !important;
+    color: inherit !important; font: 800 1.5em/1 var(--bars-ja) !important; font-style: normal !important; letter-spacing: 0 !important;
+  }
+  & > .primary-tab > .station-node::before {
+    content: var(--bars-sign, '・') !important; display: block !important; position: static !important; inset: auto !important; width: auto !important; height: auto !important;
+    border: 0 !important; background: none !important; transform: none !important; opacity: 1 !important;
+  }
+  & > .primary-tab > .station-node::after { content: none !important; }
+  & > :is(#tab-today, #home-review) { --bars-sign: '今'; }
+  & > #tab-study-room { --bars-sign: '習'; }
+  & > #tab-read { --bars-sign: '読'; }
+  & > #tab-learn { --bars-sign: '学'; }
+  & > #tab-words { --bars-sign: '辞'; }
+  & > #tab-me { --bars-sign: '私'; }
+  & > .primary-tab[aria-current='page'] { font-weight: 700 !important; }
+  & > .primary-tab[aria-current='page'] > .station-node { background: var(--bars-seal) !important; color: var(--bars-seal-ink) !important; }
+
+  /* what is due, beside the sign: a number in the bar's own ink */
+  & > .primary-tab > :is(.station-due, .station-kept) {
+    position: absolute !important; inset: -3px auto auto calc(50% + 15px) !important; margin: 0 !important; padding: 0 !important;
+    background: none !important; border: 0 !important; color: var(--bars-ink) !important;
+    font: 600 11px/1 var(--bars-font) !important; font-style: normal !important; font-variant-numeric: tabular-nums !important;
+  }
+  & > .primary-tab > .station-kept { inset: -3px calc(50% + 15px) auto auto !important; }
+}
+
+/* 日本語: the station's name is already its sign, so it stands alone; the current one is underlined in the stamp's colour */
+body:not(.zen):not(.ui-bi) #primary-tabs {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  & > #tab-study-room { --bars-grow: 2; }
+  & > .primary-tab:not([hidden]) { --bars-two: 18.4em; justify-content: center !important; font-weight: 800 !important; letter-spacing: 0 !important; }
+  & > .primary-tab > .station-node { display: none !important; }
+  & > .primary-tab > .primary-tab-label {
+    font-size: 1.0715em !important; font-weight: 800 !important; padding: .28em 6px .3em !important;
+  }
+  & > .primary-tab[aria-current='page'] > .primary-tab-label { box-shadow: inset 0 -3px 0 var(--bars-seal) !important; }
+}
+
+@media (max-width: 339.98px) {
+  body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1em !important; }
+}
+
+/* the narrowest phones: the longest name keeps its one line at the lighter weight */
+@media (max-width: 339.98px) {
+  body:not(.zen) #primary-tabs > .primary-tab:not([hidden]):not([aria-current='page']) { font-weight: 500 !important; }
+}
+
+/* the first screen has no head: its report sign stands just above the stations, clear of them */
+body[data-view='drift']:not(.zen).has-primary-tabs:not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+  inset: auto calc(4px + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + 4px) auto !important;
+}
+
+@media (min-width: 900px) {
+  body:not(.zen) #primary-tabs, body:not(.zen):not(.ui-bi) #primary-tabs {
+    padding-top: 8px !important; padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 4px 2.75rem !important; justify-content: center !important;
+    grid-template-columns: repeat(6, max-content) !important;
+  }
+  body:not(.zen) #primary-tabs > .primary-tab:not([hidden]) {
+    flex: 0 1 auto !important; flex-direction: row !important; justify-content: center !important; gap: .5rem !important; padding: 0 6px !important;
+  }
+  body:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; max-width: none !important; }
+  body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1.2858em !important; }
+  body:not(.zen) #primary-tabs > .primary-tab > .station-node { font-size: 1.5715em !important; width: 1.3637em !important; height: 1.3637em !important; }
+
+}
+
+/* ══ THE SAVE WARNING ═════════════════════════════════════════════════
+   It speaks in the head's voice, reversed: the look's ink as ground, its paper as type. It stands above the update
+   screen (2147483000), because a record that is not being saved is the one thing that may not be covered. */
+.store-warning-live {
+  z-index: 2147483001 !important;
+  padding: 10px 16px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: var(--bars-ink) !important; color: var(--bars-ground) !important;
+  font: 600 1rem/1.4 var(--bars-font) !important; letter-spacing: .005em !important; text-align: center !important;
+}
+.store-warning-live :is(button, a) {
+  color: inherit !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  font: inherit !important; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 3px !important;
+}
+
+/* a press answers at once; a pointer resting on a word lightens it; the stamp moves over in a fifth of a second */
+body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab):active > * { opacity: .5 !important; }
+@media (max-width: 1519.98px) { body:not(.zen) :is(#app, #sheet) > .scale-thread > button:active { color: var(--bars-dim) !important; } }
+@media (hover: hover) {
+  body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab:not([aria-current='page'])):hover > * { opacity: .58 !important; }
+}
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet'], #primary-tabs) :is(button, button > *) { transition: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab) > * {
+    transition: opacity .16s var(--bars-ease), background-color .22s var(--bars-ease), color .22s var(--bars-ease) !important;
+  }
+}
+
+} /* @layer bars */
