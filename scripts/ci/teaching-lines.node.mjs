@@ -125,6 +125,7 @@ test('inactive visibility policy still excludes a loaded preview in the actual h
     D,
     S: {},
     readingModule: { readingSettings: () => ({ startingLevel: 'N4', challenge: 'comfortable' }) },
+    readingAtLevel: (settings) => settings,
   });
   assert.deepEqual([...options(null).candidateIds], ['official']);
 });

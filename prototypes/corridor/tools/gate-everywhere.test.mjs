@@ -1,9 +1,13 @@
 // The gate on every bar (frame, 2026-11-10). John: the three marks at the top of the first screen are "the TOORI, and
 // portal to the menu and navigation the whole app"; "we need a bar but the whole top is quite crowded". In the current
-// layout with the five tabs every bar carries the first screen's torii at the screen's centre, opening the same menu
-// over the screen it stands on; the bar holds Back, the gate, search and the language (and Save in an article); the cap
-// and the bookmark leave it while the tabs show, the bookmark's count moving to the Today tab; the look moves into the
-// menu; the language is one compact control; Back says Back everywhere; the trail row waits for a second step.
+// layout with the tabs every bar carries the first screen's gate, opening the same menu over the screen it stands on;
+// the bar holds Back, Home, the gate, search and the language (and Save in an article); the cap and the bookmark leave
+// it while the tabs show, the bookmark's count moving to the Today tab; the look moves into the menu; the language is
+// one compact control; Back says Back everywhere; the trail row waits for a second step.
+// The new bars (bars.css, the owner's yes of 2026-12-27) set the head like a printed running head, every item in its
+// place on every page: the gate is the word Menu, third from the left after Back and Home, at one x on every page of
+// one width; its panel opens in the middle of the window; the language prints both names; on a phone Back is its
+// drawn stroke, and the word joins it from 900 px.
 // Nothing stands beside the gate: the 耳 that did was taken off every screen (the owner, 2026-12-22).
 // Served from the source folder at 390x844 (touch) and 1440x900, Chromium only, silent (--mute-audio, media muted,
 // speech stubbed). Run: node --test prototypes/corridor/tools/gate-everywhere.test.mjs
@@ -43,16 +47,14 @@ const SCREENS = [
   ['word', `?read=${ARTICLE}&word=開催`, ['sheet-back', 'sheet-home', 'sheet-gate', 'sheet-search', 'sheet-take']],
   ['kanji', '?room=shelf&kanji=産', ['sheet-back', 'sheet-home', 'sheet-gate', 'sheet-search', 'sheet-take']],
 ];
-// A phone's page bar (760 px and narrower) holds seven doors one after another, none centred over its neighbour
-// (2026-12-17): there the gate follows Home. Every other bar keeps the gate at the first screen's x.
-function assertGatePlace(bar, skyX, where) {
-  if (bar.which === 'sheet' && bar.width <= 760) {
-    const home = bar.items.find((item) => item.id === 'sheet-home');
-    assert.ok(home && Math.abs(bar.gate.l - home.r) <= 1, `${where}: the page bar's gate follows Home (${bar.gate.l} vs ${home?.r})`);
-    return;
-  }
-  const x = (bar.gate.l + bar.gate.r) / 2;
-  assert.ok(Math.abs(x - skyX) <= 1, `${where}: gate x ${x} vs first screen ${skyX}`);
+// The gate keeps one place: third from the left, right after Back and Home, and at the same x on every page of one
+// width (`place` is the gate's left edge on the first page read at that width).
+function assertGatePlace(bar, place, where) {
+  const [back, home, third] = bar.items;
+  const order = bar.items.map((item) => `${item.id} ${item.l}..${item.r}`).join(', ');
+  assert.ok(/back$/.test(back?.id) && /home$/.test(home?.id) && /gate/.test(third?.id), `${where}: Back, Home, then the gate (${order})`);
+  assert.ok(Math.abs(bar.gate.l - home.r) <= 1, `${where}: the gate follows Home (${order})`);
+  assert.ok(Math.abs(bar.gate.l - place) <= 1, `${where}: gate x ${bar.gate.l} vs ${place} on the first page of this width`);
 }
 
 let server, base, browser;
@@ -165,7 +167,7 @@ test('the first screen keeps its own gate and seal, and carries no bar gate', as
   }
 });
 
-test('every bar carries the gate at the first screen\'s x, named as the first screen\'s gate', async () => {
+test('every bar carries the gate at one place, third from the left, named as the first screen\'s gate', async () => {
   await survey();
   for (const [name] of SCREENS) for (const [device] of SIZES) {
     const { bar } = seen[`${name}@${device}`];
@@ -174,7 +176,7 @@ test('every bar carries the gate at the first screen\'s x, named as the first sc
     assert.equal(bar.gate.tag, 'BUTTON', `${name}@${device}: the gate is a real button`);
     assert.equal(bar.gate.label, skyGateX[device].label, `${name}@${device}: the same name as the first screen's gate`);
     assert.equal(bar.gate.expanded, 'false', `${name}@${device}: aria-expanded`);
-    assertGatePlace(bar, skyGateX[device].x, `${name}@${device}`);
+    assertGatePlace(bar, seen[`${SCREENS[0][0]}@${device}`].bar.gate.l, `${name}@${device}`);
     assert.ok(bar.gate.t >= bar.bar.t - 0.5 && bar.gate.b <= bar.bar.b + 0.5, `${name}@${device}: the gate sits inside its bar`);
   }
   for (const [device] of SIZES) assert.deepEqual(seen[`errors@${device}`], [], `${device}: no page errors`);
@@ -210,8 +212,9 @@ test('in Japanese and with a touched word the article bar still clears the gate 
       assert.ok(item.l >= -0.5 && item.r <= bar.width + 0.5, `${lang}: ${item.id} stays on the screen`);
       if (item.id !== 'bar-gate') assert.ok(item.r <= bar.gate.l || item.l >= bar.gate.r, `${lang}: ${item.id} clears the gate`);
     }
-    const lang52 = bar.items.find((item) => item.id === 'lang');
-    assert.ok(lang52.r - lang52.l <= 52.5, `${lang}: the language control is at most 52 px (${lang52.r - lang52.l})`);
+    // both names are printed, the one in use underlined: one control of at most 64 px
+    const control = bar.items.find((item) => item.id === 'lang');
+    assert.ok(control.r - control.l <= 64.5, `${lang}: the language control is at most 64 px (${control.r - control.l})`);
     if (lang === 'ja') { await page.locator('#lang button').click(); await page.waitForTimeout(400); }
   }
 });
@@ -273,7 +276,7 @@ test('the gate opens the same menu over an article, and closing it keeps the pla
   assert.equal(await page.locator('#gate-menu').count(), 0, 'the menu leaves with the room');
 });
 
-test('the menu is one panel: at most 560 px and centred under the gate on a wide screen, the full width under the bar on a phone', async () => {
+test('the menu is one panel: at most 560 px and centred in the window on a wide screen, the full width under the bar on a phone', async () => {
   for (const [device, size] of [['1728', WIDE], ['390', PHONE], ['1440', DESK]]) {
     const { page } = await open(size, '?room=me');
     await page.locator('#bar-gate').click();
@@ -287,7 +290,7 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
       // (data-pl-extra, as padding); it takes them out while the menu stands, and the panel covers that row
       const bar = chrome.getBoundingClientRect();
       const barB = bar.bottom - (parseFloat(getComputedStyle(chrome).paddingBottom) || 0);
-      return { l: panel.left, r: panel.right, t: panel.top, b: panel.bottom, gx: (gate.left + gate.right) / 2, barB, h: innerHeight,
+      return { l: panel.left, r: panel.right, t: panel.top, b: panel.bottom, gateL: gate.left, barB, h: innerHeight, w: innerWidth,
         current: document.querySelector('#gate-menu .nav-station[aria-current="page"]')?.id };
     });
     assert.equal(box.current, undefined, `${device}: over Me the tabs mark the place; the menu names no place`);
@@ -297,7 +300,9 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
       assert.ok(Math.abs(box.t - box.barB) <= 1, `${device}: right under the bar (${box.t} vs ${box.barB})`);
     } else {
       assert.ok(box.r - box.l <= 560.5, `${device}: at most 560 px (${box.r - box.l})`);
-      assert.ok(Math.abs((box.l + box.r) / 2 - box.gx) <= 1, `${device}: centred under the gate`);
+      // the word Menu stands at the left of the head; its panel opens in the middle of the window, as it did
+      assert.ok(Math.abs((box.l + box.r) / 2 - box.w / 2) <= 1, `${device}: centred in the window (${(box.l + box.r) / 2} vs ${box.w / 2})`);
+      assert.ok(box.gateL < box.l, `${device}: the gate stands left of its panel`);
       assert.ok(box.t >= box.barB, `${device}: under the bar`);
     }
     // no language row: the bar's EN switch and Settings hold it
@@ -414,17 +419,26 @@ test('the cap and the bookmark leave the bar with the tabs; the saved count move
   assert.equal(sky.tabs, false);
   assert.equal(sky.cap, true);
   assert.equal(sky.bookmark, true);
-  // a screen with neither tabs nor a trail (the Field front door) keeps the room's name in the bar, short of the gate
+  // a screen with neither tabs nor a trail (the Field front door) keeps the room's name in the bar: printed behind the
+  // bar's fixed items and over none of them, so the gate stands where it stands on every other page of this width
   const field = await open(DESK, '?entry=field');
   const named = await field.page.evaluate(() => {
-    const crumb = document.querySelector('#app > .chrome > .crumb').getBoundingClientRect();
-    const gate = document.querySelector('#app > .chrome > .bar-gate').getBoundingClientRect();
+    const bar = document.querySelector('#app > .chrome');
+    const crumb = bar.querySelector(':scope > .crumb'), c = crumb.getBoundingClientRect();
+    const fixed = [...bar.querySelectorAll(':scope > :is(button, .lang-switch)')].filter((node) => node.getClientRects().length && node.id !== 'chrome-keep')
+      .map((node) => node.getBoundingClientRect());
     return { tabs: document.body.classList.contains('has-primary-tabs'), trail: !!document.querySelector('#app > .scale-thread'),
-      width: crumb.width, clear: crumb.right <= gate.left, text: document.querySelector('#app > .chrome > .crumb').textContent };
+      width: c.width, behind: fixed.every((box) => box.right <= c.left + 0.5), inBar: c.top >= bar.getBoundingClientRect().top - 0.5 && c.bottom <= bar.getBoundingClientRect().bottom + 0.5,
+      gate: bar.querySelector(':scope > .bar-gate').getBoundingClientRect().left, text: crumb.textContent,
+      // a name the bar prints is set in the bar's own face, as its words are
+      face: getComputedStyle(crumb).fontFamily === getComputedStyle(bar.querySelector(':scope > .bar-gate')).fontFamily };
   });
+  await goto(field.page, '?room=shelf');
+  const place = await field.page.evaluate(() => document.querySelector('#app > .chrome > .bar-gate').getBoundingClientRect().left);
   assert.equal(named.tabs, false);
   assert.equal(named.trail, false);
-  assert.ok(named.width > 10 && named.clear && named.text === 'Field', JSON.stringify(named));
+  assert.ok(named.width > 10 && named.behind && named.inBar && named.face && named.text === 'Field', JSON.stringify(named));
+  assert.ok(Math.abs(named.gate - place) <= 1, `the gate keeps its place beside a printed name (${named.gate} vs ${place} on the Read tab)`);
 });
 
 test('the language switch is one compact control that still switches', async () => {
@@ -442,38 +456,57 @@ test('the language switch is one compact control that still switches', async () 
   assert.equal(en.name, 'Interface language');
   assert.equal(en.shown, 1);
   assert.equal(en.text, 'EN');
-  assert.ok(en.width <= 52.5, `EN width ${en.width}`);
+  assert.ok(en.width <= 64.5, `EN width ${en.width}`);
   await page.locator('#lang button').tap();
   await page.waitForFunction(() => !document.body.classList.contains('ui-bi'));
   const ja = await read();
   assert.equal(ja.text, '日本語');
   assert.equal(ja.shown, 1);
-  assert.ok(ja.width <= 52.5, `日本語 width ${ja.width}`);
+  assert.ok(ja.width <= 64.5, `日本語 width ${ja.width}`);
   await page.locator('#lang button').tap();
   await page.waitForFunction(() => document.body.classList.contains('ui-bi'));
   assert.equal((await read()).text, 'EN');
 });
 
 test('Back says Back in every bar, and the trail row waits for a second step', async () => {
-  const { page } = await open(PHONE, `?read=${ARTICLE}`);
-  const back = (sel) => page.evaluate((sel) => {
-    const word = document.querySelector(`${sel} .l-ja`);
-    const box = word?.getBoundingClientRect();
-    return word && box.width > 10 && getComputedStyle(word).clipPath === 'none' ? word.textContent : null;
+  // what a bar's Back shows and says: its printed word (if any), its drawn stroke, its size, and its spoken name
+  const back = (page, sel) => page.evaluate((sel) => {
+    const button = document.querySelector(sel), word = button?.querySelector('.l-ja');
+    if (!button || !word) return null;
+    const box = word.getBoundingClientRect(), stroke = getComputedStyle(button, '::before'), own = button.getBoundingClientRect();
+    return {
+      word: box.width > 10 && getComputedStyle(word).clipPath === 'none' ? word.textContent : null,
+      stroke: parseFloat(stroke.width) >= 8 && parseFloat(stroke.height) >= 14 && (stroke.maskImage || stroke.webkitMaskImage || 'none') !== 'none' &&
+        stroke.display !== 'none' && stroke.visibility === 'visible' && Number(stroke.opacity) === 1,
+      size: own.width >= 44 && own.height >= 44,
+      name: button.getAttribute('aria-label') || button.textContent.trim(),
+    };
   }, sel);
-  const thread = () => page.evaluate(() => [...document.querySelectorAll('#app > .scale-thread')].filter((node) => node.getClientRects().length).length);
-  assert.equal(await back('#back'), 'Back', 'the article bar says Back');
-  assert.equal(await thread(), 1, 'the article keeps its trail');
+  const thread = (page) => page.evaluate(() => [...document.querySelectorAll('#app > .scale-thread')].filter((node) => node.getClientRects().length).length);
+  // a phone: Back is its drawn stroke, 44 by 44, and is named Back
+  const stroke = { word: null, stroke: true, size: true, name: 'Back' };
+  const { page } = await open(PHONE, `?read=${ARTICLE}`);
+  assert.deepEqual(await back(page, '#back'), stroke, 'the article bar: the stroke, named Back');
+  assert.equal(await thread(page), 1, 'the article keeps its trail');
   await goto(page, '?room=shelf');
-  assert.equal(await thread(), 0, 'the Read tab alone has no trail row');
-  assert.equal(await back('#back'), 'Back');
+  assert.equal(await thread(page), 0, 'the Read tab alone has no trail row');
+  assert.deepEqual(await back(page, '#back'), stroke, 'the Read tab: the stroke, named Back');
   await goto(page, `?read=${ARTICLE}&word=開催`, '#sheet');
-  assert.equal(await back('#sheet-back'), 'Back', 'the word page says Back');
+  assert.deepEqual(await back(page, '#sheet-back'), stroke, 'the word page: the stroke, named Back');
+  // 900 px and wider: the word Back is printed beside the stroke in every bar
+  const printed = { word: 'Back', stroke: true, size: true, name: 'Back' };
+  const { page: desk } = await open(DESK, `?read=${ARTICLE}`);
+  assert.deepEqual(await back(desk, '#back'), printed, 'wide, the article bar says Back');
+  await goto(desk, '?room=shelf');
+  assert.deepEqual(await back(desk, '#back'), printed, 'wide, the Read tab says Back');
+  await goto(desk, `?read=${ARTICLE}&word=開催`, '#sheet');
+  assert.deepEqual(await back(desk, '#sheet-back'), printed, 'wide, the word page says Back');
 });
 
-// The layout under test (?layout=places) gets the same gate and the same panel: its bar becomes Back, the gate, search
-// (its name stays on a wide screen, short of the gate); the panel lists its own five places and, since Review is one of
-// them, does not say Review twice.
+// The layout under test (?layout=places) gets the same gate and the same panel: its bar is Back, Home, the gate, search,
+// and like the owner's layout it does not print the room's name or an article's level in the head, where the tabs or
+// the path say them, so the gate has its one place there too; the panel lists its own five places and, since Review is
+// one of them, does not say Review twice.
 const PLACES_SCREENS = [
   ['review', '?room=dojo', ['back', 'bar-home', 'bar-gate', 'chrome-search']],
   ['bookshelf', '?room=shelf', ['back', 'bar-home', 'bar-gate', 'chrome-search']],
@@ -485,7 +518,6 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     const { page, errors } = await open(size, '', { places: true });
     await page.locator('#ginga-symbol').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.layout), 'places');
-    const skyX = await page.evaluate(() => { const r = document.getElementById('ginga-symbol').getBoundingClientRect(); return (r.left + r.right) / 2; });
     // the first screen's gate opens the same panel
     await page.locator('#ginga-symbol').click();
     await page.locator('.gate-panel').waitFor();
@@ -496,12 +528,13 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     assert.equal(await page.locator('#app .corner-bubble').count(), 0, `${device}: nothing loose in the corners`);
     await page.keyboard.press('Escape');
     await page.locator('.gate-panel').waitFor({ state: 'detached' });
+    let place = null;
     for (const [name, address, controls] of PLACES_SCREENS) {
       await goto(page, address, controls[0] === 'sheet-back' ? '#sheet' : null);
       const bar = await page.evaluate(readBar);
-      const ids = bar.items.map((item) => item.id).filter((id) => !/crumb|chrome-level/.test(id));
-      assert.deepEqual(ids, controls, `${name}@${device}: the bar's controls`);
-      assertGatePlace(bar, skyX, `${name}@${device}`);
+      assert.deepEqual(bar.items.map((item) => item.id), controls, `${name}@${device}: the bar's controls, and no name or level among them`);
+      place ??= bar.gate.l;
+      assertGatePlace(bar, place, `${name}@${device}`);
       for (const item of bar.items) if (!/gate/.test(item.id)) {
         assert.ok(item.r <= bar.gate.l || item.l >= bar.gate.r, `${name}@${device}: ${item.id} [${item.l}, ${item.r}] clears the gate`);
       }

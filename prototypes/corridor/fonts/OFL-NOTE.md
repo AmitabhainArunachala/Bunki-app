@@ -32,6 +32,22 @@ the Google Fonts commit (`bd8f81ddb5c74d5c8897b36ad88b440266245103`)
 the license texts and metadata were read from. Each `licenses/*.txt` is
 the family's complete OFL 1.1 text with its copyright notice.
 
+## The bars' Latin face (added 2026-12-27)
+
+| Family | Role | File | License text |
+| --- | --- | --- | --- |
+| EB Garamond (variable 400–800, Latin) | the top bar and the six tabs (`bars.css`) | `eb-garamond-88603384163d301a.woff2` | `licenses/eb-garamond-OFL.txt` |
+
+Copyright 2017 The EB Garamond Project Authors
+(https://github.com/octaviopardo/EBGaramond12). The file is used
+unmodified, 44,336 bytes, SHA-256
+`88603384163d301aebd5bd769832a8bfe3c9004ec24178417b9817f0ad32c63b`; its
+name carries the first sixteen digits of that hash. It is the same file
+the word pages are set in, so both share one: the word pages' own copy.
+The address it was fetched from was not recorded; `PROVENANCE.json` names
+the project's address from the licence text as its source. Its
+`@font-face` stands at the top of `bars.css`.
+
 The service worker does not precache this pool: a page fetches the
 chunks its own text uses, and each is checked against the build
 manifest before it is cached. The system names that follow a bundled

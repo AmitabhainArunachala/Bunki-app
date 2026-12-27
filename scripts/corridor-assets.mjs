@@ -58,6 +58,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   // the pictures that say a word: their styles, their record and the pictures (modules/word-art.mjs)
   'word-art.css',
   'word-art',
+  // the two bars that frame every page (top bar and the six stations), linked last by index.html
+  'bars.css',
   // the print look, folded from the design layer by scripts/fold-print-look.mjs: its plates and its page reader
   'print',
   'print-look.mjs',

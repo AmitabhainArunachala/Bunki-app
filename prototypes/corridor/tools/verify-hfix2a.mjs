@@ -27,6 +27,7 @@ const results = []; const mutations = [];
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const load = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
 const identity = JSON.parse(readFileSync(join(process.env.KAIRO_SITE_DIR, 'build-identity.json'), 'utf8'));
+const X16_TABS = 'html:not(#_):not(#_):not(#_):not(#_) body:not(.zen) #primary-tabs';
 const file = (backup) => ({ name: 'hfix2a-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
 async function ready(page) {
   await page.waitForFunction(() => document.body.dataset.ready === '1' && !document.documentElement.dataset.roomTransition);
@@ -42,7 +43,9 @@ async function context(row) {
   if (mode === 'control') await page.route('**/corridor.js', async (route) => {
     const response = await route.fetch(); const original = await response.text(); let changed = original;
     if (row === 'X11') changed = changed.replace("openSlip({ t: 'word', id: c.key, reading: c.reading }", "openSlip({ t: 'word', id: c.reading, reading: c.reading }");
-    if (row === 'X16') changed += `\nconst badTabs=document.createElement('style');badTabs.textContent='.primary-tabs[data-wrapped] {display:grid!important;grid-template-columns:repeat(5,1fr)!important;height:60px!important;min-height:60px!important}.primary-tabs .primary-tab {min-width:0!important;padding:0!important}.primary-tabs .primary-tab-label {white-space:nowrap!important}';document.head.append(badTabs);`;
+    // the tabs are drawn by bars.css, in its layer and with !important; a fault outside that layer is overruled and
+    // bites nothing, so this one stands inside the layer with more weight than the layer's own rules
+    if (row === 'X16') changed += `\nconst badTabs=document.createElement('style');badTabs.textContent='@layer bars{${X16_TABS}{display:grid!important;grid-template-columns:repeat(5,1fr)!important;height:60px!important;min-height:60px!important}${X16_TABS}>.primary-tab:not([hidden]){min-width:0!important;padding:0!important}${X16_TABS}>.primary-tab>.primary-tab-label{white-space:nowrap!important;overflow-wrap:normal!important}}';document.head.append(badTabs);`;
     if (row === 'KT2') changed = changed.replace('if (shown < hits.length) {', 'if (false && shown < hits.length) {');
     if (row === 'M1') changed = changed.replace('adoption = true;', "throw Object.assign(new Error('ownership-mismatch'), {code:'ownership-mismatch'});");
     assert.notEqual(changed, original, `Mutation ${row} must fire`);

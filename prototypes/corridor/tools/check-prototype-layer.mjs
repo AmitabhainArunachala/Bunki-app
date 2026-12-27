@@ -33,6 +33,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticHost } from '../../bunki-desktop/lib/static-host.cjs';
 import { ROWS } from '../whats-new.mjs';
+import { lookAgain, saidAgain } from '../../../scripts/prototype/second-try.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
@@ -56,7 +57,8 @@ const DEVICES = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
 };
 const results = [];
-const browser = await engines[ENGINE].launch({ headless: true });
+const again = []; // what was looked at once more, because the test browser gave up
+let browser = await engines[ENGINE].launch({ headless: true });
 const must = (ok, message) => { if (!ok) throw new Error(message); };
 
 /** a throwaway server for the note check: the same site, the real endpoint code, its own empty store in a temp folder */
@@ -121,10 +123,15 @@ async function fresh(device, { store = [], dismissed = false, base = null } = {}
 }
 async function check(name, device, expected, options, fn) {
   if (ONLY.length && !ONLY.includes(name)) return;
-  const session = await fresh(device, options);
+  let session = await fresh(device, options);
   const row = { check: name, device, expected, pass: false, detail: '' };
   try {
-    row.detail = String((await fn(session)) || '');
+    const freshBrowser = async () => {
+      await browser.close().catch(() => {});
+      browser = await engines[ENGINE].launch({ headless: true });
+      session = await fresh(device, options);
+    };
+    row.detail = String((await lookAgain(() => fn(session), freshBrowser, () => again.push(`${name} @ ${device}`))) || '');
     row.pass = session.problems.length === 0;
     if (!row.pass) row.detail += ` | FIRST ERROR: ${session.problems[0]}${session.problems.length > 1 ? ` (+${session.problems.length - 1} more)` : ''}`;
   } catch (error) {
@@ -313,4 +320,5 @@ await browser.close();
 await host?.close();
 const failed = results.filter((row) => !row.pass);
 console.log(`\n${results.length - failed.length} passed, ${failed.length} failed. ${BASE} (${ENGINE}${SERVER_SITE ? ', notes on a throwaway server' : ''}; the served store is never asked or written)`);
+if (again.length) console.log(saidAgain(again));
 process.exit(failed.length ? 1 : 0);
