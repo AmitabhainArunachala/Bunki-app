@@ -68,6 +68,12 @@ html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open
 html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) > #bunki-prototype-root .pl-intro {
   display: none;
 }
+/* the names under Notes and Look are the band's own words there, in the ink the band prints its words in (editorial.css,
+   the deck's band): elsewhere they take the look's ink and the look's red, which are the band's own ground or close to it */
+html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) :is(#bunki-prototype-root .pl-open, #bunki-look-seal) > .seal-caption {
+  color: var(--deck-band-ink);
+  text-shadow: 0 0 2px var(--deck-band), 0 0 2px var(--deck-band);
+}
 
 /* In a wide sitting the passage and its reference sheet scroll independently.
    The four grades take their own row, including when the first-session hints wrap. */
