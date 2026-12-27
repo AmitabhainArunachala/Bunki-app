@@ -99,8 +99,10 @@ const measure = ({ look, html, line }) => {
   root.dataset.room = 'review';
   root.dataset.register = 'hall';
   root.dataset.liveDepth = '1';
-  root.dataset.theme = look;
-  document.body.className = 'ui-bi v-depth-layered zen';
+  // as the app marks its page: 北斎 is the bare default and gets an empty attribute, and the body carries the
+  // contrast it starts with
+  root.dataset.theme = look === 'hokusai' ? '' : look;
+  document.body.className = 'v-contrast-wcag v-depth-layered ui-bi zen';
   document.body.dataset.view = 'review';
   document.body.innerHTML = html;
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
