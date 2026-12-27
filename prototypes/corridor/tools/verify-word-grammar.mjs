@@ -30,8 +30,8 @@
  *       (both engines) — and, in Chromium, the whole page at 200 % text (-webkit-text-size-adjust, the critic's probe; WebKit
  *       on a desktop does not apply it) — stays inside its tile, and the tile keeps its 48 px floor
  * G3 sky ownership: an active constellation glyph owns its printed ink above a later free word (言 / 誇り), and the transparent
- *   caption width beside it stays the free word's, annotated or not (筆 of 鉛筆, plus fixture-only 嘩/眩/貰 mounted by the
- *   actual missing-host-data branch). Geometry is explicitly controlled; this is not a natural scene/touch journey.
+ *   caption width beside it stays the free word's for hosted 筆/嘩/眩/貰 and unannotated 靐/龘/燚. The verifier
+ *   controls the relative placement of the two real elements to measure their hit areas.
  *   --sky-ownership-only runs only that walk. --controls adds its three strict mutations and clean restores.
  * G5 (hold = seal; one-hand/G5 brief): a held word fills a ring and is kept once (the durable record +1, the bookmark +1); a
  *   印 presses onto it and flies to the bookmark, landing on it; a failed keep shows no seal; a second hold opens the strip
@@ -83,7 +83,10 @@ import vm from 'node:vm';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
+import { installPrimerProbe } from './playback-audio-fixture.mjs';
+import { voiceLineOf } from '../modules/voice-lines.mjs';
 import { openShelfTools } from './shelf-tools-support.mjs';
+import { installPaintedHubProbe } from './painted-hub-probe.mjs';
 import { armRecordWriteFailure, clearRecordWriteFailure, readAppRecord, readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
 import { restoreAppFixture } from './record-fixture-support.mjs';
 import { serveMutation } from './reader-gloss-mutants.mjs';
@@ -144,20 +147,27 @@ const withControls = controlsOnly || process.argv.includes('--controls');
 assert(!(g2Only && g3Only), 'Choose the G2 walks or a G3 schedule, not both');
 assert(!(g2Only && g4Only), 'Choose the G2 walks or G4, not both');
 
-// Lead0235 names glyphs absent from the shipped sky and hosted kanji corpus. Supply only fixture word/caption DATA in
-// the served response: real __lockWord → constellationLock → spawnGlyph → mountHostedNodeReading still runs. Do not
-// invent production dictionary entries, alter the host's has/reading gate, or remove ruby to simulate these three cases.
+// Supply only words and captions absent from the shipped sky. The real
+// __lockWord → constellationLock → spawnGlyph → mountHostedNodeReading path
+// decides whether each fixture has an entry and reading.
+// The hosted wall now supplies these exact readings. Keep those occurrences
+// and their bare structural cases, plus three naturally unannotated glyphs
+// verified against the loaded wall, dictionary and SKIP catalogues.
 const SKY_OWNERSHIP_NAMED = Object.freeze([
-  { word: '喧嘩', glyph: '嘩' }, { word: '眩しい', glyph: '眩' }, { word: '貰う', glyph: '貰' },
+  { word: '喧嘩', glyph: '嘩', reading: 'か' }, { word: '眩しい', glyph: '眩', reading: 'げん' }, { word: '貰う', glyph: '貰', reading: 'せい' },
 ]);
+const SKY_OWNERSHIP_ABSENT = Object.freeze([
+  { word: '仮靐', glyph: '靐' }, { word: '仮龘', glyph: '龘' }, { word: '仮燚', glyph: '燚' },
+]);
+const SKY_OWNERSHIP_ROWS = [...SKY_OWNERSHIP_NAMED, ...SKY_OWNERSHIP_ABSENT];
 const SKY_FIXTURE_CAPTION = 'FIXTURE ONLY caption';
 const skyFixtureAnchor = '// the semantic tier: LLM-authored typed relations (pilot slice)';
-const skyFixtureRows = SKY_OWNERSHIP_NAMED.map(({ word }) => [word, '', 'fixture-only source', 'k', '', 3]);
-const skyFixtureCaptions = Object.fromEntries(SKY_OWNERSHIP_NAMED.map(({ glyph }) => [glyph, SKY_FIXTURE_CAPTION]));
+const skyFixtureRows = SKY_OWNERSHIP_ROWS.map(({ word }) => [word, '', 'fixture-only source', 'k', '', 3]);
+const skyFixtureCaptions = Object.fromEntries(SKY_OWNERSHIP_ROWS.map(({ glyph }) => [glyph, SKY_FIXTURE_CAPTION]));
 const skyFixtureEdit = Object.freeze({ file: 'drift-layer.js', key: 'fixture-only-named-glyph-data', from: skyFixtureAnchor,
   to: `/* Verification-only corpus/caption data, never shipped dictionary authority. */
 if (${JSON.stringify(skyFixtureRows)}.some(row => WALL.some(entry => entry[0] === row[0])) ||
-    ${JSON.stringify(SKY_OWNERSHIP_NAMED.map(({ glyph }) => glyph))}.some(glyph => glossOf(glyph)))
+    ${JSON.stringify(SKY_OWNERSHIP_ROWS.map(({ glyph }) => glyph))}.some(glyph => glossOf(glyph)))
   throw new Error("named glyph fixture no longer matches the absent production corpus");
 WALL.push(...${JSON.stringify(skyFixtureRows)});
 Object.assign(K, ${JSON.stringify(skyFixtureCaptions)});
@@ -440,14 +450,20 @@ const INK_TRACE = () => {
 /* G4 · 声 is recorded audio only: count every Audio made, every media play and every device-speech call. Counting only —
  * each call still reaches the native (test-silenced) implementation unchanged. */
 const VOICE_SPY = () => {
-  const spy = window.__voice = { audio: 0, plays: 0, speak: 0, utterances: 0, attempts: 0 };
+  const spy = window.__voice = { audio: 0, plays: 0, speak: 0, utterances: 0, primes: 0 };
   const NativeAudio = window.Audio;
   if (typeof NativeAudio === 'function') {
     window.Audio = new Proxy(NativeAudio, { construct(target, args, newTarget) { spy.audio += 1; return Reflect.construct(target, args, newTarget); } });
   }
   const media = window.HTMLMediaElement?.prototype;
   const play = media && Object.getOwnPropertyDescriptor(media, 'play');
-  if (typeof play?.value === 'function') Object.defineProperty(media, 'play', { ...play, value: new Proxy(play.value, { apply(target, receiver, args) { spy.plays += 1; return Reflect.apply(target, receiver, args); } }) });
+  if (typeof play?.value === 'function') Object.defineProperty(media, 'play', { ...play, value: new Proxy(play.value, {
+    apply(target, receiver, args) {
+      if (window.__isPlaybackPrimer(receiver, receiver.src)) spy.primes += 1;
+      else spy.plays += 1;
+      return Reflect.apply(target, receiver, args);
+    },
+  }) });
   const speech = window.SpeechSynthesis?.prototype;
   const speak = speech && Object.getOwnPropertyDescriptor(speech, 'speak');
   if (typeof speak?.value === 'function') Object.defineProperty(speech, 'speak', { ...speak, value: new Proxy(speak.value, { apply(target, receiver, args) { spy.speak += 1; return Reflect.apply(target, receiver, args); } }) });
@@ -555,11 +571,11 @@ const P14_LIMIT = 0.2; // % of the old state's ink still visible at any held mom
 /* ── G2 · depth: the quiet dot (MASTER_SPEC §4 G, the G2 lines; §7 lines 13–14) ─────────────────────────────────────────
  * The article's first paragraph, seeded straight into the installation's own record (one word per depth, the record a
  * year of use leaves; no app reducer), in WebKit and Chromium at 390×844, every page error a failure:
- *   G2.1 states   出席 unmet (bare) · 官邸 met · 大賞 again · 表彰 recalled · 大臣 owned: each reader token wears exactly its
+ *   G2.1 states   出席 unmet (bare) · 官邸 met · 大賞 again · 表彰 recalled · 総理大臣 owned: each reader token wears exactly its
  *                 state; the four dots are four fills, each deeper than the last against the page; no line box moves
- *   G2.2 ring     kept = Review or a list: 大臣 (Review) and 式 (a list only) ring in the world's seal red; 官邸, 大賞, 表彰
+ *   G2.2 ring     kept = Review or a list: 総理大臣 (Review) and 式 (a list only) ring in the world's seal red; 官邸, 大賞, 表彰
  *                 (history, no longer kept) and 出席 never do
- *   G2.3 rooms    大臣's dot and ring in its slip, on its page's basis line, in its saved-words row, among Today's stars and
+ *   G2.3 rooms    総理大臣's dot and ring in its slip, on its page's basis line, in its saved-words row, among Today's stars and
  *                 in the mirror (Kagami); Me's help line stands beside characters read unaided
  *   G2.4 reading  年 in 令和８年 reads ねん and 日 in ２５日 reads か; his owned, kept cards are 年 read とし and 日 read ひ:
  *                 each token is at most "met" and never rings; 年's slip and page do the same, and its page says the kept
@@ -569,9 +585,9 @@ const P14_LIMIT = 0.2; // % of the old state's ink still visible at any held mom
  *                 and "Not yet" are its two words
  *   G2.7 taps     looking up, opening pages and pressing both words leave taken, lists, srs, revlog, stats, suspended and
  *                 deepWords byte-identical, and change met
- * G2 controls (--g2-control <name>, an edit served in place of corridor.js, serveMutation): reading-check-dropped →
+ * G2 controls (--g2-control <name>, an edit served in place of capture.mjs, serveMutation): reading-check-dropped →
  * G2.4 red; tap-schedules → G2.7 red. The browser version is logged for every engine. */
-const G2_PARA = Object.freeze({ unmet: 23, met: 14, again: 18, recalled: 20, owned: 13, listed: 21, capped: 6, homograph: 2, notYet: 31 });
+const G2_PARA = Object.freeze({ unmet: 23, met: 14, again: 18, recalled: 20, owned: 12, listed: 21, capped: 6, homograph: 2, notYet: 31 });
 const G2_DAY = 86400000;
 const G2_SCHEDULING = ['taken', 'lists', 'srs', 'revlog', 'stats', 'suspended', 'deepWords'];
 const g2Card = (now, { stability, daysAgo, state = 2 }) => ({ due: new Date(now + Math.round(stability * 0.6) * G2_DAY).toISOString(),
@@ -579,9 +595,9 @@ const g2Card = (now, { stability, daysAgo, state = 2 }) => ({ due: new Date(now 
   scheduled_days: Math.round(stability * 0.6) + daysAgo, reps: 7, lapses: 0, learning_steps: 0, state });
 const g2Row = (t, key, g) => [t, key, g, 2, 3, 0.95, 40, 5, 42, 5, 30, t + 30 * G2_DAY];
 const G2_CONTROLS = {
-  'reading-check-dropped': { kills: ['G2.4', 'G2.4.rooms'], edits: [{ file: 'corridor.js', key: 'reading', from: '  const reading = shown ? kanaReadingKey(shown) || null : null;\n  const make =',
+  'reading-check-dropped': { kills: ['G2.4', 'G2.4.rooms'], edits: [{ file: 'modules/capture.mjs', key: 'reading', from: '  const reading = shown ? kanaReadingKey(shown) || null : null;\n  const make =',
     to: '  const reading = null;\n  const make =' }] },
-  'tap-schedules': { kills: ['G2.7'], edits: [{ file: 'corridor.js', key: 'schedules', from: '  const help = article ? readHelpPatch(latest, article, key, now) : null;',
+  'tap-schedules': { kills: ['G2.7'], edits: [{ file: 'modules/capture.mjs', key: 'schedules', from: '  const help = article ? readHelpPatch(latest, article, key, now) : null;',
     to: "  const help = article ? readHelpPatch(latest, article, key, now) : null;\n  if (plainRecord(latest.srs) && owns(latest.srs, srsKey('word', identity.id))) patch.srs = { ...latest.srs, [srsKey('word', identity.id)]: { ...latest.srs[srsKey('word', identity.id)], due: new Date(now).toISOString() } };" }] },
 };
 /** A word's stage (its card): the ladder's rungs up to it (Ladder: the reading, then the English, each tap only once its
@@ -658,17 +674,17 @@ async function g2Walks(walk, browser, forcedControl = null) {
     const now = Date.now();
     const words = Object.fromEntries(Object.entries(nodes).map(([name, value]) => [name, value.node?.id]));
     check(`G2.F0.${fixture}`, 'the paragraph names its words, each the quick dictionary\'s own record (so no index decides them)',
-      words.unmet === '出席' && words.met === '官邸' && words.again === '大賞' && words.recalled === '表彰' && words.owned === '大臣' &&
+      words.unmet === '出席' && words.met === '官邸' && words.again === '大賞' && words.recalled === '表彰' && words.owned === '総理大臣' &&
       words.listed === '式' && words.notYet === '挨拶' && ['unmet', 'met', 'again', 'recalled', 'owned', 'listed', 'notYet'].every((name) => nodes[name].kind === 'core'), nodes);
     const seeded = await seed(page, (value) => {
       const item = (id) => ({ t: 'word', id, label: id, ts: now - 40 * G2_DAY, started: now - 40 * G2_DAY });
-      value.taken = [...value.taken, item('大臣'), item('挨拶'), item('日'), item('年')];
+      value.taken = [...value.taken, item('総理大臣'), item('挨拶'), item('日'), item('年')];
       value.lists = { ...value.lists, 式典: [{ t: 'word', id: '式', label: '式', ts: now - 3 * G2_DAY }] };
-      value.srs = { ...value.srs, 'word:大臣': g2Card(now, { stability: 64, daysAgo: 3 }), 'word:表彰': g2Card(now, { stability: 12, daysAgo: 1 }),
+      value.srs = { ...value.srs, 'word:総理大臣': g2Card(now, { stability: 64, daysAgo: 3 }), 'word:表彰': g2Card(now, { stability: 12, daysAgo: 1 }),
         'word:挨拶': g2Card(now, { stability: 48, daysAgo: 2 }), 'word:日': g2Card(now, { stability: 80, daysAgo: 4 }),
         'word:年': g2Card(now, { stability: 90, daysAgo: 5 }) };
-      // the mirror's frontier and Today's sky: 大臣 met twice in review lately, once missed
-      value.revlog = [...value.revlog, g2Row(now - 3 * G2_DAY, 'word:大臣', 1), g2Row(now - 2 * G2_DAY, 'word:大臣', 3)];
+      // the mirror's frontier and Today's sky: 総理大臣 met twice in review lately, once missed
+      value.revlog = [...value.revlog, g2Row(now - 3 * G2_DAY, 'word:総理大臣', 1), g2Row(now - 2 * G2_DAY, 'word:総理大臣', 3)];
       value.met = { version: 1, entries: {
         [nodes.met.key]: { first: today - 2, last: today - 2, days: 1 },
         [nodes.again.key]: { first: today - 9, last: today - 1, days: 3 },
@@ -699,7 +715,7 @@ async function g2Walks(walk, browser, forcedControl = null) {
     // including grain and ancestor opacity; this G2 row keeps the ordering and layout law and adds a visibility floor.
     const page0 = await page.evaluate(() => getComputedStyle(document.querySelector('#reader')).backgroundColor);
     const steps = fills.map((fill) => contrast(fill, page0));
-    check('G2.1', 'the paragraph: 出席 bare · 官邸 met · 大賞 again · 表彰 recalled · 大臣 owned, four fills each deeper against the page, '
+    check('G2.1', 'the paragraph: 出席 bare · 官邸 met · 大賞 again · 表彰 recalled · 総理大臣 owned, four fills each deeper against the page, '
       + 'each fill at least 6 px, met at least 3:1 and known at least 3:1 on the reader paper, '
       + 'each dot out of the line (absolute, untouchable) and every row its natural height',
     states && new Set(fills).size === 4 && steps.every((ratio, i) => i === 0 || ratio > steps[i - 1]) &&
@@ -710,14 +726,14 @@ async function g2Walks(walk, browser, forcedControl = null) {
     const seal = await page.evaluate(() => { const probe = document.createElement('i'); probe.style.color = 'var(--color-seal)'; document.body.append(probe);
       const color = getComputedStyle(probe).color; probe.remove(); return color; });
     const rings = (fact) => !!fact?.dot && fact.kept && String(fact.dot.shadow).includes(seal.replace(/\s+/g, ' '));
-    check('G2.2', 'kept rings, one meaning: 大臣 (Review) and 式 (a list only) wear the seal-red ring; 官邸, 大賞, 表彰 (history only) and 出席 never',
+    check('G2.2', 'kept rings, one meaning: 総理大臣 (Review) and 式 (a list only) wear the seal-red ring; 官邸, 大賞, 表彰 (history only) and 出席 never',
       rings(facts.owned) && rings(facts.listed) && contrast(seal, page0) >= 3 &&
       ['met', 'again', 'recalled', 'unmet'].every((name) => !facts[name]?.kept && !/rgb|color/u.test(String(facts[name]?.dot?.shadow || 'none').replace('none', ''))),
       { owned: facts.owned, listed: facts.listed, seal });
     check('G2.4', '年 read ねん and 日 read か beside his owned, kept 年 read とし and 日 read ひ: each at most "met", and no ring',
       [facts.capped, facts.homograph].every((fact) => fact && ['met', null].includes(fact.depth) && !fact.kept), { capped: facts.capped, homograph: facts.homograph });
     check('G2.5', '挨拶, owned, with his "Not yet": the dot is "again"', facts.notYet?.depth === 'again', facts.notYet);
-    // the rooms: 大臣's slip, its page's basis line
+    // the rooms: 総理大臣's slip, its page's basis line
     await g2Stage(page, token(page, G2_PARA.owned));
     await delay(500);
     const slip = await page.evaluate(() => { const mini = document.getElementById('mini'); const dot = getComputedStyle(mini.querySelector('.mini-word'), '::after');
@@ -732,7 +748,7 @@ async function g2Walks(walk, browser, forcedControl = null) {
         asked: [...document.querySelectorAll('#sheet [data-word-sheet-footer] [data-familiarity-tap]')].map((button) => button.textContent), painted: !!dot && getComputedStyle(dot).display !== 'none' }; });
     await page.screenshot({ path: resolve(evidence, `${engine}-G2-page-basis-ai.png`) });
     check('G2.6', 'the page names the basis in one line — days met (eleven seeded and today\'s look-up), review state with present recall, never the reading the line above already shows (tighten pass, 2026-11-10) — and leaves the question to the footer, which asks it once; never "mastered"',
-      /Familiar · met on 12 days/u.test(basis.text) && /in review · recall now \d+%/u.test(basis.text) && !/read だいじん/u.test(basis.text) &&
+      /Familiar · met on 12 days/u.test(basis.text) && /in review · recall now \d+%/u.test(basis.text) && !/read そうりだいじん/u.test(basis.text) &&
       !/master/iu.test(basis.text) && basis.words.length === 0 && basis.asked.join('|') === 'Unknown|Not sure|Know it', basis);
     // the saved-words row, Today's stars, the mirror, Me
     await page.locator('#sheet-back').tap();
@@ -741,13 +757,13 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await page.locator('#tray').click();
     await page.waitForFunction(() => !!document.querySelector('.tray-line'), null, { timeout: 10000 });
     await delay(500);
-    const row = await page.evaluate(() => { const line = [...document.querySelectorAll('.tray-line')].find((node) => node.querySelector('.w')?.textContent === '大臣');
+    const row = await page.evaluate(() => { const line = [...document.querySelectorAll('.tray-line')].find((node) => node.querySelector('.w')?.textContent === '総理大臣');
       const dot = line?.querySelector('.depth-dot'); return dot ? { depth: dot.dataset.depth || null, kept: dot.dataset.kept != null, shown: getComputedStyle(dot).display } : null; });
     await page.locator('#tab-today').click().catch(() => {});
     await page.waitForFunction(() => document.querySelectorAll('.today-star').length > 0, null, { timeout: 10000 }).catch(() => {});
     await page.evaluate(() => { for (const star of document.querySelectorAll('.today-star')) star.hidden = false; });
     await delay(500);
-    const star = await page.evaluate(() => { const node = [...document.querySelectorAll('.today-star')].find((s) => s.textContent.trim() === '大臣');
+    const star = await page.evaluate(() => { const node = [...document.querySelectorAll('.today-star')].find((s) => s.textContent.trim() === '総理大臣');
       return node ? { depth: node.dataset.depth || null, kept: node.dataset.kept != null, dot: getComputedStyle(node, '::after').content !== 'none' } : null; });
     await page.locator('#tab-me, #tab-progress').first().click();
     await page.waitForFunction(() => document.body.dataset.view === 'me' || !!document.getElementById('me-progress'), null, { timeout: 10000 });
@@ -756,12 +772,12 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await page.locator('#me-progress').click();
     await page.waitForFunction(() => document.body.dataset.view === 'kagami', null, { timeout: 10000 });
     await delay(500);
-    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => node.querySelector('.row-glyph')?.textContent === '大臣');
+    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => node.querySelector('.row-glyph')?.textContent === '総理大臣');
       const dot = rowNode?.querySelector('.depth-dot'); return rowNode ? { depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null,
         reading: rowNode.querySelector('.row-reading')?.textContent || '' } : null; });
-    check('G2.3', '大臣 wears the same dot and ring in every room: its slip, its page\'s basis line, its saved-words row, Today\'s sky and the mirror; Me says its help line',
+    check('G2.3', '総理大臣 wears the same dot and ring in every room: its slip, its page\'s basis line, its saved-words row, Today\'s sky and the mirror; Me says its help line',
       slip.depth === 'owned' && slip.kept && !!slip.dot && basis.depth === 'owned' && basis.kept && basis.painted && row?.depth === 'owned' && row.kept &&
-      row.shown !== 'none' && star?.depth === 'owned' && star.kept && star.dot && mirror?.depth === 'owned' && mirror.kept && mirror.reading === 'だいじん' &&
+      row.shown !== 'none' && star?.depth === 'owned' && star.kept && star.dot && mirror?.depth === 'owned' && mirror.kept && mirror.reading === 'そうりだいじん' &&
       !!help && /1,000/u.test(help.text), { slip, basis: { depth: basis.depth, kept: basis.kept }, row, star, mirror, help });
     // G2.5 · a Good review after his "Not yet" releases it
     const latest = await record(page);
@@ -831,7 +847,7 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(600);
     const after = await record(page);
     const moved = G2_SCHEDULING.filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null));
-    const ownedKey = Object.keys(after.met?.entries || {}).find((key) => JSON.parse(key)[2] === '大臣');
+    const ownedKey = Object.keys(after.met?.entries || {}).find((key) => JSON.parse(key)[2] === '総理大臣');
     check('G2.7', 'three look-ups, a page and both of his words leave taken, lists, srs, revlog, stats, suspended and deepWords byte-identical; met holds his "Not yet"',
       scheduling(before) === scheduling(after) && moved.length === 0 && after.met?.entries?.[ownedKey]?.said?.value === 'not-yet' &&
       Object.keys(after.met.entries).length > Object.keys(before.met.entries).length, { moved, said: after.met?.entries?.[ownedKey]?.said });
@@ -1366,8 +1382,8 @@ async function g6RecursiveThread(page,{modality,emit}){
 // The sole altered byte seam delays one return callback. It does not replace its
 // admission guard or scroll/focus body, and is NOT an unmodified-candidate proof.
 const G6_RETURN_FRAME_FIXTURE={id:'deferred-return-frame',edits:[{file:'corridor.js',key:'hold-one-return-frame',
-  from:'requestAnimationFrame(() => {\n    if (!current()) return;\n    window.scrollTo(0, visit.scroll);',
-  to:'window.__g6ReturnFrames.defer(() => {\n    if (!current()) return;\n    window.scrollTo(0, visit.scroll);'}]};
+  from:'requestAnimationFrame(() => {\n    if (!authorized()) return;\n    window.scrollTo(0, visit.scroll);',
+  to:'window.__g6ReturnFrames.defer(() => {\n    if (!authorized()) return;\n    window.scrollTo(0, visit.scroll);'}]};
 const g6InstallReturnFrameFixture=()=>{const queued=[];window.__g6ReturnFrames={defer:fn=>{queued.push(fn);return queued.length;},count:()=>queued.length,release:()=>{const all=queued.splice(0);all.forEach(fn=>requestAnimationFrame(fn));return all.length;}};};
 async function g6AbandonedReturn(page,{modality,emit,kind}){
   const home=await g6OpenOrigin(page,modality);await g6Descend(page,home,modality);
@@ -1450,7 +1466,7 @@ function g6StaticSkyHubs() {
   return g6StaticHubCache = { hubs: [...hubs], sha256 };
 }
 async function g6PrivateHubPoint(page, hubs) {
-  return page.evaluate(hubs => {
+  const point = await page.waitForFunction(hubs => {
     const place = window.__DRIFT__?.capturePlace();
     if (!place) return null;
     const { camera: c, world: w } = place, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
@@ -1461,18 +1477,24 @@ async function g6PrivateHubPoint(page, hubs) {
       const dx = wx - c.x, dy = wy - c.y;
       const sx = innerWidth / 2 + (dx * cs - dy * sn) * c.z;
       const sy = innerHeight / 2 + (dx * sn + dy * cs) * c.z;
-      // A native touch footprint must stay on canvas, not merely its center.
+      // A projected coordinate alone may be under a word or waiting for its font.
+      // Require that very hub on the current frame, at the pinned world's location.
+      const paint = window.__paintedDriftHubs.find(h => h.label === label && performance.now() - h.at < 220 &&
+        Math.abs(h.x - sx) <= 0.5 && Math.abs(h.hubY - sy) <= 0.5);
+      if (!paint) continue;
+      // The entire native touch footprint must stay on canvas.
       const offsets = [[0, 0], ...Array.from({ length: 16 }, (_, i) => [32 * Math.cos(i * Math.PI / 8), 32 * Math.sin(i * Math.PI / 8)])];
       for (const [ox, oy] of offsets) {
         const x = sx + ox, y = sy + oy;
         if (x < 54 || x > innerWidth - 30 || y < 135 || y > innerHeight - 140) continue;
         const disk = [{ x, y }, ...Array.from({ length: 16 }, (_, i) => ({ x: x + 30 * Math.cos(i * Math.PI / 8), y: y + 30 * Math.sin(i * Math.PI / 8) }))];
         if (disk.every(p => document.elementFromPoint(p.x, p.y)?.id === 'sky'))
-          return { index, label, x, y, hub: { x: sx, y: sy }, touchFootprintRadius: 30, place };
+          return { index, label, x, y, hub: { x: sx, y: sy }, paint, touchFootprintRadius: 30, place };
       }
     }
     return null;
-  }, hubs);
+  }, hubs, { timeout: 5000 });
+  try { return await point.jsonValue(); } finally { await point.dispose(); }
 }
 const g6PrivateFocusFacts = page => page.evaluate(() => {
   const n = document.activeElement, b = n?.getBoundingClientRect(), style = n ? getComputedStyle(n) : null;
@@ -1482,6 +1504,7 @@ const g6PrivateFocusFacts = page => page.evaluate(() => {
       style.visibility !== 'hidden' && Number(style.opacity) > 0 && !n.closest('[inert],[hidden],[aria-hidden="true"]')) };
 });
 async function g6PrivateSkyKeyboardReturn(page, { emit }) {
+  await page.addInitScript(installPaintedHubProbe);
   const home = await g6SkyHome(page);
   const before = await g6SkyFacts(page), sourceBefore = await g6ScaleFacts(page);
   const record = await readAppRecordSnapshot(page), geometry = g6StaticSkyHubs();
@@ -1492,13 +1515,18 @@ async function g6PrivateSkyKeyboardReturn(page, { emit }) {
   await page.evaluate(() => {
     window.__g6PrivateInputs = [];
     for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, e => window.__g6PrivateInputs.push({ type, key: e.key || null,
-      trusted: e.isTrusted, target: e.target.tagName, out: !!e.target.hasAttribute?.('data-scale-out'), inward: !!e.target.matches?.('#primary-tabs #tab-read') }), { capture: true, passive: true });
+      trusted: e.isTrusted, target: e.target.tagName, sky: e.target.id === 'sky', pointerType: e.pointerType,
+      out: !!e.target.hasAttribute?.('data-scale-out'), inward: !!e.target.matches?.('#primary-tabs #tab-read') }), { capture: true, passive: true });
   });
   await page.touchscreen.tap(point.x, point.y);
   await page.waitForFunction(() => document.body.classList.contains('drift-dived'), null, { timeout: 5000 });
   const entered = await g6SkyFacts(page);
-  emit('private.entry', 'one native canvas hub tap enters one private depth without opening a word',
-    JSON.parse(entered.place.path).length === 1 && !entered.mini && !entered.sheet, { point, entered, driftSha256: geometry.sha256 });
+  const path = JSON.parse(entered.place.path);
+  const touch = await page.evaluate(() => window.__g6PrivateInputs.filter(e => e.type === 'pointerdown'));
+  emit('private.entry', 'one native canvas hub tap enters that exact private glyph without opening a word',
+    touch.length === 1 && touch[0].trusted && touch[0].pointerType === 'touch' && touch[0].sky &&
+    path.length === 1 && path[0][0] === 'glyph' &&
+    path[0][1] === point.label && !entered.mini && !entered.sheet, { point, entered, touch, driftSha256: geometry.sha256 });
   assert.equal(JSON.parse(entered.place.path).length, 1, 'depth1 is the declared keyboard-return fixture');
   // This is the only explicit focus in the keyboard continuity test.
   const rail = page.locator('#app > .scale-thread [data-scale-out]');
@@ -1854,7 +1882,7 @@ async function g6KeptProjection(page,{emit}){
   emit('kept.removed','new committed projection removes the old exact identity when final membership leaves',!removed.stars.some(n=>n.key===key)&&removedRecord.revision>listRecord.revision,{removed,listRevision:listRecord.revision,removedRevision:removedRecord.revision});
 }
 
-const G6_TOUCHMOVE_FAULT=Object.freeze({file:'corridor.js',key:'cancel-text-touchmove',from:'function scaleThread() {',to:`// G6 negative control: bubble-phase two-touch touchmove cancellation on text.
+const G6_TOUCHMOVE_FAULT=Object.freeze({file:'modules/return.mjs',key:'cancel-text-touchmove',from:'function scaleThread() {',to:`// G6 negative control: bubble-phase two-touch touchmove cancellation on text.
 document.addEventListener('touchmove', e => {
  if(e.touches.length===2 && !e.target.closest?.('#drift-layer')) {
   e.preventDefault(); window.__g6TouchmoveFault=(window.__g6TouchmoveFault||0)+1;
@@ -1866,7 +1894,7 @@ const G6_MUTANTS = Object.freeze([
     from:"function returnToScaleBead(bead) {\n  if (!scaleNavigationAllowed()) return false;",
     to:"function returnToScaleBead(bead) {\n  if (!scaleNavigationAllowed()) return false;\n  if (scaleName() === 'part' && bead.scale === 'kanji') return false; // G6 control: inverse absent"}],
     witness:r=>r.observed.before.scale==='part'&&r.observed.after.scale==='part'&&!r.observed.arrived},
-  {id:'captured-text-pinch',target:'text.two-pointer',schedule:'pinch',edits:[{file:'corridor.js',key:'capture-text-pinch',
+  {id:'captured-text-pinch',target:'text.two-pointer',schedule:'pinch',edits:[{file:'modules/return.mjs',key:'capture-text-pinch',
     from:'function scaleThread() {',
     to:`// G6 negative control: wrong document-wide two-touch cancellation.
 const g6BadPointers = new Set();
@@ -1884,7 +1912,7 @@ function scaleThread() {`}],
     {file:'corridor.js',key:'displace-stability-target',from:'const remaining = scaleLineTop(anchor) - visit.viewportY;',to:'const remaining = scaleLineTop(anchor) - (visit.viewportY + 80);'},
     {file:'corridor.js',key:'displace-post-focus-target',from:'const afterFocus = scaleLineTop(anchor) - visit.viewportY;',to:'const afterFocus = scaleLineTop(anchor) - (visit.viewportY + 80);'},
   ],witness:r=>r.observed.delta>4&&g6SameToken(r.observed.origin,r.observed.current)&&r.observed.current.connected},
-  {id:'late-bubble-pointer',target:'text.native-two-pointer',schedule:'native-pinch',engines:['chromium'],edits:[{file:'corridor.js',key:'late-bubble-two-pointer',
+  {id:'late-bubble-pointer',target:'text.native-two-pointer',schedule:'native-pinch',engines:['chromium'],edits:[{file:'modules/return.mjs',key:'late-bubble-two-pointer',
     from:'function scaleThread() {',
     to:`// G6 negative control: late bubble-phase two-touch pointer cancellation on text.
 const g6LatePointers = new Set();
@@ -2038,14 +2066,21 @@ const g6StarProbe=(page,spec)=>page.evaluate(spec=>{
   const lvl=document.querySelector('#drift-layer #lvl'),place=window.__DRIFT__?.capturePlace();
   if(!star||!lvl||!place)return {found:!!star,lvl:!!lvl,place:place||null};
   const c=place.camera,dx=(star.scaleX-c.x)*c.z,dy=(star.scaleY-c.y)*c.z,cs=Math.cos(c.rot),sn=Math.sin(c.rot);
-  const r=star.getBoundingClientRect(),l=lvl.getBoundingClientRect(),style=getComputedStyle(lvl);
+  // On the live sky the article still has a world anchor, but its hanging
+  // button is deliberately absent (depth.css §8). Only Read owns that tap.
+  // Keep testing the actual movable star for saved words.
+  const target=spec.articleId?document.querySelector('#primary-tabs #tab-read'):star;
+  if(!target)return {found:false,place};
+  const r=target.getBoundingClientRect(),l=lvl.getBoundingClientRect(),style=getComputedStyle(lvl);
+  const articleHidden=spec.articleId?getComputedStyle(star).display==='none'&&!star.getClientRects().length:null;
   const hot={left:l.left,top:l.top,right:l.left+56,bottom:l.bottom};
   const column={left:hot.left,top:0,right:hot.right,bottom:innerHeight};
   const x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
   return {found:true,place,anchor:{x:innerWidth/2+dx*cs-dy*sn,y:innerHeight/2+dx*sn+dy*cs},
-    star:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},center:{x,y},hidden:star.hidden,placement:star.dataset.scalePlacement||null,
+    target:{id:target.id,left:r.left,top:r.top,right:r.right,bottom:r.bottom},center:{x,y},articleHidden,
+    hidden:target.hidden||target.disabled||!r.width||!r.height||!!target.closest('[inert],[aria-hidden="true"]'),placement:star.dataset.scalePlacement||null,
     identity:{articleId:star.dataset.articleId||null,keptKey:star.dataset.keptKey||null},column,
-    hit:!!hit&&(hit===star||star.contains(hit)),hitOwner:hit?.id||hit?.className||null,
+    hit:!!hit&&target.contains(hit),hitOwner:hit?.id||hit?.className||null,
     rail:{...hot,width:l.width,visible:!!lvl.getClientRects().length&&l.width>0&&style.display!=='none'&&style.visibility!=='hidden'&&style.pointerEvents!=='none'&&Number(style.opacity)>0,
       level:lvl.getAttribute('aria-valuenow'),hotClass:lvl.classList.contains('hot')},
     intersects:r.left<hot.right&&r.right>hot.left&&r.top<hot.bottom&&r.bottom>hot.top,
@@ -2106,20 +2141,22 @@ async function g6StarNearRail(page,{emit,star}){
     probe.anchor.y>=probe.rail.top+22&&probe.anchor.y<=probe.rail.bottom-22;
   emit('rail.admission','native pans place the star world anchor beside the visible level rail',admitted,{label:'native mouse pans; no camera setter',spec,pan});
   assert(admitted,'near-rail geometry was not reached; no clear-target claim');
-  emit('rail.clear','the star stays outside the hot level-rail envelope and its full-height reserved column, and owns its own center',!probe.hidden&&!probe.intersects&&!probe.columnIntersects&&probe.hit&&probe.placement!=='blocked',{probe});
-  const starSelector=spec.articleId?`.scale-star-article[data-article-id=${JSON.stringify(spec.articleId)}]`:`.scale-star-kept[data-kept-key=${JSON.stringify(probe.identity.keptKey)}]`;
-  const starNode=page.locator(`#drift-layer ${starSelector}`),occurrence=await starNode.elementHandle();
-  assert(occurrence&&await occurrence.evaluate(n=>n.isConnected),'the exact admitted star remains connected');
-  const tab=await g6TabReach(page,starNode);assert(tab.found,'the admitted star is natively reachable by Tab');
+  const clear=p=>p.found&&!p.hidden&&!p.intersects&&!p.columnIntersects&&p.hit&&p.placement!=='blocked'&&
+    (!spec.articleId||p.articleHidden&&p.target.id==='tab-read'&&p.identity.articleId===spec.articleId);
+  emit('rail.clear','the visible control owns its center outside the level rail and its full-height column, with no hanging article button',clear(probe),{probe});
+  const selector=spec.articleId?'#primary-tabs #tab-read':`#drift-layer .scale-star-kept[data-kept-key=${JSON.stringify(probe.identity.keptKey)}]`;
+  const control=page.locator(selector),occurrence=await control.elementHandle();
+  assert(occurrence&&await occurrence.evaluate(n=>n.isConnected),'the exact admitted control remains connected');
+  const tab=await g6TabReach(page,control);assert(tab.found,'the admitted control is natively reachable by Tab');
   const viewport=page.viewportSize(),resizes=[];
   for(const height of [700,viewport.height]){
     await page.setViewportSize({...viewport,height});
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-    const resized=await g6StarProbe(page,spec),same=await occurrence.evaluate((n,selector)=>n.isConnected&&n===document.querySelector(selector)&&document.activeElement===n,`#drift-layer ${starSelector}`);
+    const resized=await g6StarProbe(page,spec),same=await occurrence.evaluate((n,query)=>n.isConnected&&n===document.querySelector(query)&&document.activeElement===n,selector);
     resizes.push({height,same,probe:resized});
   }
-  emit('rail.resize-identity','native viewport resizing retains the focused exact star, keeps its hit center, and never moves it into the full-height rail column',
-    resizes.every(row=>row.same&&row.probe.hit&&!row.probe.hidden&&!row.probe.columnIntersects&&JSON.stringify(row.probe.identity)===JSON.stringify(probe.identity)),{tab,resizes,identity:probe.identity});
+  emit('rail.resize-identity','native resizing retains the focused control, exact target and clear hit center outside the rail column',
+    resizes.every(row=>row.same&&clear(row.probe)&&JSON.stringify(row.probe.identity)===JSON.stringify(probe.identity)),{tab,resizes,identity:probe.identity});
   probe=await g6StarProbe(page,spec);
   const record=await readAppRecordSnapshot(page),place=probe.place,level=probe.rail.level;
   await page.touchscreen.tap(probe.center.x,probe.center.y);
@@ -2129,7 +2166,10 @@ async function g6StarNearRail(page,{emit,star}){
     else await page.locator(`#sheet[data-node="word:${G6_ORIGIN.word}"]`).waitFor({timeout:5000});
   }catch(error){if(error.name!=='TimeoutError')throw error;reached=false;}
   const landed=await page.evaluate(()=>{const lvl=document.querySelector('#drift-layer #lvl');return {view:document.body.dataset.view,sheet:document.getElementById('sheet')?.dataset.node||null,level:lvl?.getAttribute('aria-valuenow')??null,hot:!!lvl?.classList.contains('hot')};});
-  emit('rail.destination','one native tap opens the star destination without touching the level rail',reached&&landed.level===level&&!landed.hot,{star,landed,level});
+  const retained=star==='article'?await g6ScaleFacts(page):null;
+  emit('rail.destination','one native tap opens the exact destination without touching the level rail',
+    reached&&landed.level===level&&!landed.hot&&(!spec.articleId||g6PathMatches(retained,'shelf')&&
+      retained.passage===spec.articleId&&retained.tokenIndex===String(G6_ORIGIN.index)),{star,landed,level,retained});
   if(star==='article')await g6Activate(page,g6ControlFor(page,'shelf','sky'),'touch');
   else{if(reached)await pageSettled(page);await page.locator('#sheet-back').tap();await bare(page);}
   await page.waitForFunction(()=>document.body.dataset.view==='drift'&&!document.getElementById('sheet')&&window.__DRIFT__?.canNavigate()===true,null,{timeout:5000});
@@ -2814,13 +2854,21 @@ try {
     };
     // A controlled CSS ownership fixture, not a natural scene/touch claim. Actual mounted nodes keep their product
     // classes, z-index, hit rules and host admission; only their transforms/order are temporarily arranged in one task.
-    // 熾烈 supplies a real unhosted glyph, but no wide donor caption. Lead0235's exact absent glyphs use the separately
-    // receipted corpus/caption fixture above; 筆's unmounted-ruby case remains an additional structural regression.
+    // Only the six corpus rows and their captions are added to Drift. No
+    // hosted reading or eligibility function is replaced by the fixture.
     const skyOwnershipProbe = async (page) => {
       const lock = async (word, kanji) => {
         await page.goto(`${host.origin}/?entry=drift&ui=bi`);
         await page.waitForFunction(() => document.body.dataset.ready === '1' && !!window.__lockWord);
         await delay(1200);
+        // A cold catalogue can offer a retry for any Han character. Decide which
+        // pages actually exist only after the app's lookups have finished.
+        const ready = await page.evaluate(async () => {
+          const { ensureCanonicalSheetData, skipState, D } = await import('/corridor.js');
+          await Promise.all([ensureCanonicalSheetData(), window.BunkiSkipUI.ensureData(skipState())]);
+          return !!(D.wall && D.kanjiIndexes?.entries && skipState().data);
+        });
+        assert(ready, 'the full hosted kanji catalogues answer before the geometry probe');
         // Materialize the exact existing cover through the installed seam. Never substitute an arbitrary word.
         const opened = await page.evaluate((w) => ({ cover: window.__lockWord('誇り'), target: window.__lockWord(w) }), word);
         assert(opened.cover && opened.target, `the exact 誇り cover and ${word} constellation must exist`);
@@ -2863,12 +2911,20 @@ try {
         if (!lifecycle.admitted) return { kanji, sourceWord, opened, lifecycle, controlledGeometry: true,
           admitted: false, setupError: 'exact 誇り did not become visibly mounted and settled before target admission' };
         opened.target = window.__lockWord(sourceWord);
-        await new Promise(requestAnimationFrame);
         const textOf = (node) => {
           const holder = node.querySelector(':scope > .g > ruby.drift-reading') || node.querySelector(':scope > .g');
           return holder && [...holder.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
         };
-        const glyph = [...sky.querySelectorAll(':scope > .glyph.hosted-constellation-glyph')].find((node) => textOf(node)?.nodeValue === kanji);
+        // The first frame can still have zero opacity while a distant glyph
+        // enters. Require the actual painted pair within the same 5s budget.
+        let glyph;
+        do {
+          await new Promise(requestAnimationFrame);
+          glyph = [...sky.querySelectorAll(':scope > .glyph.hosted-constellation-glyph')].find((node) => textOf(node)?.nodeValue === kanji);
+          if (glyph?.style.transform && Number(getComputedStyle(glyph).opacity) > 0 &&
+              word?.isConnected && Number(getComputedStyle(word).opacity) > 0) break;
+        } while (performance.now() - start < 5000);
+        lifecycle.targetElapsed = performance.now() - start;
         const facts = { kanji, sourceWord, opened, lifecycle, frameBoundaryObserved: true, appTransformMounted: !!glyph?.style.transform,
           glyph: !!glyph, controlledGeometry: true, admitted: false, attempts: [],
           canonical: { has: window.__BUNKI_OPEN_SLIP.has('kanji', kanji), reading: window.__BUNKI_OPEN_SLIP.reading('kanji', kanji) } };
@@ -2893,6 +2949,7 @@ try {
           Object.assign(facts, { cover: word.querySelector('.base').textContent,
             later: !!(glyph.compareDocumentPosition(word) & Node.DOCUMENT_POSITION_FOLLOWING),
             annotated: !!g.querySelector(':scope > ruby.drift-reading'), unmountedForStructuralCase: !!ruby,
+            reading: g.querySelector(':scope > ruby.drift-reading > rt')?.textContent || '',
             stacked: glyph.classList.contains('center') || glyph.classList.contains('comp'),
             caption: caption?.textContent || '', captionOpacity: caption ? style(caption).opacity : null,
             glyphOpacity: Number(style(glyph).opacity), coverOpacity: Number(style(word).opacity),
@@ -2951,15 +3008,24 @@ try {
       await lock('鉛筆', '筆');
       const brush = await own('筆', { sourceWord: '鉛筆', captionRequired: true });
       const bare = await own('筆', { sourceWord: '鉛筆', bare: true, captionRequired: true });
-      const named = {};
+      const named = {}, unmounted = {}, absent = {};
       for (const { word, glyph } of SKY_OWNERSHIP_NAMED) {
         await lock(word, glyph);
         named[glyph] = await own(glyph, { sourceWord: word, captionRequired: true });
+        unmounted[`bare-${glyph}`] = await own(glyph, { sourceWord: word, bare: true, captionRequired: true });
       }
-      const cases = { said, brush, bare, ...named }, captions = { brush, bare, ...named };
-      check('G3.sky-ownership.corpus', 'fixture-only 嘩/眩/貰 are actual mounted unannotated glyphs; hosted readings/pages remain absent',
-        Object.keys(named).length === 3 && Object.values(named).every((c) => c.glyph && !c.annotated && !c.unmountedForStructuralCase &&
-          c.canonical.has === false && c.canonical.reading === '' && c.caption === SKY_FIXTURE_CAPTION), named);
+      for (const { word, glyph } of SKY_OWNERSHIP_ABSENT) {
+        await lock(word, glyph);
+        absent[glyph] = await own(glyph, { sourceWord: word, captionRequired: true });
+      }
+      const captions = { brush, bare, ...named, ...unmounted, ...absent }, cases = { said, ...captions };
+      check('G3.sky-ownership.corpus', 'hosted 嘩/眩/貰 carry their real readings, and 靐/龘/燚 have neither readings nor hosted entries',
+        SKY_OWNERSHIP_NAMED.every(({ glyph, reading }) => {
+          const c = named[glyph], b = unmounted[`bare-${glyph}`];
+          return c.glyph && c.annotated && c.canonical.has === true && c.canonical.reading === reading && c.reading === reading &&
+            c.caption === SKY_FIXTURE_CAPTION && b.glyph && b.unmountedForStructuralCase && !b.annotated;
+        }) && Object.keys(absent).length === 3 && Object.values(absent).every((c) => c.glyph && !c.annotated && !c.unmountedForStructuralCase &&
+          c.canonical.has === false && c.canonical.reading === '' && c.caption === SKY_FIXTURE_CAPTION), { named, unmounted, absent });
       check('G3.sky-ownership.fixture', 'actual glyphs and exact 誇り use clear controlled geometry; only the tested pair owns each admitted point',
         Object.values(cases).every((c) => c.lifecycle?.admitted && c.opened.cover && c.opened.target && c.appTransformMounted && c.glyph && c.cover === '誇り' && c.later && !c.stacked && c.visiblyMounted && c.coverFree && c.coverOpacity > 0 &&
           c.glyphOpacity > 0 && c.admitted && c.restored) && said.annotated && brush.annotated && !bare.annotated &&
@@ -3645,7 +3711,10 @@ try {
       const edge = (sel, side, fallback) => { const node = document.querySelector(sel); if (!node) return fallback; const style = getComputedStyle(node);
         if (!['fixed', 'sticky'].includes(style.position) || style.display === 'none') return fallback; const box = node.getBoundingClientRect(); return box.height ? box[side] : fallback; };
       const top = Math.max(edge('#app > .chrome', 'bottom', 0), edge('#app > .scale-thread', 'bottom', 0)) + 24;
-      const bottom = Math.min(edge('#primary-tabs', 'top', innerHeight), edge('.listen-row', 'top', innerHeight), innerHeight) - 10;
+      // A previous word leaves the fixed bookmark dock above the tabs. Its
+      // button owns that space even while more lines scroll underneath it.
+      const bottom = Math.min(edge('#primary-tabs', 'top', innerHeight), edge('.listen-row', 'top', innerHeight),
+        edge('.reader-place-dock', 'top', innerHeight), innerHeight) - 10;
       const target = where === 'top' ? top : where === 'bottom' ? bottom : (top + bottom) / 2;
       let best = null;
       for (const tok of document.querySelectorAll('#reader .tok.content[data-index]')) {
@@ -3661,7 +3730,9 @@ try {
       for (const world of ['hokusai', 'yoru']) {
         await openStory(page, { world });
         for (const [mode, dial] of [[1, 'on-touch'], [2, 'always']]) {
-          if (mode !== 1) await furigana(page, mode);
+          // The second world inherits the first world's last saved dial.
+          if (await page.locator('body').getAttribute('data-furigana') !== String(mode)) await furigana(page, mode);
+          assert.equal(await page.locator('body').getAttribute('data-furigana'), String(mode));
           await page.evaluate(() => { const reader = document.getElementById('reader'); scrollTo(0, Math.max(0, reader.getBoundingClientRect().top + scrollY - 140)); });
           await delay(500);
           const places = [];
@@ -3669,14 +3740,18 @@ try {
             const index = await pickPlace(page, where);
             if (index == null) { places.push({ where, index: null }); continue; }
             const word = page.locator(`#reader .tok[data-index="${index}"]`);
+            const ownsTap = await word.evaluate(node => {
+              const rect = node.getBoundingClientRect();
+              return node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+            });
             for (let step = 0; step < 3 && !(await page.locator('#mini').count()); step++) { await pressSettled(page, word, 600); }
             await delay(500);
-            places.push({ where, index, label: await word.getAttribute('data-prose-label'), ...await boxClear(page, word) });
+            places.push({ where, index, ownsTap, label: await word.getAttribute('data-prose-label'), ...await boxClear(page, word) });
             if (where === 'top') await page.screenshot({ path: resolve(evidence, `${engine}-L-place-${viewport.width}-${world}-${dial}-top.png`) });
             await page.keyboard.press('Escape'); await delay(350);
           }
           check(`L.place.${viewport.width}x${viewport.height}.${world}.${dial}`, `${viewport.width}×${viewport.height}, ${world}, ${dial}: on the top line, mid-page and the last line the box covers neither the word's reading, nor the word, nor its English`,
-            places.length === 3 && places.every((place) => place.index != null && place.clear), places);
+            places.length === 3 && places.every((place) => place.index != null && place.ownsTap && place.clear), places);
         }
       }
     };
@@ -4167,7 +4242,7 @@ try {
             from: '    if (top == null && !sentence && scroller && card._mayGlide && (m.height - had <= 24 || had < mustShowHeight(card))) {',
             to: '    if (false) { // Ladder negative: no room made; the card is cut where it stands' }] },
         { id: 'no-aside-mark', run: 'L-climb', body: ladderClimb, options: ladderView, kills: ['L.dots'], witness: (row) => row.observed.aside === null,
-          edits: [{ file: 'corridor.js', key: 'english-without-aside', from: "  if (hasEn) span.dataset.depthAside = 'meaning';",
+          edits: [{ file: 'modules/worlds.mjs', key: 'english-without-aside', from: "  if (hasEn) span.dataset.depthAside = 'meaning';",
             to: "  if (false) span.dataset.depthAside = 'meaning'; // Ladder negative: the English row leaves the dot in place" }] },
         // Ladder R2 · the cut takes no account of its fade (Hfix-1A's rowCut alone): at 390×560 the fade lies on 理's row
         ...(desk ? [] : [{ id: 'fade-on-a-row', run: 'L-d7i-390x560-dpr2', body: ladderD7Ink({ width: 390, height: 560 }, 2),
@@ -4179,12 +4254,12 @@ try {
         // Ladder R4 · F1's control: the row paints the word's quick gloss at once, then its settled one (round 2's swap)
         { id: 'provisional-paint', run: 'L-settled', body: ladderSettled, options: settledView, kills: ['L.gloss.settled'],
           witness: (row) => row.observed.some((w) => w.other?.length > 0),
-          edits: [{ file: 'corridor.js', key: 'english-painted-at-once', from: "  const line = inlineGlossLine(settled ? readerTokenLead(token) : '', !settled);",
+          edits: [{ file: 'modules/dictionary.mjs', key: 'english-painted-at-once', from: "  const line = inlineGlossLine(settled ? readerTokenLead(token) : '', !settled);",
             to: "  const line = inlineGlossLine(readerTokenLead(token), !settled); // Ladder negative: the quick gloss painted at once" }] },
         // Ladder R4 · F2's control: the row takes the dictionary's shortest early gloss, not the one its box leads with
         { id: 'row-not-the-box', run: 'L-box', body: ladderBox, options: settledView, kills: ['L.gloss.box'],
           witness: (row) => row.observed.some((w) => w.box && w.english !== boxTrim(w.box)),
-          edits: [{ file: 'corridor.js', key: 'english-shortest-gloss', from: '  return boxLeadGloss(readerQuickRecordAsRead(door));',
+          edits: [{ file: 'modules/dictionary.mjs', key: 'english-shortest-gloss', from: '  return boxLeadGloss(readerQuickRecordAsRead(door));',
             to: "  return inlineGloss(readerQuickRecordAsRead(door)) || ''; // Ladder negative: the shortest early gloss" }] },
         // Ladder R4 · render round 2's forbidden inter-kanji fold in the actual compact cut card. Earlier fadeCut branch
         // switches survived the woven geometry; this served mutation must produce a measured gap on the named rows.
@@ -4243,7 +4318,7 @@ try {
     /* ======================================================================== G4 · ink (one-hand/G4/BRIEF.md)
      * Every G4 context records the stage headword's ink states as they change (INK_TRACE: data-ink, data-ink-ended, with
      * the document clock) and counts every recorded-media play, Audio construction and device-speech call (VOICE_SPY). */
-    const g4Walk = (name, body, options = {}) => walk(name, body, { ...options, init: [INK_TRACE, VOICE_SPY, ...(options.init ? [options.init] : [])] });
+    const g4Walk = (name, body, options = {}) => walk(name, body, { ...options, init: [INK_TRACE, installPrimerProbe, VOICE_SPY, ...(options.init ? [options.init] : [])] });
     const inkTrace = (page) => page.evaluate(() => window.__ink || []);
     const voiceSpy = (page) => page.evaluate(() => ({ ...window.__voice }));
     // a stage that has begun writing and is mid-way: some strokes drawn, some not yet begun
@@ -4283,7 +4358,8 @@ try {
     });
     /* Words of the walked story at each depth, seeded through the actual import (restoreAppFixture). The cards follow the
      * pinned FSRS shape; recalled and owned are reviewed cards with present recall ≥ 0.9 at 10 and 60 days' stability. */
-    const DEPTH_WORDS = Object.freeze({ unmet: '総理', met: '大臣', again: '官邸', recalled: '表彰', owned: '出席' });
+    // 大臣 is now the second piece of 総理大臣. Use the story's standalone two-kanji 大賞.
+    const DEPTH_WORDS = Object.freeze({ unmet: '総理', met: '大賞', again: '官邸', recalled: '表彰', owned: '出席' });
     const depthRecord = () => {
       const T = Date.now(), iso = (ms) => new Date(ms).toISOString(), day = 86400000;
       const card = (fields) => ({ difficulty: 5, elapsed_days: 0, scheduled_days: 0, reps: 0, lapses: 0, learning_steps: 0, ...fields });
@@ -4391,6 +4467,9 @@ try {
       check('G4.ghost.first-pixels', 'the first screenshot of the board is not empty: the ghost is ink on the paper, in pixels', ink >= 0.012, { ink: Math.round(ink * 10000) / 100, median, night });
     };
     /* The one speed control: the writing room's three-step slider, and no other anywhere a word writes itself. */
+    // The slider mounts while the writing room is still loading its glyph.
+    // Leaving then can cancel the equivalence manifest on the next navigation.
+    const WRITING_READY = '#stroke-page[data-ink-ready]:not([data-ink-ready="pending"])';
     const SPEED = '#stroke-speed-range, input[type="range"].stroke-speed-range, .stroke-speed-wrap input[type="range"]';
     const oneSpeedProbe = async (page) => {
       await openStory(page);
@@ -4405,7 +4484,7 @@ try {
       await page.locator('#search').fill('総');
       await page.locator('[data-result="kanji:総"]').first().click();
       await page.locator('#strokes-door').click();
-      await page.locator('#stroke-page').waitFor();
+      await page.locator(WRITING_READY).waitFor();
       const inRoom = await page.locator(`#stroke-page :is(${SPEED})`).count();
       const label = await page.locator('#stroke-page .stroke-speed-label').first().textContent().catch(() => '');
       check('G4.one-speed', 'exactly one writing-speed control: the writing room’s three-step slider — none on the stage, none in Settings (筆 sets only when)',
@@ -4500,7 +4579,7 @@ try {
         await page.locator('#search').fill('総');
         await page.locator('[data-result="kanji:総"]').first().click();
         await page.locator('#strokes-door').click();
-        const range = page.locator('#stroke-page #stroke-speed-range');
+        const range = page.locator(`${WRITING_READY} #stroke-speed-range`);
         await range.waitFor();
         await range.focus();
         const at = Number(await range.inputValue());
@@ -4593,13 +4672,26 @@ try {
       await stage(page, readerWord(page));
       await midWriting(page);
       const y0 = await page.evaluate(() => scrollY);
-      const at = await boxOf(page, '#reader');
-      await page.mouse.move(at.x + at.width / 2, Math.min(at.y + at.height - 20, 600));
-      await page.mouse.wheel(0, 300);
+      // Wheel the page itself, clear of the newly arrived scrollable card, in a
+      // direction where the document still has room to move.
+      const wheel = await page.evaluate(() => {
+        const reader = document.querySelector('#reader'), box = reader.getBoundingClientRect();
+        const below = document.scrollingElement.scrollHeight - innerHeight - scrollY;
+        for (let y = Math.min(innerHeight - 100, box.bottom - 10); y > Math.max(120, box.top); y -= 24)
+          for (const x of [box.left + 12, box.right - 12, box.left + box.width / 2]) {
+            const hit = document.elementFromPoint(x, y);
+            if (reader.contains(hit) && !hit.closest('#mini, .scale-thread, [role="dialog"]'))
+              return { x, y, delta: below >= scrollY ? 300 : -300, below };
+          }
+        return null;
+      });
+      assert(wheel, 'a clear point on the reader takes the wheel');
+      await page.mouse.move(wheel.x, wheel.y);
+      await page.mouse.wheel(0, wheel.delta);
       await delay(500);
       const trace = await inkTrace(page);
       const y1 = await page.evaluate(() => scrollY);
-      check('G4.interrupt.wheel', 'a wheel during the writing finishes it at once and the page still scrolls (a Mac window)', trace.some((row) => row.ended === 'input') && y1 > y0, { y0, y1, trace: trace.slice(-3) });
+      check('G4.interrupt.wheel', 'a wheel during the writing finishes it at once and the page still scrolls (a Mac window)', trace.some((row) => row.ended === 'input') && (y1 - y0) * wheel.delta > 0, { y0, y1, wheel, trace: trace.slice(-3) });
       // a mouse: the press that finishes the writing still clicks — the word opens its page, Save saves
       await page.keyboard.press('Escape'); await delay(300);
       await page.evaluate(() => { window.__ink = []; window.scrollTo(0, 0); });
@@ -4658,16 +4750,24 @@ try {
       const always = await inkFacts(page);
       check('G4.brush.always', 'Settings 筆 always: a word seen again writes itself as it comes closer', always.ceremony === 'write' && always.depth === 'again' && ['arriving', 'writing'].includes(always.ink), always);
       await page.keyboard.press('Escape');
-      // a hold never writes: the Words web's hold opens its stage written
+      // The Words web now opens Save on hold. It must not write or save before a choice.
       await page.evaluate(() => localStorage.setItem('kairo-word-brush-v1', 'first'));
       await openStory(page);
       await openWeb(page, '海');
       await page.evaluate(() => { window.__ink = []; });
       const node = page.locator('.ww-node[data-ww-type="word"][data-ww-key="海洋"]');
-      await node.click({ button: 'right' }); await delay(900);
+      const beforeHold = g6Learning(await readAppRecord(page));
+      await node.click({ button: 'right' });
+      const chooser = page.locator('#seal-strip[role="dialog"][aria-label="海洋"]');
+      await chooser.waitFor();
+      await delay(900);
       const held = await inkFacts(page);
-      check('G4.brush.hold', 'a hold (right-click) opens the word written — a hold never writes', held.stage && held.word === '海洋' && held.ceremony === 'written' &&
-        held.chars === 0 && (await inkTrace(page)).every((row) => !row.ink), held);
+      const entry = chooser.locator('[data-strip-action="entry"]');
+      const asked = await entry.isVisible() && await entry.isEnabled() && await chooser.getAttribute('data-mode') === 'choose';
+      const afterHold = g6Learning(await readAppRecord(page));
+      check('G4.brush.hold', 'a hold (right-click) on 海洋 offers its Save choices and entry without writing the word or changing the record',
+        asked && !held.stage && held.chars === 0 && (await inkTrace(page)).every((row) => !row.ink) &&
+        JSON.stringify(beforeHold) === JSON.stringify(afterHold), { held, asked, beforeHold, afterHold });
       await page.keyboard.press('Escape');
     });
 
@@ -4742,32 +4842,53 @@ try {
     });
 
     await g4Walk('G4-voice', async (page) => {
+      const state = () => page.evaluate(() => {
+        const voice = document.querySelector('#mini #mini-voice'), note = document.querySelector('#mini .mini-say-note');
+        return { voice: !!voice, flag: voice?.dataset.voiceUnavailable || null, name: voice?.title || '',
+          note: note?.textContent || '', live: note?.getAttribute('aria-live') || null,
+          enabled: localStorage.getItem('kairo-voice-by-itself-v2') === 'on' };
+      });
+      // On a static host there is no recording and no live voice. The layer removes
+      // the dead control. Even with automatic reveal enabled this must play nothing.
       await openStory(page);
-      await page.evaluate(() => { window.__voice.attempts = 0; });
       await stage(page, readerWord(page));
       await settledInk(page);
-      const passive = await page.evaluate(() => { const voice = document.querySelector('#mini #mini-voice');
-        return { voice: !!voice, flag: voice?.dataset.voiceUnavailable || null, name: voice?.title || '', note: document.querySelector('#mini .mini-say-note')?.textContent || null }; });
-      check('G4.voice.passive', '声 on, a new word comes closer: no recording yet, so the 音 says so quietly (struck, its name) and nothing plays',
-        // the build's state decides which absence it names: no recording yet for this word, or (the merged build: the voice
-        // lane's word clips are withdrawn) no recorded voices at all — either is the honest reason, struck and silent
-        passive.voice && !!passive.flag && /record(?:ing|ed)|収録音声/u.test(passive.name) && passive.note === null, passive);
+      const passive = await state(), quiet = await voiceSpy(page);
+      check('G4.voice.passive', '声 on at a silent address: the new word offers no dead 音 or unsolicited note',
+        passive.enabled && !passive.voice && !passive.note && quiet.primes === 0, { passive, quiet });
+
+      // Exercise the separate, reachable refusal path. The host advertises a voice
+      // but cannot supply this recording. No external route or real synthesis runs.
+      await page.evaluate(() => localStorage.setItem('kairo-voice-by-itself-v2', 'off'));
+      let asked = 0;
+      await page.route(`${host.origin}/api/voice-route.json`, route => route.fulfill({ json: { schemaVersion: 1, voice: true } }));
+      await page.route(`${host.origin}/v1/audio/speak`, route => {
+        asked++;
+        return route.fulfill({ status: 503, json: { error: 'voice-unavailable', reason: 'no-balance' } });
+      });
+      await openStory(page);
+      await stage(page, readerWord(page));
+      const offered = await state(), beforePress = await voiceSpy(page), priorRequests = asked;
       await page.locator('#mini #mini-voice').tap();
-      await page.waitForFunction(() => !!document.querySelector('#mini .mini-say-note')?.textContent, null, { timeout: 4000 }).catch(() => {});
-      const asked = await page.evaluate(() => ({ note: document.querySelector('#mini .mini-say-note')?.textContent || '', live: document.querySelector('#mini .mini-say-note')?.getAttribute('aria-live') }));
-      check('G4.voice.asked', 'a tap on 音 says why, in a line he can read (and a screen reader hears): no recording, nothing played',
-        /record(?:ing|ed)|収録音声/u.test(asked.note) && asked.live === 'polite', asked);
+      await page.waitForFunction(() => !!document.querySelector('#mini .mini-say-note')?.textContent, null, { timeout: 4000 });
+      const refusal = await state();
+      check('G4.voice.asked', 'an unanswered press gives the exact no-recording reason as a polite live note and the 音 title',
+        !offered.enabled && priorRequests === 0 && asked > 0 && offered.voice && !offered.flag && !offered.note && refusal.flag === 'no-recording' &&
+        refusal.note === voiceLineOf('no-recording')[1] && refusal.name === refusal.note && refusal.live === 'polite',
+        { offered, priorRequests, asked, refusal });
       await page.locator('#mini .mini-word').tap(); await pageSettled(page);
       await page.locator('#sheet-back').tap(); await bare(page);
       await delay(400);
-      const kept = await page.evaluate(() => { const voice = document.querySelector('#mini #mini-voice');
-        return { voice: !!voice, flag: voice?.dataset.voiceUnavailable || null, name: voice?.title || '' }; });
-      check('G4.voice.return-keeps', 'back from the page, the stage drawn again keeps what the voice door said: 音 still struck, its reason its name',
-        kept.voice && !!kept.flag && kept.flag === passive.flag && kept.name === passive.name, { passive, kept });
+      const kept = await state();
+      check('G4.voice.return-keeps', 'back from the page, 音 retains the refusal and its name',
+        kept.voice && !!kept.flag && kept.flag === refusal.flag && kept.name === refusal.name, { refusal, kept });
       const spy = await voiceSpy(page);
-      check('G4.voice.never-device', 'recorded audio only: no device speech, no Audio made and nothing played without an admitted recording — on arrival, on 音, on a return from the page',
-        spy.speak === 0 && spy.utterances === 0 && spy.audio === 0 && spy.plays === 0, spy);
-    });
+      check('G4.voice.never-device', 'no device speech, Audio objects or clips on either visit, only the exact silent primer on press',
+        [quiet, beforePress, spy].every(s => s.speak === 0 && s.utterances === 0 && s.audio === 0 && s.plays === 0) &&
+        beforePress.primes === 0 && spy.primes === 1, { quiet, beforePress, spy });
+    }, { init: () => {
+      if (localStorage.getItem('kairo-voice-by-itself-v2') === null) localStorage.setItem('kairo-voice-by-itself-v2', 'on');
+    } });
 
     await g4Walk('G4-frames', async (page) => {
       await openStory(page);
@@ -4890,7 +5011,8 @@ try {
             from: ':not(.comp):not(.center) > small {\n  pointer-events: auto;\n}',
             to: ':not(.comp):not(.center) > small {\n  pointer-events: none;\n}' }] },
         { id: 'bare-glyph-caption-width', run: 'G3-sky-ownership', probe: skyOwnershipProbe, kill: 'G3.sky-ownership.caption',
-          witness: (row) => row.observed.brush.side === 'cover' && ['bare', '嘩', '眩', '貰'].every((key) => row.observed[key]?.side === 'glyph'),
+          witness: (row) => ['brush', '嘩', '眩', '貰'].every((key) => row.observed[key]?.side === 'cover') &&
+            ['bare', 'bare-嘩', 'bare-眩', 'bare-貰', '靐', '龘', '燚'].every((key) => row.observed[key]?.side === 'glyph'),
           edits: [{ file: 'drift-layer.css', key: 'bare-glyph-full-width', from: '  width: fit-content;\n  margin-inline: auto;\n', to: '' }] },
       ];
       // --g4-only replays G4's three controls alone; G3's controls need G3's candidate schedules
@@ -4950,8 +5072,8 @@ try {
             { file: 'editorial.css', key: 'no-living-ghost', from: '.stroke-nums-lift .stroke-guide { display: inline; }', to: '/* G4 negative: no ghost over the living ink */' }] },
         { id: 'second-speed-control', run: 'G4-one-speed', probe: oneSpeedProbe, kills: ['G4.one-speed'],
           witness: (row) => row.observed.inSettings >= 1 && row.observed.inRoom === 1,
-          edits: [{ file: 'corridor.js', key: 'speed-in-settings', from: "    el('p', 'settings-layout-note', tx('書く速さは、書の間のスライダー一つで決まります。',",
-            to: "    strokeSpeedControl({ dataset: {} }), el('p', 'settings-layout-note', tx('書く速さは、書の間のスライダー一つで決まります。'," }] },
+          edits: [{ file: 'corridor.js', key: 'speed-in-settings', from: '  const reading = renderWritingChoice();',
+            to: '  const reading = renderWritingChoice();\n  reading.append(strokeSpeedControl({ dataset: {} }));' }] },
       ];
       // G4's controls replay G4's candidate schedules, which a G3 narrow schedule (other than --controls-only) does not run
       for (const spec of g3Only && !controlsOnly ? [] : g4Specs.filter(spec=>!vhOnly || spec.run==='G4-interrupt-save')) {
@@ -5879,7 +6001,7 @@ try {
             to: "  const kept = keepable && keptState(facts.node) === 'taken'; if (kept) await toggleTaken(facts.node, door.label); // G5 negative: the naive toggle" }] },
         { id: 'strip-covers-a-button', run: 'G5-place', probe: g5PlaceProbe, kill: 'G5.strip.place',
           witness: (row) => row.observed?.covered?.length > 0,
-          edits: [{ file: 'corridor.js', key: 'strip-over-the-foot',
+          edits: [{ file: 'modules/library.mjs', key: 'strip-over-the-foot',
             from: '  let seat = seatsNow();',
             to: "  let seat = { top: (document.getElementById('dials-toggle')?.getBoundingClientRect().top ?? ceiling) - 8, tall: h, side: 'below' }; // G5 negative: laid over a button" }] },
         { id: 'layer-stays-open', run: 'G5-layer-fold', probe: g5LayerProbe, kill: 'G5.layers.fold-paper',
