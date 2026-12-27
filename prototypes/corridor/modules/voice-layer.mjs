@@ -164,6 +164,36 @@ export function reviewFrontSentences(node, asked = '') {
   return text.split(GAP).flatMap((piece) => japaneseSentences(piece));
 }
 
+const BARE_LINE = /^[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*[A-Za-z0-9０-９Ａ-Ｚ][^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*$/u;
+const EMPTY_BRACKET = /（[\s\u3000]*）/gu;
+/** A test question that comes back as a card (assessment-question-view.mjs), as the sentences its speaker reads: the texts
+ * and the question, then on the back the explanation. A gap is a pause until the answer is shown, then the right answer
+ * stands in it; a word whose reading is asked is a pause too (withoutAnswer). The answer is said by itself only where the
+ * question has no place for it. A first line that only explains an empty bracket or the star is left out, and so is the
+ * explanation's English. */
+export function questionSentences(prompt) {
+  const surface = prompt?.closest('.assessment-question-surface'), side = prompt?.closest('.review-face')?.dataset.cardFace;
+  const task = surface?.dataset.questionTask;
+  if (!task) return [];
+  const answer = side === 'question' ? '' : surface.dataset.questionAnswer || '';
+  const all = (kind) => [...surface.querySelectorAll(`.assessment-question-${kind}`)].map((one) => shownText(one));
+  let asked = shownText(prompt), placed = false;
+  const put = () => { if (answer) placed = true; return answer || GAP; };
+  const lines = asked.split('\n');
+  if (lines.length > 1 && /（[\s\u3000]*）|【[\s\u3000]*】|★/u.test(lines[0])) asked = lines.slice(1).join('\n');
+  // a line of a text with no Japanese of its own (its letter, the times of a timetable) is said with its neighbour
+  let texts = all('passage').map((text) => text.trim().split('\n').reduce((out, line) =>
+    out + (!out || BARE_LINE.test(line) || BARE_LINE.test(out) ? ' ' : '\n') + line, ''));
+  if (task === 'text-grammar') {
+    const number = /（([0-9０-９]+)）/u.exec(asked)?.[1];
+    texts = texts.map((text) => text.replace(/（([0-9０-９]+)）/gu, (_all, one) => (one === number ? put() : GAP)));
+  }
+  if (task === 'kanji-reading' && !answer) for (const [, word] of asked.matchAll(/【([^】]+)】/gu)) asked = withoutAnswer(asked, word, true);
+  asked = asked.replace(EMPTY_BRACKET, put).replace(/[＿_]*★[＿_]*/gu, () => GAP + put() + GAP).replace(/[＿_]{2,}/gu, GAP).replace(/[【】]/gu, '');
+  const why = side === 'question' ? [] : all('rationale').flatMap((text) => text.split('\n')).filter((line) => !/[A-Za-z]+[,.]? [A-Za-z]/u.test(line));
+  return [...texts, asked, placed ? '' : answer, ...why].flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+}
+
 const TEXT_LINE_ENDS = /[。！？!?…][」』）)】〕”’"']*$/u;
 /** A saved text's lines as the passages they print: a blank line, an indented line and a line that ends its sentence end
  * one, and so does a line much shorter than its neighbours (a heading). A line cut only by the width of the page it came
@@ -1770,6 +1800,9 @@ export function installVoiceLayer(host) {
     { id: 'review-front-passage', find: '.review-face p.review-cloze, .review-face p.sentence-recall-cue', at: 'append', appOnly: true, whole: true, onCard: true,
       when: (node) => node.closest('.review-face')?.dataset.cardFace === 'question',
       read: (node) => ({ sentences: reviewFrontSentences(node, host.askedAnswer?.() || ''), voiceKey: cardVoiceKey(node) }) },
+    // A test question that comes back in Review, on both sides; its front never gives the answer away.
+    { id: 'review-question', find: '.review-face .assessment-question-surface[data-question-task] > .assessment-question-prompt', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => ({ sentences: questionSentences(node), voiceKey: cardVoiceKey(node) }) },
     // A lesson's word, on its teaching page and in its check (which asks the meaning, never the sound).
     { id: 'lesson-word', find: '.review-face > .review-front[data-lesson-say]', at: 'after', appOnly: true, onCard: true,
       read: (node) => {
