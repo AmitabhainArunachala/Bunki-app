@@ -448,6 +448,18 @@ patch('fctx.fillText(p.lb,p.x,p.y-10);',
   'if(canvasLabelReady(p.lb))fctx.fillText(p.lb,p.x,p.y-10);', 'trail font ready before raster');
 patch('if(!sp2){\n      sp2=document.createElement("canvas");',
   'if(!sp2){\n      if(!canvasLabelReady(h))continue;\n      sp2=document.createElement("canvas");', 'hub font ready before sprite cache');
+// Surface taps follow the last rendered frame. A sun hidden by readable ink
+// or still waiting for its typeface cannot turn empty water into a door.
+patch('const HUBSPR={};',
+  'const HUBSPR={};\nconst PAINTED_HUBS=new Map();', 'painted hub positions');
+patch('function drawWorld(){',
+  'function drawWorld(){\n  PAINTED_HUBS.clear();', 'retire previous hub targets on every frame');
+patch('fx.width=Math.round(vw()*fdpr);',
+  'PAINTED_HUBS.clear();\n  fx.width=Math.round(vw()*fdpr);', 'retire targets when a resize erases the canvas');
+const hubPaint = 'fctx.drawImage(sp2,s.x-fs*0.57,s.y-fs*0.5,fs*1.14,fs*1.14);';
+patch(hubPaint, hubPaint + '\n    PAINTED_HUBS.set(h,s);', 'record only drawn suns');
+patch('for(const h of HUBS){\n    const s=w2s(HUBPOS[h].x,HUBPOS[h].y);',
+  'for(const [h,s] of PAINTED_HUBS){', 'hit only the rendered hub positions');
 patch('fctx.fillText(wr.e[0],wr.sx,wr.sy-8);',
   'if(canvasLabelReady(wr.e[0]))fctx.fillText(wr.e[0],wr.sx,wr.sy-8);', 'focus font ready before raster');
 patch('transform .95s cubic-bezier(.3,.6,.4,1), opacity .95s, color .3s',

@@ -113,6 +113,42 @@ test('G4 tempo: min(110, 1400 ÷ strokes) a stroke, never under 45 ms, at the mi
   }
 });
 
+test('G4 starts every stroke and the reading on the frame remembered for redraw, even if playback starts late', async () => {
+  const { context } = fixture();
+  const timeline = { currentTime: 1000 };
+  const animate = (_frames, timing) => ({
+    timing, startTime: null, finished: new Promise(() => {}), cancel() { this.cancelled = true; },
+  });
+  Object.assign(context, {
+    window: { addEventListener() {}, removeEventListener() {} },
+    document: { timeline, createElementNS: (_, tag) => ({ ...context.el(tag), animate }) },
+    D: { strokes: { 一: ['M0 0L1 1'], 二: ['M0 0L2 0', 'M0 1L2 1'] } },
+  });
+  const code = lift('SVG_NS', 'STROKE_VIEWBOX', 'strokePathsFor', 'stageInk', 'inkOwners', 'writeWord');
+  vm.runInContext(`${tempo}\n${code}\nthis.write = writeWord;`, context);
+  for (const elapsed of [0, 120]) {
+    const word = { ...context.el('span', 'mini-word', '一二'), animate, isConnected: true,
+      replaceChildren() {}, querySelector() { return null; } };
+    const reading = { ...context.el('span', 'mini-reading'), animate };
+    const ink = context.write(word, { reading, after: Promise.resolve(), elapsed });
+    assert.equal(ink.anims.length, 0, 'wait for the arriving word');
+    await Promise.resolve();
+    const start = timeline.currentTime;
+    assert.equal(ink.startedAt, start - elapsed);
+    assert.equal(ink.anims.length, 4);
+    // An unanchored Web Animation takes its start time from the next
+    // rendering opportunity, here 75 ms later than the arrival.
+    timeline.currentTime += 75;
+    for (const a of ink.anims) a.startTime ??= timeline.currentTime;
+    for (const [i, animation] of ink.anims.entries()) {
+      const offset = i < 3 ? i * ink.per : ink.total * 0.6;
+      assert.equal(animation.startTime + animation.timing.delay, ink.startedAt + offset);
+    }
+    ink.end('input');
+    assert(ink.anims.every(a => a.cancelled));
+  }
+});
+
 test('G4 ceremony by depth: new and met write at a deliberate arrival, per 筆; seen again arrives written; recalled and owned arrive bare', async () => {
   const table = [];
   for (const brush of ['first', 'always', 'never']) for (const reduced of [false, true]) {

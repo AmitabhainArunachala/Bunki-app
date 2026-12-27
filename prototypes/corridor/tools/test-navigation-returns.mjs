@@ -2998,6 +2998,53 @@ test('RTM obsolete completion without the active-job fence detaches a newer tick
       placementCallbackOracle(bytes, { stage: 'correction', next: 'ticket', order: 'during' }),
   ));
 
+test('Sky Read falls back to the shelf if its retained reader cannot open', () => {
+  for (const [pending, opened] of [[false, false], [false, true], [true, false]]) {
+    const calls = [];
+    const S = { view: 'drift', navOpen: true, shelfScroll: 73, stack: ['prior'] };
+    vm.runInNewContext(actualFunction('enterTab') + "\nenterTab({ view: 'shelf' }, null, true);", {
+      S,
+      skyReadPending: () => pending,
+      closeWorldPicker: () => calls.push('close'),
+      scaleSource: () => true,
+      scaleIn: () => { calls.push('return'); return opened; },
+      keepDoorReturn: (view) => calls.push('keep ' + view),
+      render: () => calls.push('render ' + S.view),
+      window: { scrollTo: (x, y) => calls.push([x, y]) },
+    });
+    assert.equal(S.navOpen, pending);
+    assert.deepEqual(calls, pending ? [] : opened ? ['close', 'return']
+      : ['close', 'return', 'keep shelf', 'render shelf', [0, 73]]);
+  }
+});
+
+test('archive focus escapes the retained passage ID with the browser CSS API', () => {
+  const visit = { passageId: 'essay:"life"' };
+  let focused;
+  // A local binding must not shadow the CSS API on the browser global.
+  vm.runInNewContext(`const CSS = {};\n${actualFunction('showScaleShelf')}\nshowScaleShelf('archive');`, {
+    CSS: {
+      escape(id) {
+        assert.equal(id, visit.passageId);
+        return String.raw`essay\:\"life\"`;
+      },
+    },
+    S: { scaleVisit: visit, archiveScroll: 117 },
+    render() {},
+    withoutRoomTransition: (render) => render(),
+    window: { scrollTo: (x, y) => assert.deepEqual([x, y], [0, 117]) },
+    focusScaleControl(selector, source, fallbacks) {
+      assert.equal(source, visit);
+      assert.deepEqual([...fallbacks], ['#tab-read']);
+      focused = selector;
+    },
+  });
+  assert.equal(
+    focused,
+    String.raw`.archive-row[data-passage="essay\:\"life\""], #app .scale-thread [data-scale-in]`,
+  );
+});
+
 test('registry restoration claims execute actual legacy returns after focus and selection change', () => {
   const { context: c } = app();
   const originalSelection = { start: 40, end: 42 };
@@ -3045,6 +3092,7 @@ test('registry restoration claims execute actual legacy returns after focus and 
       'scaleNavigationAllowed',
       'replaceScalePages',
       'focusScaleControl',
+      'showScaleShelf',
       'returnToScaleBead',
       'focusProseWord',
     ]
