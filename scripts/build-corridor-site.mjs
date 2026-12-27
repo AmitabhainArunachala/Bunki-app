@@ -144,6 +144,7 @@ try {
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
     'modules/art-entry.mjs',
+    'modules/entry-words.mjs',
     'modules/read-selection.mjs',
     'modules/voice-tone.mjs',
     'modules/voice-bands.mjs',

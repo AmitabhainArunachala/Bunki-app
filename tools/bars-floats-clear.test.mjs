@@ -421,12 +421,21 @@ describe.skipIf(!BROWSERS).each([
           await page.locator('#sheet-take').waitFor();
           await page.waitForTimeout(600);
           await press();
-          await page.waitForTimeout(1200);
+          // Save can open the chooser straight away or keep the word first.
+          await page.waitForSelector(
+            '#vocabulary-list-popover.is-drawer, #sheet-take[aria-pressed="true"]',
+          );
           if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
           await page.locator('#vocabulary-list-popover.is-drawer #vocabulary-list-new').click();
           await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
           await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
-          await page.waitForTimeout(1200);
+          // Do not navigate away until the list write is confirmed on this word.
+          await page.waitForFunction((name) => {
+            const label = document.querySelector(
+              '#sheet-take[aria-pressed="true"] .save-place-label',
+            );
+            return label?.textContent.trim() === name && label.getClientRects().length > 0;
+          }, LIST);
 
           const look = async (where) => {
             for (const end of [false, true]) {

@@ -40,7 +40,7 @@ html:has(#sheet:is([data-art='on'], [data-art='opening'])) > body > .cut-word { 
 
 export function createArtEntries({
   home = new URL('word-entries/', document.baseURI).href,
-  tx, provider = null, say, known = () => null, openWord, openKanji, keep, arrived = () => {},
+  tx, provider = null, say, known = () => null, openWord, openKanji, touchWord = null, moved = () => {}, sign = () => null, keep, arrived = () => {},
 }) {
   let entries = [];
   let shared = null;
@@ -163,6 +163,7 @@ export function createArtEntries({
         say({ lines: (lines ?? []).map(clip), word: hit.word, button: by, onLine, onEnd: onEnd && ((state) => onEnd(state === 'done')) });
       } : null,
       open: (w, r) => openWord(w, r, host),
+      ...(touchWord ? { word: touchWord, moved, sign: (line) => sign(line, hit.word) } : {}),
       kanji: (c) => openKanji(c, host),
       old: () => turn(host.closest('#sheet'), node, true),
     });
@@ -222,7 +223,7 @@ export function createArtEntries({
 }
 
 /** The entries wired to the app (corridor.js): what a press on a line, a word or a kanji does there. */
-export function wireArtEntries({ tx, go, provider, known, voice, hush, quiet, redraw }) {
+export function wireArtEntries({ tx, go, provider, known, voice, hush, quiet, redraw, touchWord, moved }) {
   return createArtEntries({
     tx,
     provider,
@@ -240,6 +241,10 @@ export function wireArtEntries({ tx, go, provider, known, voice, hush, quiet, re
     },
     openWord: (word, reading, invoker) => go({ t: 'word', id: word, ...(reading ? { reading } : {}) }, { invoker }),
     openKanji: (char, invoker) => go({ t: 'kanji', id: char }, { invoker }),
+    touchWord,
+    moved,
+    // the speaker every example in the app has, for a sentence of the entry
+    sign: (line, word) => voice()?.lineMark?.(line, word) ?? null,
     // how he likes the page to stand (its width, the level of its sentences): this device's own, never his record
     keep: {
       get(key) { try { return localStorage.getItem(key); } catch { return null; } },
