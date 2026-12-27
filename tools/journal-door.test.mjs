@@ -233,6 +233,47 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
   }, 45_000);
 
   it.each([
+    ['its click', 'are drawn after it'],
+    ['no click at all', 'are drawn half a second later'],
+  ])(
+    'counts that arrive between the lifted finger and %s %s',
+    async (then) => {
+      // A phone sends the click a moment after the finger is up, and none after a long press. How long that takes
+      // varies, so the case plays the tap.
+      const holdCounts = () => {
+        const lifted = new Promise((go) => (window.__answer = go));
+        const own = window.fetch;
+        window.fetch = (url, ...rest) =>
+          String(url).endsWith('mock/index.json')
+            ? lifted.then(() => ({ ok: true, json: () => Promise.resolve({ sets: [] }) }))
+            : own(url, ...rest);
+      };
+      const use = async (page) => {
+        await settled(page);
+        const stands = await page.evaluate(async () => {
+          const door = window.__door;
+          const finger = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch' };
+          for (const type of ['pointerdown', 'pointerup'])
+            door.dispatchEvent(new window.PointerEvent(type, finger));
+          window.__answer();
+          await new Promise((go) => setTimeout(go, 120));
+          return door.isConnected;
+        });
+        expect(stands).toBe(true);
+        // the click lands elsewhere, so the room still stands
+        if (then === 'its click') await page.evaluate(() => document.body.click());
+        const drawn = page.waitForFunction(() => !window.__door.isConnected, null, {
+          timeout: 5000,
+        });
+        expect(await (await drawn).jsonValue()).toBe(true);
+        expect(await names(page)).toContain('write');
+      };
+      await row('with', 'phone', 'current', use, (page) => page.addInitScript(holdCounts));
+    },
+    45_000,
+  );
+
+  it.each([
     ['after', 'row.html'],
     ['just before', 'row.html?room=dojo#write'],
   ])(
