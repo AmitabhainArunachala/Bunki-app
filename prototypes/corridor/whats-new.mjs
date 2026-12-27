@@ -323,6 +323,16 @@ export const ROWS = Object.freeze([
     land: { see: '.reader' },
   },
   {
+    id: 'missed-word-card',
+    ja: '読めなかったことばは、すぐカードに',
+    en: 'A word you miss is a card at once',
+    lineJa: '「学ぶ」の「時間を決めて練習」で「読みの確認」を選び、「読めなかった」を押してみてください。これまで、そのことばは保存されるだけで、「今日」で自分で始める必要がありました。今はそのままカードになり、「今日」で待っています。',
+    lineEn: 'In Learn, open Timed practice, choose Reading check and press “missed it” on a word. It used to be saved only, and you had to start it yourself in Today. Now it is a card straight away and waits for you in Today.',
+    go: '?room=dojo&pl=missed-word-card',
+    arrive: { show: true },
+    land: { see: 'main .focus-modes' },
+  },
+  {
     id: 'one-step-back',
     ja: '「戻る」は、どの部屋からも一つずつ',
     en: 'Back goes one step, from every room',

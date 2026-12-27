@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecord, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
+import { readAppRecord, armRecordWriteFailure, clearRecordWriteFailure, waitForJourneyStart } from './record-test-support.mjs';
 
 const require = createRequire(import.meta.url);
 const { verifyBundledArtifact } = require('../../bunki-desktop/lib/artifact.cjs');
@@ -82,6 +82,7 @@ async function check(name, run, action) {
       await page.locator('#aiq-resume').click();
       await page.locator(run.ix === questions.length ? '#aiq-close' : '.aiq-q').waitFor();
     }
+    await waitForJourneyStart(page); // the start's own write, before the baseline the rejected save is compared with
     const before = JSON.stringify(await readAppRecord(page));
     await armRecordWriteFailure(page, 'quota', { roots: ['aiQuiz'] });
     await action(page, run);

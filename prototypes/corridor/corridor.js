@@ -36611,12 +36611,12 @@ function renderProbe(main) {
           let patch = {};
           if (!ok && !latest.taken.some((row) => row.t === 'word' && row.id === it.w)) {
             try {
-              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { promote: false, start: false });
+              patch = captureStorePatch(latest, { t: 'word', id: it.w }, it.w, now, null, { start: true });
             } catch (error) {
               if (error?.code !== 'word-identity-conflict') throw error;
             }
           }
-          // Save and the reading observation commit together, with no review grade.
+          // A missed word starts as a card (M6); it and the observation commit together, ungraded.
           minted = patch.taken ? 1 : 0;
           patch.obslog = [...(latest.obslog || []), [now, 'probe', key, ok ? 3 : 1, minted]];
           return patch;

@@ -28,7 +28,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
 export const RETIRED_VERIFIER_SHA256 =
-  'b50cd38827620e29100c62b0eb55698ba7509de765a8aa771836058530fd69c1';
+  '75140174183d45cc1cd1abd6b83ba97e2bb935077c66d00990faf02669188b9d';
 
 export const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-01-unstarted-capture-rests-retained-schedule',
@@ -44,7 +44,7 @@ export const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-11-private-host-undo-unstarted-save-zero-debt',
   'lj-12-lesson-end-starts-previously-saved-word',
   'lj-13-tutor-reading-starts-previously-saved-word',
-  'lj-14-reading-check-miss-saves-without-starting',
+  'lj-14-reading-check-miss-starts-a-card',
 ]);
 
 /** Pure validator for the retired-quarantine parity report (exported for synthetic negative-control unit tests). */
