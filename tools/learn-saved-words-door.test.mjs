@@ -166,3 +166,93 @@ test('a late change opens nothing once the learner is in another room, and a sec
   assert.equal(S.view, 'paper-quest');
   assert.equal(S.navigationReturns.length, 1);
 });
+
+/** Hold to the light, from Today, the shelf, Me, a grammar page or a word's page. `page` holds what stands there by id. */
+function lightDoor(view, intent, offered) {
+  const start = source.indexOf('function pageLightDoor(');
+  assert(start >= 0, 'pageLightDoor exists');
+  const changes = [];
+  const page = {};
+  const S = { view, tabRoot: view, readerReturn: null, navigationReturns: [] };
+  const el = () => ({
+    isConnected: true,
+    append() {},
+    focus() {},
+    getBoundingClientRect: () => ({ top: 240 }),
+    addEventListener(_, press) {
+      this.click = press;
+    },
+  });
+  const pageLightDoor = runInNewContext(
+    `let recordEpoch = 3, personalHost = null, learningSourceVisit = null;\n${source.slice(start, source.indexOf('\n}', start) + 2)}\npageLightDoor;`,
+    {
+      S,
+      el,
+      tx: (_, en) => en,
+      document: { getElementById: (id) => page[id] || null },
+      recordReady: (epoch) => epoch === 3,
+      roomTransition: (change) => changes.push(change),
+      keepNavigationReturn: (destination, invoker) =>
+        S.navigationReturns.push({ destination, view: S.view, focus: invoker.id }),
+      todayPoint: (door) => ({ y: door.getBoundingClientRect().top }),
+      render() {},
+      window: { scrollTo() {} },
+    },
+  );
+  /** The room draws its door, in the place of the one that stood there. */
+  const draw = () => {
+    const door = pageLightDoor(intent === 'fresh' ? null : { word: '橋' }, intent);
+    if (offered) door.available = () => door.isConnected && offered();
+    if (page[door.id]) {
+      page[door.id].isConnected = false;
+      page[door.id].getBoundingClientRect = () => ({ top: 0 });
+    }
+    page[door.id] = door;
+    return door;
+  };
+  return { S, changes, draw };
+}
+
+test('a press on Hold to the light counts when its room draws the door again before the change', () => {
+  for (const [view, intent] of [
+    ['tray', 'fresh'],
+    ['shelf', 'fresh'],
+    ['me', 'fresh'],
+    ['search', 'compare'],
+    ['reader', 'compare'],
+    ['grammar', 'compare'],
+  ]) {
+    const { S, changes, draw } = lightDoor(view, intent, intent === 'compare' && (() => true));
+    draw().click();
+    const again = draw();
+    changes.shift()();
+    assert.equal(S.view, 'page-light', `${view}: the press was lost`);
+    const back = S.navigationReturns.at(-1);
+    assert.equal(back.focus, again.id, 'Back finds the door that stands there now');
+    if (view === 'tray')
+      assert.equal(back.todayPoint.y, 240, 'and Today at the height it was pressed');
+  }
+});
+
+test('a late change to Hold to the light opens nothing in another room, twice, or without its second story', () => {
+  const { S, changes, draw } = lightDoor('shelf', 'fresh');
+  draw().click();
+  S.view = 'me';
+  changes.shift()();
+  assert.equal(S.view, 'me');
+  S.view = 'shelf';
+  const door = draw();
+  door.click();
+  door.click();
+  while (changes.length) changes.shift()();
+  assert.equal(S.view, 'page-light');
+  assert.equal(S.navigationReturns.length, 1);
+
+  let story = true;
+  const word = lightDoor('search', 'compare', () => story);
+  word.draw().click();
+  story = false; // the story was taken back between the press and the change
+  word.draw();
+  word.changes.shift()();
+  assert.equal(word.S.view, 'search');
+});

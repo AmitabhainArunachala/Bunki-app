@@ -8667,8 +8667,7 @@ function pageLightDoor(source, intent) {
       learningSourceVisit || S.focus || S.review?.pending) return false;
     const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar'];
     if (!rooms.includes(S.view)) return false;
-    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
+    return !(S.navigationReturns || []).some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
   if ((fresh || source.pair) && !permitted(false)) return null;
@@ -8676,12 +8675,12 @@ function pageLightDoor(source, intent) {
     if (!permitted(true)) return;
     // WebKit can leave focus on the dialog: the button stays our anchor while the next room is pending.
     if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
+    const { view } = S, point = view === 'tray' && door.getBoundingClientRect && todayPoint(door);
     roomTransition(() => {
-      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (!permitted(true)) return;
+      // the press counts, not the door
+      if (S.view !== view || !permitted() || (door.available && !document.getElementById(door.id)?.available())) return;
       keepNavigationReturn('page-light', door);
-      if (fresh && S.view === 'tray' && door.getBoundingClientRect)
-        S.navigationReturns.at(-1).todayPoint = todayPoint(door);
+      if (point) S.navigationReturns.at(-1).todayPoint = point;
       const visit = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       if (fresh) {
