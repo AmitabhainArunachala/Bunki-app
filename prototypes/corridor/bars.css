@@ -480,8 +480,19 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
    a slot at the end of the stations, and the stations now take the whole width. It stands just above them, clear of
    them, and Notes above it (the app places Notes from where the report sign stands). */
 body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
-  inset: auto calc(4px + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + 4px) auto !important;
+  inset: auto calc(var(--bars-sign-in, 4px) + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + var(--bars-sign-up, 4px)) auto !important;
 }
+/* On one's own texts a card has a bar of its own that stands still above the stations, as wide as the window up to
+   940: a line with its hint, then Show answer, or the four grades. Just above the stations the sign lay over the
+   end of that button and of the fourth grade. It stands in the bar's first line, at its end: its 44 by 44 begin a
+   pixel above the button or the grades (the bar's own measures: 12 under them, 44 or 66 high), in from the window's
+   edge as far as the bar is, and the line's hint ends before it. */
+body:not(.zen).has-primary-tabs:has(#app .pc-controls) {
+  --bars-sign-up: calc(12px + env(safe-area-inset-bottom, 0px) + 45px);
+  --bars-sign-in: max(4px, calc((100vw - 940px) / 2 + 4px));
+}
+body:not(.zen).has-primary-tabs:has(#app .pc-controls > .pc-grades) { --bars-sign-up: calc(12px + env(safe-area-inset-bottom, 0px) + 67px); }
+body:not(.zen).has-primary-tabs #app .pc-controls > .pc-dock-label { padding-right: 2.5rem !important; }
 /* the old slot had a hairline before the sign, between it and the last station. Above the stations it divides nothing. */
 body:not(.zen).has-primary-tabs:not([data-view='drift']):not(:has(#app > .chrome[data-bar='room'])):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail::before { content: none !important; }
 

@@ -1,4 +1,4 @@
-/* global document, window, process, innerWidth, innerHeight, URL */
+/* global document, window, process, innerWidth, innerHeight, URL, NodeFilter */
 // No floating button over another button. Three buttons float over the page: Notes, Look and the report sign. Two
 // places were found on the build of 2026-12-27 where one of them took another button's tap:
 //   - a word's page on a phone, the word kept in a list: Save printed the whole of "図書館で出会った言葉 ✓", the head let
@@ -10,12 +10,16 @@
 // point of each button, whether a floating button takes the tap the button would have had without it.
 // On a phone a word's page keeps Notes and the report sign where the article it was opened from has them: Notes at
 // the head's end, the sign at the end of the path's line.
+// A third place was found on the same build: a card of one's own texts has a bar of its own above the stations, and
+// just above the stations the sign lay over the end of Show answer. It stands in that bar's first line, at its end.
+import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -177,8 +181,8 @@ function takenTaps() {
     const entry = found.get(key) || {
       float: name(float),
       control: name(control),
-      // the head, a word page's bar and the stations stand still: no scrolling frees a button there
-      fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs'),
+      // the head, a word page's bar, the stations and a card's own bar stand still: no scrolling frees a button there
+      fixed: !!control.closest('#app > .chrome, #sheet > .sheet-bar, #primary-tabs, .pc-controls'),
       // the path under the head scrolls sideways and keeps room at its end for the report sign
       path: !!control.closest('.scale-thread'),
       points: 0,
@@ -202,6 +206,48 @@ function scrollPage(toEnd) {
     ...document.querySelectorAll('#sheet, #app, #app > main, #stroke-page'),
   ].filter((n) => n && n.scrollHeight - n.clientHeight > 1);
   for (const n of scrollers) n.scrollTop = toEnd ? n.scrollHeight : 0;
+}
+
+/** The report sign against the bar of a card of one's own texts: what of the bar it lies over, and where it stands. */
+function signInCardBar() {
+  const box = (n) => n.getBoundingClientRect();
+  const over = (a, b) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const sign = document.querySelector('#bunki-report-bug');
+  const bar = document.querySelector('#app .pc-controls');
+  const line = bar.querySelector(':scope > .pc-dock-label');
+  const s = box(sign);
+  const controls = [...bar.querySelectorAll('button')];
+  // the words the line prints, each run of them where it stands
+  const words = [];
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (!text.textContent.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    words.push(...[...range.getClientRects()].filter((r) => r.width && r.height));
+  }
+  const middle = s.top + s.height / 2;
+  const at = document.elementFromPoint(s.left + s.width / 2, middle);
+  // the bar as high as it would be with no room kept for the sign
+  const high = box(bar).height;
+  line.style.setProperty('padding-right', '0', 'important');
+  const bare = box(bar).height;
+  line.style.removeProperty('padding-right');
+  return {
+    controls: controls.length,
+    covered: controls
+      .filter((control) => over(s, box(control)) > 0)
+      .map((control) => control.textContent.trim().slice(0, 24)),
+    wordsUnder: words.filter((r) => over(s, r) > 0).length,
+    stations: over(s, box(document.querySelector('#primary-tabs'))),
+    size: [Math.round(s.width), Math.round(s.height)],
+    pressed: !!at && sign.contains(at),
+    inFirstLine: middle >= box(line).top && middle <= box(line).bottom,
+    inBar: s.left >= box(bar).left && s.right <= box(bar).right,
+    tallerForIt: Math.round(high - bare),
+  };
 }
 
 const LIST = '図書館で出会った言葉';
@@ -541,4 +587,80 @@ describe.skipIf(!BROWSERS).each([
       await context.close();
     }
   }, 180_000);
+
+  it.each([
+    ['English', 'en'],
+    ['日本語', 'ja'],
+    ['both languages', 'bi'],
+  ])(
+    'on a card of one’s own texts the report sign stands in the first line of the card’s bar, clear of Show answer and of the four grades, in %s',
+    async (_language, lang) => {
+      const sizes = [
+        [320, 568],
+        [390, 844],
+        [820, 1180],
+        [1440, 900],
+      ];
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: 'block',
+      });
+      await context.route('**/v1/audio/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      );
+      await context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      try {
+        // a made-up collection, brought as the file a reader would bring
+        const texts = await fixture();
+        await page.goto(`${origin}/?entry=shelf&ui=${lang}&deck=personal`);
+        await page
+          .locator('body[data-view="personaldeck"] .pc-file')
+          .waitFor({ state: 'attached' });
+        await page.locator('.pc-file').setInputFiles({
+          name: 'own-texts.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(
+            JSON.stringify({ ...texts, enrichment: await enrichmentFixture(texts) }),
+          ),
+        });
+        await page.locator('[data-action="confirm-import"]').click();
+        await page.locator('[data-card]').waitFor();
+
+        const look = async (what, controls) => {
+          for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(350);
+            expect(await page.evaluate(signInCardBar), `${what} at ${width}`).toEqual({
+              controls,
+              covered: [],
+              wordsUnder: 0,
+              stations: 0,
+              size: [44, 44],
+              pressed: true,
+              inFirstLine: true,
+              inBar: true,
+              tallerForIt: 0,
+            });
+            // and no floating button, Notes among them, takes a tap of the bar or of the stations
+            expect(
+              (await page.evaluate(takenTaps)).filter((taken) => taken.fixed),
+              `${what} at ${width}`,
+            ).toEqual([]);
+          }
+          await page.setViewportSize({ width: 390, height: 844 });
+        };
+        await look('before the answer', 1);
+        await page.locator('.pc-controls [data-action="reveal"]').click();
+        await page.locator('.pc-controls [data-grade]').first().waitFor();
+        await look('the four grades', 4);
+      } finally {
+        await context.close();
+      }
+    },
+    180_000,
+  );
 });
