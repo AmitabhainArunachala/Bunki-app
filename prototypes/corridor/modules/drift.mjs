@@ -5,13 +5,13 @@ import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { kanjiReferenceRows, loadReferenceExtra, declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
-import { learnerLevel, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
+import { learnerLevel, levelDistance, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
 import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { endOfStudyDay } from './study-day.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, kanjiFactsState, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
+import { GRAMMARS, kanjiFactsState, storyLevel, storyPicture, storyVersions, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -210,10 +210,19 @@ function todayReadPick() {
   const unread = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
   if (!unread.length) return null;
   // a learner who has chosen a level (the first screen's slider, the tests, else the test he is working toward in Me) is
-  // handed readings at that level, while any are left
+  // handed readings at that level while any are left, then those nearest it: of two levels as near, the easier first
   const level = learnerLevel();
-  const atLevel = level ? unread.filter((p) => storyLevel(p).step === level) : [];
-  const pool = atLevel.length ? atLevel : unread;
+  const away = (p) => {
+    const n = Number(storyLevel(p).step.slice(1)) || null;
+    return levelDistance(n, level) + (level && n && n < Number(level.slice(1)) ? 0.5 : 0);
+  };
+  // a story counts in whichever of its versions stands nearer
+  const offered = unread.map((p) => {
+    const easy = level && storyVersions(p)?.easy;
+    return easy && !owns(S.readDone || {}, easy.id) && away(easy) < away(p) ? easy : p;
+  });
+  const nearest = Math.min(...offered.map(away));
+  const pool = offered.filter((p) => away(p) === nearest);
   const dropDays = leadingDropDays(stories);
   const order = byLeadingDrops(dropDays);
   const dropDay = dropDays.find((day) => pool.some((p) => p.addedAt === day)) || '';
