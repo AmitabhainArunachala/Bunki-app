@@ -837,32 +837,31 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
 });
 
 test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
+  // as the app builds it: the graded words first, the easiest level first, then the shorter ones
+  const rank = (w) => (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
+  const listed = [
+    ...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)]),
+  ];
+  const kanjiWords = {};
+  const source = [
+    corridorDeclarations('corridor.js', ['livingWorldHost']),
+    corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
+    corridorDeclarations('modules/learner.mjs', [
+      'listedLevelNumber',
+      'levelDistance',
+      'nearLevelFirst',
+    ]),
+  ].join('\n');
   const under = (level, ch, limit) => {
-    // as the app builds it: the graded words first, the easiest level first, then the shorter ones
-    const rank = (w) =>
-      (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
-    const kanjiWords = {
-      [ch]: [...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)])]
-        .filter((w) => w.includes(ch))
-        .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)),
-    };
+    kanjiWords[ch] ??= listed
+      .filter((w) => w.includes(ch))
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
     const context = vm.createContext({
       D: { ...D, kanjiWords },
       learnerGlosses,
       learnerLevel: () => level,
     });
-    vm.runInContext(
-      [
-        corridorDeclarations('corridor.js', ['livingWorldHost']),
-        corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
-        corridorDeclarations('modules/learner.mjs', [
-          'listedLevelNumber',
-          'levelDistance',
-          'nearLevelFirst',
-        ]),
-      ].join('\n'),
-      context,
-    );
+    vm.runInContext(source, context);
     return [...vm.runInContext('livingWorldHost()', context).findWords(ch, limit)];
   };
   const level = (word) => D.words[word]?.jlpt ?? (Number(D.dict[word].jlpt?.slice(1)) || null);
