@@ -8,11 +8,12 @@ import { runInNewContext } from 'node:vm';
 const root = resolve('prototypes/corridor');
 const src = readFileSync(resolve(root, 'corridor.js'), 'utf8');
 const { reviewFrontVoice } = await import(pathToFileURL(resolve(root, 'modules/card-audio.mjs')));
-function fn(name) {
-  const i = src.indexOf('function ' + name + '('),
-    j = src.indexOf('\n}', i);
+const studyHost = readFileSync(resolve(root, 'modules/study-host.mjs'), 'utf8');
+function fn(name, text = src) {
+  const i = text.indexOf('function ' + name + '('),
+    j = text.indexOf('\n}', i);
   assert.ok(i >= 0 && j > i, name);
-  return src.slice(i, j + 2);
+  return text.slice(i, j + 2);
 }
 const page = fn('renderReview');
 const start = page.indexOf('  let cloze = null;');
@@ -26,8 +27,10 @@ const snippet =
   src.slice(p0, p1) +
   '\n' +
   ['reviewVoiceMark', 'appendReviewFrontVoice', 'mountSettledFrontVoice', 'speakCardReading']
-    .map(fn)
+    .map((name) => fn(name))
     .join('\n') +
+  '\n' +
+  fn('reviewKanjiReadings', studyHost) +
   '\nfunction draw(rv,item,presented=null){\n' +
   draw +
   '\nreturn face;}\n({draw,mountSettledFrontVoice,restorePendingReviewOnBoot,persistPendingReview})';

@@ -96,6 +96,7 @@ test('missing, duplicate, invalid, substituted or stale evidence cannot assert c
 
 // Lift named, column-zero declarations from the host. Avoid booting the app.
 const worlds = read('modules/worlds.mjs');
+const studyHost = read('modules/study-host.mjs');
 const app = read('corridor.js');
 const sheet = read('modules/kanji-sheet.mjs');
 function lift(text, names) {
@@ -117,6 +118,7 @@ function host(saved = []) {
     'const finiteNumber = Number.isFinite, nonEmptyString = s => typeof s === "string" && s.length > 0;',
     lift(app, ['plainRecord', 'safeJsonValue', 'validKanjiRecord', 'retainedKanjiRecord',
       'kanjiReferenceRows', 'kanjiDisplayRecord', 'reviewVoiceTarget']),
+    lift(studyHost, ['reviewKanjiReadings']),
     lift(worlds, ['kanjiReference', 'kanjiEntryRecord', 'strokeRoomRecord']),
     '({kanjiReference,kanjiDisplayRecord,kanjiEntryRecord,strokeRoomRecord,validKanjiRecord,retainedKanjiRecord,reviewVoiceTarget})',
   ].join('\n'), context);
