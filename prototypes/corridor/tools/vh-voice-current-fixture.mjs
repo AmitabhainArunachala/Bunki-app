@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { voiceSections, sectionPins } from './vh-voice-sections.mjs';
 import ts from 'typescript';
 import { runtimeLock } from './voice-lock.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from '../device-voice.mjs';
@@ -33,22 +34,13 @@ const source = readFileSync(process.env.KAIRO_CORRIDOR_SOURCE
   || new URL('../corridor.js', import.meta.url), 'utf8');
 const voiceSource = readFileSync(new URL('../modules/voice.mjs', import.meta.url), 'utf8');
 const wordSource = readFileSync(new URL('../modules/word-entry.mjs', import.meta.url), 'utf8');
-function between(start, end, input = source) {
-  const from = input.indexOf(start), to = input.indexOf(end, from);
-  assert(from >= 0 && to > from, `Missing source boundary: ${start}`);
-  return input.slice(from, to);
-}
-const narrationSource = between('const readAloud =', '/* ------------------------------------------------ 収録の声');
-// anchored on the manifest state, not on the deleted chooser: V removed REC_VOICE_KEY,
-// REC_ROSTER, sessionVoicePref and recVoicePref outright
-const recordedSource = between('let recManifest;', '/** F · the listen door');
-const barSource = between('function buildListenRow(', '/* G5 · LAYERS');
-// G3 moved these declarations into modules; keep exercising their actual bodies.
+// Check the raw regions that this VM will execute, including both helper modules.
+const sections = voiceSections(source, voiceSource, wordSource);
+assert.deepEqual(sectionPins(sections), JSON.parse(process.env.VH_SIX_EXPECT_SECTIONS), 'voice VM source sections');
+const { narration: narrationSource, recorded: recordedSource, bar: barSource,
+  word: wordHelpersSource, prose: controlSource } = sections;
 // The VM runs a script. Keep the authored listen-row registry and binding function.
-const voiceHelpersSource = between('function voiceForRole(', 'function refreshListenRow(', voiceSource)
-  .replace('export function bindListenRow(', 'function bindListenRow(');
-const wordHelpersSource = between('function wordClipKey(', 'function openSlip(', wordSource);
-const controlSource = between('function enhanceJapaneseProse(', '/* Save is one tap');
+const voiceHelpersSource = sections.voice.replace('export function bindListenRow(', 'function bindListenRow(');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const passage = { id: 'fixture' };
 const JA_LOCAL = { name: 'Kyoko', voiceURI: 'kyoko', lang: 'ja-JP', localService: true, default: true };
