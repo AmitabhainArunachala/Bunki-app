@@ -131,7 +131,7 @@ function result(command, args, dir, framework, mode) {
     errors: receipt.errors,
     path,
   });
-  return { receipt, status: run.status };
+  return { receipt, status: run.status, stderr: run.stderr };
 }
 function playwright(mode) {
   const dir = join(evidence, `playwright-${mode}`);
@@ -404,9 +404,11 @@ test('real Vitest focus and testNamePattern controls cannot promote partial exec
   }
 });
 test('a failed Vitest case keeps what it said and where, a passed one keeps neither', () => {
-  const { status, receipt } = vitest('failed');
+  const { status, receipt, stderr } = vitest('failed');
   assert.notEqual(status, 0);
   assert.equal(receipt.fullAcceptance, false);
+  assert.match(stderr, /FAIL case\.test\.mjs:1 .*other/u);
+  assert.doesNotMatch(stderr, /FAIL .*keep/u);
   const [kept, failed] = receipt.completed;
   assert.deepEqual([kept.status, 'said' in kept], ['passed', false]);
   assert.equal(failed.status, 'failed');

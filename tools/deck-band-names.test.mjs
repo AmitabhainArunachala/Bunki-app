@@ -51,6 +51,29 @@ describe('the rule for the names under Notes and Look on a deck’s card', () =>
     expect(selector).not.toMatch(/data-theme/u);
   });
 
+  // The report sign stands in the same slot. These sheets give it the band's quiet ink there, by a rule of two ids;
+  // the whole build lays a layer over them whose page-wide rule for the sign (the page bar's ink, wherever the
+  // stations are) is as strong, and later. On a deck's card that was the look's dark ink on the band's dark pigment:
+  // read from the window's pixels on the build of 2026-12-27, 1.31 to 1 in Hokusai and not one pixel to tell from
+  // the band in Sumi, Shu, Iwa, Akafuji and Keyblock. The sign's ink on a card is now said once more, with the
+  // card's own page in the selector and a third id, so that it holds: 6.8 to 10.7 to 1 on that build.
+  it('gives the report sign in the same slot the band’s ink, by a rule that names no look and holds on a card', () => {
+    const rules = rulesWith(sheet('rooms/cards.css'), 'color: var(--deck-band-quiet)').filter(
+      ([selector]) => selector.endsWith('#bunki-reports-root .br-rail .br-bug'),
+    );
+    expect(rules).toHaveLength(1);
+    const [selector] = rules[0];
+    expect(selector).toContain("html[data-room='deckplay']");
+    expect(selector).toContain('#app .kp-study');
+    expect(selector).not.toMatch(/data-theme/u);
+    expect(selector.match(/#[a-z-]+/gu).length).toBeGreaterThanOrEqual(3);
+    // and under the hand it takes the ink of the band's words, as these sheets always meant it to
+    const held = rulesWith(sheet('rooms/cards.css'), 'color: var(--deck-band-ink)').filter(
+      ([at]) => at === `${selector}:is(:hover, :focus-visible)`,
+    );
+    expect(held).toHaveLength(1);
+  });
+
   it('the band’s ink reaches Notes and Look wherever it is defined, by day and by night', () => {
     const defined = rulesWith(sheet('editorial.css'), '--deck-band-ink:');
     expect(defined.length).toBeGreaterThanOrEqual(2);

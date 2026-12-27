@@ -31,7 +31,7 @@ import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.m
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
-import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
+import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
@@ -8507,7 +8507,7 @@ function pageLightSource(node, shownReading) {
 }
 
 // Three Lost Bookmarks reads three articles and keeps its place on the navigation frame. It writes nothing to the
-// record, so a window that does not own the record (a second tab, a build framed beside the compare board) may open it.
+// record, so a second tab, which does not own it, may open it.
 // It still belongs to one visit: a record closed or swapped under it ends that visit.
 function paperQuestReady(epoch) { return epoch === recordEpoch && !recordDeparted; }
 
@@ -8516,17 +8516,17 @@ function paperQuestDoor(from) {
   door.id = 'paper-quest-' + from;
   door.type = 'button';
   const title = tx('三枚のしおり', 'Three Lost Bookmarks');
-  if (from === 'read') door.textContent = title;
+  if (from === 'read') door.textContent = title + tx('・N4〜N3', ' · N4 to N3');
   else door.append(el('span', 'study-door-t', title),
-    el('span', 'study-door-sub', tx('「はし」を三つの物語で読む', 'Follow はし through three stories')));
+    el('span', 'study-door-sub', tx('N4〜N3・「はし」を三つの物語で読む', 'N4 to N3 · Follow はし through three stories')));
   if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
-  const epoch = recordEpoch;
+  const epoch = recordEpoch, view = S.view;
   door.disabled = !paperQuestReady(epoch);
   door.addEventListener('click', () => roomTransition(() => {
-    if (!door.isConnected || !paperQuestReady(epoch) || S.view === 'paper-quest') return;
+    // the press counts, not the door
+    if (S.view !== view || !paperQuestReady(epoch)) return;
     keepNavigationReturn('paper-quest', door);
-    const home = S.navigationReturns.at(-1);
-    home.paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+    S.navigationReturns.at(-1).paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
     S.view = 'paper-quest';
     render();
     window.scrollTo(0, 0);
@@ -8569,9 +8569,10 @@ function bindComparisonDoor(sheet, door, node, source, reading,
     allowed(id) && rowAt(id) === row && row.title === title && row.tokens === tokens && tokens[index] === token &&
     token.s === s && token.b === b && token.r === r && token.c === c);
   let confirmed;
-  // Recheck on activation, including a delayed room transition.
+  // Recheck on activation; a delayed room change asks for the pressed pair again.
+  door.holds = (pair = confirmed) => () => intact(pair);
   door.available = () => {
-    const ready = mounted() && !door.hidden && !door.disabled && !!intact(confirmed);
+    const ready = mounted() && !door.hidden && !door.disabled && intact(confirmed);
     if (!ready) {
       const focused = mounted() && S.stack.at(-1) === node && door.ownerDocument?.activeElement === door;
       show(false);
@@ -8661,31 +8662,27 @@ function pageLightDoor(source, intent) {
   // Both entry points require an ordinary reading context.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
-  const permitted = attached => {
-    if ((attached && (!door.isConnected || (door.available && !door.available()))) ||
-        !recordReady(epoch) || personalHost || S.aiQuiz ||
-      learningSourceVisit || S.focus || S.review?.pending) return false;
-    const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar'];
-    if (!rooms.includes(S.view)) return false;
-    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
+  const permitted = () => {
+    if (!recordReady(epoch) || personalHost || S.aiQuiz || learningSourceVisit || S.focus || S.review?.pending) return false;
+    if (!(fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar']).includes(S.view)) return false;
+    return !(S.navigationReturns || []).some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
-  if ((fresh || source.pair) && !permitted(false)) return null;
+  if ((fresh || source.pair) && !permitted()) return null;
   door.addEventListener('click', () => {
-    if (!permitted(true)) return;
-    // WebKit can leave focus on the dialog: the button stays our anchor while the next room is pending.
+    if (!door.isConnected || (door.available && !door.available()) || !permitted()) return;
+    // WebKit can leave focus on the dialog: the button stays our anchor until the next room.
     if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
+    const { view } = S, holds = door.holds?.(), point = view === 'tray' && door.getBoundingClientRect && todayPoint(door);
     roomTransition(() => {
-      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (!permitted(true)) return;
+      // the press counts, not the door
+      const now = fresh || (door.isConnected ? door : document.getElementById(door.id));
+      if (S.view !== view || !permitted() || !now || (holds && !(holds() && now.available()))) return;
       keepNavigationReturn('page-light', door);
-      if (fresh && S.view === 'tray' && door.getBoundingClientRect)
-        S.navigationReturns.at(-1).todayPoint = todayPoint(door);
       const visit = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       if (fresh) {
-        // Public lines already shown, to avoid repeats: for this open app, this host and this record generation only.
+        // Public lines already shown, so none repeats: this open app, host and record epoch only.
         const owner = () => globalThis.__BUNKI_SHARED_INTENT_BRIDGE__ || globalThis.bunkiSharedStudyHost || S;
         const slots = pageLightDoor.disclosures ||= new WeakMap();
         const paired = globalThis.bunkiSharedStudyHost;
@@ -8696,11 +8693,11 @@ function pageLightDoor(source, intent) {
           globalThis.bunkiSharedStudyHost === paired &&
           (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
         visit.lines = page.lines;
-        // M10 · the learner's level (the slider's; before any choice, the test he is working toward on Me)
+        // M10 · the learner's level (the slider's, else the test chosen on Me)
         const level = typeof learnerLevel === 'function' ? learnerLevel() : null;
-        if (['N1','N2','N3','N4','N5'].includes(level)) visit.level = level;
+        if (/^N[1-5]$/u.test(level)) visit.level = level;
       }
-      S.navigationReturns.at(-1).pageLight = visit;
+      Object.assign(S.navigationReturns.at(-1), { pageLight: visit }, point && { todayPoint: point });
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
   });
@@ -31456,7 +31453,7 @@ function chromeKeepTarget() {
     return { label: door.b, g: null, held: false, node, state: wordCaptureState(node), identityHeld: false };
   }
   const facts = wordSaveFacts(door, { reader: !(door.seq && !D.dict[door.b]), from: { passage: cur.p, index: cur.index } });
-  return { label: door.b, ...facts };
+  return { label: door.b, token, ...facts };
 }
 /** The reader's keep: the one Save (saveOne) in the bar, its menu a drawer under the bar. A word that cannot be kept here
  * (D11, D23) keeps its dashed look, and a press says why, as the slip does. */
@@ -31487,7 +31484,7 @@ function chromeKeep() {
   });
   button.dataset.saveKey = target ? `${target.node.t}:${target.node.id}:${target.node.reading || ''}` : '';
   if (!target) button.dataset.saveRest = '';
-  if (target && (target.held || target.identityHeld)) button.classList.add('reader-capture-held');
+  if (target?.held || target?.identityHeld) holdBarSave(button, target);
   paintWordSave(button, savedNow());
   // its name is its words, with the whole word when the bar shortens it
   button.setAttribute('aria-label', target

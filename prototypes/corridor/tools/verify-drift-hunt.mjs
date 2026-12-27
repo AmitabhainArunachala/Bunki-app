@@ -19,6 +19,7 @@ import { extname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { installPaintedHubProbe } from './painted-hub-probe.mjs';
 import { readAppRecordSnapshot } from './record-test-support.mjs';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { chromium } from 'playwright-core';
@@ -55,6 +56,7 @@ const ctx = await browser.newContext({
   isMobile: true,
   hasTouch: true,
 });
+await ctx.addInitScript(installPaintedHubProbe);
 await ctx.addInitScript(() => {
   const seed = new URL(location.href).searchParams.get('__huntSeed');
   if (seed !== null) {
@@ -65,13 +67,13 @@ await ctx.addInitScript(() => {
   // that have no DOM hit target: faint hub sprites and legacy canvas-only
   // semantic labels. The hooks observe real canvas calls; they do not reach
   // into Drift's closure or mutate its interaction state.
-  window.__driftHuntCanvas = { hubs: [], labels: [] };
-  const hubSymbols = new WeakMap();
+  window.__driftHuntCanvas = { labels: [] };
   window.__driftHuntPointerDowns = [];
   addEventListener('pointerdown', (event) => {
     window.__driftHuntPointerDowns.push({
       id: event.pointerId,
       type: event.pointerType,
+      target: event.target?.id, trusted: event.isTrusted,
       x: event.clientX,
       y: event.clientY,
       // which word body (if any) the page itself resolved this pointerdown
@@ -87,24 +89,8 @@ await ctx.addInitScript(() => {
     if (items.length > 1200) items.splice(0, 600);
   };
   const proto = window.CanvasRenderingContext2D.prototype;
-  const drawImage = proto.drawImage;
-  proto.drawImage = function (...args) {
-    if (
-      this.canvas?.id === 'fx' && args.length === 5 &&
-      args[0] instanceof window.HTMLCanvasElement && args[0].width === 96 && args[0].height === 96
-    ) {
-      cap(window.__driftHuntCanvas.hubs, {
-        label: hubSymbols.get(args[0]) ?? null,
-        x: args[1] + args[3] / 2,
-        y: args[2] + args[4] / 2,
-        at: performance.now(),
-      });
-    }
-    return drawImage.apply(this, args);
-  };
   const fillText = proto.fillText;
   proto.fillText = function (text, x, y, ...rest) {
-    if (this.canvas.width === 96 && this.canvas.height === 96) hubSymbols.set(this.canvas, String(text));
     if (this.canvas?.id === 'fx') {
       cap(window.__driftHuntCanvas.labels, {
         text: String(text), x, y, at: performance.now(),
@@ -228,31 +214,79 @@ const openWater = `(() => {
   }
   return null;
 })()`;
-const freshHub = `(() => {
+// Observe one frame of canvas ink. After the release the precise same
+// point must still belong to that sun before the second finger goes down.
+function freshHub(previous) {
+  const { performance, document, window } = globalThis;
   const now = performance.now();
   const nodes = [...document.querySelectorAll('#drift-layer .word.bctr, #drift-layer .word.bsat')]
     .map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  const seen = new Set();
-  const hubs = (window.__driftHuntCanvas?.hubs ?? []).filter((h) => now - h.at < 220).reverse();
-  for (const h of hubs) {
-    const key = Math.round(h.x) + ',' + Math.round(h.y);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    // Current meaning families can cover one side of a sun. Sample its
-    // visible body, staying inside the original 34px door radius and outside
-    // member near-miss forgiveness. The later empty-field tap proves the door.
-    for (const [dx, dy] of [[0,0],[24,0],[-24,0],[0,-24],[0,24],[17,-17],[-17,-17],[17,17],[-17,17]]) {
+  for (const h of window.__paintedDriftHubs) {
+    const age = now - h.at;
+    if (!(age >= 0 && age < 220) || !(h.alpha >= 0.04)) continue;
+    if (previous.label !== null && h.label !== previous.label) continue;
+    // A family can cover one side of a sun. Stay inside its 34 px door
+    // radius and outside the near-miss allowance of every family member.
+    const offsets = previous.x != null ? [[previous.x - h.x, previous.y - h.y]] :
+      [[0,0],[24,0],[-24,0],[0,-24],[0,24],[17,-17],[-17,-17],[17,17],[-17,17]];
+    for (const [dx, dy] of offsets) {
+      if (Math.hypot(dx, dy) > 25) continue;
       const x = h.x + dx, y = h.y + dy;
       if (x < 52 || x > 338 || y < 170 || y > 690) continue;
       const memberDistance = Math.min(...nodes.map((n) => Math.hypot(n.x - x, n.y - y)));
-      if (memberDistance < 58) continue;
-      const hit = document.elementFromPoint(x, y);
-      if (hit?.closest?.('.word,.glyph,.part,#theme,#lvl,.drift-door,#ginga-symbol,#ginga-theme-seal')) continue;
-      return { label: h.label, x, y, canvas: { x: h.x, y: h.y }, offset: [dx, dy], memberDistance };
+      if (memberDistance < 58 || document.elementFromPoint(x, y)?.id !== 'sky') continue;
+      return { label: h.label, x, y, canvas: { x: h.x, y: h.y, alpha: h.alpha, age }, offset: [dx, dy], memberDistance };
     }
   }
   return null;
-})()`;
+}
+async function visibleHub(previous = { label: '一' }) {
+  const started = performance.now();
+  const point = await page.waitForFunction(freshHub, previous, { timeout: 3000 });
+  try {
+    const hub = await point.jsonValue();
+    const elapsedMs = performance.now() - started;
+    assert(elapsedMs <= 3000, 'visible hub is observed within three seconds');
+    return { ...hub, elapsedMs };
+  } finally { await point.dispose(); }
+}
+// At the home position both suns are obscured by the 外出 family.
+// Bring 一 into the field with a single drag on open water. The camera
+// coasts even during a pan. Observe its travel instead of assuming a frame rate.
+async function panToHub(trace) {
+  const start = await page.evaluate(() => {
+    for (let y = 230; y <= 610; y += 40) {
+      for (let x = 95; x <= 190; x += 30) {
+        if (globalThis.document.elementFromPoint(x, y)?.id === 'sky') return { x, y };
+      }
+    }
+    return null;
+  });
+  assert(start, 'A real finger can reach open water');
+  const camera = () => page.evaluate(() => globalThis.window.__DRIFT__.capturePlace().camera);
+  const origin = await camera();
+  let x = start.x, travel = 0;
+  await T('touchStart', [[x, start.y]]);
+  for (let i = 0; i < 60 && travel < 120; i++) {
+    x += i === 0 ? 10 : Math.min(4, Math.max(1, (120 - travel) / 8));
+    await T('touchMove', [[x, start.y]]);
+    await page.waitForTimeout(16);
+    travel = origin.x - (await camera()).x;
+  }
+  // Ease off sideways momentum before lifting.
+  await T('touchMove', [[x, start.y + 1]]);
+  await T('touchEnd', []);
+  await page.waitForTimeout(1100);
+  const final = await camera();
+  const down = await page.evaluate(() => globalThis.window.__driftHuntPointerDowns.at(-1));
+  trace.pan = { start, end: { x, y: start.y + 1 }, down, origin, final };
+  assert(down?.type === 'touch' && down.trusted && down.target === 'sky' &&
+    Math.hypot(down.x - start.x, down.y - start.y) < 3, 'The pan begins with one real finger on open water');
+  assert(final.x < origin.x && final.z === origin.z && final.rot === origin.rot,
+    'A pan, without zoom or rotation, exposes a new part of the sky');
+  trace.sun = await visibleHub();
+  assert.equal(trace.sun.label, '一', '一 is present before opening the family');
+}
 const shot = (name) => page.screenshot({
   path: resolve(EVIDENCE, name.replace(/\.png$/, `-${EVIDENCE_PHASE}.png`)),
 });
@@ -312,6 +346,7 @@ async function stageHubDive(name) {
   const released = await page.evaluate(world);
   assert.equal(released.ctr, null, 'The first hub touch releases the held family');
   assert.equal(released.depth, '', 'Release must not also dive');
+  trace.releasedHub = await visibleHub(hub);
   await tap(hub.x, hub.y); await page.waitForTimeout(1200);
   const dived = await page.evaluate(world);
   assert.equal(dived.depth, hub.label, 'The next actual canvas-hub touch enters its own kanji');
@@ -357,11 +392,15 @@ async function stageHubBloom(name) {
   await boot(1729);
   const trace = { name, seed: 1729, actions: [] };
   stagings.push(trace);
+  trace.openingHub = await page.evaluate(freshHub, { label: null });
+  trace.openingReachable = trace.openingHub !== null;
+  await panToHub(trace);
   await tapMember('#drift-layer .word', '外出', trace);
   await page.waitForTimeout(600);
   trace.state = await page.evaluate(world);
-  trace.hub = await page.evaluate(freshHub);
+  trace.hub = await visibleHub();
   assert.equal(trace.state.ctr, '外出');
+  assert(trace.state.sats > 0 && trace.state.depth === '', 'A held surface family is visible');
   assert(trace.hub?.label, 'A current canvas hub must be both observed and hit-testable as open water');
   return trace.hub;
 }
@@ -458,7 +497,7 @@ await T('touchEnd', []);
 await page.waitForTimeout(600);
 const afterHold = await page.evaluate(world);
 check('hunt · a long press on water inside a dive does not surface a level',
-  afterHold.depth === inDive.depth, `depth "${inDive.depth}" → "${afterHold.depth}"`);
+  inDive.depth !== '' && afterHold.depth === inDive.depth, `depth "${inDive.depth}" → "${afterHold.depth}"`);
 
 /* 4 · a cancelled drag leaves no ghost offset (P1) */
 await boot();
@@ -655,6 +694,7 @@ await page.waitForTimeout(700);
 const hubReleased = await page.evaluate(lockState);
 let hubDoor = null;
 if (hubReleased.depth === '' && hubReleased.ctr === null) {
+  stagings.at(-1).releasedHub = await visibleHub(hub);
   await tap(hub.x, hub.y);
   await page.waitForTimeout(1100);
   hubDoor = await page.evaluate(lockState);
@@ -662,7 +702,7 @@ if (hubReleased.depth === '' && hubReleased.ctr === null) {
 stagings[stagings.length - 1].release = hubReleased;
 stagings[stagings.length - 1].door = hubDoor;
 check('hunt · a release on a hub sun releases the constellation instead of diving',
-  hubHeld.ctr !== null && hubReleased.depth === '' && hubReleased.ctr === null && !!hubDoor?.depth,
+  hubHeld.ctr !== null && hubReleased.depth === '' && hubReleased.ctr === null && hubDoor?.depth === hub.label,
   `canvas hub "${hub.label}" at (${hub.x.toFixed(1)},${hub.y.toFixed(1)}) · held "${hubHeld.ctr}" → ctr ${hubReleased.ctr}, depth "${hubReleased.depth}"; next tap depth="${hubDoor?.depth ?? ''}"`);
 
 /* 12 · a foreign finger cannot carry a held word (pointermove had no
@@ -1300,7 +1340,8 @@ const runCanceledHuntHand = async (schedule) => {
       !trace.shelf.mini && !trace.shelf.sheet && isDeepStrictEqual(trace.shelf.place,trace.before.place) &&
       isDeepStrictEqual(trace.shelf.world,trace.before.world) && isDeepStrictEqual(trace.afterExtraMove,trace.shelf) &&
       isDeepStrictEqual(trace.input.routes,['drift','shelf']);
-    const inverse = page.locator('.scale-thread[data-scale="shelf"] [data-scale-out]');
+    // The phone shelf's Back button is the visible inverse of a sky spread.
+    const inverse = page.locator('body[data-view="shelf"] #back[data-bar-back]');
     assert.equal(await inverse.count(),1,'one real shelf-to-sky inverse');
     assert(await inverse.isVisible() && await inverse.isEnabled(),'the inverse is visibly enabled');
     trace.inverseHit = await inverse.evaluate(n => {
@@ -1435,6 +1476,7 @@ if (deliberateHub) {
 }
 const deliberateRelease = await page.evaluate(world);
 if (deliberateHub && deliberateRelease.depth === '' && deliberateRelease.ctr === null) {
+  stagings.at(-1).releasedHub = await visibleHub(deliberateHub);
   await tap(deliberateHub.x, deliberateHub.y);
   await page.waitForTimeout(1100);
 }
@@ -1463,7 +1505,7 @@ check('hunt · hub release cannot hijack a gesture or leave themed ghost satelli
     releaseBefore.sats > 0 && releaseAfter.sats === releaseBefore.sats &&
     JSON.stringify(releaseAfter.members) === JSON.stringify(releaseBefore.members) &&
     !!deliberateHub && deliberateBefore.ctr !== null && deliberateRelease.depth === '' &&
-    deliberateRelease.ctr === null && deliberateRelease.sats === 0 && deliberateDive.depth !== '' &&
+    deliberateRelease.ctr === null && deliberateRelease.sats === 0 && deliberateDive.depth === deliberateHub.label &&
     themeAfter !== themeBefore && afterThemeSurface.depth === '' && afterThemeSurface.ctr === null && afterThemeSurface.sats === 0,
   `terminal ${Math.hypot((releaseHub?.x ?? 0) - (releaseWater?.x ?? 0), (releaseHub?.y ?? 0) - (releaseWater?.y ?? 0)).toFixed(0)}px: ` +
     `depth="${releaseAfter.depth}", centre="${releaseAfter.ctr}", sats=${releaseBefore.sats}→${releaseAfter.sats}, ` +

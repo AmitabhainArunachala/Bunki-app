@@ -201,18 +201,43 @@ function fixture(name, engine = 'chromium') {
 test('independent media rosters preserve every full journey and dynamically expanded case', () => {
   // INT-VH (2026-10-19): + Hfix-1B's J1b and J1c (each journey width) and J1d (the moments run)
   // PR-7 (learner_journey_20261121): +1 guided-journey explicit start case (82 → 83; 220 → 222 / 440 → 444) and +5 corridor-ai proposal/reading start cases (59 → 64)
-  // 27 Dec 2026: a word saved from its page is a card at once (M6): +1 journey case (S0d, after a reload: 83 → 84) and the
-  // promotion of a word kept earlier in a run of its own (+4), so 222 → 228 / 444 → 456
-  assert.equal(MEDIA_CASES['guided-journey'].length, 84);
+  // Each journey width covers Remove and Undo. The held run covers pending
+  // writes and recovery from interrupted, stale or foreign receipts.
+  assert.equal(MEDIA_CASES['guided-journey'].length, 92);
+  assert.equal(MEDIA_CASES['guided-held'].length, 19);
   assert.equal(MEDIA_CASES['guided-promotion'].length, 4);
-  assert.equal(mediaReportContracts['guided-session'].expectedCases('chromium').length, 228);
-  assert.equal(mediaReportContracts['guided-session'].expectedCases('all').length, 456);
+  assert.equal(mediaReportContracts['guided-session'].expectedCases('chromium').length, 254);
+  assert.equal(mediaReportContracts['guided-session'].expectedCases('all').length, 508);
   assert.equal(MEDIA_CASES.playback.length, 23);
   assert.equal(MEDIA_CASES['import-provider'].length, 25);
   assert.equal(MEDIA_CASES['corridor-ai'].length, 64);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('chromium').length, 19);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('webkit').length, 19);
   assert.equal(mediaReportContracts['type-ruby'].expectedCases('all').length, 36);
+});
+test('Guided requires Remove, Undo and held-write evidence for each run even at full length', () => {
+  const { report, context } = fixture('guided-session', 'all');
+  const mustHave = {
+    journey: ['S4a', 'S4b', 'S4c', 'S4d', 'S16', 'S16a', 'S17', 'S17a'],
+    held: ['H1a', 'H1b', 'H5a', 'H5b', 'H5c', 'H5c2', 'H5c3', 'H5d', 'H5e', 'H5f'],
+  };
+  for (const engine of ['chromium', 'webkit']) {
+    for (const part of ['390', '1280', 'held']) {
+      const run = `${engine}-${part}`;
+      const rows = report.results.filter((row) => row.run === run);
+      for (const id of part === 'held' ? mustHave.held : mustHave.journey) {
+        const row = rows.find((item) => item.name.startsWith(`${id} `));
+        assert(row, `missing ${run}/${id}`);
+        const original = row.name;
+        row.name = rows[0].name;
+        const result = validateMediaReport('guided-session', report, context);
+        assert.equal(result.passed, false, `duplicate hiding ${run}/${id}`);
+        row.name = original;
+      }
+    }
+  }
+  const healthy = validateMediaReport('guided-session', report, context);
+  assert.equal(healthy.passed, true, healthy.errors.join('; '));
 });
 test('final type-ruby requires every approved cda18876 R4/W1 row in each engine; old twelve-row scope cannot accept', () => {
   const added = [

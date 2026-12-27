@@ -9,10 +9,10 @@ import { mountPaperQuest } from '../../prototypes/corridor/modules/paper-quest.m
 const read = (rel) =>
   readFileSync(new URL('../../prototypes/corridor/' + rel, import.meta.url), 'utf8');
 const app = read('corridor.js');
-const functionText = (name) => {
-  const at = app.indexOf('function ' + name + '(');
+const functionText = (name, source = app) => {
+  const at = source.indexOf('function ' + name + '(');
   assert.ok(at >= 0, name);
-  return app.slice(at, app.indexOf('\n}', at) + 2);
+  return source.slice(at, source.indexOf('\n}', at) + 2);
 };
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 const stories = ['n4-bookshop', 'n3-river', 'n3-nakaima-diary'].map((key) =>
@@ -108,6 +108,7 @@ function fixture(view = 'search') {
   const find = (k) =>
     all(main).find((n) => n.dataset.pq === k || n.id === k || n.textContent === k);
   const hits = [];
+  const holds = [];
   const noop = () => {};
   let api;
   const ctx = {
@@ -133,6 +134,8 @@ function fixture(view = 'search') {
     tx: (_, en) => en,
     keepScroll: noop,
     returnToReaderLine: noop,
+    // Back ends in the app's own finishClampedReturn; it asks for a hold only where the page came back short.
+    holdPlace: (distance) => holds.push(distance()),
     retireScaleReturn: noop,
     readerTicketDeparture: noop,
     readerTicketReturned: noop,
@@ -184,7 +187,8 @@ function fixture(view = 'search') {
     'restoreLearningSourceCaller',
     'openPassage',
   ]
-    .map(functionText)
+    .map((name) => functionText(name))
+    .concat(functionText('finishClampedReturn', read('modules/return.mjs')))
     .join('\n');
   api = runInNewContext(
     'let paperQuestController=null, learningSourceVisit=null;\n' +
@@ -197,12 +201,34 @@ function fixture(view = 'search') {
     main.append(d);
     d.click();
   };
-  return { api, ctx, find, open, main, hits, stack, S, doc, window };
+  return { api, ctx, find, open, main, hits, holds, stack, S, doc, window };
 }
+
+test('every door and the first page name the level the three stories really have', async () => {
+  const levels = stories.map((story) => story.authorLevel);
+  assert.deepEqual(levels, ['N4', 'N3', 'N3']);
+  const named = `${levels[0]} to ${levels.at(-1)}`;
+  for (const [view, from] of Object.entries({ shelf: 'read', dojo: 'learn', search: 'word' })) {
+    const { api } = fixture(view);
+    const door = api.paperQuestDoor(from);
+    const text = [door, ...door.children].map((node) => node.textContent).join(' ');
+    assert.ok(text.includes(named), `${from}: ${text}`);
+    assert.doesNotMatch(text.replace(named, ''), /N[1-5]/u);
+  }
+  const { find, open } = fixture('dojo');
+  open();
+  await turn();
+  assert.ok(find(named), 'the first page');
+  assert.match(find(named).className, /\bpq-level\b/u, 'a quiet line, not part of the name');
+  assert.match(
+    read('rooms/paper-quest.css'),
+    /\.pq-head h2 \.pq-level \{[^}]*font: 400 [^}]*--color-muted/u,
+  );
+});
 
 test('three doors, real source, focus, route, search context and no changed selection', async () => {
   for (const view of ['search', 'dojo', 'shelf']) {
-    const { api, find, open, hits, stack, S, doc, window } = fixture(view);
+    const { api, find, open, hits, holds, stack, S, doc, window } = fixture(view);
     open();
     await turn();
     assert.equal(S.view, 'paper-quest');
@@ -231,9 +257,48 @@ test('three doors, real source, focus, route, search context and no changed sele
     assert.equal(S.navQ, 'はし');
     assert.equal(S.searchLens, 'words');
     assert.equal(window.scrollY, 412);
+    assert.deepEqual(holds, []);
     assert.deepEqual([...S.revealed], [5]);
     if (view === 'search') assert.equal(S.sheetReturnFocus, 'paper-quest-word');
     assert.equal(S.navigationReturns.length, 0);
+  }
+});
+
+test('a press on a door the room draws again before its change still opens the bookmarks, and Back finds the new door', async () => {
+  for (const [view, from] of [
+    ['dojo', 'learn'],
+    ['shelf', 'read'],
+    ['search', 'word'],
+  ]) {
+    const { api, ctx, find, main, S } = fixture(view);
+    const changes = [];
+    ctx.roomTransition = (change) => changes.push(change);
+    const drawn = () => {
+      const door = api.paperQuestDoor(from);
+      main.replaceChildren(door);
+      return door;
+    };
+    drawn().click();
+    const again = drawn();
+    changes.shift()();
+    await turn();
+    assert.equal(S.view, 'paper-quest', from);
+    assert.equal(S.navigationReturns.at(-1).focus, again.id);
+    find('close').click();
+    assert.equal(S.view, view);
+
+    // the learner went to another room, or pressed twice: the late change opens nothing more
+    drawn().click();
+    S.view = 'me';
+    changes.shift()();
+    assert.equal(S.view, 'me');
+    S.view = view;
+    const twice = drawn();
+    twice.click();
+    twice.click();
+    changes.shift()();
+    changes.shift()();
+    assert.equal(S.navigationReturns.length, 1);
   }
 });
 
