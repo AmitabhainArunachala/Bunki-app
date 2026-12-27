@@ -20,6 +20,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import console from 'node:console';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -30,6 +31,7 @@ import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { escapeObligations, READER_D1_DAY, READER_D1_PICKS, readerDoorsReceipt, deliveredAsBuilt, serveRecorded } from './vh-learning-contracts.mjs';
 import { restoreAppFixture } from './record-fixture-support.mjs';
+import { runReaderControls } from './reader-door-controls.mjs';
 
 const require = createRequire(import.meta.url);
 const { startStaticHost } = require('../../bunki-desktop/lib/static-host.cjs');
@@ -195,9 +197,10 @@ const CONTROLS = Object.freeze([
 async function openPage(viewport, query, mutation = null, { shelfDay = null, restore = null } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width === 390, deviceScaleFactor: viewport.width > 1000 ? 2 : 3,
     ...(mutation || restore ? { serviceWorkers: 'block' } : {}) });
-  const sink = mutation ? mutation.control.pageErrors : pageErrors;
+  const sink = mutation?.control.pageErrors ?? restore?.pageErrors ?? pageErrors;
+  const label = mutation ? `C-${mutation.control.name}` : restore ? `restore-${restore.name}` : currentCase;
   context.on('page', (page) => page.on('pageerror', (error) => {
-    if (sink.length < 20) sink.push({ case: currentCase, message: error.message });
+    if (sink.length < 20) sink.push({ case: label, message: error.message });
   }));
   try {
     // This suite models an already-seen demo on this device; the fresh-device demo has its own G3 verifier.
@@ -850,7 +853,7 @@ async function d6Visit(page, rec) {
 /** killed only when the run is exactly the schedule: every row once, the witnesses failing as declared, only `allowed`
  * rows failing beside them. incomplete: the schedule never stood (setup, identity, page errors, rows not reached, a
  * candidate or baseline that is not clean). contaminated: it ran, but more changed than the declared mechanism. */
-function adjudicate(spec, control) {
+function adjudicate(spec, control, baseline) {
   const expected = RUN_ROWS[spec.run];
   const declared = [...spec.requires, ...spec.kills, ...spec.allowed];
   if (!expected || !RUN_FIXTURE[spec.run] || declared.some((id) => !expected.includes(id)) || new Set(declared).size !== declared.length)
@@ -861,8 +864,7 @@ function adjudicate(spec, control) {
   for (const file of new Set(spec.edits.map((key) => EDITS[key].file)))
     if (!control.served.some((row) => row.file === file)) return ['incomplete', `${file}: the edited bytes were never served`];
   if (spec.baseline) {
-    const base = controls.find((row) => row.name === spec.baseline);
-    if (base?.verdict !== 'killed') return ['incomplete', `baseline ${spec.baseline} is not an admitted kill (${base?.verdict ?? 'absent'})`];
+    if (baseline?.verdict !== 'killed') return ['incomplete', `baseline ${spec.baseline} is not an admitted kill (${baseline?.verdict ?? 'absent'})`];
   }
   // the mutant can only differ from a candidate that passes the same schedule, row for row, on the fixture it was built
   // for. The fixture row is the candidate's alone; a mutant run is never asked to repeat it.
@@ -888,8 +890,7 @@ function adjudicate(spec, control) {
   return ['killed', spec.kills.map((id) => `${id} ${rows.get(id).detail}`).join(' | ')];
 }
 
-async function runControl(spec) {
-  currentCase = `C-${spec.name}`;
+async function runControl(spec, baseline) {
   const edits = spec.edits.map((key) => ({ key, ...EDITS[key] }));
   const control = { name: spec.name, title: spec.title, run: spec.run,
     edits: edits.map(({ key, file, from, to }) => ({ key, file, from, to, fromSha256: sha256(from), toSha256: sha256(to) })),
@@ -910,16 +911,15 @@ async function runControl(spec) {
   } catch (error) {
     control.error = error.message;
   } finally {
-    await context?.close().catch(() => {});
+    await context?.close().catch((error) => { control.error ||= error.message; });
   }
-  [control.verdict, control.reason] = adjudicate(spec, control);
+  [control.verdict, control.reason] = adjudicate(spec, control, baseline);
   control.restore = { rows: [], delivered: [], error: null, pageErrors: [] };
   let restored = null;
-  const errorsBefore = pageErrors.length;
   const files = edits.map((edit) => edit.file);
   try {
     restored = await openPage(DESK, ['d2', 'd3'].includes(spec.run) ? '?entry=shelf' : D4_QUERY, null,
-      { restore: { files, delivered: control.restore.delivered } });
+      { restore: { name: spec.name, files, delivered: control.restore.delivered, pageErrors: control.restore.pageErrors } });
     const rec = (id, name, pass, detail, observed) => control.restore.rows.push({id, name, pass: !!pass, detail, observed});
     if (spec.run === 'd3') await d3Names(restored.page, rec);
     else if (spec.run === 'd4') await d4Walk(restored.page, rec);
@@ -928,13 +928,11 @@ async function runControl(spec) {
     deliveredAsBuilt({ files, rows: control.restore.delivered, manifest });
   } catch (error) { control.restore.error = String(error.stack || error); }
   finally { await restored?.context.close(); }
-  control.restore.pageErrors = pageErrors.slice(errorsBefore);
   const restoredIds = control.restore.rows.map(row => row.id);
   control.restore.passed = !control.restore.error && !control.restore.pageErrors.length && restoredIds.length === RUN_ROWS[spec.run].length
     && new Set(restoredIds).size === restoredIds.length && RUN_ROWS[spec.run].every(id => control.restore.rows.some(row => row.id === id && row.pass));
   if (!control.restore.passed) { control.verdict = 'incomplete'; control.reason += '; restored candidate did not pass the exact schedule'; }
-  check(`C ${spec.name} (${spec.title}) is killed by ${spec.kills.join(' + ')}`, control.verdict === 'killed',
-    `${control.verdict}: ${control.reason}`, { id: `C.${spec.name}` });
+  console.log(`    [${spec.name}] ${control.verdict} · restore ${control.restore.passed ? 'passed' : 'failed'}`);
   return control;
 }
 
@@ -1058,7 +1056,15 @@ try {
     await context.close();
   }
 
-  for (const spec of CONTROLS) controls.push(await runControl(spec));
+  currentCase = 'controls';
+  controls.push(...await runReaderControls(engine, CONTROLS, runControl));
+  for (const [index, control] of controls.entries()) {
+    const spec = CONTROLS[index];
+    currentCase = `C-${spec.name}`;
+    pageErrors.push(...control.restore.pageErrors);
+    check(`C ${spec.name} (${spec.title}) is killed by ${spec.kills.join(' + ')}`, control.verdict === 'killed',
+      `${control.verdict}: ${control.reason}`, { id: `C.${spec.name}` });
+  }
 } catch (error) {
   results.push({ name: `terminal (${currentCase})`, pass: false, detail: error.stack || String(error) });
   console.log(`  FAIL terminal in ${currentCase} — ${error.message}`);
