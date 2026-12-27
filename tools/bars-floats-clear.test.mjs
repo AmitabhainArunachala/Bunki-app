@@ -1,4 +1,4 @@
-/* global document, window, process, innerWidth, innerHeight, URL */
+/* global document, window, process, innerWidth, innerHeight, URL, console */
 // No floating button over another button. Three buttons float over the page: Notes, Look and the report sign. Two
 // places were found on the build of 2026-12-27 where one of them took another button's tap:
 //   - a word's page on a phone, the word kept in a list: Save printed the whole of "図書館で出会った言葉 ✓", the head let
@@ -8,6 +8,11 @@
 // Save is now the one control of the head that gives way, and the report sign stands above the stations on every
 // page that has them and no head. This walks the pages at the widths of a phone, a tablet and a Mac and asks, at each
 // point of each button, whether a floating button takes the tap the button would have had without it.
+// On GitHub's machines Safari's engine now and then gives up on opening a page ("page.goto: WebKit encountered an
+// internal error"); it turned this file red at two different places in one evening, with no claim of it failed. That
+// one fault gets the one second try of scripts/prototype/second-try.mjs: a fresh browser, and the device's whole walk
+// again, because the list the walk keeps lives in the browser that is gone. It is said in the log at once, and an
+// overlap the first walk has seen stays seen.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -15,10 +20,119 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { GAVE_UP, lookAgain, saidAgain } from '../scripts/prototype/second-try.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CORRIDOR = join(REPO, 'prototypes/corridor');
 const BROWSERS = !!process.env.CI || !!process.env.BUNKI_BROWSER;
+
+/**
+ * A device's whole walk, with the one second try the test browser gets. `walk` writes what it finds into the list it
+ * is given. When the browser itself gave up on opening a page, that is said at once, `fresh` starts a new browser and
+ * the whole walk runs once more, into the same list: an overlap the first walk has seen stays seen, whatever the second
+ * walk finds. Any other failure, and a second giving up, is the walk's failure.
+ */
+async function walkedWithOneSecondTry(walk, fresh, where, say = console.log) {
+  const faults = [];
+  try {
+    await lookAgain(
+      () => walk(faults),
+      fresh,
+      () => say(saidAgain([where])),
+    );
+  } catch (error) {
+    if (faults.length)
+      say(`Seen before the walk of ${where} failed: ${[...new Set(faults)].join('; ')}.`);
+    throw error;
+  }
+  return [...new Set(faults)];
+}
+
+describe('the one second try of a walk', () => {
+  const gaveUp = () =>
+    new Error(`${GAVE_UP}\nCall log:\n  - navigating to "http://127.0.0.1/", waiting until "load"`);
+  const FOUND = 'the report sign takes the tap of Me';
+  const SAID = `Opened once more in a fresh browser, because the test browser itself gave up ("${GAVE_UP}"): a phone · webkit.`;
+  /**
+   * Walks that stand in for the real one: each finds what it is told to, then throws what it is told to. Like the real
+   * walk, each writes into the list it is given.
+   */
+  const standIn = (walks, { freshFails } = {}) => {
+    const seen = { walks: 0, browsers: 1, said: [] };
+    const walk = async (faults = []) => {
+      const { finds = [], throws } = walks[seen.walks] ?? {};
+      seen.walks += 1;
+      faults.push(...finds);
+      if (throws) throw throws;
+      return faults;
+    };
+    const fresh = async () => {
+      seen.browsers += 1;
+      if (freshFails) throw freshFails;
+    };
+    const run = () =>
+      walkedWithOneSecondTry(walk, fresh, 'a phone · webkit', (line) => seen.said.push(line));
+    return { run, seen };
+  };
+
+  it('the browser gives up once: the whole walk again in a fresh browser, green, and said in the log', async () => {
+    const { run, seen } = standIn([{ throws: gaveUp() }, {}]);
+    expect(await run()).toEqual([]);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
+  });
+
+  it('an overlap seen before the browser gave up stays red, though the second walk does not see it', async () => {
+    const { run, seen } = standIn([{ finds: [FOUND], throws: gaveUp() }, {}]);
+    expect(await run()).toEqual([FOUND]);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
+  });
+
+  it('an overlap the second walk sees is red, and one seen by both walks is told once', async () => {
+    const second = standIn([{ throws: gaveUp() }, { finds: [FOUND] }]);
+    expect(await second.run()).toEqual([FOUND]);
+    const both = standIn([{ finds: [FOUND], throws: gaveUp() }, { finds: [FOUND] }]);
+    expect(await both.run()).toEqual([FOUND]);
+  });
+
+  it('the browser gives up twice: red, in its own words, no third walk, and the second try is in the log', async () => {
+    const { run, seen } = standIn([{ throws: gaveUp() }, { throws: gaveUp() }, {}]);
+    await expect(run()).rejects.toThrow(GAVE_UP);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([2, 2, [SAID]]);
+  });
+
+  it('the fresh browser does not start: red, no second walk, and the second try is in the log', async () => {
+    const { run, seen } = standIn([{ finds: [FOUND], throws: gaveUp() }, {}], {
+      freshFails: new Error('browserType.launch: the browser did not start'),
+    });
+    await expect(run()).rejects.toThrow('did not start');
+    expect([seen.walks, seen.browsers]).toEqual([1, 2]);
+    expect(seen.said).toEqual([SAID, `Seen before the walk of a phone · webkit failed: ${FOUND}.`]);
+  });
+
+  it('another failure, once: red at once, no fresh browser, nothing about a second try in the log', async () => {
+    const { run, seen } = standIn([
+      { throws: new Error('page.goto: Timeout 30000ms exceeded.') },
+      {},
+    ]);
+    await expect(run()).rejects.toThrow('Timeout 30000ms exceeded');
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
+  });
+
+  it('a claim of the walk that fails and quotes the browser’s words, once: red at once', async () => {
+    const { run, seen } = standIn([
+      { throws: new Error(`expected "${GAVE_UP}" to be visible`) },
+      {},
+    ]);
+    await expect(run()).rejects.toThrow('to be visible');
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
+  });
+
+  it('no walk gives up: one walk, nothing in the log', async () => {
+    const { run, seen } = standIn([{}]);
+    expect(await run()).toEqual([]);
+    expect([seen.walks, seen.browsers, seen.said]).toEqual([1, 1, []]);
+  });
+});
 
 describe('the rules that keep the floating buttons clear', () => {
   const css = readFileSync(join(CORRIDOR, 'bars.css'), 'utf8');
@@ -269,11 +383,10 @@ describe.skipIf(!BROWSERS).each([
   ['webkit', webkit],
 ])('no floating button takes another button’s tap · %s', (engineName, engine) => {
   let browser;
+  const launch = () =>
+    engine.launch({ headless: true, args: engineName === 'chromium' ? ['--mute-audio'] : [] });
   beforeAll(async () => {
-    browser = await engine.launch({
-      headless: true,
-      args: engineName === 'chromium' ? ['--mute-audio'] : [],
-    });
+    browser = await launch();
   }, 120_000);
   afterAll(async () => {
     await browser?.close();
@@ -281,96 +394,107 @@ describe.skipIf(!BROWSERS).each([
 
   it.each(DEVICES)(
     'on %s, on every page and at every width',
-    async (_device, options, sizes) => {
+    async (device, options, sizes) => {
       const [width, height] = sizes[0];
-      const context = await browser.newContext({
-        viewport: { width, height },
-        serviceWorkers: 'block',
-        ...options,
-      });
-      // silent: nothing is spoken while the pages are walked
-      await context.route('**/v1/audio/**', (route) =>
-        route.request().method() === 'POST' ? route.abort() : route.continue(),
-      );
-      await context.addInitScript(() => {
-        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-      });
-      const page = await context.newPage();
-      page.setDefaultTimeout(30_000);
-      try {
-        // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
-        // (pressed in the page, so the state is reached even where a floating button lies over Save)
-        const press = () => page.evaluate(() => document.querySelector('#sheet-take').click());
-        await page.goto(`${origin}/${WORD}&ui=bi`);
-        await page.waitForFunction(ready);
-        await page.locator('#sheet-take').waitFor();
-        await page.waitForTimeout(600);
-        await press();
-        await page.waitForTimeout(1200);
-        if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
-        await page.locator('#vocabulary-list-popover.is-drawer #vocabulary-list-new').click();
-        await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
-        await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
-        await page.waitForTimeout(1200);
-
-        const faults = [];
-        const look = async (where) => {
-          for (const end of [false, true]) {
-            await page.evaluate(scrollPage, end);
-            await page.waitForTimeout(120);
-            for (const taken of await page.evaluate(takenTaps)) {
-              // a button of the page can be scrolled clear of a floating one; its middle may not be taken where the
-              // page begins or ends. A button that stands still may not be touched at all.
-              const fault = taken.fixed ? true : !taken.path && taken.middle;
-              if (!fault) continue;
-              faults.push(
-                `${where}${end ? ', scrolled to the end' : ''}: ${taken.float} takes the tap of ${taken.control}` +
-                  ` (${taken.points} of 45 points${taken.middle ? ', its middle among them' : ''})`,
-              );
-            }
-          }
-          await page.evaluate(scrollPage, false);
-        };
-
-        for (const [pageName, go] of PAGES) {
-          await page.setViewportSize({ width, height });
-          await go(page);
+      /** The whole walk in the browser that stands now, in a seat of its own; what it finds goes into `faults`. */
+      const walk = async (faults) => {
+        const context = await browser.newContext({
+          viewport: { width, height },
+          serviceWorkers: 'block',
+          ...options,
+        });
+        // silent: nothing is spoken while the pages are walked
+        await context.route('**/v1/audio/**', (route) =>
+          route.request().method() === 'POST' ? route.abort() : route.continue(),
+        );
+        await context.addInitScript(() => {
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(30_000);
+        try {
+          // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
+          // (pressed in the page, so the state is reached even where a floating button lies over Save)
+          const press = () => page.evaluate(() => document.querySelector('#sheet-take').click());
+          await page.goto(`${origin}/${WORD}&ui=bi`);
           await page.waitForFunction(ready);
-          await page.waitForTimeout(700);
-          for (const [w, h] of sizes) {
-            await page.setViewportSize({ width: w, height: h });
-            await page.waitForTimeout(350);
-            await look(`${pageName} at ${w}`);
-            if (pageName.startsWith('a word kept in a list')) {
-              // however Save is cut, its words are one line to whoever reads them from the page
-              const said = await page.evaluate(() =>
-                document.querySelector('#sheet-take').innerText.trim(),
-              );
-              if (/\n/u.test(said)) {
+          await page.locator('#sheet-take').waitFor();
+          await page.waitForTimeout(600);
+          await press();
+          await page.waitForTimeout(1200);
+          if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
+          await page.locator('#vocabulary-list-popover.is-drawer #vocabulary-list-new').click();
+          await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
+          await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
+          await page.waitForTimeout(1200);
+
+          const look = async (where) => {
+            for (const end of [false, true]) {
+              await page.evaluate(scrollPage, end);
+              await page.waitForTimeout(120);
+              for (const taken of await page.evaluate(takenTaps)) {
+                // a button of the page can be scrolled clear of a floating one; its middle may not be taken where the
+                // page begins or ends. A button that stands still may not be touched at all.
+                const fault = taken.fixed ? true : !taken.path && taken.middle;
+                if (!fault) continue;
                 faults.push(
-                  `${pageName} at ${w}: Save’s words are read in ${said.split('\n').length} lines`,
+                  `${where}${end ? ', scrolled to the end' : ''}: ${taken.float} takes the tap of ${taken.control}` +
+                    ` (${taken.points} of 45 points${taken.middle ? ', its middle among them' : ''})`,
                 );
               }
             }
-            if (pageName !== 'an article') continue;
-            // whatever the app writes into the room's Save, it stays clear: a long place, as after a word is kept
-            const written = await page.evaluate((place) => {
-              const keep = document.querySelector('#chrome-keep');
-              const verb = keep?.querySelector('.save-bar-verb');
-              if (!verb) return false;
-              verb.textContent = `${place} ✓`;
-              keep.setAttribute('aria-pressed', 'true');
-              return true;
-            }, LIST);
-            expect(written, 'the article’s head has its Save').toBe(true);
-            await look(`${pageName} at ${w}, a long place written into Save`);
+            await page.evaluate(scrollPage, false);
+          };
+
+          for (const [pageName, go] of PAGES) {
+            await page.setViewportSize({ width, height });
+            await go(page);
+            await page.waitForFunction(ready);
+            await page.waitForTimeout(700);
+            for (const [w, h] of sizes) {
+              await page.setViewportSize({ width: w, height: h });
+              await page.waitForTimeout(350);
+              await look(`${pageName} at ${w}`);
+              if (pageName.startsWith('a word kept in a list')) {
+                // however Save is cut, its words are one line to whoever reads them from the page
+                const said = await page.evaluate(() =>
+                  document.querySelector('#sheet-take').innerText.trim(),
+                );
+                if (/\n/u.test(said)) {
+                  faults.push(
+                    `${pageName} at ${w}: Save’s words are read in ${said.split('\n').length} lines`,
+                  );
+                }
+              }
+              if (pageName !== 'an article') continue;
+              // whatever the app writes into the room's Save, it stays clear: a long place, as after a word is kept
+              const written = await page.evaluate((place) => {
+                const keep = document.querySelector('#chrome-keep');
+                const verb = keep?.querySelector('.save-bar-verb');
+                if (!verb) return false;
+                verb.textContent = `${place} ✓`;
+                keep.setAttribute('aria-pressed', 'true');
+                return true;
+              }, LIST);
+              expect(written, 'the article’s head has its Save').toBe(true);
+              await look(`${pageName} at ${w}, a long place written into Save`);
+            }
           }
+          await context.close();
+        } catch (error) {
+          // the failure that ended the walk is the one to be told, not that the seat of a browser that is gone
+          // could not be closed after it
+          await context.close().catch(() => {});
+          throw error;
         }
-        expect(faults).toEqual([]);
-      } finally {
-        await context.close();
-      }
+      };
+      const fresh = async () => {
+        await browser.close().catch(() => {});
+        browser = await launch();
+      };
+      expect(await walkedWithOneSecondTry(walk, fresh, `${device} · ${engineName}`)).toEqual([]);
     },
+    // room for two walks and a fresh browser: one walk took 62 to 92 s, here and on GitHub's machines (2026-12-27)
     420_000,
   );
 });

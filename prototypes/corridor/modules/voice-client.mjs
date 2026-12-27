@@ -33,7 +33,7 @@ import { createSpeechInput } from './nihongo-speech/audio/speech-input.mjs';
 import { SPEAK_PROFILE } from './nihongo-speech/audio/speak-keys.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isVoiceKey, normaliseSpeechText, voiceSeed } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
-import { hostRoutes } from './host.mjs';
+import { hostOffline, hostRoutes } from './host.mjs';
 
 const CODE = /^[A-F0-9]{12}$/;
 const LEARNER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -340,7 +340,7 @@ export function appVoiceEndpoint(env = globalThis) {
   let asking = null;
   const available = (refresh = false) => {
     if (known !== null) return Promise.resolve(known);
-    if (!fetchFn || env.navigator?.onLine === false) return Promise.resolve(false);
+    if (!fetchFn || hostOffline(env)) return Promise.resolve(false);
     return (asking ||= (async () => {
       try {
         const body = await hostRoutes(env, new URL(VOICE_ROUTE_FILE, base).href, refresh);

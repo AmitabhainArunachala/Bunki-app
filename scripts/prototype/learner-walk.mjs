@@ -645,7 +645,8 @@ async function backupWalk(browser) {
     );
     const inFile = JSON.stringify(exported).includes('bunki-cloze');
     notes.backup = {
-      where: 'Today tab, the "Your progress and backup" row at its foot; also Me → Settings → Backup',
+      where:
+        'Today tab, the "Your progress and backup" row at its foot; also Me → Settings → Backup',
       labels,
       file: download.suggestedFilename(),
       format: exported.format,

@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, MutationObserver, NodeFilter, performance, window */
+/* global document, getComputedStyle, MutationObserver, NodeFilter, performance, setTimeout, window */
 /** The word page and the kanji page as a reader meets them, in the running app (John, 2026-12-16: pages that looked broken
  * although their tests passed).
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
@@ -800,6 +800,58 @@ describe('the one question on the word page', () => {
       expect(await state(page)).toMatchObject({ above: 0, pressed: ['unknown'], said: 'not-yet' });
     });
   }, 90000);
+});
+
+describe('the word page while its study part is on the way', () => {
+  it.each([
+    ['late', 2500],
+    ['missing', 0],
+  ])(
+    'the study part is %s: the line under the reading keeps its height, and the footer alone asks',
+    async (how, wait) => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      try {
+        await context.route('**/shared-study-engine/client/engine.mjs', async (route) => {
+          if (how === 'missing') return route.abort();
+          await new Promise((done) => setTimeout(done, wait));
+          return route.continue();
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(30000);
+        await page.addInitScript(() => {
+          window.localStorage.setItem('kairo-ui-lang', 'bi');
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        await page.goto(`${origin}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => !!window.__BUNKI_OPEN_ENTRY?.has('word', '会う'));
+        const seen = await page.evaluate(async () => {
+          const heights = new Set();
+          let pairs = 0;
+          let framesBefore = 0;
+          window.__BUNKI_OPEN_ENTRY.open('word', '会う');
+          const until = performance.now() + 9000;
+          let asked = 0;
+          while (performance.now() < until && (!asked || performance.now() < asked + 800)) {
+            await new Promise((done) => window.requestAnimationFrame(done));
+            const line = document.getElementById('depth-basis');
+            if (!line?.offsetHeight) continue;
+            heights.add(line.offsetHeight);
+            pairs = Math.max(pairs, document.querySelectorAll('#sheet .depth-word').length);
+            if (!document.querySelector('#sheet [data-familiarity-tap]')) framesBefore += 1;
+            else asked ||= performance.now();
+          }
+          const taps = [...document.querySelectorAll('#sheet [data-familiarity-tap]')];
+          return { heights: [...heights], pairs, framesBefore, asks: taps.length };
+        });
+        expect(seen).toMatchObject({ pairs: 0, asks: 3 });
+        expect(seen.heights).toHaveLength(1);
+        if (how === 'late') expect(seen.framesBefore).toBeGreaterThan(3);
+      } finally {
+        await context.close();
+      }
+    },
+    60000,
+  );
 });
 
 describe('the words on both pages', () => {
