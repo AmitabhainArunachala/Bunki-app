@@ -147,7 +147,6 @@
 /* 読み off: the clean original, keeping the asked word's reading and the one on a word you tap. A concealed
    reading keeps its place, so the line never moves between on and off or while a word is open. */
 .kp[data-readings='off'] .kp-sentence ruby:not(:is(.kp-target, .kp-tok.kp-lit) ruby) > rt { visibility: hidden; }
-.kp-taphint { margin: 0; font-size: var(--type-caption); color: var(--kp-mute); letter-spacing: 0.08em; }
 
 .kp-answer { display: grid; gap: 6px; border-top: 1px solid var(--kp-line); padding-top: 14px; }
 .kp-word { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -223,8 +222,7 @@
 .kp-zoom { margin-left: auto; display: inline-flex; border: 1px solid var(--kp-line); border-radius: var(--radius-control, 6px); position: relative; z-index: 1; } /* its hit area stays above the passage, even while the readings fade in */
 .kp-zoom-btn { position: relative; border: 0; background: none; border-radius: var(--radius-control, 6px); font-size: var(--type-caption); padding: 2px 10px; min-height: 28px; color: var(--kp-ink-2); }
 /* 44px touch targets without a bigger look: the hit area reaches past the drawn button */
-.kp-zoom-btn::after, .kp-rule-x::after { content: ''; position: absolute; inset: -8px 0; }
-.kp-rule-x::after { inset: -7px; } /* from inside the 1px border: 30 + 14 */
+.kp-zoom-btn::after { content: ''; position: absolute; inset: -8px 0; }
 .kp-zoom-btn[aria-pressed='true'] { background: var(--kp-cyan-wash); color: var(--kp-cyan); font-weight: 700; }
 .kp-s { transition: opacity var(--motion-quick, 160ms) var(--ease-enter, ease-out); }
 .kp-card[data-zoom='focus'] .kp-s:not([data-focus]) { opacity: 0.38; }
@@ -255,13 +253,8 @@
 .kp-grade small { font-family: var(--kp-num); font-size: var(--type-caption); color: var(--kp-ink-2); }
 .kp-again { border-color: var(--kp-red); } .kp-again b { color: var(--kp-red); }
 .kp-good { border-color: var(--kp-green); background: color-mix(in srgb, var(--kp-green) 12%, var(--kp-panel)); } .kp-good b { color: var(--kp-green); }
-.kp-swipehint { grid-column: 1 / -1; margin: 2px 0 0; text-align: center; font-size: var(--type-caption); color: var(--kp-mute); letter-spacing: 0.1em; }
-.kp-rule { grid-column: 1 / -1; margin: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; font-size: var(--type-label); color: var(--kp-ink-2); text-align: left; }
-.kp-rule > span { flex: 1; min-width: 0; }
-/* a card whose Good keeps it in its learning steps says when it comes back */
+/* four choices are practice: one line says the review dates stay */
 .kp-stepnote { grid-column: 1 / -1; margin: 2px 0 0; font-size: var(--type-label); line-height: 1.45; color: var(--kp-ink-2); text-align: left; }
-/* The report control occupies the lower-right corner; keep the rule dismissal on the left. */
-.kp-rule-x { position: relative; order: -1; width: 32px; height: 32px; border-radius: var(--radius-control, 6px); border: 1px solid var(--kp-line); background: none; color: var(--kp-mute); font-size: var(--type-chrome); flex: none; }
 /* the one press (editorial.css owns it in the corridor): the frozen study pages stand alone, so the deck
    carries the same rule for them — every control dims to .55 at once and lets go over the press beat;
    the deck's word tokens keep their own mark */
@@ -512,7 +505,6 @@
   border-radius: var(--radius-seal, 3px);
 }
 .kp .kp-blank { border-bottom-color: var(--kp-shu); background: color-mix(in srgb, var(--kp-shu) 9%, transparent); border-radius: var(--radius-seal, 3px) var(--radius-seal, 3px) 0 0; }
-.kp .kp-taphint { font-size: var(--type-caption); letter-spacing: 0.14em; padding-top: 12px; border-top: 1px solid var(--kp-line); }
 
 /* 研ぎ出し: one polish band crosses the card on the reveal (transform and opacity only; removed after) */
 .kp-polish { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; z-index: 1; }
@@ -577,12 +569,6 @@
 .kp-good .kp-grade-seal { color: var(--kp-green); }
 /* in 日本語 the seal is the pad's face and the word a quiet caption under it */
 .kp-grade:has(.kp-grade-seal) b { font-size: var(--type-caption); letter-spacing: 0.1em; }
-/* the first back of a deck's first sitting only: the gesture as one quiet mono caption, the rule as one
- * line of small print with a bare ×. No boxes, nothing in the pads' way. */
-.kp .kp-swipehint { color: var(--kp-dock-mute); font-family: var(--kp-num); font-size: var(--type-caption); letter-spacing: 0.16em; margin: 0; }
-.kp .kp-rule { color: var(--kp-dock-ink); font-size: var(--type-label); line-height: 1.45; gap: 2px; }
-.kp .kp-grades .kp-stepnote { color: var(--kp-dock-ink); }
-.kp .kp-rule-x { color: var(--kp-dock-mute); border-color: transparent; background: none; font-size: var(--type-control); }
 @media (max-width: 640px) {
   .kp .kp-grades { border-top-color: color-mix(in srgb, var(--kp-dock-ink) 16%, transparent); }
   /* the last lines of the passage and the folds stay above the pinned pads: the reserved room is
@@ -761,7 +747,6 @@ body.has-primary-tabs .kp .kp-study > .kp-reveal { bottom: calc(var(--nav-cleara
 /* the passage: a single sentence is the card's one line and stands heavier; a passage of four or five
  * sentences stays at reading weight */
 .kp .kp-sentence:not(:has(.kp-s)) { font-weight: 600; }
-.kp .kp-taphint { font-size: var(--type-caption); letter-spacing: 0.12em; color: var(--kp-mute); padding-top: 12px; }
 
 /* 答えを見る: one clear key under the card, framed in the deck's accent (the old home's 答えを見る) */
 .kp .kp-reveal { border: 1.5px solid var(--kp-cyan); border-radius: var(--radius-control, 6px); min-height: 56px; color: var(--kp-cyan); font-weight: 700; letter-spacing: 0.08em;

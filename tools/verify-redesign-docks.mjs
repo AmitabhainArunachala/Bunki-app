@@ -417,109 +417,20 @@ async function journey(page, info) {
       await page.locator('[data-pref="mode:self"]').getAttribute('aria-checked'),
       'true',
     );
-  } else if (info.kind === 'rule') {
+  } else if (info.kind === 'grades') {
     await page.locator('#kp-start').click();
     await page.locator('#kp-reveal').click();
-    await page.locator('#kp-rule-dismiss').waitFor({ state: 'visible' });
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    await page.locator('#kp-grade-good').waitFor();
+    // the first back of a new deck: no sentence and no closing × under the grades (A119)
+    assert.deepEqual(
+      await page
+        .locator('.kp-grades > *')
+        .evaluateAll((nodes) => nodes.map((node) => node.id || node.textContent)),
+      ['kp-grade-again', 'kp-grade-hard', 'kp-grade-good', 'kp-grade-easy'],
+      'The grade bar holds the four grades and nothing else',
     );
-    const sample = await page.evaluate(() => {
-      const node = document.getElementById('kp-rule-dismiss');
-      const r = node.getBoundingClientRect();
-      const cx = r.left + r.width / 2,
-        cy = r.top + r.height / 2;
-      const effectiveBounds = {
-        left: cx - 22,
-        right: cx + 22,
-        top: cy - 22,
-        bottom: cy + 22,
-        width: 44,
-        height: 44,
-      };
-      const report = document.getElementById('bunki-report-bug');
-      const b = report.getBoundingClientRect();
-      const points = [
-        [0, 0],
-        [-21, 0],
-        [21, 0],
-        [0, -21],
-        [0, 21],
-      ].map(([dx, dy]) => {
-        const hit = document.elementFromPoint(cx + dx, cy + dy);
-        return {
-          x: cx + dx,
-          y: cy + dy,
-          owned: hit === node || node.contains(hit),
-          hit: hit && { tag: hit.tagName, id: hit.id },
-        };
-      });
-      return {
-        bounds: {
-          left: r.left,
-          right: r.right,
-          top: r.top,
-          bottom: r.bottom,
-          width: r.width,
-          height: r.height,
-        },
-        effectiveBounds,
-        points,
-        viewport: { width: innerWidth, height: innerHeight },
-        report: { bounds: { left: b.left, right: b.right, top: b.top, bottom: b.bottom } },
-        reportOverlap:
-          Math.max(
-            0,
-            Math.min(effectiveBounds.right, b.right) - Math.max(effectiveBounds.left, b.left),
-          ) *
-          Math.max(
-            0,
-            Math.min(effectiveBounds.bottom, b.bottom) - Math.max(effectiveBounds.top, b.top),
-          ),
-      };
-    });
-    const observation = {
-      ...info,
-      stage: 'rule-touch-target',
-      selector: '#kp-rule-dismiss',
-      ...sample,
-    };
-    samples.push(observation);
-    const detail = JSON.stringify(observation);
-    // The established player contract deliberately paints a compact glyph;
-    // the native pseudo-element hit area, rather than paint, must reach 44px.
-    assert(
-      sample.bounds.width > 0 &&
-        sample.bounds.width < 44 &&
-        sample.bounds.height > 0 &&
-        sample.bounds.height < 44,
-      `Rule dismiss stays painted below 44px: ${detail}`,
-    );
-    assert(
-      sample.points.every((point) => point.owned),
-      `Rule dismiss owns center and all native ±21px hit points: ${detail}`,
-    );
-    assert(
-      sample.effectiveBounds.left >= 0 &&
-        sample.effectiveBounds.right <= sample.viewport.width &&
-        sample.effectiveBounds.top >= 0 &&
-        sample.effectiveBounds.bottom <= sample.viewport.height,
-      `Rule effective hit area remains on screen: ${detail}`,
-    );
-    assert.equal(
-      sample.reportOverlap,
-      0,
-      `Rule effective hit area has zero report collision: ${detail}`,
-    );
-    await page.screenshot({
-      path: join(out, `${info.engine}-${info.lang}-${info.width}-rule-touch-target.png`),
-      fullPage: true,
-    });
-    await page.touchscreen.tap(sample.points[0].x, sample.points[0].y);
-    await page.locator('#kp-rule').waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('#kp-rule').count(), 0, 'Real dismiss removes the rule');
     // four pads since the learner's D1 (Again · Hard · Good · Easy; CARD_CONTRACT_V2 §4 as amended 2026-10-09)
-    await controls(page, info, 'grades-after-rule', '.kp-grades .kp-grade', {
+    await controls(page, info, 'grades', '.kp-grades .kp-grade', {
       count: 4,
       reportSlot: 'study',
     });
@@ -581,7 +492,7 @@ try {
           ['palette', 390],
           ['sheet', 390],
           ['palette', 320],
-          ['rule', 768],
+          ['grades', 768],
         ]) {
           const info = {
             engine,
@@ -642,7 +553,8 @@ try {
     ruleGradeCensus: {
       observedPublicContract: 4,
       judgments: ['Again', 'Hard', 'Good', 'Easy'],
-      reason: 'CARD_CONTRACT_V2 §4, amended 2026-10-09, requires all four pads after dismissal.',
+      reason:
+        'CARD_CONTRACT_V2 §4, amended 2026-10-09, requires all four pads; since A119 nothing else stands in their bar.',
     },
     pass: results.length === 24 && results.every((result) => result.passed),
     expectedCases: 24,

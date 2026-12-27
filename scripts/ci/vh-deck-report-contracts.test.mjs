@@ -713,7 +713,7 @@ test('served personal-collections and foundation reports bind their own site, at
 });
 
 // Hfix-2c adds one completion without renumbering the existing VH check sites.
-test('Kotoba requires the early-choice K163 and the exact againCoachSeen K092 name', () => {
+test('Kotoba requires the early-choice K163 and the exact K092 name', () => {
   const c = { ...context('deck-player-browser'), engine: 'chromium' };
   const good = fixture('deck-player-browser', c);
   good.engines = ['chromium'];
@@ -721,14 +721,14 @@ test('Kotoba requires the early-choice K163 and the exact againCoachSeen K092 na
   assert.equal(good.results.length, 179);
   assert.deepEqual(validateDeckReport('deck-player-browser', good, c).errors, []);
   const early = good.results.findIndex((row) => row.caseId === 'K163');
-  const coach = good.results.findIndex((row) => row.caseId === 'K092');
-  assert(early >= 0 && coach >= 0);
-  assert(good.results[coach].name.endsWith('(prefs againCoachSeen)'));
+  const next = good.results.findIndex((row) => row.caseId === 'K092');
+  assert(early >= 0 && next >= 0);
+  assert(good.results[next].name.endsWith('nothing else as well (A119)'));
   for (const mutate of [
     (r) => r.results.splice(early, 1),
     (r) => r.results.push(structuredClone(r.results[early])),
     (r) => {
-      r.results[coach].name = r.results[coach].name.replace('againCoachSeen', 'ruleSeen');
+      r.results[next].name = r.results[next].name.replace('nothing else', 'its rule');
     },
   ]) {
     const bad = structuredClone(good);

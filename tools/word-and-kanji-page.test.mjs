@@ -519,10 +519,13 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
   const ROLE = { '⛩': 'gate', 藍: 'look', 試: 'notes' };
   /** The screen's head and every seal of it are drawn and stand still, read each frame: a page that opens drops its
    * slip in from the top margin, and a seal read in the middle of that move stands above the window. A thing is moving
-   * while it or any box around it plays a transition or an animation that ends. */
+   * while it or any box around it plays a transition or an animation that ends. The app also places Notes anew by
+   * script, up to 120 ms after a page opens, and for one frame it can lie over a neighbour: so every seal must have kept
+   * its place for a quarter of a second, counted from this call. */
+  let calls = 0;
   const ready = (page, screen, width) =>
     page.waitForFunction(
-      (selectors) => {
+      ({ selectors, call }) => {
         const moving = (n) => {
           for (let box = n; box; box = box.parentElement)
             for (const a of box.getAnimations())
@@ -533,14 +536,22 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
                 return true;
           return false;
         };
-        return selectors.every((selector) => {
-          const seal = [...document.querySelectorAll(selector)].find(
-            (n) => n.getClientRects().length,
-          );
-          return seal && !moving(seal);
-        });
+        const seals = selectors.map((selector) =>
+          [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length),
+        );
+        if (!seals.every((seal) => seal && !moving(seal))) return false;
+        const places = JSON.stringify([call, ...seals.map((seal) => seal.getBoundingClientRect())]);
+        if (window.__sealPlaces?.places !== places)
+          window.__sealPlaces = { places, since: performance.now() };
+        return performance.now() - window.__sealPlaces.since >= 250;
       },
-      [...(HEAD[screen] ? [HEAD[screen]] : []), ...Object.keys(sealsOf(screen, width))],
+      {
+        selectors: [
+          ...(HEAD[screen] ? [HEAD[screen]] : []),
+          ...Object.keys(sealsOf(screen, width)),
+        ],
+        call: (calls += 1),
+      },
       { polling: 'raf' },
     );
   /** Every seal of the screen in the language `lang`; returns each seal's caption by its mark. */

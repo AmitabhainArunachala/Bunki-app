@@ -57,8 +57,7 @@ import { openShelfTools } from './shelf-tools-support.mjs';
  *      焦点 dims the other sentences (never removes them); a new card opens 全文,
  *      a card seen before 焦点; sentence cards have no zoom;
  *   e) the grade bar is fixed to the bottom of a phone screen (a 195-character
- *      passage never hides it) and carries the rule 「答えを見て初めて分かったなら「もう一度」」
- *      ("If the answer was new to you, choose Again", Hfix-1B) once, dismissible, remembered in prefs.
+ *      passage never hides it) and holds the four grades and nothing else (A119).
  *
  * Then the visual system (CARD_CONTRACT_V2 §9, brief-2026-10-04/aesthetics.md):
  *   a) no 見て覚えるコツ panel, no topic hue, no level 1–3 edge, no amber tip bar; the method
@@ -100,7 +99,7 @@ import { openShelfTools } from './shelf-tools-support.mjs';
  *   4. 出典 is the last fold: author, site (a link when there is one), licence, passage number;
  *   5. at the resting position no fold row is cut by the pinned bar, and the last fold scrolls
  *      clear of it; on the standalone study pages the study top bar stays on screen;
- *   6. 「タップして答えを見る」 and the swipe hint show for three sittings, then retire
+ *   6. no line says how a card is turned or answered, in any sitting (A119)
  *      (prefs.sittings);
  *   7. the sentence deck says 「この語の他の文」; Anki says 形容動詞 and folds 出典; the 字 hue is
  *      at least ΔE_ok 10 from every other hue of its theme.
@@ -800,8 +799,7 @@ async function verifyDelivery(browser, base) {
 /* ------------------------- the back hierarchy (CARD_CONTRACT_V2 §2–§4) */
 const KANJI_RE = /[㐀-鿿々〆ヵヶ]/;
 const FOLD_ORDER = ['English', 'Translation', 'Kanji form and meaning', 'Related words', 'Other sentences for this word', 'Source'];
-const RULE_TEXT = '答えを見て初めて分かったなら「もう一度」';
-const UI_RULE_TEXT = 'If the answer was new to you, choose Again';
+const GRADE_IDS = 'kp-grade-again,kp-grade-hard,kp-grade-good,kp-grade-easy';
 /** where each sentence of a passage ends — the rule build.py and the player share */
 function sentenceEnds(ja) {
   const out = [];
@@ -1645,9 +1643,6 @@ async function verifyBack(browser, base) {
     const card = document.getElementById('kp-card');
     const rest = card.cloneNode(true);
     rest.querySelectorAll('.kp-chips, .kp-sentence').forEach((n) => n.remove());
-    // the tap hint is interface chrome; in the app it names the right half, which turns the card
-    // (John, 2026-10-13: "Simply tapping the right of the screen should show back of card")
-    rest.querySelectorAll('.kp-taphint').forEach((n) => { if (['Recall the meaning, then tap', 'Tap to reveal the answer', 'Recall the meaning, then tap the right side', 'Tap the right side to reveal the answer'].includes(n.textContent)) n.textContent = ''; });
     rest.querySelectorAll('.kp-rhint-label').forEach((n) => { if (n.textContent === 'Hint') n.textContent = ''; });
     return { rt: card.querySelectorAll('rt, ruby').length, taps: card.querySelectorAll('.kp-sentence :is(button, a, [role="button"], [tabindex], .kp-tapword)').length, tapwords: document.querySelectorAll('.kp-tapword').length,
       rhint: card.querySelectorAll('.kp-rhint').length, repaired: card.dataset.repaired ?? null,
@@ -1753,10 +1748,10 @@ async function verifyBack(browser, base) {
       const en = [...ans.querySelectorAll('.kp-gloss, .kp-en')].every((n) => n.lang === 'en');
       return { chrome, en, details: [...ans.querySelectorAll('details')].every((d) => !d.hasAttribute('lang')) }; })()`);
     check("K086", 'c) screen readers: EN fold summaries and English content carry lang="en", while native details add no language override', lang.chrome && lang.en && lang.details, JSON.stringify(lang));
-    // 44px touch targets on the zoom toggle and the rule's ×, though they are drawn smaller
-    const hits = await o.page.evaluate(`['kp-zoom-focus', 'kp-zoom-full', 'kp-rule-dismiss'].map((id) => { const n = document.getElementById(id); if (id !== 'kp-rule-dismiss') n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    // 44px touch targets on the zoom toggle, though it is drawn smaller
+    const hits = await o.page.evaluate(`['kp-zoom-focus', 'kp-zoom-full'].map((id) => { const n = document.getElementById(id); n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const at = (dy) => document.elementFromPoint(cx, cy + dy) === n; return { id, h: Math.round(r.height), reach: at(-21) && at(21) }; })`);
-    check("K087", 'e) the zoom toggle and the rule\'s × each have a 44px hit area on a phone without growing on screen', hits.every((h) => h.reach && h.h < 44), JSON.stringify(hits));
+    check("K087", 'e) the zoom toggle has a 44px hit area on a phone without growing on screen', hits.every((h) => h.reach && h.h < 44), JSON.stringify(hits));
     await o.page.click('#kp-zoom-focus');
     await o.page.waitForTimeout(400);
     const z2 = await zoom();
@@ -1769,16 +1764,14 @@ async function verifyBack(browser, base) {
       JSON.stringify({ before: { zoom: z1.zoom, n: z1.n, dim: z1.dim, passage: z1.passage }, after: { zoom: z2.zoom, dim: z2.dim, contrast: z2.contrast, focused: z2.focused }, stored }),
     );
 
-    // e) the grade bar is fixed to the screen bottom and carries the rule once
+    // e) the grade bar is fixed to the screen bottom and holds the four grades only
     const bar = await o.page.evaluate(`(() => { const b = document.querySelector('.kp-grades').getBoundingClientRect(); const g = document.getElementById('kp-grade-good').getBoundingClientRect();
-      const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2); const t = document.getElementById('primary-tabs')?.getBoundingClientRect(); const tabs = t?.height > 0 ? t : null; return { position: getComputedStyle(document.querySelector('.kp-grades')).position, bottom: Math.round(b.bottom), top: Math.round(b.top), expectedBottom: Math.round(tabs?.top ?? innerHeight), tabsBottom: tabs ? Math.round(tabs.bottom) : null, viewport: innerHeight, noOverlap: b.bottom <= (tabs?.top ?? innerHeight), hit: !!hit?.closest('#kp-grade-good'), rule: document.getElementById('kp-rule')?.textContent ?? null }; })()`);
-    await o.page.click('#kp-rule-dismiss');
-    await o.page.waitForSelector('#kp-grade-good');
-    const dismissed = await o.page.evaluate(`({ rule: !!document.getElementById('kp-rule'), seen: JSON.parse(localStorage.getItem('bunki-cloze:prefs:v3:kotoba-mcd') || '{}').againCoachSeen, zoom: document.getElementById('kp-card').dataset.zoom, enOpen: document.querySelector('#kp-card .kp-f-en').open })`);
+      const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2); const t = document.getElementById('primary-tabs')?.getBoundingClientRect(); const tabs = t?.height > 0 ? t : null; return { position: getComputedStyle(document.querySelector('.kp-grades')).position, bottom: Math.round(b.bottom), top: Math.round(b.top), expectedBottom: Math.round(tabs?.top ?? innerHeight), tabsBottom: tabs ? Math.round(tabs.bottom) : null, viewport: innerHeight, noOverlap: b.bottom <= (tabs?.top ?? innerHeight), hit: !!hit?.closest('#kp-grade-good'), holds: [...document.querySelector('.kp-grades').children].map((n) => n.id || n.textContent).join() }; })()`);
+    const kept = await o.page.evaluate(`({ zoom: document.getElementById('kp-card').dataset.zoom, enOpen: document.querySelector('#kp-card .kp-f-en').open })`);
     check(
-      "K090", 'e) the grade bar is pinned to the bottom of the phone screen and shows its rule (Hfix-1B: "If the answer was new to you, choose Again" · 「答えを見て初めて分かったなら「もう一度」」) until dismissed; dismissing is remembered in prefs and keeps an open fold open',
-      bar.position === 'fixed' && bar.bottom === bar.expectedBottom && bar.viewport === 844 && (bar.tabsBottom === null || bar.tabsBottom === 844) && bar.noOverlap && bar.hit && bar.rule?.includes(UI_RULE_TEXT) && !dismissed.rule && dismissed.seen === true && dismissed.zoom === 'focus' && dismissed.enOpen === true,
-      JSON.stringify({ ...bar, dismissed }),
+      "K090", 'e) the grade bar is pinned to the bottom of the phone screen and holds the four grades and nothing else: no sentence stands under them (A119), on the first back of a new deck',
+      bar.position === 'fixed' && bar.bottom === bar.expectedBottom && bar.viewport === 844 && (bar.tabsBottom === null || bar.tabsBottom === 844) && bar.noOverlap && bar.hit && bar.holds === GRADE_IDS && kept.zoom === 'focus' && kept.enOpen === true,
+      JSON.stringify({ ...bar, kept }),
     );
     await close(o);
   }
@@ -1794,16 +1787,16 @@ async function verifyBack(browser, base) {
     await close(o);
   }
 
-  // e) shown once: answering the card it sat under retires the rule
+  // e) and so does the next card's
   {
     const o = await open('?deck=kotoba', 'kotoba-mine');
     await o.page.click('#kp-reveal');
-    await o.page.waitForSelector('#kp-rule');
+    await o.page.waitForSelector('.kp-grade');
     await gradeToNext(o.page, 'bunki-cloze:kotoba-mine');
     await o.page.click('#kp-reveal');
     await o.page.waitForSelector('.kp-grade');
-    const next = await o.page.evaluate(`({ rule: !!document.getElementById('kp-rule'), seen: JSON.parse(localStorage.getItem('bunki-cloze:prefs:v3:kotoba-mine') || '{}').againCoachSeen })`);
-    check("K092", 'e) the rule is shown once: after the card it sat under is answered, the next back has none (prefs againCoachSeen)', !next.rule && next.seen === true, JSON.stringify(next));
+    const next = await o.page.evaluate(`[...document.querySelector('.kp-grades').children].map((n) => n.id || n.textContent).join()`);
+    check("K092", 'e) the back after the first answered card holds the four grades and nothing else as well (A119)', next === GRADE_IDS, next);
     await close(o);
   }
 
@@ -1987,9 +1980,8 @@ async function verifyBack(browser, base) {
     await close(o);
   }
 
-  // 6) 「タップして答えを見る」 (and 「意味を思い出してからタップ」) and the swipe hint: the first three sittings of a deck, then gone.
-  // In the app the hint names where the tap goes, since the right half of the screen turns the card and
-  // there is no button (John, 2026-10-13: "No need for 'reveal answer' button")
+  // 6) nothing says how a card is turned or answered, neither on a deck's first sitting nor later: the button that turns
+  // the card and the four grades carry their own names (A119)
   {
     const seen = [];
     for (const [q, deck, sittings] of [
@@ -1999,18 +1991,19 @@ async function verifyBack(browser, base) {
       ['?deck=mcd', 'kotoba-mcd', 3],
     ]) {
       const o = await open(q, deck, { prefs: sittings == null ? null : { sittings } });
-      const front = await o.page.evaluate(`document.querySelector('#kp-card .kp-taphint')?.textContent ?? null`);
+      const told = () => o.page.evaluate(`document.querySelector('.kp-study').textContent.match(/then tap|tap the right side|tap a side|or swipe|to reveal the answer|brings it back|choose Again/iu)?.[0] ?? null`);
+      const front = await told();
+      const turns = await o.page.evaluate(`document.getElementById('kp-reveal').textContent.trim()`);
       await o.page.click('#kp-reveal');
       await o.page.waitForSelector('.kp-grade');
-      const swipe = await o.page.evaluate(`!!document.querySelector('.kp-swipehint')`);
+      const back = await told();
       const stored = await o.page.evaluate(`JSON.parse(localStorage.getItem('bunki-cloze:prefs:v3:${deck}') || '{}').sittings`);
-      seen.push({ deck, before: sittings ?? 0, stored, front, swipe });
+      seen.push({ deck, before: sittings ?? 0, stored, front, turns, back });
       await close(o);
     }
-    const [first, third, fourth, mcdFourth] = seen;
     check(
-      "K100", '6) each sitting counts (prefs.sittings); the tap hint shows in the first three sittings of a deck and is gone from the fourth, on both decks; the swipe hint shows on the first back of the first sitting only',
-      first.stored === 1 && first.front === 'Recall the meaning, then tap the right side' && first.swipe && third.stored === 3 && !!third.front && !third.swipe && fourth.stored === 4 && fourth.front === null && !fourth.swipe && mcdFourth.stored === 4 && mcdFourth.front === null && !mcdFourth.swipe,
+      "K100", '6) each sitting counts (prefs.sittings); no sentence says how a card is turned or answered (A119), in the first sitting or a later one, on both decks',
+      seen.map((s) => s.stored).join() === '1,3,4,4' && seen.every((s) => s.front === null && s.back === null && s.turns === 'Reveal answer'),
       JSON.stringify(seen),
     );
   }

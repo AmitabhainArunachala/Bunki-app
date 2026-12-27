@@ -292,7 +292,7 @@ const MUTANTS = {
     `  { const next = logLookup(ctx.state, { cardId, where, surface: frame.surface, key: frame.key, depth }, new Date()); if (save(next)) ctx.state = next; }\n`),
   'bury-off': () => mutant('vendor/shared-study-engine/client/vendor/srs-core.mjs', `export function buriedHere(answered, term, reading, where) {\n`, `export function buriedHere(answered, term, reading, where) {\n  return false;\n`),
   // a required mark taken away: the presence-checked reads must still report it missing
-  'no-step-note': () => mutant('decks/player/mount.js', `if ((!st || st.state !== 2) && pv.good < DAY) bar.append(el('p', 'kp-stepnote',`, `if (false) bar.append(el('p', 'kp-stepnote',`),
+  'step-note-back': () => mutant('decks/player/mount.js', `  return bar;\n}\n\nfunction reveal() {`, `  bar.append(el('p', 'kp-stepnote', 'Learning: Good brings it back in 10 min.'));\n  return bar;\n}\n\nfunction reveal() {`),
   'no-pause-line': () => mutant('decks/player/mount.js', `    line.id = 'kp-pause';\n    box.append(line);\n`, `    line.id = 'kp-pause';\n`),
 };
 function control(name, checkName, caught, detail = '') {
@@ -351,7 +351,7 @@ async function answer(page, grade = 'good', deck = 'n2') {
   await page.waitForSelector(`#kp-grade-${grade}`);
   const label = (await page.locator(`#kp-grade-${grade} small`).textContent()).trim();
   const chips = await page.locator('#kp-card .kp-st-step').allTextContents();
-  const stepNote = await shownText(page.locator('.kp-stepnote'));
+  const underGrades = await page.locator('.kp-grades > :not(.kp-grade)').allTextContents();
   const shownAt = await nowIn(page);
   await page.locator(`#kp-grade-${grade}`).click();
   // Retained rows can start after a card's first review, or reach their retention cap.
@@ -371,13 +371,13 @@ async function answer(page, grade = 'good', deck = 'n2') {
   const after = ledger?.cards?.[card] ?? null;
   const row = stored ? [...(ledger?.log || [])].reverse().find((r) => r[0] === card) : null;
   const promised = row && after ? playerWait(Date.parse(after.due) - Date.parse(row[2])) : null;
-  return { card, before, after, label, promised, chips, stepNote, shownAt, early: isEarly(chips) };
+  return { card, before, after, label, promised, chips, underGrades, shownAt, early: isEarly(chips) };
 }
 
 /* ------------------------------------------------------------------ the deck player, John's route */
 // what (c)(j) and (d) ask of the close and of the back, shared with the controls that take those marks away
 const pauseOffered = (out) => out.aheadButton === 1 && new RegExp(`^${out.newCards} words are in a learning step \\(the next is due in ([1-9]|10) min\\): review them now, early, or they will wait for you\\.$`, 'u').test(out.pause.trim());
-const stepNoteSays = (showing) => /Learning: Good brings it back in 10 min\./u.test(showing?.stepNote || '');
+const goodSaysWhen = (showing) => showing?.label === '10 min' && showing.underGrades.length === 0;
 async function playerJohnRoute(browser, engine, { mutate = null } = {}) {
   const { context, page, errors } = await newPage(browser);
   const out = { showings: [], labelsHonest: true, earlyBeforeChoice: 0, repeatsBeforePause: 0 };
@@ -457,7 +457,7 @@ async function playerJohnRoute(browser, engine, { mutate = null } = {}) {
   early.deck = ahead[0]?.chips.find((c) => isEarly([c])) ?? '';
   check(`[${engine}] (d) every pressed pad named exactly what it scheduled (${out.showings.length + ahead.length} answers)`, out.labelsHonest,
     [...out.showings, ...ahead].filter((a) => a.label !== a.promised).slice(0, 3).map((a) => `${a.label}≠${a.promised}`).join(' ') || `e.g. ${out.showings[0]?.label} · ${ahead[0]?.label}`);
-  check(`[${engine}] (d) a card whose Good keeps it in its steps says when it comes back`, stepNoteSays(out.showings[0]), out.showings[0]?.stepNote || '');
+  check(`[${engine}] (d) on a card whose Good keeps it in its steps the Good button itself says when it comes back, with no sentence under the grades`, goodSaysWhen(out.showings[0]), JSON.stringify({ good: out.showings[0]?.label, under: out.showings[0]?.underGrades }));
   check(`[${engine}] (j) the final close: ${n} new words, ${2 * n} answers, ${n} learning-step returns, all early by choice`,
     new RegExp(`^${n} new words · ${2 * n} answers in \\d+ minutes?\\. Cards came back ${n} times for a learning step \\(all a few minutes early, with nothing else left\\)\\.$`, 'u').test((out.closeAfter || '').trim()) && out.pauseAfter === 0, out.closeAfter);
   check(`[${engine}] (g) half an hour later no card answered into review is due again (shortest interval ${Number(out.minReviewDays).toFixed(1)} days)`, out.reviewDueAgain === 0 && out.minReviewDays >= 1, { due: out.reviewDueAgain });
@@ -1062,9 +1062,9 @@ for (const engine of ENGINES) {
       overrides = MUTANTS['lying-label']();
       const lie = (await scenario(`[${engine}] control lying label`, () => playerJohnRoute(browser, engine, { mutate: true }))) || { labelsHonest: true };
       control(`[${engine}] a label that lies (Good says 5 min, schedules 10)`, '(d) every pressed pad', !lie.labelsHonest);
-      overrides = MUTANTS['no-step-note']();
-      const quiet = await scenario(`[${engine}] control no step note`, () => playerJohnRoute(browser, engine, { mutate: true }));
-      control(`[${engine}] the back without its step note`, '(d) a card whose Good keeps it in its steps says when it comes back', !!quiet && quiet.showings.length > 0 && !stepNoteSays(quiet.showings[0]), quiet?.showings[0]?.stepNote ?? 'no note read');
+      overrides = MUTANTS['step-note-back']();
+      const quiet = await scenario(`[${engine}] control step note back`, () => playerJohnRoute(browser, engine, { mutate: true }));
+      control(`[${engine}] a sentence back under the grades`, '(d) on a card whose Good keeps it in its steps the Good button itself says when it comes back', !!quiet && quiet.showings.length > 0 && !goodSaysWhen(quiet.showings[0]), quiet?.showings[0]?.underGrades?.join(' ') || 'nothing read');
       overrides = MUTANTS['no-pause-line']();
       const mute = await scenario(`[${engine}] control no pause line`, () => playerJohnRoute(browser, engine, { mutate: true }));
       control(`[${engine}] the close without its pause line`, '(c)(j) the close offers the early choice', !!mute && mute.newCards >= 10 && !pauseOffered(mute), `pause "${mute?.pause ?? ''}" · choice ${mute?.aheadButton ?? 0}`);

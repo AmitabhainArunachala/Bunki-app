@@ -1623,6 +1623,8 @@ body:has(#layers-mark[data-docked], .listen-row.play-bar[data-open='true'],
   font-size: max(18px, var(--type-label)); box-shadow: 0 0 0 1px var(--color-line);
 }
 #reader-place-here[aria-disabled='true'] { cursor: default; }
+/* empty until a place is saved or refused: it keeps no room, but stays in the page so a screen reader hears the change */
+#reader-place-note:empty { display: block; margin: 0; }
 #reader-place-here[data-quote]::after {
   content: attr(data-quote); display: block; overflow: hidden; text-overflow: ellipsis;
   font: 400 18px/1.2 var(--font-reading); letter-spacing: 0;
