@@ -1612,17 +1612,26 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           const ordered = window.__BUNKI_STUDY_BRIDGE__
             .orderNewCardQueue(bridge.getCatalog(), proj, bridge.getFsrsProjection())
             .ordered.map((x) => x.taskKey);
-          return { badge, catalogKeys, pinnedKeys: proj.pinnedTaskKeys, ordered };
+          const review = window.__KAIRO_SRS__.today().keys;
+          const wishKey = proj.drafts['draft-ready-1']?.taskKey ?? null;
+          return { badge, catalogKeys, pinnedKeys: proj.pinnedTaskKeys, ordered, review, wishKey };
         });
         expect(dispCheck.badge).not.toContain('save-and-study-next');
         expect(dispCheck.badge).not.toContain('add-to-study');
         if (dispCheck.badge.match(/^[A-Za-z]/)) {
           expect(dispCheck.badge).toBe(expectedEnBadge);
         }
+        // each of the three keeps the word first: its card stands started in the record, and Review serves it
+        const keptRow = (record) =>
+          record.taken.find((row) => row.t === 'word' && row.id === '邂逅');
+        expect(Number.isFinite(keptRow(await readAppRecord(page))?.started)).toBe(true);
+        expect(dispCheck.review).toEqual(['word:邂逅']);
+        // the card is the word's own, so a wish that names a card names that one, never the word with its reading
+        expect(dispCheck.catalogKeys).toContain('word:邂逅');
+        expect(dispCheck.wishKey).toBe(disposition === 'save' ? null : 'word:邂逅');
         if (disposition === 'save-and-study-next') {
-          expect(dispCheck.catalogKeys).toContain('word:邂逅|かいこう');
-          expect(dispCheck.pinnedKeys).toContain('word:邂逅|かいこう');
-          expect(dispCheck.ordered[0]).toBe('word:邂逅|かいこう');
+          expect(dispCheck.pinnedKeys).toContain('word:邂逅');
+          expect(dispCheck.ordered[0]).toBe('word:邂逅');
         }
         await page.click('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]');
         await page.waitForFunction(
@@ -1632,17 +1641,20 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           null,
           { timeout: 5000 },
         );
-        if (disposition === 'save-and-study-next') {
-          const afterUndo = await page.evaluate(() => {
-            const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
-            return {
-              catalogKeys: bridge.getCatalog().map((c) => c.taskKey),
-              pinnedKeys: bridge.intentJournal.readProjection().pinnedTaskKeys,
-            };
-          });
-          expect(afterUndo.catalogKeys).not.toContain('word:邂逅|かいこう');
-          expect(afterUndo.pinnedKeys).not.toContain('word:邂逅|かいこう');
-        }
+        const afterUndo = await page.evaluate(() => {
+          const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+          return {
+            keys: [
+              ...bridge.getCatalog().map((c) => c.taskKey),
+              ...bridge.intentJournal.readProjection().pinnedTaskKeys,
+            ],
+            review: window.__KAIRO_SRS__.today().keys,
+          };
+        });
+        expect(keptRow(await readAppRecord(page))).toBeUndefined();
+        expect(afterUndo.review).toEqual([]);
+        for (const key of ['word:邂逅', 'word:邂逅|かいこう'])
+          expect(afterUndo.keys).not.toContain(key);
       }
       await page.click('[data-draft-id="draft-ready-discard"] [data-draft-disposition="discard"]');
       await page.waitForFunction(
