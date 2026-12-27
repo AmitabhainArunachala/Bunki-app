@@ -5053,6 +5053,10 @@ html[data-room='shelf'] #shelf-body .story-lead .story-picture.is-kanji {
 :where(:root[data-theme='keyblock'] :is(body:not([data-view='drift']), body[data-view='drift'] :is(#sheet, #primary-tabs))) {
   --color-thes-label: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
 }
+/* In Sumi the relation sits across a darker rule. Keep the search results and headwords on their own ink. */
+:where(:root[data-theme='sumi'] .thes-block .thes-rel) {
+  --color-thes-label: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
+}
 :is(.thes-gloss, .thes-rel) { color: var(--color-thes-label, var(--faint)); }
 /* the picture slot's backing (seen only while a picture loads) is the world's sunk paper, not a topic's ink */
 .story-picture { background-color: var(--tone-sunk); }
