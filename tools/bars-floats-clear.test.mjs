@@ -1,4 +1,4 @@
-/* global document, window, process, innerWidth, innerHeight, URL, console, NodeFilter, getComputedStyle */
+/* global document, window, process, innerWidth, innerHeight, URL, console, NodeFilter, getComputedStyle, setTimeout, clearTimeout */
 // No floating button over another button. Three buttons float over the page: Notes, Look and the report sign. Two
 // places were found on the build of 2026-12-27 where one of them took another button's tap:
 //   - a word's page on a phone, the word kept in a list: Save printed the whole of "図書館で出会った言葉 ✓", the head let
@@ -24,7 +24,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
 import { GAVE_UP, lookAgain, saidAgain } from '../scripts/prototype/second-try.mjs';
@@ -54,6 +54,107 @@ async function walkedWithOneSecondTry(walk, fresh, where, say = console.log) {
   }
   return [...new Set(faults)];
 }
+
+const STOOD_STILL = 'stood still';
+/**
+ * A limit for a step of the browser that has none of its own. Opening a page, waiting and pressing fail by name
+ * after 30 s; reading from the page, setting its width and closing a seat or the browser wait for ever. `call` is
+ * such a step, already begun: it comes back as it would, or after `ms` the walk fails and `where()` says where it
+ * stood. The helper's own timer is taken away when the step comes back, so that no run waits for it at the end.
+ */
+function within(where, call, ms = 45_000) {
+  let timer;
+  const limit = new Promise((_, refuse) => {
+    timer = setTimeout(
+      () => refuse(new Error(`${STOOD_STILL} for ${ms / 1000} s: ${where()}`)),
+      ms,
+    );
+  });
+  return Promise.race([call, limit]).finally(() => clearTimeout(timer));
+}
+
+describe('a step of the browser that does not come back', () => {
+  const never = () => new Promise(() => {});
+  const place = () => 'a phone · webkit: shelf at 375, reading the taps';
+
+  it('a step that comes back gives what it gave, and the helper leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    try {
+      await expect(within(place, Promise.resolve(['a tap']))).resolves.toEqual(['a tap']);
+      expect(vi.getTimerCount()).toBe(0);
+      // a step that fails by itself fails with its own words, not with a standstill
+      await expect(within(place, Promise.reject(new Error('its own')))).rejects.toThrow('its own');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a step that does not come back fails after 45 s and says the page, the width and the step', async () => {
+    vi.useFakeTimers();
+    try {
+      let ended = '';
+      within(place, never()).catch((error) => {
+        ended = error.message;
+      });
+      await vi.advanceTimersByTimeAsync(44_999);
+      expect(ended).toBe('');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toBe('stood still for 45 s: a phone · webkit: shelf at 375, reading the taps');
+      expect(vi.getTimerCount()).toBe(0);
+      // where it stands is asked when the limit falls, not when the step begins
+      let at = 'today at 320';
+      within(() => at, never(), 10_000).catch((error) => {
+        ended = error.message;
+      });
+      at = 'me at 430';
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(ended).toBe('stood still for 10 s: me at 430');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a standstill is no giving up of the browser: it gets no second try', async () => {
+    let walks = 0;
+    const walk = async () => {
+      walks += 1;
+      await within(place, never(), 5);
+    };
+    await expect(
+      walkedWithOneSecondTry(
+        walk,
+        async () => {},
+        'a phone · webkit',
+        () => {},
+      ),
+    ).rejects.toThrow(STOOD_STILL);
+    expect(walks).toBe(1);
+  });
+
+  it('no step of the two walks is left without a limit', () => {
+    const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const from = source.indexOf('\ndescribe.skipIf(!BROWSERS)');
+    const walks = source.slice(from);
+    // the steps Playwright gives no time limit: each stands as the second thing handed to `held(…)` or `within(…)`
+    const steps = [
+      ...walks.matchAll(
+        /\b(?:page|context|browser)\??\s*\.\s*(?:evaluate|setViewportSize|close|newContext|newPage|route|addInitScript)\(|\.count\(\)/gu,
+      ),
+    ];
+    expect(steps.length).toBeGreaterThan(20);
+    const bare = steps
+      .filter(({ 0: step, index }) => {
+        const start = step === '.count()' ? walks.lastIndexOf('page', index) : index;
+        return !/,\s*$/u.test(walks.slice(0, start));
+      })
+      .map(
+        ({ 0: step, index }) =>
+          `${step} in line ${source.slice(0, from + index).split('\n').length}`,
+      );
+    expect(bare).toEqual([]);
+  });
+});
 
 describe('the one second try of a walk', () => {
   const gaveUp = () =>
@@ -706,8 +807,8 @@ describe.skipIf(!BROWSERS).each([
     browser = await launch();
   }, 120_000);
   afterAll(async () => {
-    await browser?.close();
-  });
+    if (browser) await within(() => `${engineName}: closing the browser`, browser.close(), 20_000);
+  }, 30_000);
 
   it.each(DEVICES)(
     'on %s, on every page and at every width',
@@ -715,24 +816,43 @@ describe.skipIf(!BROWSERS).each([
       const [width, height] = sizes[0];
       /** The whole walk in the browser that stands now, in a seat of its own; what it finds goes into `faults`. */
       const walk = async (faults) => {
-        const context = await browser.newContext({
-          viewport: { width, height },
-          serviceWorkers: 'block',
-          ...options,
-        });
-        // silent: nothing is spoken while the pages are walked
-        await context.route('**/v1/audio/**', (route) =>
-          route.request().method() === 'POST' ? route.abort() : route.continue(),
+        // where the walk stands, for the step that does not come back; and one line a page into the log, so that
+        // a walk that is cut off has said how far it came
+        let at = 'a seat of its own';
+        const held = (step, call, ms) =>
+          within(() => `${device} · ${engineName}: ${at}, ${step}`, call, ms);
+        const reached = (place) => {
+          at = place;
+          console.log(`${device} · ${engineName}: ${place}`);
+        };
+        const context = await held(
+          'opening it',
+          browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', ...options }),
         );
-        await context.addInitScript(() => {
-          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-        });
-        const page = await context.newPage();
+        // silent: nothing is spoken while the pages are walked
+        await held(
+          'keeping it silent',
+          context.route('**/v1/audio/**', (route) =>
+            route.request().method() === 'POST' ? route.abort() : route.continue(),
+          ),
+        );
+        await held(
+          'its first script',
+          context.addInitScript(() => {
+            window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+          }),
+        );
+        const page = await held('its page', context.newPage());
         page.setDefaultTimeout(30_000);
         try {
+          reached('keeping a word in a list');
           // a word is kept in a list with a long name, the way a reader does it: Save, then its menu, New list…
           // (pressed in the page, so the state is reached even where a floating button lies over Save)
-          const press = () => page.evaluate(() => document.querySelector('#sheet-take').click());
+          const press = () =>
+            held(
+              'pressing Save',
+              page.evaluate(() => document.querySelector('#sheet-take').click()),
+            );
           await page.goto(`${origin}/${WORD}&ui=bi`);
           await page.waitForFunction(ready);
           await page.locator('#sheet-take').waitFor();
@@ -742,7 +862,11 @@ describe.skipIf(!BROWSERS).each([
           await page.waitForSelector(
             '#vocabulary-list-popover.is-drawer, #sheet-take[aria-pressed="true"]',
           );
-          if (!(await page.locator('#vocabulary-list-popover.is-drawer').count())) await press();
+          const chooser = await held(
+            'looking for the chooser',
+            page.locator('#vocabulary-list-popover.is-drawer').count(),
+          );
+          if (!chooser) await press();
           await page.locator('#vocabulary-list-popover.is-drawer #vocabulary-list-new').click();
           await page.locator('#vocabulary-list-popover #vocabulary-list-name').fill(LIST);
           await page.locator('#vocabulary-list-popover #vocabulary-list-create').click();
@@ -756,9 +880,9 @@ describe.skipIf(!BROWSERS).each([
 
           const look = async (where) => {
             for (const end of [false, true]) {
-              await page.evaluate(scrollPage, end);
+              await held('scrolling', page.evaluate(scrollPage, end));
               await page.waitForTimeout(120);
-              for (const taken of await page.evaluate(takenTaps)) {
+              for (const taken of await held('reading the taps', page.evaluate(takenTaps))) {
                 // a button of the page can be scrolled clear of a floating one; its middle may not be taken where the
                 // page begins or ends. A button that stands still may not be touched at all.
                 const fault = taken.fixed ? true : !taken.path && taken.middle;
@@ -769,22 +893,25 @@ describe.skipIf(!BROWSERS).each([
                 );
               }
             }
-            await page.evaluate(scrollPage, false);
+            await held('scrolling back', page.evaluate(scrollPage, false));
           };
 
           for (const [pageName, go] of PAGES) {
-            await page.setViewportSize({ width, height });
+            reached(pageName);
+            await held('setting the width', page.setViewportSize({ width, height }));
             await go(page);
             await page.waitForFunction(ready);
             await page.waitForTimeout(700);
             for (const [w, h] of sizes) {
-              await page.setViewportSize({ width: w, height: h });
+              at = `${pageName} at ${w}`;
+              await held('setting the width', page.setViewportSize({ width: w, height: h }));
               await page.waitForTimeout(350);
               await look(`${pageName} at ${w}`);
               if (pageName.startsWith('a word kept in a list')) {
                 // however Save is cut, its words are one line to whoever reads them from the page
-                const said = await page.evaluate(() =>
-                  document.querySelector('#sheet-take').innerText.trim(),
+                const said = await held(
+                  'reading Save’s words',
+                  page.evaluate(() => document.querySelector('#sheet-take').innerText.trim()),
                 );
                 if (/\n/u.test(said)) {
                   faults.push(
@@ -794,28 +921,35 @@ describe.skipIf(!BROWSERS).each([
               }
               if (pageName !== 'an article') continue;
               // whatever the app writes into the room's Save, it stays clear: a long place, as after a word is kept
-              const written = await page.evaluate((place) => {
-                const keep = document.querySelector('#chrome-keep');
-                const verb = keep?.querySelector('.save-bar-verb');
-                if (!verb) return false;
-                verb.textContent = `${place} ✓`;
-                keep.setAttribute('aria-pressed', 'true');
-                return true;
-              }, LIST);
+              const written = await held(
+                'writing a long place into Save',
+                page.evaluate((place) => {
+                  const keep = document.querySelector('#chrome-keep');
+                  const verb = keep?.querySelector('.save-bar-verb');
+                  if (!verb) return false;
+                  verb.textContent = `${place} ✓`;
+                  keep.setAttribute('aria-pressed', 'true');
+                  return true;
+                }, LIST),
+              );
               expect(written, 'the article’s head has its Save').toBe(true);
               await look(`${pageName} at ${w}, a long place written into Save`);
             }
           }
-          await context.close();
+          await held('closing the seat', context.close());
         } catch (error) {
           // the failure that ended the walk is the one to be told, not that the seat of a browser that is gone
           // could not be closed after it
-          await context.close().catch(() => {});
+          await held('closing the seat after it', context.close(), 10_000).catch(() => {});
           throw error;
         }
       };
       const fresh = async () => {
-        await browser.close().catch(() => {});
+        await within(
+          () => `${device} · ${engineName}: closing the browser that gave up`,
+          browser.close(),
+          20_000,
+        ).catch(() => {});
         browser = await launch();
       };
       expect(await walkedWithOneSecondTry(walk, fresh, `${device} · ${engineName}`)).toEqual([]);
@@ -833,19 +967,29 @@ describe.skipIf(!BROWSERS).each([
     async (language, lang) => {
       /** The card before and after the answer, at every width and in every font; what is wrong goes into `faults`. */
       const walk = async (faults) => {
-        const context = await browser.newContext({
-          viewport: { width: 390, height: 844 },
-          serviceWorkers: 'block',
-        });
-        await context.route('**/v1/audio/**', (route) =>
-          route.request().method() === 'POST' ? route.abort() : route.continue(),
+        const who = `a card of one’s own texts, ${language} · ${engineName}`;
+        let at = 'a seat of its own';
+        const held = (step, call, ms) => within(() => `${who}: ${at}, ${step}`, call, ms);
+        const context = await held(
+          'opening it',
+          browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }),
         );
-        await context.addInitScript(() => {
-          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-        });
-        const page = await context.newPage();
+        await held(
+          'keeping it silent',
+          context.route('**/v1/audio/**', (route) =>
+            route.request().method() === 'POST' ? route.abort() : route.continue(),
+          ),
+        );
+        await held(
+          'its first script',
+          context.addInitScript(() => {
+            window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+          }),
+        );
+        const page = await held('its page', context.newPage());
         page.setDefaultTimeout(30_000);
         try {
+          at = 'bringing the made-up collection';
           // a made-up collection, brought as the file a reader would bring
           const texts = await fixture();
           await page.goto(`${origin}/?entry=shelf&ui=${lang}&deck=personal`);
@@ -863,32 +1007,45 @@ describe.skipIf(!BROWSERS).each([
           await page.locator('[data-card]').waitFor();
 
           const look = async (what, controls) => {
+            console.log(`${who}: ${what}`);
             for (const [width, height] of CARD_SIZES) {
-              await page.setViewportSize({ width, height });
+              at = `${what} at ${width}`;
+              await held('setting the width', page.setViewportSize({ width, height }));
               for (const [font, style] of CARD_FONTS) {
-                await page.evaluate(setBarFont, style);
+                at = `${what} at ${width}, ${font}`;
+                await held('setting the font', page.evaluate(setBarFont, style));
                 await page.waitForTimeout(250);
-                const seen = await page.evaluate(signInCardBar);
-                const taken = await page.evaluate(takenTaps);
+                const seen = await held('reading the sign', page.evaluate(signInCardBar));
+                const taken = await held('reading the taps', page.evaluate(takenTaps));
                 const found = cardBarFaults({ what, width, lang, font, controls, seen, taken });
                 faults.push(...found.faults);
                 // the one case that is not claimed is said by name where it happens: it has not passed
                 if (found.notClaimed) console.log(`${found.notClaimed} · ${engineName}`);
               }
             }
-            await page.evaluate(setBarFont, '');
-            await page.setViewportSize({ width: 390, height: 844 });
+            at = `${what}, back to the page’s own font and width`;
+            await held('setting the font', page.evaluate(setBarFont, ''));
+            await held('setting the width', page.setViewportSize({ width: 390, height: 844 }));
           };
           await look('before the answer', 1);
+          at = 'showing the answer';
           await page.locator('.pc-controls [data-action="reveal"]').click();
           await page.locator('.pc-controls [data-grade]').first().waitFor();
           await look('the four grades', 4);
-        } finally {
-          await context.close();
+          await held('closing the seat', context.close());
+        } catch (error) {
+          // the failure that ended the walk is the one to be told, as in the walk of the pages
+          await held('closing the seat after it', context.close(), 10_000).catch(() => {});
+          throw error;
         }
       };
       const fresh = async () => {
-        await browser.close().catch(() => {});
+        await within(
+          () =>
+            `a card of one’s own texts, ${language} · ${engineName}: closing the browser that gave up`,
+          browser.close(),
+          20_000,
+        ).catch(() => {});
         browser = await launch();
       };
       expect(
