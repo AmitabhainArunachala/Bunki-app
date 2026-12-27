@@ -59,11 +59,54 @@ try {
   )
     throw error;
 }
+const sweepSource = readFileSync(
+  new URL('../../prototypes/corridor/tools/verify-contrast-sweep.mjs', import.meta.url),
+  'utf8',
+);
+
+test('C1 sees low-contrast stripes between samples and refuses missing pixels', () => {
+  // Exercise the real text calculation without starting a browser. A DPR 2 screenshot has
+  // two rows per CSS pixel. One of those rows used to be skipped across the entire label.
+  const part = (start, end) => {
+    const from = sweepSource.indexOf(start);
+    const to = sweepSource.indexOf(end, from);
+    assert(from >= 0 && to > from);
+    return sweepSource.slice(from, to);
+  };
+  const read = runInNewContext(
+    [
+      part('const DPR =', 'const JND ='),
+      part('function parseColour(', 'function lab('),
+      part('const pixel = (img', 'const median ='),
+      part('function readRun(', 'const atLabel ='),
+      'readRun',
+    ].join('\n'),
+  );
+  const label = { text: 'Menu', colour: '#11273b', opacity: 1, fontPx: 9, weight: 600 };
+  const line = { line: 0, rect: { left: 5, right: 23, top: 34.5, bottom: 46.5 } };
+  const capture = (stripe, { height = 96, column = false, fontPx = 9 } = {}) => {
+    const width = 56;
+    const px = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const at = column ? Math.floor(i / 3) % width : Math.floor(i / (width * 3));
+      return (at === stripe ? [114, 124, 130] : [232, 229, 218])[i % 3];
+    });
+    return read({ ...label, fontPx }, [line], { width, height, px }, 'stood');
+  };
+  assert.equal(capture(-1).pair.lines[0].ok, true);
+  for (const stripe of [74, 75, 86, 87]) {
+    const measured = capture(stripe).pair.lines[0];
+    assert.equal(measured.ok, false, `missed device row ${stripe}`);
+    assert.equal(measured.ratio, 3.57);
+  }
+  assert.equal(capture(11, { column: true }).pair.lines[0].ok, false);
+  assert.equal(capture(74, { fontPx: 24 }).pair.lines[0].ok, true);
+  assert.match(capture(-1, { height: 80 }).unresolved.why, /pixels/u);
+});
+
 test('C7 checks the loaded stylesheets even when every target label passes', () => {
   // Run the sweep's own source check without starting its browser or allowing a second parser to drift.
   const site = fileURLToPath(new URL('../../prototypes/corridor/', import.meta.url));
-  const sweep = readFileSync(join(site, 'tools/verify-contrast-sweep.mjs'), 'utf8');
-  const audits = sweep.match(/^function sourceAudit\(\) \{[\s\S]*?^\}/gmu);
+  const audits = sweepSource.match(/^function sourceAudit\(\) \{[\s\S]*?^\}/gmu);
   assert.equal(audits?.length, 1);
   const rows = runInNewContext(`${audits[0]}\nsourceAudit()`, {
     site,
