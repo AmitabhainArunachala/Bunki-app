@@ -15,6 +15,7 @@ import {
 } from '../prototypes/corridor/modules/cloze-annotation-guard.mjs';
 import { calendarExcerpt } from '../prototypes/corridor/modules/calendar-context.mjs';
 import * as calendarDisplay from '../prototypes/corridor/modules/calendar-display.mjs';
+import { createRecordings } from '../prototypes/corridor/modules/voice-client.mjs';
 import {
   frontPassagePieces,
   reviewFrontSentences,
@@ -286,6 +287,51 @@ describe('the control on the face', () => {
     answer.dataset.cardFace = 'answer';
     page.show(answer);
     expect(page.marks()).toEqual([]);
+  });
+
+  it('a kanji with several readings: one speaker on both sides says every one of them', async () => {
+    const page = await voicePage();
+    const face = (side, says) => {
+      const front = html('div', { class: 'review-front' }, '生');
+      if (says) front.dataset.kanjiSay = says;
+      const one = html('div', { class: 'review-face' }, front);
+      one.dataset.cardFace = side;
+      return one;
+    };
+    for (const side of ['question', 'answer']) {
+      page.show(face(side, 'セイ・ショウ・い.きる・-う・い.きる'));
+      expect(page.marks()).toEqual(['review-kanji']);
+      page.mark('review-kanji').click();
+      expect(page.now().texts).toEqual(['セイ', 'ショウ', 'いきる', 'う']);
+      expect(page.now().voiceKey).toBe('word:生');
+      expect(page.now().press).toBe(true);
+      page.mark('review-kanji').click();
+      expect(page.now()).toBe(null);
+    }
+    page.show(face('question', ''));
+    expect(page.marks()).toEqual([]);
+  });
+
+  it('a kanji recorded in one breath: that recording first, then each other reading that can be heard here', async () => {
+    // rows of the app's own list: 七 has its joined readings and なな by itself, 万 only バン、マン
+    const rows =
+      '\n七|なな|\n七|シチ、ななつ|シチ、七つ\n七|シチ、ななつ、なの|シチ、七つ、なの\n万|まん|\n万|バン、マン|=';
+    const recordings = createRecordings(
+      { schemaVersion: 1, rows, voices: ['one', 'two', 'three', 'four'], model: 'm' },
+      'https://bunki.test/map.json',
+    );
+    for (const [kanji, says, makesNew, heard] of [
+      ['七', 'シチ・なな・なな.つ・なの', false, ['シチ、ななつ、なの', 'なな']],
+      ['七', 'シチ・なな・なな.つ・なの', true, ['シチ、ななつ、なの', 'なな']],
+      ['万', 'マン・バン・よろず', false, ['バン、マン']],
+      ['万', 'マン・バン・よろず', true, ['バン、マン', 'よろず']],
+    ]) {
+      const page = await voicePage({}, { recordings, makesNew });
+      const front = html('div', { class: 'review-front', 'data-kanji-say': says }, kanji);
+      page.show(html('div', { class: 'review-face', 'data-card-face': 'question' }, front));
+      page.mark('review-kanji').click();
+      expect(page.now().texts, `${kanji}, new clips: ${makesNew}`).toEqual(heard);
+    }
   });
 
   it('the app names the hidden word only while it is hidden', () => {

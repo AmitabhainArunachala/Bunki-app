@@ -23,8 +23,9 @@ const script = new vm.Script(
   { filename: 'voice-layer.mjs' },
 );
 
-/** `host` adds to (or replaces) what the app hands the layer. */
-export async function voicePage(host = {}) {
+/** `host` adds to (or replaces) what the app hands the layer. `recordings` is a host's own list, as createRecordings reads
+ * it; `makesNew: false` a host that makes no new clips. */
+export async function voicePage(host = {}, { recordings = null, makesNew = true } = {}) {
   const { doc, html, el } = fakeDocument();
   const timers = [];
   const watchers = [];
@@ -69,6 +70,8 @@ export async function voicePage(host = {}) {
     status: () => ({ configured: true, paired: true, last: { source: 'none' } }),
     active: () => live,
     cannot: () => null,
+    known: (text, voiceKey) =>
+      recordings?.find({ text, voiceKey, single: true, lone: !makesNew }) ? true : null,
     stop: () => end('stopped'),
     read(request) {
       end('stopped');
@@ -92,11 +95,15 @@ export async function voicePage(host = {}) {
     document: doc,
     navigator: view.navigator,
     btoa: (text) => Buffer.from(text, 'binary').toString('base64'),
+    ...(recordings && {
+      appVoiceEndpoint: () => ({ recordings: { ...recordings, ready: async () => true } }),
+    }),
     createAudioPlayer: () => ({}),
     createVoiceClient: () => ({
       ready: async () => true,
       configured: () => true,
       paired: () => true,
+      makesNew: () => makesNew,
     }),
     createClipStore: () => ({ ready: async () => false }),
     createIndexedDbClipStorage: () => ({}),
