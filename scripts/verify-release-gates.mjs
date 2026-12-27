@@ -2654,11 +2654,12 @@ function requireCompleteReport({
     }
   } else if (type === 'publisher' || type === 'tutor-quiz') {
     const publisher = type === 'publisher';
+    const digest = /^[a-f0-9]{64}$/u;
     assert.equal(value.v, 1);
     assert.match(runId || '', /\S/u, 'Missing gate attempt');
     assert.equal(value.runId, runId, 'Receipt belongs to another attempt');
-    assert.match(artifactSha256 || '', /^[a-f0-9]{64}$/u);
-    assert.match(sourceSha256 || '', /^[a-f0-9]{64}$/u);
+    assert.match(artifactSha256 || '', digest);
+    assert.match(sourceSha256 || '', digest);
     assert.equal(
       publisher ? value.artifact?.sha256 : value.artifactSha256,
       artifactSha256,
@@ -2673,18 +2674,43 @@ function requireCompleteReport({
       assert.equal(value.format, 'kairo-publisher-reading-verification');
       assert(['contracts', 'ui'].includes(mode));
       assert.equal(value.mode, mode);
-      if (mode === 'ui') {
-        assert.equal(value.observations?.runtime?.engine, engine);
-        assert.equal(value.observations?.runtime?.protocol, 'https');
-        assert.equal(value.observations?.runtime?.offlineFault, offlineFault);
-      }
       requireNamedCases(value.results, PUBLISHER_CASES[mode]);
+      if (mode === 'ui') {
+        const runtime = value.observations?.runtime;
+        assert.equal(runtime?.engine, engine);
+        assert.match(runtime.version || '', /\S/u, 'Missing browser version');
+        assert.equal(runtime.protocol, 'https');
+        assert.equal(runtime.offlineFault, offlineFault);
+        for (const { name, detail } of value.results) {
+          assert(
+            detail &&
+              typeof detail === 'object' &&
+              !Array.isArray(detail) &&
+              Object.keys(detail).length,
+            `Missing observation: ${name}`,
+          );
+          const action = /^(save|open)-pressed-/u.exec(name)?.[1];
+          if (action) {
+            assert.equal(detail.action, action, `Wrong press result: ${name}`);
+            assert.match(detail.text || '', /\S/u, `Missing observation: ${name}`);
+          }
+        }
+      } else {
+        assert.match(
+          value.observations?.synthetic?.exactTextSha256 || '',
+          digest,
+          'Missing publisher text digest',
+        );
+      }
       assert.equal(value.passed, PUBLISHER_CASES[mode].length);
       assert.equal(value.failed, 0);
     } else {
       assert.equal(value.format, 'kairo-tutor-quiz-storage-verification');
       assert.equal(value.engine, engine);
+      assert.match(value.version || '', /\S/u, 'Missing browser version');
       requireNamedCases(value.results, ['answer', 'next', 'close', 'discard', 'generate']);
+      for (const row of value.results)
+        assert.match(row.storedBeforeSha256 || '', digest, `Missing observation: ${row.name}`);
       assert.deepEqual(value.errors, []);
       assert.deepEqual(value.external, []);
     }

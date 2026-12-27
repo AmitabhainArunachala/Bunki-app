@@ -414,7 +414,11 @@ test('Release runner binds publisher and quiz cases to this attempt and rejects 
       for (const action of ['save', 'open'])
         names.push(action + '-pressed-before-the-reading-lands-is-still-done');
     }
-    const results = names.map((name) => ({ name, pass: true }));
+    const results = names.map((name) => {
+      const action = /^(save|open)-pressed-/u.exec(name)?.[1];
+      const detail = action ? { action, text: '見出し' } : { completed: true };
+      return { name, pass: true, ...(mode === 'ui' ? { detail } : {}) };
+    });
     const value = mode
       ? {
           format: 'kairo-publisher-reading-verification',
@@ -423,7 +427,10 @@ test('Release runner binds publisher and quiz cases to this attempt and rejects 
           results,
           artifact: { sha256: A },
           sources: [{ path: join(ROOT, requiredPath), sha256: verifierSha256 }],
-          observations: { runtime: { engine, version: '145.1', protocol: 'https', offlineFault } },
+          observations:
+            mode === 'ui'
+              ? { runtime: { engine, version: '145.1', protocol: 'https', offlineFault } }
+              : { synthetic: { exactTextSha256: B } },
           passed: names.length,
           failed: 0,
         }
@@ -470,6 +477,28 @@ test('Release runner binds publisher and quiz cases to this attempt and rejects 
       /another verifier/u,
     );
     bad('old-run', { runId: 'stale' }, /run nonce differs/u);
+    if (mode === 'contracts') {
+      bad('no-text', { observations: {} }, /Missing publisher text/u);
+    } else {
+      const empty = { name: results[0].name, pass: true };
+      bad(
+        'no-observation',
+        { results: [empty, ...value.results.slice(1)] },
+        /Missing observation/u,
+      );
+      bad(
+        'no-version',
+        mode
+          ? { observations: { runtime: { engine, protocol: 'https', offlineFault } } }
+          : { version: '' },
+        /browser version/u,
+      );
+      if (mode) {
+        const swapped = structuredClone(results);
+        swapped.find((row) => row.detail.action === 'open').detail.action = 'save';
+        bad('same-action', { results: swapped }, /press result/u);
+      }
+    }
     if (mode === 'ui')
       bad(
         'eight',
