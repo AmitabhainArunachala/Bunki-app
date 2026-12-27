@@ -12,6 +12,7 @@
 // And a third reading one more: a card of 要る that held its right sentence, opened at the place of 居る, had that place
 // written over its own by a press on the lit "this sentence".
 // Each is walked the way a learner does it: the article, the word, Save, and the app opened again.
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -30,6 +31,72 @@ const NEWS = { id: 'wikinews:1403', index: 350, sentence: '禁止されている
 const CARE = { id: 'bunki-essay-n1-ise-time', index: 497, sentence: '注意がいる' };
 /** A card's control for the sentence it carries: "this sentence". */
 const THIS_SENTENCE = '#sheet .context-picker [data-ctx-scope="sent"]';
+
+/** The page's script errors. One sentence is not the app's: when a word's card opens, the app readies the word's page in
+ * the background and asks for its files; where such a request goes out just as the walk leaves for the next page, WebKit
+ * names it as an error, "Fetch API cannot load <address> due to access control checks" (seen on a slow runner; the rule is
+ * verify-record-live.mjs's). It counts as the leaving's own only between the page's request for the next one and that
+ * one's arrival, and only for a file of this very origin. Everywhere else it stays an error. */
+function scriptErrors(page, origin) {
+  const errors = [];
+  let leaving = false;
+  const nextPage = (request) =>
+    request.isNavigationRequest() && request.frame() === page.mainFrame();
+  page.on('request', (request) => nextPage(request) && (leaving = true));
+  page.on('requestfailed', (request) => nextPage(request) && (leaving = false));
+  page.on('framenavigated', (frame) => frame === page.mainFrame() && (leaving = false));
+  page.on('pageerror', (error) => {
+    const said = String(error.stack || error.message).split('\n')[0];
+    const asked = /^Fetch API cannot load (\S+) due to access control checks\.?$/u.exec(said)?.[1];
+    const own = !!asked && URL.canParse(asked) && new URL(asked).origin === origin;
+    if (!(leaving && own)) errors.push(error.message);
+  });
+  return errors;
+}
+
+describe('the script errors a walk counts', () => {
+  const HERE = 'http://127.0.0.1:4000';
+  /** A page that only says what happens to it, and the errors counted from it. */
+  const told = (...steps) => {
+    const frame = {};
+    const page = Object.assign(new EventEmitter(), { mainFrame: () => frame });
+    const errors = scriptErrors(page, HERE);
+    const say = {
+      leaves: () => page.emit('request', { isNavigationRequest: () => true, frame: () => frame }),
+      stays: () =>
+        page.emit('requestfailed', { isNavigationRequest: () => true, frame: () => frame }),
+      arrives: () => page.emit('framenavigated', frame),
+      'asks for a file': () =>
+        page.emit('request', { isNavigationRequest: () => false, frame: () => frame }),
+      cut: () => page.emit('pageerror', cut(`${HERE}/sky/star7/wall.json`)),
+      'cut elsewhere': () =>
+        page.emit('pageerror', cut('http://127.0.0.1:4001/sky/star7/wall.json')),
+      breaks: () => page.emit('pageerror', new TypeError('undefined is not an object')),
+    };
+    for (const step of steps) say[step]();
+    return errors.length;
+  };
+  const cut = (address) => {
+    const said = `Fetch API cannot load ${address} due to access control checks.`;
+    return Object.assign(new Error(said.slice(said.indexOf('//') + 1)), { stack: said });
+  };
+
+  it('a request cut off by the leaving itself is not one of them', () => {
+    expect(told('leaves', 'cut', 'cut', 'arrives')).toBe(0);
+  });
+  it.each([
+    ['on a page that stands', ['cut']],
+    ['on a page that only asks for a file', ['asks for a file', 'cut']],
+    ['once the next page has arrived', ['leaves', 'arrives', 'cut']],
+    ['when the page was not left after all', ['leaves', 'stays', 'cut']],
+    ['for a file of another address', ['leaves', 'cut elsewhere', 'arrives']],
+  ])('the same sentence is one %s', (_, steps) => {
+    expect(told(...steps)).toBe(1);
+  });
+  it('any other error is one, during the leaving too', () => {
+    expect(told('leaves', 'breaks', 'arrives')).toBe(1);
+  });
+});
 
 let folder;
 let site;
@@ -77,9 +144,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
     const page = await context.newPage();
     page.setDefaultTimeout(30_000);
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    return { context, page, errors };
+    return { context, page, errors: scriptErrors(page, new URL(site.origin).origin) };
   }
   const read = async (page, article) => {
     await page.goto(`${site.origin}/index.html?read=${encodeURIComponent(article.id)}`, {
