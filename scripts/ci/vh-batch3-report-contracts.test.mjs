@@ -84,18 +84,29 @@ test('C7 checks the loaded stylesheets even when every target label passes', () 
 // Build a healthy synthetic successor. The frozen X19 sample intentionally contains an unrelated red.
 function syntheticSweep(raw, engine) {
   const observedCases = ['source/C7'];
+  const observations = {};
   for (const world of raw.worlds) {
     for (const state of raw.states) {
       const checks = ['world', 'C8', 'C1', 'C3', 'C4', 'C5'];
       if (!['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'].includes(world)) checks.push('C6');
-      for (const check of checks) observedCases.push(`${engine}/${world}/${state}.${check}`);
+      const prefix = `${engine}/${world}/${state}.`;
+      for (const check of checks) observedCases.push(prefix + check);
+      observations[prefix + 'world'] = world;
+      observations[prefix + 'C1'] = { fails: [], unresolved: [], barred: [] };
+      observations[prefix + 'C3'] = { pigments: 24, off: [] };
+      observations[prefix + 'C5'] = {
+        applicability: 'vacuous-no-key-kanji-sheet',
+        measured: 0,
+        sheets: [],
+      };
+      observations[prefix + 'C8'] = { applicability: 'vacuous-no-fixed-chrome' };
     }
     observedCases.push(`${engine}/${world}.page-errors`);
   }
   return {
     ...raw,
     selectedPassed: true,
-    rows: observedCases.map((id) => ({ id, ok: true, observed: [] })),
+    rows: observedCases.map((id) => ({ id, ok: true, observed: observations[id] ?? [] })),
     observedCases,
     expectedCases: contrastExpectedCases(engine),
     source: [{ ok: true }],
@@ -324,6 +335,20 @@ test('X19 rejects the frozen failing fixture and foreign adapter or runner bytes
   f.extras.runnerSha256 = sha2;
   assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras));
 });
+test('Measured sheets and fixed bars agree with their check rows', () => {
+  const f = syntheticSample('hfix2e2', 'chromium');
+  const { results, rows } = f.extras.sweep;
+  const sheet = { ok: true, radial: true, rootsOk: true, wash: 3, glyphRatio: 6 };
+  results[0].kanji.push(sheet);
+  results[0].chrome = { bars: 1, fades: [], invalid: [], through: [], translucent: [] };
+  const sheets = rows.find((r) => r.id.endsWith('.C5'));
+  const chrome = rows.find((r) => r.id.endsWith('.C8'));
+  sheets.observed = { applicability: 'measured', measured: 1, sheets: [sheet] };
+  chrome.observed = { applicability: 'measured', ...results[0].chrome };
+  assert.equal(validateBatch3Native(f.value, f.pins, f.extras), true);
+  chrome.observed.through = ['visible behind the bar'];
+  assert.throws(() => validateBatch3Native(f.value, f.pins, f.extras), /\.C8/u);
+});
 for (const suite of ['hfix2e-contrast', 'hfix2e2'])
   test(`${suite}: selected labels cannot hide a failed, truncated, doubled or foreign sweep`, () => {
     const f = syntheticSample(suite, 'webkit');
@@ -346,6 +371,13 @@ for (const suite of ['hfix2e-contrast', 'hfix2e2'])
       (s) => (s.source[0].ok = false),
       (s) => (s.rows.at(-1).ok = false),
       (s) => s.rows.at(-1).observed.push('page error behind a green summary'),
+      (s) => (s.rows.find((r) => r.id.endsWith('.world')).observed = 'another world'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C1')).observed.fails.push('2.1<4.5'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C1')).observed.unresolved.push('covered'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C3')).observed.off.push('unrooted'),
+      (s) => s.rows.find((r) => r.id.endsWith('.C4')).observed.push({ ok: false }),
+      (s) => (s.rows.find((r) => r.id.endsWith('.C5')).observed.measured = 1),
+      (s) => delete s.rows.find((r) => r.id.endsWith('.C8')).observed,
       (s) => s.expectedCases.pop(),
       (s) => s.observedCases.pop(),
       (s) => {

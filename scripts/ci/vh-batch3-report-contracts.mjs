@@ -753,9 +753,30 @@ export function validateBatch3Sweep(raw, p, exit) {
     expected.filter((id) => scopes.has(id.split('.')[0])).sort(),
     'Missing, duplicate or extra diagnostic row',
   );
+  // A green check cannot contradict its measurements. All remaining rows list failures only.
+  const evidence = new Map();
+  for (const [i, scene] of raw.results.entries()) {
+    const prefix = scenes[i] + '.';
+    evidence.set(prefix + 'world', scene.world);
+    evidence.set(prefix + 'C1', {
+      fails: [],
+      unresolved: [],
+      barred: scene.reread.barred.slice(0, 6),
+    });
+    evidence.set(prefix + 'C3', { pigments: scene.pigmentCount, off: [] });
+    evidence.set(prefix + 'C5', {
+      applicability: scene.kanji.length ? 'measured' : 'vacuous-no-key-kanji-sheet',
+      measured: scene.kanji.length,
+      sheets: scene.kanji,
+    });
+    evidence.set(prefix + 'C8', {
+      applicability: scene.chrome ? 'measured' : 'vacuous-no-fixed-chrome',
+      ...scene.chrome,
+    });
+  }
   for (const row of raw.rows) {
     assert.equal(row.ok, true, row.id);
-    if (row.id === 'source/C7' || row.id.endsWith('.page-errors')) exact(row.observed, [], row.id);
+    exact(row.observed, evidence.get(row.id) ?? [], row.id);
   }
   return raw.results.map((scene, i) => {
     assert.equal(scene.error, undefined);
