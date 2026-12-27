@@ -31701,7 +31701,7 @@ function renderContextPicker(sheet, node, { currentSurface = recordPickerSurface
   if (wordCaptureState(node) !== 'taken') return;
   const from = node.from || item.from;
   if (!from?.passage || from.index == null) return;
-  // a sentence is offered only to the word that stands in it; a card that carries one can still shed it
+  // a sentence is offered only to the word that stands in it; a card that carries one keeps it or sheds it, no more
   const own = wordMayKeepSentence(node, from, item.from);
   if (!own && !item.ctx) return;
   const wrap = el('div', 'list-picker context-picker');
@@ -31737,7 +31737,7 @@ function renderContextPicker(sheet, node, { currentSurface = recordPickerSurface
             if (row.t !== node.t || row.id !== node.id) return row;
             const changed = { ...row };
             if (scope === null) delete changed.ctx;
-            else changed.ctx = { p: from.passage, i: Number(from.index), scope };
+            else if (own) changed.ctx = { p: from.passage, i: Number(from.index), scope };
             return changed;
           }) };
         });

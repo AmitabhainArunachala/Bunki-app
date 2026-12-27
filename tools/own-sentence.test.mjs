@@ -9,6 +9,8 @@
 //   - 注意がいる means 要る, and the reader opened 居る there: the two places now carry a reviewed tag in the article;
 //   - the sentence's own page (Word by word) saved the quick dictionary's いる, 要る, at the place of 居る;
 //   - a card's context control gave 要る the sentence back through the place it had been opened from.
+// And a third reading one more: a card of 要る that held its right sentence, opened at the place of 居る, had that place
+// written over its own by a press on the lit "this sentence".
 // Each is walked the way a learner does it: the article, the word, Save, and the app opened again.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -86,8 +88,9 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     await page.locator(`#reader .tok[data-index="${article.index}"]`).waitFor();
   };
-  /** The word's card: a tap for the reading, one for the English, one for the card; then the card as it settles. */
-  async function card(page, article) {
+  /** The word's card: a tap for the reading, one for the English, one for the card; then the card as it settles.
+   * `save: false` for a card whose Save is held (another entry's card stands under this spelling). */
+  async function card(page, article, { save = true } = {}) {
     const word = page.locator(`#reader .tok[data-index="${article.index}"]`);
     await word.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     for (let tap = 0; tap < 3 && !(await page.locator('#mini').count()); tap += 1) {
@@ -100,7 +103,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         [article.index, rung],
       );
     }
-    await page.locator('#mini #mini-take:not([disabled])').waitFor();
+    await page.locator(save ? '#mini #mini-take:not([disabled])' : '#mini .mini-word').waitFor();
     await page.waitForFunction(
       () => document.querySelector('#mini')?.getAttribute('aria-busy') !== 'true',
     );
@@ -234,6 +237,49 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
       expect(await ownSentence(page), 'the sentence of its own on the page of 要る').toContain(
         CARE.sentence,
       );
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+
+  it('the card of 要る keeps its own sentence when it is opened at れている: the lit “this sentence” writes nothing', async () => {
+    const { context, page, errors } = await learner();
+    try {
+      await read(page, CARE);
+      expect(await card(page, CARE)).toBe('いる');
+      await page.locator('#mini #mini-take').click();
+      await page.locator('#mini #mini-review').click();
+      const own = { p: CARE.id, i: CARE.index, scope: 'sent' };
+      expect(row(await saved(page)).ctx).toEqual(own);
+
+      // the same card, reached from the list of entries at 禁止されている, the place of 居る
+      await read(page, NEWS);
+      expect(await card(page, NEWS, { save: false })).toBe('いる');
+      await page.locator('#mini .mini-word').click();
+      const other = page.locator(`#sheet .dictionary-homograph[data-dictionary-entry="${NEEDED}"]`);
+      await other.first().click();
+      await page
+        .locator(`#sheet .dictionary-homograph.active[data-dictionary-entry="${NEEDED}"]`)
+        .waitFor();
+      // what the card carries shows, lit; this place's paragraph is not offered to it
+      const lit = `${THIS_SENTENCE}.on-list`;
+      await page.locator(lit).waitFor();
+      expect(
+        await page.locator('#sheet .context-picker [data-ctx-scope="para"]').count(),
+        '"the whole paragraph" of 居る’s place',
+      ).toBe(0);
+      // the press: its chips are held while the record is written, and free again when that is done
+      await page.locator(lit).click();
+      await page.locator(`${lit}:not([disabled])`).waitFor();
+      expect(row(await saved(page)).ctx, 'the card after the lit chip was pressed').toEqual(own);
+      // "the word alone" still sheds it
+      await page.locator('#sheet .context-picker [data-ctx-scope="word"]').click();
+      const shed = await waitForAppRecord(page, (record) => !!row(record) && !row(record).ctx, {
+        description: 'the いる card without a sentence',
+        timeout: 15_000,
+      });
+      expect(row(shed).entrySeq).toBe(NEEDED);
       expect(errors).toEqual([]);
     } finally {
       await context.close();
