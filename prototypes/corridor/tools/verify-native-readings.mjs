@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
-import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches, storyVariant } from './native-shelf-proof.mjs';
+import { attachIdentityAudit, checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches, storyVariant } from './native-shelf-proof.mjs';
 import { READER_D1_PICKS } from './vh-learning-contracts.mjs';
 import { englishExpectation, englishSourcePins, assertEnglishSource, observeReaderEnglishRung } from './reader-english-rung.mjs';
 import { runPureEnglishControls, runBrowserEnglishControls } from './reader-english-rung-controls.mjs';
@@ -895,7 +895,7 @@ const sequenceSites = (tokens, entries) => {
 const executablePath = process.env.CHROMIUM_PATH || undefined;
 const { server, base } = await startServer(CORRIDOR);
 const articleResults = [];
-const noise = [];
+const noise = [], identityReads = [];
 let browser;
 let browserVersion = null;
 let activeArticleId = null;
@@ -943,12 +943,8 @@ try {
     }
   });
   page.on('pageerror', (error) => noise.push({ kind: 'pageerror', text: String(error) }));
-  page.on('requestfailed', (request) =>
-    noise.push({
-      kind: 'requestfailed',
-      text: `${request.url()} ${request.failure()?.errorText ?? ''}`,
-    }),
-  );
+  const requireManifest = await attachIdentityAudit(page, base,
+    JSON.parse(readFileSync(resolve(CORRIDOR, 'build-identity.json'), 'utf8')), noise);
   page.on('response', (response) => {
     responses.set(new URL(response.url()).pathname, response.status());
     if (response.status() >= 400) {
@@ -960,6 +956,7 @@ try {
     waitUntil: 'load',
   });
   await waitForShelf(page);
+  identityReads.push(...await requireManifest(1));
   // Minimal CI Chromium images often ship without CJK fonts. These optional
   // test-only files satisfy font names already present in the product's native
   // stack; they neither alter corridor source nor introduce a visual theme.
@@ -1377,6 +1374,7 @@ try {
     waitUntil: 'load',
   });
   await waitForShelf(page);
+  identityReads.push(...await requireManifest(2));
   const reloadedRecord = await readAppRecord(page);
   check(
     'all 30 native completions and exact bookmarks survive a real page reload',
@@ -1471,6 +1469,7 @@ writeFileSync(
       verificationSources: {
         verifier: fileSha256(fileURLToPath(import.meta.url)),
         nativeRecordHelper: fileSha256(resolve(HERE, 'record-test-support.mjs')),
+        nativeShelfHelper: fileSha256(resolve(HERE, 'native-shelf-proof.mjs')),
       },
       artifactHashes: {
         source: fileSha256(SOURCE),
@@ -1516,6 +1515,7 @@ writeFileSync(
         },
       },
       articles: articleResults,
+      identityReads,
       noise,
       results,
       failures: failures.map((row) => row.name),

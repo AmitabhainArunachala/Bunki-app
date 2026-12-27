@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
-import { checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches } from './native-shelf-proof.mjs';
+import { attachIdentityAudit, checkNativeReading, nativeHeading, nativeReadingPlan, nativeShelfIssues, nativeStageMatches } from './native-shelf-proof.mjs';
 
 test('equal shelf counts cannot conceal a missing card, a swapped tag or a candidate out of place', () => {
   const story = { id: 'story', candidate: false, labels: [], className: 'story-lead', today: false, day: null };
@@ -87,4 +88,51 @@ test('film captions replace only catalog references and keep all following sourc
     const unchanged = nativeReadingPlan(other, {});
     assert.deepEqual(unchanged.map(word => word.text), tokens.map(token => token.s));
   }
+});
+
+test('native shelf accepts only the app’s own stop after both digests reached its reader', async () => {
+  const base = 'http://127.0.0.1:4000', uri = base + '/build-identity.json';
+  const expected = { gitSha: 'a'.repeat(40), artifactSha256: 'b'.repeat(64) };
+  const observed = { ...expected, status: 200, received: 256, cancelled: 1 };
+  const fixture = async (read = observed) => {
+    const main = {}, noise = [];
+    const page = Object.assign(new EventEmitter(), {
+      mainFrame: () => main, addInitScript: async () => {}, waitForFunction: async () => {},
+      evaluate: async () => [read],
+    });
+    const prove = await attachIdentityAudit(page, base, expected, noise);
+    const request = (url = uri, status = 200, errorText = 'net::ERR_ABORTED') => {
+      const req = { url: () => url, method: () => 'GET', frame: () => main,
+        resourceType: () => 'fetch', failure: () => ({ errorText }) };
+      if (status) page.emit('response', { request: () => req, status: () => status });
+      return () => page.emit('requestfailed', req);
+    };
+    return { request, noise, prove };
+  };
+  for (const cuts of [[true, true], [true, false], [false, true], [false, false]]) {
+    const { request, noise, prove } = await fixture();
+    for (const [i, stops] of cuts.entries()) {
+      const fail = request();
+      if (stops) fail();
+      assert.deepEqual(await prove(i + 1), [observed]);
+    }
+    assert.deepEqual(noise, []);
+  }
+  for (const corrupt of [{ gitSha: '0'.repeat(40) }, { artifactSha256: '0'.repeat(64) },
+    { received: 0 }, { status: 404 }, { cancelled: 0 }, { cancelled: 2 }]) {
+    const { request, prove } = await fixture({ ...observed, ...corrupt });
+    request()();
+    await assert.rejects(prove(1), /identity/);
+  }
+  const { request, noise, prove } = await fixture();
+  request(uri + '?other')();
+  request(uri, 0)();
+  request(uri, 403)();
+  request(uri, 200, 'net::ERR_FAILED')();
+  assert.deepEqual(noise.map(row => row.kind), Array(4).fill('requestfailed'));
+  const duplicate = await fixture();
+  const fail = duplicate.request();
+  fail(); fail();
+  await assert.rejects(duplicate.prove(1), /duplicate/);
+  await assert.rejects(prove(2), /response count/);
 });

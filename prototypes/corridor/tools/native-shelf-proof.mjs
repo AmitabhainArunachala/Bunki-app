@@ -129,3 +129,88 @@ export function nativeShelfIssues(cards, { stories, candidates, day, picks, labe
   for (const [id, candidate] of expected) issues.push(`missing ${candidate ? '候補 ' : ''}${id}`);
   return issues;
 }
+
+// The app reads just the head. Count what its reader received, without cloning or draining the body.
+function watchIdentity(url) {
+  const fetch = window.fetch.bind(window), reads = [];
+  window.__nativeIdentityReads = reads;
+  window.fetch = (input, ...options) => {
+    const answer = fetch(input, ...options);
+    if (new URL(input?.url ?? input, document.baseURI).href !== url) return answer;
+    const seen = { received: 0, cancelled: 0 };
+    reads.push(seen);
+    return answer.then(response => {
+      seen.status = response.status;
+      if (response.url !== url || response.status !== 200 || !response.body) return response;
+      const body = response.body, open = body.getReader.bind(body);
+      body.getReader = (...args) => {
+        const reader = open(...args), read = reader.read.bind(reader), cancel = reader.cancel.bind(reader);
+        let head = '';
+        const decoder = new TextDecoder();
+        reader.read = async (...args) => {
+          const part = await read(...args);
+          if (!part.done) {
+            seen.received += part.value.byteLength;
+            if (head.length < 65536) head += decoder.decode(part.value.subarray(0, 65536 - head.length), { stream: true });
+          }
+          return part;
+        };
+        reader.cancel = (...args) => {
+          seen.gitSha = /"gitSha":\s*"([a-f0-9]{40})"/u.exec(head)?.[1];
+          seen.artifactSha256 = /"artifactSha256":\s*"([a-f0-9]{64})"/u.exec(head)?.[1];
+          seen.cancelled++;
+          return cancel(...args);
+        };
+        return reader;
+      };
+      return response;
+    });
+  };
+}
+
+// maintenanceServedBuild stops a stream after its two fields, which may leave a
+// failed fetch in Chromium even after an HTTP 200. Keep the failure unless it
+// is that exact request. Prove that the app received both fields on each page.
+export async function attachIdentityAudit(page, base, expected, noise) {
+  const url = base + '/build-identity.json';
+  const responses = new Set();
+  const aborts = new Map();
+  await page.addInitScript(watchIdentity, url);
+  page.on('response', (response) => {
+    const request = response.request();
+    if (response.status() === 200 && request.url() === url && request.method() === 'GET' &&
+        request.resourceType() === 'fetch' && request.frame() === page.mainFrame())
+      responses.add(request);
+  });
+  page.on('requestfailed', (request) => {
+    const text = request.failure()?.errorText ?? '';
+    if (text === 'net::ERR_ABORTED' && responses.has(request)) {
+      aborts.set(request, (aborts.get(request) ?? 0) + 1);
+      console.log('Identity stream cancelled', text, request.url());
+      return;
+    }
+    noise.push({kind:'requestfailed',text:request.url()+' '+text});
+  });
+  return async function prove(documentNumber) {
+    await page.waitForFunction(
+      () => window.__nativeIdentityReads?.some(read => read.cancelled > 0),
+      null,
+      {timeout: 15000}
+    );
+    const reads = await page.evaluate(()=>window.__nativeIdentityReads);
+    assert.equal(responses.size, documentNumber, 'identity response count mismatch');
+    assert.equal(reads.length, 1, 'identity read count mismatch');
+    const [read] = reads;
+    assert.equal(read.status, 200, 'identity status mismatch');
+    assert(read.received > 0, 'identity bytes received missing');
+    assert.equal(read.cancelled, 1, 'identity cancellation count mismatch');
+    for (const count of aborts.values())
+      assert.equal(count, 1, 'duplicate identity abort notification');
+    assert(/^[a-f0-9]{40}$/u.test(expected.gitSha), 'identity expected git SHA malformed');
+    assert(/^[a-f0-9]{64}$/u.test(expected.artifactSha256), 'identity expected artifact SHA malformed');
+    assert.equal(read.gitSha, expected.gitSha, 'identity git SHA mismatch');
+    assert.equal(read.artifactSha256, expected.artifactSha256, 'identity artifact SHA mismatch');
+    console.log('identity proof', {responses: responses.size, aborts: aborts.size, read});
+    return reads;
+  };
+}
