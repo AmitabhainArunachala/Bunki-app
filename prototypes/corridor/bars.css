@@ -243,22 +243,24 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   & > #bunki-reports-root > .br-rail > .br-bug > svg { width: 1.3125rem !important; height: 1.3125rem !important; opacity: 1 !important; }
   & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg * { stroke-width: 2.4 !important; }
 
-  & > #bunki-prototype-root > .pl-rail[data-pl-cell] {
+  /* Notes stands in the head wherever there is one, as its two neighbours do: the app pins the three to a head only on
+     some pages (not on a deck's front page, not beside Look's open panel), and the head is the same on all */
+  & > #bunki-prototype-root > .pl-rail {
     position: fixed !important; inset: env(safe-area-inset-top, 0px) calc(var(--bars-pad) + var(--bars-w-bug) + env(safe-area-inset-right, 0px)) auto auto !important;
     width: var(--bars-w-notes) !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
   }
   /* Notes: the word; its sign is not printed */
-  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open {
+  & > #bunki-prototype-root > .pl-rail > #prototype-open {
     display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; gap: 0 !important;
     position: static !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; height: 44px !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
     color: var(--bars-ink) !important; font: 800 0/44px var(--bars-ja) !important; letter-spacing: 0 !important; white-space: nowrap !important; text-align: center !important;
     text-shadow: none !important; -webkit-tap-highlight-color: transparent !important;
   }
-  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open::before,
-  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open::after { content: none !important; }
-  & > #bunki-prototype-root > .pl-rail[data-pl-cell] > #prototype-open > .seal-caption,
+  & > #bunki-prototype-root > .pl-rail > #prototype-open::before,
+  & > #bunki-prototype-root > .pl-rail > #prototype-open::after { content: none !important; }
+  & > #bunki-prototype-root > .pl-rail > #prototype-open > .seal-caption,
   & > #bunki-look-seal > .seal-caption {
     display: inline !important; position: static !important; inset: auto !important; transform: none !important; width: auto !important;
     margin: 0 !important; padding: 0 !important; background: none !important; text-shadow: none !important; opacity: 1 !important;
