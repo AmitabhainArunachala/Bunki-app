@@ -1567,6 +1567,13 @@ export function installVoiceLayer(host) {
   const sameSound = (a, b) => kanaOnly(a).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96)) ===
     kanaOnly(b).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
+  function kanjiReads(readings, voiceKey) {
+    const each = [...new Set(readings.map(kanaOnly))].filter(Boolean).map((text) => ({ text }));
+    // the character's own recording says its main readings in one breath; the others follow where they can be made
+    const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
+    const rest = main && client.makesNew?.() !== false ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text))) : [];
+    return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
+  }
   function authoredQuotePlan(node) {
     const page = doc.defaultView;
     if (!manualPassage || previewClient.manualPassage !== true || page?.isSecureContext !== true ||
@@ -1740,12 +1747,11 @@ export function installVoiceLayer(host) {
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',
       read: (node) => {
-        const each = [...node.querySelectorAll('.reading-item')].map((item) => ({ text: kanaOnly(shownText(item)) })).filter((s) => s.text), voiceKey = sheetKey(node);
-        // the character's own recording says its main readings in one breath; the others follow where they can be made
-        const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
-        const rest = main && client.makesNew?.() !== false ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text))) : [];
-        return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
+        return kanjiReads([...node.querySelectorAll('.reading-item')].map((item) => shownText(item)), sheetKey(node));
       } },
+    // A saved kanji's card, on both sides: every reading its answer prints, one after the other, so none is picked for it.
+    { id: 'review-kanji', find: '.review-face > .review-front[data-kanji-say]', at: 'after', appOnly: true, onCard: true,
+      read: (node) => kanjiReads(node.dataset.kanjiSay.split('・'), voiceKeyOf('word', shownText(node))) },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
     { id: 'phrase', find: '#sheet .use-phrase > p.use-ja', at: 'before',

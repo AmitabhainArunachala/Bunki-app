@@ -288,6 +288,29 @@ describe('the control on the face', () => {
     expect(page.marks()).toEqual([]);
   });
 
+  it('a kanji with several readings: one speaker on both sides says every one of them, in the printed order', async () => {
+    const page = await voicePage();
+    const face = (side, says) => {
+      const front = html('div', { class: 'review-front' }, '生');
+      if (says) front.dataset.kanjiSay = says;
+      const one = html('div', { class: 'review-face' }, front);
+      one.dataset.cardFace = side;
+      return one;
+    };
+    for (const side of ['question', 'answer']) {
+      page.show(face(side, 'セイ・ショウ・い.きる・-う・い.きる'));
+      expect(page.marks()).toEqual(['review-kanji']);
+      page.mark('review-kanji').click();
+      expect(page.now().texts).toEqual(['セイ', 'ショウ', 'いきる', 'う']);
+      expect(page.now().voiceKey).toBe('word:生');
+      expect(page.now().press).toBe(true);
+      page.mark('review-kanji').click();
+      expect(page.now()).toBe(null);
+    }
+    page.show(face('question', ''));
+    expect(page.marks()).toEqual([]);
+  });
+
   it('the app names the hidden word only while it is hidden', () => {
     const ask = vm.runInNewContext(
       corridorDeclarations('corridor.js', ['reviewAskedAnswer']) + ';reviewAskedAnswer',
