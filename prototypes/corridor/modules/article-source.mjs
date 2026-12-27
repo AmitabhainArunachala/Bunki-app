@@ -40,3 +40,32 @@ export function bindArticleBody(article, body) {
       articlePointer({ ...body, file: article.file }) !== articlePointer(article)) throw new Error('Preview identity changed');
   return Object.assign(article, body, { file: article.file });
 }
+
+// The word cutter drops the space between two Latin words, so "Rapyuta Robotics" was drawn as one. The article's own text
+// has it. It comes back where the page is drawn; the words, their numbers and all that is bound to them stay.
+const LATIN = /[!-~\p{Script=Latin}]/u;
+/** The numbers of the words that have such a space before them. */
+export function latinGaps(text, tokens) {
+  const gaps = [];
+  let at = 0;
+  for (const [i, { s }] of (tokens || []).entries()) {
+    if (!s) continue;
+    let start = at;
+    while (!text.startsWith(s, start) && /\s/u.test(text[start] || '')) start += 1;
+    if (!text.startsWith(s, start)) break; // the words go their own way from here
+    if (start > at && at && !text.slice(at, start).trim() && !/\n/u.test(text.slice(at, start)) &&
+        LATIN.test(text[at - 1]) && LATIN.test(text[start])) gaps.push(i);
+    at = start + s.length;
+  }
+  return gaps;
+}
+/** Puts them on a drawn page: between two boxes, so that a line may break there and no word grows. */
+export function latinSpaces(reader, p) {
+  for (const i of latinGaps(p.text || '', p.tokens)) {
+    let box = reader.querySelector(`.tok[data-index="${i}"]`);
+    if (!box) continue; // drawn within the word before it
+    while (box.parentElement !== reader && !box.previousSibling) box = box.parentElement;
+    box.before(' ');
+  }
+  return reader;
+}

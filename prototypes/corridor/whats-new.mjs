@@ -456,4 +456,14 @@ export const ROWS = Object.freeze([
     arrive: { press: '#paper-quest-learn' },
     land: { see: '.paper-quest .pq-head h2 .pq-en:last-child' },
   },
+  {
+    id: 'latin-spaces',
+    ja: '英字の名前に、あいだの空きがもどりました',
+    en: 'Names in Latin letters have their spaces again',
+    lineJa: '一部の記事で「RapyutaRobotics」のようにつながっていた名前が、もとの文のとおりに読めます。',
+    lineEn: 'In some articles a name such as "Rapyuta Robotics" stood as one word. It now reads as in the original.',
+    go: '?read=mext%3Ab_menu-houdou-2025-mext_00009&pl=latin-spaces',
+    arrive: { show: true },
+    land: { see: '#reader .tok[data-index="9"]' },
+  },
 ]);
