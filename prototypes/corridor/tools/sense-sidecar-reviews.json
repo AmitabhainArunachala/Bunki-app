@@ -1,0 +1,24 @@
+{
+ "schemaVersion": 1,
+ "about": "Reviewed senses entered by hand since the last full build of data/articles/senses.json, in the form of the builder's config (build-sense-sidecar.py, 'review'). Every build reads them after its config's own reviews, and tools/example-identity.test.mjs holds each one against the sidecar and its receipts.",
+ "review": [
+  {
+   "passage": "bunki-essay-n1-ise-time",
+   "index": 497,
+   "choice": "1546640:0",
+   "reason": "The lead's ruling of 2026-12-27, after a second reading of the saved-sentence mend: 〜にも注意がいる is 要る, 'to be needed'. A kana いる that follows no て is otherwise read as 居る, 'to be', which misleads here"
+  },
+  {
+   "passage": "bunki-graded-n3-feel-jingu-forest",
+   "index": 545,
+   "choice": "1546640:0",
+   "reason": "The lead's ruling of 2026-12-27, after a second reading of the saved-sentence mend: 〜にも注意がいる is 要る, 'to be needed'. A kana いる that follows no て is otherwise read as 居る, 'to be', which misleads here"
+  },
+  {
+   "passage": "wikinews:1403",
+   "index": 108,
+   "choice": "1316400:0",
+   "reason": "The lead's ruling of 2026-12-27, after a second reading of the saved-sentence mend: 白神山地につぐ三番目 is 次ぐ, 'to come next (to)'. Three entries are read つぐ and no rule chooses; the first, 注ぐ 'to pour', misleads here"
+  }
+ ]
+}

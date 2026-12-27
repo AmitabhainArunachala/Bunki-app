@@ -17,6 +17,7 @@ import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.
 import { validSaveMemory } from '../modules/save-places.mjs';
 import { bindArticleBody } from '../modules/article-source.mjs';
 import { owns } from '../modules/host.mjs';
+import { corridorDeclarations } from '../../../tools/corridor-declarations.mjs';
 
 const corridorPath = fileURLToPath(new URL('../corridor.js', import.meta.url));
 const source = readFileSync(corridorPath, 'utf8');
@@ -1330,6 +1331,8 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS',
     // PR-7 (learner_journey_20261121): explicit review start promotion helper called by captureStorePatch
     'savedItemNeedsStart', 'promoteSavedItem'), context);
+  // whether a capture's sentence is the word's own is asked of the dictionary module (wordStandsAt)
+  vm.runInContext(corridorDeclarations('modules/dictionary.mjs', ['wordStandsAt']), context);
   return { context, queued, acknowledge(save = true) {
     const next = queued.shift(); assert(next, 'An actual application action queued a save');
     const patch = next.produce(context.S);

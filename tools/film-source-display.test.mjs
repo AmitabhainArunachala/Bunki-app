@@ -106,7 +106,7 @@ test('A hidden film reference keeps both sides of the same sentence and their or
   const api = vm.runInNewContext(
     [
       corridorDeclarations('corridor.js', ['articleEnglish', 'ownSentenceExample']),
-      corridorDeclarations('modules/dictionary.mjs', ['findExamples']),
+      corridorDeclarations('modules/dictionary.mjs', ['findExamples', 'wordStandsAt']),
       corridorDeclarations('modules/word-entry.mjs', ['takenContext']),
       corridorDeclarations('modules/worlds.mjs', ['wwSentences']),
       '({ ownSentenceExample, findExamples, takenContext, wwSentences })',

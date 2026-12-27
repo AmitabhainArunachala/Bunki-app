@@ -74,7 +74,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
     declaration(dictionary,'CUT_WORDS'),
     'let ladderVisit=null;',
     ...allNames(host,'kataToHira markSenseContext ownSentenceExample calendarPlanForSentence renderSentenceTokens setReaderTake chromeKeepTarget'),
-    ...allNames(dictionary,'readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),
+    ...allNames(dictionary,'readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord wordStandsAt displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),
     ...allNames(worlds,'sentenceSource sentenceDoor renderSentenceNode'),
     fn(capture,'readerTakeCurrent'),
     ...['sentenceReaderGroups','joinedReaderTake'].filter(n=>host.includes('function '+n+'(')).map(n=>fn(host,n)),

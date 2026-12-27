@@ -885,6 +885,7 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C4.bunki-essay-n1-ise-time.78',
   'chromium/C.case.C4.bunki-essay-n1-ise-time.466',
   'chromium/C.case.C4.bunki-essay-n1-ise-time.479',
+  'chromium/C.case.C4.bunki-essay-n1-ise-time.497',
   'chromium/C.case.C4.bunki-essay-n1-ise-time.649',
   'chromium/C.case.C4.bunki-essay-n1-ise-time.786',
   'chromium/C.case.C4.bunki-essay-n1-kojiki-power.113',
@@ -999,6 +1000,7 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C4.bunki-graded-n3-feel-jingu-forest.170',
   'chromium/C.case.C4.bunki-graded-n3-feel-jingu-forest.322',
   'chromium/C.case.C4.bunki-graded-n3-feel-jingu-forest.328',
+  'chromium/C.case.C4.bunki-graded-n3-feel-jingu-forest.545',
   'chromium/C.case.C4.bunki-graded-n3-feel-jingu-forest.729',
   'chromium/C.case.C4.bunki-graded-n3-gratitude-week.116',
   'chromium/C.case.C4.bunki-graded-n3-gratitude-week.234',
@@ -1610,6 +1612,7 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C4.wikinews:1403.77',
   'chromium/C.case.C4.wikinews:1403.83',
   'chromium/C.case.C4.wikinews:1403.87',
+  'chromium/C.case.C4.wikinews:1403.108',
   'chromium/C.case.C4.wikinews:1403.115',
   'chromium/C.case.C4.wikinews:1403.126',
   'chromium/C.case.C4.wikinews:1403.129',
@@ -1671,8 +1674,9 @@ export const SENSE_CASE_IDS = Object.freeze([
 // M12 (2026-12-25): the 17 dictionary files follow their 684 new article entries, and the article files changed since then follow their
 // corrected readings; no file was added or taken out
 // Recomputed (2026-12-26) after 25 more article entries in the 17 dictionary files; every other entry unchanged
+// Recomputed (2026-12-27) after the three reviewed senses.json rows below (saved sentence); every other entry unchanged
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '3d5be6ad0cda04070bd2952c7c58f72b2931ecfa5bc2d1d86002b98a03bd948c';
+  '1101b31e6c4db5dee3513199f7192719cc16ce5732b0250aeb4a36ebd3771ed3';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -6607,7 +6611,9 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   // FULL-R1 D: Ladder's sidecar (a2c1776d: 28 reviewed rows for the two kantei actions articles, 3 re-sourced;
   // 384edc5d: 3 rows lead with their own gloss). Reviewed: the 28 rows are the C4 rows added above; no row removed
-  ['data/articles/senses.json', 'f15405331c149f313d6e1f3823ba9f7d90ecc769f979fed2980a030daf760387'],
+  // Saved sentence (2026-12-27): three rows reviewed by hand were added (注意がいる is 要る at bunki-essay-n1-ise-time 497 and
+  // bunki-graded-n3-feel-jingu-forest 545; 白神山地につぐ is 次ぐ at wikinews:1403 108); no row removed or changed
+  ['data/articles/senses.json', '21c498a866c350a7f5b2aae04b09b553b7170f22bcd6dc88fbfb51114257877c'],
   [
     'data/articles/sports-sports-b_menu-houdou-31-09-1420919_00007.json',
     '6089b5b024868e7e8df5b79f081d9d037b1a61bb67fd65258235dace5dc13a44',

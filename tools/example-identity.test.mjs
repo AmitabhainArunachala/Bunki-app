@@ -7,6 +7,7 @@ import { test } from 'vitest';
 import { EXAMPLE_MANIFEST_SHA256 } from '../prototypes/corridor/modules/example-evidence.mjs';
 import { shelfArticleMaterial } from '../prototypes/corridor/modules/shelf-evidence.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
+import { readerPlaces } from './reader-places.mjs';
 
 const data = (file) =>
   JSON.parse(readFileSync(new URL('data/' + file + '.json', CORRIDOR), 'utf8'));
@@ -85,7 +86,16 @@ const D = {
   passages: [],
 };
 const S = {};
-const env = { D, S, learnerSourceLabel: (p) => p.id, isBareReading: () => false };
+// The older tests here have no reader beside them: a place is what its token says (its tag, spelling, reading, sense).
+// The tests of the word at a place, further down, run the reader itself.
+const env = {
+  D,
+  S,
+  learnerSourceLabel: (p) => p.id,
+  isBareReading: () => false,
+  readingToken: (token) => token,
+  glossaryCrossRefPlan: () => null,
+};
 const api = runInNewContext(
   [
     corridorDeclarations('corridor.js', [
@@ -127,6 +137,10 @@ const api = runInNewContext(
       'readerTokenAt',
       'readerJoinedToken',
       'exampleOrder',
+      'wordStandsAt',
+      'READER_COMPOUND_POS',
+      'readerCompoundEnd',
+      'readerRenderedTokens',
     ]),
     '({inflateExampleToken,exampleIdentity,exampleTokenIsWord,bankExamplesFor,wordExamples,exampleOrder,ownSentenceExample})',
   ].join('\n'),
@@ -386,6 +400,354 @@ test('a saved word and an encounter only carry the context of the occurrence act
   } finally {
     D.passages = [];
   }
+});
+
+// The word at a place in an article. The reader itself answers here, over the real articles, the whole dictionary
+// with its details and the sense sidecar (tools/reader-places.mjs): what a tap opens there, and who keeps the sentence.
+const IRU = { id: 'いる', seq: '1577980', reading: 'いる' }; // 居る, "to be"; after the te-form "to be …-ing"
+const NEEDED = { id: 'いる', seq: '1546640', reading: 'いる' }; // 要る, "to be needed"
+const CURVE = 'bunki-read-n2-forgetting-curve';
+const NEWS = 'wikinews:1403';
+/** The sentence Save would keep for `word` at a place, as text, with the example desk and without: null where none. */
+const keptSentences = (word, id, at) =>
+  [true, false].map(
+    (desk) =>
+      readerPlaces()
+        .keeps(word, id, at, { desk })
+        ?.tokens.map((part) => part.s)
+        .join('') ?? null,
+  );
+
+test('after the te-form a kana いる is 居る: it keeps its sentence, and 要る opened from there gets none', () => {
+  const R = readerPlaces();
+  for (const [id, at, text] of [
+    [CURVE, 431, '済んでいます'],
+    [NEWS, 350, '禁止されている'],
+  ]) {
+    const door = R.door(id, at);
+    assert.equal(door.seq, IRU.seq, `${id} ${at}`);
+    assert.ok(door.te, 'the grammar names the entry: the auxiliary after the te-form');
+    const opened = R.opens(id, at);
+    assert.deepEqual([opened.id, opened.seq, opened.reading], ['いる', IRU.seq, 'いる']);
+    for (const kept of keptSentences(opened, id, at))
+      assert.ok(kept?.includes(text), `${id} ${at}: ${kept}`);
+    assert.equal(
+      R.keeps(opened, id, at).tokens[R.keeps(opened, id, at).targetOffset],
+      R.article(id).passage.tokens[at],
+    );
+    assert.deepEqual(keptSentences(NEEDED, id, at), [null, null], `要る at ${id} ${at}`);
+  }
+  // and so at every kana いる of these two articles: the word the reader opens there has its sentence, 要る none
+  let places = 0;
+  for (const id of [CURVE, NEWS]) {
+    R.article(id).passage.tokens.forEach((word, at) => {
+      if (word.b !== 'いる' || !/^[ぁ-ん]+$/u.test(word.s)) return;
+      assert.equal(R.door(id, at).seq, IRU.seq, `${id} ${at}`);
+      assert.ok(keptSentences(R.opens(id, at), id, at).every(Boolean), `${id} ${at} ${word.s}`);
+      assert.deepEqual(keptSentences(NEEDED, id, at), [null, null], `${id} ${at}`);
+      places += 1;
+    });
+  }
+  assert.ok(places >= 2, `${places} places`);
+});
+
+const REVIEWS = JSON.parse(
+  readFileSync(
+    new URL('../prototypes/corridor/tools/sense-sidecar-reviews.json', import.meta.url),
+    'utf8',
+  ),
+).review;
+
+test('a reviewed tag of the article comes before the reader’s door: 注意がいる is 要る, 白神山地につぐ is 次ぐ', () => {
+  const R = readerPlaces();
+  const tsugu = (seq) => ({ id: 'つぐ', seq, reading: 'つぐ' });
+  // without its tag the door reads a kana いる as 居る wherever it stands, and shows 注ぐ "to pour" for つぐ, the first
+  // of three entries read alike, which no rule chooses between
+  for (const [id, at, text, means, tagged, others] of [
+    ['bunki-essay-n1-ise-time', 497, '注意がいる', 'to be needed', NEEDED, [IRU]],
+    ['bunki-graded-n3-feel-jingu-forest', 545, '注意がいる', 'to be needed', NEEDED, [IRU]],
+    [
+      NEWS,
+      108,
+      '白神山地につぐ三番目',
+      'to follow',
+      tsugu('1316400'),
+      [tsugu('2145240'), tsugu('1251750')],
+    ],
+  ]) {
+    const door = R.door(id, at);
+    assert.deepEqual([door.seq, door.sense?.why], [tagged.seq, ['sidecar:review']], `${id} ${at}`);
+    assert.equal(R.meaning(id, at), means);
+    const opened = R.opens(id, at);
+    assert.deepEqual([opened.id, opened.seq], [tagged.id, tagged.seq]);
+    for (const kept of keptSentences(opened, id, at))
+      assert.ok(kept?.includes(text), `${id} ${at}: ${kept}`);
+    for (const other of others) {
+      assert.deepEqual(keptSentences(other, id, at), [null, null], `${other.seq} at ${id} ${at}`);
+    }
+    assert.ok(
+      REVIEWS.some((r) => r.passage === id && r.index === at),
+      'a tag entered by hand',
+    );
+  }
+});
+
+test('a review entered by hand stands where a rebuild of the sidecar reads it, in the sidecar and in its receipts', () => {
+  const sidecar = data('articles/senses').articles;
+  const receipts = JSON.parse(
+    readFileSync(
+      new URL('../prototypes/corridor/tools/sense-sidecar-receipts.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  assert.ok(REVIEWS.length >= 3);
+  for (const { passage, index, choice, reason } of REVIEWS) {
+    const [seq, k] = choice.split(':');
+    assert.deepEqual(sidecar[passage]?.[index], [seq, Number(k), 'review'], `${passage} ${index}`);
+    const told = receipts.tasks.filter((task) => task.passage === passage && task.index === index);
+    assert.equal(told.length, 1, `${passage} ${index}`);
+    assert.deepEqual(
+      [told[0].source, told[0].review.choice, told[0].review.reason],
+      ['review', choice, reason],
+    );
+    assert.ok(reason.length > 40, 'the reason is said');
+  }
+  // the builder reads that file on every build, after its config's own reviews
+  const builder = readFileSync(
+    new URL('../prototypes/corridor/tools/build-sense-sidecar.py', import.meta.url),
+    'utf8',
+  );
+  assert.match(builder, /REVIEWS = HERE \/ 'sense-sidecar-reviews\.json'/u);
+  assert.match(builder, /for review in config\.get\('review', \[\]\) \+ later:/u);
+  assert.equal(
+    receipts.tally.review,
+    receipts.tasks.filter((task) => task.source === 'review').length,
+  );
+});
+
+test('a sense that only comes first among several entries decides nothing: なる in 複合遺産24となる', () => {
+  const R = readerPlaces();
+  assert.deepEqual(
+    R.article(NEWS)
+      .passage.tokens.slice(87, 91)
+      .map((part) => part.s),
+    ['遺産', '24', 'と', 'なる'],
+  );
+  const door = R.door(NEWS, 90);
+  // four entries are read なる (成る "to become", 鳴る "to sound", 生る "to bear fruit", 為る); no rule and no tag chooses
+  assert.equal(door.seq, undefined);
+  assert.deepEqual([door.sense.why, door.sense.entries], [[], 4]);
+  const entries = [...new Set(door.sense.candidates.map(([seq]) => seq))];
+  assert.equal(entries.length, 4);
+  assert.equal(entries[0], door.sense.seq);
+  // so no entry opened from the list by its number is given the sentence, the first one no more than the others
+  for (const seq of entries) {
+    assert.deepEqual(
+      keptSentences({ id: 'なる', seq, reading: 'なる' }, NEWS, 90),
+      [null, null],
+      seq,
+    );
+  }
+  // the word as the card itself shows and saves it (the quick dictionary's なる, no entry named) is the tapped word
+  const opened = R.opens(NEWS, 90);
+  assert.equal(opened.seq, undefined);
+  for (const kept of keptSentences(opened, NEWS, 90))
+    assert.ok(kept?.includes('複合遺産24となる'), kept);
+});
+
+test('a kana word two entries share is proved by nothing but a tag of the article, with the reader’s own door', () => {
+  const R = readerPlaces();
+  const study = { id: 'ならう', seq: '1333070', reading: 'ならう' }; // 習う
+  const copy = { id: 'ならう', seq: '1599680', reading: 'ならう' }; // 倣う
+  const plain = token('ならう', 'ならう', 'ならう', '動詞');
+  R.add({ id: 'test:bare', tokens: [plain, token('。', '')] });
+  R.add({ id: 'test:tagged', tokens: [{ ...plain, seq: copy.seq }, token('。', '')] });
+  // no sentence is better than a wrong one: the same spelling proves nothing, for either entry
+  assert.deepEqual(keptSentences(study, 'test:bare', 0), [null, null]);
+  assert.deepEqual(keptSentences(copy, 'test:bare', 0), [null, null]);
+  assert.deepEqual(keptSentences(copy, 'test:tagged', 0), ['ならう。', 'ならう。']);
+  assert.deepEqual(keptSentences(study, 'test:tagged', 0), [null, null]);
+  // an entry the article itself names for the token comes before the reader's door: alone, the door reads this いる as 居る
+  const iru = token('いる', 'いる', 'いる', '動詞');
+  const money = (id, last) => ({
+    id,
+    tokens: [token('金', 'かね'), token('が', ''), last, token('。', '')],
+  });
+  R.add(money('test:door', iru));
+  R.add(money('test:tag', { ...iru, seq: NEEDED.seq }));
+  assert.equal(R.door('test:door', 2).seq, IRU.seq);
+  assert.deepEqual(keptSentences(IRU, 'test:door', 2), ['金がいる。', '金がいる。']);
+  assert.deepEqual(keptSentences(NEEDED, 'test:tag', 2), ['金がいる。', '金がいる。']);
+  assert.deepEqual(keptSentences(IRU, 'test:tag', 2), [null, null]);
+});
+
+test('a card is offered "this sentence" only where its word stands', () => {
+  const R = readerPlaces();
+  const may = R.reader.wordMayKeepSentence;
+  assert.equal(typeof may, 'function', 'the context picker has a question to ask');
+  R.article(NEWS);
+  const there = { passage: NEWS, index: 350 };
+  assert.equal(may({ t: 'word', ...IRU }, there), true);
+  // 要る opened at 禁止されている is not given that sentence back through the place it was opened from
+  assert.equal(may({ t: 'word', ...NEEDED }, there), false);
+  assert.equal(may({ t: 'word', ...NEEDED }, { passage: NEWS, index: 351 }), false); // 。 is no word
+  // an article whose text is not at hand cannot be asked: only the place the card itself was saved from counts
+  const away = { passage: 'test:not-loaded', index: 4 };
+  assert.equal(may({ t: 'word', ...IRU }, away), false);
+  assert.equal(may({ t: 'word', ...IRU }, away, { passage: 'test:not-loaded', index: 4 }), true);
+  assert.equal(may({ t: 'word', ...IRU }, away, { passage: 'test:not-loaded', index: 5 }), false);
+});
+
+test('a card’s context control never writes a place that is not its word’s own', async () => {
+  const R = readerPlaces();
+  const ISE = 'bunki-essay-n1-ise-time';
+  const FOREST = 'bunki-graded-n3-feel-jingu-forest';
+  for (const id of [NEWS, ISE, FOREST]) R.article(id);
+  const part = (tag, cls, text) => ({
+    tag,
+    cls,
+    text,
+    children: [],
+    dataset: {},
+    append(...parts) {
+      this.children.push(...parts);
+    },
+    addEventListener(_type, press) {
+      this.press = press;
+    },
+    querySelectorAll() {
+      return this.children;
+    },
+  });
+  const S = { taken: [] };
+  const renderContextPicker = new Function(
+    'S',
+    'el',
+    'withEn',
+    'biLabel',
+    'trayItemPending',
+    'recordWritable',
+    'commitStorePatch',
+    'wordCaptureState',
+    'wordMayKeepSentence',
+    `${corridorDeclarations('corridor.js', ['renderContextPicker'])}; return renderContextPicker;`,
+  )(
+    S,
+    part,
+    (node) => node,
+    (tag, cls, _ja, en) => part(tag, cls, en),
+    new Set(),
+    () => true,
+    async (patch) => !!Object.assign(S, patch(S)),
+    () => 'taken',
+    R.reader.wordMayKeepSentence,
+  );
+  /** The control as the card of 要る shows it when its page is opened from `from`: its chips, by what they keep. */
+  const control = (from) => {
+    const sheet = part('div');
+    renderContextPicker(
+      sheet,
+      { t: 'word', ...NEEDED, from },
+      { currentSurface: () => true, onSaved() {}, onFailed() {} },
+    );
+    const chips = sheet.children[0]?.children.find((row) => row.cls === 'chips')?.children ?? [];
+    return new Map(chips.map((chip) => [chip.dataset.ctxScope, () => chip.press()]));
+  };
+  // the card of 要る, saved at 注意がいる (Ise 497) with that sentence
+  const own = { p: ISE, i: 497 };
+  const card = (scope) => ({
+    t: 'word',
+    id: 'いる',
+    entrySeq: NEEDED.seq,
+    cueReading: 'いる',
+    from: { passage: ISE, index: 497 },
+    ...(scope ? { ctx: { ...own, scope } } : {}),
+  });
+  // … is opened at 禁止されている (news 350), the place of 居る. What the card carries still shows, lit; pressing it
+  // leaves the card's own sentence where it is, and no other reach of this place is offered
+  const there = { passage: NEWS, index: 350 };
+  for (const scope of ['sent', 'para']) {
+    S.taken = [card(scope)];
+    const chips = control(there);
+    assert.deepEqual([...chips.keys()], ['word', scope]);
+    await chips.get(scope)();
+    assert.deepEqual(S.taken[0].ctx, { ...own, scope }, `the lit "${scope}" chip, pressed`);
+  }
+  // it can be shed there, and then nothing of this place is offered
+  await control(there).get('word')();
+  assert.equal(S.taken[0].ctx, undefined);
+  assert.equal(control(there).size, 0);
+  // at a place of its own (注意がいる in the forest text, 545) the card may take that sentence instead
+  S.taken = [card('sent')];
+  const chips = control({ passage: FOREST, index: 545 });
+  assert.deepEqual([...chips.keys()], ['word', 'sent', 'para']);
+  await chips.get('para')();
+  assert.deepEqual(S.taken[0].ctx, { p: FOREST, i: 545, scope: 'para' });
+});
+
+test('the sentence’s own page is opened for the word itself: its entry and reading travel along', () => {
+  const opened = [];
+  const { sentenceDoor, appendReviewSentence } = new Function(
+    'el',
+    'tx',
+    'go',
+    `${corridorDeclarations('modules/worlds.mjs', ['sentenceDoor'])}
+    ${corridorDeclarations('corridor.js', ['appendReviewSentence'])}
+    return { sentenceDoor, appendReviewSentence };`,
+  )(
+    () => ({
+      setAttribute() {},
+      addEventListener(_type, press) {
+        this.press = press;
+      },
+    }),
+    (_ja, en) => en,
+    (node) => opened.push(node),
+  );
+  const ex = {
+    tokens: [token('済ん', 'すん'), token('で', ''), token('い', 'い')],
+    passage: CURVE,
+    start: 429,
+  };
+  const press = (word) => {
+    sentenceDoor(ex, word, 2).press({ stopPropagation() {} });
+    const { target, targetWord, targetOffset, passage, start } = opened.pop();
+    return { target, targetWord, targetOffset, passage, start };
+  };
+  const place = { targetOffset: 2, passage: CURVE, start: 429 };
+  // from the page of 居る: Save on the sentence's page keeps 居る, not the quick dictionary's いる, 要る "to be needed"
+  assert.deepEqual(press({ t: 'word', ...IRU }), {
+    target: 'いる',
+    targetWord: { seq: IRU.seq, reading: 'いる' },
+    ...place,
+  });
+  // from a saved card in review, through the caller Review itself uses: the card, not its spelling alone
+  const line = {
+    append(door) {
+      this.door = door;
+    },
+  };
+  appendReviewSentence(
+    line,
+    ex,
+    { t: 'word', id: 'いる', entrySeq: IRU.seq, cueReading: 'いる' },
+    2,
+    0,
+  );
+  line.door.press({ stopPropagation() {} });
+  assert.deepEqual(
+    (({ target, targetWord, targetOffset }) => ({ target, targetWord, targetOffset }))(
+      opened.pop(),
+    ),
+    { target: 'いる', targetWord: { seq: IRU.seq, reading: 'いる' }, targetOffset: 2 },
+  );
+  // a spelling alone, and a word that names no entry, stay the quick dictionary's word
+  assert.deepEqual(press('いる'), { target: 'いる', targetWord: undefined, ...place });
+  assert.deepEqual(press({ t: 'word', id: '時間' }), {
+    target: '時間',
+    targetWord: undefined,
+    ...place,
+  });
 });
 
 test('a cached row cannot prove that the written form belongs only to that entry', () => {
