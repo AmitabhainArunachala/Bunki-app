@@ -121,7 +121,7 @@ const CUT_YASOBU = '["遊ぶ","あそぶ","to play; to spend time pleasantl",5]'
  * X-9 is measured the same way on both sides — and exposes that one writer and nothing else. */
 const BRIDGE = `
 window.__HFIX2B__ = {
-  markNotYet: (id, reading) => correctDepth({ t: 'word', id, reading }, 'not-yet'),
+  markNotYet: (id, reading) => (typeof alsoSayDepth === 'function' ? alsoSayDepth : correctDepth)({ t: 'word', id, reading }, 'not-yet'),
 };`;
 
 const engines = process.env.KAIRO_BROWSER === 'chromium' ? { chromium }
