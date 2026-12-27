@@ -1003,7 +1003,7 @@ try {
           }, '#chrome-keep');
           const wordPage = async () => {
             await story(0);
-            await climbAt(() => tap('#reader .tok[data-prose-label="大臣"]'));
+            await climbAt(() => tap('#reader .tok[data-prose-label="総理大臣"][data-index="12"][data-index-end="13"]'));
             await page.locator('#mini button.mini-word').waitFor();
             await tap('#mini button.mini-word');
             await page.locator('#sheet .sheet-bar').waitFor();
