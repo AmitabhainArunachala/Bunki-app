@@ -396,6 +396,122 @@ test('the Speak tutor is told the learner’s level (none chosen: none)', () => 
   expect(levelApp(null)('speakHost().level()')).toBeNull();
 });
 
+/** The tutor's own surfaces with a made-up tutor: what each one sends it. Nothing leaves this test. */
+const TUTOR_LEVEL = ['chosenLevelLine', 'aiQuizAsk', 'readingAtLevel', 'readingStart'];
+function tutorPage(level, readingSettings = null) {
+  const sent = [];
+  const nodes = [];
+  const el = (tag, cls = '', textContent = '') => {
+    const node = { tag, cls, textContent, children: [], dataset: {}, on: {}, isConnected: true };
+    Object.assign(node, {
+      append: (...rows) => node.children.push(...rows),
+      setAttribute() {},
+      addEventListener: (kind, run) => (node.on[kind] = run),
+    });
+    nodes.push(node);
+    return node;
+  };
+  const quiz = Array(5).fill({ q: '問', opts: ['a', 'b', 'c', 'd'], right: 0, why: 'why' });
+  const S = {
+    taken: [{ t: 'word', id: '学校' }],
+    aiQuiz: null,
+    aiReading: null,
+    aiReadings: [],
+    readingSettings,
+  };
+  const defaults = {
+    genre: 'explainer',
+    interests: [],
+    startingLevel: null,
+    challenge: 'comfortable',
+  };
+  const context = vm.createContext({
+    S,
+    D: { passages: [], libraryDiscoverable: () => true },
+    el,
+    biLabel: (tag, cls, ja, en) => el(tag, cls, en),
+    withEn: (node) => node,
+    tx: (ja, en) => en,
+    ROOM_NAMES: { rooms: { airead: ['読み物', 'Reading'] } },
+    learnerLevel: () => level,
+    aiKey: () => 'made-up',
+    aiAsk: async (system, user, meta) => {
+      sent.push({ system, user, surface: meta.surface });
+      return meta.surface === 'quiz' ? JSON.stringify(quiz) : '';
+    },
+    generatePersonalReading: async (settings) => sent.push({ surface: 'reading', settings }),
+    commitStorePatch: async (patch) => Object.assign(S, patch(S)),
+    readingModule: { readingSettings: (raw) => ({ ...defaults, ...raw }) },
+    aiReadingJob: null,
+    aiReadingNotice: '',
+    recordWritable: () => true,
+    recordEpoch: 1,
+    canonicalRecordJson: JSON.stringify,
+    kagamiLevel: (n) => (n ? `N${n}` : null),
+    wordArchiveRef: () => 'word:made-up',
+    aiSheetNotes: new Map(),
+    aiLastReply: async () => null,
+    aiSheetTurn: () => 1,
+    aiSheetSettle: () => {},
+  });
+  vm.runInContext(
+    [
+      corridorDeclarations('corridor.js', [
+        'aiQuizPending',
+        'aiQuizStarting',
+        'aiQuizStart',
+        'renderAiReading',
+        'sentenceReadingOptions',
+      ]),
+      corridorDeclarations(
+        'modules/teacher.mjs',
+        ['aiQuizParse', 'renderAiExamples', ...TUTOR_LEVEL],
+        TUTOR_LEVEL,
+      ),
+      'aiQuizCommit = async () => true;',
+    ].join('\n'),
+    context,
+  );
+  const run = (code) => vm.runInContext(code, context);
+  const byId = (id) => nodes.find((node) => node.id === id);
+  return { S, sent, nodes, run, el, byId };
+}
+
+test('the tutor’s quiz and its examples are written at the chosen level; no level, none is named', async () => {
+  for (const level of ['N5', 'N2', null]) {
+    const { sent, nodes, run } = tutorPage(level);
+    await run('aiQuizStart()');
+    run('renderAiExamples(el("div"), { id: "学校" }, { r: "がっこう", jlpt: 5, m: ["school"] })');
+    await nodes.find((node) => node.textContent === 'write examples at my level').on.click();
+    expect(sent.map((row) => row.surface)).toEqual(['quiz', 'examples']);
+    for (const { user } of sent) {
+      if (level) expect(user).toContain(`Level the learner has chosen: ${level}.`);
+      else expect(user).not.toContain('has chosen');
+    }
+  }
+});
+
+test('Your reading starts at the chosen level and follows it, until another is chosen there', async () => {
+  const start = async (level, settings) => {
+    const page = tutorPage(level, settings);
+    page.run('renderAiReading(el("main"))');
+    const select = page.byId('airead-startingLevel');
+    const shown = select.children.find((option) => option.value === select.value).textContent;
+    await page.byId('airead-make').on.click();
+    return [
+      shown,
+      page.sent[0].settings.startingLevel,
+      page.S.readingSettings.startingLevel,
+      page.run('sentenceReadingOptions(null).startingLevel'),
+    ];
+  };
+  // what the page shows, what the tutor is asked for, what is kept as the learner's own choice, what practice goes on with
+  expect(await start('N3', null)).toEqual(['Your level (N3)', 'N3', null, 'N3']);
+  expect(await start('N1', { startingLevel: null })).toEqual(['Your level (N1)', 'N1', null, 'N1']);
+  expect(await start('N3', { startingLevel: 'N5' })).toEqual(['N5', 'N5', 'N5', 'N5']);
+  expect((await start(null, null)).slice(1)).toEqual([null, null, null]);
+});
+
 test('a word page’s sentences nearest the level first, behind his article’s own sentence; nothing removed', () => {
   // the word itself (開催, N1) is not what makes a sentence hard: its other content words are
   const line = (id, other) => ({

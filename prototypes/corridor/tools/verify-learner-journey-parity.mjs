@@ -1351,6 +1351,7 @@ const CASES = [
         aiReadingNotice: '',
         aiReadingSegments: (s) => [s],
         generatePersonalReading: async () => {},
+        readingStart: () => ['指定なし', 'Not set'],
         readingModule: {
           readingSettings: (x) => x || { interests: [], startingLevel: '', genre: 'explainer', length: 'short', register: 'neutral', challenge: 'comfortable' },
           describeReadingSettings: () => '',

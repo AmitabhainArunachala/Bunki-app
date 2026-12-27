@@ -361,6 +361,16 @@ export const ROWS = Object.freeze([
     land: { see: 'main [data-glevel][aria-pressed="true"]' },
   },
   {
+    id: 'tutor-level',
+    ja: '先生も、選んだレベルで',
+    en: 'The tutor writes at your level',
+    lineJa: '先生の小テスト、例文、あなたのための読み物が、選んだレベルに合わせて書かれます。ここの「希望の出発点」には選んだレベルが出ていて、レベルを変えると一緒に変わります。別のレベルを選べば、それが使われます。',
+    lineEn: 'The tutor’s quiz, its example sentences and the articles it writes for you now keep to your level. The starting difficulty here shows that level and changes with it. Choose another one and that is used instead.',
+    go: '?room=shelf&pl=tutor-level',
+    arrive: { press: '#airead-link' },
+    land: { see: '#airead-startingLevel' },
+  },
+  {
     id: 'level-rooms',
     ja: 'レッスンも単語帳も、選んだレベルから',
     en: 'Lessons and decks start at your level',

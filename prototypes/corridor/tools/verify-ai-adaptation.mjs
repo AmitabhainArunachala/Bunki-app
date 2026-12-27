@@ -276,12 +276,16 @@ try {
     await importFixture('selected-n1-unassessed', fixture(words.n1));
     const tutor = await wordRequest();
     check('selected N1 cards without judged evidence remain four sparse dimensions', () => assert.ok(teaching(tutor).bands.every((entry) => entry.evidence === 'sparse' && entry.workingBand === null && entry.cells.length === 0)));
+    // M10 · the level chosen for the app reaches the tutor from its three writing surfaces; it is set for these requests alone
+    await page.evaluate(() => localStorage.setItem('kairo-exam-level-v1', 'N3'));
+    const told = (request) => request.body.messages.at(-1).content.includes('Level the learner has chosen: N3.');
     await openWord(words.unknown);
     let before = learning(await readAppRecord(page));
     const examples = await send('examples', () => page.locator('#sheet .ai-ask').filter({ hasText: 'write examples at my level' }).click());
     await page.locator('#sheet .ai-ex').first().waitFor();
     const learningAfterExamples = learning(await readAppRecord(page));
     check('unknown source word classification stays unknown in actual examples request', () => assert.ok(examples.body.messages.at(-1).content.includes('Source word JLPT classification: not recorded')));
+    check('examples are asked for at the chosen level', () => assert.ok(told(examples)));
     check('examples guidance cannot grade or capture', () => assert.deepEqual(learningAfterExamples, before));
     await page.screenshot({ path: resolve(out, 'examples-mobile.png'), fullPage: true });
     await openShelf(); await visitRecord(page);
@@ -289,11 +293,18 @@ try {
     const quiz = await send('quiz', () => page.locator('#aiq-start').click());
     await page.locator('.aiq-q').waitFor();
     const learningAfterQuiz = learning(await readAppRecord(page));
+    check('the quiz is asked for at the chosen level', () => assert.ok(told(quiz)));
     check('quiz request uses the vector without a scheduled grade', () => { teaching(quiz); assert.deepEqual(learningAfterQuiz, before); });
     await openShelf(); await openShelfDoor(page, '#airead-link');
     before = learning(await readAppRecord(page));
+    const startsAt = await page.locator('#airead-startingLevel option:checked').textContent();
     const reading = await send('reading', () => page.locator('#airead-make').click());
     const readState = await waitForAppRecord(page, (record) => !!record.aiReading);
+    check('Your reading starts at the chosen level and keeps no choice of its own', () => {
+      assert.equal(startsAt, 'Your level (N3)'); assert.equal(JSON.parse(reading.body.messages.at(-1).content).startingLevel, 'N3');
+      assert.equal(readState.readingSettings.startingLevel, null);
+    });
+    await page.evaluate(() => localStorage.removeItem('kairo-exam-level-v1'));
     check('reading keeps its version 1 learner brief and creates no review debt', () => {
       assert.ok(!reading.body.system.includes(LABEL)); assert.equal(JSON.parse(reading.body.messages.at(-1).content).schemaVersion, 1);
       assert.deepEqual(learning(readState), before);
