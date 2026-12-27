@@ -223,7 +223,8 @@ function freshHub(previous) {
     .map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   for (const h of window.__paintedDriftHubs) {
     const age = now - h.at;
-    if (!(age >= 0 && age < 220) || !(h.alpha >= 0.04) || h.label !== previous.label) continue;
+    if (!(age >= 0 && age < 220) || !(h.alpha >= 0.04)) continue;
+    if (previous.label !== null && h.label !== previous.label) continue;
     // A family can cover one side of a sun. Stay inside its 34 px door
     // radius and outside the near-miss allowance of every family member.
     const offsets = previous.x != null ? [[previous.x - h.x, previous.y - h.y]] :
@@ -240,8 +241,14 @@ function freshHub(previous) {
   return null;
 }
 async function visibleHub(previous = { label: '一' }) {
+  const started = performance.now();
   const point = await page.waitForFunction(freshHub, previous, { timeout: 3000 });
-  try { return await point.jsonValue(); } finally { await point.dispose(); }
+  try {
+    const hub = await point.jsonValue();
+    const elapsedMs = performance.now() - started;
+    assert(elapsedMs <= 3000, 'visible hub is observed within three seconds');
+    return { ...hub, elapsedMs };
+  } finally { await point.dispose(); }
 }
 // At the home position both suns are obscured by the 外出 family.
 // Bring 一 into the field with a single drag on open water. The camera
@@ -385,6 +392,8 @@ async function stageHubBloom(name) {
   await boot(1729);
   const trace = { name, seed: 1729, actions: [] };
   stagings.push(trace);
+  trace.openingHub = await page.evaluate(freshHub, { label: null });
+  trace.openingReachable = trace.openingHub !== null;
   await panToHub(trace);
   await tapMember('#drift-layer .word', '外出', trace);
   await page.waitForTimeout(600);

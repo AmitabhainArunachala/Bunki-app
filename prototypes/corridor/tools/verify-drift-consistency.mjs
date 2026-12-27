@@ -387,7 +387,7 @@ const scaleSurfaceFacts = () => page.evaluate(() => ({
 const settledSky = async (label) => {
   // Observe the existing inertia/glide until it actually rests; never freeze
   // physics or set a camera. Equality through the crossing remains exact.
-  const stability = [], stabilityStarted = Date.now();
+  const stability = [], stabilityStarted = performance.now();
   let facts = await scaleSurfaceFacts(), equalSamples = 0;
   for (let n = 0; n < 40 && equalSamples < 2; n++) {
     await page.waitForTimeout(100);
@@ -396,9 +396,10 @@ const settledSky = async (label) => {
     equalSamples = isDeepStrictEqual(next.place, facts.place) ? equalSamples + 1 : 0;
     facts = next;
   }
-  assert(equalSamples >= 2 && facts.place?.camera, 'natural camera reaches a stable precondition within four seconds');
+  const elapsed = performance.now() - stabilityStarted;
+  assert(elapsed <= 4000 && equalSamples >= 2 && facts.place?.camera, 'natural camera reaches a stable precondition within four seconds');
   assert.equal(facts.centre, label, 'the original held centre is current');
-  return { facts, stability, stabilityDurationMs: Date.now() - stabilityStarted };
+  return { facts, stability, stabilityDurationMs: elapsed };
 };
 const beginScaleSpread = async (label) => {
   const { facts, stability, stabilityDurationMs } = await settledSky(label);

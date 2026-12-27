@@ -3027,7 +3027,10 @@ try {
         }) && Object.keys(absent).length === 3 && Object.values(absent).every((c) => c.glyph && !c.annotated && !c.unmountedForStructuralCase &&
           c.canonical.has === false && c.canonical.reading === '' && c.caption === SKY_FIXTURE_CAPTION), { named, unmounted, absent });
       check('G3.sky-ownership.fixture', 'actual glyphs and exact 誇り use clear controlled geometry; only the tested pair owns each admitted point',
-        Object.values(cases).every((c) => c.lifecycle?.admitted && c.opened.cover && c.opened.target && c.appTransformMounted && c.glyph && c.cover === '誇り' && c.later && !c.stacked && c.visiblyMounted && c.coverFree && c.coverOpacity > 0 &&
+        Object.values(cases).every((c) => c.lifecycle?.admitted &&
+          Number.isFinite(c.lifecycle.elapsed) && Number.isFinite(c.lifecycle.targetElapsed) &&
+          c.lifecycle.elapsed >= 0 && c.lifecycle.elapsed <= c.lifecycle.targetElapsed && c.lifecycle.targetElapsed <= 5000 &&
+          c.opened.cover && c.opened.target && c.appTransformMounted && c.glyph && c.cover === '誇り' && c.later && !c.stacked && c.visiblyMounted && c.coverFree && c.coverOpacity > 0 &&
           c.glyphOpacity > 0 && c.admitted && c.restored) && said.annotated && brush.annotated && !bare.annotated &&
           Object.values(captions).every((c) => c.selected?.gap >= 4 && c.selected.side.admitted && c.captionOpacity === '0'), cases);
       check('G3.sky-ownership.centre', 'each exact glyph owns its printed centre above the later 誇り, annotated or not',
