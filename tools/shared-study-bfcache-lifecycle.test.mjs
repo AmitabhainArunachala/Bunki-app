@@ -356,6 +356,11 @@ if (!vm.SourceTextModule) {
           };
         },
       },
+      'card-keys.mjs': {
+        keepCardKeys() {
+          throw Error('a deck frame keeps every key');
+        },
+      },
       // The frame links these by name; only the SRS Study Room (?room=1) draws Study's own lines with them.
       'interface-language.mjs': {
         renderInterfacePair() {
