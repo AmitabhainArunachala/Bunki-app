@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { expect, test } from 'vitest';
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, CORRIDOR), 'utf8'));
@@ -833,6 +834,51 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
   expect(stars(null).slice(-2)).toEqual(['飲酒', '飲み物']);
   expect(stars('N5').slice(-2)).toEqual(['飲み物', '飲酒']);
   expect(stars('N5', [[Date.now(), 'word:換算', 1]])[0]).toBe('換算');
+});
+
+test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
+  const under = (level, ch, limit) => {
+    // as the app builds it: the graded words first, the easiest level first, then the shorter ones
+    const rank = (w) =>
+      (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
+    const kanjiWords = {
+      [ch]: [...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)])]
+        .filter((w) => w.includes(ch))
+        .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)),
+    };
+    const context = vm.createContext({
+      D: { ...D, kanjiWords },
+      learnerGlosses,
+      learnerLevel: () => level,
+    });
+    vm.runInContext(
+      [
+        corridorDeclarations('corridor.js', ['livingWorldHost']),
+        corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
+        corridorDeclarations('modules/learner.mjs', [
+          'listedLevelNumber',
+          'levelDistance',
+          'nearLevelFirst',
+        ]),
+      ].join('\n'),
+      context,
+    );
+    return [...vm.runInContext('livingWorldHost()', context).findWords(ch, limit)];
+  };
+  const level = (word) => D.words[word]?.jlpt ?? (Number(D.dict[word].jlpt?.slice(1)) || null);
+  const words = (rows) => rows.map((row) => row.word);
+  expect(words(under(null, '生'))).toEqual(['先生', '学生', '生徒']);
+  expect(words(under('N5', '生')).map(level)).toEqual([5, 5, 5]);
+  expect(words(under('N1', '生')).map(level)).toEqual([1, 1, 1]);
+  for (const want of ['N5', 'N4', 'N3', 'N2', 'N1']) {
+    const away = words(under(want, '生', 40)).map((w) =>
+      level(w) ? Math.abs(level(w) - want.slice(1)) : 9,
+    );
+    expect(away, want).toEqual([...away].sort((a, b) => a - b));
+  }
+  // the same words, each with its reading and meaning, in another order
+  const all = (want) => under(want, '生', 999).map((row) => JSON.stringify(row));
+  expect(all('N1').sort()).toEqual(all(null).sort());
 });
 
 /** The real page of the older news over the real archive, with the smallest page that keeps what is put on it. */

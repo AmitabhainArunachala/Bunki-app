@@ -379,6 +379,16 @@ export const ROWS = Object.freeze([
     land: { see: '#shelf-reading-results .story-lead' },
   },
   {
+    id: 'living-words',
+    ja: '漢字の世界のことばも、選んだレベルから',
+    en: 'Words at your level inside a kanji',
+    lineJa: '漢字のページで「部品と練習」を押し、「しくみ」を開くと、その漢字を使うことばが、選んだレベルに近いものから出ます。レベルを選んでいなければ、今までどおりやさしいものからです。',
+    lineEn: 'On a kanji’s page, press Parts and practice, then How it’s built. The words with that kanji now start with the ones nearest your level. With no level chosen, they start with the easiest, as before.',
+    go: '?kanji=%E7%94%9F&pl=living-words',
+    arrive: { show: true },
+    land: { see: '#sheet button[data-living-world]' },
+  },
+  {
     id: 'archive-level',
     ja: '古いニュースにも、レベルに近い記事',
     en: 'Older news near your level',
