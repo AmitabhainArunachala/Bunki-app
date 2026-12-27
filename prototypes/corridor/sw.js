@@ -248,6 +248,7 @@ const SHELL = [
   'decks/player/shared-frame.html',
   'decks/player/shared-frame.mjs',
   // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
+  'decks/player/card-keys.mjs',
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
   'modules/grammar-definition.mjs',

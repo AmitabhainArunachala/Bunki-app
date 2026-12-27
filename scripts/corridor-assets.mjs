@@ -179,6 +179,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/player/shared-mount.mjs',
   'decks/player/shared-frame.mjs',
   'decks/player/shared-frame.html',
+  'decks/player/card-keys.mjs',
   'decks/player/room-skin.mjs',
   'decks/player/room-skin.css',
   'decks/player/player.css',

@@ -132,6 +132,7 @@ async function mountedBy(platform, { points = [], definitions } = {}) {
       bindStudyPresentation: (backend) => backend,
       bindSharedStudyViewport: () => () => {},
     },
+    './card-keys.mjs': { keepCardKeys() {} },
     '../../shared-study-content.mjs': {
       moduleForSharedDeck: (id) => id,
       sharedDictionaryBuild: () => ({}),
