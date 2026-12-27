@@ -4,7 +4,7 @@ import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
-import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions } from './modules/lookup-rows.mjs';
+import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
@@ -45172,16 +45172,13 @@ function renderSearchPage(main) {
       return;
     }
     if (!q) { results.textContent = ''; return; }
-    const found = searchResults(q).slice(0, 24);
-    // nothing found says so; under it, the words the search probably meant (searchNearMisses), as ordinary rows
-    const hits = found.length ? found : searchNearMisses(q);
-    const message = found.length ? '' : hits.length
-      ? tx('見つからない。もしかして：', 'Nothing found. Did you mean:')
-      : tx('見つからない。', 'Nothing found.');
-    presentResults({ el, results, input, hits, message, open(node, options) {
+    const found = searchResults(q).slice(0, 24); // asks the full dictionary: only after this can it be known to be opening
+    const opening = dictionaryComposing || dictionaryQueryOpening(q);
+    presentResults({ el, results, input, ...searchAnswer({ tx, found, opening, near: () => searchNearMisses(q) }), open(node, options) {
       S.navQ = input.value;
       go(node, options);
     } });
+    enter.answered(q, opening);
   };
   skipOpener.addEventListener('click', () => {
     const state = skipState();
@@ -45222,12 +45219,7 @@ function renderSearchPage(main) {
     }
     paint();
   });
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') {
-      const first = results.querySelector('.nav-search-row, .skip-hit');
-      if (first) first.click();
-    }
-  });
+  const enter = firstRowOnEnter(input, results, dictionaryQueryOpening);
   wrap.append(input, lensRow, hint, skipOpener, results);
   // a surviving session repaints in place — same query, same rows
   if (S.navQ) {

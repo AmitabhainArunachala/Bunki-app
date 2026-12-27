@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { openCorridorSourcePage } from './corridor-source-page.mjs';
+import { food, life, room } from '../prototypes/corridor/tools/lookup-fixture.mjs';
 
 const index = readFileSync(new URL('index.html', CORRIDOR), 'utf8');
 const stylesheets = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/gu)].map(
@@ -202,4 +203,93 @@ test('returning to a search result respects a new search started before the next
     );
     expect(S.dialogInvoker).toBeNull();
   }
+});
+
+/** The same search field while the full dictionary is still opening (27 Dec 2026: 博士号 typed on a first visit, Enter at
+ * once). It said "Nothing found." for a word it had not looked for yet, and the Enter was lost. */
+const OPENING = 'Opening the rest of the dictionary…';
+
+describe('a search before the full dictionary has answered', () => {
+  test('nothing is called not found, and no guess is offered', () => {
+    const page = room();
+    page.guesses.set('博士号', [food]);
+    page.opening.add('博士号');
+    page.write('博士号');
+    expect(page.results.textContent).toBe(OPENING);
+    expect(page.all()).toHaveLength(0);
+    page.opening.clear();
+    page.guesses.clear();
+    page.redraw();
+    expect(page.results.textContent).toBe('Nothing found.');
+  });
+
+  test('a word still being composed is not called not found either', () => {
+    const page = room();
+    page.compose(true);
+    page.write('はくし');
+    expect(page.results.textContent).toBe(OPENING);
+    page.compose(false);
+    page.offers.set('はくし', [life]);
+    page.redraw();
+    expect(page.all()).toHaveLength(1);
+    expect(page.results.children).toHaveLength(1);
+  });
+
+  test('a row that is there already shows alone while the rest opens', () => {
+    const page = room();
+    page.opening.add('生物');
+    page.offers.set('生物', [life]);
+    page.write('生物');
+    expect(page.all()).toHaveLength(1);
+    expect(page.results.textContent).not.toContain(OPENING);
+  });
+});
+
+describe('Enter before the full dictionary has answered', () => {
+  const early = (typed) => {
+    const page = room();
+    page.opening.add(typed);
+    page.input.focus();
+    page.write(typed);
+    expect(page.enter().defaultPrevented).toBe(true);
+    expect(page.events).toHaveLength(0);
+    return page;
+  };
+  const answer = (page, typed, hits) => {
+    page.opening.delete(typed);
+    page.offers.set(typed, hits);
+    page.redraw();
+  };
+
+  test('opens the first row once it stands, and only once', () => {
+    const page = early('博士号');
+    page.redraw();
+    expect(page.events).toHaveLength(0);
+    answer(page, '博士号', [life, food]);
+    expect(page.events.map((event) => event.node.seq)).toEqual([String(life.seq)]);
+    page.redraw();
+    expect(page.events).toHaveLength(1);
+  });
+
+  test('is taken back by typing on or by leaving the field', () => {
+    const typed = early('博士号');
+    typed.write('博士');
+    typed.write('博士号');
+    answer(typed, '博士号', [life]);
+    expect(typed.events).toHaveLength(0);
+    const left = early('博士号');
+    left.input.emit('blur');
+    answer(left, '博士号', [life]);
+    expect(left.events).toHaveLength(0);
+  });
+
+  test('never opens a guess unasked; a second Enter on the shown guess does', () => {
+    const page = early('博士号');
+    page.guesses.set('博士号', [food]);
+    answer(page, '博士号', []);
+    expect(page.all()).toHaveLength(1);
+    expect(page.events).toHaveLength(0);
+    page.enter();
+    expect(page.events.map((event) => event.node.seq)).toEqual([String(food.seq)]);
+  });
 });
