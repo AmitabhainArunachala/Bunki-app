@@ -333,6 +333,15 @@ export const ROWS = Object.freeze([
     land: { see: 'main .focus-modes' },
   },
   {
+    id: 'test-question-voice',
+    ja: '模試の問題のカードを、声で聞けます',
+    en: 'Test questions in Review can be heard',
+    lineJa: '短い模試を終えると、その問題が「今日」の復習に入ります。カードの表の「聞く」は、本文と問いを読み、答えのところで間をあけます。裏では、正しい答えの入った全文と説明を読みます。',
+    lineEn: 'Finish a short JLPT test and its questions wait in Today. The speaker on the front reads the text and the question, with a pause where the answer goes. On the back it reads everything with the right answer in place, then the explanation.',
+    go: '?room=dojo',
+    land: { see: 'button.study-door[data-study-door="mock"]' },
+  },
+  {
     id: 'bar-save-look',
     ja: '記事の上の「保存」が、薄いままになりません',
     en: 'Save above an article no longer stays pale',

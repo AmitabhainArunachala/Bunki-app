@@ -18,6 +18,7 @@ import * as calendarDisplay from '../prototypes/corridor/modules/calendar-displa
 import { createRecordings } from '../prototypes/corridor/modules/voice-client.mjs';
 import {
   frontPassagePieces,
+  questionSentences,
   reviewFrontSentences,
   withoutAnswer,
 } from '../prototypes/corridor/modules/voice-layer.mjs';
@@ -393,5 +394,178 @@ describe('a context card’s question face', () => {
       expect(pieces.join('\n')).not.toContain(one.target);
     }
     expect(deck.cards).toHaveLength(323);
+  });
+});
+
+// A test question that comes back in Review, drawn by the app's own view (assessment-question-view.mjs) from the bundled
+// tests: both sides speak, and the front never says what is asked.
+describe('a test question that comes back as a card', () => {
+  const FORMS = new URL('../prototypes/corridor/data/assessment/forms/', import.meta.url);
+  const forms = readdirSync(FORMS).map((name) =>
+    JSON.parse(readFileSync(new URL(name, FORMS), 'utf8')),
+  );
+  const questions = [
+    ...new Map(forms.flatMap((form) => form.items.map((item) => [item.sha256, { form, item }]))),
+  ].map(([, one]) => one);
+  const of = (task) => questions.find((one) => one.item.task === task);
+  const textsOf = ({ form, item }) =>
+    item.passages.map((ref) => form.passages.find((one) => one.id === ref.id).text);
+  const rightOf = ({ item }) =>
+    item.response.options.find((one) => one.id === item.response.answerOptionId).text;
+  const plain = (text) => letters(text.normalize('NFKC'));
+  const said = (face) =>
+    questionSentences(face.querySelector('.assessment-question-prompt')).map((one) => one.text);
+  /** One side of the card as renderReview puts it on the page: `english` for the screen's words in English. The plan is
+   * taken as it stands: its check needs the built record module (verify-assessment-question-view.mjs runs that). */
+  const drawn = [
+    corridorDeclarations('assessment-question-practice.mjs', ['questionReviewFace']),
+    corridorDeclarations('assessment-question-view.mjs', [
+      'element',
+      'button',
+      'createAssessmentQuestionView',
+    ]),
+    'createAssessmentQuestionView',
+  ].join('\n');
+  function side({ form, item }, { revealed = false, english = true, page = { doc, html } } = {}) {
+    const create = vm.runInNewContext(drawn, {
+      document: Object.assign(page.doc, { addEventListener() {} }),
+      window: { addEventListener() {} },
+      performance: { now: () => 0 },
+      copy: (value) => JSON.parse(JSON.stringify(value)),
+      parseAssessmentQuestionPlan: (plan) => plan,
+    });
+    const passages = item.passages.map((ref) => form.passages.find((one) => one.id === ref.id));
+    const face = page.html('div', { class: 'review-face', 'data-voice-card': item.id });
+    if (!revealed) face.dataset.cardFace = 'question';
+    const surface = page.html('section', { class: 'assessment-question-surface' });
+    face.append(surface);
+    create({
+      plan: { id: 'plan', title: form.title, item, passages, media: [], presentation: null },
+      current: () => true,
+      tx: (ja, en) => (english ? en : ja),
+    }).mount(surface, { revealed, onSkip() {}, onSubmit() {} });
+    return face;
+  }
+
+  it('the reading of a word is asked: the front says its sentence with a pause there, never the word', () => {
+    expect(said(side(of('kanji-reading')))).toEqual([
+      '規制が',
+      'されたことで、新しい事業に参入する企業が増えた。',
+    ]);
+    const all = questions.filter((one) => one.item.task === 'kanji-reading');
+    expect(all.length).toBeGreaterThan(100);
+    for (const one of all) {
+      const word = /【([^】\s]+)】/u.exec(one.item.prompt)[1];
+      const heard = said(side(one)).join('\n');
+      expect(heard, one.item.prompt).not.toBe('');
+      for (const kanji of word.match(new RegExp(HAN, 'gu')) || [])
+        expect(heard, one.item.prompt).not.toContain(kanji);
+      expect(heard, one.item.prompt).not.toContain(rightOf(one));
+    }
+  });
+
+  it('a word is missing: the gap stays a gap on the front, and nothing the front does not print is said', () => {
+    expect(said(side(of('contextual-expression')))).toEqual([
+      '新しい市長は、前任者の方針を大きく',
+      '財政の立て直しを最優先にした。',
+    ]);
+    expect(said(side(of('sentence-composition')))).toEqual([
+      'この町の祭りには、地元の住民',
+      '多くの観光客が集まる。',
+    ]);
+    for (const one of questions) {
+      const printed = [...textsOf(one), one.item.prompt].map(plain).join('');
+      const heard = said(side(one));
+      expect(heard.length, one.item.prompt).toBeGreaterThan(0);
+      for (const line of heard) expect(printed, one.item.prompt).toContain(plain(line));
+      if (one.item.task === 'text-grammar')
+        expect(heard.slice(0, -1).join('')).not.toMatch(/（[0-9０-９]）/u);
+    }
+  });
+
+  it('the back says the whole side: texts, question, the right answer in its place and the explanation', () => {
+    expect(said(side(of('contextual-expression'), { revealed: true }))).toEqual([
+      '新しい市長は、前任者の方針を大きく覆し、財政の立て直しを最優先にした。',
+      '「方針を覆す」で、それまでの方針をすっかり変えるという意味になる。',
+    ]);
+    expect(said(side(of('sentence-composition'), { revealed: true })).slice(0, 3)).toEqual([
+      'この町の祭りには、地元の住民',
+      'から',
+      '多くの観光客が集まる。',
+    ]);
+    expect(said(side(of('kanji-reading'), { revealed: true })).slice(0, 2)).toEqual([
+      '規制が緩和されたことで、新しい事業に参入する企業が増えた。',
+      'かんわ',
+    ]);
+    for (const one of questions) {
+      const heard = plain(said(side(one, { revealed: true })).join(''));
+      const gap =
+        one.item.task === 'text-grammar' ? /（[0-9０-９\s\u3000]*）/u : /（[\s\u3000]*）|[＿★]+/u;
+      const body = one.item.prompt.split('\n').at(-1);
+      const whole = [
+        ...textsOf(one).flatMap((text) => text.split('\n')),
+        body,
+        one.item.rationale.split('\n')[0],
+      ];
+      for (const piece of whole.flatMap((line) => line.split(gap)))
+        expect(heard, one.item.prompt).toContain(plain(piece));
+      expect(heard, one.item.prompt).toContain(plain(rightOf(one)));
+    }
+  });
+
+  it.each([
+    ['in English', true],
+    ['in Japanese', false],
+  ])('one speaker on each side, the screen %s; its key gives nothing away', async (_, english) => {
+    const page = await voicePage();
+    page.view = 'review';
+    for (const task of new Set(questions.map((one) => one.item.task)))
+      for (const revealed of [false, true]) {
+        const one = of(task);
+        const face = side(one, { revealed, english, page });
+        page.show(face);
+        page.api.mount(page.doc);
+        expect(page.marks(), task).toEqual(['review-question']);
+        page.mark('review-question').click();
+        expect(page.now().texts, task).toEqual(said(side(one, { revealed })));
+        expect(page.now().press).toBe(true);
+        expect(page.now().voiceKey).toMatch(/^word:card\./u);
+        page.mark('review-question').click();
+        expect(page.now()).toBe(null);
+      }
+  });
+
+  it('nothing of the right answer stands on the front, not even for the speaker', () => {
+    const one = of('contextual-expression');
+    const surface = side(one).querySelector('.assessment-question-surface');
+    expect(surface.dataset).toEqual({
+      questionPlan: 'plan',
+      questionTask: 'contextual-expression',
+    });
+    expect(
+      side(one, { revealed: true }).querySelector('.assessment-question-surface').dataset
+        .questionAnswer,
+    ).toBe('覆し');
+  });
+
+  it('a question whose test is gone has no speaker', async () => {
+    const page = await voicePage();
+    const face = page.html('div', { class: 'review-face', 'data-card-face': 'question' });
+    const draw = vm.runInNewContext(
+      corridorDeclarations('corridor.js', ['renderAssessmentQuestionRecall']) +
+        ';renderAssessmentQuestionRecall',
+      {
+        S: { view: 'review' },
+        recordEpoch: 1,
+        assessmentQuestionModule: null,
+        assessmentQuestionError: () => 'This question is not on this device.',
+        el: page.el,
+        tx: (ja, en) => en,
+      },
+    );
+    draw(face, {}, { t: 'question', id: 'gone' });
+    page.show(face);
+    expect(face.textContent).toContain('not on this device');
+    expect(page.marks()).toEqual([]);
   });
 });
