@@ -4834,13 +4834,8 @@ async function boot() {
   // their own file, fetched on first open (and prefetched quietly after boot)
   // — dozens of articles cost nothing until read.
   installLibraryVisibility(articleIndex);
-  D.passages = articleIndex.articles.map((row) => {
-    const p = catalogFilmDisplay(row);
-    const film = jinguFilm(p.id);
-    if (!film) return p;
-    const titleEn = film.titleEn;
-    return { ...p, titleEn };
-  });
+  // Film notes describe the clip. Keep each article's own title pair for its heading and English edition.
+  D.passages = articleIndex.articles.map(catalogFilmDisplay);
   registerEnglishEditions(D.passages);
   await installLibraryCandidates(); await installDayArticles(D);
   D.passageSources = articleIndex.sources.proprietary_safe;

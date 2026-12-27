@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { readingTitle } from '../prototypes/corridor/modules/reader-english.mjs';
 
 const app = new URL('../prototypes/corridor/', import.meta.url);
 const file = (name) => readFileSync(new URL(name, app), 'utf8');
@@ -28,11 +29,12 @@ test('Only the six identified film readings explain their source and purpose', (
   );
   assert.equal(film('constructor'), null);
   assert.equal(film('bunki-graded-n1-unknown'), null);
-  const titles = new Set();
   for (const id of expected) {
     const item = film(id);
-    assert.match(item.titleEn, /Ise Jingu/u);
-    titles.add(item.titleEn);
+    assert(
+      !Object.hasOwn(item, 'titleEn'),
+      `Film notes must not supply a second article title: ${id}`,
+    );
     assert.match(item.ja, /伊勢神宮/u);
     assert.match(item.en, /Ise Jingu/u);
     assert.match(item.ja, /むすひ/u);
@@ -41,16 +43,39 @@ test('Only the six identified film readings explain their source and purpose', (
     assert.equal(item.url, 'https://www.youtube.com/watch?v=IprA5aUY9oI');
     assert(item.ja.length <= 85 && item.en.length <= 175);
   }
-  assert.equal(titles.size, 6);
   const named = film('bunki-essay-n2-feel-jingu-musubi');
-  assert.match(named.titleEn, /Musuhi/u);
   assert.match(named.en, /life|being|creation|creates|grow/iu);
 });
 test('A shelf title is also the reader title, with a deliberate, safe film link and no embedded player', () => {
   const src = file('corridor.js');
   const reader = corridorDeclarations('corridor.js', ['renderReader']);
-  assert.match(src, /\btitleEn\s*=\s*\w+\.titleEn/u);
-  assert.match(src, /jinguFilm\(\w+\.id\)/u);
+  // Boot used to replace titleEn before registration, invalidating the bilingual heading.
+  const start = src.indexOf('D.passages = articleIndex.articles.map(');
+  const end = src.indexOf('registerEnglishEditions(D.passages)', start);
+  assert(start > 0 && end > start);
+  const passages = vm.runInNewContext(
+    [
+      corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'jinguFilm']),
+      src.slice(start, end),
+      'D.passages',
+    ].join('\n'),
+    { D: {}, articleIndex: JSON.parse(file('data/articles/index.json')) },
+  );
+  const titles = new Set();
+  for (const id of expected) {
+    const row = shelf.find((p) => p.id === id);
+    const loaded = passages.find((p) => p.id === id);
+    assert.equal(loaded.title, row.title, id);
+    assert.equal(loaded.titleEn, row.titleEn, id);
+    assert.equal(readingTitle(loaded), row.editorialHeading?.ja || row.title, id);
+    assert.equal(readingTitle(loaded, true), row.editorialHeading?.en || row.titleEn, id);
+    titles.add(readingTitle(loaded, true));
+    if (id === 'bunki-essay-n2-feel-jingu-musubi')
+      assert.match(readingTitle(loaded, true), /Musuhi/u);
+  }
+  assert.equal(titles.size, 6);
+  assert.match(reader, /jinguFilm\(\w+\.id\)/u);
+  assert.match(reader, /filmRow\.append\(tx\(film\.ja, film\.en\)/u);
   assert.match(reader, /reader-film/u);
   assert.match(reader, /Watch the film/u);
   assert.match(reader, /映像を見る/u);
