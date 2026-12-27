@@ -6,7 +6,13 @@
  * (data-glide). verify-word-grammar.mjs measures the rule at three heights (L.d7); this is the same measure for the checks
  * that tap one word in passing. Since the tabs stand at the foot of the reader the room at 390 × 844 is small enough for it.
  *
+ * And where the whole card lacks only a few px (FEW_PX at the most), the text moves by just those and the card stands whole
+ * (2026-12-27: its last row stood under the cut for 2 to 6 px).
+ *
  * A move with room to spare, one the card does not record, or one further than the card needs is a fault, as before. */
+
+/** The most the text may move only to show the whole card where its kanji rows had room already (placeFloating's limit). */
+const FEW_PX = 24;
 
 /** The word as it stands just before the tap that opens its card (its reading over it, its English under it): the room
  * above it and below it. */
@@ -65,7 +71,7 @@ export async function cardSeat(page) {
     const web = card.querySelector(':scope > .mini-web')?.getBoundingClientRect();
     const must = web ? Math.round(web.bottom - card.getBoundingClientRect().top + card.scrollTop) : null;
     if (!cut) card.classList.remove('is-cut');
-    return { left: box.left, right: box.right, compact, glide: card.dataset.glide ?? null, whole, must };
+    return { left: box.left, right: box.right, compact, cut, glide: card.dataset.glide ?? null, whole, must };
   });
 }
 
@@ -76,7 +82,9 @@ export function wordKeptItsPlace(rooms, seat, up) {
   const underMark = rooms.mark && seat.left < rooms.mark.right && seat.right > rooms.mark.left;
   const below = underMark ? Math.min(rooms.below, Math.round(rooms.mark.top - 8 - (rooms.bottom + 10))) : rooms.below;
   const room = Math.max(rooms.above, below);
-  const needed = seat.compact && seat.must !== null && room < seat.must - 1;
+  // the kanji rows had no room; or the whole card lacked a few px, stands whole now, and the text moved no further than that
+  const few = !seat.cut && seat.whole > room && seat.whole - room <= FEW_PX + 1 && Math.abs(up) <= FEW_PX;
+  const needed = (seat.compact && seat.must !== null && room < seat.must - 1) || few;
   // the least move that lets a seat hold the whole card: the text falls for the room above the word, rises for the room
   // below it, each only as far as the page can scroll and the word stays on the glass
   const least = Math.min(...[[seat.whole - rooms.above, Math.min(rooms.up, below + 10)], [seat.whole - below, Math.min(rooms.down, rooms.above + 10)]]
