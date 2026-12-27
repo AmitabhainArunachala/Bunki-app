@@ -139,6 +139,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
   /* Save: a word like the others; once kept, it is stamped. On a phone it is one word: what it saves is marked in the text. */
   & > :is(#chrome-keep, #sheet-take) * { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
   & > :is(#chrome-keep, #sheet-take)[aria-pressed='true'] {
+    /* drawn: the stamp's flat ground, one colour at a set height and a little narrower than the control */
     background: linear-gradient(var(--bars-seal), var(--bars-seal)) 50% 50% / calc(100% - 6px) 1.75rem no-repeat !important;
     color: var(--bars-seal-ink) !important;
   }
