@@ -46801,12 +46801,11 @@ function render() {
   // The same rebuild that clamps the scroll also throws focus back to
   // <body>, so a keyboard walker lost their place on EVERY state-changing
   // press — a dial, a grade, a capture (E3 round-A, a11y lens). Controls
-  // that name themselves are found again by that name after the rebuild;
-  // the sheet's own focus management still wins where it runs.
+  // that name themselves get it back unless the sheet owns the return.
   const focusKey = (() => {
     const node = document.activeElement;
     if (!node || node === document.body || !$('#app').contains(node)) return null;
-    if (node.dataset?.wordGlyphAnchor) return null; // the mounted sheet owns this exact occurrence
+    if (node.dataset?.wordGlyphAnchor || S.sheetReturnFocus?.wordGlyphAnchor) return null;
     if (resultDoor(node)) return { resultKey: resultDoor(node), view: S.view };
     if (node.id) return { sel: `#${CSS.escape(node.id)}` };
     // Reader words share one action; their source index names the occurrence.
