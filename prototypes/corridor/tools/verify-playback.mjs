@@ -20,6 +20,7 @@ import { chromium, webkit } from 'playwright-core';
 // verify-corridor.mjs resolves the site when it loads, so it is imported inside the receipt's try
 let CORRIDOR_DIR = null, startCorridorServer;
 import { readAppRecord, waitForAppRecord } from './record-test-support.mjs';
+import { VOICE_MODEL, VOICE_ROSTER } from '../../../services/voice/speak.mjs';
 import { runtimeLock } from './voice-lock.mjs';
 import { installPrimerProbe } from './playback-audio-fixture.mjs';
 import { voiceLineOf, voiceShortOf } from '../modules/voice-lines.mjs';
@@ -100,12 +101,14 @@ const cardManifest = (voice) => ({
 // requests a recording from the host's list. Its filename binds reading, voice and
 // model. The fixture returns the exact requested path as opaque bytes to the media
 // double, so choosing a different clip or playing the wrong answer fails.
-const cardFile = reading => `/playback-fixture/${createHash('sha256').update(JSON.stringify([reading, MAIN, LOCK.model])).digest('hex')}.mp3`;
+const cardFile = reading => `/playback-fixture/${createHash('sha256').update(JSON.stringify([reading, VOICE_ROSTER[0], VOICE_MODEL])).digest('hex')}.mp3`;
 const CARD_FILES = CARD_WORDS.map(([, reading]) => cardFile(reading));
+const CARD_ROWS = CARD_WORDS.map(([word, reading]) => `\n${word}|${reading}|=`).join('');
 const CARD_LIST = {
-  schemaVersion: 1, edition: 'playback-test', model: LOCK.model, voices: [MAIN],
-  rows: CARD_WORDS.map(([word, reading]) => `\n${word}|${reading}|=`).join(''),
+  schemaVersion: 1, edition: 'playback-test', model: VOICE_MODEL, voices: [VOICE_ROSTER[0]],
+  rows: CARD_ROWS,
 };
+const WITHDRAWN_LIST = { ...CARD_LIST, voices: ['ami'] };
 const MODES = {
   // Keep the shipped narration flag and exercise the unavailable-manifest response.
   quiet: {},
@@ -135,7 +138,7 @@ async function fixture(mode) {
   // owned from the first line after the context exists: any later throw closes this context
   const errors = [];
   const f = { context, page: null, errors, release, narrationAsked: 0, manifestServed: false, manifestArrived: false,
-    cardFiles: [], speakRequests: 0 };
+    cardFiles: [], cardLists: [], speakRequests: 0 };
   try {
     if (!spec.hold) release();
     await context.route('**/*', async (route) => {
@@ -152,8 +155,11 @@ async function fixture(mode) {
       }
       if (spec.words && url.pathname === '/api/voice-route.json')
         return route.fulfill({ json: { schemaVersion: 1, voice: mode === 'card-interim', recordings: '/playback-fixture/list.json' } });
-      if (spec.words && url.pathname === '/playback-fixture/list.json')
-        return route.fulfill({ json: mode === 'card-interim' ? { ...CARD_LIST, rows: '' } : CARD_LIST });
+      if (spec.words && url.pathname === '/playback-fixture/list.json') {
+        const list = mode === 'card-interim' ? WITHDRAWN_LIST : CARD_LIST;
+        f.cardLists.push(list);
+        return route.fulfill({ json: list });
+      }
       if (spec.words && url.pathname.endsWith('/audio/manifest.json')) return route.fulfill({ json: spec.words });
       if (spec.words && url.pathname.startsWith('/v1/audio/')) {
         if (url.pathname === '/v1/audio/speak') f.speakRequests++;
@@ -426,6 +432,7 @@ async function check(name, mode, body, { learnerRecord = 'untouched' } = {}) {
       assert(f.cardFiles.every(path => CARD_FILES.includes(path)), 'only the approved card files may be fetched');
       assert(final.clips.every(clip => CARD_FILES.includes(clip.src)), 'only the approved card files may play');
       final.cardFiles = f.cardFiles.slice();
+      final.offeredVoices = f.cardLists.map(list => list.voices);
       final.speakRequests = f.speakRequests;
       if (mode !== 'card-interim') assert.equal(f.speakRequests, 0, 'local recordings need no synthesis');
     }
@@ -855,6 +862,14 @@ try {
     await page.waitForFunction(() => !!document.querySelector('#card-say-note')?.textContent
       || window.__playbackFixture.clips.length > 0, null, { timeout: 5000 });
     const after = await cardState(page);
+    // The trap in the legacy manifest alone is insufficient. Both answer rows must
+    // actually be offered by the host, in the withdrawn voice only.
+    assert.ok(f.cardLists.length, 'the card requested its host recording list');
+    for (const list of f.cardLists) {
+      assert.deepEqual(list.voices, ['ami']);
+      assert.equal(list.model, VOICE_MODEL);
+      assert.deepEqual(list.rows.split('\n'), ['', ...CARD_WORDS.map(([word, reading]) => `${word}|${reading}|=`)]);
+    }
     assert.equal(after.clips.length, 0, 'a word recorded only in interim voices never plays');
     assert.equal(after.sayNote, voiceLineOf('no-recording')[1], 'a withdrawn voice cannot fill in for a missing recording');
     assert.equal(f.cardFiles.length, 0);
