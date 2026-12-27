@@ -13,7 +13,7 @@
  *  settings  the lasting causes, as Settings shows them while it is open (the dollar figure beside the limits)
  *  clears    a line goes at the next press, at once, and a success leaves none
  *  controls  every voice control pressed while the voice is busy: what appears, and where (a silent press is a fault)
- *  several   a kanji with several readings in review: its answer's row says it is not read aloud, with no control
+ *  several   a kanji with several readings in review: one control on each side, and no line that it is not read aloud
  *  For each surface the nearest text and the nearest control are measured before the line, while it shows and after it
  *  goes (does anything he reads or is about to tap move?).
  *
@@ -460,8 +460,8 @@ async function controlsCase() {
   await p.context.close();
 }
 
-/** A kanji with several readings (C14b), saved from its own page and met in review: the answer's row says it is not read
- * aloud, in the ruled words, and holds no control. */
+/** A kanji with several readings, saved from its own page and met in review: each side has the one control that says them
+ * all (voice-layer.mjs, review-kanji), and nothing says that it is not read aloud. */
 async function severalCase() {
   const p = await freshPage();
   const { page } = p;
@@ -475,10 +475,14 @@ async function severalCase() {
   await p.press('#review-start');
   await page.locator('.review-face').first().waitFor();
   await settled(page);
+  const controls = () => until(page, () => document.querySelectorAll('.review-face [data-voice-say="review-kanji"]').length || null, null, 20000);
+  const front = await controls();
   await p.press('#reveal');
-  const seen = await until(page, () => { const n = document.getElementById('card-say-note'); return n?.textContent ? [n.textContent, !!document.getElementById('card-say')] : null; }, null, 20000);
+  await page.locator('.review-kanji-readings').first().waitFor();
+  const back = await controls();
+  const line = await page.evaluate(() => document.getElementById('card-say-note')?.textContent || '');
   await shot(p, 'review-several-readings');
-  row('review card answer', 'several readings', { line: (seen && seen[0] === lineOf('several-readings')) || JSON.stringify(seen), 'no control': (seen && !seen[1]) || JSON.stringify(seen) }, { seen });
+  row('review card, both sides', 'several readings', { 'front control': front === 1 || String(front), 'back control': back === 1 || String(back), 'no line': line === '' || line }, { front, back, line });
   await p.context.close();
 }
 
