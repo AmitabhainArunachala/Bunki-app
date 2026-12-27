@@ -191,7 +191,12 @@ export function questionSentences(prompt) {
   if (task === 'kanji-reading' && !answer) for (const [, word] of asked.matchAll(/【([^】]+)】/gu)) asked = withoutAnswer(asked, word, true);
   asked = asked.replace(EMPTY_BRACKET, put).replace(/[＿_]*★[＿_]*/gu, () => GAP + put() + GAP).replace(/[＿_]{2,}/gu, GAP).replace(/[【】]/gu, '');
   const why = side === 'question' ? [] : all('rationale').flatMap((text) => text.split('\n')).filter((line) => !/[A-Za-z]+[,.]? [A-Za-z]/u.test(line));
-  return [...texts, asked, placed ? '' : answer, ...why].flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+  const say = (lines) => lines.flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+  const alone = placed ? '' : answer, reasons = say(why);
+  // an answer with no Japanese of its own (③, ＡとＤ) is said in one breath with the explanation's first sentence
+  if (alone && reasons.length && !say([alone]).length) reasons[0] = { ...reasons[0], text: `${alone}。${reasons[0].text}` };
+  else reasons.unshift(...say([alone]));
+  return [...say([...texts, asked]), ...reasons];
 }
 
 const TEXT_LINE_ENDS = /[。！？!?…][」』）)】〕”’"']*$/u;
@@ -2393,8 +2398,15 @@ export function installVoiceLayer(host) {
     const nodes = [...change.addedNodes, ...change.removedNodes];
     return nodes.length > 0 && nodes.every((node) => node.nodeType === 1 && node.hasAttribute('data-read-selection'));
   };
-  new doc.defaultView.MutationObserver((changes) => { if (!changes.every(ownOnly)) rescan(); })
-    .observe(doc.body, { childList: true, subtree: true });
+  /** A card of Review gets its speakers before it is first seen. One that came with the next scan would push the text below
+   * it down a line wherever its last line has no room for it. */
+  const cardsOf = (changes) => new Set(changes.flatMap(({ addedNodes }) => [...addedNodes])
+    .filter((node) => node.nodeType === 1 && !node.matches('.voice-say, .voice-note')).map((node) => node.closest('.review-face') || node.querySelector('.review-face')).filter(Boolean));
+  new doc.defaultView.MutationObserver((changes) => {
+    if (changes.every(ownOnly)) return;
+    for (const card of cardsOf(changes)) mountMarks(card);
+    rescan();
+  }).observe(doc.body, { childList: true, subtree: true });
   rescan();
   // the finger going down is already the wish: what this control says is on its way while the press completes
   doc.addEventListener('pointerdown', (event) => {
