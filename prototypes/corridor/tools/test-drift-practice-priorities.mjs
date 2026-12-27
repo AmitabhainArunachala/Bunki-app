@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import vm from 'node:vm';
 import { chromium } from 'playwright-core';
 
 const LAYER = new URL('../drift-layer.js', import.meta.url);
@@ -15,6 +16,63 @@ const bonus = misses => Math.min(2.4, 1 + misses * 0.35);
 
 test('the committed layer is exactly what the extractor emits', () => {
   execFileSync(process.execPath, [new URL('build-drift-layer.mjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
+});
+
+// A hidden sun must leave the same stretch of open water as an empty sky.
+// Run the extractor's own fading, raster and hit tests with a canvas spy.
+function hubScene() {
+  function section(from, to) {
+    const start = source.indexOf(from);
+    const end = source.indexOf(to, start + 1);
+    assert(start >= 0 && end > start, `Missing Drift section ${from}`);
+    return source.slice(start, end);
+  }
+  const painted = [];
+  const scene = {
+    HUBS: ['日', '月'], HUBPOS: { 日: { x: 100, y: 350 }, 月: { x: 300, y: 350 } },
+    cam: { z: 1 }, stack: [], THEMES: [{}], themeIx: 0,
+    vw: () => 390, vh: () => 844, w2s: (x, y) => ({ x, y }),
+    clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)), rgba: () => '',
+    canvasLabelReady: label => label === '日',
+    document: { createElement: () => ({ getContext() { return { fillText: label => { this.label = label; } }; } }) },
+    fctx: { drawImage: sprite => painted.push(sprite.label) },
+  };
+  const { draw, hit, cover } = vm.runInNewContext([
+    section('const FAR_OP=', '// ---- layered parchment'),
+    section('const HUBSPR=', 'const WORDS='),
+    section('function drawWorld(){', '  let edges=0, wi=0;') + '}',
+    section('function hubAt(', '// ONE line language'),
+    '({ draw: drawWorld, hit: hubAt, cover() { LEGIBLE.push(90,340,110,360); LEGIBLE_WHO.push({}); } })',
+  ].join('\n'), scene);
+  return { scene, hit, cover, frame() { painted.length = 0; draw(); return [...painted]; } };
+}
+
+test('only a drawn hub can open a dive, at its painted coordinates', () => {
+  const { scene, hit, frame } = hubScene();
+  assert.deepEqual(frame(), ['日']);
+  assert.equal(hit(133, 350), '日');
+  assert.equal(hit(135, 350), null);
+  assert.equal(hit(300, 350), null, 'a label waiting on its font has no door');
+  scene.HUBPOS.日.x += 90;
+  assert.equal(hit(100, 350), '日', 'the eye still sees the previous frame');
+  assert.equal(hit(190, 350), null);
+  assert.deepEqual(frame(), ['日']);
+  assert.equal(hit(190, 350), '日');
+  assert.equal(hit(100, 350), null);
+  scene.stack.push({});
+  assert.deepEqual(frame(), []);
+  assert.equal(hit(190, 350), null, 'surface doors cannot survive a dive');
+});
+
+test('a hub faded completely beneath a readable word leaves no invisible door', () => {
+  const { hit, frame, cover } = hubScene();
+  assert.deepEqual(frame(), ['日']);
+  cover();
+  assert.deepEqual(frame(), ['日']);
+  assert.equal(hit(100, 350), '日');
+  for (let i = 0; i < 20; i++) frame();
+  assert.deepEqual(frame(), []);
+  assert.equal(hit(100, 350), null);
 });
 
 test('practice priorities are a bounded, practice-only visibility preference', async () => {
