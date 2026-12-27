@@ -837,7 +837,7 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
 
 /** The real page of the older news over the real archive, with the smallest page that keeps what is put on it. */
 function olderNews(level, { articles, open = [] } = {}) {
-  const NEAR = ['BAND_LEVEL', 'nearArchive', 'archiveNear', 'archiveRow'];
+  const NEAR = ['BAND_LEVEL', 'NOT_NEAR_LEVEL', 'nearArchive', 'archiveNear', 'archiveRow'];
   const el = (tag, cls, text) => ({
     tag,
     cls: cls || '',
@@ -887,7 +887,7 @@ function olderNews(level, { articles, open = [] } = {}) {
   };
 }
 
-test('older news: a row of at most six near the chosen level stands above the list, which stays newest first', () => {
+test('older news: a row of at most three near the chosen level stands above the list, which stays newest first', () => {
   const archive = json('data/articles/archive-index.json').articles;
   const bands = ['上級', '中級後半', '中級前半', '初級後半', '初級前半'];
   const step = (id) => {
@@ -896,10 +896,10 @@ test('older news: a row of at most six near the chosen level stands above the li
   };
   const dates = (ids) => ids.map((id) => archive.find((a) => a.id === id).date);
   for (const [level, steps] of [
-    ['N1', [1, 1, 1, 1, 1, 1]],
-    ['N2', [2, 2, 2, 2, 2, 2]],
-    ['N3', [3, 3, 3, 3, 3, 3]],
-    ['N4', [4, 3, 3, 3, 3, 3]],
+    ['N1', [1, 1, 1]],
+    ['N2', [2, 2, 2]],
+    ['N3', [3, 3, 3]],
+    ['N4', [4, 3, 3]],
   ]) {
     const page = olderNews(level);
     expect(page.parts, level).toEqual(['head', 'near', 'shelf-sec']);
@@ -908,13 +908,31 @@ test('older news: a row of at most six near the chosen level stands above the li
     expect([page.near.level, ids.map(step)]).toEqual([level, steps]);
     const nearest = dates(ids.filter((id) => step(id) === steps.at(-1)));
     expect(nearest).toEqual([...nearest].sort().reverse());
-    const newest = dates(archive.filter((a) => step(a.id) === steps.at(-1)).map((a) => a.id));
-    expect(nearest[0]).toBe(newest.sort().at(-1));
+    const open = archive.filter((a) => step(a.id) === steps.at(-1) && !KEPT_OUT.includes(a.id));
+    const newest = dates(open.map((a) => a.id)).sort();
+    expect(nearest[0]).toBe(newest.at(-1));
   }
   // the same card as in the list: an article that stands in both is drawn alike
   const { near, list } = olderNews('N2', { open: ['2026', '2025'] });
   const twin = list.find((row) => row.dataset.passage === near.rows[0].dataset.passage);
   expect(JSON.stringify(near.rows[0])).toBe(JSON.stringify(twin));
+});
+
+// swimsuit and gravure stories, crimes against people, bare result tables
+const KEPT_OUT = [45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map(
+  (id) => `wikinews:${id}`,
+);
+
+test('older news: some stories never stand in the row near the level, and all of them stay in the list', () => {
+  for (const level of ['N1', 'N2', 'N3', 'N4']) {
+    const ids = olderNews(level).near.rows.map((row) => row.dataset.passage);
+    expect(
+      ids.filter((id) => KEPT_OUT.includes(id)),
+      level,
+    ).toEqual([]);
+  }
+  const list = olderNews('N3', { open: ['2026'] }).list.map((row) => row.dataset.passage);
+  expect(KEPT_OUT.filter((id) => !list.includes(id))).toEqual([]);
 });
 
 test('older news: no level, or fewer than three articles within a step of it, and the page is as it was', () => {

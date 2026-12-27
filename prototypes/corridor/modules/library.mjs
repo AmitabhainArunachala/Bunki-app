@@ -28,12 +28,15 @@ function archiveRow(a) {
 /** The slider's level for the readability band an older article's card names (the archive has no level of its own). */
 const BAND_LEVEL = { 初級前半: 5, 初級後半: 4, 中級前半: 3, 中級後半: 2, 上級前半: 1, 上級後半: 1 };
 
-/** The older articles near the level (M10): at most six, the nearest first, the newest first among the equally near.
+/** Kept out of the row near the level: no swimsuit or gravure stories, no crimes against people, no bare result tables; all of them stay in the list itself. */
+const NOT_NEAR_LEVEL = new Set([45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map((id) => `wikinews:${id}`));
+
+/** The older articles near the level (M10): at most three, the nearest first, the newest first among the equally near.
  * None without a level, or where fewer than three stand within one step of it. */
 function nearArchive(articles, level) {
   const step = (a) => BAND_LEVEL[a.grading?.signals?.jreadability?.band];
-  const near = level ? articles.filter((a) => levelDistance(step(a), level) <= 1) : [];
-  return near.length < 3 ? [] : nearLevelFirst(near.sort(byNewest), step, level).slice(0, 6);
+  const near = level ? articles.filter((a) => levelDistance(step(a), level) <= 1 && !NOT_NEAR_LEVEL.has(a.id)) : [];
+  return near.length < 3 ? [] : nearLevelFirst(near.sort(byNewest), step, level).slice(0, 3);
 }
 
 function archiveNear(articles) {
