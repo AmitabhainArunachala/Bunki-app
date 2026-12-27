@@ -115,7 +115,6 @@ describe('an entry on paper', () => {
   });
 });
 
-// Two browsers, so only where there is room for them: on GitHub's machines, or when asked for.
 describe('which entries a spelling and a reading name', () => {
   // The builder asks the dictionary's index, read once for all words. The shards are the dictionary itself: read
   // whole here, entry by entry, they have to give the same answer for every word asked.
@@ -191,6 +190,7 @@ describe('which entries a spelling and a reading name', () => {
   });
 });
 
+// Two browsers, so only where there is room for them: on GitHub's machines, or when asked for.
 describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER)('an entry in a browser', () => {
   let folder;
   let site;
