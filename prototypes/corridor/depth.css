@@ -977,9 +977,11 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
-/* The edition switch keeps its own paper. */
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .reader-hero, > .dials) > .reader-card .version-toggle :is(.version-choice, .version-level, .version-help > summary) {
-  color: var(--reader-ink);
+/* The switch sits on its own paper. Let tighten.css ink the choice by day and ring it by night. */
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:has(> .reader-hero, > .dials) > .reader-card .version-toggle {
+  --color-ink: var(--reader-ink);
+  --color-ink-2: var(--reader-ink);
+  --color-muted: var(--reader-ink);
 }
 /* a phone: edge to edge */
 @media (max-width: 520px) {
