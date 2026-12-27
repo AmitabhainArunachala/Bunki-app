@@ -2,7 +2,7 @@
  * Questions, credentials and learner records are synthetic; no public network. */
 import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -146,6 +146,8 @@ try {
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
   const receipt = { format: 'kairo-tutor-quiz-storage-verification', v: 1,
+    runId: process.env.KAIRO_GATE_RUN_ID || randomUUID(),
+    verifierSha256: textHash(readFileSync(new URL(import.meta.url))),
     artifactSha256: identity.artifactSha256, engine, version, results, errors, external,
     limits: ['Synthetic questions/provider and injected quota; no Japanese quality or physical device acceptance claim'],
   };

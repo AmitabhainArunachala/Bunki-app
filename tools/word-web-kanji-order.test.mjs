@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { expect, test } from 'vitest';
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, CORRIDOR), 'utf8'));
@@ -789,17 +790,23 @@ test('the shelf’s six: nearest the level, no reading with a review open, none 
 
 test('the shelf’s list: the preview’s candidate readings take their level’s place too; no level, they close the list', () => {
   const source = readFileSync(new URL('corridor.js', CORRIDOR), 'utf8');
-  const [lines] =
-    / {2}const leanStep = [\s\S]*?\n(?=\n {2}const count=el\('p','shelf-results-count')/u.exec(
-      source,
-    );
+  const [line] = / {2}matches = nearStories\([^\n]*\n/u.exec(source);
+  const near =
+    corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']) +
+    corridorDeclarations('modules/worlds.mjs', [
+      'storyLevel',
+      'storyVersions',
+      'nearerVersion',
+      'nearStories',
+    ]);
   const list = (lean) => {
-    const context = vm.createContext({ lean, storyLevel: (p) => ({ step: p.step }) });
+    const context = vm.createContext({ lean, D: { passages: [] } });
     vm.runInContext(
-      `const matches = ['N1','N5','N3'].map((step) => ({ step }));
-       const candidateMatches = ['N3','N5','N1'].map((step) => ({ step, new: 1 }));
-       ${lines}
-       globalThis.out = matches.map((p) => p.step + (p.new ? 'c' : ''));`,
+      `${near}
+       let matches = ['N1','N5','N3'].map((authorLevel) => ({ authorLevel }));
+       const candidateMatches = ['N3','N5','N1'].map((authorLevel) => ({ authorLevel, new: 1 }));
+       ${line}
+       globalThis.out = matches.map((p) => p.authorLevel + (p.new ? 'c' : ''));`,
       context,
     );
     return [...context.out];
@@ -807,6 +814,126 @@ test('the shelf’s list: the preview’s candidate readings take their level’
   expect(list('N5')).toEqual(['N5', 'N5c', 'N3', 'N3c', 'N1', 'N1c']);
   expect(list('N1')).toEqual(['N1', 'N1c', 'N3', 'N3c', 'N5', 'N5c']);
   expect(list(null)).toEqual(['N1', 'N5', 'N3', 'N3c', 'N5c', 'N1c']);
+});
+
+/** The real shelf page over the shipped catalogue and a made-up day beside it. What the page draws around its cards (the
+ * masthead, the tools, the footers) is stood in for by one node that takes anything; each card is kept as what it stands for. */
+const SHELF_PARTS = ['nearerVersion', 'nearStories', 'cardVersion'];
+let shelfSource = null;
+function shelfPage(level, { filters = {}, readerPos = {}, readDone = {} } = {}) {
+  const row = (id, jlpt, basedOn) => ({
+    id,
+    title: id,
+    file: `${id}.json`,
+    source: 'bunki-day',
+    addedAt: '2026-12-26',
+    readingFacets: { jlpt, forms: [], topics: [] },
+    ...(basedOn ? { adaptation: { basedOn } } : {}),
+  });
+  const day = [row('day-n1', 'N1'), row('day-n1-easy', 'N3', 'day-n1'), row('day-n2', 'N2')];
+  shelfSource ??= [
+    corridorDeclarations('corridor.js', [
+      'ISO_DAY',
+      'LEADING_DROP_DAYS',
+      'shelfDay',
+      'gatherSeries',
+      'renderShelfBody',
+    ]),
+    corridorDeclarations('modules/drift.mjs', [
+      'byNewest',
+      'newestDropDay',
+      'leadingDropDays',
+      'byLeadingDrops',
+    ]),
+    corridorDeclarations('modules/library.mjs', [
+      'shelfStories',
+      'shelfDailyOrder',
+      'shelfDailySix',
+    ]),
+    corridorDeclarations(
+      'modules/worlds.mjs',
+      ['storyLevel', 'storyVersions', 'storySeries', ...SHELF_PARTS],
+      SHELF_PARTS,
+    ),
+    corridorDeclarations('modules/learner.mjs', ['levelDistance', 'nearLevelFirst']),
+  ].join('\n');
+  const cards = [];
+  const node = new Proxy(function () {}, {
+    get: (_, key) =>
+      key === Symbol.toPrimitive ? () => '' : key === Symbol.iterator ? () => [].values() : node,
+    set: () => true,
+    apply: () => node,
+  });
+  const known = {
+    D: {
+      passages: [...json('data/articles/index.json').articles, ...day],
+      libraryDiscoverable: () => true,
+    },
+    S: {
+      query: '',
+      taken: [],
+      readDone,
+      readerPos,
+      shelfFilters: { sort: 'today', topic: '', jlpt: '', grade: '', text: '', ...filters },
+    },
+    learnerLevel: () => level,
+    owns: (object, key) => Object.hasOwn(object, key),
+    bi: () => true,
+    tx: (ja, en) => en,
+    placesLayout: () => false,
+    shelfCurrentDay: () => '2026-12-27',
+    allAssessmentEvidence: () => ({ priorities: { targets: [] } }),
+    articleVocabulary: () => ({ forms: [] }),
+    readingTitle: (p) => p.title,
+    window: { __CORRIDOR_STANDALONE__: true },
+    shelfCard: (p, rank) => {
+      cards.push({ id: p.id, rank, level: stepOfRow(p) });
+      return node;
+    },
+  };
+  // a name the page asks for and this test does not hold is the node; what the lifted source or JavaScript itself has is not
+  const names = new Proxy(known, {
+    has: (_, key) =>
+      typeof key === 'string' && key !== 'undefined' && !(key in globalThis && !(key in known)),
+    get: (_, key) => (key === Symbol.unscopables ? undefined : key in known ? known[key] : node),
+  });
+  Function(
+    'names',
+    `with (names) { return (() => { ${shelfSource}\n return renderShelfBody(); })(); }`,
+  )(names);
+  return cards;
+}
+const stepOfRow = (p) => (p.authorLevel || p.readingFacets?.jlpt || '').replace('+', '');
+
+test('the shelf at N3: a story that has an N3 version stands among the N3 ones, and its card is that version', () => {
+  const ids = (cards) => cards.map((card) => card.id);
+  const three = shelfPage('N3');
+  expect(three[0]).toEqual({ id: 'day-n1-easy', rank: 'lead', level: 'N3' });
+  expect(ids(three)).not.toContain('day-n1');
+  // the same stories as with no level: only the order and the version of a card are another
+  const originals = (cards) => ids(cards).map((id) => (id === 'day-n1-easy' ? 'day-n1' : id));
+  const adapted = json('data/articles/index.json').articles.filter((p) => p.adaptation?.basedOn);
+  const story = (id) => adapted.find((p) => p.id === id)?.adaptation.basedOn || id;
+  const all = shelfPage(null);
+  expect(originals(three).map(story).sort()).toEqual(ids(all).sort());
+  // the levels run outward from N3 in the list
+  const away = three
+    .filter((card) => card.rank === 'row')
+    .slice(6)
+    .map((card) => Math.abs(3 - card.level.slice(1)));
+  expect(away).toEqual([...away].sort());
+});
+
+test('the shelf: an original the learner has opened keeps its card; at N2, N1, with no level or in a filtered list all do', () => {
+  const card = (cards) => cards.find((one) => one.id.startsWith('day-n1')).id;
+  expect(card(shelfPage('N3', { readerPos: { 'day-n1': 0 } }))).toBe('day-n1');
+  expect(card(shelfPage('N3', { readDone: { 'day-n1': 1 } }))).toBe('day-n1');
+  expect(card(shelfPage('N3', { readerPos: { 'day-n1-easy': 900 } }))).toBe('day-n1-easy');
+  for (const level of ['N2', 'N1', null]) {
+    const cards = shelfPage(level);
+    expect(cards.filter((one) => /easy|^adapt-/u.test(one.id))).toEqual([]);
+  }
+  expect(card(shelfPage('N3', { filters: { jlpt: 'N1' } }))).toBe('day-n1');
 });
 
 test('Today’s stars: his misses first whatever the level, then the story’s words and the day word’s family nearest it', () => {
@@ -823,4 +950,48 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
   expect(stars(null).slice(-2)).toEqual(['飲酒', '飲み物']);
   expect(stars('N5').slice(-2)).toEqual(['飲み物', '飲酒']);
   expect(stars('N5', [[Date.now(), 'word:換算', 1]])[0]).toBe('換算');
+});
+
+test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
+  // as the app builds it: the graded words first, the easiest level first, then the shorter ones
+  const rank = (w) => (D.words[w]?.jlpt ? (5 - D.words[w].jlpt) * 10 : 190) + Math.min(w.length, 9);
+  const listed = [
+    ...new Set([...Object.values(D.words).map((row) => row.w), ...Object.keys(D.dict)]),
+  ];
+  const kanjiWords = {};
+  const source = [
+    corridorDeclarations('corridor.js', ['livingWorldHost']),
+    corridorDeclarations('modules/worlds.mjs', ['livingWords'], ['livingWords']),
+    corridorDeclarations('modules/learner.mjs', [
+      'listedLevelNumber',
+      'levelDistance',
+      'nearLevelFirst',
+    ]),
+  ].join('\n');
+  const under = (level, ch, limit) => {
+    kanjiWords[ch] ??= listed
+      .filter((w) => w.includes(ch))
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+    const context = vm.createContext({
+      D: { ...D, kanjiWords },
+      learnerGlosses,
+      learnerLevel: () => level,
+    });
+    vm.runInContext(source, context);
+    return [...vm.runInContext('livingWorldHost()', context).findWords(ch, limit)];
+  };
+  const level = (word) => D.words[word]?.jlpt ?? (Number(D.dict[word].jlpt?.slice(1)) || null);
+  const words = (rows) => rows.map((row) => row.word);
+  expect(words(under(null, '生'))).toEqual(['先生', '学生', '生徒']);
+  expect(words(under('N5', '生')).map(level)).toEqual([5, 5, 5]);
+  expect(words(under('N1', '生')).map(level)).toEqual([1, 1, 1]);
+  for (const want of ['N5', 'N4', 'N3', 'N2', 'N1']) {
+    const away = words(under(want, '生', 40)).map((w) =>
+      level(w) ? Math.abs(level(w) - want.slice(1)) : 9,
+    );
+    expect(away, want).toEqual([...away].sort((a, b) => a - b));
+  }
+  // the same words, each with its reading and meaning, in another order
+  const all = (want) => under(want, '生', 999).map((row) => JSON.stringify(row));
+  expect(all('N1').sort()).toEqual(all(null).sort());
 });

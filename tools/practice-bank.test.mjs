@@ -29,9 +29,17 @@ const host = vm.runInNewContext(
     'livingPlainLines',
     'livingSentenceProof',
     'livingReadingLines',
-  ]) + '; ({...livingWorldHost(), inflateExampleToken, beginnerWords})',
+  ]) +
+    corridorDeclarations('modules/worlds.mjs', ['livingWords']) +
+    corridorDeclarations('modules/learner.mjs', [
+      'listedLevelNumber',
+      'levelDistance',
+      'nearLevelFirst',
+    ]) +
+    '; ({...livingWorldHost(), inflateExampleToken, beginnerWords})',
   {
     D,
+    learnerLevel: () => null,
     learnerGlosses,
     kanjiExampleWord,
     recordEpoch: 5,
