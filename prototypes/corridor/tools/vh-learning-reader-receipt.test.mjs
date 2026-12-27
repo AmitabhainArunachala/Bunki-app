@@ -1,11 +1,61 @@
 /** The reader producer's restore-delivery recorder and final receipt, exercised without launching another full browser run. */
 import test from 'node:test';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import { runReaderControls } from './reader-door-controls.mjs';
 import {serveRecorded,deliveredAsBuilt,readerDoorsReceipt,READER_D1_DAY} from './vh-learning-contracts.mjs';
 import {learningReportContracts,READER_CASES,READER_D1_DAY as ADMITTED_D1_DAY} from '../../../scripts/ci/vh-learning-report-contracts.mjs';
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ORIGIN='http://127.0.0.1:4100';
+test('the WebKit split reports every control in declaration order even when the first one finishes last', async () => {
+  const specs = ['one', 'two', 'three', 'four', 'five'].map(name => ({ name }));
+  for (const engine of ['webkit', 'chromium']) {
+    const started = [], finished = [];
+    let active = 0, peak = 0;
+    const controls = await runReaderControls(engine, specs, async ({ name }) => {
+      started.push(name);
+      peak = Math.max(peak, ++active);
+      await Promise.resolve();
+      if (name === 'one') await nextTurn();
+      finished.push(name);
+      active--;
+      return { name, verdict: 'killed', restore: { rows: [{ pass: true }] } };
+    });
+    assert.deepEqual(started, specs.map(spec => spec.name));
+    assert.equal(peak, engine === 'webkit' ? 3 : 1);
+    assert.equal(finished.indexOf('one'), engine === 'webkit' ? specs.length - 1 : 0);
+    assert.deepEqual(controls.map(row => row.name), started);
+    assert.equal(receipt({ controls, expectedControls: specs.length }).fullAcceptance, true);
+    controls.at(-1).restore.rows[0].pass = false;
+    assert.equal(receipt({ controls, expectedControls: specs.length }).fullAcceptance, false);
+  }
+});
+test('controls with a baseline wait for the actual earlier verdict', async () => {
+  const specs = [{ name: 'original' }, { name: 'dependent', baseline: 'original' }];
+  const [original, dependent] = await runReaderControls('webkit', specs, async (spec, baseline) => {
+    await Promise.resolve();
+    if (!spec.baseline) return { name: spec.name, verdict: 'survived' };
+    assert.equal(baseline.name, spec.baseline);
+    return { name: spec.name, verdict: baseline.verdict === 'killed' ? 'killed' : 'incomplete' };
+  });
+  assert.equal(original.verdict, 'survived');
+  assert.equal(dependent.verdict, 'incomplete');
+});
+test('the reader split rejects a missing, swapped or failed control and drains live contexts on a worker error', async () => {
+  const specs = [{ name: 'a' }, { name: 'b' }];
+  for (const bad of [undefined, { name: 'b' }])
+    await assert.rejects(runReaderControls('webkit', specs, async spec => spec.name === 'a' ? bad : spec), /a/);
+  await assert.rejects(runReaderControls('webkit', [specs[0], specs[0]], async spec => spec), /duplicate/i);
+  let closed = false;
+  await assert.rejects(runReaderControls('webkit', specs, async spec => {
+    if (spec.name === 'a') throw new Error('browser crashed');
+    await nextTurn();
+    closed = true;
+    return spec;
+  }), /browser crashed/);
+  assert.equal(closed, true);
+});
 const cases=[['corridor.js',Buffer.from('fixture restored application bytes')],['data/articles/aozora-046605.json',Buffer.from('{"tokens":[{"reading":"たにがわ"}]}')]];
 function fakeContext(serve){
  const routes=[];

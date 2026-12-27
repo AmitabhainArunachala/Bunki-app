@@ -133,6 +133,8 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const bridge = `
 window.__BUNKI_LANGUAGE_TOUR__ = {
   ready: () => S.ready,
+  shelfTitle: (id) => readingTitle(D.passages.find((p) => p.id === id), true),
+  articleTitle: () => readingTitle(passage()),
   visit: async (view) => {
     S.stack = []; S.strokes = null; S.captureOpen = false; S.navOpen = false;
     if (view === 'reader') {
@@ -168,6 +170,21 @@ window.__BUNKI_LANGUAGE_TOUR__ = {
   searchLens: (lens) => { S.stack = []; S.view='search'; S.searchLens=lens;
     S.navQ = lens === 'skip' ? 'skip:1-*-*' : ''; render(); },
 };`;
+
+// The one header button names the current language. Its accessible name
+// names the destination in that language, as in verify-reference-connections.
+async function switchToJapanese(page) {
+  const button = page.locator('#lang.lang-switch > button');
+  await button.waitFor({ state: 'visible' });
+  assert.equal(await button.getAttribute('data-lang'), 'bi');
+  assert.equal(await button.innerText(), 'EN');
+  assert.equal(await button.getAttribute('aria-label'), 'EN — switch to 日本語');
+  await button.click();
+  await page.locator('#lang.lang-switch > button[data-lang="ja"]').waitFor({ state: 'visible' });
+  assert.equal(await button.innerText(), '日本語');
+  assert.equal(await button.getAttribute('aria-label'), '日本語 — English に切り替える');
+  assert.equal(await page.evaluate(() => localStorage.getItem('kairo-ui-lang')), 'ja');
+}
 
 async function prepare(page, query = '') {
   await page.route('**/corridor.js', async (route) => {
@@ -296,9 +313,104 @@ export async function inspectChrome(page) {
           ',button, [role=button], nav, h1, h2, h3, h4, h5, h6, label, legend, summary, [aria-label], [title], input[placeholder], textarea[placeholder], select',
       ),
     ];
+    // A nav also inspects the text of each child button. Match only the
+    // verified text node or attribute, never the entire control or its row.
+    const printed = new Set(),
+      named = new Map();
+    const expectText = (el, field, value, kind) => {
+      const text = field?.firstChild;
+      if (value && text?.nodeValue === value && visible(field)) printed.add(text);
+      else issues.push({ selector: selector(el), kind, text: field?.textContent });
+    };
+    const expectLabel = (el, key, value, kind = key) => {
+      if (!value || el.getAttribute(key) !== value) {
+        issues.push({ selector: selector(el), kind, text: el.getAttribute(key) });
+        return;
+      }
+      if (!named.has(el)) named.set(el, new Set());
+      named.get(el).add(key);
+    };
     for (const el of nodes) {
       if (!visible(el)) continue;
       inspected.push(selector(el));
+      // The header's accessible name gives the destination in its own language.
+      // Check the whole switch, including missing names and wrong directions.
+      if (el.matches('#lang.lang-switch > button')) {
+        if (el.dataset.lang !== 'bi' || el.textContent !== 'EN')
+          issues.push({ selector: selector(el), kind: 'language-switch', text: el.textContent });
+        expectLabel(el, 'aria-label', 'EN — switch to 日本語', 'language-switch');
+      }
+      // Only the tile is a mark. A64 requires its visible English caption and
+      // the English control name as well, even when no Japanese text leaks.
+      const sky = el.matches('.scale-thread > button[data-scale-out]');
+      const seal = sky
+        ? ['宙', 'Sky', 'Home, the universe']
+        : el.matches('button#layers-mark')
+          ? ['層', 'Layers', 'Layers · readings and meanings of this paragraph']
+          : el.matches('button#prototype-open')
+            ? ['試', 'Notes', 'Prototype: what is new, and your notes']
+            : el.matches('button#bunki-look-seal')
+              ? [window.__BUNKI_LOOK__.rooms().seal, 'Look', 'Colour theme']
+              : null;
+      if (seal) {
+        const caption = el.querySelector(':scope > .seal-caption');
+        expectText(el, el, seal[0], 'seal');
+        if (
+          caption?.textContent !== seal[1] ||
+          caption.lang !== 'en' ||
+          !visible(caption) ||
+          el.getAttribute('aria-label') !== seal[2]
+        )
+          issues.push({ selector: selector(el), kind: 'seal', text: el.textContent });
+        if (sky) expectLabel(el, 'title', seal[0]);
+      }
+      if (el.matches('.scale-thread > [data-scale-bead="article"]')) {
+        const title = window.__BUNKI_LANGUAGE_TOUR__.articleTitle();
+        expectText(el, el, title, 'article-title');
+        expectLabel(el, 'title', title);
+        expectLabel(
+          el,
+          'aria-label',
+          el.getAttribute('aria-current') === 'step' ? 'Current · ' + title : 'Return to ' + title,
+        );
+      }
+      if (el.matches('button.dw-keep[data-classical-radical]')) {
+        const glyph = el.querySelector('.dw-pk[lang=ja]')?.textContent;
+        const name = el.closest('.dw-hook')?.querySelector('.dw-rn[lang=ja]')?.textContent;
+        expectLabel(
+          el,
+          'aria-label',
+          glyph && name && 'See kanji filed under ' + glyph + ' (' + name + ')',
+        );
+      }
+      if (el.matches('#kanji-course-menu button.kc-unit')) {
+        const unit = window.BunkiKanjiCourse.listUnits().find(
+          (u) => u.id === el.dataset.kanjiCourseUnit,
+        );
+        expectText(
+          el,
+          el.querySelector('.row-main'),
+          unit?.targets.map((t) => t.kanji).join(''),
+          'lesson-targets',
+        );
+      }
+      if (el.matches('button#kanji-room-lessons'))
+        expectText(
+          el,
+          el.querySelector('.l-ja'),
+          'Practise 職業 by reading or meaning',
+          'lesson-door',
+        );
+      if (el.matches('button#paper-quest-learn'))
+        expectText(
+          el,
+          el.querySelector('.study-door-sub'),
+          'Follow はし through three stories',
+          'story-door',
+        );
+    }
+    for (const el of nodes) {
+      if (!visible(el)) continue;
       // Text nodes under an explicit exercise selector remain Japanese. Other
       // descendants (including ordinary labels inside those buttons) do not.
       let text = '';
@@ -328,6 +440,14 @@ export async function inspectChrome(page) {
           parent.closest(namedMarks)
         )
           continue;
+        if (printed.has(node)) continue;
+        // An article may be about a record. Match its actual English title to
+        // this row's passage. The row's metadata and every label still count.
+        if (parent.matches('.shelf-open .shelf-title-en') && node === parent.firstChild) {
+          const id = parent.closest('.shelf-item')?.dataset.passage;
+          if (id && node.nodeValue === window.__BUNKI_LANGUAGE_TOUR__?.shelfTitle(id)) continue;
+          issues.push({ selector: selector(parent), kind: 'article-title', text: node.nodeValue });
+        }
         text += node.textContent;
       }
       if (textElement && cjk.test(withoutContent(text)))
@@ -347,6 +467,7 @@ export async function inspectChrome(page) {
         issues.push({ selector: selector(el), kind: 'spec-word', text: text.trim().slice(0, 250) });
       for (const attr of ['aria-label', 'title', 'placeholder']) {
         const value = el.getAttribute(attr);
+        if (named.get(el)?.has(attr)) continue;
         if (value && cjk.test(withoutContent(value)) && !el.matches(learning))
           issues.push({ selector: selector(el), kind: attr, text: value });
         if (value && BANNED.test(value))
@@ -387,25 +508,37 @@ async function record(page, room, language) {
   await page.waitForTimeout(1100);
   const error = await page.locator('[data-room-error]').count();
   const result = language === 'bi' ? await inspectChrome(page) : { issues: [], inspected: 0 };
-  const shell = await page.evaluate(() => ({
-    view: document.body.dataset.view,
-    stamp: document.documentElement.dataset.room,
-    tabs: document.querySelectorAll('#primary-tabs').length,
-    activeTabs: [...document.querySelectorAll('#primary-tabs')].filter(
-      (el) =>
-        el.getClientRects().length &&
-        getComputedStyle(el).visibility !== 'hidden' &&
-        !el.closest('[inert], [aria-hidden="true"]'),
-    ).length,
-    // a deck card or its close is the focus room: no top bar and no tabs while it is up (John,
-    // 2026-10-13: "SRS section very clear and smooth with NO CLUTTER at all")
-    quiet:
-      ['drift', 'entry'].includes(document.body.dataset.view) ||
-      document.body.classList.contains('zen') ||
-      !!document.querySelector('#sheet, #stroke-page') ||
-      !!document.querySelector('#app :is(.kp-study, .kp-done)'),
-  }));
+  const shell = await page.evaluate(
+    (room) => ({
+      view: document.body.dataset.view,
+      stamp: document.documentElement.dataset.room,
+      tabs: document.querySelectorAll('#primary-tabs').length,
+      activeTabs: [...document.querySelectorAll('#primary-tabs')].filter(
+        (el) =>
+          el.getClientRects().length &&
+          getComputedStyle(el).visibility !== 'hidden' &&
+          !el.closest('[inert], [aria-hidden="true"]'),
+      ).length,
+      // a deck card or its close is the focus room: no top bar and no tabs while it is up (John,
+      // 2026-10-13: "SRS section very clear and smooth with NO CLUTTER at all")
+      quiet:
+        // Drift has its own tabs. Opening its navigation or the picker hides them.
+        document.body.dataset.view === 'entry' ||
+        (document.body.dataset.view === 'drift' && room !== 'drift') ||
+        document.body.classList.contains('zen') ||
+        !!document.querySelector('#sheet, #stroke-page') ||
+        !!document.querySelector('#app :is(.kp-study, .kp-done)'),
+    }),
+    room,
+  );
   const contractIssues = [];
+  if (
+    room === 'drift' &&
+    (shell.view !== 'drift' ||
+      shell.quiet ||
+      !(await page.locator('#primary-tabs[data-drift-chrome] > #home-review').isVisible()))
+  )
+    contractIssues.push('Drift needs its visible Today tab');
   if (!ROOM_STAMPS[shell.view] || shell.stamp !== ROOM_STAMPS[shell.view])
     contractIssues.push(`Room stamp ${shell.stamp} for ${shell.view}`);
   if (shell.activeTabs !== (shell.quiet ? 0 : 1) || (!shell.quiet && shell.tabs !== 1))
@@ -450,7 +583,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     await prepare(page);
-    if (language === 'ja') await page.locator('[data-lang=ja]').first().click();
+    if (language === 'ja') await switchToJapanese(page);
     for (const room of ROOMS) {
       await page.evaluate((view) => window.__BUNKI_LANGUAGE_TOUR__.visit(view), room);
       await record(page, room, language);
@@ -489,12 +622,23 @@ try {
     await page.locator('.gs-branch-links [data-action=branch]').first().click();
     await record(page, 'guided-branch', language);
     await page.locator('.guided-room [data-action=close-branch]').click();
-    // the one-hand pass: a word door opens the app's slip beside it (no word room); Escape puts it away
-    await page
-      .locator('.gs-word')
-      .first()
-      .evaluate((n) => n.click());
-    await page.locator('#mini[data-from="guided"]').waitFor();
+    // Question three starts with 実際 and supporting readings off. Follow
+    // the same occurrence through the inline reading and the shared slip.
+    const word = page.locator('.guided-room .gs-completed .gs-word[data-word="word_59"]');
+    assert.equal(await word.textContent(), '実際');
+    await word.click();
+    const ruby = word.locator('rt');
+    await ruby.waitFor({ state: 'visible', timeout: 5_000 });
+    assert.equal(await word.getAttribute('data-ladder-rung'), 'reading');
+    assert.equal(await ruby.textContent(), 'じっさい');
+    assert(await ruby.evaluate((node) => Number(getComputedStyle(node).opacity) > 0));
+    assert.equal(await page.locator('#mini, #sheet').count(), 0);
+    await word.click();
+    const slip = page.locator('#mini[data-from="guided"]');
+    await slip.waitFor({ timeout: 5_000 });
+    assert.equal(await word.getAttribute('data-ladder-rung'), 'stage');
+    assert.equal(await slip.locator('.mini-word').textContent(), '実際');
+    assert.equal(await slip.locator('.mini-reading').textContent(), 'じっさい');
     await record(page, 'guided-word', language);
     await page.locator('#mini').focus();
     await page.keyboard.press('Escape');
@@ -567,7 +711,7 @@ try {
       const p = await ctx.newPage();
       p.on('pageerror', (e) => errors.push(e.message));
       await prepare(p, `&deck=${deck}`);
-      if (language === 'ja') await p.locator('[data-lang=ja]').first().click();
+      if (language === 'ja') await switchToJapanese(p);
       await p.locator(deck === 'context' ? '.cd-room' : '.kp').waitFor({ timeout: 60_000 });
       await record(p, `deck-${deck}`, language);
       if (deck === 'context') {
