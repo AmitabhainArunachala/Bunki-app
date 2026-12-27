@@ -122,12 +122,16 @@ test('C7 checks the loaded stylesheets even when every target label passes', () 
     ),
     [],
   );
+  const { value, pins, extras } = syntheticSample('hfix2e-contrast', 'chromium');
+  extras.sweep.source = rows;
+  assert.equal(validateBatch3Native(value, pins, extras), true);
 });
 
 // Build a healthy synthetic successor. The frozen X19 sample intentionally contains an unrelated red.
 function syntheticSweep(raw, engine) {
   const observedCases = ['source/C7'];
   const observations = {};
+  const table = raw.worlds.map((world) => ({ engine, world, runs: 0, unresolved: 0 }));
   for (const world of raw.worlds) {
     for (const state of raw.states) {
       const checks = ['world', 'C8', 'C1', 'C3', 'C4', 'C5'];
@@ -152,10 +156,12 @@ function syntheticSweep(raw, engine) {
     rows: observedCases.map((id) => ({ id, ok: true, observed: observations[id] ?? [] })),
     observedCases,
     expectedCases: contrastExpectedCases(engine),
-    source: [{ ok: true }],
+    source: [{ file: 'editorial.css', start: 0, kind: 'drawn', ok: true, why: '' }],
+    table,
     controls: [],
     results: raw.results.map((scene) => {
       const labels = scene.pairs.filter((p) => p.sel !== 'unrelated-unit-control');
+      table.find((row) => row.world === scene.world).runs += labels.length + 1;
       return {
         ...scene,
         pairs: [...labels, { ...labels[0], sel: 'unrelated-unit-control' }].map((pair, i) => ({
@@ -412,6 +418,14 @@ for (const suite of ['hfix2e-contrast', 'hfix2e2'])
       (s) => (s.identity.gitSha = '2'.repeat(40)),
       (s) => (s.sourceDirty = true),
       (s) => (s.source[0].ok = false),
+      (s) => (s.source[0].why = 'literal white'),
+      (s) => (s.source[0].kind = 'unclassified'),
+      (s) => s.source.push({ ...s.source[0] }),
+      (s) => s.results[0].pairs.pop(),
+      (s) => s.table.pop(),
+      (s) => s.table.push(s.table[0]),
+      (s) => (s.table[0].engine = 'chromium'),
+      (s) => (s.table[0].unresolved = 1),
       (s) => (s.rows.at(-1).ok = false),
       (s) => s.rows.at(-1).observed.push('page error behind a green summary'),
       (s) => (s.rows.find((r) => r.id.endsWith('.world')).observed = 'another world'),
@@ -744,6 +758,11 @@ for (const suite of BATCH3_SUITES)
       };
       put('native-process.json', child);
       const evidence = readBatch3Evidence(out, f.pins);
+      if (f.extras.sweep) {
+        writeFileSync(join(out, 'contrast-sweep.json'), JSON.stringify(f.extras.sweep) + '\n');
+        assert.throws(() => readBatch3Evidence(out, f.pins), /copies disagree/u);
+        put('contrast-sweep.json', f.extras.sweep);
+      }
       const receipt = makeBatch3Admission(evidence, f.pins, child);
       assert.equal(validateBatch3Admission(receipt, out, f.pins), true);
       for (const change of [

@@ -735,7 +735,19 @@ export function validateBatch3Sweep(raw, p, exit) {
   nonempty(raw.engines[p.engine]);
   assert.equal(raw.error, undefined);
   exact(raw.controls, []);
-  assert(raw.source.length > 0 && raw.source.every((r) => r.ok === true));
+  const declarations = new Set();
+  for (const row of raw.source) {
+    nonempty(row.file);
+    assert(Number.isSafeInteger(row.start) && row.start >= 0);
+    assert.equal(row.ok, true);
+    assert.equal(row.why, '');
+    assert(['mask', 'picture', 'drawn', 'bokashi'].includes(row.kind));
+    declarations.add(`${row.file}:${row.start}`);
+  }
+  assert(
+    declarations.size > 0 && declarations.size === raw.source.length,
+    'Missing or repeated C7 declaration',
+  );
   const scenes = ws.flatMap((w) => states.map((s) => `${p.engine}/${w}/${s}`));
   exact(
     raw.results.map((r) => `${r.engine}/${r.world}/${r.state}`),
@@ -755,7 +767,9 @@ export function validateBatch3Sweep(raw, p, exit) {
   );
   // A green check cannot contradict its measurements. All remaining rows list failures only.
   const evidence = new Map();
+  const counts = new Map(ws.map((world) => [world, 0]));
   for (const [i, scene] of raw.results.entries()) {
+    counts.set(scene.world, counts.get(scene.world) + scene.pairs.length);
     const prefix = scenes[i] + '.';
     evidence.set(prefix + 'world', scene.world);
     evidence.set(prefix + 'C1', {
@@ -774,6 +788,11 @@ export function validateBatch3Sweep(raw, p, exit) {
       ...scene.chrome,
     });
   }
+  exact(
+    raw.table.map(({ engine, world, runs, unresolved }) => [engine, world, runs, unresolved]),
+    [...counts].map(([world, runs]) => [p.engine, world, runs, 0]),
+    'World totals disagree with the measured text runs',
+  );
   for (const row of raw.rows) {
     assert.equal(row.ok, true, row.id);
     exact(row.observed, evidence.get(row.id) ?? [], row.id);
@@ -1018,12 +1037,9 @@ export function readBatch3Evidence(out, p) {
     extras.sweep = JSON.parse(sweepBytes);
     extras.runnerSha256 = files[runner];
     // The duplicate native full diagnostic remains available verbatim, never rewritten into green.
-    files['contrast-sweep.json'] = batch3Digest(regular(out, 'contrast-sweep.json'));
-    exact(
-      JSON.parse(regular(out, 'contrast-sweep.json')),
-      extras.sweep,
-      'Native diagnostic copies disagree',
-    );
+    const copy = regular(out, 'contrast-sweep.json');
+    assert(sweepBytes.equals(copy), 'Native diagnostic copies disagree');
+    files['contrast-sweep.json'] = batch3Digest(copy);
   }
   if (p.suite === 'hfix2e2') {
     extras.baseline = readBatch3Base(out, p);
