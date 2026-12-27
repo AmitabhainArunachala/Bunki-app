@@ -27,6 +27,18 @@ export async function loadForPage(signal, load) {
   }
 }
 
+// An offline host can still reach a server on its own machine, so the loopback
+// names do not count as offline for the day shelf or speech.
+const HOST_LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+export function hostOffline(env) {
+  if (env.navigator?.onLine !== false) return false;
+  try {
+    return !HOST_LOOPBACK.has(new URL(env.location.origin).hostname);
+  } catch {
+    return true; // a location that cannot be read leaves us offline
+  }
+}
+
 // The day shelf and speech start independently. Share the parsed reply, including
 // an in-flight request, only for this document and this exact host address.
 const routeAnswers = new WeakMap();
