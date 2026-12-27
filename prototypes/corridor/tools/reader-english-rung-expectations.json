@@ -530,58 +530,86 @@
     {
       "id": "bunki-graded-n3-hashira-counter",
       "usage": "native",
-      "occurrenceIndex": 1,
+      "occurrenceIndex": 0,
       "contentIndex": 0,
       "candidateOrder": [
         0,
         1,
         2
       ],
-      "surface": "語",
-      "lemma": "語",
-      "sourceReading": "ご",
+      "surface": "日本語",
+      "lemma": "日本語",
+      "sourceReading": "にほんご",
       "readingSegments": [
+        "にほん",
         "ご"
       ],
-      "english": "language",
+      "english": "Japanese",
       "article": {
         "path": "prototypes/corridor/data/articles/bunki-graded-n3-hashira-counter.json",
         "sha256": "5e8f8fcfb2022fe9ba8a86dd6a00399383f711660bc2288e7f2a6c0ae3b3b3dc",
-        "pointer": "/tokens/1",
+        "pointer": "/tokens/0",
         "token": {
-          "s": "語",
-          "b": "語",
+          "s": "日本",
+          "b": "日本",
           "p": "名詞",
-          "r": "ご",
+          "r": "にほん",
           "f": [
             {
-              "t": "語",
-              "r": "ご"
+              "t": "日本",
+              "r": "にほん"
             }
           ],
-          "c": true,
+          "c": false,
           "rs": "lexicon"
         },
+        "continuation": [
+          {
+            "pointer": "/tokens/1",
+            "token": {
+              "s": "語",
+              "b": "語",
+              "p": "名詞",
+              "r": "ご",
+              "f": [
+                {
+                  "t": "語",
+                  "r": "ご"
+                }
+              ],
+              "c": true,
+              "rs": "lexicon"
+            }
+          }
+        ],
         "context": "日本語では、物によって数え方が変わる。本"
       },
       "dictionary": {
-        "path": "prototypes/corridor/data/share_alike/dict-v2/0d.json",
-        "sha256": "91ad9de164f5249d9781fdee8cf6836e423057053edf60e4833e59c3f0cccf41",
+        "path": "prototypes/corridor/data/share_alike/dict-v2/0e.json",
+        "sha256": "e2f00824700963a0e85381bb934e9169adf620eefea637c4fcace6e34670be89",
         "sourcePin": "3.6.2+20260803141815",
-        "pointer": "/entries/1060/3/1",
-        "seq": "1270910",
-        "senseIndex": 1,
+        "pointer": "/entries/1617/3/0",
+        "seq": "1464530",
+        "senseIndex": 0,
         "kanjiForms": [
           [
-            "語",
+            "日本語",
             1,
             []
           ]
         ],
         "kanaForms": [
           [
-            "ご",
+            "にほんご",
             1,
+            [],
+            [
+              "*"
+            ]
+          ],
+          [
+            "にっぽんご",
+            0,
             [],
             [
               "*"
@@ -590,8 +618,7 @@
         ],
         "sense": [
           [
-            "n",
-            "n-suf"
+            "n"
           ],
           [
             "*"
@@ -608,14 +635,14 @@
           [],
           [
             [
-              "language",
+              "Japanese (language)",
               null,
               null
             ]
           ]
         ]
       },
-      "decision": "日本語: language sense, not generic word sense.",
+      "decision": "The first reader word joins 日本 and 語 at source positions 0 and 1. The inline gloss for 日本語 is “Japanese”. The cited dictionary sense includes the qualifier “(language)”.",
       "senseRecord": {
         "path": "prototypes/corridor/data/articles/senses.json",
         "sha256": "48703fd333d3555fee69eb33064a43f07273abc575a5185833c45c8998b0e343",

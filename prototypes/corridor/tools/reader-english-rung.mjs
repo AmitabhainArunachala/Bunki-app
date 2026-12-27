@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { dirname, resolve } from 'node:path';
 export const ENGLISH_DEADLINE_MS = 5000;
 export const ENGLISH_SOURCE_PATHS = Object.freeze({
@@ -26,9 +27,17 @@ export function englishExpectation(articleId, usage) {
   return rows[0];
 }
 export function assertEnglishSource(body, expectation) {
-  const token = body.tokens[expectation.occurrenceIndex];
-  const actual = [body.id, token?.s, token?.b, token?.r,
-    (token?.f || []).filter(pair => pair.r).map(pair => pair.r)];
+  // One reader word may cover adjacent source tokens. Verify each citation before joining its ruby.
+  const { article, occurrenceIndex } = expectation;
+  const parts = [article, ...(article.continuation || [])].map(({ pointer, token }, offset) => {
+    const at = occurrenceIndex + offset, piece = body.tokens[at];
+    if (!piece || pointer !== `/tokens/${at}` || !isDeepStrictEqual(piece, token) ||
+        (offset && body.paras?.includes(at))) throw new Error('English source occurrence changed');
+    return piece;
+  });
+  const surface = parts.map(piece => piece.s).join('');
+  const actual = [body.id, surface, parts.length === 1 ? parts[0].b : surface,
+    parts.map(piece => piece.r).join(''), parts.flatMap(piece => piece.f || []).filter(pair => pair.r).map(pair => pair.r)];
   const wanted = [expectation.id, expectation.surface, expectation.lemma,
     expectation.sourceReading, expectation.readingSegments];
   if (JSON.stringify(actual) !== JSON.stringify(wanted)) throw new Error('English source occurrence changed');
