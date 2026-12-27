@@ -7202,6 +7202,8 @@ body.zen .grade-row .grade:nth-child(4) {
 .sentence-reading-suggestions .chip { max-width: 100%; white-space: normal; }
 .sentence-recall { max-width: 780px; width: 100%; }
 body.zen .sentence-recall-label { color: var(--zen-text); }
+/* on a test question's card the same line stands on the card's paper, not on the room's dark ground: the card's quiet ink */
+body.zen .review-face .sentence-recall-label { color: var(--card-ink-2, #4a453a); }
 body[data-view='sentence-practice'] .teacher-context { margin-top: 1.6rem; }
 body[data-view='review'] #sentence-recall-answer { margin-inline: auto; }
 body[data-view='review'] .teacher-actions { justify-content: center; flex-wrap: wrap; }
