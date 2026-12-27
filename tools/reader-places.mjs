@@ -33,7 +33,14 @@ const FROM_DICTIONARY =
   readerDoorLead senseRecord sidecarSense senseNegation senseChoice senseDoor senseIsQuick CUT_WORDS senseExpression
   senseMustRun senseSpelledReading dictionaryShardId dictionaryShardNumber normalizeGloss dictionaryCoreMatch
   dictionaryRowsFor dictionaryDetailRowsFor exampleKanji exampleReadingStem exampleSenseKey exampleOwnRows
-  exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence`);
+  exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence
+  senseNameHeldText`);
+// The card's Save: what it would save, and whether it is offered (the slip's wordSaveFacts).
+const FROM_CORRIDOR_SAVE =
+  words(`KANA_VOWEL_ROWS nonEmptyString plainRecord nonBlankMeanings srsKey wordStudied wordSelection
+  savedAnswerFor wordAnswerIdentity kanaReadingKey entryKanaIndex readerSummaryFor explicitWordSnapshot
+  sameWordIdentity wordNodeIdentity wordCardIdentity`);
+const FROM_WORD_ENTRY = words('entryCueReading wordSaveFacts wordCaptureState');
 /** Declarations a base may lack; a test then fails on what the app does, not on a missing name. */
 const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence'];
 
@@ -92,13 +99,18 @@ export function makeReaderPlaces() {
     articleWordAt,
     learnerSourceLabel: (p) => p.id,
     isBareReading: () => false,
+    tx: (_ja, en) => en,
+    owns: (object, key) => Object.hasOwn(object, key),
     ...wordGuide,
   };
   const source = [
     corridorDeclarations('corridor.js', FROM_CORRIDOR),
     corridorDeclarations('modules/dictionary.mjs', FROM_DICTIONARY, MAY_LACK),
     corridorDeclarations('modules/library.mjs', ['readerEntryNode']),
-    `return { markSenseContext, markTeFormAuxiliaries, readerRenderedTokens, glossaryCrossRefPlan, readingToken,
+    corridorDeclarations('corridor.js', FROM_CORRIDOR_SAVE),
+    corridorDeclarations('modules/word-entry.mjs', FROM_WORD_ENTRY),
+    corridorDeclarations('modules/capture.mjs', ['readerQuickRecord']),
+    `return { wordSaveFacts, markSenseContext, markTeFormAuxiliaries, readerRenderedTokens, glossaryCrossRefPlan, readingToken,
       readerEntryNode, ownSentenceExample, lookup, senseRecord,
       wordMayKeepSentence: typeof wordMayKeepSentence === 'function' ? wordMayKeepSentence : null };`,
   ].join('\n');
@@ -123,6 +135,20 @@ export function makeReaderPlaces() {
     article(id).rows.find(
       (row) => row.index <= at && at <= (row.token.readerSourceEnd ?? row.index),
     );
+  /** The sentence Save would keep for `word` opened from place `at`, or null. `desk` false: before the examples are
+   * in, which happens in the reader, open on that article; so the article is open then, as it is in the app. */
+  const keeps = (word, id, at, { desk = true } = {}) => {
+    const index = rowAt(id, at).index;
+    article(id);
+    D.exampleDesk = desk ? {} : undefined;
+    if (!desk) state.passageId = id;
+    try {
+      return reader.ownSentenceExample({ t: 'word', ...word, from: { passage: id, index } });
+    } finally {
+      D.exampleDesk = {};
+      delete state.passageId;
+    }
+  };
   return {
     D,
     reader,
@@ -146,19 +172,89 @@ export function makeReaderPlaces() {
       const row = rowAt(id, at);
       return reader.readerEntryNode(row.token, row.index, article(id).passage);
     },
-    /** The sentence Save would keep for `word` opened from place `at`, or null. `desk` false: before the examples are
-     * in, which happens in the reader, open on that article; so the article is open then, as it is in the app. */
-    keeps: (word, id, at, { desk = true } = {}) => {
-      const index = rowAt(id, at).index;
-      article(id);
-      D.exampleDesk = desk ? {} : undefined;
-      if (!desk) state.passageId = id;
-      try {
-        return reader.ownSentenceExample({ t: 'word', ...word, from: { passage: id, index } });
-      } finally {
-        D.exampleDesk = {};
-        delete state.passageId;
-      }
+    /** The card a tap raises at `at`, as far as Save goes (the slip, showMini over the reader's door): the word its
+     * Save would write, whether Save is offered there at all, and if not, why not. A learner with an empty record. */
+    card: (id, at) => {
+      const row = rowAt(id, at);
+      const door = reader.readingToken(row.token);
+      const quick = !(door.seq && !D.dict[door.b]);
+      const facts = reader.wordSaveFacts(door, {
+        reader: quick,
+        from: { passage: id, index: row.index },
+      });
+      const why = facts.heldReason
+        ? 'a name in its text'
+        : facts.held
+          ? quick && !D.dict[door.b]
+            ? 'not in the quick dictionary'
+            : 'no meaning'
+          : facts.identityHeld
+            ? 'no entry read this way'
+            : null;
+      return { door, word: facts.node, offered: !why, why };
     },
+    /** The entries that, each chosen by its number at `at`, would all keep its sentence: several entries spelled and
+     * read alike where nothing settles the place (解ける "to be solved" and "to melt" at 謎が解ける). One or none is
+     * as it should be. */
+    rivals: (id, at) => {
+      const door = reader.readingToken(rowAt(id, at).token);
+      const entries = [...new Set((door.sense?.candidates || []).map(([seq]) => String(seq)))];
+      if (door.seq || entries.length < 2) return [];
+      const kept = entries.filter((seq) =>
+        keeps({ t: 'word', id: door.b, seq, reading: door.r }, id, at),
+      );
+      return kept.length > 1 ? kept : [];
+    },
+    keeps,
   };
+}
+
+/** From the learner's side: every word the reader draws and wires for a tap (a content word, joined from pieces or
+ * not; wireTokenGestures), the card that tap raises, and what its Save would do. `state` of a place: 'no save' (the
+ * card offers none, `why` says why), 'kept' (Save keeps the sentence), 'lost' (it does not), 'early' (it does not only
+ * while the examples are still to come). `rivals` at a place: several entries that would each keep its sentence. */
+export function savedSentenceCount(R = readerPlaces()) {
+  const tally = {
+    articles: 0,
+    words: 0,
+    noSave: 0,
+    save: 0,
+    kept: 0,
+    lost: 0,
+    early: 0,
+    rivals: 0,
+  };
+  const places = [];
+  for (const id of R.ids) {
+    tally.articles += 1;
+    for (const row of R.article(id).rows) {
+      if (!row.token?.c) continue;
+      tally.words += 1;
+      const card = R.card(id, row.index);
+      const place = {
+        id,
+        index: row.index,
+        shown: row.token.s,
+        word: card.word.id,
+        state: 'no save',
+      };
+      if (card.offered) {
+        tally.save += 1;
+        const on = !!R.keeps(card.word, id, row.index);
+        place.state = !on
+          ? 'lost'
+          : R.keeps(card.word, id, row.index, { desk: false })
+            ? 'kept'
+            : 'early';
+        const rivals = R.rivals(id, row.index);
+        if (rivals.length) {
+          tally.rivals += 1;
+          place.rivals = rivals;
+        }
+      } else place.why = card.why;
+      tally[place.state === 'no save' ? 'noSave' : place.state] += 1;
+      places.push(place);
+    }
+  }
+  return { tally, places };
 }
