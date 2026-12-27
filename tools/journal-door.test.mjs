@@ -352,10 +352,13 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         expect(await page.locator('h1').textContent()).toBe('日記');
         await page.goBack();
         await settled(page);
-        const seen = await door.evaluate((d) => {
+        // The door that stands is found and asked in one breath. A late count can draw the row again between the two,
+        // and a door that has left the page has no focus and measures 0 by 0.
+        const seen = await page.evaluate(() => {
+          const d = document.querySelector('[data-study-door="write"]');
           const r = d.getBoundingClientRect();
           return {
-            inView: r.top >= 0 && r.bottom <= window.innerHeight,
+            inView: r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
             focused: document.activeElement === d,
             address: window.location.search + window.location.hash,
           };
