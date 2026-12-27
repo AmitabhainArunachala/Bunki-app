@@ -237,6 +237,23 @@ test('a late fresh button regains its own place unless the learner already moved
     assert.equal(win.scrollY, action === 'none' ? 229 : 203, action);
   }
 });
+test('the Back button that was tapped may still hold the focus: Today returns to its place all the same', () => {
+  for (const moved of [false, true]) {
+    const { api, doc, card, win, hero, flush, resize } = harness();
+    doc.activeElement = { id: 'back' };
+    api.restoreTodayPoint({ epoch: 12, y: 60, scroll: 203 });
+    flush();
+    if (moved) doc.activeElement = { id: 'home' };
+    hero.fresh = card;
+    resize();
+    assert.equal(
+      win.scrollY,
+      moved ? 203 : 229,
+      moved ? 'the learner went on' : 'only Back was tapped',
+    );
+    assert.equal(doc.activeElement === card, !moved);
+  }
+});
 test('the latest real tap wins even after a merge, without admitting retired or duplicate texts', () => {
   const { A, B, S, D, api } = harness();
   D.passages.push(
