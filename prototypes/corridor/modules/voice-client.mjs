@@ -33,6 +33,7 @@ import { createSpeechInput } from './nihongo-speech/audio/speech-input.mjs';
 import { SPEAK_PROFILE } from './nihongo-speech/audio/speak-keys.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isVoiceKey, normaliseSpeechText, voiceSeed } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
+import { hostOffline, hostRoutes } from './host.mjs';
 
 const CODE = /^[A-F0-9]{12}$/;
 const LEARNER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -337,20 +338,18 @@ export function appVoiceEndpoint(env = globalThis) {
   const get = (address, options = {}) => fetchFn(address, { credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer', ...options });
   let known = null;
   let asking = null;
-  const available = () => {
+  const available = (refresh = false) => {
     if (known !== null) return Promise.resolve(known);
-    if (!fetchFn) return Promise.resolve(false);
+    if (!fetchFn || hostOffline(env)) return Promise.resolve(false);
     return (asking ||= (async () => {
       try {
-        const response = await get(new URL(VOICE_ROUTE_FILE, base).href, { cache: 'no-store' });
-        let body = null;
-        try { body = await response.json(); } catch { body = null; }
-        if (response.ok && typeof body?.recordings === 'string') shelf.list = body.recordings;
-        if (response.ok && body?.newClips === false) {
+        const body = await hostRoutes(env, new URL(VOICE_ROUTE_FILE, base).href, refresh);
+        if (typeof body?.recordings === 'string') shelf.list = body.recordings;
+        if (body?.newClips === false) {
           shelf.noneUntil = Date.now() + NONE_NEW_MS;
           shelf.kept = typeof body.kept === 'string' && Array.isArray(body.voices) && body.voices.length ? { names: body.kept, voices: body.voices, model: body.model } : null;
         }
-        known = response.ok && body?.voice === true;
+        known = body?.voice === true;
       } catch { /* a lost connection says nothing about the host: asked again next time */ }
       finally { asking = null; }
       return known === true;
@@ -362,7 +361,7 @@ export function appVoiceEndpoint(env = globalThis) {
     shelf.noneUntil = Date.now() + NONE_NEW_MS;
     if (shelf.kept) return;
     known = null;
-    void available();
+    void available(true);
   };
   const makesNew = () => shelf.noneUntil <= Date.now();
   /** The ten minutes are over: the host's own answer (free) is read again before a new clip is asked for. */
@@ -370,7 +369,7 @@ export function appVoiceEndpoint(env = globalThis) {
     if (!shelf.noneUntil || !makesNew()) return;
     shelf.noneUntil = 0;
     known = null;
-    await available();
+    await available(true);
   };
   const recordings = Object.freeze({
     ready: (elsewhere = '') => {

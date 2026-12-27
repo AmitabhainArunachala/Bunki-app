@@ -865,18 +865,45 @@ assert.equal(G6_FORTY.length, 41);
 for (const itinerary of [G6_EDGES, G6_FORTY]) for (let i=1; i<itinerary.length; i++)
   assert.equal(Math.abs(G6_ORDER.indexOf(itinerary[i])-G6_ORDER.indexOf(itinerary[i-1])), 1);
 
-const g6ScaleFacts = (page) => page.evaluate(() => {
+// The root Sky and tabbed shelf deliberately have no rail. Read retained
+// provenance from the same, already loaded modules that paint the rail, and
+// independently check the public tab, gate, return button and actual room.
+// No navigation or focus goes through this inspection.
+const g6ScaleFacts = (page) => page.evaluate(async () => {
   const rails = [...document.querySelectorAll('.scale-thread[data-scale]')].filter(n=>!n.closest('[inert],[aria-hidden="true"]')&&n.getClientRects().length);
   const rail = rails[0];
+  const view = document.body.dataset.view;
+  const root = !rail && (view === 'drift' ? 'sky' : ['shelf','archive'].includes(view) ? 'shelf' : null);
+  let room = null, source = rail?.dataset;
+  if (root) {
+    const entry = document.querySelector('script[type="module"][src="corridor.js"]').src;
+    const { S, recordEpoch, scaleThreadPath } = await import(entry);
+    const { scaleSource } = await import(new URL('modules/return.mjs', entry).href);
+    if (S.scaleVisit?.recordEpoch === recordEpoch && scaleSource()) {
+      const visit = S.scaleVisit;
+      source = { passageId: visit.passageId, tokenIndex: String(visit.index),
+        sentenceStart: String(visit.sentence.start), sentenceEnd: String(visit.sentence.start + visit.sentence.tokens.length) };
+    }
+    const tabs = document.getElementById('primary-tabs'), read = tabs?.querySelector('#tab-read');
+    const door = document.querySelector('.scale-article-return[data-article-id]');
+    const exposed = n => !!n && n.getClientRects().length > 0 && !n.disabled &&
+      !n.closest('[hidden],[inert],[aria-hidden="true"]') && getComputedStyle(n).visibility === 'visible';
+    room = { path: scaleThreadPath().map(b => b.scale), station: tabs?.dataset.station, read: exposed(read),
+      current: [...(tabs?.querySelectorAll('[aria-current="page"]') || [])].map(n => n.id),
+      returnId: exposed(door) ? door.dataset.articleId : null,
+      gate: exposed(document.querySelector('#ginga-symbol[aria-expanded="false"]')),
+      sky: document.body.matches('.ginga:not(.drift-dived)') && !!document.querySelector('#drift-layer.active'),
+      back: exposed(document.getElementById('back')) };
+  }
   const active = document.activeElement;
   const rect = active?.getBoundingClientRect();
   const reader = document.getElementById('reader');
   return {
     firstBead: !!rail?.querySelector('button')?.hasAttribute('data-scale-out') && rail?.querySelector('button')?.firstChild?.textContent.trim()==='宙',
     railCount: rails.length, totalRailCount:document.querySelectorAll('.scale-thread[data-scale]').length,
-    scale: rail?.dataset.scale || null, passage: rail?.dataset.passageId || null,
-    tokenIndex: rail?.dataset.tokenIndex ?? null,
-    sentenceStart: rail?.dataset.sentenceStart ?? null, sentenceEnd: rail?.dataset.sentenceEnd ?? null,
+    scale: rail?.dataset.scale || root || null, room, passage: source?.passageId || null,
+    tokenIndex: source?.tokenIndex ?? null,
+    sentenceStart: source?.sentenceStart ?? null, sentenceEnd: source?.sentenceEnd ?? null,
     node: document.getElementById('sheet')?.dataset.node || null,
     reading: document.querySelector('#sheet > .reading')?.textContent.trim() || '',
     beads: [...(rail?.querySelectorAll('[data-scale-bead]')||[])].map(n=>({scale:n.dataset.scaleBead,node:n.dataset.node||null,stackIndex:n.dataset.stackIndex??null,current:n.getAttribute('aria-current')==='step',disabled:n.disabled===true,tag:n.tagName,tabIndex:n.tabIndex,reading:n.dataset.reading||null,seq:n.dataset.seq||null})),
@@ -910,8 +937,7 @@ async function g6Activate(page, locator, modality) {
   assert(await locator.evaluateAll(nodes=>nodes.length===1&&document.activeElement===nodes[0]),'native keyboard focus reaches actual control');
   await page.keyboard.press('Enter');
 }
-// The merged shelf (N2's twenty more articles and the rest) holds 171 focusable stops at 390 px, and focus lands on the
-// rail's inward door, after its 宙: forward Tab reaches 宙 at the 171st press. The budget covers the real order, not a count.
+// The shelf has many stops between the return door and Back. Walk the native order.
 const G6_TAB_BUDGET = 400;
 async function g6TabReach(page, locator) {
   // Start from the current real focus; no tabindex changes or private focus model.
@@ -964,11 +990,37 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   assert(sentenceText.length>0,'actual source sentence text is nonempty');
   return {origin,stamp:state.stamp,sentenceText,range:[state.sentenceStart,state.sentenceEnd],learning:g6Learning(await readAppRecord(page))};
 }
-function g6ControlFor(page,from,to){
-  if(from==='sky')return page.locator(`#drift-layer button[data-article-id="${G6_ORIGIN.passage}"]`);
-  if(from==='shelf'&&to==='article')return page.locator(`[data-passage="${G6_ORIGIN.passage}"]:not([data-recommendation]) .shelf-open`).first();
-  const direction=G6_ORDER.indexOf(to)>G6_ORDER.indexOf(from)?'in':'out';
-  return page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-${direction}]`);
+function g6ControlFor(page,from,to,passage=G6_ORIGIN.passage){
+  if(from==='sky' && to==='shelf')return page.locator('#primary-tabs #tab-read');
+  if(from==='shelf' && to==='sky')return page.locator('#back');
+  if(from==='shelf' && to==='article')return page.locator(`.scale-article-return[data-article-id="${passage}"]`);
+  // 宙 is Home from every depth. An adjacent return uses the named ancestor.
+  const inward=G6_ORDER.indexOf(to)>G6_ORDER.indexOf(from);
+  const action=inward ? `[data-scale-in][data-scale-target="${to}"]` : `[data-scale-bead="${to}"]`;
+  return page.locator(`${G6_RAIL}[data-scale="${from}"] button${action}`);
+}
+async function g6WaitScale(page,scale){
+  await page.waitForFunction(expected=>{
+    const view=document.body.dataset.view;
+    if (expected==='sky') return view==='drift' && document.body.matches('.ginga:not(.drift-dived)') &&
+      document.querySelector('#drift-layer.active') && !!document.querySelector('#primary-tabs #tab-read');
+    if (expected==='shelf') return ['shelf','archive'].includes(view) && !!document.querySelector('#primary-tabs #tab-read[aria-current="page"]');
+    return [...document.querySelectorAll('.scale-thread')].some(n=>!n.closest('[inert],[aria-hidden="true"]')&&n.getClientRects().length&&n.dataset.scale===expected);
+  },scale,{timeout:5000});
+  // The room's focus owner is installed on its next paint.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+}
+function g6PathMatches(after,to){
+  if (to==='sky'||to==='shelf') {
+    const room=after.room;
+    if(!room || after.totalRailCount!==0 || after.sheetCount!==0 || !room.read ||
+        room.path.join(',')!==G6_ORDER.slice(0,G6_ORDER.indexOf(to)+1).join(','))return false;
+    if(to==='sky')return room.sky&&room.gate&&room.station===''&&room.current.length===0;
+    return room.back&&room.station==='read'&&room.current.length===1&&room.current[0]==='tab-read'&&
+      after.view==='shelf'&&!!after.passage&&room.returnId===after.passage;
+  }
+  return after.railCount===1&&after.firstBead&&after.beads.filter(b=>b.current).length===1&&
+    after.beads.some(b=>b.scale===to&&b.current&&(b.disabled||(b.tag==='SPAN'&&b.tabIndex<0)));
 }
 // Hfix-1A (the lead's item 8; it pinned the word rail's "kanji ›" on every word page): a word's rail offers its way in only
 // back to the kanji entered from it in the visit, so the first word → kanji edge goes through the page's own kanji row (the
@@ -990,7 +1042,7 @@ async function g6Move(page,{from,to,modality,home,timing=false}){
   if(timing)measurement=await measure(page,()=>g6Activate(page,control,modality));
   else await g6Activate(page,control,modality);
   let arrived=true;
-  try{await page.waitForFunction(scale=>[...document.querySelectorAll('.scale-thread')].some(n=>!n.closest('[inert],[aria-hidden="true"]')&&n.getClientRects().length&&n.dataset.scale===scale),to,{timeout:5000});}
+  try{await g6WaitScale(page,to);}
   catch(error){if(error.name!=='TimeoutError')throw error;arrived=false;}
   // A missing inverse becomes a named transition assertion, not a swallowed harness exception.
   const after=await g6ScaleFacts(page);
@@ -999,10 +1051,9 @@ async function g6Move(page,{from,to,modality,home,timing=false}){
   const pageIdentity=to==='word'?after.node===`word:${G6_ORIGIN.word}`&&after.reading===G6_ORIGIN.reading:to==='kanji'?after.node===`kanji:${G6_ORIGIN.kanji}`:
     to==='part'?after.node===`radical:${G6_ORIGIN.part}`:to==='sentence'?after.node?.startsWith('sent:')&&after.sentenceText===home.sentenceText:
     to==='article'?after.view==='reader'&&after.readerVisible:to==='shelf'?after.view==='shelf':after.view==='drift';
-  const ancestry=G6_ORDER.slice(0,G6_ORDER.indexOf(to)+1).every(scale=>after.beads.some(b=>b.scale===scale))&&
-    after.beads.filter(b=>b.current).length===1&&after.beads.some(b=>b.scale===to&&b.current&&(b.disabled||(b.tag==='SPAN'&&b.tabIndex<0)));
+  const ancestry=g6PathMatches(after,to) && (!!after.room || G6_ORDER.slice(0,G6_ORDER.indexOf(to)+1).every(scale=>after.beads.some(b=>b.scale===scale)));
   const focus=modality!=='keyboard'||(after.active.connected&&!after.active.inert&&after.active.visible&&!after.active.body);
-  return {ok:arrived&&after.scale===to&&after.railCount===1&&after.firstBead&&after.sheetCount<=1&&after.miniCount===0&&identity&&pageIdentity&&ancestry&&focus&&after.stamp===home.stamp,
+  return {ok:arrived&&after.scale===to&&after.sheetCount<=1&&after.miniCount===0&&identity&&pageIdentity&&ancestry&&focus&&after.stamp===home.stamp,
     observed:{from,to,arrived,before,after,identity,pageIdentity,ancestry,focus,measurement}};
 }
 async function g6Line(page,home){
@@ -1169,10 +1220,10 @@ async function g6Bead(page,scale,modality,{index=null}={}){
   const control=page.locator(`${G6_RAIL} button[data-scale-bead="${scale}"]${suffix}`);
   if(modality==='keyboard')assert((await g6TabReach(page,control)).found,'ancestor is reachable in native Tab order');
   await g6Activate(page,control,modality);
-  await page.waitForFunction(scale=>[...document.querySelectorAll('.scale-thread')].some(n=>!n.closest('[inert],[aria-hidden="true"]')&&n.getClientRects().length&&n.dataset.scale===scale),scale,{timeout:5000});
+  await g6WaitScale(page,scale);
   const after=await g6ScaleFacts(page),prefix=index===null?[]:g6CanonicalBeads(before).filter(b=>Number(b.stackIndex)<=Number(index)).map(g6BeadIdentity);
   const expected=index===null?after.node===null||scale==='sentence':JSON.stringify(g6CanonicalBeads(after).map(g6BeadIdentity))===JSON.stringify(prefix)&&after.node===target.node;
-  return {ok:after.scale===scale&&after.railCount===1&&after.miniCount===0&&expected&&after.stamp===before.stamp&&after.beads.filter(b=>b.current).length===1&&
+  return {ok:after.scale===scale&&g6PathMatches(after,scale)&&after.miniCount===0&&expected&&after.stamp===before.stamp&&
     (modality!=='keyboard'||after.active.connected&&!after.active.inert&&after.active.visible&&!after.active.body),observed:{before,after,target,prefix,expected}};
 }
 async function g6Descend(page,home,modality,to='part'){
@@ -1265,8 +1316,16 @@ async function g6CurrentThreadVisible(page,{emit,width,world}){
   const returned=await g6Line(page,home);emit('current.return-line','native article bead returns the exact nonzero source line within4px',returned.ok,returned.observed);
   const outward=[];
   for(const [from,to]of [['article','shelf'],['shelf','sky']]){const row=await g6Move(page,{from,to,home,modality});outward.push(row);assert(row.ok,JSON.stringify(row.observed));}
-  const sky=await g6CurrentThreadGeometry(page);
-  emit('current.sky-contained','the genuine root-sky current is the fully visible disabled outside button',outward.every(row=>row.ok)&&sky?.scale==='sky'&&sky?.currentCount===1&&sky.currentIsOutside&&sky.currentTag==='BUTTON'&&sky.currentDisabled&&sky.currentContained&&sky.outsideContained,{sky,outward});
+  const sky=await g6ScaleFacts(page);
+  const doors=await page.evaluate(()=>['#ginga-symbol','#primary-tabs #tab-read'].map(selector=>{
+    const node=document.querySelector(selector),box=node?.getBoundingClientRect();
+    if(!box)return {selector,contained:false};
+    const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+    return {selector,box:box.toJSON(),contained:box.width>0&&box.height>0&&box.left>=0&&box.top>=0&&
+      box.right<=innerWidth&&box.bottom<=innerHeight&&node.contains(hit)&&!node.disabled};
+  }));
+  emit('current.sky-contained','root sky has its whole, hittable gate and Read tab with no stale rail or selected station',
+    outward.every(row=>row.ok)&&g6PathMatches(sky,'sky')&&doors.every(door=>door.contained),{sky,doors,outward});
   for(const [from,to]of [['sky','shelf'],['shelf','article']]){const row=await g6Move(page,{from,to,home,modality});assert(row.ok,JSON.stringify(row.observed));}
   const skyReturn=await g6Line(page,home);emit('current.sky-return-line','root-sky detour preserves the same source and line within4px',skyReturn.ok,skyReturn.observed);
   const after=g6Learning(await readAppRecord(page));emit('current.no-record-work','current-bead visibility and native journeys create no saved-card or grade work',JSON.stringify(home.learning)===JSON.stringify(after),{before:home.learning,after});
@@ -1417,7 +1476,7 @@ async function g6PrivateHubPoint(page, hubs) {
 }
 const g6PrivateFocusFacts = page => page.evaluate(() => {
   const n = document.activeElement, b = n?.getBoundingClientRect(), style = n ? getComputedStyle(n) : null;
-  return { tag: n?.tagName, id: n?.id || null, out: !!n?.hasAttribute('data-scale-out'), inward: !!n?.hasAttribute('data-scale-in'),
+  return { tag: n?.tagName, id: n?.id || null, out: !!n?.hasAttribute('data-scale-out'), inward: !!n?.matches('#primary-tabs #tab-read'),
     connected: !!n?.isConnected, disabled: !!n?.matches?.(':disabled'),
     visible: !!(b?.width && b?.height && b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight &&
       style.visibility !== 'hidden' && Number(style.opacity) > 0 && !n.closest('[inert],[hidden],[aria-hidden="true"]')) };
@@ -1433,7 +1492,7 @@ async function g6PrivateSkyKeyboardReturn(page, { emit }) {
   await page.evaluate(() => {
     window.__g6PrivateInputs = [];
     for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, e => window.__g6PrivateInputs.push({ type, key: e.key || null,
-      trusted: e.isTrusted, target: e.target.tagName, out: !!e.target.hasAttribute?.('data-scale-out'), inward: !!e.target.hasAttribute?.('data-scale-in') }), { capture: true, passive: true });
+      trusted: e.isTrusted, target: e.target.tagName, out: !!e.target.hasAttribute?.('data-scale-out'), inward: !!e.target.matches?.('#primary-tabs #tab-read') }), { capture: true, passive: true });
   });
   await page.touchscreen.tap(point.x, point.y);
   await page.waitForFunction(() => document.body.classList.contains('drift-dived'), null, { timeout: 5000 });
@@ -1636,10 +1695,31 @@ async function g6PendingGuard(page,{context,emit,kind}){
     // No DB read while the real write transaction is deliberately outstanding.
     const held=await g6SkyFacts(page),point=await g6SkyPoint(page);assert(point);
     assert(kind==='cue'||held.grades.some(text=>text.includes(gestureAt.label)),'pending grade names the exact hit-owned word');
+    // Test the real Read tab before the spread. Drift suppresses clicks just
+    // after a two-finger gesture, which could otherwise mask a broken guard.
+    const read=g6ControlFor(page,'sky','shelf');
+    await page.evaluate(()=>{
+      window.__g6ReadInputs=[];
+      document.addEventListener('click',event=>{
+        if(event.target.closest?.('#primary-tabs #tab-read'))window.__g6ReadInputs.push({
+          trusted:event.isTrusted,detail:event.detail,pending:window.__DRIFT__.canNavigate()===false,
+        });
+      },{capture:true});
+    });
+    const steps=[];
+    for(const mode of ['touch','keyboard']){
+      await g6Activate(page,read,mode);
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      steps.push(await g6SkyFacts(page));
+    }
+    const inputs=await page.evaluate(()=>window.__g6ReadInputs);
+    const blocked=inputs.length===2&&inputs[0].detail>0&&inputs[1].detail===0&&inputs.every(e=>e.trusted&&e.pending)&&
+      steps.length===2&&steps.every(step=>step.allowed===false&&step.view==='drift'&&step.sheet===held.sheet);
     const hand=await g6Hand(page,context,false);try{await g6Spread(hand,point);}finally{await hand.close();}
-    const out=page.locator(`${G6_RAIL} [data-scale-in]`);if(await out.count()&&await out.isEnabled())await out.tap();
     const after=await g6SkyFacts(page),hold=await page.evaluate(()=>({fired:window.__g6CommitHold.fired,completed:window.__g6CommitHold.completed,aborted:window.__g6CommitHold.aborted}));
-    emit('pending.block','real pending cue/judgment blocks sky gesture and scale controls before native acknowledgment',!after.allowed&&after.view==='drift'&&after.sheet===held.sheet&&hold.fired===1&&!hold.completed&&!hold.aborted,{kind,held,after,hold,gradeInput});
+    emit('pending.block','a pending cue or grade blocks Read by touch and keyboard and the sky spread until acknowledgment',
+      blocked&&after.allowed===false&&after.view==='drift'&&after.sheet===held.sheet&&hold.fired===1&&!hold.completed&&!hold.aborted,
+      {kind,held,after,hold,gradeInput,inputs,steps});
     await page.evaluate(()=>window.__g6CommitHold.release());await page.waitForFunction(()=>window.__g6CommitHold.completed&&window.__DRIFT__.canNavigate());
     const durable=await readAppRecordSnapshot(page);
     const b=before.record.driftState?.store||{cue:0,lk:0,lu:0},a=durable.record.driftState.store;
@@ -1697,14 +1777,14 @@ async function g6ReceivedSourceReturn(page,{emit}){
  const original=await tokenFacts(RETAIN),sourceBefore=await tokenFacts(2351),state=await g6ScaleFacts(page);receipt.retained={original,sourceBefore,state};assert(original.scrollY>0&&original.top>=0&&original.bottom<=844,'retained actual nonzero visible source');assert.equal(state.tokenIndex,String(RETAIN));assert.equal(state.passage,PASSAGE_A);assert(Math.abs(original.top-sourceBefore.top)>844,'actual two occurrences are more than one viewport apart');
 
  // Ordinary no-anchor shelf return is a control, not a substitute for explicit source navigation.
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="article"] button[data-scale-out]`),'touch');await page.waitForFunction(()=>document.body.dataset.view==='shelf');
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-in]`),'touch');
+ await g6Activate(page,g6ControlFor(page,'article','shelf'),'touch');await g6WaitScale(page,'shelf');
+ await g6Activate(page,g6ControlFor(page,'shelf','article',PASSAGE_A),'touch');
  await page.waitForFunction(()=>document.querySelector('#reader')?.dataset.scaleReturnIndex==='989');await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  const ordinary=await tokenFacts(RETAIN),ordinaryState=await g6ScaleFacts(page);receipt.ordinary={original,returned:ordinary,state:ordinaryState,delta:ordinary.top-original.top};
  receipt.checks.push({id:'ordinary-no-anchor989',ok:ordinary.focused&&ordinary.scrollY>0&&Math.abs(ordinary.top-original.top)<=4&&ordinaryState.tokenIndex==='989'&&ordinaryState.passage===PASSAGE_A});
  assert(receipt.checks.at(-1).ok,'ordinary no-anchor989 return must remain exact');
 
- for(const [from,to]of [['article','shelf'],['shelf','sky']]){const before=await g6ScaleFacts(page);assert.equal(before.scale,from);await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-out]`),'touch');await page.waitForFunction(v=>document.body.dataset.view===v,to==='sky'?'drift':'shelf');const after=await g6ScaleFacts(page);receipt.steps.push({name:`${from}->${to}`,before,after});assert.equal(after.passage,PASSAGE_A);assert.equal(after.tokenIndex,String(RETAIN));assert.equal(after.scale,to);}
+ for(const [from,to]of [['article','shelf'],['shelf','sky']]){const before=await g6ScaleFacts(page);assert.equal(before.scale,from);await g6Activate(page,g6ControlFor(page,from,to),'touch');await g6WaitScale(page,to);const after=await g6ScaleFacts(page);receipt.steps.push({name:`${from}->${to}`,before,after});assert.equal(after.passage,PASSAGE_A);assert.equal(after.tokenIndex,String(RETAIN));assert.equal(after.scale,to);}
  await page.waitForFunction(()=>[...document.querySelectorAll('#drift-layer .scale-star-kept')].some(n=>JSON.parse(n.dataset.keptKey)[0]==='わかる'));
  const stars=(await g6SkyFacts(page)).stars.filter(s=>JSON.parse(s.key)[0]==='わかる');assert.equal(stars.length,1);receipt.keptKey=stars[0].key;receipt.pan=await g6PanToKept(page,stars[0].key);const star=page.locator('#drift-layer .scale-star-kept').filter({hasText:'わかる'});assert.equal(await star.count(),1);await star.tap();await pageSettled(page);receipt.keptPage=await g6ScaleFacts(page);assert.equal(receipt.keptPage.node,'word:わかる');assert.equal(receipt.keptPage.tokenIndex,String(RETAIN));
  const details=page.locator('#sheet details.learning-source');assert.equal(await details.count(),1,'canonical received source disclosure exists');assert.equal(await details.locator('.teacher-source-quote').textContent(),encounter.quote);if(!await details.evaluate(n=>n.open))await details.locator('summary').tap();
@@ -1718,9 +1798,9 @@ async function g6ReceivedSourceReturn(page,{emit}){
  receipt.checks.push({id:'explicit-source2351',ok:receipt.sourceIndexMatches,observed:receipt.landed});
 
  const requestedBefore=await tokenFacts(2351);
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="article"] button[data-scale-out]`),'touch');await page.waitForFunction(()=>document.body.dataset.view==='shelf');
+ await g6Activate(page,g6ControlFor(page,'article','shelf'),'touch');await g6WaitScale(page,'shelf');
  const outward=await g6ScaleFacts(page);
- await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-in]`),'touch');
+ await g6Activate(page,g6ControlFor(page,'shelf','article',PASSAGE_A),'touch');
  await page.waitForFunction(()=>['989','2351'].includes(document.querySelector('#reader')?.dataset.scaleReturnIndex));await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  const afterJourney=await tokenFacts(2351),journeyState=await g6ScaleFacts(page),journeyRecord=await readAppRecordSnapshot(page);
  receipt.followup={before:requestedBefore,outward,after:afterJourney,state:journeyState,delta:afterJourney.top-requestedBefore.top,completion:await page.locator('#reader').evaluate(n=>({...n.dataset}))};
@@ -1783,8 +1863,8 @@ document.addEventListener('touchmove', e => {
 function scaleThread() {`});
 const G6_MUTANTS = Object.freeze([
   {id:'missing-reverse',target:'reverse.part-kanji',schedule:'reverse',edits:[{file:'corridor.js',key:'remove-part-reverse',
-    from:"function scaleOut() {\n  const target = scaleOutTarget();",
-    to:"function scaleOut() {\n  if (scaleName() === 'part') return false; // G6 control: inverse absent\n  const target = scaleOutTarget();"}],
+    from:"function returnToScaleBead(bead) {\n  if (!scaleNavigationAllowed()) return false;",
+    to:"function returnToScaleBead(bead) {\n  if (!scaleNavigationAllowed()) return false;\n  if (scaleName() === 'part' && bead.scale === 'kanji') return false; // G6 control: inverse absent"}],
     witness:r=>r.observed.before.scale==='part'&&r.observed.after.scale==='part'&&!r.observed.arrived},
   {id:'captured-text-pinch',target:'text.two-pointer',schedule:'pinch',edits:[{file:'corridor.js',key:'capture-text-pinch',
     from:'function scaleThread() {',
@@ -1881,8 +1961,8 @@ async function g6LostTerminal(page,{context,emit,native}){
     return {pointerId:9001,target:target.id||target.className,trusted:false,terminal:'deliberately omitted'};
   },point);
   const refresh=[];
-  for(const [from,to,direction,view] of [['sky','shelf','in','shelf'],['shelf','sky','out','drift']]){
-    await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="${from}"] button[data-scale-${direction}]`),'keyboard');
+  for(const [from,to,view] of [['sky','shelf','shelf'],['shelf','sky','drift']]){
+    await g6Activate(page,g6ControlFor(page,from,to),'keyboard');
     await page.waitForFunction(v=>document.body.dataset.view===v,view,{timeout:5000});refresh.push({from,to,view});
   }
   await page.waitForFunction(()=>window.__DRIFT__?.canNavigate()===true&&document.querySelector('#drift-layer')?.dataset.recordState==='active');
@@ -2050,7 +2130,7 @@ async function g6StarNearRail(page,{emit,star}){
   }catch(error){if(error.name!=='TimeoutError')throw error;reached=false;}
   const landed=await page.evaluate(()=>{const lvl=document.querySelector('#drift-layer #lvl');return {view:document.body.dataset.view,sheet:document.getElementById('sheet')?.dataset.node||null,level:lvl?.getAttribute('aria-valuenow')??null,hot:!!lvl?.classList.contains('hot')};});
   emit('rail.destination','one native tap opens the star destination without touching the level rail',reached&&landed.level===level&&!landed.hot,{star,landed,level});
-  if(star==='article')await g6Activate(page,page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-out]`),'touch');
+  if(star==='article')await g6Activate(page,g6ControlFor(page,'shelf','sky'),'touch');
   else{if(reached)await pageSettled(page);await page.locator('#sheet-back').tap();await bare(page);}
   await page.waitForFunction(()=>document.body.dataset.view==='drift'&&!document.getElementById('sheet')&&window.__DRIFT__?.canNavigate()===true,null,{timeout:5000});
   await g6CameraSettled(page);
@@ -2302,7 +2382,7 @@ async function g6ArchiveShelf(page,{emit}){
   await page.locator('.archive-row').first().waitFor();
   const archiveFacts=()=>page.evaluate(()=>({view:document.body.dataset.view,scrollY:Math.round(scrollY),
     expanded:[...document.querySelectorAll('.archive-year[aria-expanded="true"]')].map(n=>n.dataset.year),
-    focus:(()=>{const n=document.activeElement,r=n?.getBoundingClientRect();return {tag:n?.tagName||null,body:n===document.body,connected:!!n?.isConnected,
+    focus:(()=>{const n=document.activeElement,r=n?.getBoundingClientRect();return {tag:n?.tagName||null,passage:n?.dataset.passage,body:n===document.body,connected:!!n?.isConnected,
       visible:!!r?.width&&!!r?.height&&r.bottom>0&&r.top<innerHeight&&!n.closest('[inert],[aria-hidden="true"]')};})()}));
   const rows=page.locator('.archive-row');
   const row=rows.nth(Math.min(12,await rows.count()-1));await row.scrollIntoViewIfNeeded();await delay(300);
@@ -2336,15 +2416,16 @@ async function g6ArchiveShelf(page,{emit}){
   await page.waitForFunction(()=>['archive','shelf'].includes(document.body.dataset.view)&&!document.getElementById('sheet'));await delay(300);
   const bead=await archiveFacts();
   emit('archive.shelf-bead','the shelf bead of an archive word page lands on its year list at the same scroll',
-    bead.view==='archive'&&bead.scrollY===archive.scrollY&&bead.expanded.includes(year),{archive,bead});
-  await page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-out]`).tap();
+    bead.view==='archive'&&bead.scrollY===archive.scrollY&&bead.expanded.includes(year)&&bead.focus.passage===id&&bead.focus.visible,{archive,bead});
+  await page.locator('#bar-home').tap();
   await page.waitForFunction(()=>document.body.dataset.view==='drift');
   await page.waitForFunction(()=>window.__DRIFT__?.canNavigate()===true);
-  await page.locator(`${G6_RAIL}[data-scale="sky"] button[data-scale-in]`).tap();
+  await g6ControlFor(page,'sky','shelf').tap();
   await page.waitForFunction(()=>['archive','shelf'].includes(document.body.dataset.view));await delay(300);
   const inward=await archiveFacts();
-  emit('archive.sky-inward','archive → sky → inward returns to the archive year list at its scroll',inward.view==='archive'&&inward.scrollY===archive.scrollY&&inward.expanded.includes(year),{archive,inward});
-  await page.locator(`${G6_RAIL}[data-scale="shelf"] button[data-scale-in]`).tap();
+  emit('archive.sky-inward','archive → sky → Read returns to the same archive year list, scroll and focused article',
+    inward.view==='archive'&&inward.scrollY===archive.scrollY&&inward.expanded.includes(year)&&inward.focus.passage===id&&inward.focus.visible,{archive,inward});
+  await openRow();
   let skyReturned=true;
   try{await page.waitForFunction(index=>document.body.dataset.view==='reader'&&document.querySelector('#reader')?.dataset.scaleReturnIndex===String(index),index,{timeout:8000});}catch(error){if(error.name!=='TimeoutError')throw error;skyReturned=false;}
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));

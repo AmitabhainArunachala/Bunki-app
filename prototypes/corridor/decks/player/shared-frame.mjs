@@ -3,6 +3,7 @@ import * as grammar from '../../vendor/shared-study-engine/client/grammar/render
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
+import {keepCardKeys} from './card-keys.mjs';
 import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 import {renderInterfacePair,translateInterfaceText} from '../../vendor/shared-study-engine/client/app/interface-language.mjs';
 
@@ -501,6 +502,7 @@ try {
     ?{requestCard:async request=>port.requestCard({...request,...await passageWord(dictionary,catalog,request).catch(()=>null)}),
       intentJournal:Object.freeze({...port.intentJournal,
       appendAsync:(type,data)=>port.intentJournal.appendAsync(type,data,()=>passageWord(dictionary,catalog,data))})}:{};
+  if(room)keepCardKeys({win:window,root});
   const app=mountStudyApp(root,{backend,catalog,themes,grammar:shownGrammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;

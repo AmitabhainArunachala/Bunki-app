@@ -9,8 +9,9 @@ import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { startCorridorDev } from '../../../scripts/serve-corridor-dev.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
-import { readAppRecordSnapshot } from './record-test-support.mjs';
+import { readAppRecordSnapshot, waitForJourneyStart } from './record-test-support.mjs';
 import { restoreAppFixture, selectBackupFile } from './record-fixture-support.mjs';
+import { assertJourneyStart, studyDayEnd } from './restore-journey-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 
 const engine = process.env.KAIRO_BROWSER;
@@ -61,7 +62,7 @@ async function shot(page, name) {
 async function row(name, body) {
   if (only && only !== name) return;
   const session = await context(name); const before = load(); let passed = false; let error = null; let detail;
-  try { await boot(session.page); detail = await body(session); assert.deepEqual(session.errors, []); passed = true; }
+  try { await boot(session.page); detail = await body(session); assert.deepEqual(session.errors, [], `${name}: no script error`); passed = true; }
   catch (problem) { error = String(problem.stack || problem); await shot(session.page, `${name}-failure`).catch(() => {}); }
   finally { await session.ctx.close(); }
   results.push({ name, pass: passed, detail, error, before, after: load() });
@@ -114,19 +115,33 @@ async function exportBackup(page, suffix) {
   const download = await downloading; const path = join(out, `backup-${suffix}.json`); await download.saveAs(path);
   return JSON.parse(readFileSync(path, 'utf8'));
 }
+/** What the backup brought stands whole after its restore, with the one journey the app starts beside it: the record is read
+ * after that write and compared with the file's own plus exactly this journey, rebuilt from the restore, the build and the day. */
+async function adoptedWhole(page, backup, where) {
+  const after = await waitForJourneyStart(page); const { restore, starts } = after.generation;
+  assert.equal(starts.length, 1, `M1: one journey starts ${where}`);
+  const { accountId, learnerId } = after.installation.binding;
+  const { migrationId } = after.documents.find((row) => row.collection === 'kairo:migration' && row.id === 'manifest').value;
+  const dayEnd = await page.evaluate(studyDayEnd, starts[0].occurredAt); // in the page's own time zone
+  const expected = assertJourneyStart({ start: starts[0], restore, migrationId, scope: { accountId, learnerId }, record: backup.record,
+    build: `${identity.gitSha}/${identity.artifactSha256}`, dayEnd });
+  assert.deepEqual(after.record, expected, `M1: the record is whole ${where}`);
+  assert.deepEqual(after.archive, backup.archive, `M1: the conversations are whole ${where}`);
+  return after;
+}
 async function adoptionSafety(backup) {
   const checks = [];
   // A cancelled confirmation cannot change either identity or data.
   const cancelled = await context('M1');
   try {
-    await boot(cancelled.page); await tray(cancelled.page);
+    await boot(cancelled.page); await waitForJourneyStart(cancelled.page); await tray(cancelled.page); // the start's own write, before the baseline
     const before = await readAppRecordSnapshot(cancelled.page); let confirmations = 0;
     cancelled.page.on('dialog', async (dialog) => {
       assert.match(dialog.message(), /empty browser will adopt the backup’s learner/u); confirmations += 1; await dialog.dismiss();
     });
     await cancelled.page.locator('#import-file').setInputFiles(file(backup));
     await cancelled.page.waitForFunction(() => !document.querySelector('#import-file').value);
-    assert.equal(confirmations, 1); assert.deepEqual(await readAppRecordSnapshot(cancelled.page), before);
+    assert.equal(confirmations, 1, 'M1: a cancelled restore asks once'); assert.deepEqual(await readAppRecordSnapshot(cancelled.page), before, 'M1: a cancelled restore changes nothing');
     checks.push('cancel-preserves-record-and-binding');
   } finally { await cancelled.ctx.close(); }
   // Retained source text and external deck progress are activity even when
@@ -134,7 +149,7 @@ async function adoptionSafety(backup) {
   for (const kind of ['source-draft', 'deck-ledger', 'malformed-backup']) {
     const refused = await context('M1');
     try {
-      await boot(refused.page); await tray(refused.page);
+      await boot(refused.page); await waitForJourneyStart(refused.page); await tray(refused.page);
       if (kind !== 'malformed-backup') await refused.page.evaluate((kind) => {
         const db = JSON.parse(localStorage.getItem('kairo-local-record-binding-v1')).databaseName;
         localStorage.setItem(kind === 'source-draft' ? `kairo-source-capture-draft-v1:${db}` : 'bunki-cloze:hfix2a', 'synthetic retained activity');
@@ -143,7 +158,7 @@ async function adoptionSafety(backup) {
       const submitted = structuredClone(backup); if (kind === 'malformed-backup') submitted.record.obslog.push([1700000000999, 'note', 'op', 'tampered']);
       await selectBackupFile(refused.page, file(submitted));
       assert.match(await refused.page.locator('#record-portability-status').textContent(), kind === 'malformed-backup' ? /Import could not finish/u : /different learner/u);
-      assert.deepEqual(await readAppRecordSnapshot(refused.page), before); checks.push(kind);
+      assert.deepEqual(await readAppRecordSnapshot(refused.page), before, `M1: a refused restore changes nothing (${kind})`); checks.push(kind);
     } finally { await refused.ctx.close(); }
   }
   for (const boundary of [-1, 0, 1, 2]) {
@@ -159,18 +174,17 @@ async function adoptionSafety(backup) {
         fired += 1; mutations.push({ row: `M1-interrupt-${boundary}`, original: sha(original), served: sha(changed) });
         await route.fulfill({ response, body: changed });
       });
-      await boot(page); await tray(page); const old = await readAppRecordSnapshot(page);
+      await boot(page); await waitForJourneyStart(page); await tray(page); const old = await readAppRecordSnapshot(page);
       page.on('dialog', async (dialog) => { assert.match(dialog.message(), /empty browser will adopt/u); await dialog.accept(); });
       await page.locator('#import-file').setInputFiles(file(backup));
       await page.waitForFunction((boundary) => window.__hfixAdoptionPaused === boundary, boundary);
       assert.equal(fired, 1);
       const crossing = await page.evaluate(() => ({ intent: JSON.parse(localStorage.getItem('kairo-local-record-adoption-v1')),
         keys: ['kairo-corridor-v1', 'bunki-drift-v1', 'kairo-local-record-binding-v1'].map((key) => localStorage.getItem(key)) }));
-      assert.deepEqual(crossing.keys, crossing.intent.before.map((value, i) => i <= boundary ? crossing.intent.after[i] : value));
+      assert.deepEqual(crossing.keys, crossing.intent.before.map((value, i) => i <= boundary ? crossing.intent.after[i] : value), `M1: the interruption stands at boundary ${boundary}`);
       await page.close();
       const resumed = await interrupted.ctx.newPage(); resumed.setDefaultTimeout(15000); await boot(resumed);
-      const restored = await readAppRecordSnapshot(resumed);
-      assert.deepEqual(restored.record, backup.record); assert.deepEqual(restored.archive, backup.archive);
+      await adoptedWhole(resumed, backup, `after boundary ${boundary}`);
       assert.equal(await resumed.evaluate(() => localStorage.getItem('kairo-local-record-adoption-v1')), null);
       const oldRows = await resumed.evaluate(async (name) => {
         const db = await new Promise((done, fail) => { const q = indexedDB.open(name); q.onsuccess = () => done(q.result); q.onerror = () => fail(q.error); });
@@ -178,7 +192,7 @@ async function adoptionSafety(backup) {
         finally { db.close(); }
       }, old.installation.databaseName);
       assert.deepEqual(oldRows, old.rows, 'Retired database is intact after recovery');
-      assert.deepEqual((await exportBackup(resumed, `recovery-${boundary}`)).journal, backup.journal);
+      assert.deepEqual((await exportBackup(resumed, `recovery-${boundary}`)).journal, backup.journal, `M1: the operations are whole after boundary ${boundary}`);
       checks.push(`interruption-prefix-${boundary + 1}`);
     } finally { await interrupted.ctx.close(); }
   }
@@ -295,7 +309,7 @@ try {
     assert.equal(backup.version, 2); assert.equal(backup.journal.operations.length, 1);
     const destination = await context('M1');
     try {
-      await boot(destination.page); await tray(destination.page); const empty = await readAppRecordSnapshot(destination.page);
+      await boot(destination.page); await waitForJourneyStart(destination.page); await tray(destination.page); const empty = await readAppRecordSnapshot(destination.page);
       const pointer = await destination.page.evaluate(() => localStorage.getItem('kairo-local-record-binding-v1'));
       const confirmations = []; destination.page.on('dialog', (dialog) => confirmations.push(dialog.message()));
       await shot(destination.page, 'M1-before'); await selectBackupFile(destination.page, file(backup));
@@ -306,8 +320,7 @@ try {
       assert(!status, `M1: fresh browser accepts backup (${status})`); await ready(destination.page);
       assert.equal(confirmations.length, 1, 'M1: explicit confirmation required');
       assert.match(confirmations[0], /empty browser will adopt the backup’s learner/u);
-      const restored = await readAppRecordSnapshot(destination.page);
-      assert.deepEqual(restored.record, backup.record, 'M1: exact portable roots'); assert.deepEqual(restored.archive, backup.archive, 'M1: full conversation bytes');
+      const restored = await adoptedWhole(destination.page, backup, 'after the restore');
       assert.equal(restored.installation.binding.accountId, initial.installation.binding.accountId, 'M1: adopt account');
       assert.equal(restored.installation.binding.learnerId, initial.installation.binding.learnerId, 'M1: adopt learner');
       assert.notEqual(restored.installation.binding.sessionId, initial.installation.binding.sessionId);
@@ -316,7 +329,7 @@ try {
       const exported = await exportBackup(destination.page, 'restored'); assert.deepEqual(exported.journal, backup.journal, 'M1: operation history identities');
       await shot(destination.page, 'M1-after'); await destination.page.reload(); await ready(destination.page);
       assert.equal((await readAppRecordSnapshot(destination.page)).installation.databaseName, restored.installation.databaseName);
-      assert.deepEqual(destination.errors, []);
+      assert.deepEqual(destination.errors, [], 'M1: no script error in the restored browser');
     } finally { await destination.ctx.close(); }
     const occupied = await context('M1');
     try {
@@ -327,7 +340,7 @@ try {
       await occupied.page.waitForFunction(() => /This backup belongs to a different learner/u.test(document.querySelector('#record-portability-status')?.textContent || ''));
       assert.match(await occupied.page.locator('#record-portability-status').textContent(), /This backup belongs to a different learner/u);
       assert.deepEqual(await readAppRecordSnapshot(occupied.page), before, 'M1: local-activity refusal preserves every byte');
-      assert.deepEqual(occupied.errors, []);
+      assert.deepEqual(occupied.errors, [], 'M1: no script error in the browser that refused');
     } finally { await occupied.ctx.close(); }
     const safety = mode === 'branch' ? await adoptionSafety(backup) : [];
     return { words: backup.record.taken.length, conversationBytes: backup.archive.turns[0].content.length, operations: backup.journal.operations.length, occupiedRefused: true, safety };
