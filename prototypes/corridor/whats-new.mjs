@@ -466,4 +466,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#reader .tok[data-index="9"]' },
   },
+  {
+    id: 'joined-words',
+    ja: '「お父さん」はひとつのことば',
+    en: 'お父さん is one word',
+    lineJa: 'この話の「お父さん」を押してみてください。「おとうさん」と読むひとつのことばとして開きます。「お礼」「兄さん」「皆さん」など、ほかの十三のことばも同じです。',
+    lineEn: 'Tap お父さん in this story. It opens as one word, read おとうさん. So do お礼, 兄さん, 皆さん and ten more.',
+    go: '?read=aozora%3A046605&pl=joined-words',
+    arrive: { show: true },
+    land: { see: '#reader .tok[data-index="702"][data-index-end="704"]' },
+  },
 ]);

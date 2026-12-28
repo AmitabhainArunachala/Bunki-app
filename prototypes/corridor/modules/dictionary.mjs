@@ -2055,28 +2055,33 @@ function readerTokenAtIndex(index, reader = document.getElementById('reader')) {
  * piece (今日|は stays two), nor a numeral (二〇二|六年 would cut a date apart). The piece right after a number is that
  * number's counter, so it starts no two-piece word (七年|後, never 七|年後; 1990年|代; 15世紀|末); a longer one it may
  * (47|都道府県). After a prefix that joined nothing the run is left as the tokenizer cut it: the prefix belongs to a
- * word the core lacks (駄菓子|屋, never 駄|菓子屋). Returns the index of the last piece of the word that starts at
- * `index`, or `index` when none does. */
+ * word the core lacks (駄菓子|屋, never 駄|菓子屋). A prefix or suffix written in kana is a piece too (お|礼, 兄|さん,
+ * お|父|さん, 複雑|さ), under the same proof and only in a word with a kanji piece: a learner meets お父さん, and the card
+ * of 父 alone, read ちち, would send them the wrong way. A kana prefix that joined nothing is passed over, so the word
+ * after it is read as before. Returns the index of the last piece of the word that starts at `index`, or `index` when
+ * none does. */
 const READER_COMPOUND_POS = new Set(['名詞', '接頭辞', '接尾辞', '形状詞']);
 function readerCompoundEnd(tokens, index, bounded = () => false) {
   const kanji = (token) => /^[\p{Script=Han}々〆ヶ]+$/u.test(token?.s || '');
   const numeral = (token) => /^[0-9０-９〇一二三四五六七八九十百千万億兆]+$/u.test(token?.s || '');
-  const piece = (at) => !!tokens[at]?.r && READER_COMPOUND_POS.has(tokens[at].p) && kanji(tokens[at]) && !numeral(tokens[at]);
+  const affix = (token) => (token?.p === '接頭辞' || token?.p === '接尾辞') && /^\p{Script=Hiragana}+$/u.test(token.s || '');
+  const piece = (at) => !!tokens[at]?.r && READER_COMPOUND_POS.has(tokens[at].p) && (kanji(tokens[at]) || affix(tokens[at])) && !numeral(tokens[at]);
   if (!piece(index)) return index;
   let start = index;
   while (start > 0 && !bounded(start) && piece(start - 1)) start -= 1;
   for (let at = start; at <= index; at += 1) {
     const counter = at > 0 && !bounded(at) && numeral(tokens[at - 1]);
-    let end = at, surface = tokens[at].s, reading = kataToHira(tokens[at].r);
+    let end = at, surface = tokens[at].s, reading = kataToHira(tokens[at].r), written = kanji(tokens[at]);
     for (let next = at + 1; next - at < 4 && !bounded(next) && piece(next); next += 1) {
       surface += tokens[next].s;
       reading += kataToHira(tokens[next].r);
+      written ||= kanji(tokens[next]);
       const entry = D.dict[surface];
-      if (entry && kataToHira(String(entry.r || '')) === reading && !(counter && next === at + 1)) end = next;
+      if (written && entry && kataToHira(String(entry.r || '')) === reading && !(counter && next === at + 1)) end = next;
     }
     if (at === index) return end;
     // a prefix that joined nothing binds to a word the core does not know (駄菓子): the rest of its run stays as cut
-    if (end === at && tokens[at].p === '接頭辞') return index;
+    if (end === at && tokens[at].p === '接頭辞' && kanji(tokens[at])) return index;
     at = end;
   }
   return index;
@@ -2090,7 +2095,9 @@ function readerJoinedToken(pieces, end) {
   if (pieces.every(piece => /^[\p{Script=Katakana}ー]+$/u.test(piece.s || ''))) {
     return { s: surface, b: surface, p: '名詞', r: reading, f: [{ t: surface }], c: false, readerSourceEnd: end };
   }
-  return { s: surface, b: surface, p: '名詞', r: reading, f: pieces.flatMap(piece => piece.f?.length ? piece.f : [{ t: piece.s, r: piece.r }]),
+  // a piece written in kana reads as it is written: its cell carries no reading over it
+  return { s: surface, b: surface, p: '名詞', r: reading,
+    f: pieces.flatMap(piece => piece.f?.length ? piece.f : /^\p{Script=Hiragana}+$/u.test(piece.s) ? [{ t: piece.s }] : [{ t: piece.s, r: piece.r }]),
     c: true, readerSourceEnd: end };
 }
 
