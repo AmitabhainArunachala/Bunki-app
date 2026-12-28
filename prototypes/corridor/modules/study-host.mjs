@@ -37,10 +37,6 @@ function mockLengthsRow(entries) {
   return lengths.childNodes.length ? lengths : null;
 }
 
-function learnerSourceLabel(p) {
-  return String(p.sourceLabel || '').replace(/\s*·\s*検収前/gu, '').replace(/^N3書き換え\s*·\s*/u, '').trim();
-}
-
 function gradeTag(p) {
   const grade = p.readingFacets?.schoolGrade;
   if (!grade) return document.createTextNode('');
@@ -1161,4 +1157,4 @@ function cardDepth(node, now = Date.now()) {
   return stability >= INK_DEPTH.owned ? 'owned' : stability >= INK_DEPTH.recalled ? 'recalled' : 'again';
 }
 
-export { todayDeckDoor, sharedStudyActive, sharedStudyFence, learnerSourceLabel, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
