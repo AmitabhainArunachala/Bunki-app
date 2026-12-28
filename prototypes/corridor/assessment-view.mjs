@@ -171,7 +171,7 @@ export function officialInstruction(level, task, context = {}) {
 const mondaiLabel = (level, number) => `${level === 'N4' || level === 'N5' ? 'もんだい' : '問題'}${WIDE(number)}`;
 
 /** Marks in authored text, as segments: 【X】 an underlined target (【 】 an underlined
- * blank), （ ） a blank, ＿★＿ the star slot, ＿＿＿ a slot, and （n） a numbered gap when
+ * blank), （ ） a blank, ＿★＿ the star slot, ＿＿＿ a slot, and （n） a numbered gap (also 【n】) when
  * `gaps` maps it to a paper number. */
 export function paperSegments(text, { gaps = null } = {}) {
   const segments = [];
@@ -180,8 +180,10 @@ export function paperSegments(text, { gaps = null } = {}) {
   for (const match of text.matchAll(pattern)) {
     const [whole, target, gap] = match;
     let segment;
-    if (target !== undefined) segment = target.trim() ? { kind: 'target', text: target } : U;
-    else if (whole === '＿★＿' || whole === '★') segment = STAR;
+    if (target !== undefined) {
+      const n = /^[０-９0-9]+$/u.test(target.trim()) ? Number(target.normalize('NFKC')) : null;
+      segment = n !== null && gaps?.has(n) ? box(gaps.get(n)) : target.trim() ? { kind: 'target', text: target } : U;
+    } else if (whole === '＿★＿' || whole === '★') segment = STAR;
     else if (whole === '＿＿＿' || whole.startsWith('_')) segment = { kind: 'slot' };
     else if (gap !== undefined) {
       const n = Number(gap.normalize('NFKC'));
@@ -214,7 +216,9 @@ const paperStemDropsLine = item => !(item.task === 'text-grammar' && item.passag
   !((PASSAGE_TASKS.has(item.task) && item.passages.length) || /^compact-/u.test(item.task) || item.prompt.split('\n').length < 2);
 /** The text-grammar gap an item asks about: 「文章の（２）に…」 → 2. */
 const textGrammarGap = item => {
-  const gap = item.task === 'text-grammar' ? item.prompt.match(/（([０-９0-9]+)）/u)?.[1] : null;
+  if (item.task !== 'text-grammar') return null;
+  const match = item.prompt.match(/（([０-９0-9]+)）|【\s*([０-９0-9]+)\s*】/u);
+  const gap = match?.[1] ?? match?.[2];
   return gap ? Number(gap.normalize('NFKC')) : null;
 };
 
@@ -1305,6 +1309,34 @@ export function createAssessmentView(host) {
       `Real scores are scaled by item response theory (${ranges}); a raw count cannot be converted into them. This is not a pass prediction.`)));
     main.append(box);
   }
+  function appendPassages(parent, selected, question, official, place, before = null) {
+    const { form } = selected;
+    for (const reference of question.passages) {
+      // The controller projects whole passages during the test and exact references in the scored form.
+      const projected = reference?.format === 'kairo-assessment-passage';
+      if (!projected && reference?.kind !== 'passage') continue;
+      const passage = form.passages.find(row => row.id === reference.id &&
+        row.revisionId === reference.revisionId && row.sha256 === reference.sha256);
+      if (!passage) continue;
+      const text = node('section', 'exam-passage'); text.lang = 'ja';
+      if (place && ['short-reading', 'mid-reading'].includes(place.group.task) && place.group.passageIds.length > 1)
+        text.append(node('p', 'exam-passage-label', `（${place.group.passageIds.indexOf(reference.id) + 1}）`));
+      if (passage.title) {
+        const heading = official ? textNode('h3', '', passage.title, true) : node('h3', '');
+        heading.dataset.uiContent = 'learning';
+        if (!official) appendText(heading, passage.title, selected, question.id, 'passage');
+        text.append(heading);
+      }
+      // a real paper keeps its printed underlines, ruby and boxed numbers
+      const body = official ? textNode('p', '', passage.text, true) : node('p', '');
+      if (!official && place?.group.gaps) appendSegments(body, paperSegments(passage.text, { gaps: place.group.gaps }), place.number,
+        (into, value, stop) => appendText(into, value, selected, question.id, 'passage', stop));
+      else if (!official) appendText(body, passage.text, selected, question.id, 'passage');
+      text.append(body);
+      if (before) parent.insertBefore(text, before);
+      else parent.append(text);
+    }
+  }
   function renderQuestion(main, selected) {
     const { form, attempt } = selected;
     main.dataset.examMode = attempt.mode;
@@ -1431,22 +1463,7 @@ export function createAssessmentView(host) {
       appendText(instruction, layout.instruction, selected, question.id, 'instruction'); paperHeader.append(instruction);
     }
     paper.append(paperHeader);
-    for (const reference of question.passages) {
-      const passage = form.passages.find(row => row.sha256 === reference.sha256);
-      const text = node('section', 'exam-passage'); text.lang = 'ja';
-      if (place && ['short-reading', 'mid-reading'].includes(place.group.task) && place.group.passageIds.length > 1)
-        text.append(node('p', 'exam-passage-label', `（${place.group.passageIds.indexOf(reference.id) + 1}）`));
-      if (passage?.title) {
-        const heading = official ? textNode('h3', '', passage.title, true) : node('h3', '');
-        heading.dataset.uiContent = 'learning';
-        if (!official) appendText(heading, passage.title, selected, question.id, 'passage'); text.append(heading);
-      }
-      // a real paper keeps its printed underlines, ruby and boxed numbers
-      const body = official ? textNode('p', '', passage?.text || '', true) : node('p', '');
-      if (!official && place?.group.gaps) appendSegments(body, paperSegments(passage?.text || '', { gaps: place.group.gaps }), place.number, write('passage'));
-      else if (!official) appendText(body, passage?.text || '', selected, question.id, 'passage');
-      text.append(body); paper.append(text);
-    }
+    appendPassages(paper, selected, question, official, place);
     // A real paper's prompt opens with its own printed number box; the sheet adds none.
     const prompt = official ? textNode('p', 'mock-question exam-prompt', question.prompt, true)
       : node('p', place ? 'mock-question exam-prompt exam-paper-question' : 'mock-question exam-prompt');
@@ -1642,6 +1659,7 @@ export function createAssessmentView(host) {
       if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は先生（外部のAI）には送りません。', 'Real questions are never sent to Sensei (an outside AI).')));
       else main.append(button(tx('先生と復習する', 'Review with Sensei'), 'exam-sensei', () => host.sensei(attempt.attemptId)));
     }
+    let places;
     for (const result of score.items) {
       const question = form.items.find(row => row.id === result.itemId);
       const details = node('details', `exam-answer ${result.result}`);
@@ -1676,6 +1694,18 @@ export function createAssessmentView(host) {
       const sourcePrompt = official ? textNode('p', 'exam-result-prompt', question.prompt, true) : node('p', 'exam-result-prompt');
       if (!official) questionText(sourcePrompt, question.prompt, selected, question.id, 'prompt');
       details.append(sourcePrompt);
+      if (question.passages.length) {
+        // Build the lookup spans only for an open answer. A linked answer opens before its first scroll.
+        const showPassages = () => {
+          if (!details.open) return;
+          details.removeEventListener('toggle', showPassages);
+          if (paperMode(selected) && !places)
+            places = new Map(form.timingBlocks.flatMap(block => [...paperLayout(form, block.id).byItem]));
+          appendPassages(details, selected, question, official, places?.get(question.id), sourcePrompt);
+        };
+        if (details.open) showPassages();
+        else details.addEventListener('toggle', showPassages);
+      }
       const response = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
       appendText(response, selectedOption || '', selected, question.id, 'choice'); details.append(response);
       const variant = !official && result.result === 'incorrect' && question.response.kind === 'selected' &&
