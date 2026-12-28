@@ -30,6 +30,16 @@ export const ROWS = Object.freeze([
     land: { see: 'main [data-glevel][aria-pressed="true"]' },
   },
   {
+    id: 'saving-word',
+    ja: 'ことばの保存に時間がかかるとき',
+    en: 'When saving takes a moment',
+    lineJa: '「工夫」の保存先を選んでみましょう。時間がかかるときは「保存しています…」と表示されます。',
+    lineEn: 'Choose where to save 工夫. If it takes a moment, you’ll see “Saving…” until it’s done.',
+    go: '?read=bunki-read-n2-forgetting-curve&word=%E5%B7%A5%E5%A4%AB&pl=saving-word',
+    arrive: { press: '#sheet-take:not(:disabled)' },
+    land: { see: '#vocabulary-list-popover.is-chooser .save-place.is-review' },
+  },
+  {
     id: 'guide-examples',
     ja: '短い例文を、ことばごとに',
     en: 'Short examples, word by word',

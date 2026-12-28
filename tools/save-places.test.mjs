@@ -6,7 +6,7 @@
  * root that remembers the last two, read strictly at its version and kept whole at any later one.
  */
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 
 import {
@@ -256,18 +256,26 @@ describe('a word is not saved until the write finishes', () => {
     'CHOOSER_IDS',
     'CHOOSER_LISTS_SHOWN',
     'placeWords',
+    'placeFailureWords',
     'buildPlaceChooser',
   ]);
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it.each([
     ['menu', true],
     ['menu', false],
     ['strip', true],
     ['strip', false],
-  ])('%s announces Save until the record is written (English %s)', (kind, english) => {
+  ])('%s announces only slow saves and keeps a failure visible (English %s)', (kind, english) => {
+    vi.useFakeTimers();
     const chooser = runInNewContext(
       source + '\nbuildPlaceChooser({node, label: node.id, current: null, kind})',
       {
+        setTimeout: globalThis.setTimeout,
+        clearTimeout: globalThis.clearTimeout,
+        wordCaptureHeldText: () => 'Held',
         node: word('庭'),
         kind,
         S: { taken: [], lists: { Garden: [] } },
@@ -290,16 +298,131 @@ describe('a word is not saved until the write finishes', () => {
         }),
       },
     );
-    const { notice, create, choices } = chooser;
+    const { notice, create, field, choices } = chooser;
+    const buttons = [create, ...choices];
+    const saving = english ? 'Saving…' : '保存しています…';
+    const failure = english
+      ? 'Could not save. Please try again.'
+      : '保存できませんでした。もう一度試してください。';
+    const start = () => {
+      chooser.paint(true);
+      expect(buttons.every((button) => button.disabled)).toBe(true);
+      expect(field.readOnly).toBe(true);
+      expect(notice.textContent).toBe('');
+    };
+    const finish = (status, expected) => {
+      chooser.paint(false, status);
+      expect(buttons.every((button) => !button.disabled)).toBe(true);
+      expect(field.readOnly).toBe(false);
+      expect(notice.textContent).toBe(expected);
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(600);
+      expect(notice.textContent).toBe(expected);
+    };
     chooser.paint(false);
     expect(notice.role).toBe('status');
     expect(notice.textContent).toBe('');
-    chooser.paint(true);
-    expect([create, ...choices].every((button) => button.disabled)).toBe(true);
-    expect(notice.textContent).toBe(english ? 'Saving…' : '保存しています…');
-    notice.textContent = 'Could not save';
-    chooser.paint(false);
-    expect(notice.textContent).toBe('Could not save');
-    expect([create, ...choices].every((button) => !button.disabled)).toBe(true);
+    for (const [result, message] of [
+      ['ok', ''],
+      ['failed', failure],
+      ['held', 'Held'],
+    ]) {
+      start();
+      vi.advanceTimersByTime(100);
+      expect(notice.textContent).toBe('');
+      finish(result, message);
+    }
+    for (const [result, message] of [
+      ['ok', ''],
+      ['failed', failure],
+    ]) {
+      start();
+      vi.advanceTimersByTime(249);
+      expect(notice.textContent).toBe('');
+      vi.advanceTimersByTime(1);
+      expect(notice.textContent).toBe(saving);
+      vi.advanceTimersByTime(350);
+      expect(notice.textContent).toBe(saving);
+      finish(result, message);
+    }
   });
+
+  /* global window, document, process, getComputedStyle */
+  // Measure the real chooser with its stylesheet. Keep the clock still between observations.
+  if (process.env.CI || process.env.BUNKI_BROWSER) {
+    it.each(['chromium', 'webkit'])(
+      '%s keeps the box still on a quick save',
+      async (engine) => {
+        const { [engine]: driver } = await import('playwright-core');
+        const browser = await driver.launch({ headless: true });
+        try {
+          const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+          await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+          await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+          await page.setContent(
+            '<!doctype html><html><body><section style="display:flow-root"></section></body></html>',
+          );
+          await page.addStyleTag({ path: 'prototypes/corridor/tighten.css' });
+          await page.addScriptTag({
+            content:
+              source +
+              `
+          const S = {taken: [], lists:{Garden:[]}}, listsByRecency = Object.keys;
+          const bi = () => true, tx = (ja,en) => en, recordWritable = () => true;
+          function attachRecordDraft() {}
+          function el(tag, className, label = '') {
+            const node = document.createElement(tag);
+            node.className = className;
+            node.textContent = label;
+            return node;
+          }
+          const c = buildPlaceChooser({node:{t:'word',id:'庭'},label:'庭',current:null});
+          document.querySelector('section').append(c.head,c.places,c.notice);
+          window.paintChooser = (busy,status) => c.paint(busy,status);
+        `,
+          });
+          const paint = (busy, status) =>
+            page.evaluate(
+              ([active, result]) => window.paintChooser(active, result),
+              [busy, status],
+            );
+          const box = () =>
+            page.evaluate(() => {
+              const status = document.querySelector('.save-chooser-status');
+              return {
+                height: document.querySelector('section').getBoundingClientRect().height,
+                text: status.textContent,
+                shown: getComputedStyle(status).display !== 'none',
+              };
+            });
+          await paint(false);
+          const initial = await box();
+          expect(initial.height).toBeGreaterThan(0);
+          expect(initial.shown).toBe(false);
+          await paint(true);
+          expect(await box()).toEqual(initial);
+          await page.clock.runFor(100);
+          expect(await box()).toEqual(initial);
+          await paint(false, 'ok');
+          await page.clock.runFor(500);
+          expect(await box()).toEqual(initial);
+          await paint(true);
+          await page.clock.runFor(600);
+          expect(await box()).toMatchObject({ text: 'Saving…', shown: true });
+          await paint(false, 'ok');
+          expect(await box()).toEqual(initial);
+          await paint(true);
+          await page.clock.runFor(100);
+          await paint(false, 'failed');
+          const failure = await box();
+          expect(failure).toMatchObject({ text: 'Could not save. Please try again.', shown: true });
+          await page.clock.runFor(600);
+          expect(await box()).toEqual(failure);
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+  }
 });
