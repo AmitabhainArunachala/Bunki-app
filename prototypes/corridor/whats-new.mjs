@@ -20,6 +20,16 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'paper-passages',
+    ja: '模試の本文をもう一度',
+    en: 'Reread a passage after a practice test',
+    lineJa: '模試の見直しで問題を開くと、自分の解答と一緒に本文も読めます。',
+    lineEn: 'Open a question after a practice test to read the passage alongside your answer.',
+    go: '?room=dojo&pl=paper-passages',
+    arrive: { press: 'button.study-door[data-study-door="mock"]' },
+    land: { see: '.assessment-room' },
+  },
+  {
     id: 'reader-sentence',
     ja: 'ことばのカードで、文を最後まで',
     en: 'Read the whole sentence on a word card',
