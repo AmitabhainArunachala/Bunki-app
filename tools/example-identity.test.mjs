@@ -8,6 +8,7 @@ import { test } from 'vitest';
 import { addArticleWordDetails } from '../prototypes/corridor/modules/article-words.mjs';
 import { EXAMPLE_MANIFEST_SHA256 } from '../prototypes/corridor/modules/example-evidence.mjs';
 import { shelfArticleMaterial } from '../prototypes/corridor/modules/shelf-evidence.mjs';
+import { entryFacts, rowMeansEntry } from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { readerPlaces } from './reader-places.mjs';
 
@@ -1008,11 +1009,12 @@ test('a numbered spelling stays on the page only when the entry allows that read
         'dictionaryReadingSupportsForm',
         'dictionarySummaryFor',
         'lookup',
+        'entryFactsFor',
         'dictionaryShardNumber',
       ]),
       '({lookup,dictionaryShardNumber})',
     ].join('\n'),
-    { D: local, S: {} },
+    { D: local, S: {}, entryFacts, rowMeansEntry },
   );
   const rows = [
     ['留まる', '1310620', 'とまる', 'to stop (moving)', true],
@@ -1273,6 +1275,7 @@ function writtenRoutes() {
       ]),
       corridorDeclarations('modules/dictionary.mjs', [
         'lookup',
+        'entryFactsFor',
         'hiraToKata',
         'dictionaryReadingSupportsForm',
         'dictionaryGlossSummary',
@@ -1290,6 +1293,8 @@ function writtenRoutes() {
     {
       D: state,
       S: {},
+      entryFacts,
+      rowMeansEntry,
       nonEmptyString: (v) => typeof v === 'string' && !!v.trim(),
       plainRecord: (v) => v && typeof v === 'object',
       owns: (v, k) => Object.hasOwn(v, k),

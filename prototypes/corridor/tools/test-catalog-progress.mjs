@@ -116,5 +116,5 @@ test('Real row projection keeps explicit zero, current number, open, and unavail
   assert.equal(inspect(one,[repeat.attempt,first.attempt]),'1/'+repeat.score.totalItems);
   assert.equal(inspect(two,[started.attempt]),'In progress');
   assert.equal(inspect(two,[stopped.attempt]),undefined);
-  assert.equal(inspect({...one,availability:{ready:false}},[first.attempt]),'Question review in progress');
+  assert.equal(inspect({...one,availability:{ready:false}},[first.attempt]),'Not ready yet');
 });

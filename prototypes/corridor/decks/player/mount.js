@@ -629,7 +629,7 @@ const UI_EN = {
   "N2・N1 相当の語を、一枚に一つ、4〜5文の文章の中で覚えるデッキです。ふだんは「読んで思い出す」で解きます。": "This deck teaches one N2- or N1-equivalent word per card inside an original passage of four or five sentences. Read and recall is the default.",
   "表：このデッキのために書いた文章。覚える言葉は色つき。読み・英語は出ない。読んで、意味と読みを思い出してからタップ。": "The front shows an original passage with the target marked. Readings and English stay hidden. Read, recall its meaning and reading, then tap.",
   "裏：ふりがな付きの全文、読み、品詞、日本語の説明と使い方。英語の意味とその文の英訳はタップで開く。": "The back shows the passage with readings, the target’s reading, part of speech, Japanese definition and usage. Open folds for English meaning and the target sentence’s translation.",
-  "文章はすべて書き下ろし。自然さ・事実・レベルを、書き手とは別のモデルが一枚ずつ確かめています。級は公開リストによる目安です。": "Every passage is original. A model separate from its author checks naturalness, facts and level for each card. Level labels are estimates from public lists."
+  "文章はすべて書き下ろし。級は目安です。": "Every passage is original. Levels are estimates."
 };
 // a refused grade's one plain line (the shared answer admission, HOOKS-SPEC §3.6): the same wording on every surface
 for (const reason of ['no-shared-admission', 'mark-unavailable']) UI_EN[refusalWords(reason, 'ja')] = refusalWords(reason, 'en');
@@ -3535,6 +3535,10 @@ function listScreen() {
   return box;
 }
 
+/** The deck files are pinned by their checksums and keep their own wording; the learner reads the short line. */
+export const shownMethod = (deck) => (deck.method || []).map((line) =>
+  line.startsWith("文章はすべて書き下ろし。") ? "文章はすべて書き下ろし。級は目安です。" : line);
+
 function settingsScreen() {
   const box = el('section', 'kp-settings');
   box.append(topBar(t("設定"), () => go('home')));
@@ -3543,7 +3547,7 @@ function settingsScreen() {
     const how = el('details', 'kp-method');
     how.id = 'kp-method';
     how.append(el('summary', null, t("このデッキのしくみ")));
-    for (const line of ctx.deck.method) how.append(el('p', null, t(line)));
+    for (const line of shownMethod(ctx.deck)) how.append(el('p', null, t(line)));
     box.append(how);
   }
   const seg = (title, key, options) => {

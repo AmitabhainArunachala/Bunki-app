@@ -16,7 +16,7 @@ import { aboveLearnerLevel, learnerLevel, listedLevelNumber, levelDistance, near
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { endOfStudyDay } from './study-day.mjs';
-import { learnerSourceLabel } from './study-host.mjs';
+import { learnerSourceLabel, shownAttribution } from './article-source.mjs';
 import { teacherSentence } from './teacher.mjs';
 import { openSlip, wordRow } from './word-entry.mjs';
 
@@ -2970,7 +2970,7 @@ function kanjiFamilyCitations(parent, citations) {
     if (source.attribution) {
       const key = `attr:${source.url || source.attribution}`;
       if (parent.querySelector?.(`[data-source-key="${key}"]`)) continue;
-      const label = [source.attribution, source.licence || source.license].filter(Boolean).join(' · ');
+      const label = [shownAttribution(source.attribution), source.licence || source.license].filter(Boolean).join(' · ');
       const line = el(/^https:\/\//u.test(source.url || '') ? 'a' : 'p', 'fine', label);
       line.dataset.sourceKey = key;
       if (line.tagName === 'A') { line.href = source.url; line.target = '_blank'; line.rel = 'noopener noreferrer'; }

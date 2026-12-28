@@ -1662,6 +1662,98 @@ export function wordSenseRef(sense) {
   return ref;
 }
 
+// The short list (dict.json) names a class in words, the full dictionary by JMdict's codes. A code the short list
+// leaves as it is stays so here, and has no name on the page.
+const CLASS_NAMES = Object.freeze({
+  n: 'noun', pn: 'pronoun', 'adj-i': 'i-adjective', 'adj-na': 'na-adjective', 'adj-no': 'no-adjective', 'adj-t': 'taru-adjective',
+  adv: 'adverb', 'adv-to': 'adverb (to)', exp: 'expression', int: 'interjection', conj: 'conjunction', prt: 'particle',
+  ctr: 'counter', pref: 'prefix', suf: 'suffix', num: 'numeric', 'aux-v': 'auxiliary verb', vi: 'intransitive verb',
+  vt: 'transitive verb', vk: 'kuru verb', vs: 'suru verb', 'vs-i': 'suru verb',
+});
+// a verb with forms of its own keeps its code beside the name, for the table of forms (dictionary.mjs renderConjugation)
+const OWN_FORMS = /^(?:v1-s|v5aru|v5r-i|v5uru|v5k-s|v5u-s|vs-i)$/u;
+const classNames = (codes) => [...new Set(codes.flatMap((code) => {
+  const name = CLASS_NAMES[code] || (/^v5/u.test(code) ? 'godan verb' : /^v1/u.test(code) ? 'ichidan verb' : code);
+  return OWN_FORMS.test(code) ? [name, code] : [name];
+}))].join(' · ');
+
+// small words that two meanings share without being alike
+const FILLER = new Set(('to the a an of be is in on at for and or with one ones someone something esp etc from by as it not ' +
+  'do up out get make have go come into who that which used person thing very more').split(' '));
+const bareGloss = (gloss) => gloss.toLowerCase().replace(/\([^)]*\)/gu, ' ').trim().replace(/^(?:to|the|an?) /u, '').replace(/\s+/gu, ' ');
+const meaningWords = (glosses) => new Set(glosses
+  .flatMap((gloss) => gloss.toLowerCase().replaceAll("'", '').match(/[a-z]+/gu) || [])
+  .filter((word) => !FILLER.has(word))
+  .map((word) => (word.length > 4 ? word.replace(/(?:ing|ed|es|s)$/u, '') : word)));
+
+/** Whether a row of the short list, or of the older list of levels, stands for this entry of the full dictionary: by
+ * its other spelling, and by its meaning. (The caller has held spelling and reading.) A row out of the dictionary
+ * repeats its meanings word for word, and none of the short list's rows fits two entries of its spelling and reading. A
+ * row of the older list has words of its own, sometimes for two words at once (解ける "to be solved; to melt"): it may
+ * fit two, and still no level stands on two entries (tools/entry-own-facts.test.mjs holds both). */
+export function rowMeansEntry(item, [, , , , written, kana, glosses]) {
+  if (item.alt && !written.includes(item.alt) && !kana.includes(item.alt)) return false;
+  if (item.p) return item.m.filter((gloss) => glosses.includes(gloss)).length * 2 > item.m.length;
+  const said = item.m || [item.g || ''];
+  const bare = new Set(glosses.map(bareGloss)), entry = meaningWords(glosses);
+  return said.some((gloss) => gloss.split(/[;,]/u).some((part) => bareGloss(part) && bare.has(bareGloss(part)))) ||
+    [...meaningWords(said)].some((word) => entry.has(word));
+}
+
+// Both lists write two readings in one row (何 "なん; なに") and mark an ending or a counter (～年 ～ねん, 何～ なん～).
+const sayings = (text) => text.split(/[;、]/u).map((one) => one.replace(/^[～\s]+|[～\s]+$/gu, ''));
+const rowsBySpelling = new WeakMap();
+/** The rows of a list for a spelling, its plain row first: [{ item, form, plain, readings }]. Worked out once for each
+ * list: both are set once, at the start (corridor.js boot), and no row is added to them later. */
+export function listRows(list, form) {
+  if (!list) return [];
+  let rows = rowsBySpelling.get(list);
+  if (!rows) {
+    rowsBySpelling.set(list, rows = new Map());
+    for (const [key, item] of Object.entries(list)) {
+      if (!item.r) continue;
+      for (const spelling of new Set(sayings(key))) {
+        const row = { item, form: spelling, plain: key === spelling, readings: sayings(item.r) };
+        rows.set(spelling, row.plain ? [row, ...(rows.get(spelling) || [])] : [...(rows.get(spelling) || []), row]);
+      }
+    }
+  }
+  return rows.get(form) || [];
+}
+
+/** What a page says of an entry beside its meaning, from that entry alone: its class (p) and its level (jlpt). Another
+ * entry with the same spelling lends nothing: いる "to be" is not the short list's いる, 要る. The class is the short
+ * list's where its row is this entry, else that of the entry's own first sense, once its file is here (`detail`). The
+ * level stands only where a row of the short list is this entry, an ending's own row included (年 ねん from ～年);
+ * `graded` is the older list's, for the spelling itself. `head` is the spelling the page shows. A word that neither
+ * brings into the short list has no class, as before. The entry's other spellings are asked (居る for いる) only where it
+ * was opened by its number (`named`) and a list has the word: a list that looks a word up by its spelling keeps its
+ * order. `reads` says whether the entry takes a reading with a spelling. */
+export function entryFacts(id, head, row, { detail, dict, words, named, reads }) {
+  const [, , , , written, kana] = row;
+  const listed = !!(dict?.[id] || dict?.[head]);
+  const isEntry = ({ item, form, readings }) => readings.some((r) => reads(row, r, form)) && rowMeansEntry(item, row);
+  const wide = named && (listed || !!words?.[id]?.jlpt);
+  const asked = [id, head, ...(wide ? written : [])];
+  // a row under the reading counts where it names the spelling itself (おる, 居る)
+  const own = [...new Set([...asked, ...(wide ? kana : [])])].flatMap((form) => listRows(dict, form))
+    .filter((given) => isEntry(given) && (given.item.alt || asked.includes(given.form)));
+  const sense = !listed ? null
+    : detail?.[3].find(([, forms, readings]) => (!written.includes(id) || forms[0] === '*' || forms.includes(id)) &&
+      (!kana.includes(id) || readings[0] === '*' || readings.includes(id))) || detail?.[3][0];
+  // one spelling with one reading is one word in both lists: the short list has decided for the older one
+  const older = listRows(words, id).find((given) => {
+    const same = given.plain && listRows(dict, id).find((short) => short.plain && short.readings.some((r) => given.readings.includes(r)));
+    return given.item.jlpt && (same ? own.includes(same) : isEntry(given));
+  });
+  return {
+    p: !listed ? undefined : own.find(({ item, form, plain }) => item.p && plain && form === id)?.item.p ||
+      (sense ? classNames(sense[0]) : own.find(({ item }) => item.p)?.item.p),
+    jlpt: own.find(({ item }) => item.jlpt)?.item.jlpt,
+    graded: older?.item.jlpt,
+  };
+}
+
 // Only an attested sense of the very spelling and reading the learner opened can
 // lead the word page. A plain lookup, a cold detail or a stale hint changes nothing.
 export function wordSenseLead(node, label, reading, details) {
@@ -2259,8 +2351,7 @@ export function renderWordsBuiltOn(sheet, word, reading, node) {
 
 export function wordGuideCredit() {
   const { el, tx } = requireWordGuideHost();
-  const line = el('p', 'dictionary-credit', tx('使い方・言いまわし・言葉のちがいの説明は、AIがBunkiのために書いたものです。専門家の確認は受けていません。',
-    'How it is used, the phrases and the notes on similar words were written for Bunki by AI. No teacher has checked them.'));
+  const line = el('p', 'dictionary-credit', tx('使い方・言いまわし・言葉のちがい：Bunki', 'Usage, phrases and similar words: Bunki'));
   line.dataset.guideCredit = '';
   return line;
 }

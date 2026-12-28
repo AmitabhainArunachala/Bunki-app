@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import * as srsCore from '../modules/srs-days.mjs';
+import { shownAttribution } from '../modules/article-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -44,7 +45,7 @@ function declaration(name) {
   return statement.getText(ast);
 }
 function lift(names, globals = {}) {
-  const context = vm.createContext(globals);
+  const context = vm.createContext(Object.assign(globals, { shownAttribution }));
   vm.runInContext(names.map(declaration).join('\n'), context);
   return context;
 }

@@ -7,8 +7,10 @@ import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import {
   directKureRequest,
+  entryFacts,
   guidePhrasePattern,
   guidePhraseTokens,
+  rowMeansEntry,
   sentenceExpression,
   sentencePartNote,
   sentenceParticleUse,
@@ -598,6 +600,7 @@ const proseDoor = () => {
       'modules/dictionary.mjs',
       [
         'lookup',
+        'entryFactsFor',
         'dictionaryCoreMatch',
         'dictionaryGlossSummary',
         'dictionaryReadingSupportsForm',
@@ -621,6 +624,8 @@ const proseDoor = () => {
     // the rows the door reads are at hand here (the index above): nothing to fetch first
     {
       D,
+      entryFacts,
+      rowMeansEntry,
       S: { deepWords: {}, taken: [] },
       ensureJapaneseLookupRows: async () => {},
       // and kept by their number, as the app keeps the rows it fetched (cacheDictionaryRow)

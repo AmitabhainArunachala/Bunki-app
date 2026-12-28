@@ -716,7 +716,7 @@ export function createAssessmentView(host) {
     };
     if (written.length) group('exam-written', '筆記テスト', 'Written tests', '筆記テスト', written).dataset.examWritten = level;
     if (entries.length) group('exam-length-group', `${LENGTHS[length][0]}模試`, `${LENGTHS[length][1]} mock tests`, `${LENGTHS[length][0]}模試`, entries);
-    else if (levelChecked) main.append(node('p', 'exam-status', tx('この長さの確認済みテストは、まだありません。', 'No checked test of this length yet.')));
+    else if (levelChecked) main.append(node('p', 'exam-status', tx('この長さのテストは、まだありません。', 'No test of this length yet.')));
     if (sections.length) group('exam-skill-group', '分野別の練習', 'Practice by skill', '分野別の練習', sections);
     // The older corpus-built sets stay reachable below every level's tests.
     if (!levelChecked || written.length) renderOlderSets(main, written.length > 0);
@@ -822,8 +822,7 @@ export function createAssessmentView(host) {
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
     const aside = score ? `${score.correct}/${score.totalItems}`
       : recordsHere?.open.has(entry) ? tx('途中', 'In progress')
-        : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')
-          : tx('問題を確認中', 'Question review in progress');
+        : ready ? '' : tx('準備中', 'Not ready yet');
     if (aside) start.append(node('span', 'exam-row-aside', aside));
     if (ready) { start.dataset.examStart = entry.id; start.disabled = host.pending(); }
     card.append(start); main.append(card);
@@ -1639,7 +1638,7 @@ export function createAssessmentView(host) {
         }));
       }
       // A real question never goes to an outside AI model.
-      if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は先生（外部のAI）には送りません。', 'Real questions are never sent to Sensei (an outside AI).')));
+      if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は、先生とは復習できません。', 'Real questions can’t be reviewed with Sensei.')));
       else main.append(button(tx('先生と復習する', 'Review with Sensei'), 'exam-sensei', () => host.sensei(attempt.attemptId)));
     }
     for (const result of score.items) {

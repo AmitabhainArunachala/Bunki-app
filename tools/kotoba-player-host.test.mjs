@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { cardTokens } from '../prototypes/corridor/decks/player/engine.js';
 import { createHost } from '../prototypes/corridor/decks/player/host.js';
+import { entryFacts, rowMeansEntry } from '../prototypes/corridor/modules/word-guide.mjs';
 
 function fakeCorridor() {
   const store = { taken: [], captures: 0, popovers: [] };
@@ -158,6 +159,7 @@ describe('the reading in a deck passage', () => {
     ]),
     corridorDeclarations('modules/dictionary.mjs', [
       'lookup',
+      'entryFactsFor',
       'dictionaryRowsForForm',
       'dictionaryReadingSupportsForm',
       'dictionarySummaryFor',
@@ -207,6 +209,8 @@ describe('the reading in a deck passage', () => {
     const context = vm.createContext({
       ctx,
       D,
+      entryFacts,
+      rowMeansEntry,
       S: { taken: [] },
       deckHostModule: { createHost },
       deckHostAdapter: null,

@@ -7,6 +7,10 @@ const previewScopes = new Map([
 export const publicArticle = p => !!p && !p.private && !p.personal && !p.personalHost && !p.imported &&
   !p.userGenerated && !p.hidden && p.published !== false;
 export const articleCredit = p => [p.source,p.pool,p.licence,p.attribution,p.url];
+/** An article's source as the learner reads it: the catalogue's label without the desk's own marks. */
+export function learnerSourceLabel(p) {
+  return String(p.sourceLabel || '').replace(/\s*·\s*検収前/gu, '').replace(/^N3書き換え\s*·\s*/u, '').trim();
+}
 export const articlePointer = p => JSON.stringify([p.id,p.file,p.title,articleCredit(p),p.libraryCandidate?.admittedTextSha256]);
 export function articleScope(p, group) {
   if (!publicArticle(p) || !p.id || !p.file) return null;
@@ -69,3 +73,9 @@ export function latinSpaces(reader, p) {
   }
   return reader;
 }
+
+/** A stored credit as the learner reads it: the source, without how the text was made or checked. What is stored stays
+ * whole: a card's number is made from its credit. */
+const MAKING_AFTER = /\s*·\s*(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*$)?/gu;
+const MAKING_FIRST = /^(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*|$)/u;
+export const shownAttribution = (credit) => String(credit || '').replace(MAKING_FIRST, '').replace(MAKING_AFTER, '');
