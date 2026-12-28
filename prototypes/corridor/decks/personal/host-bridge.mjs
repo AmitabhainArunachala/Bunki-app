@@ -71,7 +71,7 @@ export function createHostBridge(host) {
       await ready(options);
       let node = input?.t ? {...input} : input?.kind === 'grammar' ? grammarNode(input.grammarKey || input.text)
         : input?.kind === 'kanji' ? {t:'kanji',id:input.text} : nodeFor(input?.text || '',input?.lemma || input?.text || '');
-      if (!node) throw new Error('This grammar pattern is not in Bunki’s packaged dictionary. The paragraph explanation remains available.');
+      if (!node) throw new Error(options?.english === false ? 'この文型のページはまだありません。' : 'No page for this pattern yet.');
       // Only canonical entry identity crosses into the shared learner store.
       // Neither the private paragraph nor its reviewed answer is persisted there.
       node = {t:node.t,id:node.id,...(node.reading ? {reading:node.reading} : {})};

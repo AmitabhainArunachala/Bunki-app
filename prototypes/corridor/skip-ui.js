@@ -140,8 +140,8 @@
       'Count one continuous pen movement as one stroke; a bend or hook is not automatically another stroke. 口 has 3, 日 has 4, and 氵 and 忄 each have 3. Printed and regional forms can mislead. If unsure, leave a count as * or explicitly include recorded alternate classifications.', bi));
     strokeExamples.dataset.uiContentValue = '口|日|氵|忄'; body.append(strokeExamples);
     body.append(node('p', null, text(
-      '標準コードを先に表示します。別分類は、資料に記録された位置の違いや数え違いです。習熟度や正誤の評価ではありません。',
-      'Canonical codes come first. Alternates are source-recorded positional classifications or common miscounts, not mastery levels or a judgment of your answer.', bi)));
+      '標準のコード、次によくある数え違い。',
+      'Usual codes first, then common miscounts.', bi)));
     const credits = node('p', 'skip-credits');
     credits.append(document.createTextNode('The SKIP (System of Kanji Indexing by Patterns) system for ordering kanji was developed by Jack Halpern ('),
       link('Kanji Dictionary Publishing Society', 'https://www.kanji.org/'),

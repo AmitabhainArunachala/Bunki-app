@@ -1694,7 +1694,7 @@ export function installVoiceLayer(host) {
       return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
     }
     if (isStoredPreview && !hasRecording(voiceKey, sentences)) {
-      return { ok: false, code: 'recording-missing', note: tx('この音声は未収録です。', 'No recording in this preview') };
+      return { ok: false, code: 'recording-missing', note: tx('録音はありません', 'No recording') };
     }
     return { ok: true, sentences, voiceKey, text };
   }
@@ -1997,7 +1997,7 @@ export function installVoiceLayer(host) {
         if (storedControl && !hasRecording(plan.voiceKey, plan.sentences)) {
           if (have) dropMark(have);
           // The word he opened, and the opened example line, say why they are quiet. Individual examples stay quiet.
-          const line = tx('この音声は未収録です。', 'No recording in this preview');
+          const line = tx('録音はありません', 'No recording');
           if (rule.id === 'entry-headword' && sheetNode(node).type === 'word') previewMissingNote(node, line);
           else if (rule.id === 'example' && node.matches?.('#sheet p.sent-reader')) previewMissingNote(node, line);
           continue;

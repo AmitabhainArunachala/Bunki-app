@@ -71,7 +71,7 @@ test('A silent article gets a readable status without inheriting the floating pl
   assert.equal(row.dataset.passage, 'missing');
   assert.equal(row.nodes.length, 1);
   assert.equal(row.nodes[0].tag, 'span');
-  assert.equal(row.nodes[0].text, 'No recording in this preview');
+  assert.equal(row.nodes[0].text, 'No recording');
   assert.equal(row.nodes[0].dataset.japaneseLookup, 'off');
   assert.match(row.className, /listen-row/u);
 });

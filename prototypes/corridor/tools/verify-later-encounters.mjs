@@ -337,7 +337,7 @@ for (const engine of engines) for (const width of sizes) {
     if (await page.locator('.review-summary').count()) await page.locator('.close-doors .take').click();
     else await page.locator('#zen-exit').click();
     await shelf(page); await suggestion('new-context').waitFor();
-    assert.match(await page.locator('.sentence-reading-choice').innerText(), /Authored for N3/u);
+    assert.match(await page.locator('.sentence-reading-choice').innerText(), /For N3/u);
     await shot('next-reading-after-correction-and-preference');
     result.nextReading = await page.locator('.sentence-reading-choice h3').textContent();
     const nextId = await suggestion('new-context').getAttribute('data-reading-recommendation-id');

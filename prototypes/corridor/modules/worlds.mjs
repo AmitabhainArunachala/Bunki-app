@@ -645,7 +645,6 @@ function kanjiQuestRender(main, visit, redraw, button) {
   const goal = module.quests(root).find((g) => g.id === quest.goalId);
   if (quest.done || goal?.status === 'completed') {
     lines(['Q-12']);
-    main.append(el('p', 'fine', tx('この回の練習結果です。習得・長期記憶を示す点数ではありません。', 'These results describe this practice session. They do not establish mastery or long-term retention.')));
     return true;
   }
   const occupying = kanjiCourseRunKind(visit.run);
@@ -867,7 +866,6 @@ function kdxRadicalResults() {
       mark: (b) => { b.dataset.rad = String(number); },
     });
   }
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use Parts to search visible components.')));
   return wrap;
 }
 
@@ -2897,8 +2895,8 @@ function kanjiFamilyStatus(invoker, ja, en) {
 }
 
 function kanjiFamilyRefusal(invoker) {
-  kanjiFamilyStatus(invoker, 'ヘルプの記録を確認できなかったため、内容はまだ表示していません。',
-    'The help record could not be confirmed, so this content has not been shown.');
+  kanjiFamilyStatus(invoker, '開けませんでした。もう一度お試しください。',
+    'Couldn’t open this. Try again.');
 }
 
 function kanjiFamilyCourseExpectation(reference) {
@@ -3402,12 +3400,12 @@ function strokeMissing(page, id, k) {
   const note = el('p', 'stroke-missing-note');
   note.textContent = k?.st
     ? tx(
-        `画数 — ${k.st} 画。このアプリにはこの字の筆順データが未収録です。`,
-        `Stroke count — ${k.st}. This app does not bundle stroke paths for this character.`,
+        `画数：${k.st}`,
+        `Stroke count: ${k.st}`,
       )
     : tx(
-        'このアプリにはこの字の筆順データが未収録です。',
-        'This app does not bundle stroke paths for this character.',
+        'この漢字の書き順はまだありません。',
+        'No stroke order for this kanji yet.',
       );
   box.append(note);
   box.append(el('p', 'stroke-meta-mean', kanjiReferenceView(id, k).meanings.join('; ')));
