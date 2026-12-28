@@ -107,13 +107,34 @@ async function review(page) {
     const chosen = detail.locator(':scope > p').filter({ hasText: 'Your answer:' });
     expect(await chosen.evaluate(text)).toBe(compact('Your answer: ' + answer.text));
     await checkTexts(passages);
-    expect(
-      await detail.evaluate(
-        (n) =>
-          n.scrollWidth <= n.clientWidth + 1 &&
-          document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
-      ),
-    ).toBe(true);
+    // A word's transparent 44 px tap target extends beyond the glyphs at a
+    // line end. Check the actual lines, including the headings, and the page.
+    const fits = await detail.evaluate((answer) => {
+      const page = document.documentElement;
+      if (page.scrollWidth > page.clientWidth + 1) return false;
+      const bounds = answer.getBoundingClientRect();
+      return Array.from(answer.querySelectorAll(':scope > section.exam-passage')).every(
+        (section) => {
+          const box = section.getBoundingClientRect();
+          const left = Math.max(0, bounds.left, box.left);
+          const right = Math.min(page.clientWidth, bounds.right, box.right);
+          const walker = document.createTreeWalker(section, window.NodeFilter.SHOW_TEXT);
+          const line = document.createRange();
+          let seen = false;
+          while (walker.nextNode()) {
+            if (!walker.currentNode.textContent.trim()) continue;
+            line.selectNodeContents(walker.currentNode);
+            for (const rect of line.getClientRects()) {
+              if (!rect.width || !rect.height) continue;
+              if (rect.left < left - 1 || rect.right > right + 1) return false;
+              seen = true;
+            }
+          }
+          return seen;
+        },
+      );
+    });
+    expect(fits).toBe(true);
   };
   expect(await passages.count()).toBe(0);
   await detail.locator('summary').click();

@@ -356,7 +356,7 @@ export function assessmentReadingContrast(selected, item, explanation) {
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
-  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, linked = null;
+  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, reviewOpen = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
@@ -1578,7 +1578,7 @@ export function createAssessmentView(host) {
     table.append(note);
     main.append(table);
   }
-  function renderResult(main, selected) {
+  function renderResult(main, selected, previous) {
     const { form, attempt, score } = selected;
     const stopped = attempt.status === 'abandoned';
     const independence = host.independence?.(selected) || null;
@@ -1659,25 +1659,22 @@ export function createAssessmentView(host) {
       if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は先生（外部のAI）には送りません。', 'Real questions are never sent to Sensei (an outside AI).')));
       else main.append(button(tx('先生と復習する', 'Review with Sensei'), 'exam-sensei', () => host.sensei(attempt.attemptId)));
     }
+    const prior = previous?.attemptId === attempt.attemptId ? previous.answers : null;
+    const answers = new Map();
+    reviewOpen = { attemptId: attempt.attemptId, answers };
     let places;
     for (const result of score.items) {
       const question = form.items.find(row => row.id === result.itemId);
       const details = node('details', `exam-answer ${result.result}`);
       details.dataset.examItem = result.itemId;
-      const isLinked = linked && linked.attemptId === attempt.attemptId && linked.itemId === result.itemId;
-      if (isLinked && linked.details.open) {
-        details.open = true;
-        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
-      } else if (isLinked) {
-        linked = null;
-      } else if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
+      // The native open flag changes before toggle is delivered. Read the
+      // previous node itself if a late save redraws this same attempt.
+      answers.set(result.itemId, details);
+      if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
         // arrived from "return to this sentence": this question, open and in view, once
         details.open = true; focusItemId = null;
-        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
         requestAnimationFrame(() => details.scrollIntoView({ block: 'center' }));
-      } else if (linked && linked.attemptId !== attempt.attemptId) {
-        linked = null;
-      }
+      } else if (prior?.get(result.itemId)?.open) details.open = true;
       const helped = assistedItem(result.itemId);
       if (helped) details.dataset.examAssisted = 'true';
       const plain = official ? paperPlain : text => text;
@@ -1721,7 +1718,7 @@ export function createAssessmentView(host) {
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; linked = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; reviewOpen = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
@@ -1742,12 +1739,14 @@ export function createAssessmentView(host) {
   }
   return {
     render(main) {
+      const previous = reviewOpen;
+      reviewOpen = null;
       if (focusAfterRender) {
         // applied after the rebuilt room is in the document; a missing target is a no-op
         const target = focusAfterRender; focusAfterRender = null;
         requestAnimationFrame(() => document.querySelector(target)?.focus());
       }
-      if (!owned()) { linked = null; stopAudio(); renderUnowned(main); return true; }
+      if (!owned()) { stopAudio(); renderUnowned(main); return true; }
       if (legacyOpen) {
         main.append(button(tx('模試に戻る', 'Back to mock tests'), 'exam-close-legacy', () => { legacyOpen = false; refresh(); }));
         return false;
@@ -1769,7 +1768,7 @@ export function createAssessmentView(host) {
       else if (historyOpen) renderHistory(main);
       else if (current) {
         if (current.attempt.status === 'in-progress') renderQuestion(main, current);
-        else { main.dataset.examAttempt = current.attempt.attemptId; renderResult(main, current); }
+        else { main.dataset.examAttempt = current.attempt.attemptId; renderResult(main, current, previous); }
       }
       else renderCatalog(main);
       return true;
@@ -1777,7 +1776,7 @@ export function createAssessmentView(host) {
     open(attemptId, itemId) {
       if (confirmation?.kind === 'start') host.clearStartNotice?.();
       undoToken += 1; if (owned() && notice === undoNotice) notice = null;
-      selectedId = attemptId; linked = null; focusItemId = itemId || null; whyOpenItemId = null;
+      selectedId = attemptId; reviewOpen = null; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }
     },
@@ -1791,7 +1790,7 @@ export function createAssessmentView(host) {
         void command({ kind: 'tick' });
     },
     async interrupt() { cancelPendingPlayback(); await suspendAudio(); if (!owned()) return false; return host.action({ kind: 'interruption', reason: 'background' }); },
-    async suspend() { linked = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
-    dispose() { lifecycle += 1; linked = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
+    async suspend() { reviewOpen = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
+    dispose() { lifecycle += 1; reviewOpen = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
   };
 }
