@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
+  readdirSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,25 +62,96 @@ export function resolveCorridorEvidence() {
   );
   mkdirSync(out, { recursive: true });
   evidence = supplied === undefined ? mkdtempSync(join(out, 'run-')) : out;
-  if (supplied === undefined) discardWhenTestExits(evidence);
+  if (supplied === undefined) manageRunFolder(evidence);
+  else protectSupplied(evidence);
   return evidence;
 }
 
-// A test file run as its own process (node --test makes each *.test.* file the main script) gets a
-// throwaway run folder, removed when the process exits, pass or fail: it holds a ~0.5 GB assembled
-// site and every full npm test used to leave one. KAIRO_KEEP_TEST_EVIDENCE=1 keeps it to look at.
-// A verifier run by hand, or as a test's child, keeps its evidence; a supplied KAIRO_EVIDENCE_DIR
-// is never removed.
-function discardWhenTestExits(dir) {
+// Vitest may terminate forks without a process exit event. Its setup file provides a
+// fresh list for each test file. Keep the standalone Node test path separate.
+const fileEnd = Symbol.for('bunki.corridor.fileEnd');
+
+function manageRunFolder(dir) {
   if (process.env.KAIRO_KEEP_TEST_EVIDENCE === '1') return;
-  if (!/\.test\.[cm]?[jt]s$/u.test(process.argv[1] || '')) return;
-  process.once('exit', () => {
+  const original = identity(dir);
+  if (!original) return;
+  const cleanup = () => {
     try {
+      if (!existsSync(dir) || !isDeepStrictEqual(original, identity(dir))) return;
       rmSync(dir, { recursive: true, force: true });
     } catch (error) {
       console.error(`could not remove test run folder ${dir}: ${error.message}`);
     }
-  });
+  };
+  if (globalThis[fileEnd]) {
+    globalThis[fileEnd].add(cleanup);
+  } else if (/\.test\.[cm]?[jt]s$/u.test(process.argv[1] || '')) {
+    process.once('exit', cleanup);
+  } else if (process.argv[1] && !process.env.VITEST_WORKER_ID && existsSync(process.argv[1])) {
+    // A completed marker is created only after the verifier has finished. An
+    // interrupted run, kept run, supplied folder or old unmarked run is ineligible.
+    const script = realpathSync(process.argv[1]);
+    process.once('exit', () => {
+      try {
+        if (existsSync(dir) && isDeepStrictEqual(original, identity(dir)))
+          retainManualRuns(dir, script, original);
+      } catch (error) {
+        console.error(`could not rotate run folders for ${script}: ${error.message}`);
+      }
+    });
+  }
+}
+
+const runName = /^run-[a-zA-Z0-9]{6}$/u;
+const marker = (dir) => join(dirname(dir), '.' + basename(dir) + '.bunki-completed');
+
+function identity(dir) {
+  const stat = lstatSync(dir, { bigint: true });
+  if (!stat.isDirectory() || realpathSync(dir) !== dir) return null;
+  return [dir, String(stat.dev), String(stat.ino), String(stat.birthtimeNs)];
+}
+
+function completed(dir) {
+  try {
+    const stamp = lstatSync(marker(dir), { bigint: true });
+    if (!stamp.isFile() || stamp.size > 16384n) return null;
+    const record = JSON.parse(readFileSync(marker(dir), 'utf8'));
+    const actual = identity(dir);
+    if (!actual || !isDeepStrictEqual(record.identity, actual)) return null;
+    return { dir, script: record.script, time: stamp.mtimeNs };
+  } catch {
+    return null;
+  }
+}
+
+// A completed run may later be explicitly selected as evidence. Relinquish
+// ownership in its parent, leaving the supplied folder and its contents untouched.
+function protectSupplied(out) {
+  const root = canonical(join(homedir(), '.dharma', 'bunki', 'corridor'));
+  if (!inside(root, out)) return;
+  const [check, name] = relative(root, out).split(sep);
+  if (!check || !name || !runName.test(name)) return;
+  const dir = join(root, check, name);
+  if (completed(dir)) rmSync(marker(dir), { force: true });
+}
+
+function retainManualRuns(dir, script, id) {
+  if (!runName.test(basename(dir))) return;
+  writeFileSync(marker(dir), JSON.stringify({ identity: id, script }), { flag: 'wx', mode: 0o600 });
+  const base = dirname(dir);
+  const owned = readdirSync(base)
+    .filter((name) => name.startsWith('.') && name.endsWith('.bunki-completed'))
+    .map((name) => name.slice(1, -'.bunki-completed'.length))
+    .filter((name) => runName.test(name))
+    .map((name) => completed(join(base, name)))
+    .filter((entry) => entry?.script === script)
+    .sort((a, b) => (a.time > b.time ? -1 : a.time < b.time ? 1 : b.dir.localeCompare(a.dir)));
+  for (const entry of owned.slice(3)) {
+    const current = completed(entry.dir);
+    if (current?.script !== script || current.time !== entry.time) continue;
+    rmSync(entry.dir, { recursive: true, force: true });
+    rmSync(marker(entry.dir), { force: true });
+  }
 }
 
 export function resolveCorridorSite() {
