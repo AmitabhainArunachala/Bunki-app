@@ -361,6 +361,11 @@ if (!vm.SourceTextModule) {
           throw Error('a deck frame keeps every key');
         },
       },
+      'article-source.mjs': {
+        shownAttribution() {
+          throw Error('this deck holds no grammar card');
+        },
+      },
       // The frame links these by name; only the SRS Study Room (?room=1) draws Study's own lines with them.
       'interface-language.mjs': {
         renderInterfacePair() {

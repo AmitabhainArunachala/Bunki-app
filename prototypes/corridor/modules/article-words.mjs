@@ -385,7 +385,7 @@ export function articleWordAt(token, near) {
 export function entryCredit(details, { el, tx }) {
   const credit = el('p', 'dictionary-credit');
   if (details.every((detail) => isArticleWord(detail[0]))) {
-    credit.textContent = tx('この項目はAIが書き、別のAIが確かめました。', 'This entry was written by AI and checked by other AI models.');
+    credit.textContent = tx('項目：Bunki', 'Entry: Bunki');
     return credit;
   }
   credit.append(document.createTextNode('JMdict · EDRDG · '));

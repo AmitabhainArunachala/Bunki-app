@@ -4824,12 +4824,6 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
   display: none;
 }
 
-.airead-meta {
-  font-size: var(--type-caption);
-  color: var(--faint);
-  margin: 6px 0 26px;
-}
-
 /* 先生の札 — the cards the tutor made from its own passage. Chips are the
  * existing chip voice; the head is quiet ink, the row wraps on a phone. */
 .airead-made {

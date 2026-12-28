@@ -56,7 +56,7 @@ export function wordArtFor({ spellings, reading, seqs = [] }) {
 /** Whose picture it is, in one line for the page's Sources. */
 export function wordArtCredit(row, lang = 'ja') {
   const ja = lang === 'ja';
-  if (row.made) return ja ? `絵：AIで作成（${row.made.date}）` : `Picture: made with AI (${row.made.date})`;
+  if (row.made) return ja ? `絵：Bunki（${row.made.date}）` : `Picture: Bunki’s own (${row.made.date})`;
   const { maker, title, date, museum, number, license, changed } = row.work;
   const named = [maker, title, date, museum, number, license].filter(Boolean).join(ja ? '、' : ', ');
   return ja ? `絵：${named}` : `Picture: ${named}${changed ? `. ${changed}` : ''}`;

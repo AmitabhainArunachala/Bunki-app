@@ -440,7 +440,7 @@ async function assertPendingPaper(page, pending) {
   assert(Number(pending.skillCounts?.listening) > 0, 'The pending paper includes listening.');
   assert.equal(
     await card.locator('div.exam-row > .exam-row-aside:visible').innerText(),
-    'Question and audio review in progress',
+    'Not ready yet',
   );
   assert.match(await card.locator('.exam-row-line:visible').textContent(), / · Listening$/u);
   assert.equal(await card.locator('button, a[href], [role="button"], [data-exam-start]').count(), 0);

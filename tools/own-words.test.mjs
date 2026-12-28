@@ -1,0 +1,277 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+import vm from 'node:vm';
+
+import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
+import {
+  creditsPastTheDoor,
+  KEPT_AS_STORED,
+  linesAboutMaking,
+  MAY_STAY,
+  plainLine,
+  programFiles,
+  saysHowItWasMade,
+  textsOf,
+} from './support/own-words.mjs';
+
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
+const CORRIDOR = fileURLToPath(new URL('../prototypes/corridor/', import.meta.url));
+/** One function out of a program file whose other imports only exist in a build. */
+const lifted = (file, name) =>
+  vm.runInNewContext(`${corridorDeclarations(file, [name]).replaceAll('export ', '')}\n${name}`);
+
+test('no line of the app says how a text was made or checked', { timeout: 60_000 }, () => {
+  assert.deepEqual(linesAboutMaking(CORRIDOR), []);
+});
+
+test('every line that may stay is still there; a stale one leaves the list', () => {
+  for (const { file, text, why } of MAY_STAY) {
+    const lines = textsOf(readFileSync(join(CORRIDOR, file), 'utf8'), file);
+    assert(why && lines.some((row) => plainLine(row.text) === plainLine(text)), `${file}: ${text}`);
+  }
+});
+
+test('such a line in a new file is found, in both languages and in joined pieces', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'own-words-'));
+  try {
+    const faults = [
+      "'This note was written by AI and read by two other models.'",
+      "'The order was ' + 'made by AI'",
+      "'Usage note, not yet checked by a teacher'",
+      "'No teacher has checked this entry yet.'",
+      "'AI-written, not yet checked'",
+      '`${n} of these texts were made by another AI`',
+      "'使い方の説明はAI作成。'",
+      "'AIが書いた説明です'",
+      "'教師の確認はまだです'",
+      "'この説明はAIが書きました。'",
+      "'この項目はAIが書き、別のAIが確かめました。'",
+      "'読みはAIが確認しました'",
+      "'絵：AIで生成'",
+      "'英語：AIが翻訳'",
+      "'元の問題はAI審査済みです'",
+      "'Checked by a separate model'",
+      "'Every line was read twice and checked by two other models.'",
+      "'Original items have AI review evidence.'",
+      "'The added notes are an authored draft.'",
+    ];
+    const fine = [
+      "'Usage, phrases and similar words: Bunki'",
+      "'注釈：Bunki'",
+      "'Semiconductors, AI and investing'",
+      "'名義人の確認が先です。'",
+      "'The tutor answers your questions through an AI service of your own.'",
+      "'original-ai'",
+      "'The report was checked by the reporter.'",
+      // an article about AI is an article
+      "'AIが書く小説は面白いか'",
+      "'シリーズ「人から見たAIという存在」の一環として書かれた。'",
+      "'AI翻訳の精度が上がっている'",
+      "'AIが生成する画像の見分け方'",
+      "'AIの答えを確認してください。'",
+      "'The little bridge was made by a model builder.'",
+      "'How AI models learn to read'",
+    ];
+    const file = join(folder, 'new-room.mjs');
+    writeFileSync(file, `export const lines = (n) => [\n${[...faults, ...fine].join(',\n')}\n];\n`);
+    assert.deepEqual(
+      linesAboutMaking(folder).map((row) => row.line),
+      faults.map((_, index) => index + 2),
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('a page of the app is read like its programs', () => {
+  const page = `<!doctype html>
+<title>Bunki</title>
+<p>Written by AI</p>
+<button aria-label="Not checked by a teacher yet">＋</button>
+<script>
+  note.textContent = 'AIが書いた説明です';
+</script>`;
+  const lines = textsOf(page, 'page.html').filter(({ text }) => saysHowItWasMade(text));
+  assert.deepEqual(lines.map((row) => row.line).sort(), [3, 4, 6]);
+  assert(programFiles(CORRIDOR).includes('index.html'));
+});
+
+test('a test card keeps its stored credit, and the learner reads it without the making', () => {
+  const stored = lifted(
+    'assessment-cloze.mjs',
+    'assessmentSourceAttribution',
+  )({
+    provenance: { kind: 'original-ai' },
+  });
+  // these exact words are part of the number an existing card is found by
+  assert.equal(stored, 'KAIRO original practice · AI authored');
+  for (const [credit, shown] of [
+    [stored, 'KAIRO original practice'],
+    ['ウィキニュース · 検収前', 'ウィキニュース'],
+    ['ウィキニュース · 検収前（2026-05-03）の見出し。', 'ウィキニュース（2026-05-03）の見出し。'],
+    ['用語集 · 検収前（）の見出し。', '用語集の見出し。'],
+    ['青空文庫 · AI authored ·', '青空文庫'],
+    ['青空文庫 · 検収前 · CC BY 4.0', '青空文庫 · CC BY 4.0'],
+    ['AI作成・AI校閲（ネイティブ未確認）', ''],
+    ['AI作成・AI校閲（ネイティブ未確認） · N3 · g016', 'N3 · g016'],
+    ['NASA · public domain', 'NASA · public domain'],
+    [undefined, ''],
+  ])
+    assert.equal(shownAttribution(credit), shown);
+});
+
+test('a stored credit reaches the page through one door only', () => {
+  const past = {};
+  for (const file of programFiles(CORRIDOR)) {
+    if (file.endsWith('.html')) continue;
+    const places = creditsPastTheDoor(readFileSync(join(CORRIDOR, file), 'utf8'), file);
+    if (places.length) past[file] = places.map((place) => place.text);
+  }
+  assert.deepEqual(
+    past,
+    Object.fromEntries(
+      Object.entries(KEPT_AS_STORED).map(([file, { why, places }]) => [why && file, places]),
+    ),
+  );
+  const planted = [
+    "line.append(el('p', 'fine', source.attribution));",
+    "line.textContent = source['attribution'];",
+    'const { attribution } = source; line.append(attribution);',
+    'const { attribution: from, url } = source; line.append(from, url);',
+    'line.append(`${row.sourceLabel} · ${row.level}`);',
+    'line.append(question.source.label);',
+  ];
+  for (const fault of planted) assert.equal(creditsPastTheDoor(fault).length, 1, fault);
+  const fine = "line.append(el('p', 'fine', shownAttribution(source.attribution)), source.url);";
+  assert.deepEqual(creditsPastTheDoor(fine), []);
+});
+
+/** Fields of the shipped data that carry such words, and what keeps them off the page. */
+const MARKED_FIELDS = {
+  sourceLabel: 'learnerSourceLabel',
+  source: 'the source under a passage of a practice set goes through the door',
+  why: 'the note after a practice question goes through the door',
+  contentLabel: 'the source line on the back of a grammar card goes through the door',
+  articles: 'the sky’s own rows of articles; the sky shows the title',
+};
+/** The files whose own record of a review carries such words in a field that no page shows: file and field together. */
+const ON_NO_PAGE = [
+  [/^data\/grammar-definitions-ja\.json$/u, 'label'],
+  [/^data\/assessment\/(?:catalog|reviews\/[^/]+)\.json$/u, 'label'],
+  [/^data\/original\/sky-context\.json$/u, 'notes'],
+];
+const onNoPage = (file, field) =>
+  ON_NO_PAGE.some(([files, name]) => name === field && files.test(file));
+const MARK = /検収前|AI作成|AI校閲|ネイティブ未確認|AI authored/u;
+
+function markedStrings(value, field, found = []) {
+  if (typeof value === 'string') {
+    if (MARK.test(value)) found.push([field, value]);
+  } else if (Array.isArray(value)) value.forEach((entry) => markedStrings(entry, field, found));
+  else if (value && typeof value === 'object')
+    Object.entries(value).forEach(([key, entry]) => markedStrings(entry, key, found));
+  return found;
+}
+
+test('no credit in the shipped data brings such words onto the page', { timeout: 60_000 }, () => {
+  const fields = new Set();
+  const left = [];
+  for (const folder of ['data', 'decks', 'guided'])
+    for (const name of readdirSync(join(CORRIDOR, folder), { recursive: true })) {
+      if (!name.endsWith('.json')) continue;
+      const text = readFileSync(join(CORRIDOR, folder, name), 'utf8');
+      if (!MARK.test(text) && !/"(?:attribution|credit)"/u.test(text)) continue;
+      const data = JSON.parse(text);
+      for (const [field, value] of markedStrings(data)) {
+        if (onNoPage(join(folder, name), field)) continue;
+        fields.add(field);
+        if (MARK.test(shownAttribution(value))) left.push([name, field, value]);
+      }
+      for (const [, value] of credits(data))
+        if (saysHowItWasMade(shownAttribution(value))) left.push([name, 'credit', value]);
+    }
+  assert.deepEqual(left, []);
+  assert.deepEqual([...fields].sort(), Object.keys(MARKED_FIELDS).sort());
+  // planted: a credit in other words, and a mark in a field nobody knows
+  assert.deepEqual(credits({ a: [{ attribution: 'Note written by AI' }] }), [
+    ['attribution', 'Note written by AI'],
+  ]);
+  assert(saysHowItWasMade(shownAttribution('Note written by AI')));
+  assert.deepEqual(markedStrings({ rows: [{ by: '環境省 · 検収前' }] }), [
+    ['by', '環境省 · 検収前'],
+  ]);
+  // the same field in another file is not let through
+  assert(onNoPage('data/assessment/catalog.json', 'label'));
+  for (const [file, field] of [
+    ['guided/sets/n2-living-thread-01.json', 'label'],
+    ['data/assessment/catalog.json', 'title'],
+    ['data/mock/sets/n2-03.json', 'label'],
+  ])
+    assert(!onNoPage(file, field), `${file} ${field}`);
+});
+
+test('two sources whose stored credits differ only in the making keep a line and a link each', () => {
+  const { doc: document } = fakeDocument();
+  const lines = [];
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  vm.runInNewContext(
+    `${corridorDeclarations('corridor.js', ['creditSources'], ['creditSources'])}; creditSources(sheet, credits)`,
+    {
+      document,
+      el,
+      shownAttribution,
+      tx: (ja, en) => en,
+      sheet: { querySelectorAll: () => [] },
+      toSources: (_sheet, ...rows) => lines.push(...rows),
+      credits: [
+        { attribution: 'NASA · AI authored', url: 'https://example.org/a', licence: 'CC0' },
+        { attribution: 'NASA · 検収前', url: 'https://example.org/b', licence: 'CC0' },
+        { attribution: 'NASA · 検収前', url: 'https://example.org/b', licence: 'CC0' },
+      ],
+    },
+  );
+  assert.deepEqual(
+    lines.map((line) => [line.textContent, line.querySelector('a').href]),
+    [
+      ['Examples: NASA · CC0', 'https://example.org/a'],
+      ['Examples: NASA · CC0', 'https://example.org/b'],
+    ],
+  );
+});
+
+function credits(value, found = []) {
+  if (Array.isArray(value)) value.forEach((entry) => credits(entry, found));
+  else if (value && typeof value === 'object')
+    for (const [key, entry] of Object.entries(value))
+      if (typeof entry === 'string' && /^(?:attribution|credit)$/u.test(key))
+        found.push([key, entry]);
+      else credits(entry, found);
+  return found;
+}
+
+test('the decks tell how they work without telling how they were checked', () => {
+  const shownMethod = lifted('decks/player/mount.js', 'shownMethod');
+  for (const id of ['n1', 'n2', 'senmon', 'kotoba-master', 'kotoba-mcd']) {
+    const deck = JSON.parse(readFileSync(join(CORRIDOR, `decks/${id}/deck.json`), 'utf8'));
+    const lines = [...shownMethod(deck)];
+    assert.equal(lines.length, deck.method.length, id);
+    assert.deepEqual(
+      lines.filter((line) => saysHowItWasMade(line) || /モデル/u.test(line)),
+      [],
+      id,
+    );
+  }
+});
