@@ -1567,12 +1567,9 @@ export function createAssessmentView(host) {
       `Pass mark ${entry.passMark.total} of ${entry.passMark.maximum} (total of scaled scores)`)));
     main.append(table);
   }
-  // Compare only this paper. Rebuilding it during a tap detaches the lookup.
-  function reviewVersion({ attemptId, revisionId }) {
-    const result = host.received?.().find(row => row.attemptId === attemptId);
-    return JSON.stringify([attemptId, revisionId, result?.projection.tombstones.length,
-      result?.headResults.map(head => head.payloadSha256).sort()]);
-  }
+  // The page shows this device's attempt alone, and a deletion elsewhere takes that attempt out of the selection.
+  // Anything else received changes nothing here, and drawing the page again would lose a tap on a word.
+  const reviewVersion = ({ attemptId, revisionId }) => `${attemptId} ${revisionId}`;
   function renderResult(main, selected, previous) {
     const { form, attempt, score } = selected;
     const stopped = attempt.status === 'abandoned';

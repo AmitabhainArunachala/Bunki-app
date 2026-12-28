@@ -968,7 +968,8 @@ check('Received results redraw only the finished attempt that changed', async ()
   for (const [change, view, expectedDraws] of [
     ['other attempt', 'mock', 0],
     ['same result', 'mock', 0],
-    ['replacement', 'mock', 1],
+    ['first confirmation', 'mock', 0],
+    ['another copy of this attempt', 'mock', 0],
     ['deletion', 'mock', 1],
     ['revised locally', 'mock', 1],
     ['missing locally', 'mock', 1],
@@ -977,7 +978,7 @@ check('Received results redraw only the finished attempt that changed', async ()
     ['shelf', 'shelf', 0],
   ]) {
     let selected = complete;
-    let received = [result(attemptId, 'original')];
+    let received = change === 'first confirmation' ? [] : [result(attemptId, 'original')];
     const room = reviewRoom(complete, { selection: () => selected, received: () => received });
     const main = room.render();
     main.isConnected = change !== 'history';
@@ -992,9 +993,10 @@ check('Received results redraw only the finished attempt that changed', async ()
         commits++;
         received = [result(attemptId, 'original')];
         if (change === 'other attempt') received.push(result('other', 'new'));
-        if (change === 'replacement') received = [result(attemptId, 'different')];
+        if (change === 'another copy of this attempt') received = [result(attemptId, 'different')];
+        // corridor.js leaves a finished attempt deleted elsewhere out of the selection
         if (change === 'deletion') received[0].projection.tombstones.push('deleted');
-        if (change === 'missing locally') selected = null;
+        if (change === 'deletion' || change === 'missing locally') selected = null;
         if (change === 'revised locally')
           selected = { ...complete, attempt: { ...complete.attempt, revisionId: 'changed' } };
         return { status: 'active' };
