@@ -13,7 +13,8 @@
 #
 # The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
 # old main file only gets shorter, the test inventory and release match the checkout, and the types hold.
-# PRs into next run core instead of the full battery. Audit findings warn there only.
+# PRs into next run core with both UI languages.
+# Audit findings warn there only.
 # Manual runs, full CI and both Pages paths still require a successful audit.
 name: next core
 on:
@@ -127,6 +128,26 @@ jobs:
       - name: Ask once for every packaged path, dictionary and licence
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: bash scripts/ci/smoke.sh
+      - name: Check both interface languages on the verified site
+        if: ${{ matrix.part == 'walk' && success() }}
+        run: |
+          set -eo pipefail
+          export KAIRO_EVIDENCE_DIR="$CORE_OUT/redesign-language"
+          node tools/lint-ui-language.mjs --screenshots --both-languages
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$CORE_OUT/after-language.json"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { validateDeckReport } from './scripts/ci/vh-deck-report-contracts.mjs';
+          const load = p => JSON.parse(readFileSync(p, 'utf8'));
+          const {CORE_OUT, KAIRO_SITE_DIR, KAIRO_EVIDENCE_DIR, KAIRO_ARTIFACT_SHA256} = process.env;
+          assert.equal(load(CORE_OUT+'/after-language.json').artifactSha256, KAIRO_ARTIFACT_SHA256);
+          const result = validateDeckReport('redesign-language', load(KAIRO_EVIDENCE_DIR+'/ui-language/report.json'), {
+            engine: 'chromium', site: KAIRO_SITE_DIR, artifactSha256: KAIRO_ARTIFACT_SHA256,
+            artifactVerifiedBeforeAndAfter: true, args: ['--screenshots','--both-languages']
+          });
+          assert.equal(result.passed, true, JSON.stringify(result.errors));
+          JS
       - name: Keep the logs, the walk's results and its screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -138,6 +159,8 @@ jobs:
             ${{ runner.temp }}/next-core/build.json
             ${{ runner.temp }}/next-core/artifact.json
             ${{ runner.temp }}/next-core/walk
+            ${{ runner.temp }}/next-core/redesign-language
+            ${{ runner.temp }}/next-core/after-language.json
           retention-days: 14
           if-no-files-found: warn
   # Observe five consecutive green runs before making this a dependency of core.
