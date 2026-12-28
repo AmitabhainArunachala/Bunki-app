@@ -403,6 +403,37 @@ describe('over the whole short list', () => {
     ]);
   });
 
+  it('an older row whose own words do not fit is the same word all the same, each read and named', () => {
+    // The older list says 参照 "referring to (a book)", the dictionary "reference; consultation". Where the short list's row
+    // of that spelling and reading is the entry, the older row's level counts without its words being asked. These are all
+    // such rows, read one by one: the same word every time. (位 "rank" is a use of its own, but its page shows the short
+    // list's own level.) A new name here is to be read first.
+    const READ = `
+      喫茶店 一つ 支度 承知 覚ます 製造 写る 罹る 位 公平 友好 操作 勤め 独特 突然
+      減らす 強まる 弱まる 拡充 対策 地質 縮れる 転々 引き止める 真っ先 酔っ払い 購買
+      混同 採算 参照 強いて 結成 共稼ぎ 打ち切る 縁側 海運 獲得 確立 還元 気兼ね 転換
+      甘える 神聖 是正 題する 代用 単調 中和 薄弱 実業家 充実 複合 紛失 弁償 本格
+      埋蔵 待ち合わせ 物足りない 優勢 優美 領地 両立 冷酷`
+      .trim()
+      .split(/\s+/u);
+    /** The older rows that count for an entry which their own words do not fit, by spelling. */
+    const unasked = (short, older) =>
+      Object.entries(older).flatMap(([form, item]) => {
+        const row = item.jlpt && short[form] && listRows(older, form).find((given) => given.plain);
+        const same =
+          row &&
+          listRows(short, form).find(
+            (given) => given.plain && given.readings.some((r) => row.readings.includes(r)),
+          );
+        const fits = same ? standsFor(row) : [];
+        return same && standsFor(same).some((entry) => !fits.includes(entry)) ? [form] : [];
+      });
+    expect(unasked(dict, words).sort()).toEqual([...READ].sort());
+    // a planted row with the same spelling and reading and another meaning is named
+    const planted = { ...words, 影響: { r: 'えいきょう', g: 'bicycle', jlpt: 1 } };
+    expect(unasked(dict, planted).filter((form) => !READ.includes(form))).toEqual(['影響']);
+  });
+
   it('a word opened plainly keeps its class and its level', () => {
     for (const [word, row] of Object.entries(dict)) {
       const rec = host.lookup(word);

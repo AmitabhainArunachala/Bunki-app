@@ -1703,7 +1703,8 @@ export function rowMeansEntry(item, [, , , , written, kana, glosses]) {
 // Both lists write two readings in one row (何 "なん; なに") and mark an ending or a counter (～年 ～ねん, 何～ なん～).
 const sayings = (text) => text.split(/[;、]/u).map((one) => one.replace(/^[～\s]+|[～\s]+$/gu, ''));
 const rowsBySpelling = new WeakMap();
-/** The rows of a list for a spelling, its plain row first: [{ item, form, plain, readings }]. */
+/** The rows of a list for a spelling, its plain row first: [{ item, form, plain, readings }]. Worked out once for each
+ * list: both are set once, at the start (corridor.js boot), and no row is added to them later. */
 export function listRows(list, form) {
   if (!list) return [];
   let rows = rowsBySpelling.get(list);
