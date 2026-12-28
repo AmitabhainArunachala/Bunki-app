@@ -7,25 +7,42 @@ permissions:
   contents: read
 jobs:
   look:
-    name: ${{ matrix.what }} ${{ matrix.n }}
+    name: walk beside ${{ matrix.beside }} ${{ matrix.n }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        what: [counted trips, walk as it is]
+        beside: [word-and-kanji-page, own-sentence]
         n: [1, 2, 3, 4]
+        exclude:
+          - { beside: own-sentence, n: 3 }
+          - { beside: own-sentence, n: 4 }
     steps:
+      - name: Name the build folder outside the checkout
+        run: |
+          echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/evidence"
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-setup
         with:
-          browsers: webkit
-      - name: Three languages, 200 trips each, with counters
-        if: matrix.what == 'counted trips'
-        run: node scripts/prototype/word-resize-webkit.mjs
-      - name: The walk that stood still, twice
-        if: matrix.what == 'walk as it is'
+          browsers: chromium webkit
+      - name: Build the site and read its digest, as next / core does
+        run: |
+          node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$RUNNER_TEMP/build.json"
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$RUNNER_TEMP/artifact.json"
+          digest="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).artifactSha256)" "$RUNNER_TEMP/artifact.json")"
+          test -n "$digest"
+          echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+      - name: The walk with this neighbour, twice
+        env:
+          KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/evidence
         run: |
           code=0
-          for i in 1 2; do npx vitest run tools/bars-floats-clear.test.mjs -t 'webkit' || code=1; done
+          for i in 1 2; do
+            (while sleep 15; do echo "load $(cut -d' ' -f1-3 /proc/loadavg) free $(free -m | awk 'NR==2{print $7}') MB"; done) & watch=$!
+            npx vitest run tools/bars-floats-clear.test.mjs tools/${{ matrix.beside }}.test.mjs || code=1
+            kill "$watch"
+          done
           exit $code
