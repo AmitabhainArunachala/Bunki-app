@@ -23213,8 +23213,8 @@ function updateReceivedPracticeDetail(detail) {
   version.setAttribute('aria-busy', String(resolved.status !== 'available' && loading?.status === 'loading'));
   version.textContent = resolved.status === 'available' ? tx('回答に対応する問題の版を表示している。', 'Showing the exact question version for these responses.')
     : loading?.status === 'loading' ? tx('問題の版を確認している…', 'Checking the question version…')
-    : tx('この問題はもうありません。答えは下にあります。',
-      'This question is no longer here. Your answers are below.');
+    : tx('この問題はここでは表示できません。答えは下にあります。',
+      "This question can't be shown here. Your answers are below.");
   body.append(version);
   const formReference = el('details', 'card-kind'); formReference.id = 'received-practice-reference';
   formReference.open = referenceWasOpen;
@@ -30896,8 +30896,8 @@ function renderSentencePractice(main) {
     confirm.type = 'button'; confirm.id = 'sentence-practice-confirm'; refresh();
     confirm.addEventListener('click', () => commitSentenceChoice(state, context, start, end,
       ['cloze', 'production', 'listening'].filter((mode) => state[mode])));
-    note.textContent = state.error || '';
-    main.append(choices, confirm, note); return;
+    main.append(choices, confirm);
+    if (state.error) { note.textContent = state.error; main.append(note); } return;
   }
   const hasCloze = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':cloze'));
   const hasProduction = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':production'));
