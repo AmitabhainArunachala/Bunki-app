@@ -22,7 +22,15 @@
     "speaker-only": ["b72c09c05", "19e5daefc", "45e314a21"],
     "read-aloud": ["62a746ea9", "4ded94ca5"],
     "quiet-pictures": ["d535dcf4e"],
-    "small-repairs": ["2b499919e", "d6297daec", "b88877865", "89e357d5d", "b18c0d712", "936969541"]
+    "small-repairs": [
+      "2b499919e",
+      "d6297daec",
+      "b88877865",
+      "89e357d5d",
+      "b18c0d712",
+      "936969541",
+      "e09b963bb"
+    ]
   },
   "none": {
     "4c02204ae": "the previews keep no saved copy: nothing on the screen changes",
