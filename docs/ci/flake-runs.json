@@ -1,61 +1,11 @@
 {
-  "49012865105/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T18:54:50Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
-  "49016665639/1": {
-    "result": "observed",
-    "startedAt": "2026-12-12T19:31:48Z"
-  },
-  "49022709729/1": {
-    "result": "observed",
-    "startedAt": "2026-12-12T20:31:01Z"
-  },
-  "49033697253/1": {
-    "result": "observed",
-    "startedAt": "2026-12-12T22:20:29Z"
-  },
-  "49040948872/1": {
-    "result": "observed",
-    "startedAt": "2026-12-12T23:35:12Z"
-  },
-  "49047191734/1": {
-    "result": "observed",
-    "startedAt": "2026-12-13T00:43:28Z"
-  },
   "49057766817/1": {
     "result": "observed",
     "startedAt": "2026-12-13T02:42:52Z"
   },
-  "49018359599/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T19:48:21Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
-  "49018350035/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T19:48:15Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
-  "49020899403/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T20:13:23Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
   "49089978275/1": {
     "result": "observed",
     "startedAt": "2026-12-13T08:58:24Z"
-  },
-  "49019798221/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T20:02:39Z",
-    "reason": "Producer verification policy differs from trusted default branch"
   },
   "49090289262/1": {
     "result": "observed",
@@ -85,27 +35,9 @@
     "result": "observed",
     "startedAt": "2026-12-13T10:33:55Z"
   },
-  "49028046454/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T21:23:53Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
-  "49019842413/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T20:03:05Z",
-    "reason": "Producer verification policy differs from trusted default branch"
-  },
   "49103901527/1": {
     "result": "observed",
     "startedAt": "2026-12-13T11:28:03Z"
-  },
-  "49025727052/1": {
-    "result": "rejected",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-12T21:01:01Z",
-    "reason": "Producer verification policy differs from trusted default branch"
   },
   "49107780821/1": {
     "result": "observed",
@@ -3864,5 +3796,29 @@
     "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
     "startedAt": "2026-12-27T09:44:58Z",
     "reason": "Producer verification policy differs from trusted default branch"
+  },
+  "49057766817/40": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:19:59Z"
+  },
+  "50438843338/26": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:19:35Z"
+  },
+  "50461974800/26": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:19:24Z"
+  },
+  "51024324762/18": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:19:03Z"
+  },
+  "51041152712/18": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:18:59Z"
+  },
+  "51929525338/6": {
+    "result": "observed",
+    "startedAt": "2026-12-28T01:18:32Z"
   }
 }
