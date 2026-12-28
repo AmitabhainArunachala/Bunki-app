@@ -25,7 +25,7 @@ const url = (text) => 'data:text/javascript;base64,' + Buffer.from(text).toStrin
 const deepFreeze = (value) => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 process.env.TZ = 'Asia/Tokyo';
 
-export const TEXTS = Object.freeze({ corridor: read('corridor.js'), course: read('kanji-course.js'), core: read('vendor/shared-study-engine/client/vendor/srs-core.mjs'),
+export const TEXTS = Object.freeze({ corridor: read('corridor.js') + '\n' + read('modules/worlds.mjs'), course: read('kanji-course.js'), core: read('vendor/shared-study-engine/client/vendor/srs-core.mjs'),
   relevance: read('help-relevance.mjs'), catalog: read('data/help-relevance-catalog.json'), quest: read('m4-quest.mjs') });
 const fsrsApi = await import(pathToFileURL(join(DIR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')));
 const pin = JSON.parse(read('data/fsrs-pin.json'));
@@ -33,7 +33,7 @@ const caller = await import(pathToFileURL(join(DIR, 'review-caller.mjs')));
 // everything-on prototype (integrate/everything-on-20261110): the authored switch is ON on this branch, so the OFF position
 // is the one made by substitution here (on main and the candidate it is the reverse)
 const SWITCH = 'const JOURNEY_WRITES = true;';
-const NAMES = [...layer.CORRIDOR_NAMES, ...layer.JOURNEY_NAMES, 'kanjiCourseReferenceHelp',
+const NAMES = ['trialDoors', 'TRIAL_DOORS_STORE', ...layer.CORRIDOR_NAMES, ...layer.JOURNEY_NAMES, 'kanjiCourseReferenceHelp',
   'ROOM_NAMES', 'roomName', 'M4_COPY', 'kanjiCourseRunKind', 'kanjiRoomEntry', 'kanjiChooseRoom', 'kanjiEnterCourseDoor', 'openKanjiRooms',
   'renderKanjiRoomChooser', 'renderKanjiCourseDoor', 'renderKanjiCourseMenu', 'renderKanjiCourse', 'kanjiCourseNodeUnit',
   'kanjiCourseReturnFrame', 'kanjiCourseEntryNode',
@@ -48,6 +48,7 @@ class Element {
     Object.assign(this, { tagName: tag.toUpperCase(), className, text: String(text ?? ''), children: [], dataset: {}, attributes: {},
       events: new Map(), id: '', value: '', disabled: false, isConnected: true, type: '' });
   }
+  classList = { add: (...names) => { this.className = [this.className, ...names].filter(Boolean).join(' '); } };
   append(...children) { this.children.push(...children); }
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(type, listener) { this.events.set(type, [...(this.events.get(type) || []), listener]); }
@@ -283,7 +284,7 @@ export async function walk(env, modules) {
   assert.deepEqual(p.record().srs['word:組織'], graded, 'the schedule is unchanged');
   await next(p);
   assert.ok(p.has(p.copy('Q-12')), 'Q-12 once the completion is published');
-  assert.ok(p.has('These results describe this practice session.'), 'K-21');
+  assert.equal(p.has('These results describe this practice session.'), false, 'only the completed quest is described');
   assert.equal(p.goals().length, 0, 'retired after Done');
   // 11. help caps in Meaning: 職 → 識 → 織
   p.click('kanji-room-chooser'); p.click('kanji-room-meaning'); start(p);
@@ -335,7 +336,7 @@ test('D1', 'steps 7–9: reopen from Lessons (Q-08, Q-01r, Q-15r, no slip help),
   graded(s8, 3); assert.deepEqual(s8.rows, [], 'the empty pre-answer history');
   graded(s9, 1);
 });
-test('D2', 'step 10 (condition B): leave for now keeps the visit; Review grades 組織 once; the same attempt then refuses as answered today (K-14) with the schedule unchanged; Done (Q-12 + K-21) and retirement follow', async (env, modules) => {
+test('D2', 'step 10 (condition B): leave for now keeps the visit; Review grades 組織 once; the same attempt then refuses as answered today (K-14) with the schedule unchanged; Done (Q-12) and retirement follow', async (env, modules) => {
   const r = await walked(env, modules);
   const s10 = r.steps[2];
   assert.deepEqual([s10.outcome.write, s10.outcome.reason], [false, 'answered-today']);

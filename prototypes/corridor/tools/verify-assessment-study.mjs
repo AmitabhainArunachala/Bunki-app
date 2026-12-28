@@ -94,7 +94,7 @@ try {
       assert.equal(await page.locator('main').getAttribute('data-exam-mode'), 'practice');
       assert.equal(await page.locator('.exam-target').innerText(), '日本語');
       assert.match(await page.locator('.exam-task-heading').innerText(), /問題 1/u);
-      assert.match(await page.locator('.exam-scope-note').innerText(), /not a complete JLPT/u);
+      assert.equal(await page.locator('.exam-scope-note').innerText(), `Practice set · ${form.items.length} questions`);
       assert.equal(await page.locator('.exam-paper button button').count(), 0);
       assert.equal(await page.locator('ruby,rt,#exam-why-sheet').count(), 0);
       assert.equal(await page.locator('.exam-paper').innerText().then(text => text.includes('Synthetic answer rationale.')), false);

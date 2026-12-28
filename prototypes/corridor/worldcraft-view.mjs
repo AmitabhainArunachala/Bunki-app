@@ -15,7 +15,7 @@ const COPY = Object.freeze({
   'W-11': ['「残した字」への変更が保存されたか確かめられませんでした。読み込み直すと、いまの状態がわかります。練習はこのまま続けられます。', 'We couldn’t confirm the change to Kept characters was saved. Reload to see where it stands; practice still works.'],
   'W-12': ['「残した字」には、すでに16件あります。新しく残すには、どれかを外してください。', 'There are already 16 builds in Kept characters. Remove one to keep another.'],
   'W-13': ['「残した字」から外す', 'Remove from Kept characters'],
-  'W-14': ['外しても復習には影響しません。あとでまた組み立てられます。', 'Removing it changes no review. You can build it again later.'],
+  'W-14': ['あとでまた組み立てられます。', 'You can build it again later.'],
   'W-15': ['「残した字」から外しました。', 'Removed from Kept characters.'],
   'W-16': ['いま組み立てられるのは、職・識・織だけです。', 'For now, only 職, 識 and 織 can be built.'],
   'W-17': ['この字はまだ残していません。離れると、残りません。', 'This build isn’t kept yet. If you leave, it won’t stay.'],

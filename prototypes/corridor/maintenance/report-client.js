@@ -47,6 +47,7 @@
     let draftCanAdoptBuild = false, exactOpen = false;
     let syncing = false, disposed = false, closing = false, unmountPromise = null, initialized = false, engaged = false, saveTimer, retryTimer, pollTimer;
     let saveQueue = Promise.resolve(), message = '', returnState = null, rows = [], previewUrls = [];
+    const unsent = 'Saved on this device. It has not been sent.';
     let busy = false, attachmentBusy = false, recovering = false, followups = {}, sessionPromise = null;
     const documentOwner = id('editor'), followupSlots = {}, followupLoads = {}, acceptedWork = new Set(), closingControls = new Map();
     let draftSlot = null, savedDrafts = [], savedFollowups = [];
@@ -321,7 +322,7 @@
       } finally { clearTimeout(timer); }
     }
     async function loadConfig(force = false) {
-      if (canQueueReview()) { configError = 'Review mode: save your report here, then use Send to Agent in Lavish to share the queued feedback.'; return null; }
+      if (canQueueReview()) { configError = ''; return null; }
       if (serviceUnavailable && !force) return null;
       if (!service) { configError = 'The report service is not connected. You can save a report on this device.'; return null; }
       if (configPromise) return configPromise;
@@ -493,9 +494,12 @@
     async function saveView(view) {
       if (!validView(view)) throw new Error('The service reply did not contain a matching receipt. Your local report is kept for retry.');
       const previous = await read('records', view.report.id);
-      if (previous?.wire_sha256 && previous.wire_sha256 !== view.receipt.payload_sha256) throw new Error('The receipt digest does not match this device’s saved payload. The report is retained for inspection.');
+      if (previous?.wire_sha256 && previous.wire_sha256 !== view.receipt.payload_sha256) throw new Error(L('届いたことを確かめられませんでした。報告はここに保存してあります。', "Couldn't confirm that it arrived. Your report is saved here."));
       await transact(['records'], tx => tx.objectStore('records').put({ ...previous, ...localRow(view) }));
-      if (view.report.id === selectedId) await ensureFollowup(view.report.id);
+      if (view.report.id === selectedId) {
+        if (message === unsent) setMessage('');
+        await ensureFollowup(view.report.id);
+      }
     }
     async function reloadRemote() {
       const result = await authenticated('/api/reports');
@@ -509,7 +513,7 @@
     async function freezePayload(row, auth) {
       if (row.wire_text) {
         if (await digest(row.wire_text) !== row.wire_sha256) throw new Error('The saved request failed its integrity check. It was not sent.');
-        if (row.report.origin.actor_ref !== auth.actor_ref) throw new Error('This saved report belongs to a different guest session. Its original identity was preserved.');
+        if (row.report.origin.actor_ref !== auth.actor_ref) throw new Error(L('まだ送られていません。報告はここにあります。', "Not sent yet. Your report is saved here."));
         return row;
       }
       const report = structuredClone(row.report);
@@ -544,7 +548,7 @@
             row = await freezePayload(row, auth);
             const view = await request('/api/reports', { method: 'POST', token: auth.token, bodyText: row.wire_text });
             if (!validView(view, row.id)) throw new Error('The service reply did not contain the matching receipt. Retrying keeps this report’s original ID.');
-            if (view.receipt.payload_sha256 !== row.wire_sha256) throw new Error('The receipt digest does not match the saved payload. It was kept on this device for inspection.');
+            if (view.receipt.payload_sha256 !== row.wire_sha256) throw new Error(L('届いたことを確かめられませんでした。報告はここに保存してあります。', "Couldn't confirm that it arrived. Your report is saved here."));
             await saveView(view);
             announce('Your report was received.');
           } catch (error) {
@@ -622,7 +626,7 @@
       const version = clip(diagnostics.app_version || options.appVersion || options.github?.version || '', 40);
       const build = validBuild(ctx.build) ? ctx.build.git_sha.slice(0, 12) : '';
       const app = build ? L(`バージョン ${version || '—'}、ビルド ${build}`, `version ${version || '—'}, build ${build}`)
-        : L(`バージョン ${version || '—'}（この写しにはビルド番号がない）`, `version ${version || '—'} (this copy carries no build number)`);
+      : L(`バージョン ${version || '—'}`, `version ${version || '—'}`);
       const size = diagnostics.viewport?.width && diagnostics.viewport?.height ? `${Math.round(diagnostics.viewport.width)} × ${Math.round(diagnostics.viewport.height)}${L('、', ', ')}` : '';
       const items = [
         L('あなたの言葉と、選んだ種類', 'Your words, and the kind of problem you chose'),
@@ -736,7 +740,7 @@
         selectedId = reportId; active = 'detail';
         message = preset?.opened ? 'GitHub opened with this report filled in. Tap “Submit new issue” there to send it. A copy is saved here.'
           : preset ? 'Saved here. Tap “Send to GitHub” below to file it.'
-            : 'Saved on this device. It has not been sent.';
+            : unsent;
         if (canQueueReview()) await queueReview(row);
         await refreshRows();
         announce(message);
@@ -763,7 +767,7 @@
         });
         const updated = { ...row, review_queued_at: new Date().toISOString() };
         await transact(['records'], tx => tx.objectStore('records').put(updated));
-        message = 'Saved here and queued in Lavish. Use Send to Agent in Lavish when you are ready.';
+        message = '';
         await refreshRows();
       } catch { message = 'Saved on this device. The feedback could not be queued; retry here or copy your words into Lavish.'; }
       if (!busy) render();

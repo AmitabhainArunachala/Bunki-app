@@ -94,7 +94,7 @@ try {
   await check('browser-has-publisher-doors-and-honest-native-headline-availability', async () => {
     assert(await page.locator('#feed-refresh-all').isDisabled());
     assert.equal(await page.locator('.feed-publisher-link').count(), new Set(sources.map((source) => source.publisherId)).size);
-    assert.match(await page.locator('#feed-results').textContent(), /Mac app also fetches headlines/u);
+    assert.match(await page.locator('#feed-results').textContent(), /Open a publisher below\./u);
     const links = await page.locator('.feed-publisher-link').evaluateAll((nodes) => nodes.map((a) => ({ href: a.href, rel: a.rel, target: a.target })));
     assert(links.every((a) => a.href.startsWith('https://') && a.rel.includes('noreferrer') && a.target === '_blank'));
     assert.equal(externalRequests, 0);
@@ -181,7 +181,7 @@ try {
     assert.equal(await page.locator('.feed-entry').count(), 0);
     await page.locator('#feed-panel-saved').click();
     assert.equal(await page.locator('.feed-entry').count(), 1);
-    assert.match(await page.locator('.feed-entry').textContent(), /headline are not stored/u);
+    assert.match(await page.locator('.feed-entry').textContent(), /Link saved\./u);
     await page.locator('#feed-panel-sources').click();
     assert.match(await page.locator(`[data-feed-source="${active[1].id}"]`).textContent(), /Next check/u);
   });

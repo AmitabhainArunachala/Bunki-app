@@ -125,8 +125,14 @@ describe('the reader joins a word the tokenizer cut', () => {
           expect(breaks.has(k)).toBe(false);
         for (const part of pieces) {
           expect(['名詞', '接頭辞', '接尾辞', '形状詞']).toContain(part.p);
-          expect(part.s).toMatch(/^[\p{Script=Han}々〆ヶ]+$/u);
+          // a piece is written in kanji; a prefix or a suffix may be written in kana (お and さん of お父さん)
+          if (!/^[\p{Script=Han}々〆ヶ]+$/u.test(part.s)) {
+            expect(['接頭辞', '接尾辞'], `${token.s}: ${part.s}`).toContain(part.p);
+            expect(part.s, token.s).toMatch(/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u);
+          }
         }
+        // and the word they make holds a kanji: kana alone is never joined here
+        expect(token.s).toMatch(/[\p{Script=Han}々〆ヶ]/u);
         expect(dict[token.s], token.s).toBeTruthy();
         expect(vm.runInContext('kataToHira', reader)(dict[token.s].r)).toBe(token.r);
       }

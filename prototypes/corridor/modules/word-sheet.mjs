@@ -974,17 +974,6 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   actions.append(revealBtn, doneBtn);
   card.append(actions);
 
-  const noteEl = wsEl(
-    doc,
-    'p',
-    'ws-practice-once-note',
-    wsTx(
-      deps,
-      '気楽な1回練習です。復習スケジュールには影響しません。',
-      'Quick extra practice — does not change your review schedule.',
-    ),
-  );
-  card.append(noteEl);
   overlay.append(card);
   endPreviousVoice();
   root.append(overlay);

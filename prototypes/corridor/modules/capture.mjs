@@ -454,7 +454,7 @@ function renderEncounterTrail(sheet, node) {
       el(
         'p',
         'trail-line trail-quiet',
-        tx(`稽古 ${practice}回（記録であって、習熟ではない）`, `${practice} practice ${practice === 1 ? 'record' : 'records'} — evidence, not mastery`),
+        tx(`練習 ${practice}`, `${practice} practice ${practice === 1 ? 'record' : 'records'}`),
       ),
     );
   }

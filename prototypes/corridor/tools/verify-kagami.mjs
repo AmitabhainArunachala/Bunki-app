@@ -375,8 +375,10 @@ async function main() {
   );
   check(
     'the page says outright that a pass is not knowable here',
-    // the sentence as it stands since it was put back (lost with 90f6b033c, 2026-12-17): one of the two, by language
-    /合格するかどうかは、ここでは分かりません。/u.test(pageText) || /Whether you would pass can't be known from here\./u.test(pageText),
+    // Keep the report key. A result names the answers by level and makes no forecast in either language.
+    /レベルごとの答え。|Your answers at each level\./u.test(pageText) &&
+      !/(?:合格|不合格|合否|受かる|受かり|落第|準備度|\b(?:pass(?:es|ed|ing)?|fail(?:s|ed|ing)?|readiness|ready for (?:N[1-5]|the (?:test|exam)))\b)/iu.test(await page.locator('main').innerText()),
+    'Answers by level, no forecast',
   );
 
   // determinism — twice in a row, and again after a reload
@@ -566,7 +568,7 @@ async function main() {
   check(
     'a ledger of confusions and no grades still shows them, and says the grades are missing',
     shown.edges === 2 &&
-      (/採点のついた記録はまだない/u.test(shown.text) || /No judged answers yet/iu.test(shown.text)) &&
+      (/問題の答えはまだありません。/u.test(shown.text) || /No answers to questions yet\./u.test(shown.text)) &&
       !/まだ何も映っていない/u.test(shown.text),
     `${shown.edges} pairs shown`,
   );
