@@ -14,7 +14,11 @@ export const LEGACY = Object.freeze([
   { name: 'closeSealStrip', file: 'corridor.js', returnKind: 'to adopt', restores: ['focus'],
     currentBehaviour: 'closes the seal strip and, when restoreFocus is set, gives focus back to the prose word anchor; nothing else returns' },
   { name: 'history.back', file: 'corridor.js', returnKind: 'to adopt', restores: ['view'],
-    sites: ['corridor.js:6536', 'corridor.js:6601', 'corridor.js:6671'],
+    sites: [
+      { owner: 'closeStrokePage', count: 1 },
+      { owner: 'syncWalkSentinel', count: 1 },
+      { owner: 'addEventListener("popstate")', count: 1 },
+    ],
     currentBehaviour: 'closes the stroke page, consumes a walked-home entry, or leaves the first screen via browser history; no anchor, selection, focus or scroll guarantee' },
 ]);
 
@@ -36,8 +40,8 @@ const IMPLEMENTATIONS = ['consumer.returnTo'];
 const filled = (v) => typeof v === 'string' && v.trim() !== '';
 
 export function doorRegistry() {
-  const legacy = LEGACY.map((l) => ({ ...l, restores: [...l.restores], ...(l.sites ? { sites: [...l.sites] } : {}) }));
-  const legacyCount = legacy.reduce((n, l) => n + (l.sites ? l.sites.length : 1), 0);
+  const legacy = LEGACY.map((l) => ({ ...l, restores: [...l.restores], ...(l.sites ? { sites: l.sites.map((site) => ({ ...site })) } : {}) }));
+  const legacyCount = legacy.reduce((n, l) => n + (l.sites ? l.sites.reduce((total, site) => total + site.count, 0) : 1), 0);
   return { doors: DOORS.map((d) => ({ ...d })), legacy, legacyCount };
 }
 

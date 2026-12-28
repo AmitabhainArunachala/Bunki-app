@@ -24,6 +24,56 @@ function sourceFiles() {
   if (existsSync(mods)) for (const n of readdirSync(mods)) if (/\.m?js$/u.test(n) && !/^verify-/u.test(n)) files.push(join(mods, n));
   return files;
 }
+// Use the enclosing function, including the anonymous callback registered for an event.
+function historySites(sf) {
+  const file = relative(CORRIDOR, sf.fileName).replaceAll('\\', '/');
+  const sites = [];
+  const unwrap = (node) => ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
+  function member(node) {
+    if (ts.isPropertyAccessExpression(node)) return node.name.text;
+    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return node.argumentExpression.text;
+  }
+  function ownerOf(fn) {
+    const p = fn.parent;
+    if (fn.name) return fn.name.getText(sf);
+    if (ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) return p.name.getText(sf);
+    if (ts.isCallExpression(p) && p.arguments[1] === fn && ts.isStringLiteralLike(p.arguments[0]) &&
+      ts.isIdentifier(p.expression) && p.expression.text === 'addEventListener') {
+      return `addEventListener(${JSON.stringify(p.arguments[0].text)})`;
+    }
+    return '<anonymous>';
+  }
+  function visit(node, owner) {
+    if (ts.isFunctionLike(node)) owner = ownerOf(node);
+    if (ts.isCallExpression(node)) {
+      const callee = unwrap(node.expression);
+      if (member(callee) === 'back') {
+        const target = unwrap(callee.expression);
+        if ((ts.isIdentifier(target) && target.text === 'history') || member(target) === 'history') {
+          sites.push(`${file}:${owner}`);
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, owner));
+  }
+  visit(sf, '<module>');
+  return sites;
+}
+
+function assertHistorySites(reg, sites) {
+  const listed = new Map();
+  for (const entry of reg.legacy.filter((l) => l.name === 'history.back')) {
+    for (const { owner, count } of entry.sites) {
+      const site = `${entry.file}:${owner}`;
+      assert.ok(Number.isSafeInteger(count) && count > 0 && !listed.has(site), `invalid history.back registration at ${site}`);
+      listed.set(site, count);
+    }
+  }
+  const actual = new Map();
+  for (const site of sites) actual.set(site, (actual.get(site) || 0) + 1);
+  assert.deepEqual(actual, listed, 'history.back counts must match in every file and function');
+}
+
 function scanLegacy() {
   const found = { functions: new Map(), historyBack: [] };
   for (const file of sourceFiles()) {
@@ -36,7 +86,7 @@ function scanLegacy() {
           declaration: true });
       }
     }
-    source.split('\n').forEach((line, i) => { if (/\bhistory\.back\(\)/u.test(line)) found.historyBack.push(`${relative(CORRIDOR, file)}:${i + 1}`); });
+    found.historyBack.push(...historySites(sf));
   }
   return found;
 }
@@ -172,12 +222,29 @@ test('return contract · G4', async (t) => {
       assert.ok(!entry.restores.includes('selection'), `${name}: registry makes no selection restoration guarantee`);
     }
     execFileSync(process.execPath, ['--test', '--test-name-pattern=registry restoration claims', join(CORRIDOR, 'tools/test-navigation-returns.mjs')], { stdio: 'pipe' });
-    for (const site of found.historyBack) {
-      assert.ok(reg.legacy.some((l) => l.name === 'history.back' && Array.isArray(l.sites) && l.sites.includes(site)), `history.back at ${site} is listed`);
-    }
+    assertHistorySites(reg, found.historyBack);
     // the documented disagreement (the reason the contract exists): at least two mechanisms restore different things, and one restores no focus
     const sets = reg.legacy.filter((l) => l.returnKind === 'to adopt').map((l) => [...(l.restores || [])].sort().join(','));
     assert.ok(new Set(sets).size >= 2, 'the mechanisms disagree on what they restore');
     assert.ok(reg.legacy.some((l) => !(l.restores || []).includes('focus')), 'at least one mechanism loses focus');
+  });
+
+  await t.test('[5] history.back follows the function through edits and rejects extra or missing exits', () => {
+    const reg = registry.doorRegistry();
+    const file = join(CORRIDOR, 'corridor.js');
+    const source = readFileSync(file, 'utf8');
+    const scan = (text) => historySites(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS));
+    const shifted = scan('\n'.repeat(10) + source);
+    assertHistorySites(reg, shifted);
+
+    const extra = scan('function unregisteredExit() { history.back(); }');
+    assert.equal(extra.length, 1);
+    const rejects = (sites) => assert.throws(() => assertHistorySites(reg, sites), /history\.back/u);
+    rejects([...shifted, ...extra]);                // another function
+    rejects(shifted.slice(1));                     // a listed exit disappeared
+    rejects([...shifted.slice(1), ...extra]);      // same total, different owner
+    rejects([...shifted, shifted[0]]);             // extra exit in a known function
+    assert.equal(scan('function twice() { history.back(); window.history.back(); }').length, 2);
+    assert.equal(scan('// history.back()\nconst example = "history.back()";').length, 0);
   });
 });
