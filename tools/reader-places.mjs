@@ -37,7 +37,7 @@ const FROM_DICTIONARY =
   exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence
   validDictionaryRow ensureDictionaryRowsForForm ensureTeFormAnswer ensureSense`);
 /** Declarations a base may lack; a test then fails on what the app does, not on a missing name. */
-const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence'];
+const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence', 'entryFactsFor'];
 
 let shared = null;
 /** The one reader the tests of a process share. */

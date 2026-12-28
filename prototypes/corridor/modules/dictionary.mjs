@@ -12,8 +12,8 @@ import { wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
-  // the older list's level goes with its own reading: 我 われ takes none from 我 が
-  const gradedAs = (r) => (D.words?.[id]?.r === r ? D.words[id].jlpt : undefined);
+  // the older list's level goes with its own readings: 我 われ takes none from 我 が, 何 "なん; なに" has both
+  const gradedAs = (r) => (D.words?.[id]?.r?.split('; ').includes(r) ? D.words[id].jlpt : undefined);
   const full = D.dict[id];
   // Reader and lesson tokens were editorially resolved into the boot core.
   // Opening the larger index must never make their immediate reading/meaning
@@ -3106,8 +3106,8 @@ function conjugations(word, pos) {
     if (!row) return null;
     const stem = word.slice(0, -1);
     const [a, i, e, o] = row;
-    // 行く takes って in kana too, and 問う keeps its う (問うて)
-    const te = /(?:行く|いく)$/.test(word) || /v5k-s/.test(pos) ? `${stem}って`
+    // 行く takes って in kana too, ゆく takes いって (ゆって is 言う), and 問う keeps its う (問うて)
+    const te = /ゆく$/.test(word) ? `${word.slice(0, -2)}いって` : /(?:行く|いく)$/.test(word) || /v5k-s/.test(pos) ? `${stem}って`
       : /[問訪乞請]う$/.test(word) || /v5u-s/.test(pos) ? `${stem}うて` : stem + GODAN_TE[last];
     return [
       ['ます形', 'polite', `${stem}${i}ます`],

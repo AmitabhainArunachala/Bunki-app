@@ -6,7 +6,7 @@
 // The real dictionary files are read here, and the app's own functions run on them.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as guide from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 import { readerPlaces } from './reader-places.mjs';
@@ -56,14 +56,15 @@ const code = [
     'dictionaryRowBySeq',
     'WORD_FACT_POS',
   ]),
-  '({ lookup, conjugations, renderConjugation, WORD_FACT_POS })',
+  '({ lookup, conjugations, renderConjugation, dictionaryReadingSupportsForm, WORD_FACT_POS })',
 ].join('\n');
 
 /** The app with its dictionary open. `complete`: the full dictionary has answered for these spellings. */
-function app({ complete = [], loaded = true } = {}) {
+function app({ complete = [], loaded = true, ...lists } = {}) {
   const D = {
     dict,
     words,
+    ...lists,
     dictionaryIndex: index,
     dictionaryMode: 'main',
     dictionaryState: 'ready',
@@ -240,6 +241,9 @@ describe('a word opened by its entry', () => {
   });
 });
 
+/** The rows of a level list for a spelling (a base may lack it, and is then red below, not silent). */
+const listRows = (list, form) => guide.listRows?.(list, form) || [];
+
 describe('over the whole short list', () => {
   const NAMES = {
     n: 'Noun',
@@ -288,20 +292,24 @@ describe('over the whole short list', () => {
 
   it('two entries of one spelling and reading never lend each other a level', () => {
     // a level stands only where one of the two level lists has a row of this entry's own spelling and reading
+    // (read here apart from the app: "なん; なに" is two readings, ～ねん is ねん)
+    const parts = (text) => text.split(/[;、]/u).map((part) => part.replace(/[～\s]/gu, ''));
+    const rowsOf = new Map();
+    for (const list of [dict, words])
+      for (const [key, item] of Object.entries(list))
+        if (item.r)
+          for (const form of parts(key)) rowsOf.set(form, [...(rowsOf.get(form) || []), item]);
     const wrong = [];
     for (const [word, rows] of byForm)
       for (const row of rows) {
         const level = host.lookup(word, row[0]).jlpt;
         if (!level) continue;
-        const own = [word, row[1], ...row[4]].some(
-          (form) =>
-            (row[4].includes(form) || row[5].includes(form)) &&
-            [dict[form], words[form]].some(
-              (item) =>
-                item &&
-                `N${String(item.jlpt).replace(/^N/u, '')}` === level &&
-                row[5].includes(item.r),
-            ),
+        const own = [row[1], ...row[4], ...row[5]].some((form) =>
+          (rowsOf.get(form) || []).some(
+            (item) =>
+              `N${String(item.jlpt).replace(/^N/u, '')}` === level &&
+              parts(item.r).some((r) => row[5].includes(r)),
+          ),
         );
         if (!own) wrong.push(`${word} ${row[3]}: ${level}`);
       }
@@ -321,12 +329,163 @@ describe('over the whole short list', () => {
     }
   });
 
+  /** The entries of every spelling that a row of the two lists names. */
+  const everyForm = new Map();
+  beforeAll(() => {
+    for (const row of index.entries)
+      for (const form of new Set([row[1], ...row[4], ...row[5]]))
+        if (listRows(dict, form).length || listRows(words, form).length)
+          everyForm.set(form, [...(everyForm.get(form) || []), row]);
+  });
+  /** What a row of a list may lend to: the entries of its own spelling and reading whose meaning it has. */
+  const standsFor = ({ form, readings, item }) =>
+    (everyForm.get(form) || []).filter(
+      (row) =>
+        readings.some((r) => host.dictionaryReadingSupportsForm(row, r, form)) &&
+        guide.rowMeansEntry(item, row),
+    );
+  const named = ({ form }, rows) => `${form}: ${rows.map((row) => row[3]).join(' / ')}`;
+
+  it('no row of the short list stands for two entries of its spelling and reading', () => {
+    /** The rows that do, by name. */
+    const double = (list) =>
+      [...everyForm.keys()]
+        .flatMap((form) => listRows(list, form))
+        .flatMap((item) => {
+          const rows = standsFor(item);
+          return rows.length > 1 ? [named(item, rows)] : [];
+        });
+    // one row does: そう "yes; appears" is two words in one, and its level stands on "in that way" alone (see below)
+    expect(double(dict)).toEqual(['そう: appearing that / in that way']);
+    // a row that stands for two is seen: 駆ける "to run" and 翔る "to soar" are both かける
+    expect(double({ かける: { r: 'かける', m: ['to run', 'to soar'] } })).toEqual([
+      'かける: to run / to soar',
+    ]);
+  });
+
+  it('no row of either list lends its level to two entries', () => {
+    // The older list has rows that mean two words (解ける "to be solved; to melt"). Such a row may fit two entries, but
+    // its level stands on one of them: the short list has decided, or the other has a row under a spelling of its own.
+    /** The rows whose level would stand on two entries, by name. */
+    const lent = (short, older) =>
+      [...everyForm.keys()].flatMap((form) => {
+        const twice = [...listRows(short, form), ...listRows(older, form)].flatMap((item) => {
+          if (!item.item.jlpt) return [];
+          const rows = standsFor(item).filter((row) => {
+            const { jlpt, graded } = guide.entryFacts(form, row[1], row, {
+              detail: details.get(String(row[0])),
+              dict: short,
+              words: older,
+              named: true,
+              reads: host.dictionaryReadingSupportsForm,
+            });
+            const ofItsOwn = row[4].some(
+              (other) =>
+                other !== form &&
+                guide
+                  .listRows(short, other)
+                  .some((its) => its.item.jlpt && standsFor(its).includes(row)),
+            );
+            return (
+              (jlpt || (graded && `N${graded}`)) ===
+                `N${String(item.item.jlpt).replace(/^N/u, '')}` && !ofItsOwn
+            );
+          });
+          return rows.length > 1 ? [named(item, rows)] : [];
+        });
+        return [...new Set(twice)];
+      });
+    // 何 is one word in two entries of the dictionary
+    expect(lent(dict, words)).toEqual(['何: what / what']);
+    // a planted row that would lend to two is named
+    expect(lent({}, { かける: { r: 'かける', g: 'to run; to soar', jlpt: 3 } })).toEqual([
+      'かける: to run / to soar',
+    ]);
+  });
+
   it('a word opened plainly keeps its class and its level', () => {
     for (const [word, row] of Object.entries(dict)) {
       const rec = host.lookup(word);
       if (row.p) expect([word, rec.p]).toEqual([word, row.p]);
       expect([word, rec.jlpt]).toEqual([word, row.jlpt]);
     }
+  });
+});
+
+describe('a level under a reading of its own', () => {
+  const level = (word, seq) => {
+    const { jlpt, graded } = host.lookup(word, seq);
+    return jlpt || (graded && `N${graded}`) || null;
+  };
+  /** The entry of a spelling with a reading, by its first meaning. */
+  const seqOf = (word, reading, meaning) => {
+    const rows = index.entries.filter(
+      (row) =>
+        [row[1], ...row[4], ...row[5]].includes(word) &&
+        row[5].includes(reading) &&
+        meaning.test(row[3]),
+    );
+    expect([word, reading, rows.length]).toEqual([word, reading, 1]);
+    return String(rows[0][0]);
+  };
+
+  it('a row that names two readings holds for each: 何 "なん; なに", 行く "いく; ゆく"', () => {
+    expect(level('何', seqOf('何', 'なん', /what/u))).toBe('N5');
+    const plain = app({ words: { 何: words.何 }, dict: { 何: { r: 'なん', m: ['what'] } } }).lookup(
+      '何',
+    );
+    expect([plain.jlpt, plain.graded]).toEqual([undefined, 5]);
+    // every such row of the older list, with each reading it names
+    for (const [word, item] of Object.entries(words).filter(
+      ([word, row]) => /[;、]/u.test(row.r) && !/[;、]/u.test(word),
+    ))
+      for (const reading of item.r.split(/[;、]\s*/u)) {
+        const own = app({ dict: { [word]: { r: reading, m: [item.g] } } }).lookup(word);
+        expect([word, reading, own.graded]).toEqual([word, reading, item.jlpt]);
+      }
+  });
+
+  it('a counter or an ending has the level of its own row: ～年 ねん N5, beside 年 とし N5', () => {
+    const rows = [
+      ['年', 'ねん', /year/u, 'N5'],
+      ['年', 'とし', /year/u, 'N5'],
+      ['月', 'がつ', /month/u, 'N5'],
+      ['日', 'にち', /day/u, 'N5'],
+      ['度', 'ど', /time|degree/u, 'N5'],
+      ['度', 'たび', /time/u, 'N3'],
+      ['間', 'かん', /interval|period|between/u, 'N2'],
+      ['風', 'ふう', /style|manner|way/u, 'N2'],
+      ['内', 'ない', /within|inside/u, 'N2'],
+    ];
+    expect(
+      rows.map(([word, reading, meaning]) => [
+        word,
+        reading,
+        level(word, seqOf(word, reading, meaning)),
+      ]),
+    ).toEqual(rows.map(([word, reading, , right]) => [word, reading, right]));
+  });
+
+  it('a row under another spelling of the entry counts: 居る おる stands under おる, 詰る under 詰まる', () => {
+    expect(level('居る', seqOf('居る', 'おる', /to be/u))).toBe('N4');
+    expect(level('詰る', seqOf('詰る', 'つまる', /packed/u))).toBe('N2');
+    expect(level('女', seqOf('女', 'じょ', /woman/u))).toBe('N2');
+  });
+
+  it('a reading that no row names has none: 私 わたくし, 方 ほう, 間 ま, 後 ご', () => {
+    const rows = [
+      ['私', 'わたくし', /^I$|^I;/u],
+      ['方', 'ほう', /direction|side/u],
+      ['間', 'ま', /time|space|room/u],
+      ['後', 'ご', /after/u],
+    ];
+    expect(
+      rows.map(([word, reading, meaning]) => [
+        word,
+        reading,
+        level(word, seqOf(word, reading, meaning)),
+      ]),
+    ).toEqual(rows.map(([word, reading]) => [word, reading, null]));
   });
 });
 
@@ -365,6 +524,25 @@ describe('the table of forms', () => {
     const dark = byForm.get('くれる').find((row) => row[1] === '暮れる');
     expect(page('くれる', dark[0])).toMatchObject({ class: 'Ichidan verb' });
     expect(page('くれる', dark[0]).forms).toEqual(expect.arrayContaining(['くれます', 'くれない']));
+  });
+
+  // ゆく has no table: its て form is いって (ゆって is 言う), and a table of ゆ forms would have to say so
+  it('stays away for ゆく and ついてゆく, and ゆって is never taken for a form of ゆく', () => {
+    const go = 'godan verb · v5k-s · intransitive verb';
+    for (const word of ['ゆく', 'ついてゆく', '連れてゆく']) {
+      expect([word, table(word, { p: go })]).toEqual([word, []]);
+      const forms = host.conjugations(word, go).map((row) => row[2]);
+      expect(forms.filter((form) => /ゆっ[てた]$/u.test(form))).toEqual([]);
+      expect(forms).toContain(word.replace(/ゆく$/u, 'いって'));
+    }
+    const wrong = Object.entries(dict).filter(
+      ([word, row]) =>
+        /(?:ゆく|いく|行く)$/u.test(word) &&
+        (host.conjugations(word, row.p) || []).some((form) =>
+          /(?:ゆっ|ゆい|いい|行い)[てた]$/u.test(form[2]),
+        ),
+    );
+    expect(wrong).toEqual([]);
   });
 
   it('is right for 行く in kana and for 問う', () => {
