@@ -22442,7 +22442,7 @@ function createAssessmentRoom() {
     listedReading: (form, item, response, witness) => assessmentV2Module.assessmentListedReading(form, item, response, witness),
 // BEGIN reading-facts/host
     // Host and both reading projections must agree on the same edition.
-    readingRelease: release => !!release && release.edition === "5ea51692aa74d143d1d29d509a705db44a325b3b1c14afe1a0c0371560ee9b04" && release.edition === assessmentV2Module.assessmentReadingEdition &&
+    readingRelease: release => !!release && release.edition === "20b1f8394782d9e25cb8082d2166e17e3af294a73597aae2e429edd7eb7f0060" && release.edition === assessmentV2Module.assessmentReadingEdition &&
       (!assessmentCatalog || assessmentCatalog.revision === release.catalog) &&
       release.dictionary.every(([k,sha]) => D.manifest?.poolFileDigests?.share_alike?.[k]?.sha256 === sha),
     readingSource: (passage,term,reading) => {
