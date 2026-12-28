@@ -338,11 +338,16 @@ async function run() {
           return {
             label: label?.getClientRects().length ? label.textContent.trim() : null,
             text: button?.innerText.trim(),
+            drawerPresent: !!document.querySelector('#vocabulary-list-popover'),
+            drawerOpen: !!document.querySelector('#vocabulary-list-popover.is-drawer'),
+            width: window.innerWidth,
+            ui: new URL(window.location.href).searchParams.get('ui'),
             report: window.__wordResizeReport(),
           };
         }),
       );
-      last = state.report;
+      const { report, drawerPresent, drawerOpen, width, ui } = state;
+      last = { ...report, drawerPresent, drawerOpen, width, ui };
       assert.equal(state.label, LIST, at);
       assert.doesNotMatch(state.text, /\n/u, at);
       assert.ok(!last.failure, JSON.stringify(last.failure));
@@ -357,6 +362,16 @@ async function run() {
       await held('ready', page.waitForFunction(ready));
       await held('settle', page.waitForTimeout(700));
       await read();
+      console.log(
+        'Before resize',
+        JSON.stringify({
+          lang,
+          width: last.width,
+          drawerPresent: last.drawerPresent,
+          drawerOpen: last.drawerOpen,
+        }),
+      );
+      assert.equal(last.ui, lang, at);
       let visits = 0;
       for (let trip = 1; trip <= TRIPS; trip++) {
         // Include the original timing regularly, interleaved with rapid changes.
@@ -383,6 +398,7 @@ async function run() {
           }
           await held('scrolling back', page.evaluate(scrollPage, false));
           await read();
+          assert.equal(last.width, width, at);
           visits++;
         }
         if (trip === 1 || trip % 10 === 0)
