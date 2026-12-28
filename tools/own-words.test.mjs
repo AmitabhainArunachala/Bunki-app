@@ -6,6 +6,8 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import vm from 'node:vm';
 
+import ts from 'typescript';
+
 import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { fakeDocument } from './support/fake-dom.mjs';
@@ -30,6 +32,43 @@ const lifted = (file, name) =>
 
 test('no line of the app says how a text was made or checked', { timeout: 60_000 }, () => {
   assert.deepEqual(linesAboutMaking(CORRIDOR), []);
+});
+
+// Whole sentences only. Keep both languages and all occurrences, even in a newly added room.
+const previous = JSON.parse(
+  readFileSync(new URL('./support/previous-lines.json', import.meta.url), 'utf8'),
+);
+const retired = new Set(previous.flat().filter(Boolean).map(plainLine));
+function previousLines(root) {
+  return programFiles(root).flatMap((file) =>
+    textsOf(readFileSync(join(root, file), 'utf8'), file)
+      .filter(({ text }) => retired.has(plainLine(text)))
+      .map(({ line, text }) => ({ file, line, text: plainLine(text) })),
+  );
+}
+
+test('retired explanations stay off every screen', { timeout: 60_000 }, () => {
+  assert.equal(previous.length, 134);
+  assert.equal(previous.flat().filter(Boolean).length, 261);
+  assert.deepEqual(previousLines(CORRIDOR), []);
+});
+
+test('catches both languages in a new room, including a translated phrase beside a value', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'previous-lines-'));
+  try {
+    const file = join(folder, 'added-room.mjs');
+    const [ja, en] = previous[0];
+    writeFileSync(
+      file,
+      `const note = label + ' ' + tx(${JSON.stringify(ja)}, ${JSON.stringify(en)});`,
+    );
+    assert.deepEqual(
+      previousLines(folder).map((row) => row.text),
+      [plainLine(ja), plainLine(en)],
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('every line that may stay is still there; a stale one leaves the list', () => {
@@ -114,7 +153,8 @@ test('a test card keeps its stored credit, and the learner reads it without the 
   // these exact words are part of the number an existing card is found by
   assert.equal(stored, 'KAIRO original practice · AI authored');
   for (const [credit, shown] of [
-    [stored, 'KAIRO original practice'],
+    [stored, "Bunki's own practice"],
+    ['KAIRO original practice', "Bunki's own practice"],
     ['ウィキニュース · 検収前', 'ウィキニュース'],
     ['ウィキニュース · 検収前（2026-05-03）の見出し。', 'ウィキニュース（2026-05-03）の見出し。'],
     ['用語集 · 検収前（）の見出し。', '用語集の見出し。'],
@@ -318,14 +358,160 @@ test('the credit under a practice passage names its source, licence once, and no
 
 test('the decks tell how they work without telling how they were checked', () => {
   const shownMethod = lifted('decks/player/mount.js', 'shownMethod');
-  for (const id of ['n1', 'n2', 'senmon', 'kotoba-master', 'kotoba-mcd']) {
+  for (const id of ['n1', 'n2', 'senmon', 'kotoba-master', 'kotoba-mcd', 'kotoba-mine']) {
     const deck = JSON.parse(readFileSync(join(CORRIDOR, `decks/${id}/deck.json`), 'utf8'));
     const lines = [...shownMethod(deck)];
     assert.equal(lines.length, deck.method.length, id);
+    if (id === 'kotoba-mcd') {
+      assert(lines.includes('文章全体の中で、一語を思い出します。'));
+      assert(lines.includes('漢字カードは一字をかくし、読みをかっこに入れます。'));
+      assert(deck.method.some((line) => line.includes('AJATT')));
+    }
+    if (id === 'kotoba-mine') assert(lines.includes('このデッキは「1文1語」の読みカードです。'));
+    if (deck.method.some((line) => line.includes('open-anki-jlpt-decks'))) {
+      assert(lines.includes('レベルは目安です。JLPTは公式の一覧を出していません。'));
+    }
     assert.deepEqual(
       lines.filter((line) => saysHowItWasMade(line) || /モデル/u.test(line)),
       [],
       id,
     );
+  }
+});
+
+// Exercise the shipped editor with a synthetic local row. Never contact a receiver or open a real record.
+function reportFixture(locale = 'en') {
+  const file = 'maintenance/report-client.js';
+  const tree = ts.createSourceFile(
+    file,
+    readFileSync(join(CORRIDOR, file), 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const definitions = [];
+  const select = (node) => {
+    if (
+      ts.isFunctionDeclaration(node) &&
+      [
+        'newMarkup',
+        'validView',
+        'saveView',
+        'freezePayload',
+        'setMessage',
+        'notice',
+        'localRow',
+      ].includes(node.name?.text)
+    )
+      definitions.push(node.getText(tree));
+    if (
+      ts.isVariableStatement(node) &&
+      node.declarationList.declarations.some((d) => ['L', 'unsent'].includes(d.name.getText(tree)))
+    )
+      definitions.push(node.getText(tree));
+    ts.forEachChild(node, select);
+  };
+  select(tree);
+  const saved = [];
+  const sheet = { hidden: false, textContent: 'Saved on this device. It has not been sent.' };
+  const hash = 'a'.repeat(64);
+  const scope = {
+    root: { dataset: { locale } },
+    config: {},
+    configError: '',
+    service: 'local',
+    serviceUnavailable: false,
+    selectedId: 'current',
+    draft: {},
+    options: {},
+    savedDrafts: [],
+    attachmentBusy: false,
+    busy: false,
+    closing: false,
+    message: sheet.textContent,
+    esc: String,
+    canonical: JSON.stringify,
+    capture: () => ({ context: {} }),
+    boundedLimits: () => ({}),
+    canQueueReview: () => false,
+    githubMode: () => false,
+    exactContext: (_context, notice) => notice,
+    recoveryMarkup: () => '',
+    preview: () => '',
+    announce: () => {},
+    body: { querySelector: () => sheet },
+    read: () => ({ wire_sha256: hash }),
+    digest: () => hash,
+    ensureFollowup: () => {},
+    transact: (_names, write) => write({ objectStore: () => ({ put: (row) => saved.push(row) }) }),
+  };
+  const api = vm.runInNewContext(
+    definitions.join('\n') + '\n;({newMarkup,saveView,freezePayload})',
+    scope,
+  );
+  const report = (id, payload = hash) => ({
+    report: { id },
+    receipt: { report_id: id, receipt_id: 'receipt', payload_sha256: payload },
+  });
+  return { api, scope, report, sheet, saved, hash };
+}
+
+test('bad receipts and session changes keep the saved report intact', async () => {
+  for (const locale of ['ja', 'en']) {
+    const { api, scope, report, sheet, saved, hash } = reportFixture(locale);
+    const message = scope.message;
+    const mismatch = report('current');
+    mismatch.receipt.report_id = 'other';
+    await assert.rejects(api.saveView(mismatch), /matching receipt/u);
+    await assert.rejects(
+      api.saveView(report('current', 'b'.repeat(64))),
+      locale === 'ja' ? /届いたことを確かめられませんでした/u : /Couldn't confirm that it arrived/u,
+    );
+    await assert.rejects(
+      api.freezePayload(
+        { wire_text: 'saved', wire_sha256: hash, report: { origin: { actor_ref: 'one' } } },
+        { actor_ref: 'two' },
+      ),
+      locale === 'ja' ? /まだ送られていません/u : /Not sent yet/u,
+    );
+    assert.equal(saved.length, 0);
+    assert.equal(scope.message, message);
+    assert.equal(sheet.textContent, message);
+  }
+});
+
+test('a report stops saying unsent only after its own matching receipt is saved', async () => {
+  for (const locale of ['ja', 'en']) {
+    const { api, scope, report, sheet, saved } = reportFixture(locale);
+    const message = scope.message;
+    await api.saveView(report('other'));
+    assert.equal(scope.message, message);
+    assert.equal(sheet.textContent, message);
+    await api.saveView(report('current'));
+    assert.equal(saved.length, 2);
+    assert.equal(saved[1].view.receipt.report_id, 'current');
+    assert.equal(scope.message, '');
+    assert.equal(sheet.textContent, '');
+    assert.equal(sheet.hidden, true);
+    scope.message = 'A new draft needs attention';
+    await api.saveView(report('current'));
+    assert.equal(scope.message, 'A new draft needs attention');
+  }
+});
+
+test('the reporting sheet names a public issue only when that is the destination', () => {
+  for (const locale of ['ja', 'en']) {
+    const { api, scope } = reportFixture(locale);
+    for (const mode of [undefined, false, 'false', true]) {
+      scope.config.public_reports = mode;
+      const form = api.newMarkup();
+      assert.match(form, /data-delivery="service"/u);
+      assert.equal(form.includes('GitHub'), mode === true);
+      if (mode === true)
+        assert.match(form, locale === 'ja' ? /公開ページ/u : /public GitHub issue/u);
+    }
+    scope.githubMode = () => true;
+    const form = api.newMarkup();
+    assert.match(form, /data-delivery="github"/u);
+    assert.match(form, locale === 'ja' ? /公開ページ/u : /Issues in this repository are public/u);
   }
 });

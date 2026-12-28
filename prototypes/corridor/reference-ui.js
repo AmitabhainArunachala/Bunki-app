@@ -170,12 +170,12 @@
       body.append(honest('guide'));
       body.append(
         node('p', null, tx(
-          '全件とは、このアプリに収録された資料の全件です。閲覧しても My Study には追加されません。「My Study に登録」は登録数で、習得数ではありません。',
-          '“All entries” means every available record in this app’s bundled sources. Browsing adds nothing to My Study. “In My Study” counts saved items, not known or mastered items.',
+          '「マイ学習」は保存した数です。',
+          '“In My Study” counts what you saved.',
         )),
         node('p', null, tx(
-          'JLPT の級は資料ごとのタグです。現在の試験には公式の語彙・漢字・文法の網羅的な出題一覧はありません。辞書層と語彙層を合わせ、N1 も収録。級が異なる項目は各資料の級に表示し、相違を明記しています。漢字の JLPT タグは別資料です。',
-          'KAIRO groups these entries using the level labels in its dictionaries. The JLPT does not publish a complete list of the vocabulary, kanji or grammar that can appear on the exam. Vocabulary combines the dictionary and word layers, including N1. Conflicting tags retain membership in each source level and are marked on entries. Kanji tags come from a separate metadata layer.',
+          'レベルは辞書の表示です。JLPTは公式の一覧を出していません。',
+          'Levels come from the dictionaries. The JLPT publishes no official list.',
         )),
       );
       const jlptLink = node('a', null, tx('jlpt.jp のガイドブック · Q7–Q8', 'The JLPT guidebook (jlpt.jp) · Q7–Q8'));
@@ -183,22 +183,14 @@
       jlptLink.target = '_blank';
       jlptLink.rel = 'noopener noreferrer';
       body.append(jlptLink);
-      body.append(node('p', null, tx(
-        '従来のアプリ内の配当表は 2,453 字ですが、参考書庫では拡張された収録資料も統合し、異体字・字形未収録の記録も残しています。各級の数はその級に配当された記録で、下の級を含む累計ではありません。準1級・1級の公式範囲すべての保証ではありません。1/準1級、準1級、配当外、級未設定などの資料上の区分は、推測で再分類せず残しています。',
-        'The original app’s Kentei table contains 2,453 characters; this reference adds the extended committed Kentei corpus, including variant forms and source records without a Unicode glyph. Counts are distinct records assigned to a grade, not cumulative exam targets. They are not proof of official exam completeness (approximately 3,000 characters at pre-1 and 6,000 at grade 1). Explicit source bins, including grade 1/pre-1, pre-1, outside assigned grades, and unassigned metadata, remain separate; no grade is guessed.',
-      )));
       const kankenLink = node('a', null, tx('kanken.or.jp · 各級の概要', 'kanken.or.jp · the grades'));
       kankenLink.href = 'https://www.kanken.or.jp/kanken/grades/overview/';
       kankenLink.target = '_blank';
       kankenLink.rel = 'noopener noreferrer';
       body.append(kankenLink);
-      body.append(node('p', null, tx(
-        `漢検の拡張資料 ${number(catalog.stats.sourceRows['kanken-corpus'])} 行を統合。字形未収録は ${number(catalog.stats.missingGlyphRecords)} 件あり、資料 ID で表示します。読み・意味の不足や、現行 JLPT 漢字 N3 にタグ付き項目がないことを、推測で埋めません。`,
-        `The extended Kentei corpus contributes ${number(catalog.stats.sourceRows['kanken-corpus'])} source rows. ${number(catalog.stats.missingGlyphRecords)} records lack a Unicode glyph and are identified by source ID. Missing metadata stays visible. There are no N3-tagged kanji in these sources; historical pre-2010 levels are not guessed into modern JLPT levels.`,
-      )));
       body.append(node('p', 'reference-source-files', tx(
-        '収録資料：dict.json・words.json（語彙）、kanji.json（読み・意味）、strokes.json の meta（JLPT 漢字）、kanken.json・corpus/datasets/kanji/kanken.jsonl（漢検配当）。reference-extra.json は Kotobako・Drift の収録語彙と KANJIDIC 由来のメタデータも保持しています。級をまたぐ合計には同じ項目が含まれる場合があります。',
-        'Bundled sources: dict.json and words.json (vocabulary); kanji.json (readings and meanings); strokes.json meta (JLPT kanji); kanken.json and corpus/datasets/kanji/kanken.jsonl (Kentei assignments). reference-extra.json also preserves vocabulary from the committed Kotobako and Drift sources and KANJIDIC-derived metadata. Summing level counts can count the same entry more than once.',
+        'Kotobako・Drift・EDRDG（JMdict・KANJIDIC2、改変あり）',
+        'Kotobako · Drift · EDRDG (JMdict and KANJIDIC2, adapted)',
       )));
       const credits = node('p', 'reference-source-credits');
       for (const [label, url] of [
@@ -320,8 +312,8 @@
       });
       kanken.append(grades);
       root.append(kanken, node('p', 'reference-quiet-note', tx(
-        '閲覧だけで登録されることはありません。覚える項目は、各項目のページで選びます。',
-        'A reference shelf, not an assignment. Choose what to memorize from an entry’s own page.',
+        '覚えるときは、項目のページから。',
+        'Memorize from an entry’s own page.',
       )), provenance());
     }
 
@@ -502,12 +494,12 @@
         const empty = node('div', 'reference-empty');
         empty.append(
           node('h2', null, state.query ? tx('一致する項目がありません', 'No matching entries') : tx('この区分に収録はありません', 'Nothing in this group yet')),
-          node('p', null, state.query ? tx(
-            'この区分の全件を検索しました。字・かな・英語の意味で、別の語をお試しください。',
-            'Searched the entire collection. Try another headword, kana reading, or English meaning.',
-          ) : tx('資料の区分は残していますが、項目を推測で補うことはしません。', 'The source bin is preserved; missing records are not invented.')),
         );
         if (state.query) {
+          empty.append(node('p', null, tx(
+            'この区分の全件を検索しました。字・かな・英語の意味で、別の語をお試しください。',
+            'Searched the entire collection. Try another headword, kana reading, or English meaning.',
+          )));
           empty.append(button('reference-empty-clear', tx('検索をクリア', 'Clear search'), clearSearch));
           empty.append(button('reference-empty-global-search', tx('辞書全体で検索 →', 'Search the whole dictionary →'), () => onSearch(state.query)));
         }

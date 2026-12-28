@@ -20,7 +20,7 @@ const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
 // rule 1725: pure probes run down to 1.2 GiB
 const floor = () => { const s = statfsSync(DIR); assert.ok(s.bavail * s.bsize >= 1.2 * 1024 ** 3, 'DISK STOP: below 1.2 GiB'); };
-export const SOURCE = readFileSync(resolve(DIR, 'corridor.js'), 'utf8');
+export const SOURCE = readFileSync(resolve(DIR, 'corridor.js'), 'utf8') + '\n' + readFileSync(resolve(DIR, 'modules/worlds.mjs'), 'utf8');
 export const ADAPTER = readFileSync(resolve(DIR, 'm4-quest.mjs'), 'utf8');
 /** S3a's gated head (W2 1934): the corridor before S3b, for the OFF comparison */
 const BEFORE = '910d8325';
@@ -43,7 +43,7 @@ const BASE = ['ROOM_NAMES', 'roomName', 'M4_COPY', 'kanjiCourseRunKind', 'kanjiR
   'kanjiCourseApplyHelp', 'kanjiCourseReturnFrame', 'kanjiCourseEntryNode', 'kanjiCourseHookLine', 'reportKanjiCourseAttempt',
   'kanjiCourseAct', 'JOURNEY_WRITES', 'kanjiJourney', 'kanjiJourneyModule', 'kanjiJourneyDevice', 'adoptJourney', 'kanjiJourneyRun',
   'kanjiJourneyFor'];
-const QUEST = ['kanjiQuestModule', 'KANJI_QUEST_STRUCTURAL', 'KANJI_QUEST_FAILED', 'kanjiQuestAdopt', 'kanjiQuestOwner', 'kanjiQuestFor',
+const QUEST = ['trialDoors', 'TRIAL_DOORS_STORE', 'kanjiQuestModule', 'KANJI_QUEST_STRUCTURAL', 'KANJI_QUEST_FAILED', 'kanjiQuestAdopt', 'kanjiQuestOwner', 'kanjiQuestFor',
   'kanjiQuestStructural', 'kanjiQuestSeed', 'kanjiQuestSentences', 'kanjiQuestQuote', 'kanjiQuestLoading', 'kanjiQuestStale', 'kanjiQuestLine', 'kanjiQuestLines', 'kanjiQuestBinding',
   'kanjiQuestBound', 'kanjiQuestWordsDone', 'kanjiQuestRunStarted', 'kanjiQuestSettle', 'kanjiQuestSelfCheck', 'kanjiQuestRedraw',
   'kanjiQuestAct', 'kanjiQuestCreate', 'kanjiQuestEnd', 'kanjiQuestClear', 'kanjiQuestDoor', 'kanjiQuestOpen', 'kanjiQuestLessonRows',
@@ -54,6 +54,7 @@ class Element {
     Object.assign(this, { tagName: tag.toUpperCase(), className, text: String(text ?? ''), children: [], dataset: {}, attributes: {},
       events: new Map(), id: '', value: '', disabled: false, isConnected: true, type: '' });
   }
+  classList = { add: (...names) => { this.className = [this.className, ...names].filter(Boolean).join(' '); } };
   append(...children) { this.children.push(...children); }
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(type, listener) { this.events.set(type, [...(this.events.get(type) || []), listener]); }
@@ -330,7 +331,7 @@ test('U6', 'inside a quest Q-16 replaces K-03 and the self-check is offered with
   assert.ok(p.find('kanji-course-self-knew') && p.find('kanji-course-self-missed'));
 });
 
-test('U7', 'last-self-check settlement (W2 1928): run.complete alone writes nothing; the last self-check reserves the quest at once; Q-12 only after the completion is published, then retirement; K-21 stays', async (m) => {
+test('U7', 'last-self-check settlement (W2 1928): run.complete alone writes nothing; the last self-check reserves the quest at once; Q-12 only after the completion is published, then retirement with no extra verdict', async (m) => {
   const p = await onPage(m);
   const goal = await created(p); intoReading(p);
   await prompt(p, 'right', 'knew'); await prompt(p, 'wrong', 'missed');
@@ -346,7 +347,7 @@ test('U7', 'last-self-check settlement (W2 1928): run.complete alone writes noth
   assert.equal(p.has('Q-12'), false, 'no Done before its write is published');
   await flush();
   assert.ok(p.has('Q-12'));
-  assert.ok(p.text().includes('These results describe this practice session.'), 'K-21');
+  assert.doesNotMatch(p.text(), /These results describe this practice session|mastery|long-term retention/iu);
   assert.equal(goals(p).length, 0, 'retired after the confirmed completion');
   assert.ok(journeyRows(p.day.c).length - rows >= 2, 'a completion write, then a retirement');
   p.click('kanji-quest-leave');

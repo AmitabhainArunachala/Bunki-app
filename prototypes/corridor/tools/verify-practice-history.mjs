@@ -671,7 +671,8 @@ async function openReceived(peer, operation, { formStatus = 'available', statuse
   if (formStatus !== 'available') await peer.page.locator('#received-practice-reference summary').click();
   const text = await detail.innerText();
   assert.equal(await detail.locator('h1').innerText(), 'Your answers');
-  assert.equal(await peer.page.locator('#received-practice-status').innerText(), 'Saved responses, not a score or a correctness assessment.');
+  assert.equal(await peer.page.locator('#received-practice-status').count(), 0);
+  assert.doesNotMatch(text, /Saved responses, not a score|correctness assessment/iu);
   const declaredDate = await peer.page.evaluate(value => new Date(value).toLocaleString(), operation.payload.startedAt);
   assert(rowText.includes(declaredDate)); assert(text.includes(declaredDate));
   const seconds = Math.floor(operation.payload.elapsedMs / 1000);
@@ -1331,7 +1332,7 @@ try {
       assert.equal(await page.locator('#mock-next').count(), 0);
       assert.match(
         await page.locator('.mock-legacy-notice').innerText(),
-        /original question versions are unknown/iu,
+        /^An old unfinished run can’t be resumed\. Your answers are kept\.$/u,
       );
       await start(page);
       const atStart = (await record(page)).assessmentLibrary;

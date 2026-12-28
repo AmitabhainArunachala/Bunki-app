@@ -126,8 +126,7 @@ export function createAssessmentQuestionView({ plan, loadMedia, current, tx = (_
     if (options.revealed) surface.dataset.questionAnswer = face.response.options?.find(option => option.id === answerOptionId)?.text ||
       answerOrder?.map(id => face.response.tokens.find(token => token.id === id).text).join('') || marking?.accepted?.[0] || '';
     else delete surface.dataset.questionAnswer;
-    surface.append(element('p', 'eyebrow', tx('模試の問題を復習', 'Review a test question')),
-      element('p', 'teacher-note', tx('前に解いた問題です。問題の復習として記録します。', 'You’ve seen this question before. This review measures recall of this question.')));
+    surface.append(element('p', 'eyebrow', tx('模試の問題を復習', 'Review a test question')));
     for (const passage of face.passages) {
       const paragraph = element('p', 'assessment-question-passage', passage.text); paragraph.lang = 'ja'; surface.append(paragraph);
     }

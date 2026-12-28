@@ -81,7 +81,7 @@ const LOOKS = [
 const PAGE =
   '<div id="app"><main>' +
   '<div class="review-face" data-card-face="question"><section class="assessment-question-surface assessment-question-review">' +
-  '<p class="eyebrow">Review a test question</p><p class="teacher-note">You’ve seen this question before.</p>' +
+  '<p class="eyebrow">Review a test question</p>' +
   '<p class="assessment-question-prompt" lang="ja">（　）に入る最もよいものを選んでください。</p>' +
   `<fieldset class="assessment-question-options"><legend class="${LINE}">Choose your answer</legend>` +
   '<label class="assessment-question-option"><input type="radio" name="assessment-question-answer">1　そのため</label></fieldset>' +

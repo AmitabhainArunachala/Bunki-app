@@ -86,18 +86,14 @@ const SECTION_TYPES = new Set(['moji-goi', 'bunpou', 'dokkai']);
  * bring the class back. */
 const ITEM_TYPES = new Set(['kanji-reading', 'orthography', 'form', 'gist', 'passage-cloze']);
 const RETIRED_TYPES = new Set(['context', 'particle']);
-/** Every phrasing the room must never produce: a pass PREDICTION. The
- * disclaimer names the same act in order to refuse it — 「受かるかどうかは
- * ここでは分からない」 / "whether you would pass … is not knowable from
- * here" — so the negated forms are excused by lookbehind. A test that
- * flagged the refusal would be a test that forbade honesty. */
+// Check the questions and answers separately from the stricter rule for a result.
 const PASS_CLAIMS = [
   /受かる(でしょう|はず|と思われ|レベル|力)/u,
   /合格(でしょう|圏|確実|できる|する)/u,
   /(likely to|should|will) pass\b/iu,
   /(?<!whether )you would pass/iu,
 ];
-const DISCLAIMS = [/ここでは分からない/u, /not knowable from here/iu, /cannot predict a N[1-5] result/iu, /合否や習熟度の判定には使わない/u, /use this as practice rather than a N[1-5] readiness score/iu];
+const RESULT_FORECAST = /合格|不合格|合否|受かる|受かり|落第|準備度|\b(?:pass(?:es|ed|ing)?|fail(?:s|ed|ing)?|readiness|ready for (?:N[1-5]|the (?:test|exam)))\b/iu;
 
 function verifyPapers() {
   const index = readJson(resolve(MOCK_DIR, 'index.json'));
@@ -330,7 +326,7 @@ async function main() {
       taken: (s.taken || []).length,
       srs: Object.keys(s.srs || {}).length,
       revlog: (s.revlog || []).length,
-      text: document.querySelector('main')?.textContent || '',
+      text: document.querySelector('main')?.innerText || '',
     };
   }, JSON.stringify(await readAppRecord(page)));
   check('unreviewed practice keeps full response facts without inventing measured obslog grades', graded.rows === 0 && graded.responses === 18, `${graded.responses} response facts; ${graded.rows} legacy grades`);
@@ -338,8 +334,10 @@ async function main() {
   check('sitting a paper moves NO schedule: no deck row, no FSRS card, no review row', graded.taken === before.taken && graded.srs === before.srs && graded.revlog === before.revlog, `${JSON.stringify(before)} → taken ${graded.taken} srs ${graded.srs} revlog ${graded.revlog}`);
   check(
     'the result screen refuses to predict a pass — and says so in as many words',
-    DISCLAIMS.some((re) => re.test(graded.text)) && !PASS_CLAIMS.some((re) => re.test(graded.text)),
-    DISCLAIMS.some((re) => re.test(graded.text)) ? 'disclaimer present, no claim' : 'no disclaimer found',
+    // Keep the report key. A saved result must contain no pass, failure or readiness forecast.
+    /答えは保存しました。|Your answers are saved\./u.test(graded.text) &&
+      !RESULT_FORECAST.test(graded.text) && !PASS_CLAIMS.some((re) => re.test(graded.text)),
+    graded.text.match(RESULT_FORECAST)?.[0] || 'saved answers, no forecast',
   );
 
   // 取り上げる — the explicit choice, and only that

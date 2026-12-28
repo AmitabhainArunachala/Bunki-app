@@ -735,7 +735,7 @@ test('actual patch preserves newer full scores, exact-row dedupe and unrelated r
 test('repair requires original result ACK, contains only missed targets and retains full scores', async () => {
   const h = checked(['wrong']);
   assert.equal(h.byId('kanji-course-repair').disabled, true);
-  assert.match(h.text, /Keep the original result to start repair/);
+  assert.match(h.text, /Save the result first, then practise the missed ones\./);
   h.click('kanji-course-repair');
   assert.equal(h.S.kanjiCourse.run.mode, 'preview');
   h.click('kanji-course-keep-result'); h.commits[0].resolve(true); await tick();
@@ -745,7 +745,8 @@ test('repair requires original result ACK, contains only missed targets and reta
   assert.deepEqual(copy(h.S.kanjiCourse.run.promptIds), ['shapes/木/meaning']);
   assert.equal(h.S.kanjiCourse.evidenceTime, null);
   h.finish();
-  assert.match(h.text, /Repair practice keeps the original unit scores/);
+  assert.doesNotMatch(h.text, /Repair practice keeps the original unit scores/);
+  assert.deepEqual(copy(h.record.lessonsDone), scores, 'the repair itself cannot replace the saved result');
   h.setNow(1760000005000);
   h.click('kanji-course-keep-result'); h.commits[1].resolve(true); await tick();
   assert.deepEqual(copy(h.record.lessonsDone), scores);

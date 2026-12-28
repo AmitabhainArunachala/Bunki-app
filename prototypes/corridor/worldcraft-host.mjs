@@ -223,13 +223,13 @@ export async function openWorldcraftPreview({ document, invoker, form, biLabel, 
   const make = (tag, cls, text) => { const node = document.createElement(tag); node.className = cls; if (text) node.textContent = text; return node; };
   const dialog = make('dialog', 'wc-dialog');
   dialog.id = 'worldcraft-dialog';
-  dialog.setAttribute('aria-label', tx('字を組み立てる · 試作', 'Build a character · preview'));
+  dialog.setAttribute('aria-label', tx('漢字を組み立てる', 'Build a character'));
   const shell = make('div', 'wc-shell'), body = make('div', 'wc-body');
   const note = make('p', 'wc-preview');
   note.id = 'worldcraft-preview-note';
   note.append(make('b', 'wc-preview-mark', tx('試作', 'Preview')), ' · ' + tx(
-    'ここでは学習記録に何も保存されません。残した字は再読み込みすると消え、下にあるヘルプの扱いもまだ適用されません。',
-    'Nothing here is saved to your record. Kept characters last until you reload, and the help rule described below is not applied yet.',
+    '残した漢字は、読み込み直すまで残ります。',
+    'Kept characters last until you reload.',
   ));
   const context = make('p', 'wc-context'); context.setAttribute('role', 'status'); context.hidden = true;
   shell.append(note, context, body); dialog.append(shell);
@@ -286,8 +286,8 @@ export async function openWorldcraftPreview({ document, invoker, form, biLabel, 
     if (!current()) { close(false); return; }
     session?.end(); view?.destroy(); session = null; view = null;
     body.replaceChildren(make('p', 'wc-loading', error?.message === 'crypto-unavailable'
-      ? tx('この試作は、https か、このパソコン自身のアドレス（localhost）でだけ開けます。',
-        'This preview opens only over https, or on this computer’s own address (localhost).')
+      ? tx('このアドレスでは開けません。',
+        'This page can’t open at this address.')
       : tx('この試作を読み込めませんでした。戻って、もう一度お試しください。', 'This preview could not load. Go back and try again.')), back);
     back.focus();
   }

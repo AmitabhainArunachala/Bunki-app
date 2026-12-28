@@ -8517,12 +8517,6 @@ body.ginga[data-view='drift'] #drift-layer #sky {
   background: var(--color-accent, var(--red));
   color: var(--color-paper, #f7f2e8);
 }
-.ws-practice-once-note {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--color-muted, var(--ink-2));
-}
-
 /* --- Shared Words → Reading Encounters & Drafts Inbox Tabs --- */
 .ws-inbox {
   margin-top: 20px;
