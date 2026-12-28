@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: ${{ matrix.job_minutes }}
     strategy:
       fail-fast: false
+      # six at a time, so changes on their way into next still find free machines
+      max-parallel: 6
       matrix:
         include:
           - { gate: hfix2a-webkit, engine: webkit, job_minutes: 35 }
