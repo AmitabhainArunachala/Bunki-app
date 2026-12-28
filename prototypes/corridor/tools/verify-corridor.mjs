@@ -5050,9 +5050,8 @@ async function main() {
     JSON.stringify(trail.lines));
   check('R4-C · the last row is said in the learner’s own terms',
     /(全項目をひらいた|opened the full entry)/.test(trail.lines[1] || ''), trail.lines[1] || '');
-  check('R4-C · practice is counted as evidence and named as evidence, never mastery',
-    /(稽古 2回|2 practice records)/.test(trail.lines[2] || '') &&
-      /(習熟ではない|evidence, not mastery)/.test(trail.lines[2] || ''),
+  check('R4-C · practice is counted, and called no more than practice',
+    /(稽古 2回|2 practice records)/.test(trail.lines[2] || '') && !/(習熟|習得|master)/i.test(trail.lines[2] || ''),
     trail.lines[2] || 'no practice line');
   const trailWordsOnly = await evaluateAppRecord(page, `(() => {
     const e = record;
