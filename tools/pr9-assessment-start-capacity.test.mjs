@@ -955,3 +955,56 @@ check(
     assert(!current().open);
   },
 );
+
+check(
+  'Received results refresh history and the tray without replacing a local answer mid-tap',
+  async () => {
+    const body = fixtureDefinitions(source('corridor.js'), ['performAssessmentReconciliation']);
+    for (const [view, localResult, expectedDraws] of [
+      ['mock', true, 0],
+      ['mock', false, 1],
+      ['tray', false, 1],
+      ['shelf', false, 0],
+    ]) {
+      let draws = 0,
+        commits = 0;
+      const recordApp = {
+        current: () => ({
+          status: 'active',
+          snapshot: { assessmentReconciliation: { state: 'pending' } },
+        }),
+        async reconcileReceivedAssessments() {
+          commits++;
+          return { status: 'active' };
+        },
+      };
+      const host = {
+        recordApp,
+        recordEpoch: 1,
+        recordWritable: () => true,
+        assessmentReceivedModule: {},
+        assessmentReconcilePending: false,
+        assessmentReconcileLast: 0,
+        loadAssessmentCatalog: async () => ({}),
+        practiceIdentity: () => 'fixture',
+        S: { view },
+        render: () => {
+          draws++;
+        },
+        document: {
+          querySelector: (selector) => {
+            assert.equal(selector, '#app main[data-exam-attempt]');
+            return localResult ? { dataset: { examAttempt: 'finished' } } : null;
+          },
+        },
+      };
+      const reconcile = new Function(
+        ...Object.keys(host),
+        body + '\nreturn performAssessmentReconciliation;',
+      )(...Object.values(host));
+      assert.equal(await reconcile(), true);
+      assert.equal(commits, 1);
+      assert.equal(draws, expectedDraws, view + (localResult ? ' local result' : ''));
+    }
+  },
+);

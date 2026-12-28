@@ -21869,13 +21869,13 @@ let assessmentReconcilePending = false, assessmentReconcileLast = 0;
 async function performAssessmentReconciliation() {
   const epoch = recordEpoch;
   if (assessmentReconcilePending || !recordWritable(epoch) || !assessmentReceivedModule) return false;
-  const state = recordApp.current();
-  if (state.status !== 'active') return false;
-  if (!(state.snapshot.assessmentResultViewsV2 || []).length && state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+  const { status, snapshot } = recordApp.current();
+  if (status !== 'active') return false;
+  if (!snapshot.assessmentResultViewsV2?.length && snapshot.assessmentReconciliation?.state !== 'pending') return true;
   assessmentReconcilePending = true; assessmentReconcileLast = Date.now();
   try {
     const catalog = await loadAssessmentCatalog();
-    for (const view of state.snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
+    for (const view of snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
       const ref = head.payload.form;
       const known = resolveReceivedAssessmentForm(ref);
       if (known && (!known.form.media.length || known.presentation)) continue;
@@ -21885,13 +21885,13 @@ async function performAssessmentReconciliation() {
         const form = await loadAssessmentForm(entry);
         if (form.sha256 === ref.sha256 && form.id === ref.id && form.revisionId === ref.revisionId)
           assessmentDefinitions.set(form.sha256, form);
-      } catch { /* Keep the received target pending until its exact pack is available. */ }
+      } catch { /* Wait for the exact pack. */ }
     }
     if (!recordWritable(epoch)) return false;
-    if (state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+    if (snapshot.assessmentReconciliation?.state !== 'pending') return true;
     const outcome = await recordApp.reconcileReceivedAssessments({ changeId: practiceIdentity('assessment-reconcile'), occurredAt: new Date().toISOString() });
     if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
-    if (S.view === 'mock' || S.view === 'tray') render();
+    if (S.view === 'tray' || (S.view === 'mock' && !document.querySelector('#app main[data-exam-attempt]'))) render();
     return true;
   } catch { return false; }
   finally { assessmentReconcilePending = false; }
