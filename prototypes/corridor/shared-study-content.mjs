@@ -149,7 +149,7 @@ export async function connectQuickQueue(engine, options, order) {
   let selecting = false, learning = null;
   const connected = await engine.connect({...options,getIntentProjection:()=>selecting?null:marks()});
   const select = asked => { selecting = true; try { return connected.queue(asked); } finally { selecting = false; } };
-  function queue(asked = {}) {
+  return Object.freeze({...connected,queue(asked = {}) {
     const projection = connected.readProjection();
     if (asked.learningOnly) {
       const scope = asked.module ?? 'all';
@@ -164,11 +164,7 @@ export async function connectQuickQueue(engine, options, order) {
     const begun = entry => !!projection.tasks[entry.taskKey]?.card || !!projection.introductions[entry.taskKey];
     const unseen = new Map(ready.filter(entry=>!begun(entry)).map(entry=>[entry.taskKey,entry]));
     return [...ready.filter(begun),...order([...unseen.keys()],intents,projection).ordered.map(key=>unseen.get(key))];
-  }
-  // The frame parses the file. The engine checks plain JSON objects in this window.
-  return Object.freeze({...connected,queue,
-    importBackup: backup => connected.importBackup(structuredClone(backup)),
-  });
+  }});
 }
 
 /** Bind the canonical loader to this exact reviewed catalog and build artifact.
