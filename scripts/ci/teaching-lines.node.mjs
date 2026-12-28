@@ -95,6 +95,7 @@ test('same warm passage can feed legacy dictionary and kanji web without consumi
     bankExamplesFor: () => [],
     wwPassageIndex: () => ({ text: term, bases: new Set([term]) }),
   };
+  context.articleEnglish = actual('corridor.js', 'articleEnglish', context);
   const find = actual('modules/dictionary.mjs', 'findExamples', context);
   context.wwSentences = actual('modules/worlds.mjs', 'wwSentences', context);
   const kanji = actual('modules/worlds.mjs', 'wwKanjiPassage', context);
@@ -113,6 +114,12 @@ test('same warm passage can feed legacy dictionary and kanji web without consumi
   assert.equal(ja(page.first[0]), ja(bad), 'chosen origin must be kept verbatim');
   assert.equal(page.first.length, 1);
   assert.equal(ja(page.more[0]), ja(good));
+  // When translations arrive, use the surviving sentence's exact token range.
+  p.english = [
+    [0, bad.tokens.length, 'Previous line.'],
+    [bad.tokens.length, p.tokens.length, 'I closed it.'],
+  ];
+  assert.equal(find(term, 1)[0].en, 'I closed it.');
 });
 
 test('inactive visibility policy still excludes a loaded preview in the actual host options', () => {

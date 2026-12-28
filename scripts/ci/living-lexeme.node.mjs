@@ -197,7 +197,8 @@ describe('Living World via a resolved native word', () => {
     const [door] = f.wordPracticeDoors(node.id, node, { r: '～くう' }, null, ['空']);
     assert.equal(door.dataset.livingWorld, '空');
     assert.equal(door.children[2].text, 'Kanji 空');
-    assert.equal(f.choice(door), undefined);
+    assert.deepEqual({ ...f.choice(door) }, { kind: 'kanji', term: '空', epoch: 7 });
+    assert(Object.isFrozen(f.choice(door)));
     assert.equal(
       f.wordPracticeDoors('～時間目', { t: 'word', id: '～時間目' }, { r: '～じかんめ' }, null, [
         '時',

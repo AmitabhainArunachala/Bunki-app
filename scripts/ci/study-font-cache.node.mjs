@@ -1,6 +1,7 @@
 /* global Headers, Request, Response, TextDecoder, TextEncoder */
 // Node 22, synthetic bytes, no network. The real SW fetch callback runs with a
 // tiny already-validated release and a settled background fill in a disposable VM.
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import fs from 'node:fs';
@@ -49,6 +50,9 @@ async function fixture(opts = {}) {
   for (const [name, path, bytes] of old)
     stores.set(name, new Map([[scope + path, { bytes, status: 200 }]]));
   const caches = {
+    async match(key, { cacheName }) {
+      return stores.has(cacheName) ? (await this.open(cacheName)).match(key) : undefined;
+    },
     async keys() {
       return [...stores.keys()];
     },
@@ -129,51 +133,50 @@ const good = async (r) => {
   assert.equal(await r.response.text(), expected);
   assert.deepEqual(r.requests, [], 'cache hit must avoid all network traffic');
 };
-for (const args of [{}, { query: '?cache=123' }, { settled: false }]) {
-  const r = await fixture(args);
-  await good(r);
-  assert.deepEqual(r.puts, [], 'a verified alias must not double stored bytes');
-}
-const stale = prefix + 'old';
-await good(await fixture({ hit: null, old: [[stale, font, expected]] }));
-await good(await fixture({ hit: 'wrong', old: [[stale, font, expected]] }));
-await good(await fixture({ hit: null, old: [[stale, asked, expected]] }));
-await good(await fixture({ where: asked, alias: null }));
-const hostile = [
-  { hit: 'wrong' },
-  { hit: 'shorter than expected' },
-  { hit: 'abc' },
-  { status: 206 },
-  { rejectAlias: true },
-  { hit: null },
-  { hit: null, old: [['kairo:https://loopback.invalid/unrelated/:old', font, expected]] },
-  { hit: null, old: [[stale, font, 'wrong']] },
-  { alias: null },
-  { alias: { ...entry(font), bytes: 4 } },
-  { alias: entry(font, 'wrong') },
-  { requested: 'modules/' + font },
-  { requested: engine + 'nested/' + font },
-  { requested: engine + 'fonts/sub/noto-serif-jp-0123456789abcdef.woff2' },
-  { requested: engine + 'fonts/noto-serif-jp-0123456789abcdef.woff2.extra' },
-];
-for (const args of hostile) {
-  const r = await fixture(args);
-  assert.equal(r.response.status, 503, 'untrusted or absent twin accepted');
-  assert.equal(r.response.headers.get('x-kairo-update-needed'), '1');
-  assert.deepEqual(r.requests, [scope + (args.requested || asked)], 'no alias download');
-  assert.deepEqual(r.puts, []);
-}
-const fresh = await fixture({ hit: 'wrong', online: true });
-assert.equal(fresh.response.status, 200);
-assert.equal(await fresh.response.text(), expected);
-assert.deepEqual(fresh.requests, [scope + asked]);
-assert.deepEqual(fresh.puts, [scope + asked]);
-assert.equal((await fresh.request()).status, 200);
-assert.equal(fresh.requests.length, 1);
-assert.equal(
-  (await fixture({ hit: 'wrong', online: true, networkBytes: 'wrong' })).response.status,
-  503,
-);
-console.log(
-  'Study font reuse. Current and older verified bytes, no extra fetch or copy, 15 hostile cases, canonical refill and digest rejection passed.',
-);
+test('Study reuses only digest-verified font twins and refills the canonical path', async () => {
+  for (const args of [{}, { query: '?cache=123' }, { settled: false }]) {
+    const r = await fixture(args);
+    await good(r);
+    assert.deepEqual(r.puts, [], 'a verified alias must not double stored bytes');
+  }
+  const stale = prefix + 'old';
+  await good(await fixture({ hit: null, old: [[stale, font, expected]] }));
+  await good(await fixture({ hit: 'wrong', old: [[stale, font, expected]] }));
+  await good(await fixture({ hit: null, old: [[stale, asked, expected]] }));
+  await good(await fixture({ where: asked, alias: null }));
+  const hostile = [
+    { hit: 'wrong' },
+    { hit: 'shorter than expected' },
+    { hit: 'abc' },
+    { status: 206 },
+    { rejectAlias: true },
+    { hit: null },
+    { hit: null, old: [['kairo:https://loopback.invalid/unrelated/:old', font, expected]] },
+    { hit: null, old: [[stale, font, 'wrong']] },
+    { alias: null },
+    { alias: { ...entry(font), bytes: 4 } },
+    { alias: entry(font, 'wrong') },
+    { requested: 'modules/' + font },
+    { requested: engine + 'nested/' + font },
+    { requested: engine + 'fonts/sub/noto-serif-jp-0123456789abcdef.woff2' },
+    { requested: engine + 'fonts/noto-serif-jp-0123456789abcdef.woff2.extra' },
+  ];
+  for (const args of hostile) {
+    const r = await fixture(args);
+    assert.equal(r.response.status, 503, 'untrusted or absent twin accepted');
+    assert.equal(r.response.headers.get('x-kairo-update-needed'), '1');
+    assert.deepEqual(r.requests, [scope + (args.requested || asked)], 'no alias download');
+    assert.deepEqual(r.puts, []);
+  }
+  const fresh = await fixture({ hit: 'wrong', online: true });
+  assert.equal(fresh.response.status, 200);
+  assert.equal(await fresh.response.text(), expected);
+  assert.deepEqual(fresh.requests, [scope + asked]);
+  assert.deepEqual(fresh.puts, [scope + asked]);
+  assert.equal((await fresh.request()).status, 200);
+  assert.equal(fresh.requests.length, 1);
+  assert.equal(
+    (await fixture({ hit: 'wrong', online: true, networkBytes: 'wrong' })).response.status,
+    503,
+  );
+});

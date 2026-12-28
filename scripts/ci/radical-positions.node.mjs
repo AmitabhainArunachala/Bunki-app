@@ -6,6 +6,7 @@ import {
   describeRadical,
   radicalStandsLeft,
 } from '../../prototypes/corridor/modules/kanji-parts.mjs';
+import { radicalDestination } from '../../prototypes/corridor/modules/radical-room.mjs';
 const load = (path) =>
   readFileSync(new URL('../../prototypes/corridor/' + path, import.meta.url), 'utf8');
 const source = (name) => load('modules/' + name + '.mjs');
@@ -136,6 +137,7 @@ for (const [id, number, printed, name, form, where] of fixtures) {
         el: element,
         describeRadical,
         radicalStandsLeft,
+        radicalDestination,
         kanjiReferenceRows: () => ({ classical: new Map([[id, number]]) }),
         kanjiFacts: (ch) => (ch === id ? { radicalSchemes: { classical: number } } : null),
         classicalRadicalHits: () => [id],
@@ -210,6 +212,7 @@ for (const lang of ['en', 'ja']) {
     for (const ch of chars) D.kanji[ch].rad = 32;
     const code = [
       fn(lib, 'radicalInKanji'),
+      fn(lib, 'radicalPageGlyph'),
       fn(lib, 'renderRadicalPage'),
       fn(load('corridor.js'), 'livingParts'),
       '({render:renderRadicalPage, describe:radicalInKanji, parts:livingParts})',
@@ -313,6 +316,10 @@ test('The parts view, family and quiz use the Finder classification without rewr
     ].join('\n'),
     {
       D,
+      loadRadicalIndex: () => assert.fail('unexpected async load'),
+      loadKanjiStructure: () => assert.fail('unexpected structure load'),
+      learnerLevel: () => assert.fail('unexpected level request'),
+      radicalVisits: { openRadical: () => assert.fail('unexpected navigation') },
       window: { BunkiReferenceCore: core },
       mainParts,
       describeRadical,
