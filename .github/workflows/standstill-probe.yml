@@ -1,0 +1,31 @@
+# Temporary: looks for the word page that stands still in WebKit now and then. This branch joins nothing.
+name: standstill probe
+on:
+  push:
+    branches: [claude/standstill-probe-20261228]
+permissions:
+  contents: read
+jobs:
+  look:
+    name: ${{ matrix.what }} ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [counted trips, walk as it is]
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: webkit
+      - name: Three languages, 200 trips each, with counters
+        if: matrix.what == 'counted trips'
+        run: node scripts/prototype/word-resize-webkit.mjs
+      - name: The walk that stood still, twice
+        if: matrix.what == 'walk as it is'
+        run: |
+          code=0
+          for i in 1 2; do npx vitest run tools/bars-floats-clear.test.mjs -t 'webkit' || code=1; done
+          exit $code
