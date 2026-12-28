@@ -423,9 +423,6 @@ body.ginga #drift-layer #hint.first-cue {
   width: 26px;
   height: 26px;
 }
-.nav-symbol.open {
-  transform: translateX(-50%) rotate(90deg);
-}
 .nav-symbol:focus-visible {
   outline: 2px solid var(--ai, #2e4d6e);
   outline-offset: 2px;
