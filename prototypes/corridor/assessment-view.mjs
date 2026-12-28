@@ -1567,6 +1567,12 @@ export function createAssessmentView(host) {
       `Pass mark ${entry.passMark.total} of ${entry.passMark.maximum} (total of scaled scores)`)));
     main.append(table);
   }
+  // Compare only this paper. Rebuilding it during a tap detaches the lookup.
+  function reviewVersion({ attemptId, revisionId }) {
+    const result = host.received?.().find(row => row.attemptId === attemptId);
+    return JSON.stringify([attemptId, revisionId, result?.projection.tombstones.length,
+      result?.headResults.map(head => head.payloadSha256).sort()]);
+  }
   function renderResult(main, selected, previous) {
     const { form, attempt, score } = selected;
     const stopped = attempt.status === 'abandoned';
@@ -1646,9 +1652,10 @@ export function createAssessmentView(host) {
       if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は、先生とは復習できません。', 'Real questions can’t be reviewed with Sensei.')));
       else main.append(button(tx('先生と復習する', 'Review with Sensei'), 'exam-sensei', () => host.sensei(attempt.attemptId)));
     }
-    const prior = previous?.attemptId === attempt.attemptId ? previous.answers : null;
+    const version = reviewVersion(attempt);
+    const prior = previous?.version === version ? previous.answers : null;
     const answers = new Map();
-    reviewOpen = { attemptId: attempt.attemptId, answers };
+    reviewOpen = { main, attemptId: attempt.attemptId, version, answers };
     let places;
     for (const result of score.items) {
       const question = form.items.find(row => row.id === result.itemId);
@@ -1725,6 +1732,11 @@ export function createAssessmentView(host) {
     main.append(card);
   }
   return {
+    reviewUnchanged() {
+      if (!reviewOpen?.main.isConnected) return false;
+      const current = host.selection(reviewOpen.attemptId);
+      return !!current && reviewVersion(current.attempt) === reviewOpen.version;
+    },
     render(main) {
       const previous = reviewOpen;
       reviewOpen = null;

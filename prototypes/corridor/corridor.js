@@ -21891,7 +21891,7 @@ async function performAssessmentReconciliation() {
     if (snapshot.assessmentReconciliation?.state !== 'pending') return true;
     const outcome = await recordApp.reconcileReceivedAssessments({ changeId: practiceIdentity('assessment-reconcile'), occurredAt: new Date().toISOString() });
     if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
-    if (S.view === 'tray' || (S.view === 'mock' && !document.querySelector('#app main[data-exam-attempt]'))) render();
+    if (S.view === 'tray' || (S.view === 'mock' && !assessmentRoom?.reviewUnchanged())) render();
     return true;
   } catch { return false; }
   finally { assessmentReconcilePending = false; }

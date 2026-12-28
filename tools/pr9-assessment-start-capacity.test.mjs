@@ -956,55 +956,72 @@ check(
   },
 );
 
-check(
-  'Received results refresh history and the tray without replacing a local answer mid-tap',
-  async () => {
-    const body = fixtureDefinitions(source('corridor.js'), ['performAssessmentReconciliation']);
-    for (const [view, localResult, expectedDraws] of [
-      ['mock', true, 0],
-      ['mock', false, 1],
-      ['tray', false, 1],
-      ['shelf', false, 0],
-    ]) {
-      let draws = 0,
-        commits = 0;
-      const recordApp = {
-        current: () => ({
-          status: 'active',
-          snapshot: { assessmentReconciliation: { state: 'pending' } },
-        }),
-        async reconcileReceivedAssessments() {
-          commits++;
-          return { status: 'active' };
-        },
-      };
-      const host = {
-        recordApp,
-        recordEpoch: 1,
-        recordWritable: () => true,
-        assessmentReceivedModule: {},
-        assessmentReconcilePending: false,
-        assessmentReconcileLast: 0,
-        loadAssessmentCatalog: async () => ({}),
-        practiceIdentity: () => 'fixture',
-        S: { view },
-        render: () => {
-          draws++;
-        },
-        document: {
-          querySelector: (selector) => {
-            assert.equal(selector, '#app main[data-exam-attempt]');
-            return localResult ? { dataset: { examAttempt: 'finished' } } : null;
-          },
-        },
-      };
-      const reconcile = new Function(
-        ...Object.keys(host),
-        body + '\nreturn performAssessmentReconciliation;',
-      )(...Object.values(host));
-      assert.equal(await reconcile(), true);
-      assert.equal(commits, 1);
-      assert.equal(draws, expectedDraws, view + (localResult ? ' local result' : ''));
-    }
-  },
-);
+check('Received results redraw only the finished attempt that changed', async () => {
+  const body = fixtureDefinitions(source('corridor.js'), ['performAssessmentReconciliation']);
+  const { complete } = await reviewSheet();
+  const { attemptId } = complete.attempt;
+  const result = (id, digest) => ({
+    attemptId: id,
+    headResults: [{ payloadSha256: digest }],
+    projection: { tombstones: [] },
+  });
+  for (const [change, view, expectedDraws] of [
+    ['other attempt', 'mock', 0],
+    ['same result', 'mock', 0],
+    ['replacement', 'mock', 1],
+    ['deletion', 'mock', 1],
+    ['revised locally', 'mock', 1],
+    ['missing locally', 'mock', 1],
+    ['history', 'mock', 1],
+    ['tray', 'tray', 1],
+    ['shelf', 'shelf', 0],
+  ]) {
+    let selected = complete;
+    let received = [result(attemptId, 'original')];
+    const room = reviewRoom(complete, { selection: () => selected, received: () => received });
+    const main = room.render();
+    main.isConnected = change !== 'history';
+    let draws = 0,
+      commits = 0;
+    const recordApp = {
+      current: () => ({
+        status: 'active',
+        snapshot: { assessmentReconciliation: { state: 'pending' } },
+      }),
+      async reconcileReceivedAssessments() {
+        commits++;
+        received = [result(attemptId, 'original')];
+        if (change === 'other attempt') received.push(result('other', 'new'));
+        if (change === 'replacement') received = [result(attemptId, 'different')];
+        if (change === 'deletion') received[0].projection.tombstones.push('deleted');
+        if (change === 'missing locally') selected = null;
+        if (change === 'revised locally')
+          selected = { ...complete, attempt: { ...complete.attempt, revisionId: 'changed' } };
+        return { status: 'active' };
+      },
+    };
+    const host = {
+      recordApp,
+      recordEpoch: 1,
+      recordWritable: () => true,
+      assessmentReceivedModule: {},
+      assessmentReconcilePending: false,
+      assessmentReconcileLast: 0,
+      assessmentRoom: room.view,
+      loadAssessmentCatalog: async () => ({}),
+      practiceIdentity: () => 'fixture',
+      S: { view },
+      render: () => {
+        draws++;
+      },
+      document: { querySelector: () => (main.isConnected ? main : null) },
+    };
+    const reconcile = new Function(
+      ...Object.keys(host),
+      body + '\nreturn performAssessmentReconciliation;',
+    )(...Object.values(host));
+    assert.equal(await reconcile(), true, change);
+    assert.equal(commits, 1, change);
+    assert.equal(draws, expectedDraws, change);
+  }
+});
