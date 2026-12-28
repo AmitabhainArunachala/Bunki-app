@@ -147,10 +147,10 @@ export async function installDayArticles(D) {
   D.passages.push(...rows);
 }
 
-/** Whose English stands beside an article: Bunki's draft, or the publisher's own. */
+/** Whose English stands beside an article: Bunki's, or the publisher's own. */
 export const englishCredit = (p, tx) => (p.day?.englishBy
   ? tx(`${p.day.englishBy} の英語版`, `The publisher's own, ${p.day.englishBy}`)
-  : tx('Bunki の試訳', 'Draft translation by Bunki'));
+  : 'Bunki');
 
 const DAY_LOOKS = { print: ['静かな版画', 'Quiet print'], bold: ['大胆', 'Bold'] };
 

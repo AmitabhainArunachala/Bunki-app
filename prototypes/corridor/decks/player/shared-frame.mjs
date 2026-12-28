@@ -4,6 +4,7 @@ import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
 import {keepCardKeys} from './card-keys.mjs';
+import {shownAttribution} from '../../modules/article-source.mjs';
 import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 import {renderInterfacePair,translateInterfaceText} from '../../vendor/shared-study-engine/client/app/interface-language.mjs';
 
@@ -494,7 +495,14 @@ try {
   let defined=grammar;
   if(prepared.records.length)import('../../modules/grammar-definition.mjs')
     .then(async module=>{defined=module.withGrammarDefinitions(grammar,await module.loadGrammarDefinitions());}).catch(()=>{});
-  const shownGrammar={...grammar,renderGrammarBack:(...given)=>defined.renderGrammarBack(...given)};
+  // The engine closes a back with lines on how it was made. The learner reads its source; this waits for no other file.
+  const withoutMaking=back=>{
+    for(const line of ['.grammar-reading-source','.grammar-audit'])back.querySelector(line)?.remove();
+    const source=back.querySelector('.grammar-source');
+    if(source)source.textContent=shownAttribution(source.textContent);
+    return back;
+  };
+  const shownGrammar={...grammar,renderGrammarBack:(...given)=>withoutMaking(defined.renderGrammarBack(...given))};
   // M6 · the room's card requests become Bunki cards: Unknown asks requestCard, Make a card writes to this journal
   // (shared-mount roomCardRequest, roomCardJournal). Both are told which word of the passage was tapped (passageWord):
   // Make a card names no word, and Unknown inside a longer phrase names the phrase (読んで)

@@ -73,3 +73,9 @@ export function latinSpaces(reader, p) {
   }
   return reader;
 }
+
+/** A stored credit as the learner reads it: the source, without how the text was made or checked. What is stored stays
+ * whole: a card's number is made from its credit. */
+const MAKING_AFTER = /\s*·\s*(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*$)?/gu;
+const MAKING_FIRST = /^(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*|$)/u;
+export const shownAttribution = (credit) => String(credit || '').replace(MAKING_FIRST, '').replace(MAKING_AFTER, '');

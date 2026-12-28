@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody, latinSpaces, learnerSourceLabel } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
+import { bindArticleBody, latinSpaces, learnerSourceLabel, shownAttribution } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -9850,7 +9850,7 @@ function renderPublisherLibrary(body) {
     const article = reading.candidate.article;
     const row = el('article', 'feed-entry publisher-saved');
     const title = el('h2', 'feed-title', article.title);
-    const credit = el('p', 'feed-meta', article.source.attribution);
+    const credit = el('p', 'feed-meta', shownAttribution(article.source.attribution));
     const date = el('p', 'feed-meta', `${tx('この版を保存', 'Version saved')}: ${feedDate(reading.sourceDocument.fetchedAt)}`);
     const open = el('button', 'chip', tx('読み返す', 'Read again'));
     open.type = 'button'; open.dataset.publisherArticle = reading.receiptSha256;
@@ -14068,7 +14068,7 @@ function readerChoiceContext(sheet, node) {
     context.prepend(gloss, detail);
     credit = box.querySelector('#reader-choice-none') || el('p');
     credit.className = 'dictionary-credit';
-    credit.textContent = tx('本文の読み方を補うBunkiの注釈（AI作成）', 'Reading note written for Bunki by AI');
+    credit.textContent = tx('注釈：Bunki', 'Note: Bunki');
     const target = D.dict?.[note.related];
     if (target?.r && target.m?.[0]) {
       const link = el('button', 'reader-related-word');
@@ -17240,13 +17240,13 @@ function renderReader(main) {
   // word each, still break where the line ends (setJaWords: overflow-wrap)
   const attribution = el('div', 'note');
   if (p.url) {
-    const a = setJaWords(el('a', 'inline-link'), p.attribution);
+    const a = setJaWords(el('a', 'inline-link'), shownAttribution(p.attribution));
     a.href = p.url;
     a.rel = 'noreferrer';
     a.target = '_blank';
     attribution.append(a);
   } else {
-    setJaWords(attribution, p.attribution);
+    setJaWords(attribution, shownAttribution(p.attribution));
   }
   about.append(attribution);
 
@@ -21098,7 +21098,6 @@ function renderKanjiCourseMenu(main) {
     '意味を選ぶ練習と、ことば全体の読みを答える練習。順番は目安です。どこからでも始められます。',
     'Practise meaning choices and recall whole-word readings separately. The order is guidance; start anywhere.',
   )));
-  section.append(el('p', 'fine', tx('試作コース。学習効果・日本語編集の検証は未完了です。', 'Pilot course. Learning effectiveness and Japanese editorial review are still pending.')));
   if (S.kanjiCourse?.stage === 'menu') {
     const other = biLabel('button', 'chip', S.lessonRun ? '前のレッスンを再開' : 'ほかのレッスン',
       S.lessonRun ? 'Resume the previous lesson' : 'Other lessons');
@@ -21326,7 +21325,7 @@ function renderKanjiCourse(main) {
     if (target.teachingSentence) {
       main.append(el('p', 'gloss', target.teachingSentence.text),
         el('p', 'fine', target.teachingSentence.english));
-      const attribution = el('a', 'fine', target.teachingSentence.sourceAttribution.attribution);
+      const attribution = el('a', 'fine', shownAttribution(target.teachingSentence.sourceAttribution.attribution));
       attribution.href = target.teachingSentence.sourceAttribution.url;
       main.append(attribution);
       if (target.teachingSentence.register) main.append(el('p', 'fine', tx('文語調の格言です。', 'A literary set saying.')));
@@ -23275,7 +23274,7 @@ function updateReceivedPracticeDetail(detail) {
     if (answer.status === 'available') {
       for (const passage of answer.passages) {
         const text = el('p', 'mock-passage', passage.text); text.style.whiteSpace = 'pre-wrap'; row.append(text);
-        const attribution = passage.provenance.sources.map((source) => source.label).join(' · ');
+        const attribution = passage.provenance.sources.map((source) => shownAttribution(source.label)).filter(Boolean).join(' · ');
         if (attribution) row.append(el('p', 'card-kind', attribution));
       }
       row.append(el('p', 'mock-question', answer.prompt));
@@ -23343,8 +23342,8 @@ function renderMock(main) {
         'p',
         'gloss',
         tx(
-          '語彙・文法・読解の短い練習用。時間制限と聴解はなく、本番一回分の模試ではない。合否の予測には使わない。',
-          'Short sets of vocabulary, grammar and reading questions, made automatically by the app. No listening and no time limit.',
+          '語彙・文法・読解の短い問題。聴解と時間制限はありません。',
+          'Short sets of vocabulary, grammar and reading questions. No listening, no time limit.',
         ),
       ),
     );
@@ -23466,13 +23465,14 @@ function renderMockItem(main, set, flat, run) {
     box.append(el('p', 'mock-passage-text', section.passage.text));
     // the licence usually rides inside the attribution string; print it twice
     // and the credit starts reading like boilerplate instead of a credit
-    const credit = String(section.passage.attribution || '');
+    const credit = shownAttribution(section.passage.attribution);
     const licence = String(section.passage.licence || '');
+    const named = [shownAttribution(section.passage.source), credit].filter(Boolean).join(' — ');
     box.append(
       el(
         'p',
         'mock-passage-source',
-        `${section.passage.source} — ${credit}${licence && !credit.includes(licence) ? `（${licence}）` : ''}`,
+        `${named}${licence && !credit.includes(licence) ? `（${licence}）` : ''}`,
       ),
     );
     main.append(box);
@@ -23589,7 +23589,7 @@ function renderMockResult(main, set, flat, run, selected) {
         ),
       );
     }
-    if (f.item.why) body.append(el('p', 'mock-review-why', f.item.why));
+    if (f.item.why) body.append(el('p', 'mock-review-why', shownAttribution(f.item.why)));
     row.append(body);
     const key = mockSubjectKey(f.item.subject);
     const [t, id] = key ? [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)] : [];
@@ -24474,12 +24474,11 @@ function renderTeacherContexts(main) {
     section.append(el('p', 'teacher-source-credit', context.title));
     const credits = el('details', 'publisher-details teacher-source-details');
     credits.append(el('summary', '', tx('出典と利用条件', 'Source and credits')),
-      el('p', 'teacher-source-credit', context.attribution));
+      el('p', 'teacher-source-credit', shownAttribution(context.attribution)));
     section.append(credits);
   } else section.append(el('p', 'teacher-source-credit', [context.sourceKind === 'assessment-item'
     ? tx('JLPTの練習問題', 'JLPT practice question') : context.title,
-    // S · a story's 検収前 rides its stored attribution (the record keeps it); the learner's page drops it
-    String(context.attribution || '').replace(/\s*·\s*検収前/gu, '')].filter(Boolean).join(' · ')));
+    shownAttribution(context.attribution)].filter(Boolean).join(' · ')));
   const actions = el('div', 'teacher-actions');
   const back = biLabel('button', 'chip', '元の文へ戻る', 'return to this sentence');
   back.type = 'button'; back.id = 'teacher-source-return';
@@ -36718,8 +36717,8 @@ export function creditSources(sheet, credits) {
   const shown = new Set([...sheet.querySelectorAll(':scope > .entry-sources .example-credit')].map((n) => n.dataset.credit));
   const lines = [];
   for (const credit of credits) {
-    const key = `${credit.attribution}|${credit.licence || ''}`;
-    if (!credit.attribution || shown.has(key)) continue;
+    const from = shownAttribution(credit.attribution), key = `${credit.attribution}|${credit.licence || ''}`;
+    if (!from || shown.has(key)) continue;
     shown.add(key);
     const line = el('p', 'dictionary-credit example-credit');
     line.dataset.credit = key;
@@ -36729,19 +36728,19 @@ export function creditSources(sheet, credits) {
       // DESIGN-LAW §4.5 · no kanji inside a control at fine-print size, and the line reads as it always did: a name
       // that opens in Latin letters links by that opening, the rest following as text; a name written in kanji from
       // its first character is the link whole, at the study size (.credit-link-kanji)
-      const kanji = /\p{Script=Han}/u.test(credit.attribution);
-      const japaneseFrom = credit.attribution.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
-      const lead = kanji && japaneseFrom > 0 ? credit.attribution.slice(0, japaneseFrom).trimEnd() : '';
-      const linked = kanji && lead ? lead : credit.attribution;
+      const kanji = /\p{Script=Han}/u.test(from);
+      const japaneseFrom = from.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      const lead = kanji && japaneseFrom > 0 ? from.slice(0, japaneseFrom).trimEnd() : '';
+      const linked = kanji && lead ? lead : from;
       const link = el('a', null, linked);
       link.href = credit.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
       if (kanji && !lead) link.classList.add('credit-link-kanji');
       line.append(link);
-      if (linked !== credit.attribution) line.append(document.createTextNode(credit.attribution.slice(linked.length)));
-    } else line.append(document.createTextNode(credit.attribution));
-    if (credit.licence && !credit.attribution.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
+      if (linked !== from) line.append(document.createTextNode(from.slice(linked.length)));
+    } else line.append(document.createTextNode(from));
+    if (credit.licence && !from.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
     lines.push(line);
   }
   if (lines.length) toSources(sheet, ...lines);
@@ -38114,16 +38113,6 @@ function renderAiReading(main) {
       body.append(p);
     }
     main.append(body);
-    main.append(
-      el(
-        'p',
-        'airead-meta',
-        article
-          ? tx('日本語の自然さや、書かれた内容の正確さはまだ校閲されていない。',
-            'The Japanese and the article’s claims have not been editorially reviewed.')
-          : tx('以前の先生が書いた文章。校閲の記録はない。', 'An earlier tutor-generated passage, with no editorial review recorded.'),
-      ),
-    );
     if (article?.lineage.kind === 'original-factual' && article.lineage.references.length) {
       const references = el('details', 'airead-references');
       references.append(el('summary', '', tx('先生が挙げた参考資料', 'References from the tutor')));
@@ -39826,7 +39815,7 @@ function renderFamilyExampleNode(sheet, node) {
         line.append(door);
       });
       panel.append(line, el('p', 'row-reading', example.word.reading), el('p', 'sent-reader-en', example.english));
-      const source = el('a', 'example-src', example.sourceAttribution.attribution);
+      const source = el('a', 'example-src', shownAttribution(example.sourceAttribution.attribution));
       source.href = example.sourceAttribution.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; panel.append(source);
       if (example.register) panel.append(el('p', 'fine', tx('文語調の格言です。', 'A literary set saying.')));
       panel.append(el('p', 'fine', tx('この用例に元の記事へのリンクはありません。', 'This example has no source-article link.')));
@@ -43785,7 +43774,7 @@ function licencePanel() {
     'UniDic 2.1.2（UniDic Consortium、GPL・LGPL・BSD のいずれか）を unidic-lite と fugashi（MIT）で — 読みと品詞はすべてここから',
     'UniDic 2.1.2 (the UniDic Consortium; GPL, LGPL or BSD) through unidic-lite and fugashi (MIT) — every reading and part-of-speech tag comes from it',
   )));
-  box.append(tokenizer);
+  box.append(tokenizer, el('p', null, tx('近い言葉：JMdict から Bunki が選んだもの。', 'Near words: chosen from JMdict for Bunki.')));
   return box;
 }
 

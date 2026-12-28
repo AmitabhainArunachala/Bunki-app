@@ -539,7 +539,7 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
     globalThis.document = { createTextNode: (text) => ({ textContent: text }) };
     try {
       expect(entryCredit([details.get(ownRows[0][0])], { el, tx }).textContent).toBe(
-        'This entry was written by AI and checked by other AI models.',
+        'Entry: Bunki',
       );
       expect(entryCredit([details.get('1589060')], { el, tx }).textContent).toBe(
         'JMdict · EDRDG · CC BY-SA 4.0',

@@ -741,6 +741,7 @@ test('complete frame returns child-realm source assignments and preserves exact 
       },
     },
     './card-keys.mjs': { keepCardKeys() {} },
+    '../../modules/article-source.mjs': { shownAttribution: (credit) => credit },
     '../../shared-study-content.mjs': {
       moduleForSharedDeck: (id) => id,
       sharedDictionaryBuild: () => ({}),

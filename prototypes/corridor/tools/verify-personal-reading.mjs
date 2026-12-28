@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { CORRIDOR_DIR, startCorridorServer } from './verify-corridor.mjs';
 import { readAppRecord } from './record-test-support.mjs';
+import { saysHowItWasMade } from '../../../tools/support/own-words.mjs';
 
 // An explicit external driver allows a browser-engine regression to be checked
 // without silently changing the application or the workspace dependency graph.
@@ -125,11 +126,18 @@ try {
   assert.equal(version.candidate.article.body.text, first.aiReading.text);
   assert.deepEqual(first.aiReading.candidates.wordIds, ['犬', '猫']);
   assert.equal(version.candidate.article.lineage.kind, 'original-factual');
-  assert.equal(await page.locator('.airead-body + .airead-meta').innerText(),
-    'The Japanese and the article’s claims have not been editorially reviewed.');
   results.push({ name: 'preferences-and-separate-kagami-bands-reach-provider-without-private-record', pass: true });
   results.push({ name: 'full-version-brief-and-reported-model-preserved-with-pending-editorial-state', pass: true });
   await page.screenshot({ path: resolve(out, 'desktop-reading.png'), fullPage: true });
+  // the record keeps the pending review; the article's page says nothing of how a text was made, in either language
+  for (const language of ['ja', 'bi']) {
+    await page.goto(`${base}/index.html?entry=shelf&ui=${language}`);
+    await page.waitForFunction(() => document.body.dataset.ready === '1');
+    await openShelfDoor(page, '#airead-link');
+    await page.waitForSelector('.airead-body');
+    const lines = (await page.locator('main').innerText()).split('\n');
+    assert.deepEqual(lines.filter(saysHowItWasMade), [], language);
+  }
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   const reloaded = await record();
