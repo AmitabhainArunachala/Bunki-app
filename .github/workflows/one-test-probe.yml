@@ -1,0 +1,40 @@
+# Temporary: one browser test file in both engines, before it rides with other changes. This branch joins nothing.
+name: one test
+on:
+  push:
+    branches: [claude/before-freeze-probe-20261228]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Name the build folder outside the checkout
+        run: |
+          echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/evidence"
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - name: Build the site and read its digest, as next / core does
+        run: |
+          node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$RUNNER_TEMP/build.json"
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$RUNNER_TEMP/artifact.json"
+          digest="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).artifactSha256)" "$RUNNER_TEMP/artifact.json")"
+          test -n "$digest"
+          echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+      - name: The file, once, with pictures
+        env:
+          KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/evidence
+        run: |
+          code=0
+          npx vitest run tools/reader-sentence-clearance.test.mjs tools/pr77-trail-and-stones.test.mjs tools/review-paired-passages.test.mjs --no-file-parallelism || code=1
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: word-card
+          path: ${{ runner.temp }}/evidence
