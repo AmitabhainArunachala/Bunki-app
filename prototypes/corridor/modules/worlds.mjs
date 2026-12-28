@@ -16,8 +16,7 @@ import { aboveLearnerLevel, learnerLevel, listedLevelNumber, levelDistance, near
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { endOfStudyDay } from './study-day.mjs';
-import { shownAttribution } from './article-source.mjs';
-import { learnerSourceLabel } from './study-host.mjs';
+import { learnerSourceLabel, shownAttribution } from './article-source.mjs';
 import { teacherSentence } from './teacher.mjs';
 import { openSlip, wordRow } from './word-entry.mjs';
 

@@ -347,7 +347,7 @@ describe('a form the dictionary does not list opens the word it belongs to', () 
     ),
     corridorDeclarations(
       'modules/dictionary.mjs',
-      words(`lookup dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
+      words(`lookup entryFactsFor dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
         readyTokenReading readingForm kanaIru teFormAnswer teFormSenseGlosses teFormRecord dictionaryAnsweredForm
         readingTokenEntry tokenReading lemmaReading lemmaTakesForm dictionaryRowsReadAs narrowLemmaEntries kanjiReadingsOf
         soundChangeReadings soundChangeDoor OTHER_SPELLINGS otherLemmas alternateLemmaDoor READER_COMPOUND_POS
