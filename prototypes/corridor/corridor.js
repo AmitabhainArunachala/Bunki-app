@@ -13673,17 +13673,17 @@ function placeFloating(card, r) {
   const pinnedRoom = !sentence && pinned < r.top && !card.dataset.chooserPin ? Math.min(floor, r.top - 10) - pinned : floor - pinned;
   const pinHolds = Number.isFinite(pinned) && pinned >= ceiling && pinnedRoom >= 96
     && (sentence || pinned < r.top || pinned >= r.bottom + 10);
-  // A long sentence is a full document card on a phone: the page carries its text and actions.
-  // Keep the short word card's fixed seat, and restore that reading position on Back.
-  // SAVE · P3-1: the pane's chooser never turns a floating pane into a page card (that moved the Save he pressed from
-  // 180 to 387 and ran the pane under the bottom bar): with the chooser open the pane holds its seat and scrolls inside
+  // Lift the head only to clear the quote. A chooser on a floating pane keeps that pane in place.
   const documentFlow = width <= 520 && sentence
     && (wasDocument || (!card.dataset.chooserPin && m.height > (pinHolds ? pinnedRoom : Math.max(roomAbove, roomBelow, 96))));
   if (documentFlow) {
     if (!wasDocument) card.dataset.flowScroll = String(window.scrollY);
+    const foot = card.querySelector('.mini-sentence-full')?.getBoundingClientRect().bottom - m.top;
+    const top = Number.isFinite(pinned) && Number.isFinite(foot)
+      ? Number(card.dataset.flowScroll) + Math.max(ceiling, Math.min(pinned, floor - foot)) : window.scrollY + r.bottom + 10;
     card.dataset.flow = 'document';
     card.style.left = `${Math.max(0, (width - m.width) / 2)}px`;
-    card.style.top = `${r.bottom + 10 + window.scrollY}px`;
+    card.style.top = `${top}px`;
     delete card.dataset.floatingTop;
     card.dataset.side = 'below';
     markCardMore(card);

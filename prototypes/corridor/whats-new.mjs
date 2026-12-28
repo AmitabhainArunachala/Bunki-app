@@ -20,6 +20,16 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'reader-sentence',
+    ja: 'ことばのカードで、文を最後まで',
+    en: 'Read the whole sentence on a word card',
+    lineJa: '「郊外」をカードが開くまでタップして、「この文を学ぶ」を押してみてください。文の最後まで下のバーの上に収まり、読みの横の点にもゆとりができました。',
+    lineEn: 'Tap 郊外 until its card opens, then choose “Study this sentence”. The whole sentence fits above the bottom bar, with room between the dot and the reading.',
+    go: '?read=global-voices%3A2026-09-28-65726&pl=reader-sentence',
+    arrive: { show: true },
+    land: { see: '#reader .tok[data-index="1"][data-word="郊外"]' },
+  },
+  {
     id: 'words-grammar',
     ja: '文法から戻ったときの位置',
     en: 'Back from Grammar',
