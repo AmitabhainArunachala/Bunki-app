@@ -20,6 +20,7 @@ import {
 } from '@bunki/sync';
 
 import { planJournalRestore, prepareRestoreRequest } from './backup.ts';
+import { documentKeys } from './document-keys.ts';
 import { ReplicationStoreError } from './errors.ts';
 import {
   assertCounter,
@@ -33,6 +34,7 @@ import type {
   DurableCommitReceipt,
   LocalCommit,
   LocalDocument,
+  LocalDocumentKey,
   OutboxAcknowledgement,
   ReceiveCommit,
   RestoreCommit,
@@ -372,7 +374,11 @@ export class IndexedDbReplicationStore implements ReplicationStore {
     }
   }
 
-  #transaction<T>(mode: IDBTransactionMode, body: (rows: Rows) => T): Promise<T> {
+  #transaction<T>(
+    mode: IDBTransactionMode,
+    body: (rows: Rows) => T,
+    selection?: { keys: readonly LocalDocumentKey[]; changeId?: string },
+  ): Promise<T> {
     if (this.#closed) return Promise.reject(new ReplicationStoreError('closed'));
     const promise = new Promise<T>((resolve, reject) => {
       let tx: IDBTransaction;
@@ -443,11 +449,25 @@ export class IndexedDbReplicationStore implements ReplicationStore {
         )
           throw new ReplicationStoreError('unsupported-schema');
         const marker = tx.objectStore(META).get('schema');
-        const stored = table.index('scope').getAll([...this.#scope]);
+        // All requests, including sync metadata and the schema marker, share a single
+        // transaction. Full reads and migration checks still validate every row in scope.
+        const stored = selection
+          ? KINDS.filter((kind) => kind !== 'document' && kind !== 'receipt').map((kind) =>
+              table.getAll(IDBKeyRange.bound([...this.#scope, kind], [...this.#scope, kind, []])),
+            )
+          : [table.index('scope').getAll([...this.#scope])];
+        if (selection) {
+          for (const key of selection.keys)
+            stored.push(table.getAll([...this.#scope, 'document', id(key.collection, key.id)], 1));
+          if (selection.changeId !== undefined)
+            stored.push(
+              table.getAll([...this.#scope, 'receipt', id('local', selection.changeId)], 1),
+            );
+        }
         let loaded = 0;
         const run = (): void => {
           loaded += 1;
-          if (loaded !== 2) return;
+          if (loaded !== 1 + stored.length) return;
           try {
             if (
               !marker.result ||
@@ -455,14 +475,21 @@ export class IndexedDbReplicationStore implements ReplicationStore {
                 encodeLocalJson({ id: 'schema', format: SCHEMA, v: VERSION }).text
             )
               throw new ReplicationStoreError('unsupported-schema');
-            result = body(new Rows(this.#scope, table, this.#cache, stored.result as StoredRow[]));
+            result = body(
+              new Rows(
+                this.#scope,
+                table,
+                this.#cache,
+                stored.flatMap((request) => request.result as StoredRow[]),
+              ),
+            );
             ready = true;
           } catch (error) {
             abort(error);
           }
         };
         marker.onsuccess = run;
-        stored.onsuccess = run;
+        for (const request of stored) request.onsuccess = run;
       } catch (error) {
         abort(error);
       }
@@ -672,7 +699,23 @@ export class IndexedDbReplicationStore implements ReplicationStore {
     return this.#transaction('readonly', (rows) => this.#snapshot(rows));
   }
 
+  async snapshotForDocuments(keys: readonly LocalDocumentKey[]): Promise<ReplicationSnapshot> {
+    return this.#transaction('readonly', (rows) => this.#snapshot(rows), {
+      keys: documentKeys(keys),
+    });
+  }
+
   async commitLocal(raw: LocalCommit): Promise<DurableCommitReceipt> {
+    return this.#commitLocal(raw, false);
+  }
+
+  /** The mutation keys and exact replay receipt are sufficient for a local write.
+   * All migration, restore and sync callers keep their complete reads. */
+  async commitLocalForDocuments(raw: LocalCommit): Promise<DurableCommitReceipt> {
+    return this.#commitLocal(raw, true);
+  }
+
+  async #commitLocal(raw: LocalCommit, selected: boolean): Promise<DurableCommitReceipt> {
     const request = copyLocalJson(raw) as unknown as LocalCommit;
     assertKeys(request, [
       'changeId',
@@ -716,70 +759,74 @@ export class IndexedDbReplicationStore implements ReplicationStore {
       mutations: request.mutations,
       operations: request.operations,
     }).sha256;
-    return this.#transaction('readwrite', (rows) => {
-      const current = this.#snapshot(rows);
-      planReceive(current.replica, { binding: request.binding, operations: [] });
-      const prior = this.#prior(rows, 'local', request.changeId, fingerprint);
-      if (prior) return prior;
-      this.#assertRevision(current, request.expectedRevision);
-      let sequence = current.actor.sequence;
-      let predecessor = current.actor.predecessor;
-      const operations = request.operations.map((intent) => {
-        if (sequence === Number.MAX_SAFE_INTEGER)
-          throw new ReplicationStoreError('sequence-exhausted');
-        sequence += 1;
-        const assessmentV2 = isAssessmentOperationV2(intent.payload);
-        const operation = (assessmentV2 ? createSyncOperationV2 : createSyncOperation)({
-          format: 'kairo-sync-operation',
-          v: assessmentV2 ? 2 : SYNC_SCHEMA_VERSION,
-          scope: { accountId: this.#scope[0], learnerId: this.#scope[1] },
-          actor: { ...this.#actor, sequence },
-          predecessor,
-          dependencies: intent.dependencies,
-          schemaEpoch: current.policy.schemaEpoch,
-          deletionEpoch: current.policy.deletionEpoch,
-          mergePolicy: current.policy.mergePolicy,
-          occurredAt: request.occurredAt,
-          payload: intent.payload,
-        });
-        predecessor = operationReference(operation);
-        return operation;
-      });
-      const plan = planReceive(current.replica, { binding: request.binding, operations });
-      if (plan.insert.length !== operations.length)
-        throw new ReplicationStoreError('local-actor-conflict');
-      for (const mutation of request.mutations) {
-        const key = id(mutation.collection, mutation.id);
-        if (mutation.kind === 'delete') rows.delete('document', key);
-        else
-          rows.put('document', key, {
-            collection: mutation.collection,
-            id: mutation.id,
-            value: mutation.value,
+    return this.#transaction(
+      'readwrite',
+      (rows) => {
+        const current = this.#snapshot(rows);
+        planReceive(current.replica, { binding: request.binding, operations: [] });
+        const prior = this.#prior(rows, 'local', request.changeId, fingerprint);
+        if (prior) return prior;
+        this.#assertRevision(current, request.expectedRevision);
+        let sequence = current.actor.sequence;
+        let predecessor = current.actor.predecessor;
+        const operations = request.operations.map((intent) => {
+          if (sequence === Number.MAX_SAFE_INTEGER)
+            throw new ReplicationStoreError('sequence-exhausted');
+          sequence += 1;
+          const assessmentV2 = isAssessmentOperationV2(intent.payload);
+          const operation = (assessmentV2 ? createSyncOperationV2 : createSyncOperation)({
+            format: 'kairo-sync-operation',
+            v: assessmentV2 ? 2 : SYNC_SCHEMA_VERSION,
+            scope: { accountId: this.#scope[0], learnerId: this.#scope[1] },
+            actor: { ...this.#actor, sequence },
+            predecessor,
+            dependencies: intent.dependencies,
+            schemaEpoch: current.policy.schemaEpoch,
+            deletionEpoch: current.policy.deletionEpoch,
+            mergePolicy: current.policy.mergePolicy,
+            occurredAt: request.occurredAt,
+            payload: intent.payload,
           });
-      }
-      for (const operation of operations) {
-        rows.put('operation', operation.opId, operation);
-        rows.put('outbox', operation.opId, {
-          operation: operationReference(operation),
-          acknowledged: false,
+          predecessor = operationReference(operation);
+          return operation;
         });
-      }
-      rows.put('actor', id(this.#actor.deviceId, this.#actor.incarnationId), {
-        ...this.#actor,
-        sequence,
-        predecessor,
-      });
-      return this.#finish(
-        rows,
-        'local',
-        request.changeId,
-        fingerprint,
-        current,
-        plan.next,
-        operations.map(operationReference),
-      );
-    });
+        const plan = planReceive(current.replica, { binding: request.binding, operations });
+        if (plan.insert.length !== operations.length)
+          throw new ReplicationStoreError('local-actor-conflict');
+        for (const mutation of request.mutations) {
+          const key = id(mutation.collection, mutation.id);
+          if (mutation.kind === 'delete') rows.delete('document', key);
+          else
+            rows.put('document', key, {
+              collection: mutation.collection,
+              id: mutation.id,
+              value: mutation.value,
+            });
+        }
+        for (const operation of operations) {
+          rows.put('operation', operation.opId, operation);
+          rows.put('outbox', operation.opId, {
+            operation: operationReference(operation),
+            acknowledged: false,
+          });
+        }
+        rows.put('actor', id(this.#actor.deviceId, this.#actor.incarnationId), {
+          ...this.#actor,
+          sequence,
+          predecessor,
+        });
+        return this.#finish(
+          rows,
+          'local',
+          request.changeId,
+          fingerprint,
+          current,
+          plan.next,
+          operations.map(operationReference),
+        );
+      },
+      selected ? { keys: request.mutations, changeId: request.changeId } : undefined,
+    );
   }
 
   async commitReceive(raw: ReceiveCommit): Promise<DurableCommitReceipt> {

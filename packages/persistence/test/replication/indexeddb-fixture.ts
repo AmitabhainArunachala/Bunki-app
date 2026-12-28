@@ -10,6 +10,7 @@ import {
 } from '@bunki/sync';
 import type {
   LocalCommit,
+  LocalDocumentKey,
   OutboxAcknowledgement,
   ReceiveCommit,
 } from '../../src/replication/port.ts';
@@ -128,6 +129,12 @@ export const fixture = {
   async close(name = 'main') {
     await handle(name).close();
     handles.delete(name);
+  },
+  snapshotForDocuments(keys: readonly LocalDocumentKey[]) {
+    return handle().snapshotForDocuments(keys);
+  },
+  commitLocalForDocuments(request: LocalCommit) {
+    return handle().commitLocalForDocuments(request);
   },
   snapshot(name = 'main') {
     return handle(name).snapshot();

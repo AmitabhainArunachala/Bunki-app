@@ -137,6 +137,96 @@ describe.each(engines.filter(([name]) => requested.includes(name)))(
       await page.close();
     });
 
+    it('reads only the named documents and local receipt across a grade, replay and undo', async () => {
+      const { page } = await pageFor();
+      const result = await page.evaluate(async () => {
+        const f = window.fixture;
+        const current = { collection: 'learner-record', id: 'current' };
+        const idle = { collection: 'old-page', id: '2001' };
+        const put = (key: typeof current, value: number) => ({
+          kind: 'put' as const,
+          ...key,
+          value,
+        });
+        await f.commit({
+          ...f.local('seed'),
+          operations: [],
+          mutations: [put(current, 1), put(idle, 8)],
+        });
+        // Observe returned data, not the snapshot after filtering. The initial full
+        // snapshot below proves the probe sees the old row and its receipt.
+        const hits = { old: 0, current: 0, seed: 0, grade: 0 };
+        const observe = (rows: unknown[]) => {
+          for (const { kind, id } of rows as Array<{ kind: string; id: string }>) {
+            if (kind === 'document' && id === JSON.stringify([idle.collection, idle.id]))
+              hits.old++;
+            if (kind === 'document' && id === JSON.stringify([current.collection, current.id]))
+              hits.current++;
+            if (kind === 'receipt' && id === JSON.stringify(['local', 'seed'])) hits.seed++;
+            if (kind === 'receipt' && id === JSON.stringify(['local', 'grade'])) hits.grade++;
+          }
+        };
+        const indexRead = IDBIndex.prototype.getAll,
+          tableRead = IDBObjectStore.prototype.getAll;
+        IDBIndex.prototype.getAll = function (...args) {
+          const r = indexRead.apply(this, args);
+          r.addEventListener('success', () => observe(r.result));
+          return r;
+        };
+        IDBObjectStore.prototype.getAll = function (...args) {
+          const r = tableRead.apply(this, args);
+          r.addEventListener('success', () => observe(r.result));
+          return r;
+        };
+        try {
+          await f.snapshot();
+          const baseline = { ...hits };
+          hits.old = hits.current = hits.seed = hits.grade = 0;
+          const selected = () => f.snapshotForDocuments([current]);
+          const before = await selected();
+          const grade = { ...f.local('grade', 1), operations: [], mutations: [put(current, 2)] };
+          const first = await f.commitLocalForDocuments(grade);
+          const replay = await f.commitLocalForDocuments(grade);
+          const after = await selected();
+          const undo = await f.commitLocalForDocuments({
+            ...f.local('undo', 2),
+            operations: [],
+            mutations: [put(current, 1)],
+          });
+          const last = await selected();
+          const seen = { ...hits };
+          const all = await f.snapshot();
+          return {
+            baseline,
+            seen,
+            first: first.outcome,
+            replay: replay.outcome,
+            undo: undo.outcome,
+            revisions: [before.revision, after.revision, last.revision],
+            values: [before, after, last].map((s) => s.documents.map((d) => d.value)),
+            old: all.documents.find((d) => d.id === idle.id)?.value,
+          };
+        } finally {
+          IDBIndex.prototype.getAll = indexRead;
+          IDBObjectStore.prototype.getAll = tableRead;
+        }
+      });
+      expect(result.baseline).toEqual({ old: 1, current: 1, seed: 1, grade: 0 });
+      expect(result.seen.old).toBe(0);
+      expect(result.seen.seed).toBe(0);
+      expect(result.seen.current).toBeGreaterThanOrEqual(3);
+      expect(result.seen.grade).toBe(1);
+      expect(result).toMatchObject({
+        first: 'committed',
+        replay: 'duplicate',
+        undo: 'committed',
+        revisions: [1, 2, 3],
+        values: [[1], [2], [1]],
+        old: 8,
+      });
+      await page.close();
+    });
+
     it('durably allocates v2 result and followup without transmitting private question bodies', async () => {
       const { page, database } = await pageFor();
       const first = await page.evaluate(async () => {

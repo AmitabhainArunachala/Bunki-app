@@ -12,9 +12,12 @@ import type {
 import type { LocalJson } from './json.ts';
 import type { OperationJournalBackup } from './backup.ts';
 
-export interface LocalDocument {
+export interface LocalDocumentKey {
   readonly collection: string;
   readonly id: string;
+}
+
+export interface LocalDocument extends LocalDocumentKey {
   readonly value: LocalJson;
 }
 

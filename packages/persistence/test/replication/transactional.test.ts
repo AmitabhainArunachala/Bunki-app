@@ -73,6 +73,112 @@ function delivery(
 }
 
 describe('transactional replication store — real file-backed node:sqlite (ci-substitute)', () => {
+  it('reads the current grade by key without fetching an unrelated old document', async () => {
+    const { store, driver } = open(POLICY, ACTOR, true);
+    const current = { collection: 'learner-record', id: 'current' };
+    const idle = { collection: 'b514-fixture', id: 'old-2001' };
+    const key = 'word:工夫';
+    const empty = { v: 1, taken: [], obslog: [], revlog: [], srs: {} };
+    const before = { ...empty, srs: { [key]: { reps: 1 } } };
+    const old = { note: 'untouched' };
+    const gradeRow = [
+      1710000000000,
+      key,
+      3,
+      2,
+      4.125,
+      0.9123,
+      12.3456,
+      5.2811,
+      15.0021,
+      5.1999,
+      14,
+      1711209600000,
+    ];
+    const after = { ...before, srs: { [key]: { reps: 2 } }, revlog: [gradeRow] };
+    const revoked = { ...before, revlog: [gradeRow, [1710000001000, key, 0, 0]] };
+    await store.commitLocal({
+      ...local('b514-seed'),
+      operations: [],
+      mutations: [
+        { kind: 'put', ...current, value: before },
+        { kind: 'put', ...idle, value: old },
+      ],
+    });
+    const observed = { current: 0, old: 0 };
+    const original = driver.all.bind(driver);
+    driver.all = function <T>(sql: string, params = [] as Parameters<typeof driver.all>[1]) {
+      const rows = original<T>(sql, params);
+      if (/\bFROM\s+kairo_replication_documents\b/iu.test(sql)) {
+        for (const row of rows as Array<{ collection?: string; document_id?: string }>) {
+          if (row.collection === idle.collection && row.document_id === idle.id) observed.old += 1;
+          if (row.collection === current.collection && row.document_id === current.id)
+            observed.current += 1;
+        }
+      }
+      return rows;
+    };
+    const all = await store.snapshot();
+    expect(all.documents).toContainEqual({ ...idle, value: old });
+    expect(observed).toEqual({ current: 1, old: 1 });
+    observed.current = 0;
+    observed.old = 0;
+
+    const snapshot = () => store.snapshotForDocuments([current]);
+    const step = async (
+      change: string,
+      prior: object,
+      value: typeof after,
+      expectedRevision: number,
+    ) => {
+      const read = await snapshot();
+      expect(read.revision).toBe(expectedRevision);
+      expect(read.documents).toContainEqual({ ...current, value: prior });
+      const command = {
+        ...local(change, expectedRevision),
+        operations: [],
+        mutations: [{ kind: 'put' as const, ...current, value }],
+      };
+      expect((await store.commitLocal(command)).outcome).toBe('committed');
+      const check = await snapshot();
+      expect(check.revision).toBe(expectedRevision + 1);
+      expect(check.documents).toContainEqual({ ...current, value });
+      expect((await store.commitLocal(command)).outcome).toBe('duplicate');
+      expect((await snapshot()).revision).toBe(check.revision);
+    };
+    await step('b514-first-grade', before, after, 1);
+    await step('b514-undo', after, revoked, 2);
+    // Looking at the result alone would allow filtering AFTER reading every row.
+    expect(observed.current).toBeGreaterThanOrEqual(6);
+    expect(observed.old).toBe(0);
+    expect((await snapshot()).documents).toEqual([{ ...current, value: revoked }]);
+    expect((await store.snapshot()).documents).toContainEqual({ ...idle, value: old });
+    expect(observed.old).toBe(1);
+  });
+
+  it('enforces scope, key validity and payload integrity in a selected snapshot', async () => {
+    const { store, driver } = open(POLICY, ACTOR, true);
+    const key = { collection: 'local-reading', id: 'article-a' };
+    await store.commitLocal(local());
+    const first = await store.snapshot();
+    expect(await store.snapshotForDocuments([key])).toEqual(first);
+    expect((await store.snapshotForDocuments([{ ...key, id: 'absent' }])).documents).toEqual([]);
+    await expect(store.snapshotForDocuments([{ ...key, id: '' }])).rejects.toMatchObject({
+      code: 'invalid-request',
+    });
+    await expect(store.snapshotForDocuments([key, key])).rejects.toMatchObject({
+      code: 'invalid-request',
+    });
+    driver.run(
+      'UPDATE kairo_replication_documents SET payload = ? WHERE collection = ? AND document_id = ?',
+      ['{}', key.collection, key.id],
+    );
+    await expect(store.snapshotForDocuments([key])).rejects.toMatchObject({
+      code: 'corrupt-store',
+    });
+    await expect(store.snapshot()).rejects.toMatchObject({ code: 'corrupt-store' });
+  });
+
   it('acknowledges full local data, operation, durable outbox and actor sequence together across reopen', async () => {
     const { store } = open();
     const receipt = await store.commitLocal(local());

@@ -19,12 +19,14 @@ import {
 
 import type { SqliteDriver } from '../sqlite/driver.ts';
 import { planJournalRestore, prepareRestoreRequest } from './backup.ts';
+import { documentKeys } from './document-keys.ts';
 import { ReplicationStoreError } from './errors.ts';
 import { assertCounter, assertLocalKey, encodeLocalJson, readLocalJson } from './json.ts';
 import type {
   DurableCommitReceipt,
   LocalCommit,
   LocalDocument,
+  LocalDocumentKey,
   OutboxAcknowledgement,
   ReceiveCommit,
   RestoreCommit,
@@ -385,6 +387,15 @@ export class SqliteReplicationStore implements ReplicationStore {
   }
 
   async snapshot(): Promise<ReplicationSnapshot> {
+    return this.#snapshot();
+  }
+
+  /** Same revision and sync state as snapshot(), with only the requested local documents. */
+  async snapshotForDocuments(keys: readonly LocalDocumentKey[]): Promise<ReplicationSnapshot> {
+    return this.#snapshot(documentKeys(keys));
+  }
+
+  #snapshot(keys?: readonly LocalDocumentKey[]): ReplicationSnapshot {
     return this.#transaction(() => {
       const current = this.#load();
       const byId = new Map(
@@ -396,17 +407,22 @@ export class SqliteReplicationStore implements ReplicationStore {
           throw new ReplicationStoreError('corrupt-store');
         return operation;
       };
-      const documents: LocalDocument[] = this.#driver
-        .all<{ collection: string; document_id: string; payload: string; sha256: string }>(
-          `SELECT collection, document_id, payload, sha256 FROM kairo_replication_documents WHERE ${WHERE_SCOPE}
-         ORDER BY collection, document_id`,
-          this.#scope,
-        )
-        .map((row) => ({
-          collection: row.collection,
-          id: row.document_id,
-          value: readLocalJson(row.payload, row.sha256),
-        }));
+      type Row = { collection: string; document_id: string; payload: string; sha256: string };
+      const select = `SELECT collection, document_id, payload, sha256 FROM kairo_replication_documents WHERE ${WHERE_SCOPE}`;
+      const rows = keys
+        ? keys.flatMap((key) =>
+            this.#driver.all<Row>(`${select} AND collection = ? AND document_id = ?`, [
+              ...this.#scope,
+              key.collection,
+              key.id,
+            ]),
+          )
+        : this.#driver.all<Row>(`${select} ORDER BY collection, document_id`, this.#scope);
+      const documents: LocalDocument[] = rows.map((row) => ({
+        collection: row.collection,
+        id: row.document_id,
+        value: readLocalJson(row.payload, row.sha256),
+      }));
       const outbox: SyncOperation[] = [];
       const acknowledgedOutbox: OperationRef[] = [];
       for (const row of this.#driver.all<{ op_id: string; sha256: string; acknowledged: number }>(
