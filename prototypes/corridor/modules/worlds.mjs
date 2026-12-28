@@ -11,7 +11,8 @@ import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish,
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
+import { calendarExcerpt } from './calendar-context.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading, phoneticAnnotationIndices, sentenceReaderCut } from './dictionary.mjs';
 import { aboveLearnerLevel, learnerLevel, listedLevelNumber, levelDistance, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
@@ -2212,6 +2213,12 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   const selected = (t) => Number.isInteger(node.targetOffset)
     ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
   const featured = focus && tokens.find(selected);
+  // The list names the words the line draws: the reader's own groups where the sentence came from the reader, and
+  // elsewhere the same cut of the article's sentence the line asks for (sentenceReaderCut).
+  const held = node.bank || Number.isInteger(node.start) ? node : { tokens, passage: source?.passage, start: source?.index };
+  const groups = node.readerView?.groups || (p && !node.bank && !node.guidePhrase
+    ? sentenceReaderCut(held, source, node.target || null, phoneticAnnotationIndices(tokens), calendarExcerpt(held, p),
+      (at) => selected(tokens[at])).groups : null);
   const unmarked = (t) => !t.seq && !t.sense && !t.senseName && !selected(t);
   const free = (t) => !p && !node.passage && unmarked(t) && t.s !== node.target;
   const expression = (at) => {
@@ -2223,7 +2230,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
     // the selected one when the sentence names its exact position.
     const available = Number.isInteger(node.targetOffset) ? unmarked : free;
     if (!tokens.slice(at, end + 1).every((part, i) => available(part) && !part.te && !part.readerChoice &&
-        !node.readerView?.groups?.has(at + i))) return null;
+        !groups?.has(at + i))) return null;
     if (match.lemma) {
       const core = D.dict?.[match.lemma];
       return core?.r === match.lemma && core.p?.startsWith(match.lemma === 'である' ? 'cop' : 'expression') ?
@@ -2396,7 +2403,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   };
   for (let i = 0; i < tokens.length; i++) {
     const index = i;
-    const joined = p && node.readerView?.groups.get(index);
+    const joined = p && groups?.get(index);
     const t = joined || tokens[i];
     if (!lexical(t)) continue;
     const next = tokens[i + 1];

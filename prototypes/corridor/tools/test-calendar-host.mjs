@@ -5,11 +5,13 @@ import { calendarPlan, calendarExcerpt } from '../modules/calendar-context.mjs';
 import { calendarSlots, calendarView, calendarPress } from '../modules/calendar-display.mjs';
 const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
 const src=read('../corridor.js');
-const fn = name => {
-  const pos=src.indexOf('function '+name+'(');
+const fn = (name, from=src) => {
+  const pos=from.indexOf('function '+name+'(');
   assert.ok(pos>=0,name);
-  return src.slice(pos,src.indexOf('\n}',pos)+2);
+  return from.slice(pos,from.indexOf('\n}',pos)+2);
 };
+// the line asks how the reader cuts an article's sentence (modules/dictionary.mjs); here the reader joins nothing
+const readerCut=fn('sentenceReaderCut',read('../modules/dictionary.mjs'));
 function el(tag, cls, text) {
   return {
     tag, className: cls, text, children:[], dataset:{}, classList:{ toggle(){} },
@@ -33,9 +35,10 @@ function render(dial, example, opts={}, article=null) {
     phoneticAnnotationIndices:()=>new Set(),
     displayPairs:t=>t.f,wordRow:p=>el('span','',p.map(t=>t.t).join('')),
     wireReaderWordMenu:blank, installProseWordRoving:blank,
+    readerRenderedTokens:()=>[], glossaryCrossRefPlan:()=>null,
     planSafeClozePrompt:(ts,m)=>({cells:ts.map(t=>[m(t)?null:t.s]),annotationIndices:new Set()}),
   };
-  const draw=Function(...Object.keys(hooks),fn('calendarPlanForSentence')+'\n'+fn('renderSentenceTokens')+'\nreturn renderSentenceTokens;')(...Object.values(hooks));
+  const draw=Function(...Object.keys(hooks),readerCut+'\n'+fn('calendarPlanForSentence')+'\n'+fn('renderSentenceTokens')+'\nreturn renderSentenceTokens;')(...Object.values(hooks));
   draw(line,example.tokens,{example,...opts});
   return line;
 }

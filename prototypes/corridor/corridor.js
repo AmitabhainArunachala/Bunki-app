@@ -25,7 +25,7 @@ import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji,
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs, refreshWordFooter } from './modules/word-sheet.mjs';
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
-import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
+import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
@@ -36910,48 +36910,6 @@ function calendarPlanForSentence(ex) {
   const article = ex?.passage ? D.passages.find(p => p.id === ex.passage) : null;
   return calendarExcerpt(ex, article);
 }
-// The reader can own one dictionary word over several raw article tokens.
-// Keep the raw slice, offsets and return address. Only fold display cells for
-// a word the same reader still prints at that exact place. A plausible split
-// with no proof must not put the whole word's mark on just its first piece.
-function sentenceReaderGroups(ex, source, target, annotations, calendarPlan) {
-  const tokens = ex.tokens, at = ex.targetOffset;
-  const first = tokens[at];
-  if (!Number.isSafeInteger(at) || at < 0 || !first?.s || typeof target !== 'string' ||
-      first.b === target || first.s === target || !target.startsWith(first.s) ||
-      !/^[\p{Script=Han}々〆ヶ]+$/u.test(target)) return null;
-  let surface = first.s, end = at;
-  while (end < at + 3 && surface.length < target.length && tokens[end + 1]?.s)
-    surface += tokens[++end].s;
-  if (surface !== target) return null;
-
-  const groups = new Map();
-  if (!source || source.index !== ex.start || source.passage !== ex.passage ||
-      !calendarPlan?.valid || calendarPlan.byIndex?.length !== tokens.length) return groups;
-  const p = D.passages.find(row => row.id === source.passage);
-  if (!p?.tokens || p.rubySource === 'markup' || ex.rubySource === 'markup' ||
-      !tokens.every((token, i) => token === p.tokens[source.index + i])) return groups;
-  const rows = readerRenderedTokens(p, glossaryCrossRefPlan(p));
-  for (const { index, token } of rows) {
-    const offset = index - source.index, last = token.readerSourceEnd - source.index;
-    if (!Number.isSafeInteger(last) || offset < 0 || last <= offset || last >= tokens.length ||
-        !token.c || token.b !== target || token.s !== target ||
-        !token.r || !Array.isArray(token.f) || token.f.map(piece => piece?.t).join('') !== target ||
-        kataToHira(token.f.map(piece => piece?.r || piece?.t).join('')) !== kataToHira(token.r) ||
-        (offset <= at && at <= last && (offset !== at || last !== end))) continue;
-    const pieces = tokens.slice(offset, last + 1);
-    if (pieces.some((piece, j) => annotations.has(offset + j) || calendarPlan.byIndex[offset + j] ||
-        piece.rs === 'markup' || piece.seq != null || piece.sense != null)) continue;
-    if (pieces.map(piece => piece.s).join('') !== target ||
-        pieces.map(piece => piece.r || '').join('') !== token.r) continue;
-    groups.set(offset, token);
-    for (let i = offset + 1; i <= last; i++) groups.set(i, null);
-  }
-  // Never move a selection to a different repeat when the intended one fails.
-  if (!groups.get(at)) groups.clear();
-  return groups;
-}
-
 function renderSentenceTokens(container, tokens, opts = {}) {
   // No later prose pass may add lookups to protected text, hidden answers or punctuation.
   if (container?.dataset) container.dataset.sentenceTokens = '';
@@ -36990,11 +36948,15 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   // entire group if a non-live target touches any of its members.
   const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
   const sentencePlan = calendarPlanForSentence(ex);
-  const groups = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
-    ex.tokens === tokens && !ex.bank && ex.passage && (ex.own === true || (opts.targetLive && ex.t === 'sent')) &&
-    typeof opts.matches === 'function' && Number.isSafeInteger(ex.targetOffset) &&
-    ex.targetOffset >= 0 && ex.targetOffset < tokens.length && opts.matches(tokens[ex.targetOffset])
-      ? sentenceReaderGroups(ex, source, target, annotations, sentencePlan) : null;
+  // An article's sentence outside the reader is cut as the reader cuts it: one word of the reader's, one tap.
+  const cut = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
+    ex.tokens === tokens && !ex.bank && ex.passage
+      ? sentenceReaderCut(ex, source, target, annotations, sentencePlan,
+        (at) => (opts.matches ? !!opts.matches(tokens[at]) : !!target && tokens[at].b === target)) : null;
+  const groups = cut?.groups;
+  // The marked word spelled by several pieces: where the reader proves it, the joined word carries the mark. Unproven,
+  // a learner's own or saved sentence marks nothing (never the whole word's mark on its first piece); elsewhere as cut.
+  const whole = !!cut?.split && (!!groups.get(ex.targetOffset) || ex.own === true || (!!opts.targetLive && ex.t === 'sent'));
   const calendar = calendarView(calendarSlots(sentencePlan, tokens, {
     allKana: S.dials.kanji === 2,
     author: ex.rubySource === 'markup', annotations,
@@ -37011,7 +36973,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     if (joined === null) return;
     const token = joined || original;
     if (inReader && joined) joinedThrough = joined.readerSourceEnd - source.index;
-    const isTarget = groups ? index === ex.targetOffset && !!joined
+    const isTarget = whole ? index === ex.targetOffset && !!joined
       : opts.matches ? opts.matches(original) : target && token.b === target;
     if (clozeGuard) {
       const cell = clozeGuard.cells[index];
