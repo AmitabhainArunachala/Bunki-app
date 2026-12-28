@@ -519,9 +519,25 @@ class RecordHost {
     if (value.type === SOURCE_REFERENCE) sourceReferenceEvidence(value.sourceReference);
     return value;
   }
-  async #read(captured) {
+  #patchSelection(changeId) {
+    const prior = this.#journey;
+    if (!changeId || prior.status !== 'active' || !prior.migrationId) return undefined;
+    // Preserve restore and creation authority from the last confirmed revision.
+    const ids = new Set([...prior.commands.map((row) => row.changeId), changeId]);
+    return { migrationId: prior.migrationId, revision: prior.revision, keys: [
+      { collection: RECORD, id: CURRENT }, { collection: ARCHIVE, id: CURRENT },
+      ...Array.from(ids, (id) => ({ collection: COMMANDS, id })),
+    ] };
+  }
+  async #read(captured, selection) {
     this.#guard(captured);
-    const result = await this.#controller.snapshot(); this.#guard(captured);
+    let result = await this.#controller.snapshot(selection); this.#guard(captured);
+    if (selection && result.status === 'active' &&
+      (result.snapshot.revision !== selection.revision || result.migrationId !== selection.migrationId)) {
+      // A different writer may have added journey commands after our last read.
+      selection = undefined;
+      result = await this.#controller.snapshot(); this.#guard(captured);
+    }
     if (result.status !== 'active') return { outcome: result };
     const snapshot = result.snapshot;
     insist(same(snapshot.policy.binding, this.#binding), 'scope-mismatch');
@@ -531,6 +547,8 @@ class RecordHost {
     const receipts = new Map();
     for (const row of snapshot.documents) if (row.collection === COMMANDS)
       receipts.set(row.id, this.#checkedReceipt(row.value, row.id, snapshot.revision));
+    if (selection) for (const row of this.#journey.commands)
+      insist(same(receipts.get(row.changeId), row), 'command-receipt-mismatch');
     // The controller retains the genuine planner handle from this one native
     // snapshot. Derive before the public JSON copy removes handle provenance.
     const noteViews = readNoteViews(snapshot.replica);
@@ -959,9 +977,12 @@ class RecordHost {
   }
   async #dispatch(captured, value) {
     let state;
-    try { state = await this.#read(captured); }
+    let selection = value.type === 'app.patch/1' ? this.#patchSelection(value.changeId) : undefined;
+    try { state = await this.#read(captured, selection); }
     catch (error) { return this.#failure(error, { changeId: value.changeId }); }
     if (state.outcome.status !== 'active') return this.#block(state.outcome);
+    if (selection && (state.snapshot.revision !== selection.revision || state.outcome.migrationId !== selection.migrationId))
+      selection = undefined;
     const fingerprint = digest({ scope: scopeOf(this.#binding), type: value.type, occurredAt: value.occurredAt, input: value.input });
     const prior = state.receipts.get(value.changeId);
     if (prior) insist(prior.commandSha256 === fingerprint && prior.type === value.type && prior.occurredAt === value.occurredAt, 'command-id-conflict');
@@ -1009,7 +1030,7 @@ class RecordHost {
         outcome = await this.#controller.commitRestore({ restoreId: request.changeId,
           binding: request.binding, expectedRevision: request.expectedRevision,
           mutations: request.mutations, backup: next.journal });
-      } else outcome = await this.#controller.commitLocal(request);
+      } else outcome = await this.#controller.commitLocal(request, selection);
       receipt = outcome.receipt || outcome.targetReceipt;
       this.#guard(captured);
       if (outcome.status !== 'active') return this.#block({ ...outcome, changeId: value.changeId });
@@ -1018,7 +1039,7 @@ class RecordHost {
       // store's durable duplicate result supplies its original allocated ref;
       // absent history cannot pass the old expected revision or mint an event.
       if (prior) insist(receipt.outcome === 'duplicate', 'command-receipt-mismatch');
-      const current = await this.#read(captured);
+      const current = await this.#read(captured, selection && { ...selection, revision: row.committedRevision });
       if (current.outcome.status !== 'active') return this.#block({ ...current.outcome, changeId: value.changeId,
         targetCommitDurable: true, targetReceipt: receipt });
       insist(same(current.receipts.get(value.changeId), row), 'command-receipt-mismatch');
@@ -1162,10 +1183,12 @@ class RecordHost {
     }
     return this.#published;
   }
-  resume() {
+  resume() { return this.#refresh(); }
+  snapshotForPatch(changeId) { return this.#refresh(changeId); }
+  #refresh(changeId) {
     return this.#queue(async (captured) => {
       try {
-        const state = await this.#read(captured);
+        const state = await this.#read(captured, this.#patchSelection(changeId));
         return state.outcome.status === 'active' ? this.#publish(captured, state) : this.#block(state.outcome);
       } catch (error) { return this.#failure(error); }
     });

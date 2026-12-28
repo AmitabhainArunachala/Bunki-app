@@ -293,9 +293,19 @@ class RecordController {
     return { status, migrationId: manifest?.migrationId || null, sourceCoverage: manifest ? ['record', 'archive', ...(manifest.version === 2 ? ['drift'] : [])] : [],
       legacyWriterLimit: limitNotice, ...extra };
   }
-  async #read(captured) {
+  async #read(captured, selection) {
     this.#guard(captured);
-    const snapshot = await this.#store.snapshot(); this.#guard(captured);
+    let snapshot;
+    if (selection?.migrationId && typeof this.#store.snapshotForDocuments === 'function') {
+      snapshot = await this.#store.snapshotForDocuments([...selection.keys,
+        { collection: PRIVATE, id: MANIFEST }, { collection: CUSTODY, id: selection.migrationId }]);
+      this.#guard(captured);
+      const active = document(snapshot, PRIVATE, MANIFEST);
+      if (snapshot.revision !== selection.revision || active?.phase !== 'active' ||
+        active.migrationId !== selection.migrationId) snapshot = undefined;
+    }
+    const selected = !!snapshot;
+    if (!selected) { snapshot = await this.#store.snapshot(); this.#guard(captured); }
     const manifest = document(snapshot, PRIVATE, MANIFEST);
     if (manifest === undefined) return { snapshot, manifest: null, source: null };
     insist(plain(manifest) && manifest.format === 'kairo-record-migration' && [1, 2].includes(manifest.version), 'unsupported-migration');
@@ -316,7 +326,7 @@ class RecordController {
       insist(snapshot.replica.operations.length === 0 && snapshot.outbox.length === 0, 'prepared-generation-diverged');
     }
     if (source.version === 2) readDriftState(document(snapshot, RECORD, CURRENT));
-    return { snapshot, manifest, source };
+    return { snapshot, manifest, source, selected };
   }
   #fence(migrationId, sourceSha256, version = 1) {
     return JSON.stringify({ v: 2, format: 'kairo-transactional-record', version, migrationId, databaseName: this.#databaseName,
@@ -359,8 +369,8 @@ class RecordController {
     return this.#outcome('quarantined', state.manifest, { reason, quarantinePersisted: persisted,
       ...(receipt ? { targetReceipt: receipt, targetCommitDurable: true } : {}) });
   }
-  async #status(captured) {
-    const state = await this.#read(captured);
+  async #status(captured, selection) {
+    const state = await this.#read(captured, selection);
     if (!state.manifest) {
       let legacy;
       try { const text = this.#legacyStorage.getItem(LEGACY_KEY); legacy = text === null ? null : JSON.parse(text); }
@@ -479,9 +489,11 @@ class RecordController {
     });
   }
   resume() { return this.#run(async (captured) => (await this.#status(captured)).outcome); }
-  snapshot() {
+  snapshot() { return this.#snapshot(); }
+  snapshotForPatch(selection) { return this.#snapshot(selection); }
+  #snapshot(selection) {
     return this.#run(async (captured) => {
-      const state = await this.#status(captured);
+      const state = await this.#status(captured, selection);
       if (state.outcome.status !== 'active') return state.outcome;
       return { ...state.outcome, snapshot: publicSnapshot(state.snapshot) };
     });
@@ -494,9 +506,9 @@ class RecordController {
       return { localOnly: true, portable: false, migrationId: state.manifest?.migrationId || null, source: state.source };
     });
   }
-  #delegate(method, request) {
+  #delegate(method, request, selection) {
     return this.#run(async (captured) => {
-      const state = await this.#status(captured);
+      const state = await this.#status(captured, selection);
       if (state.outcome.status !== 'active') return state.outcome;
       if (method === 'commitLocal' || method === 'commitRestore') {
         insist(Array.isArray(request.mutations) && request.mutations.every((mutation) => !reserved(mutation.collection)), 'reserved-migration-data');
@@ -507,7 +519,9 @@ class RecordController {
         }
       }
       this.#guard(captured);
-      const receipt = await this.#store[method](request);
+      const exact = state.selected && method === 'commitLocal' && request.operations?.length === 0 &&
+        request.expectedRevision === selection.revision && typeof this.#store.commitLocalForDocuments === 'function';
+      const receipt = exact ? await this.#store.commitLocalForDocuments(request) : await this.#store[method](request);
       try {
         this.#guard(captured);
         const observed = await this.#observe(captured, state);
@@ -519,6 +533,7 @@ class RecordController {
     });
   }
   commitLocal(request) { return this.#delegate('commitLocal', request); }
+  commitLocalForPatch(request, selection) { return this.#delegate('commitLocal', request, selection); }
   commitRestore(request) { return this.#delegate('commitRestore', request); }
   commitReceive(request) { return this.#delegate('commitReceive', request); }
   acknowledgeOutbox(request) { return this.#delegate('acknowledgeOutbox', request); }

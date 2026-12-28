@@ -594,7 +594,7 @@ class RecordApp {
     if (typeof producer !== 'function')
       return Promise.reject(new RecordAppError('producer-required'));
     return this.#enqueue(async (captured, meta) => {
-      const current = await this.#host.snapshot();
+      const current = await this.#host.snapshotForPatch(meta.changeId);
       this.#guard(captured);
       if (current.status !== 'active') return normalized(current);
       const expectedRevision = current.snapshot.revision;
@@ -875,8 +875,11 @@ export async function createRecordApp(options) {
   // guard with a separately checked payload. Generic patches cannot emit operations.
   // Source status and uncertain-commit evidence are forwarded unchanged.
   const scopedController = {
-    async snapshot() {
-      const outcome = await controller.snapshot();
+    async snapshot(selection) {
+      const outcome =
+        selection && typeof controller.snapshotForPatch === 'function'
+          ? await controller.snapshotForPatch(selection)
+          : await controller.snapshot();
       const gate = restoreGate.current;
       if (gate && !gate.commitAttempted && outcome.status === 'active')
         insist(outcome.snapshot.revision === gate.expectedRevision, 'restore-superseded');
@@ -896,7 +899,7 @@ export async function createRecordApp(options) {
       }
       return outcome;
     },
-    async commitLocal(request) {
+    async commitLocal(request, selection) {
       insist(Array.isArray(request.operations), 'unexpected-sync-operations');
       const practice = practiceGate.current;
       const assessment = assessmentGate.current;
@@ -942,7 +945,9 @@ export async function createRecordApp(options) {
         );
         gate.commitAttempted = true;
       }
-      return controller.commitLocal(request);
+      return selection && typeof controller.commitLocalForPatch === 'function'
+        ? controller.commitLocalForPatch(request, selection)
+        : controller.commitLocal(request);
     },
     async commitRestore(request) {
       const gate = restoreGate.current;

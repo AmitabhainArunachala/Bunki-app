@@ -104,7 +104,7 @@ function pageExportFixture(recordApp) {
   )(recordApp);
 }
 
-async function withRecord(record, run) {
+async function withRecord(record, run, reads = null) {
   const archive = { version: 1, turns: [] };
   const store = SqliteReplicationStore.open(openNodeSqliteDriver({ location: ':memory:' }), {
     policy: {
@@ -136,7 +136,19 @@ async function withRecord(record, run) {
         assert: (value) => Object.keys(token).every((key) => value[key] === token[key]),
       },
       controller: {
-        snapshot: async () => ({ status: 'active', snapshot: await store.snapshot() }),
+        snapshot: async () => {
+          reads?.push('full');
+          return { status: 'active', migrationId: 'fixture', snapshot: await store.snapshot() };
+        },
+        ...(reads
+          ? {
+              async snapshotForPatch(selection) {
+                reads.push(selection);
+                const snapshot = await store.snapshotForDocuments(selection.keys);
+                return { status: 'active', migrationId: 'fixture', snapshot };
+              },
+            }
+          : {}),
         commitLocal: async (request) => ({
           status: 'active',
           receipt: await store.commitLocal(request),
@@ -148,7 +160,7 @@ async function withRecord(record, run) {
         !!assessment.parseAssessmentLibraryV2(value.assessmentLibraryV2, { scope }),
       validateArchive: Array.isArray,
     });
-    await run(app);
+    await run(app, store);
   } finally {
     await app?.close();
     await store.close();
@@ -270,3 +282,89 @@ for (const count of [1024, 1025, 4800]) {
     },
   );
 }
+
+capacityTest(
+  'a grade reads only its own receipts, then a full snapshot remains complete',
+  async () => {
+    const reads = [];
+    const record = { v: 2, taken: [], obslog: [], revlog: [], assessmentLibraryV2: rawLibrary([]) };
+    await withRecord(
+      record,
+      async (app, store) => {
+        assert.deepEqual(reads, ['full']);
+        reads.length = 0;
+        for (const grade of [3, 0]) {
+          const outcome = await app.write((latest) => ({
+            patch: { revlog: [...latest.revlog, [now, 'word:庭', grade]] },
+          }));
+          assert.equal(outcome.status, 'active', outcome.reason);
+          const { changeId, committedRevision } = outcome.receipt;
+          assert.deepEqual(
+            reads.map((read) => read.revision),
+            [committedRevision - 1, committedRevision - 1, committedRevision],
+          );
+          for (const read of reads) {
+            assert.equal(read.migrationId, 'fixture');
+            assert.deepEqual(
+              read.keys.map((k) => [k.collection, k.id]),
+              [
+                ['learner-record', 'current'],
+                ['learner-archive', 'current'],
+                ['kairo:record-host-commands', changeId],
+              ],
+            );
+          }
+          reads.length = 0;
+        }
+        const full = await app.snapshot();
+        assert.deepEqual(reads, ['full']);
+        assert.deepEqual(
+          full.snapshot.record.revlog.map((row) => row[2]),
+          [3, 0],
+        );
+        assert.equal(
+          (await store.snapshot()).documents.filter(
+            (d) => d.collection === 'kairo:record-host-commands',
+          ).length,
+          2,
+        );
+      },
+      reads,
+    );
+  },
+);
+
+capacityTest('a newer revision forces a full read before building a grade', async () => {
+  const reads = [];
+  const record = { v: 2, taken: [], obslog: [], revlog: [], assessmentLibraryV2: rawLibrary([]) };
+  await withRecord(
+    record,
+    async (app, store) => {
+      reads.length = 0;
+      const other = { ...record, revlog: [[now - 1, 'word:庭', 1]] };
+      await store.commitLocal({
+        changeId: 'other:grade',
+        binding,
+        expectedRevision: 1,
+        occurredAt: new Date(now).toISOString(),
+        mutations: [{ kind: 'put', collection: 'learner-record', id: 'current', value: other }],
+        operations: [],
+      });
+      const outcome = await app.write((latest) => {
+        assert.deepEqual(
+          reads.map((read) => read.revision ?? read),
+          [1, 'full'],
+        );
+        assert.deepEqual(latest.revlog, other.revlog);
+        return { patch: { revlog: [...latest.revlog, [now, 'word:妹', 3]] } };
+      });
+      assert.equal(outcome.status, 'active', outcome.reason);
+      assert.deepEqual(
+        reads.map((read) => read.revision ?? read),
+        [1, 'full', 2, 3],
+      );
+      assert.deepEqual(outcome.snapshot.record.revlog, [...other.revlog, [now, 'word:妹', 3]]);
+    },
+    reads,
+  );
+});
