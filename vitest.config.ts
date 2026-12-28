@@ -19,7 +19,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', 'apps/app/e2e/**'],
     reporters: ['default'],
     // every test runs on the same day, whatever today is
-    setupFiles: ['./tools/one-clock.mjs'],
+    setupFiles: ['./tools/one-clock.mjs', './tools/corridor-test-folders.mjs'],
     // next / core runs the files in parts (--shard=i/n) split by measured time, longest first
     sequence: { sequencer: CoreSequencer },
   },
