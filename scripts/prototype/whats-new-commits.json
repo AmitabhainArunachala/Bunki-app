@@ -1,6 +1,7 @@
 {
   "about": "Which row of prototypes/corridor/whats-new.mjs each commit belongs to. For commits written before the rule, or by someone who did not know it: a newer commit says it itself, in a line 'Whats-new: <row id>' or 'Whats-new: none, <why nobody can see it>'. See scripts/prototype/whats-new.mjs.",
   "rows": {
+    "paper-passages": ["0325dec91"],
     "study-room": ["5e3a6233c", "6878e5423", "9afb35fa2", "3b7d34d61", "28c0a32b6", "2e55cc359"],
     "extra-practice": ["e565c811a"],
     "fast-answers": ["927cf0212", "52af317c5"],
