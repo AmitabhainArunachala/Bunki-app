@@ -1380,8 +1380,8 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
 #mini.is-compact .mini-head-text { min-height: 0 !important; }
 #mini.is-compact .mini-word { font-size: var(--type-section); }
 #mini.is-compact .mini-reading { font-size: var(--type-control); }
-/* the word's depth dot hangs 9–15 px past it (editorial.css): on the compact line its reading starts clear of the dot */
-#mini.is-compact:is([data-depth], [data-kept]) .mini-reading { margin-inline-start: 10px; }
+/* On a shared line, leave room for the depth dot 9–15 px past the word and its 2 px ring (editorial.css). */
+#mini:is(.is-compact, .is-sentence):is([data-depth], [data-kept]) .mini-reading { margin-inline-start: 10px; }
 #mini.is-compact .mini-gloss { flex: 1 0 100%; margin: 0; font-size: var(--type-control); line-height: 1.28; }
 /* The meaning is reading text even when the popup fits a short seat. */
 html[data-room='reader'] #mini.is-compact .mini-gloss { font-size: var(--type-body); }
