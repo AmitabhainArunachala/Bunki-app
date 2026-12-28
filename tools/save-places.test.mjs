@@ -5,7 +5,9 @@
  * place to another, today's saved words with their places, the count of times a word's box was opened, and the record
  * root that remembers the last two, read strictly at its version and kept whole at any later one.
  */
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 
 import {
   SAVE_MEMORY_VERSION,
@@ -189,7 +191,6 @@ describe('backup preview digest agrees with the host digest', () => {
   const lift = async () => {
     const { webcrypto } = await import('node:crypto');
     const { TextEncoder } = await import('node:util');
-    const { corridorDeclarations } = await import('./corridor-declarations.mjs');
     const { encodeLocalJson } = await import('../packages/persistence/src/replication/json.ts');
     const source = [
       await corridorDeclarations('corridor.js', ['plainRecord', 'canonicalRecordJson']),
@@ -248,4 +249,57 @@ describe('backup preview digest agrees with the host digest', () => {
   it('green control: word order inside a list changes the agreed digest', orderMatters, 30000);
   it('a list named __proto__ is kept as data by both digests', protoKept, 30000);
   it('green control: editing a word invalidates the original digest', editInvalidates, 30000);
+});
+
+describe('a word is not saved until the write finishes', () => {
+  const source = corridorDeclarations('corridor.js', [
+    'CHOOSER_IDS',
+    'CHOOSER_LISTS_SHOWN',
+    'placeWords',
+    'buildPlaceChooser',
+  ]);
+
+  it.each([
+    ['menu', true],
+    ['menu', false],
+    ['strip', true],
+    ['strip', false],
+  ])('%s announces Save until the record is written (English %s)', (kind, english) => {
+    const chooser = runInNewContext(
+      source + '\nbuildPlaceChooser({node, label: node.id, current: null, kind})',
+      {
+        node: word('庭'),
+        kind,
+        S: { taken: [], lists: { Garden: [] } },
+        listsByRecency,
+        bi: () => english,
+        tx: (ja, en) => (english ? en : ja),
+        recordWritable: () => true,
+        attachRecordDraft() {},
+        el: () => ({
+          children: [],
+          dataset: {},
+          textContent: '',
+          append(...nodes) {
+            this.children.push(...nodes);
+          },
+          setAttribute(name, value) {
+            this[name] = value;
+          },
+          addEventListener() {},
+        }),
+      },
+    );
+    const { notice, create, choices } = chooser;
+    chooser.paint(false);
+    expect(notice.role).toBe('status');
+    expect(notice.textContent).toBe('');
+    chooser.paint(true);
+    expect([create, ...choices].every((button) => button.disabled)).toBe(true);
+    expect(notice.textContent).toBe(english ? 'Saving…' : '保存しています…');
+    notice.textContent = 'Could not save';
+    chooser.paint(false);
+    expect(notice.textContent).toBe('Could not save');
+    expect([create, ...choices].every((button) => !button.disabled)).toBe(true);
+  });
 });

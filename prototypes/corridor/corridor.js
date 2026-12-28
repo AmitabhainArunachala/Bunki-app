@@ -12474,9 +12474,9 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   const chooser = {
     head, title, places, notice, choices, form, field, create, fresh, here, acts,
     paint(busy) {
-      for (const button of choices) button.disabled = busy || !recordWritable();
-      create.disabled = busy || !recordWritable();
+      for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
+      if (busy) notice.textContent = tx('保存しています…', 'Saving…');
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -12589,7 +12589,6 @@ function openSaveChooser(node, label, invoker, { keep = null, saved = null, remo
     // the Save that opened the chooser, or the one drawn again under its name while it stood (adoptSaveMenuOwner)
     const names = saveNamesPlace(invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null);
     saveNewsQuiet = true;
-    chooser.notice.textContent = '';
     chooser.paint(true);
     let result;
     try { result = await placeWord(node, label, to, { keep, saved }); }
@@ -14839,7 +14838,6 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
       if (busy) return;
       if (kept() && chooser?.here(to)) { choosing = false; paintMode(); showButton.focus({ preventScroll: true }); return; }
       busy = true;
-      chooser.notice.textContent = '';
       chooser.paint(true);
       let result;
       saveNewsQuiet = true;
