@@ -902,3 +902,56 @@ check(
     assert(!room.lookups.some((x) => x.role === 'passage'));
   },
 );
+
+check(
+  'Passage review keeps manual openings across a redraw, even before toggle delivery',
+  async () => {
+    const { complete, pair } = await reviewSheet();
+    const room = reviewRoom(complete);
+    const results = room.results();
+    const d = results.find((item) => item.dataset.examItem === pair.id);
+    const another = results.find((item) => item !== d);
+    // The native open flag changes synchronously. A save can replace the result
+    // between that change and the deferred toggle notification.
+    d.open = true;
+    another.open = true;
+    const reopened = room.results();
+    const current = reopened.find((item) => item.dataset.examItem === pair.id);
+    assert(current.open, 'a late redraw closed the selected answer');
+    assert.equal(passagesIn(current).length, 2);
+    assert.equal(reopened.filter((item) => item.open).length, 2);
+    assert.equal(current.scrolled, undefined);
+    current.open = false;
+    const last = room.results();
+    assert.deepEqual(
+      last.filter((item) => item.open).map((item) => item.dataset.examItem),
+      [another.dataset.examItem],
+    );
+    assert.equal(passagesIn(last.find((item) => item.dataset.examItem === pair.id)).length, 0);
+  },
+);
+
+check(
+  'Passage review forgets manually opened answers on a different attempt and on leaving',
+  async () => {
+    const { complete, pair } = await reviewSheet();
+    let selected = complete;
+    const room = reviewRoom(complete, { selection: () => selected });
+    const current = () => room.results().find((item) => item.dataset.examItem === pair.id);
+    assert.equal(reveal(current()).length, 2);
+    assert.equal(passagesIn(current()).length, 2);
+    selected = { ...complete, attempt: { ...complete.attempt, attemptId: 'another' } };
+    assert(!current().open);
+    selected = complete;
+    assert(!current().open);
+    reveal(current());
+    room.view.open(complete.attempt.attemptId, null);
+    assert(!current().open);
+    reveal(current());
+    await room.view.suspend();
+    assert(!current().open);
+    reveal(current());
+    room.view.dispose();
+    assert(!current().open);
+  },
+);
