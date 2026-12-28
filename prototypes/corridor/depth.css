@@ -1167,7 +1167,7 @@ html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-n
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-n-word .ww-nb { background: none; }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate :is(.ww-n-passage, .ww-n-grammar) .ww-nb { background: var(--dp-slip); border-color: transparent; box-shadow: var(--dp-shadow-slip-down); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate :is(.ww-n-passage, .ww-n-grammar) .ww-g { color: var(--ink); }
-html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend { color: var(--ww-dim); border-top-color: color-mix(in srgb, var(--dp-star) 16%, transparent); }
+html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend { --ww-dim: color-mix(in srgb, var(--zen-text) 73%, var(--zen-stage-deep)); color: var(--ww-dim); border-top-color: color-mix(in srgb, var(--dp-star) 16%, transparent); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-k { background: var(--ww-lit); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-p { border-color: color-mix(in srgb, var(--dp-star) 70%, transparent); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-legend .ww-lg-w { background: var(--ww-lit); }
@@ -1375,6 +1375,31 @@ html[data-live-depth='1']:not(#\#)[data-theme='kaku'] body:not(.zen):not([data-v
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] .shelf-masthead :is(.view-title, .shelf-dateline, .shelf-dateline span) {
   color: var(--print-white);
 }
+/* Over the shelf picture, even white misses the lightest flecks. Feather the
+   existing deep shade under the date and count, leaving the heading alone. */
+html[data-live-depth='1'][data-theme='sumi'] #shelf-body .shelf-dateline { --date-shade: 20%; }
+html[data-live-depth='1'][data-theme='rokusho'] #shelf-body .shelf-dateline { --date-shade: 27%; color: var(--ink); }
+html[data-live-depth='1'][data-theme='yoru'] #shelf-body .shelf-dateline { --date-shade: 30%; color: var(--ink); }
+html[data-live-depth='1'][data-theme='nami'] #shelf-body .shelf-dateline { --date-shade: 10%; color: var(--ink); }
+html[data-live-depth='1'][data-theme='hakuu'] #shelf-body .shelf-dateline { color: var(--ink); }
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline .dateline-sep { color: inherit; }
+html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -.8em -.75em;
+  --shade: color-mix(in srgb, var(--zen-stage-deep) var(--date-shade), transparent);
+  background: /* bokashi: ichimonji — shelter the dateline — depth */
+    linear-gradient(transparent, var(--shade) .8em, var(--shade) calc(100% - .8em), transparent);
+  mask-image: linear-gradient(to right, transparent, black .75em, black calc(100% - .75em), transparent);
+}
+html[data-live-depth='1'][data-theme='rokusho'] #shelf-content .entry-row .row-reading { color: color-mix(in srgb, var(--ink) 4%, var(--red)); }
 /* 柿渋: section headings on Read sit over the persimmon sky's warm ochre edge; full ink clears 4.5:1 (was 4.0:1 with --ink-2) */
 html[data-live-depth='1']:not(#\#)[data-theme='iwa']:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']) :is(#shelf-body, .shelf-page) .shelf-sec-title {
   color: var(--ink);

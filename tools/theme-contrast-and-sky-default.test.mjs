@@ -375,3 +375,68 @@ describe('Q05 contrast and pigment integrity regressions', () => {
     }
   });
 });
+
+// Worst painted pixels captured by the phone sweep. These guard the recipe
+// against the original failures. The live sweep still checks the full image.
+describe('Read dateline, search reading and word web on painted surfaces', () => {
+  test('the date, separator and tally clear the lightest sampled flecks', () => {
+    const samples = {
+      sumi: '#8e8981',
+      rokusho: '#918c88',
+      yoru: '#989082',
+      nami: '#5c7187',
+      hakuu: '#665f58',
+    };
+    const mismatches = [];
+    for (const [theme, pixel] of Object.entries(samples)) {
+      const t = parseThemeTokens(theme);
+      const prefix =
+        "html[data-live-depth='1'][data-theme='" + theme + "'] #shelf-body .shelf-dateline";
+      const rule = depthCss.split(prefix + ' {')[1]?.split('}')[0] ?? '';
+      const shade = Number(rule.match(/--date-shade: (\d+)%/u)?.[1] ?? 0);
+      const ink =
+        theme === 'sumi'
+          ? hexToRgb('#fbf8f1')
+          : rule.includes('color: var(--ink)')
+            ? t['--ink']
+            : t['--ink-2'];
+      const ratio = contrastRatio(ink, mixSrgb(t['--zen-stage-deep'], shade, hexToRgb(pixel)));
+      if (ratio < 4.6) mismatches.push([theme, ratio]);
+    }
+    assert.deepEqual(mismatches, []);
+    assert.match(
+      depthCss,
+      /\.shelf-dateline::before\s*\{[^}]*color-mix\(in srgb, var\(--zen-stage-deep\) var\(--date-shade\), transparent\)/u,
+    );
+  });
+  test('the reading above the search results keeps its red and clears its row', () => {
+    const t = parseThemeTokens('rokusho');
+    const pct = Number(
+      depthCss.match(
+        /\.entry-row \.row-reading\s*\{\s*color: color-mix\(in srgb, var\(--ink\) (\d+)%, var\(--red\)\)/u,
+      )?.[1] ?? 0,
+    );
+    const ratio = contrastRatio(mixSrgb(t['--ink'], pct, t['--red']), hexToRgb('#34302b'));
+    assert.ok(ratio >= 4.6, 'reading ' + ratio);
+  });
+  test('the key and its stroke example clear both warm plates', () => {
+    const pct = Number(
+      depthCss.match(
+        /\.ww-legend\s*\{\s*--ww-dim: color-mix\(in srgb, var\(--zen-text\) (\d+)%/u,
+      )?.[1] ?? 68,
+    );
+    for (const [theme, pixel] of [
+      ['akafuji', '#363437'],
+      ['iwa', '#3e2717'],
+      ['iwa', '#3f2817'],
+    ]) {
+      const t = parseThemeTokens(theme);
+      const ratio = contrastRatio(
+        mixSrgb(t['--zen-text'], pct, t['--zen-stage-deep']),
+        hexToRgb(pixel),
+      );
+      assert.ok(ratio >= 4.6, theme + ' legend ' + ratio);
+    }
+    assert.match(depthCss, /\.ww-legend \.ww-lg-st \{ color: var\(--ww-dim\)/u);
+  });
+});

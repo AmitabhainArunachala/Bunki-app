@@ -316,6 +316,15 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet' },
   },
   {
+    id: 'shelf-date',
+    ja: '本棚の日付と記事数が読みやすく',
+    en: 'A clearer date and article count',
+    lineJa: '本棚の上の日付と記事数が、背景の絵に重なっても読みやすくなりました。「歩く」を検索したときの読みや、ことばのつながりを示す図の下の説明も、前よりはっきり見えます。',
+    lineEn: 'Look at the date and article count above the first story. They stand out more clearly against the picture. The reading for 歩く in search and the key under the word web are easier to read too.',
+    go: '?room=shelf',
+    land: { see: '#shelf-body .shelf-dateline' },
+  },
+  {
     id: 'one-look',
     ja: '選んだ色が、どこにも届く',
     en: 'The look you choose reaches everywhere',
