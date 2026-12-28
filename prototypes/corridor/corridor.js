@@ -12444,14 +12444,17 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
+  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
     head, title, places, notice, choices, form, field, create, fresh, here, acts,
-    paint(busy) {
-      for (const button of choices) button.disabled = busy || !recordWritable();
-      create.disabled = busy || !recordWritable();
+    paint(busy, status = 'ok') {
+      for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
+      clearTimeout(timer);
+      notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
+      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -12564,18 +12567,13 @@ function openSaveChooser(node, label, invoker, { keep = null, saved = null, remo
     // the Save that opened the chooser, or the one drawn again under its name while it stood (adoptSaveMenuOwner)
     const names = saveNamesPlace(invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null);
     saveNewsQuiet = true;
-    chooser.notice.textContent = '';
     chooser.paint(true);
     let result;
     try { result = await placeWord(node, label, to, { keep, saved }); }
     catch { result = { status: 'failed' }; }
     finally { busy = false; savePickInFlight = false; saveNewsQuiet = false; }
-    if (result.status !== 'ok') {
-      if (!pop.isConnected) return;
-      chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-      chooser.paint(false);
-      return;
-    }
+    chooser.paint(false, result.status);
+    if (result.status !== 'ok') return;
     if (typed) chooser.clearTyped();
     if (pop.isConnected) closeVocabularyListPopover({ restoreFocus: true });
     const owner = invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null;
@@ -14814,13 +14812,13 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
       if (busy) return;
       if (kept() && chooser?.here(to)) { choosing = false; paintMode(); showButton.focus({ preventScroll: true }); return; }
       busy = true;
-      chooser.notice.textContent = '';
       chooser.paint(true);
       let result;
       saveNewsQuiet = true;
       try { result = await placeWord(node, label, to); }
       catch { result = { status: 'failed' }; }
       finally { busy = false; saveNewsQuiet = false; }
+      chooser?.paint(false, result.status);
       if (!strip.isConnected) return;
       if (result.status === 'ok') {
         if (typed) chooser.clearTyped();
@@ -14831,9 +14829,6 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
         if (result.created) requestAnimationFrame(() => { if (anchor.isConnected) flySeal(anchor); });
         paintMode();
         showButton.focus({ preventScroll: true });
-      } else {
-        chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-        chooser.paint(false);
       }
     };
     const paintMode = () => {
