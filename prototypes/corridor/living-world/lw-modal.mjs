@@ -1331,7 +1331,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       el('s3-fb').querySelector('button')?.remove();
       el('s3-status').innerHTML = judged
         ? (cur.term === cur.primaryKanji && !readingPrompt.proof ? tx('音でも訓でも、どの読みでも正解です。', 'Any of its readings is right, on or kun.') : '')
-        : wrapJaHtml(tx(`「${cur.term}」の読みは確かめられていないので、問題はありません。`, `Bunki has no confirmed reading for ${cur.term}, so there is nothing to answer. Your reviews stay as they are.`));
+        : wrapJaHtml(tx(`「${cur.term}」の問題はまだありません。`, `No question for ${cur.term} yet.`));
 
       // The choices hold the answer, so uncued recall starts without them: they enter the page only when the
       // learner asks (showS3Choices), and asking is recorded as help. Once asked for, they stay for this entry.
@@ -1422,7 +1422,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       });
       chipsBox.append(cb);
     }
-    feedback.textContent = tx('読みを選ぶか入力してください。この回はヒントありとして記録されます。', 'Choose a reading or type it. This turn counts as assisted.');
+    feedback.textContent = tx('読みを選ぶか、入力します。', 'Choose a reading or type it.');
     if (focusHere) chipsBox.firstElementChild.focus();
   }
 
@@ -1464,7 +1464,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   async function reportToRealBunkiFsrs() {
     // only an answer that was judged, for the entry it was given for, is ever reported
     if (!s3Solved || !isJudged()) {
-      return { write: false, reason: 'not-judged', line: 'Nothing was checked, so your review schedule is unchanged.' };
+      return { write: false, reason: 'not-judged' };
     }
     if (!window.__KAIRO_HOOKS__?.report) {
       return { write: false, reason: 'unavailable' };
@@ -1542,7 +1542,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
         ? tx('保存した言葉の読みを復習リストで確認できます。', 'Check the saved reading in Review.')
         : res?.reason === 'unavailable'
           ? tx('保存を確認できません。復習リストを開いてください。', 'Couldn’t confirm the save. Check Review.')
-          : tx('次の復習日は変わりません。', 'Your review schedule is unchanged.');
+          : '';
     }
   }
 
@@ -1674,7 +1674,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
           ? tx('記録を確認するには復習リストを開いてください。', 'Check Review for the next date.')
           : res2?.write
             ? tx('復習リストで次の予定を確認できます。', info || 'See your next date in Review.')
-            : tx('今回は練習です。復習リストでまた会いましょう。', 'This answer was practice. Find the card in Review.');
+            : tx('カードは復習にあります。', 'The card is in Review.');
         actEl.classList.add('lw-hidden');
         host.onScheduleChanged?.();
       } else {

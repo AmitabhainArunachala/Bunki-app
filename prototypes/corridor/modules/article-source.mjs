@@ -78,4 +78,7 @@ export function latinSpaces(reader, p) {
  * whole: a card's number is made from its credit. */
 const MAKING_AFTER = /\s*·\s*(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*$)?/gu;
 const MAKING_FIRST = /^(?:検収前(?:（）)?|AI authored|AI作成・AI校閲（ネイティブ未確認）)(?:\s*·\s*|$)/u;
-export const shownAttribution = (credit) => String(credit || '').replace(MAKING_FIRST, '').replace(MAKING_AFTER, '');
+export const shownAttribution = (credit) => {
+  const source = String(credit || '').replace(MAKING_FIRST, '').replace(MAKING_AFTER, '');
+  return source === 'KAIRO original practice' ? "Bunki's own practice" : source;
+};

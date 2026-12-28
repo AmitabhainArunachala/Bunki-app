@@ -171,7 +171,7 @@ export function officialInstruction(level, task, context = {}) {
 const mondaiLabel = (level, number) => `${level === 'N4' || level === 'N5' ? 'もんだい' : '問題'}${WIDE(number)}`;
 
 /** Marks in authored text, as segments: 【X】 an underlined target (【 】 an underlined
- * blank), （ ） a blank, ＿★＿ the star slot, ＿＿＿ a slot, and （n） a numbered gap when
+ * blank), （ ） a blank, ＿★＿ the star slot, ＿＿＿ a slot, and （n） a numbered gap (also 【n】) when
  * `gaps` maps it to a paper number. */
 export function paperSegments(text, { gaps = null } = {}) {
   const segments = [];
@@ -180,8 +180,10 @@ export function paperSegments(text, { gaps = null } = {}) {
   for (const match of text.matchAll(pattern)) {
     const [whole, target, gap] = match;
     let segment;
-    if (target !== undefined) segment = target.trim() ? { kind: 'target', text: target } : U;
-    else if (whole === '＿★＿' || whole === '★') segment = STAR;
+    if (target !== undefined) {
+      const n = /^[０-９0-9]+$/u.test(target.trim()) ? Number(target.normalize('NFKC')) : null;
+      segment = n !== null && gaps?.has(n) ? box(gaps.get(n)) : target.trim() ? { kind: 'target', text: target } : U;
+    } else if (whole === '＿★＿' || whole === '★') segment = STAR;
     else if (whole === '＿＿＿' || whole.startsWith('_')) segment = { kind: 'slot' };
     else if (gap !== undefined) {
       const n = Number(gap.normalize('NFKC'));
@@ -214,7 +216,9 @@ const paperStemDropsLine = item => !(item.task === 'text-grammar' && item.passag
   !((PASSAGE_TASKS.has(item.task) && item.passages.length) || /^compact-/u.test(item.task) || item.prompt.split('\n').length < 2);
 /** The text-grammar gap an item asks about: 「文章の（２）に…」 → 2. */
 const textGrammarGap = item => {
-  const gap = item.task === 'text-grammar' ? item.prompt.match(/（([０-９0-9]+)）/u)?.[1] : null;
+  if (item.task !== 'text-grammar') return null;
+  const match = item.prompt.match(/（([０-９0-9]+)）|【\s*([０-９0-9]+)\s*】/u);
+  const gap = match?.[1] ?? match?.[2];
   return gap ? Number(gap.normalize('NFKC')) : null;
 };
 
@@ -352,7 +356,7 @@ export function assessmentReadingContrast(selected, item, explanation) {
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
-  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, linked = null;
+  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, reviewOpen = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
@@ -368,8 +372,6 @@ export function createAssessmentView(host) {
     const heading = node('h2', 'exam-section-heading', tx(jaAlone, en)); heading.lang = host.english() ? 'en' : 'ja';
     return heading;
   };
-  // the one honest note (contract §5), from the host; a bare fixture page draws the element without its words
-  const honest = (kind) => { if (host.note) return host.note(kind); const line = node('p', 'note'); line.dataset.kind = kind; return line; };
   // S · how a question was made and checked (its review label, its author and verifier families) stays in the form's
   // record and the export; the learner's page shows none of it (John, 2026-10-16: no "made by AI" anywhere)
   const titleOf = entry => host.english() ? entry.titleEn : entry.titleJa;
@@ -588,8 +590,8 @@ export function createAssessmentView(host) {
       main.append(block); return;
     }
     if (!hasTests || !sets.length) block.append(node('p', '', sets.length
-        ? tx(`${level}のテストは、まだありません。アプリの単語表と例文から、${level}の短い練習セットが${sets.length}つあり、今すぐ使えます。`,
-          `No ${level} tests yet. ${sets.length} short ${level} sets from the app’s word lists and example sentences are ready now.`)
+        ? tx(`${level}の試験はまだありません。短い練習が${sets.length}組あります。`,
+          `No ${level} tests yet. ${sets.length} short practice sets are ready.`)
         : tx(`${level}のテストは、まだありません。`, `No ${level} tests yet.`)));
     if (sets.length) block.append(node('p', 'exam-older-limits', tx('語彙・文法・読解のみ。聴解と時間制限はありません。', 'Vocabulary, grammar and reading only — no listening, no timer.')));
     const body = node('div', 'exam-sheet-body');
@@ -836,9 +838,8 @@ export function createAssessmentView(host) {
       section.prepend(officialBadge(value.entry));
       section.append(node('p', '', tx('本番と同じ条件で受けます。言語知識・読解は時間を計り、聴解は公式の音声を最初から最後まで\u4E00度だけ続けて流します。聴解の音声は止めたり、戻したり、もう\u4E00度聞いたりできません。',
         'This runs like the real exam: the language-knowledge and reading paper is timed, and the listening plays the official recordings once, straight through. Listening can’t be paused, rewound or replayed.')));
-      section.append(node('p', '', tx('結果は、公式の得点区分ごとの正答数で表示します。尺度得点への換算や合否の予測はしません。',
-        'Results show your raw correct answers for each official score section. No conversion to a scaled score and no pass prediction.')));
-      section.append(node('p', 'exam-download-note', tx('この端末に保存した問題と音声を確認してから計時を始めます。', 'The questions and audio stored on this device are checked before the timer starts.')));
+      section.append(node('p', '', tx('結果は分野ごとの正解数です。JLPTの得点ではありません。',
+        'The result shows correct answers per section, not a JLPT score.')));
       section.append(button(tx('本番モードで始める', 'Start exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
@@ -858,8 +859,8 @@ export function createAssessmentView(host) {
     } else if (value.kind === 'start') {
       const writtenSection = ['section', 'written'].includes(value.entry.mode), audio = hasListening(value.entry);
       if (writtenSection) section.append(node('p', 'exam-scope-note', tx(
-        `${value.entry.questionCount}問・${value.entry.durationMinutes}分の短縮練習です。JLPT本試験の全問題・全科目ではありません。${audio ? '' : '聴解は含みません。'}`,
-        `${value.entry.questionCount} questions · ${value.entry.durationMinutes} minutes: a shorter practice set, not a complete JLPT examination.${audio ? '' : ' Listening is not included.'}`)));
+        `短い練習：${value.entry.questionCount}問・${value.entry.durationMinutes}分。`,
+        `Short practice: ${value.entry.questionCount} questions, ${value.entry.durationMinutes} minutes.`)));
       // the official papers this test sits (its 試験科目 and their real minutes); a level without them
       // still names the real format, so a short set is never mistaken for the whole examination
       const papers = entryPapers(value.entry);
@@ -894,8 +895,8 @@ export function createAssessmentView(host) {
         '本番形式モードでは時間制限があり、辞書・ふりがな・訳・解説は表示しません。終了したパートには戻れません。',
         'Timed exam mode has no dictionary, furigana, translations or explanations. A finished section cannot be reopened.')));
       section.append(node('p', 'exam-bookmark-note', tx(
-        '不正解は「あとで見直す」を押さなくても自動保存し、ほかの練習でその語にまた出会えるようにします。「あとで見直す」は目印です。',
-        'Wrong answers are saved automatically, even without a bookmark, so those words come back in your other practice. A bookmark is just your reminder.')));
+        '間違えた問題は保存され、学習にまた出ます。',
+        'Wrong answers are saved and come back in study.')));
       section.append(node('p', 'exam-download-note', host.pending()
         ? audio ? tx('問題と音声を保存しています…', 'Downloading questions and audio…') : tx('問題を保存しています…', 'Downloading questions…')
         : audio ? tx('始める前に問題と音声を保存します。保存が終わってから計時を始めます。', 'Questions and audio download before the timer starts.')
@@ -912,8 +913,8 @@ export function createAssessmentView(host) {
       }));
     } else if (value.kind === 'stop') {
       section.firstChild.textContent = tx('この模試を中止しますか？', 'Stop this test?');
-      section.append(node('p', '', tx('回答は保存します。この結果は弱点の判定やカードの自動追加に使いません。',
-        'Your answers will be saved. This stopped test won’t create weakness reports or automatic review cards.')));
+      section.append(node('p', '', tx('答えは保存されます。',
+        'Your answers will be saved.')));
       section.append(button(tx('中止する', 'Stop test'), 'exam-confirm-stop', async () => {
         if (await command({ kind: 'abandon' })) { confirmation = null; stopAudio(); refresh(); }
       }));
@@ -951,8 +952,8 @@ export function createAssessmentView(host) {
       if (localIds.has(view.attemptId) || !view.headResults.length || view.projection.tombstones.length) continue;
       const section = node('section', 'exam-received');
       if (view.projection.requiresChoice || view.headResults.length !== 1) {
-        section.append(node('p', '', tx('別の端末から異なる結果が届きました。確認が済むまで学習に反映しません。',
-          'Different versions arrived from another device. These results won’t guide learning until the conflict is resolved.')));
+        section.append(node('p', '', tx('この試験の結果が二つあります。まだ学習には入りません。',
+          'Two different results for this test. They don\'t count yet.')));
       } else {
         const result = view.headResults[0].payload;
         section.append(node('h2', '', tx('別の端末での結果', 'Result from another device')),
@@ -963,8 +964,8 @@ export function createAssessmentView(host) {
       }
       main.append(section);
     }
-    if (host.reconciliation?.()?.state === 'pending') main.append(node('p', '', tx('\u4E00部の結果は、対応する問題を読み込んでから復習に反映します。',
-      'Some results are waiting for their question pack before review cards can be prepared.')));
+    if (host.reconciliation?.()?.state === 'pending') main.append(node('p', '', tx('一部のカードはまだ準備中です。',
+      'Some cards aren’t ready yet.')));
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-history-back', () => { historyOpen = false; refresh(); }));
   }
   async function finishAudio(selected, media, element, key, generation, epoch) {
@@ -1294,15 +1295,38 @@ export function createAssessmentView(host) {
       }
       box.append(part);
     }
-    const ranges = facts.sections.every(row => row.range[1] === 60) ? tx('各0〜60点', 'each 0–60')
-      : facts.sections.map(row => `${paperLabel(row.label)} ${row.range[0]}–${row.range[1]}`).join(tx('、', ', '));
     box.append(node('p', 'exam-official-pass', tx(
       `本試験の合格点は ${facts.passMark}点（0〜180点）で、すべての得点区分が基準点以上であることも必要です。`,
-      `The real test's pass mark is ${facts.passMark} of 180, and every score section must also reach its minimum.`)),
-    node('p', 'exam-official-note', tx(
-      `本試験の得点は項目応答理論による尺度得点（${ranges}）で、素点からは換算できません。この結果は合否の予測ではありません。`,
-      `Real scores are scaled by item response theory (${ranges}); a raw count cannot be converted into them. This is not a pass prediction.`)));
+      `The real test's pass mark is ${facts.passMark} of 180, and every score section must also reach its minimum.`)));
     main.append(box);
+  }
+  function appendPassages(parent, selected, question, official, place, before = null) {
+    const { form } = selected;
+    for (const reference of question.passages) {
+      // The controller projects whole passages during the test and exact references in the scored form.
+      const projected = reference?.format === 'kairo-assessment-passage';
+      if (!projected && reference?.kind !== 'passage') continue;
+      const passage = form.passages.find(row => row.id === reference.id &&
+        row.revisionId === reference.revisionId && row.sha256 === reference.sha256);
+      if (!passage) continue;
+      const text = node('section', 'exam-passage'); text.lang = 'ja';
+      if (place && ['short-reading', 'mid-reading'].includes(place.group.task) && place.group.passageIds.length > 1)
+        text.append(node('p', 'exam-passage-label', `（${place.group.passageIds.indexOf(reference.id) + 1}）`));
+      if (passage.title) {
+        const heading = official ? textNode('h3', '', passage.title, true) : node('h3', '');
+        heading.dataset.uiContent = 'learning';
+        if (!official) appendText(heading, passage.title, selected, question.id, 'passage');
+        text.append(heading);
+      }
+      // a real paper keeps its printed underlines, ruby and boxed numbers
+      const body = official ? textNode('p', '', passage.text, true) : node('p', '');
+      if (!official && place?.group.gaps) appendSegments(body, paperSegments(passage.text, { gaps: place.group.gaps }), place.number,
+        (into, value, stop) => appendText(into, value, selected, question.id, 'passage', stop));
+      else if (!official) appendText(body, passage.text, selected, question.id, 'passage');
+      text.append(body);
+      if (before) parent.insertBefore(text, before);
+      else parent.append(text);
+    }
   }
   function renderQuestion(main, selected) {
     const { form, attempt } = selected;
@@ -1320,8 +1344,8 @@ export function createAssessmentView(host) {
       ? tx('学習モード · 辞書と読みの確認', 'Study mode · lookup available')
       : tx('本番形式 · 時間制限あり · ヒントなし', 'Timed exam mode · no hints')));
     if (form.scope !== 'full-candidate') main.append(node('p', 'exam-scope-note', tx(
-      `${form.items.length}問の短縮練習 · 本試験の全科目ではありません`,
-      `${form.items.length}-question practice set · not a complete JLPT examination`)));
+      `練習・${form.items.length}問`,
+      `Practice set · ${form.items.length} questions`)));
     const official = officialOf(selected);
     if (official) main.append(officialBadge(official));
     if (!block) {
@@ -1430,22 +1454,7 @@ export function createAssessmentView(host) {
       appendText(instruction, layout.instruction, selected, question.id, 'instruction'); paperHeader.append(instruction);
     }
     paper.append(paperHeader);
-    for (const reference of question.passages) {
-      const passage = form.passages.find(row => row.sha256 === reference.sha256);
-      const text = node('section', 'exam-passage'); text.lang = 'ja';
-      if (place && ['short-reading', 'mid-reading'].includes(place.group.task) && place.group.passageIds.length > 1)
-        text.append(node('p', 'exam-passage-label', `（${place.group.passageIds.indexOf(reference.id) + 1}）`));
-      if (passage?.title) {
-        const heading = official ? textNode('h3', '', passage.title, true) : node('h3', '');
-        heading.dataset.uiContent = 'learning';
-        if (!official) appendText(heading, passage.title, selected, question.id, 'passage'); text.append(heading);
-      }
-      // a real paper keeps its printed underlines, ruby and boxed numbers
-      const body = official ? textNode('p', '', passage?.text || '', true) : node('p', '');
-      if (!official && place?.group.gaps) appendSegments(body, paperSegments(passage?.text || '', { gaps: place.group.gaps }), place.number, write('passage'));
-      else if (!official) appendText(body, passage?.text || '', selected, question.id, 'passage');
-      text.append(body); paper.append(text);
-    }
+    appendPassages(paper, selected, question, official, place);
     // A real paper's prompt opens with its own printed number box; the sheet adds none.
     const prompt = official ? textNode('p', 'mock-question exam-prompt', question.prompt, true)
       : node('p', place ? 'mock-question exam-prompt exam-paper-question' : 'mock-question exam-prompt');
@@ -1510,8 +1519,8 @@ export function createAssessmentView(host) {
     const flag = button(answer.flagged ? tx('目印を外す', 'Remove bookmark') : tx('あとで見直す', 'Bookmark for later'), 'exam-flag',
       () => command({ kind: 'flag', itemId: question.id, flagged: !answer.flagged }));
     flag.setAttribute('aria-pressed', String(answer.flagged)); flag.disabled = host.pending(); main.append(flag);
-    main.append(node('p', 'exam-bookmark-note', tx('不正解は目印なしでも、終了時に自動保存されます。',
-      'Wrong answers are saved automatically when you finish, with or without a bookmark.')));
+    main.append(node('p', 'exam-bookmark-note', tx('終えると、間違えた問題が保存されます。',
+      'Wrong answers are saved when you finish.')));
     const nav = node('div', 'mock-nav');
     if (index > 0) { const previous = button(tx('前へ', 'Previous'), 'exam-prev', () => command({ kind: 'visit', itemId: ids[index - 1] })); previous.dataset.examVisit = ids[index - 1]; nav.append(previous); }
     if (index + 1 < ids.length) { const next = button(tx('次へ', 'Next'), 'exam-next', () => command({ kind: 'visit', itemId: ids[index + 1] }), 'take'); next.dataset.examVisit = ids[index + 1]; nav.append(next); }
@@ -1556,11 +1565,12 @@ export function createAssessmentView(host) {
     table.append(list);
     if (entry.passMark) table.append(node('p', 'exam-official-pass', tx(`合格点 ${entry.passMark.total}点 / ${entry.passMark.maximum}点（尺度得点の合計）`,
       `Pass mark ${entry.passMark.total} of ${entry.passMark.maximum} (total of scaled scores)`)));
-    const note = node('p', 'exam-score-note exam-official-scale', tx('本試験の得点は項目応答理論による尺度得点（各0–60）で、素点からは換算できません。', 'Real JLPT scores are scaled by item response theory (0–60 per section); raw counts can’t be converted.')); note.lang = host.english() ? 'en' : 'ja';
-    table.append(note);
     main.append(table);
   }
-  function renderResult(main, selected) {
+  // The page shows this device's attempt alone, and a deletion elsewhere takes that attempt out of the selection.
+  // Anything else received changes nothing here, and drawing the page again would lose a tap on a word.
+  const reviewVersion = ({ attemptId, revisionId }) => `${attemptId} ${revisionId}`;
+  function renderResult(main, selected, previous) {
     const { form, attempt, score } = selected;
     const stopped = attempt.status === 'abandoned';
     const independence = host.independence?.(selected) || null;
@@ -1568,15 +1578,15 @@ export function createAssessmentView(host) {
     main.append(node('h1', 'view-title', stopped ? tx('中断した練習', 'Attempt stopped') : tx('結果', 'Your results')));
     const official = officialOf(selected);
     if (official) main.append(officialBadge(official));
-    if (stopped) main.append(node('p', '', tx('回答を保存しました。中断した結果は弱点の判定に使いません。', 'Your answers are saved. A stopped test won’t count toward your weak spots.')));
+    if (stopped) main.append(node('p', '', tx('答えは保存しました。', 'Your answers are saved.')));
     else {
       // an assisted answer was committed before its explanation opened; the headline says how many
       main.append(node('p', 'exam-score', tx(`${score.correct} / ${score.totalItems} 問正解`, `${score.correct} of ${score.totalItems} correct`) +
         (independence?.assistedCorrect ? tx(`（うち助けあり ${independence.assistedCorrect}）`, `, including ${independence.assistedCorrect} with help`) : '')));
-      main.append(node('p', 'exam-score-note', tx('この模試の正答数です。JLPT公式の換算点や合否予測ではありません。', 'This is your accuracy on this test, not an official JLPT score or pass prediction.')));
+      main.append(node('p', 'exam-score-note', tx('正解の割合です。JLPTの得点ではありません。', 'Correct answers, not a JLPT score.')));
       if (independence) main.append(node('p', 'exam-independence', independence.independent === null
-        ? tx(`問題ごとの助けの記録なし ${independence.answered - independence.assisted} · 助けあり ${independence.assisted} · 未回答 ${independence.unanswered}`,
-          `No item-level help recorded ${independence.answered - independence.assisted} · With help ${independence.assisted} · Unanswered ${independence.unanswered}`)
+        ? tx(`ヒントあり ${independence.assisted} ・未回答 ${independence.unanswered}`,
+          `With help ${independence.assisted} · Unanswered ${independence.unanswered}`)
         : tx(`自力 ${independence.independent} · 助けあり ${independence.assisted} · 未回答 ${independence.unanswered}`,
           `Independent ${independence.independent} · With help ${independence.assisted} · Unanswered ${independence.unanswered}`)));
       const counts = node('dl', 'exam-counts');
@@ -1600,8 +1610,6 @@ export function createAssessmentView(host) {
       const conditions = node('details', 'exam-conditions');
       conditions.append(node('summary', '', tx('受験時の状況', 'Test conditions')));
       conditions.append(node('p', '', attempt.mode === 'timed' ? tx('時間制限あり', 'Timed attempt') : tx('時間制限なし', 'Untimed practice')));
-      if (attempt.priorExposure === 'reported') conditions.append(honest('record'));
-      if (attempt.priorExposure === 'unknown') conditions.append(node('p', '', tx('以前に同じ問題を見たかどうか：未記録', 'Previous exposure: not recorded')));
       if (attempt.conditions.some(value => value !== 'assisted')) conditions.append(node('p', '', tx('途中の中断などを含む結果です。', 'Includes interruptions or changes to test conditions.')));
       if (independence?.assisted) conditions.append(node('p', '', tx(`辞書・解説を使った問題：${independence.assisted}問`,
         `Help used on ${independence.assisted} question${independence.assisted === 1 ? '' : 's'}`)));
@@ -1614,18 +1622,18 @@ export function createAssessmentView(host) {
           host.readingRelease?.(bundledReadingRelease) &&
           host.listedReading?.(followup.form, row.item, row.response)).length;
         if (listed) main.append(node('p', 'exam-bookmark-note', tx(
-          `採点の指定と異なる回答は${missed}件で、そのうち辞書に載っている別の読みは${listed}件です。目印の有無にかかわらず回答は保存しました。未回答は、言葉を知らないという判定には使いません。`,
-          `Responses that differed from the key · ${missed}. Other dictionary readings among them · ${listed}. Responses are saved with or without bookmarks. Unanswered questions indicate timing only.`)));
+          `間違い ${missed}。別の読みとしては正しい答え ${listed}。`,
+          `Wrong answers · ${missed}. Right for another reading · ${listed}.`)));
         else main.append(node('p', 'exam-bookmark-note', tx(
-          `不正解${missed}問の記録を保存しました。目印の有無に関わらず、関連する言葉や文法との次の出会いに引き継ぎます。未回答は、言葉を知らないという判定には使いません。`,
-          `${missed} wrong answers saved, with or without bookmarks. Related words and grammar can reappear in later study. Unanswered questions are pacing evidence, not vocabulary weaknesses.`)));
+          `間違えた${missed}問を保存しました。その言葉は学習にまた出ます。`,
+          `${missed} wrong answers saved. Their words come back in study.`)));
         const historical = followup.actions.filter(row => row.status === 'added').length;
         const { currentCount, removableCount } = host.removableAdditions?.(followup) ||
           { currentCount: historical, removableCount: historical };
         main.append(node('p', 'exam-followup', currentCount ? tx(`${currentCount}件を保存しました。「今日」で復習する項目を選べます。`,
           `${currentCount} follow-ups saved. Choose which ones to start from Today.`) : official
           ? tx('結果をこの端末に保存しました。', 'Results saved on this device.')
-          : tx('結果を保存しました。先生との学習にも引き継がれます。', 'Results saved for your next study session with Sensei.')));
+          : tx('結果を保存しました。', 'Results saved.')));
         if (followup.status === 'pending-mapping') main.append(node('p', '', tx('\u4E00部の復習カードを準備中です。結果は保存済みです。', 'Some review cards still need preparation. Your results are safely saved.')));
         if (removableCount) main.append(button(tx('自動追加を取り消す', 'Undo automatic additions'), 'exam-undo-additions', async () => {
           if (!owned() || host.pending()) return; const generation = lifecycle;
@@ -1641,24 +1649,23 @@ export function createAssessmentView(host) {
       if (official) main.append(node('p', 'exam-status exam-official-private', tx('本物の問題は、先生とは復習できません。', 'Real questions can’t be reviewed with Sensei.')));
       else main.append(button(tx('先生と復習する', 'Review with Sensei'), 'exam-sensei', () => host.sensei(attempt.attemptId)));
     }
+    const version = reviewVersion(attempt);
+    const prior = previous?.version === version ? previous.answers : null;
+    const answers = new Map();
+    reviewOpen = { main, attemptId: attempt.attemptId, version, answers };
+    let places;
     for (const result of score.items) {
       const question = form.items.find(row => row.id === result.itemId);
       const details = node('details', `exam-answer ${result.result}`);
       details.dataset.examItem = result.itemId;
-      const isLinked = linked && linked.attemptId === attempt.attemptId && linked.itemId === result.itemId;
-      if (isLinked && linked.details.open) {
-        details.open = true;
-        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
-      } else if (isLinked) {
-        linked = null;
-      } else if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
+      // The native open flag changes before toggle is delivered. Read the
+      // previous node itself if a late save redraws this same attempt.
+      answers.set(result.itemId, details);
+      if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
         // arrived from "return to this sentence": this question, open and in view, once
         details.open = true; focusItemId = null;
-        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
         requestAnimationFrame(() => details.scrollIntoView({ block: 'center' }));
-      } else if (linked && linked.attemptId !== attempt.attemptId) {
-        linked = null;
-      }
+      } else if (prior?.get(result.itemId)?.open) details.open = true;
       const helped = assistedItem(result.itemId);
       if (helped) details.dataset.examAssisted = 'true';
       const plain = official ? paperPlain : text => text;
@@ -1675,6 +1682,18 @@ export function createAssessmentView(host) {
       const sourcePrompt = official ? textNode('p', 'exam-result-prompt', question.prompt, true) : node('p', 'exam-result-prompt');
       if (!official) questionText(sourcePrompt, question.prompt, selected, question.id, 'prompt');
       details.append(sourcePrompt);
+      if (question.passages.length) {
+        // Build the lookup spans only for an open answer. A linked answer opens before its first scroll.
+        const showPassages = () => {
+          if (!details.open) return;
+          details.removeEventListener('toggle', showPassages);
+          if (paperMode(selected) && !places)
+            places = new Map(form.timingBlocks.flatMap(block => [...paperLayout(form, block.id).byItem]));
+          appendPassages(details, selected, question, official, places?.get(question.id), sourcePrompt);
+        };
+        if (details.open) showPassages();
+        else details.addEventListener('toggle', showPassages);
+      }
       const response = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
       appendText(response, selectedOption || '', selected, question.id, 'choice'); details.append(response);
       const variant = !official && result.result === 'incorrect' && question.response.kind === 'selected' &&
@@ -1690,7 +1709,7 @@ export function createAssessmentView(host) {
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; linked = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; reviewOpen = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
@@ -1710,13 +1729,20 @@ export function createAssessmentView(host) {
     main.append(card);
   }
   return {
+    reviewUnchanged() {
+      if (!reviewOpen?.main.isConnected) return false;
+      const current = host.selection(reviewOpen.attemptId);
+      return !!current && reviewVersion(current.attempt) === reviewOpen.version;
+    },
     render(main) {
+      const previous = reviewOpen;
+      reviewOpen = null;
       if (focusAfterRender) {
         // applied after the rebuilt room is in the document; a missing target is a no-op
         const target = focusAfterRender; focusAfterRender = null;
         requestAnimationFrame(() => document.querySelector(target)?.focus());
       }
-      if (!owned()) { linked = null; stopAudio(); renderUnowned(main); return true; }
+      if (!owned()) { stopAudio(); renderUnowned(main); return true; }
       if (legacyOpen) {
         main.append(button(tx('模試に戻る', 'Back to mock tests'), 'exam-close-legacy', () => { legacyOpen = false; refresh(); }));
         return false;
@@ -1738,7 +1764,7 @@ export function createAssessmentView(host) {
       else if (historyOpen) renderHistory(main);
       else if (current) {
         if (current.attempt.status === 'in-progress') renderQuestion(main, current);
-        else { main.dataset.examAttempt = current.attempt.attemptId; renderResult(main, current); }
+        else { main.dataset.examAttempt = current.attempt.attemptId; renderResult(main, current, previous); }
       }
       else renderCatalog(main);
       return true;
@@ -1746,7 +1772,7 @@ export function createAssessmentView(host) {
     open(attemptId, itemId) {
       if (confirmation?.kind === 'start') host.clearStartNotice?.();
       undoToken += 1; if (owned() && notice === undoNotice) notice = null;
-      selectedId = attemptId; linked = null; focusItemId = itemId || null; whyOpenItemId = null;
+      selectedId = attemptId; reviewOpen = null; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }
     },
@@ -1760,7 +1786,7 @@ export function createAssessmentView(host) {
         void command({ kind: 'tick' });
     },
     async interrupt() { cancelPendingPlayback(); await suspendAudio(); if (!owned()) return false; return host.action({ kind: 'interruption', reason: 'background' }); },
-    async suspend() { linked = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
-    dispose() { lifecycle += 1; linked = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
+    async suspend() { reviewOpen = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
+    dispose() { lifecycle += 1; reviewOpen = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
   };
 }

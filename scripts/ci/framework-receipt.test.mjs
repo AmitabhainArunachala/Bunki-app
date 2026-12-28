@@ -438,9 +438,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [376, 376],
-    replay: [3, 376],
-    export: [1, 376],
+    vitest: [380, 380],
+    replay: [3, 380],
+    export: [1, 380],
     e2e: [13, 13],
     'corpus-pytest': [16, 20],
     'reading-facets': [1, 1],
@@ -454,12 +454,13 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
   ]);
   for (const mixed of ['test_snow.py', 'test_kanji_data.py', 'test_yasashii.py'])
     assert(corpus.files.includes(`corpus/tests/${mixed}`), mixed);
-  // The files behind the last change of the numbers above, by name: a count alone would accept any four others.
+  // The files behind the last change of the numbers above, by name: a count alone would accept any others.
   for (const added of [
     'tools/day-articles-shelf.test.mjs',
     'tools/day-articles/day.test.mjs',
     'tools/journey-after-restore.test.mjs',
     'tools/public-shelf.test.mjs',
+    'tools/review-paired-passages.test.mjs',
   ])
     assert(frameworkGateRoster('vitest').files.includes(added), added);
   assert(corpus.files.includes('corpus/tests/test_day_mint.py'));

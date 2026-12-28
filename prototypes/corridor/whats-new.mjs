@@ -20,6 +20,26 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'paper-passages',
+    ja: '模試の本文をもう一度',
+    en: 'Reread a passage after a practice test',
+    lineJa: '模試の見直しで問題を開くと、自分の解答と一緒に本文も読めます。',
+    lineEn: 'Open a question after a practice test to read the passage alongside your answer.',
+    go: '?room=dojo&pl=paper-passages',
+    arrive: { press: 'button.study-door[data-study-door="mock"]' },
+    land: { see: '.assessment-room' },
+  },
+  {
+    id: 'reader-sentence',
+    ja: 'ことばのカードで、文を最後まで',
+    en: 'Read the whole sentence on a word card',
+    lineJa: '「郊外」をカードが開くまでタップして、「この文を学ぶ」を押してみてください。文の最後まで下のバーの上に収まり、読みの横の点にもゆとりができました。',
+    lineEn: 'Tap 郊外 until its card opens, then choose “Study this sentence”. The whole sentence fits above the bottom bar, with room between the dot and the reading.',
+    go: '?read=global-voices%3A2026-09-28-65726&pl=reader-sentence',
+    arrive: { show: true },
+    land: { see: '#reader .tok[data-index="1"][data-word="郊外"]' },
+  },
+  {
     id: 'words-grammar',
     ja: '文法から戻ったときの位置',
     en: 'Back from Grammar',
@@ -28,6 +48,16 @@ export const ROWS = Object.freeze([
     go: '?room=search&pl=words-grammar',
     arrive: { press: '#words-grammar' },
     land: { see: 'main [data-glevel][aria-pressed="true"]' },
+  },
+  {
+    id: 'saving-word',
+    ja: 'ことばの保存に時間がかかるとき',
+    en: 'When saving takes a moment',
+    lineJa: '「工夫」の保存先を選んでみましょう。時間がかかるときは「保存しています…」と表示されます。',
+    lineEn: 'Choose where to save 工夫. If it takes a moment, you’ll see “Saving…” until it’s done.',
+    go: '?read=bunki-read-n2-forgetting-curve&word=%E5%B7%A5%E5%A4%AB&pl=saving-word',
+    arrive: { press: '#sheet-take:not(:disabled)' },
+    land: { see: '#vocabulary-list-popover.is-chooser .save-place.is-review' },
   },
   {
     id: 'guide-examples',
@@ -286,6 +316,15 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet' },
   },
   {
+    id: 'shelf-date',
+    ja: '本棚の日付と記事数が読みやすく',
+    en: 'A clearer date and article count',
+    lineJa: '本棚の上の日付と記事数が、背景の絵に重なっても読みやすくなりました。「歩く」を検索したときの読みや、ことばのつながりを示す図の下の説明も、前よりはっきり見えます。',
+    lineEn: 'Look at the date and article count above the first story. They stand out more clearly against the picture. The reading for 歩く in search and the key under the word web are easier to read too.',
+    go: '?room=shelf',
+    land: { see: '#shelf-body .shelf-dateline' },
+  },
+  {
     id: 'one-look',
     ja: '選んだ色が、どこにも届く',
     en: 'The look you choose reaches everywhere',
@@ -465,5 +504,15 @@ export const ROWS = Object.freeze([
     go: '?read=mext%3Ab_menu-houdou-2025-mext_00009&pl=latin-spaces',
     arrive: { show: true },
     land: { see: '#reader .tok[data-index="9"]' },
+  },
+  {
+    id: 'joined-words',
+    ja: '「お父さん」はひとつのことば',
+    en: 'お父さん is one word',
+    lineJa: 'この話の「お父さん」を押してみてください。「おとうさん」と読むひとつのことばとして開きます。「お礼」「兄さん」「皆さん」など、ほかの十三のことばも同じです。',
+    lineEn: 'Tap お父さん in this story. It opens as one word, read おとうさん. So do お礼, 兄さん, 皆さん and ten more.',
+    go: '?read=aozora%3A046605&pl=joined-words',
+    arrive: { show: true },
+    land: { see: '#reader .tok[data-index="702"][data-index-end="704"]' },
   },
 ]);

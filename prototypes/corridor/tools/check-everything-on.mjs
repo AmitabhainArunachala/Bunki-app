@@ -391,7 +391,7 @@ async function worldcraftFrom(page, doorName, kanji) {
   await craft.click();
   await page.locator('#worldcraft-dialog [data-worldcraft-action="assemble"]').waitFor({ timeout: 20000 });
   const says = await text(page, '#worldcraft-dialog', 500);
-  must(/Nothing here is saved to your record/.test(says), `the builder does not say that nothing is saved: ${says.slice(0, 200)}`);
+  must(/Kept characters last until you reload\./u.test(says), `missing duration for kept characters: ${says.slice(0, 200)}`);
   return { label, words };
 }
 await door('worldcraft', 'on 職 the builder opens, puts the parts together, keeps the build and returns', async ({ page }) => {

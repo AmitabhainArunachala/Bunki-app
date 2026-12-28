@@ -83,7 +83,7 @@ describe('the encounter trail after a drill undo', () => {
     ]);
     expect(t.met).toBe(2);
     expect(t.counts).toEqual({ tap: 1, dojo: 1 });
-    expect(t.lines[2]).toBe('1 practice record — evidence, not mastery');
+    expect(t.lines[2]).toBe('1 practice record');
   });
 
   it('in Japanese the taken-back line reads 道場の稽古を取り消した', () => {

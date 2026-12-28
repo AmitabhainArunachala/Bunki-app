@@ -25,7 +25,7 @@ import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji,
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs, refreshWordFooter } from './modules/word-sheet.mjs';
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
-import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
+import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
@@ -4549,7 +4549,6 @@ if (typeof window !== 'undefined') window.__BUNKI_SEAL_CAPTION__ = sealCaption;
  * text was made is never one of them (S, John 2026-10-16: no "made by AI" in the learner's app). */
 const NOTE_TEXT = Object.freeze({
   guide: ['目安です。公式の一覧ではありません。', 'A guide, not the official list.'],
-  record: ['ここでの答えは記録に残ります。', 'What you answer here is kept.'],
 });
 /** One visible, accessible label in the chosen interface language. */
 function biLabel(tag, cls, ja, en) {
@@ -7029,10 +7028,6 @@ function signalRows(grading) {
       name: '国語研語彙',
       en: 'NINJAL pair',
       value: tx('未測定', 'not measured'),
-      hint: tx(
-        'この版の構築環境から国語研基盤に到達できず、未測定のまま示す（偽の数値は出さない）',
-        'the NINJAL substrate was unreachable from this build environment — shown as unmeasured, never faked',
-      ),
       fill: 0,
       na: true,
     });
@@ -7040,7 +7035,7 @@ function signalRows(grading) {
   return rows;
 }
 
-function renderSignals(grading, { compact = false } = {}) {
+function renderSignals(grading) {
   const wrap = el('div');
   const ordinals = grading.disagreement.detail.ordinals || {};
   const values = Object.values(ordinals);
@@ -7060,18 +7055,10 @@ function renderSignals(grading, { compact = false } = {}) {
         track.append(fill);
         line.append(track, el('span', 'sig-val', row.value));
       }
-      line.title = row.hint;
+      if (row.hint) line.title = row.hint;
       box.append(line);
     }
     wrap.append(box);
-    const foot = el('div', 'shelf-meta');
-    foot.style.marginTop = '8px';
-    foot.append(el('span', null, tx('信号は別々に。平均しない。', 'Signals stay separate — never averaged.')));
-    if (grading.disagreement.flag) {
-      foot.append(el('span', 'disagree-tag', tx(`指標のずれ ${grading.disagreement.detail.max_gap}段`,
-        `the measures differ by ${grading.disagreement.detail.max_gap} step(s)`)));
-    }
-    wrap.append(foot);
   } else {
     const box = el('div', 'band');
     const scale = el('div', 'band-scale');
@@ -7096,8 +7083,8 @@ function renderSignals(grading, { compact = false } = {}) {
           'span',
           null,
           tx(
-            `不確実 — 3信号が ${grading.disagreement.detail.max_gap} 段ずれている`,
-            `uncertain — the 3 signals are ${grading.disagreement.detail.max_gap} step(s) apart`,
+            `レベルは不確か`,
+            `Level uncertain`,
           ),
         ),
       );
@@ -7106,16 +7093,6 @@ function renderSignals(grading, { compact = false } = {}) {
     wrap.append(box);
   }
 
-  if (!compact) {
-    const note = el('div', 'note');
-    note.textContent = tx(
-      '#58 で測定済み：jreadability はやさしい日本語を「易しくない」と採点する（符号が逆、2 seed で再現）。' +
-        'だから単一の数値は出さない。',
-      'Measured on #58: jreadability grades Easy-Japanese as "not easy" (sign inverted, reproduced on 2 seeds). ' +
-        'That is why no single number is shown.',
-    );
-    wrap.append(note);
-  }
   return wrap;
 }
 
@@ -8283,8 +8260,8 @@ function renderSourceReferenceDetail(container, id) {
   link.id = 'source-reader-original';
   container.append(title, el('p', 'feed-meta source-inbox-url', capture.encounterUrl), link,
     el('p', 'feed-meta', `${tx('保存した日', 'Captured')}: ${feedDate(capture.capturedAt)}`),
-    el('p', 'intro', tx('残したリンクを開ける。本文や字幕は取得していない。',
-      'Your saved link is ready to open. No article text or captions have been retrieved.')));
+    el('p', 'intro', tx('リンクを開けます。',
+      'Your link is ready to open.')));
 }
 function refreshSourceReferenceSurfaces() {
   refreshSourceInboxSources?.();
@@ -8410,8 +8387,8 @@ function renderSourceInboxEntries(main, inbox) {
   const heading = el('h2', 'source-inbox-heading', tx(`残したもの · ${entries.length}`, `Kept sources · ${entries.length}`));
   heading.tabIndex = -1; heading.id = 'source-inbox-kept';
   main.append(heading);
-  if (!entries.length) main.append(el('p', 'teacher-note', tx('文章はオフラインでも読める。リンクだけでも残せる。復習は増えない。',
-    'Saved text can be read offline. A link alone works too. Capturing adds no reviews.')));
+  if (!entries.length) main.append(el('p', 'teacher-note', tx('保存した文章はオフラインでも読めます。リンクだけでも保存できます。',
+    'Saved text can be read offline. A link alone works too.')));
   const shown = S.sourceInboxShown || 40;
   for (const capture of entries.slice(0, shown)) {
     const article = capture.candidate.article, row = el('article', 'feed-entry source-inbox-entry');
@@ -8867,7 +8844,7 @@ function renderPageLight(main, load = async () => Object.assign({},
     if (!current()) return;
     pageLightController?.destroy();
     pageLightController = null;
-    const message = el('p', '', tx('この二つの文をもう一度確認できませんでした。', 'We couldn’t verify these two passages again.'));
+    const message = el('p', '', tx('この二つの文章は今は開けません。', 'These two passages can’t be opened now.'));
     message.setAttribute('role', 'status');
     if (!live()) { host.replaceChildren(leave); leave.focus(); return; }
     const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
@@ -9336,8 +9313,8 @@ function appendListeningLink(main, url, seconds, id) {
   const control = publisherLink(link.timestampLink ? tx(`${time} から元の動画を開く ↗`, `Open source at ${time} ↗`)
     : tx(`元の音声・動画を開く ↗（${time} から）`, `Open source ↗ · resume at ${time}`), link.url, 'publisher-original');
   control.id = id; main.append(control);
-  if (!link.timestampLink) main.append(el('p', 'teacher-note', tx('元のアプリで、この時間まで移動する。再生位置は自動では変わらない。',
-    'In the original player, move to the saved time. This link does not seek automatically.')));
+  if (!link.timestampLink) main.append(el('p', 'teacher-note', tx('プレーヤーで、保存した時間まで進めてください。',
+    'Move to the saved time yourself in the player.')));
 }
 function renderListeningSource(main, saved) {
   const module = sourceInboxModule, inbox = module.parseSourceInbox(S.sourceInbox);
@@ -9366,8 +9343,8 @@ function renderListeningSource(main, saved) {
     form.append(kindLabel, kind);
     const creator = listeningField(form, 'listening-creator', tx('チャンネル・制作者（省略可）', 'Channel or creator (optional)')); creator.maxLength = 500;
     const save = el('button', 'chip', tx('聞く出典として保存', 'Save listening source')); save.type = 'submit'; save.id = 'listening-register-save'; save.disabled = !recordWritable();
-    const status = el('p', 'teacher-note', tx('リンクはそのまま残る。動画・音声・字幕は取得しない。',
-      'Your original link stays intact. No video, audio or captions are retrieved.')); status.setAttribute('role', 'status');
+    const status = el('p', 'teacher-note', tx('保存されるのはリンクだけです。動画は保存されません。',
+      'Only the link is saved, not the video.')); status.setAttribute('role', 'status');
     form.addEventListener('submit', async (event) => {
       event.preventDefault(); if (save.disabled || !recordWritable()) return;
       const epoch = recordEpoch, input = { sourceId: saved.id, kind: kind.value, creator: creator.value }; save.disabled = true;
@@ -9430,8 +9407,8 @@ function renderListeningExcerptForm(section, saved, listening) {
   const module = sourceInboxModule, state = listeningExcerptDraft(saved.id);
   const panel = el('details', 'listening-panel'); panel.id = 'listening-excerpt-panel'; panel.open = !!state.draft;
   panel.append(el('summary', '', tx('字幕・書き起こしの抜粋を残す', 'Keep a transcript excerpt')));
-  panel.append(el('p', 'teacher-note', tx('自分で用意した文章を確認・修正してから保存する。入力した時刻と出典を一緒に残す。字幕は自動取得しない。',
-    'Paste text you supply, check it and correct it before saving. Keep its source and the time you enter. Captions are not retrieved automatically.')));
+  panel.append(el('p', 'teacher-note', tx('文章を貼り付け、直してから保存します。',
+    'Paste the text and correct it before saving.')));
   const form = el('form', 'listening-form'); form.id = 'listening-excerpt-form';
   const initial = state.draft?.input || { text: '', start: listening.position ? module.formatMediaTime(listening.position.seconds) : '', end: '' };
   const start = listeningField(form, 'listening-excerpt-start', tx('抜粋の開始時刻', 'Excerpt starts at'), initial.start); start.maxLength = 20; start.placeholder = '1:13';
@@ -9446,7 +9423,7 @@ function renderListeningExcerptForm(section, saved, listening) {
     save.disabled = state.pending || !recordWritable() || !body.value.trim() || !start.value.trim();
     status.textContent = state.error ? tx('下書きを端末に保存できない。閉じる前に文章と時刻をコピーする。',
       'This draft could not be saved on this device. Copy the text and times before closing.')
-      : tx('下書きはこの端末に残る。保存しても復習は増えない。', 'Your draft stays on this device. Saving creates no reviews.');
+      : tx('下書きはこの端末にあります。', 'Draft on this device.');
   };
   const remember = () => {
     const input = { text: body.value, start: start.value, end: end.value };
@@ -9524,8 +9501,6 @@ function renderListeningTranscript(main, saved, transcript) {
     link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
   actions.append(parent, download); main.append(actions);
-  main.append(el('p', 'teacher-note', tx('字幕の時刻は、用意した内容に基づく。改行は読みやすく統一し、書式タグは文字のまま表示する。元の字幕も保存している。',
-    'Times come from the transcript you supplied. Line endings are unified for reading; formatting tags stay as text. The original transcript is kept too.')));
   const index = el('details', 'listening-panel'); index.id = 'transcript-cues';
   index.append(el('summary', '', tx('字幕の時刻から読む', 'Read from a caption time')));
   let shown = 0;
@@ -9582,7 +9557,7 @@ function renderTranscriptImportForm(section, saved) {
     save.disabled = preview.disabled || state.preview?.revision !== state.draft?.revision;
     status.textContent = state.loading ? tx('字幕ファイルを開いている…', 'Opening the subtitle file…')
       : state.error ? tx('下書きを端末に保存できない。閉じる前に文章をコピーするか、元のファイルを残す。', 'This draft could not be saved on this device. Copy the text or keep the original file before closing.')
-        : tx('下書きはこの端末に残る。字幕を保存しても復習は増えない。', 'Your draft stays on this device. Saving a transcript creates no reviews.');
+        : tx('下書きはこの端末にあります。', 'Draft on this device.');
   };
   const remember = (input) => {
     if (JSON.stringify(state.draft?.input) === JSON.stringify(input)) return;
@@ -9693,8 +9668,8 @@ function renderSourceReading(main) {
         'Your file reference is saved. Choose the same file to extract its text.')));
       renderFileIntake(main, saved); return;
     }
-    main.append(el('p', 'intro', tx('リンクを残した。本文や字幕は取得していない。元のリンクから続きを読める。',
-      'Your link is saved. No article text or captions have been retrieved. Open the source to continue.'))); return;
+    main.append(el('p', 'intro', tx('リンクを保存しました。元のページを開いて続けます。',
+      'Link saved. Open the source to continue.'))); return;
   }
   const body = el('div', 'publisher-body', article.body.text); body.id = 'source-reader-body'; body.lang = 'ja';
   body.setAttribute('aria-labelledby', title.id); main.append(body);
@@ -9993,8 +9968,8 @@ async function refreshFeedSources(onlyId = null) {
 
 function feedSourceStatus(source) {
   if (source.mode === 'publisher-window') return tx('出版社のサイトで読む。', 'Read on the publisher’s site.');
-  if (!feedReader.available) return tx('見出しの取得は Mac アプリで利用できる。出版社のサイトはここから開ける。',
-    'Headlines are available in the Mac app. You can open the publisher’s site here.');
+  if (!feedReader.available) return tx('発行元のサイトを開いてください。',
+    'Open the publisher’s site.');
   if (feedReader.busy(source.id)) return tx('見出しを確認中…', 'Checking for headlines…');
   const view = feedReader.view(source.id);
   if (feedReader.error(source.id)) return tx('取得できなかった。もう一度試すか、出版社のサイトを開く。',
@@ -10029,8 +10004,8 @@ function renderFeedEntry(entry, reference = null) {
     ? `${tx('掲載', 'Published')} ${feedDate(entry.publishedAt)}`
     : tx('掲載日不明', 'Publication date unavailable')));
   row.append(el('p', 'feed-location', tx('出版社のサイトで読む ↗', 'Read on publisher site ↗')));
-  if (!entry) row.append(el('p', 'feed-meta', tx('リンクを保存している。記事本文と見出しは端末に保存していない。',
-    'The link is saved. The article text and headline are not stored on this device.')));
+  if (!entry) row.append(el('p', 'feed-meta', tx('リンクを保存しました。',
+    'Link saved.')));
   const library = feedModule.parseFeedLibrary(S.feedLibrary);
   void (reference || library.savedReferences.find((item) => item.entryId === entry.id && item.publisherId === entry.publisherId && item.canonicalUrl === url));
   // S · keeping a story's link is the one Save (saveOne): Save, then Saved ✓ with Remove in its menu
@@ -10104,8 +10079,8 @@ function renderFeedResults() {
       : S.feedQuery ? tx('一致する見出しがない。', 'No headlines match your search.')
       : feedReader.available ? tx('まだ表示できる見出しがない。出典ごとの取得状況を確認するか、出版社のサイトを開く。',
         'No headlines are available yet. Check each source’s status or open a publisher below.')
-      : tx('このブラウザでは出版社のサイトを開いて読む。Mac アプリでは見出しも取得できる。',
-        'Open publishers below to read in this browser. The Mac app also fetches headlines.')));
+      : tx('下の発行元を開いてください。',
+        'Open a publisher below.')));
   }
   const shown = S.feedShown || 40;
   for (const entry of entries.slice(0, shown)) body.append(S.feedPanel === 'saved'
@@ -12469,14 +12444,17 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
+  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
     head, title, places, notice, choices, form, field, create, fresh, here, acts,
-    paint(busy) {
-      for (const button of choices) button.disabled = busy || !recordWritable();
-      create.disabled = busy || !recordWritable();
+    paint(busy, status = 'ok') {
+      for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
+      clearTimeout(timer);
+      notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
+      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -12589,18 +12567,13 @@ function openSaveChooser(node, label, invoker, { keep = null, saved = null, remo
     // the Save that opened the chooser, or the one drawn again under its name while it stood (adoptSaveMenuOwner)
     const names = saveNamesPlace(invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null);
     saveNewsQuiet = true;
-    chooser.notice.textContent = '';
     chooser.paint(true);
     let result;
     try { result = await placeWord(node, label, to, { keep, saved }); }
     catch { result = { status: 'failed' }; }
     finally { busy = false; savePickInFlight = false; saveNewsQuiet = false; }
-    if (result.status !== 'ok') {
-      if (!pop.isConnected) return;
-      chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-      chooser.paint(false);
-      return;
-    }
+    chooser.paint(false, result.status);
+    if (result.status !== 'ok') return;
     if (typed) chooser.clearTyped();
     if (pop.isConnected) closeVocabularyListPopover({ restoreFocus: true });
     const owner = invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null;
@@ -13673,17 +13646,17 @@ function placeFloating(card, r) {
   const pinnedRoom = !sentence && pinned < r.top && !card.dataset.chooserPin ? Math.min(floor, r.top - 10) - pinned : floor - pinned;
   const pinHolds = Number.isFinite(pinned) && pinned >= ceiling && pinnedRoom >= 96
     && (sentence || pinned < r.top || pinned >= r.bottom + 10);
-  // A long sentence is a full document card on a phone: the page carries its text and actions.
-  // Keep the short word card's fixed seat, and restore that reading position on Back.
-  // SAVE · P3-1: the pane's chooser never turns a floating pane into a page card (that moved the Save he pressed from
-  // 180 to 387 and ran the pane under the bottom bar): with the chooser open the pane holds its seat and scrolls inside
+  // Lift the head only to clear the quote. A chooser on a floating pane keeps that pane in place.
   const documentFlow = width <= 520 && sentence
     && (wasDocument || (!card.dataset.chooserPin && m.height > (pinHolds ? pinnedRoom : Math.max(roomAbove, roomBelow, 96))));
   if (documentFlow) {
     if (!wasDocument) card.dataset.flowScroll = String(window.scrollY);
+    const foot = card.querySelector('.mini-sentence-full')?.getBoundingClientRect().bottom - m.top;
+    const top = Number.isFinite(pinned) && Number.isFinite(foot)
+      ? Number(card.dataset.flowScroll) + Math.max(ceiling, Math.min(pinned, floor - foot)) : window.scrollY + r.bottom + 10;
     card.dataset.flow = 'document';
     card.style.left = `${Math.max(0, (width - m.width) / 2)}px`;
-    card.style.top = `${r.bottom + 10 + window.scrollY}px`;
+    card.style.top = `${top}px`;
     delete card.dataset.floatingTop;
     card.dataset.side = 'below';
     markCardMore(card);
@@ -14839,13 +14812,13 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
       if (busy) return;
       if (kept() && chooser?.here(to)) { choosing = false; paintMode(); showButton.focus({ preventScroll: true }); return; }
       busy = true;
-      chooser.notice.textContent = '';
       chooser.paint(true);
       let result;
       saveNewsQuiet = true;
       try { result = await placeWord(node, label, to); }
       catch { result = { status: 'failed' }; }
       finally { busy = false; saveNewsQuiet = false; }
+      chooser?.paint(false, result.status);
       if (!strip.isConnected) return;
       if (result.status === 'ok') {
         if (typed) chooser.clearTyped();
@@ -14856,9 +14829,6 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
         if (result.created) requestAnimationFrame(() => { if (anchor.isConnected) flySeal(anchor); });
         paintMode();
         showButton.focus({ preventScroll: true });
-      } else {
-        chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-        chooser.paint(false);
       }
     };
     const paintMode = () => {
@@ -16398,7 +16368,7 @@ function buildListenRow(p) {
   // A private recorded-only preview with a gap in its inventory keeps its row as one quiet line: no false speaker.
   if (live?.previewMissing && !live.active) {
     listenRow.className = 'listen-row preview-voice-caption';
-    const note = el('span', 'preview-voice-note', tx('この音声は未収録です。', 'No recording in this preview'));
+    const note = el('span', 'preview-voice-note', tx('録音はありません', 'No recording'));
     note.dataset.japaneseLookup = 'off';
     listenRow.append(note);
     return listenRow;
@@ -17265,7 +17235,7 @@ function renderReader(main) {
     returnScroll();
   });
   about.append(details);
-  if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading, { compact: true }));
+  if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading));
   // the level, the source with its licence and the way to the level's measure stand open at the foot of every text, as
   // they did before the night: a text's credit is not something a reader should have to look for. The fold stays for
   // the reader who wants the foot short; closed once, it stays closed for the visit.
@@ -17667,10 +17637,10 @@ function renderSrsPrefs(main, { open = false, presetsOnly = false } = {}) {
         'card-kind',
         srsCustom.basedOnReviews
           ? tx(
-              `復習の予定は自分の記録（${srsCustom.basedOnReviews} 回の復習）で調整済み`,
-              `scheduling tuned from your own record (${srsCustom.basedOnReviews} reviews)`,
+              `自分の復習${srsCustom.basedOnReviews}回に合わせています`,
+              `Fitted to your own ${srsCustom.basedOnReviews} reviews`,
             )
-          : tx('復習の予定は自分の記録で調整済み', 'scheduling tuned from your own record'),
+          : tx('自分の復習に合わせています', 'Fitted to your own reviews'),
       ),
     );
   }
@@ -20908,19 +20878,19 @@ const M4_COPY = Object.freeze({
   'Q-03': ['職業・知識・組織の三つのことばの読みを答え、それぞれ確かめて、答えられたかどうかを選びます。', 'Answer the reading of all three words — 職業, 知識, 組織 — check each one, and say whether you knew it.'],
   'Q-04': ['読んでいた文から：', 'From the sentence you were reading:'],
   'Q-05': ['クエストを始める', 'Start quest'],
-  'Q-06': ['このクエストを終えても、それだけで復習が記録されるわけではありません。答えられたかどうかを選ぶたびに、その答えが復習に記録されたかどうかが表示されます。', 'Finishing this quest doesn’t save a review by itself. Each time you say whether you knew an answer, you’ll see whether it was recorded for review.'],
+  'Q-06': ['一語ごとに、わかったかどうかを選びます。', 'Say after each word whether you knew it.'],
   'Q-07': ['クエストはそのまま残っています。ことば「職業」から、または「レッスン」から再開できます。', 'Your quest is kept. Resume it from the word 職業 or from Lessons.'],
   'Q-08': ['進行中のクエスト · 職・識・織', 'Quest in progress · 職・識・織'],
   'Q-08b': ['再開', 'Resume'],
   'Q-09': ['3語のうち${n}語を終えました', '${n} of 3 words done'],
   'Q-10': ['このクエストをやめる', 'End this quest'],
-  'Q-11': ['やめても不利になることはなく、復習にも影響しません。ただし、このクエストは再開できなくなり、新しいクエストははじめからになります。', 'Ending it adds no penalty and changes no review. You can’t resume this quest afterwards; a new one starts from the beginning.'],
+  'Q-11': ['終えると、続きからは再開できません。', 'You can’t resume it afterwards.'],
   'Q-11b': ['やめる · 続ける', 'End it · Keep going'],
   'Q-12': ['クエストを終えました：三つのことばすべてに答えて確かめ、答えられたかどうかを選びました。', 'Quest done: you answered and checked all three words, and said whether you knew each.'],
   'Q-14': ['この文で「職業」がどの意味かは、まだ確認されていません。', 'Bunki hasn’t yet confirmed which meaning 職業 has in this sentence.'],
   // Q-15r replaces Q-15 (W12 2000; lead 2005; stand-in 2005 and Grok 2010 PASS): true with or without a practice in progress
-  'Q-15r': ['練習の途中経過は、読み込み直したりアプリを閉じたりすると残らないため、最初のことばから始めます。記録済みの復習はそのまま残ります。', 'Practice in progress isn’t kept when you reload or close the app, so this set starts from the first word. Reviews already recorded stay as they are.'],
-  'Q-16': ['答えられたかどうかを選んでください。選ぶと、クエストの進み具合に反映されます。復習に記録されるのは、札の復習の時期が来ているときだけです。', 'Say whether you knew it; this counts toward the quest. A review is recorded only when the card is due.'],
+  'Q-15r': ['最初の言葉から始まります。', 'This set starts from the first word.'],
+  'Q-16': ['わかったかどうかを選んでください。', 'Say whether you knew it.'],
   'Q-17': ['いまはクエストを始めたり続けたりできません。練習はこのまま続けられます。', 'Quests can’t be started or continued right now. Practice still works.'],
   'Q-18': ['答えられたかどうかを選んでいないことばがあるため、クエストはまだ終わっていません。', 'You didn’t say whether you knew one of the words, so the quest isn’t finished yet.'],
   'Q-18b': ['三つのことばをもう一度練習する', 'Practise the three words again'],
@@ -21305,7 +21275,6 @@ function renderKanjiCourse(main) {
           redraw();
         });
       actions.append(retry);
-      actions.append(el('p', 'fine', tx('記録からの練習では、元の点数は変わりません。', 'Retrying checks from your record keeps the original scores.')));
     }
     intro.append(actions);
     main.append(intro);
@@ -21432,8 +21401,8 @@ function renderKanjiCourse(main) {
       } else {
         // W12 2000 L1: with no hook, K-20 stays beside Q-16, so the self-check never reads as if it could record
         if (hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('答えを確認しましたか。既存の復習カードに記録する場合だけ選んでください。',
-          'Check your answer. Choose below only to record this attempt on an existing review card.')));
+        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。',
+          'Did you know it?')));
         if (result.status === 'correct') main.append(button('kanji-course-self-knew', '答えられた・復習に記録', 'I knew it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'knew')));
         main.append(button('kanji-course-self-missed', '答えられなかった・復習に記録', 'I missed it — record for review',
@@ -21537,13 +21506,11 @@ function renderKanjiCourse(main) {
       `${counts.wrong} incorrect · ${counts.revealed} revealed · ${counts.skipped} skipped`,
     )));
   }
-  main.append(el('p', 'fine', tx('この回の練習結果です。習得・長期記憶を示す点数ではありません。', 'These results describe this practice session. They do not establish mastery or long-term retention.')));
   if (visit.run.schemaVersion === 2) {
     const assisted = result.results.filter((row) => row.assisted).length;
-    main.append(el('p', 'fine', tx(`ヘルプを使った回答：${assisted}件。詳細はこの練習中だけ保持します。`,
-      `Answers with help: ${assisted}. Detailed help history lasts for this session only.`)));
+    main.append(el('p', 'fine', tx(`ヒントを使った答え：${assisted}`,
+      `Answers with help: ${assisted}`)));
   }
-  if (visit.run.mode === 'repair') main.append(el('p', 'fine', tx('復習練習は元のコース点数を書き換えません。', 'Repair practice keeps the original unit scores.')));
   if (!visit.saved) {
     main.append(button('kanji-course-keep-result', 'この練習結果を記録', 'Keep this practice result', async () => {
       const completedRun = visit.run;
@@ -21570,7 +21537,7 @@ function renderKanjiCourse(main) {
     });
     if (!visit.saved && result.results.some((row) => row.status === 'correct' || row.status === 'wrong')) {
       repair.disabled = true;
-      const reason = el('p', 'fine', tx('元の結果を記録すると、まちがえた目標だけを練習できます。', 'Keep the original result to start repair practice.'));
+      const reason = el('p', 'fine', tx('まず結果を保存すると、間違えたものを練習できます。', 'Save the result first, then practise the missed ones.'));
       reason.id = 'kanji-course-repair-reason';
       repair.setAttribute('aria-describedby', reason.id);
       main.append(reason);
@@ -21770,14 +21737,7 @@ function renderLessons(main) {
   // stands in the observation ledger; 覚える is a quiet choice, per word
   // or all at once, and choosing nothing adds nothing.
   main.append(el('h1', 'view-title', tx(`${run.correct} / ${run.words.length}`, `${run.correct} of ${run.words.length}`)));
-  // K08 · the lesson's earlier score stays named; a run of the missed ones leaves the score as it was
-  if (run.missedOnly) {
-    const kept = S.lessonsDone?.[run.id];
-    const line = el('p', 'gloss lesson-score-kept', kept
-      ? tx(`まちがえた分だけの稽古。レッスンの点数は ${kept.score} / ${kept.total} のまま。`, `Practice on the missed ones only — the lesson's score stays ${kept.score} of ${kept.total}.`)
-      : tx('まちがえた分だけの稽古。レッスンの点数は変わらない。', 'Practice on the missed ones only — the lesson\'s score does not change.'));
-    main.append(line);
-  } else if (run.previous) {
+  if (!run.missedOnly && run.previous) {
     main.append(el('p', 'gloss lesson-score-before', tx(`前回は ${run.previous.score} / ${run.previous.total}`, `Last time ${run.previous.score} of ${run.previous.total}`)));
   }
   main.append(
@@ -21909,13 +21869,13 @@ let assessmentReconcilePending = false, assessmentReconcileLast = 0;
 async function performAssessmentReconciliation() {
   const epoch = recordEpoch;
   if (assessmentReconcilePending || !recordWritable(epoch) || !assessmentReceivedModule) return false;
-  const state = recordApp.current();
-  if (state.status !== 'active') return false;
-  if (!(state.snapshot.assessmentResultViewsV2 || []).length && state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+  const { status, snapshot } = recordApp.current();
+  if (status !== 'active') return false;
+  if (!snapshot.assessmentResultViewsV2?.length && snapshot.assessmentReconciliation?.state !== 'pending') return true;
   assessmentReconcilePending = true; assessmentReconcileLast = Date.now();
   try {
     const catalog = await loadAssessmentCatalog();
-    for (const view of state.snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
+    for (const view of snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
       const ref = head.payload.form;
       const known = resolveReceivedAssessmentForm(ref);
       if (known && (!known.form.media.length || known.presentation)) continue;
@@ -21925,13 +21885,13 @@ async function performAssessmentReconciliation() {
         const form = await loadAssessmentForm(entry);
         if (form.sha256 === ref.sha256 && form.id === ref.id && form.revisionId === ref.revisionId)
           assessmentDefinitions.set(form.sha256, form);
-      } catch { /* Keep the received target pending until its exact pack is available. */ }
+      } catch { /* Wait for the exact pack. */ }
     }
     if (!recordWritable(epoch)) return false;
-    if (state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+    if (snapshot.assessmentReconciliation?.state !== 'pending') return true;
     const outcome = await recordApp.reconcileReceivedAssessments({ changeId: practiceIdentity('assessment-reconcile'), occurredAt: new Date().toISOString() });
     if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
-    if (S.view === 'mock' || S.view === 'tray') render();
+    if (S.view === 'tray' || (S.view === 'mock' && !assessmentRoom?.reviewUnchanged())) render();
     return true;
   } catch { return false; }
   finally { assessmentReconcilePending = false; }
@@ -23233,12 +23193,10 @@ function updateReceivedPracticeDetail(detail) {
   const identity = canonicalRecordJson({ payloadSha256: current.head.payloadSha256, resolved, loading: loading?.status || null, conflict });
   if (receivedDetailRendered.get(body) === identity) return;
   receivedDetailRendered.set(body, identity); body.replaceChildren();
-  const status = el('p', 'gloss', tx('保存された回答の記録。点数や正誤の判定ではない。',
-    'Saved responses, not a score or a correctness assessment.')); status.id = 'received-practice-status'; body.append(status);
   if (resolved.title) body.append(el('h2', 'view-title', resolved.title));
   if (conflict) {
-    const notice = el('p', 'airead-note', tx('同じ練習に異なる記録がある。ここでは選んだ回答だけを表示している。',
-      'Different records exist for this practice. This page shows only the responses you selected.'));
+    const notice = el('p', 'airead-note', tx('選んだ答えだけを表示しています。',
+      'Only the answers you selected.'));
     notice.dataset.practiceConflict = payload.attemptId; body.append(notice);
   }
   const alternative = receivedPracticeAlternativeLabel(payload.attemptId, current.head.payloadSha256);
@@ -23250,8 +23208,8 @@ function updateReceivedPracticeDetail(detail) {
   version.setAttribute('aria-busy', String(resolved.status !== 'available' && loading?.status === 'loading'));
   version.textContent = resolved.status === 'available' ? tx('回答に対応する問題の版を表示している。', 'Showing the exact question version for these responses.')
     : loading?.status === 'loading' ? tx('問題の版を確認している…', 'Checking the question version…')
-    : tx('この問題の版は、この端末では利用できない。保存された回答と項目の参照を表示している。',
-      'This question version is unavailable on this device. The stored responses and item references are shown below.');
+    : tx('この問題はここでは表示できません。答えは下にあります。',
+      "This question can't be shown here. Your answers are below.");
   body.append(version);
   const formReference = el('details', 'card-kind'); formReference.id = 'received-practice-reference';
   formReference.open = referenceWasOpen;
@@ -23367,8 +23325,8 @@ function renderMock(main) {
       return;
     }
     if (S.mockRun || Object.keys(S.mockDone || {}).length) {
-      main.append(el('p', 'gloss mock-legacy-notice', tx('以前の要約と回答も記録に残している。元の問題の版が不明なため、古い途中の練習は再開せず、新しい練習を始める。',
-        'Earlier summaries and answers are preserved. Their original question versions are unknown, so an old unfinished run cannot be resumed. Start a new attempt below.')));
+      main.append(el('p', 'gloss mock-legacy-notice', tx('以前の途中の回は再開できません。答えは残っています。',
+        'An old unfinished run can’t be resumed. Your answers are kept.')));
     }
     // S · whether a set's answers were checked stays in its data (set.approved), never on the learner's page
     renderPracticeHistory(main);
@@ -23551,16 +23509,16 @@ function renderMockResult(main, set, flat, run, selected) {
   }
   main.append(el('p', 'card-kind', bySection.join('　·　')));
   const seconds = Math.floor(selected.activeMs / 1000);
-  main.append(el('p', 'card-kind mock-time', tx(`このアプリで記録できた操作時間 ${seconds} 秒。閉じていた時間は不明。時間制限の結果ではない。`,
-    `${seconds} seconds of recorded activity in this app. Time while the app was closed is unknown. This was untimed practice.`)));
+  main.append(el('p', 'card-kind mock-time', tx(`練習時間 ${seconds}秒`,
+    `${seconds} seconds of practice`)));
   // the honesty constraint, in as many words: this is a score, not a verdict
   main.append(
     el(
       'p',
       'gloss',
       tx(
-        `解答との照合結果。回答と問題の版は保存済み。${set.level} の合否や習熟度の判定には使わない。必要な言葉だけ、下から保存できる。`,
-        `Your answers are saved. Use this as practice rather than a ${set.level} readiness score.`,
+        `答えは保存しました。`,
+        `Your answers are saved.`,
       ),
     ),
   );
@@ -23834,9 +23792,6 @@ function renderAiQuiz(main) {
   }
   if (run.ix >= run.qs.length) {
     main.append(el('h1', 'view-title', tx(`${run.correct} / ${run.qs.length}`, `${run.correct} of ${run.qs.length}`)));
-    main.append(
-      el('p', 'gloss', tx('採点だけ。予定は変わらない — 育てるのは復習のほう。', 'A score, nothing more — your review schedule is untouched. The reviews do the growing.')),
-    );
     const out = biLabel('button', 'take', 'リストへ', 'back to lists');
     out.type = 'button';
     out.id = 'aiq-close';
@@ -25247,7 +25202,7 @@ function renderReferenceConnections(sheet, entry) {
     if (target && target.id !== entry.id) doors.push({ target, label: link.glyph || link.sourceId, sub: link.form || tx('関連する字形', 'related form') });
   }
   if (!doors.length) return;
-  if (entry.identityCollision) sheet.append(el('p', 'note', tx('この字形には複数の資料上のグループがあります。下の字形は資料の関連記録で、互換性を意味しません。', 'This glyph belongs to multiple source groups. Related forms below are recorded source relationships, not a claim that the characters are interchangeable.')));
+  if (entry.identityCollision) sheet.append(el('p', 'note', tx('この漢字は複数のグループに入ります。関連する形は下にあります。', 'This kanji belongs to more than one group. Related forms are below.')));
   sheet.append(withEn(el('p', 'eyebrow', 'つながり'), 'Connections', 'en-inline'));
   const rows = el('div', 'entry-rows reference-related');
   const seen = new Set();
@@ -30602,8 +30557,8 @@ function renderSentenceReadingSuggestions(main, entryId = null) {
             `You chose 「${word}」 for practice in 「${fromContext.title}」. Here is another place to meet it.`);
       row.append(el('p', 'sentence-reading-reason', reason));
       if (recommendation.authorLevel) row.append(el('p', 'teacher-note', tx(
-        `作者が設定した難しさ：${recommendation.authorLevel}。${recommendation.preferredLevel ? `希望の出発点：${recommendation.preferredLevel}。` : '出発点は未指定。'}実力の判定ではない。`,
-        `Authored for ${recommendation.authorLevel}. ${recommendation.preferredLevel ? `Your starting preference: ${recommendation.preferredLevel}.` : 'No starting preference set.'} This is not an ability estimate.`)));
+        `${recommendation.authorLevel}向け`,
+        `For ${recommendation.authorLevel}`)));
       const quote = el('p', 'sentence-reading-quote', context.quote); quote.lang = 'ja'; row.append(quote);
       const actions = el('div', 'sentence-reading-actions');
       const open = biLabel('button', 'chip', recommendation.kind === 'revisit' ? 'この文を読み直す' : '別の使い方を読む',
@@ -30922,10 +30877,10 @@ function renderSentencePractice(main) {
       ['cloze', '元の語句を思い出す', 'Recall the original phrase',
         tx('復習に穴埋めの札を1枚追加する。この出典の表現と照合する。', 'Adds one cloze card to your reviews. The answer is checked against this source’s wording.')],
       ['production', '自分の文で使う', 'Use it in my own sentence',
-        tx('自分の文を残す練習。自動採点や復習予定の変更は行わない。', 'Keeps your own written response. It is not automatically checked and does not change review timing.')],
+        tx('自分の言葉で書きます。', 'Write it in your own words.')],
       ...(state.listeningCue ? [['listening', '聞いて、分かったことを書く', 'Listen and explain what I understood',
-        tx('合成音声を聞き、自分の言葉で意味を残す。',
-          'Hear the synthetic recording and explain its meaning in your own words.')]] : []),
+        tx('聞いて、意味を自分の言葉で説明します。',
+          'Listen and explain the meaning in your own words.')]] : []),
     ]) {
       const label = el('label', 'sentence-option'), input = el('input'); input.type = 'checkbox'; input.id = `sentence-choose-${mode}`;
       input.checked = !!state[mode]; input.disabled = !!state.pending;
@@ -30936,9 +30891,8 @@ function renderSentencePractice(main) {
     confirm.type = 'button'; confirm.id = 'sentence-practice-confirm'; refresh();
     confirm.addEventListener('click', () => commitSentenceChoice(state, context, start, end,
       ['cloze', 'production', 'listening'].filter((mode) => state[mode])));
-    note.textContent = state.error || tx('本文を保存しただけでは復習は増えない。このボタンで選んだ練習を始める。',
-      'Saving the source adds no reviews. This button starts only the practice you chose.');
-    main.append(choices, confirm, note); return;
+    main.append(choices, confirm);
+    if (state.error) { note.textContent = state.error; main.append(note); } return;
   }
   const hasCloze = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':cloze'));
   const hasProduction = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':production'));
@@ -30975,8 +30929,8 @@ function renderSentencePractice(main) {
     section.append(el('h2', '', tx('自分の文で使う', 'Use it in my own sentence')),
       el('p', 'sentence-production-prompt', tx(`「${selected}」を使って、自分のことを日本語で伝えてみる。`,
         `Use 「${selected}」 to say something of your own in Japanese.`)),
-      el('p', 'teacher-note', tx('意味が伝わるか、表現・文法・場面が合っているかを振り返る。ここでは自動採点しない。',
-        'Consider whether your meaning is clear and the expression, grammar and register fit. It is not scored automatically.')));
+      el('p', 'teacher-note', tx('意味は伝わりますか。文法と調子は合っていますか。',
+        'Is the meaning clear? Do the grammar and the tone fit?')));
     const label = el('label', '', tx('自分の文', 'Your sentence')); label.htmlFor = 'sentence-production-text';
     const input = el('textarea', 'sentence-response'); input.id = label.htmlFor; input.rows = 4; input.maxLength = 4000; input.lang = 'ja';
     const draft = attachSentenceDraft(input, { entryId: entry.plan.id, mode: 'production' }, {
@@ -31013,8 +30967,8 @@ function renderSentencePractice(main) {
   } else {
     const section = el('section', 'sentence-practice-section');
     section.append(el('h2', '', tx('自分の文で使う', 'Use it in my own sentence')),
-      el('p', 'teacher-note', tx(`「${selected}」を使った自分の文を残す。自動採点や復習予定の変更は行わない。`,
-        `Keep your own sentences using 「${selected}」. They are not scored automatically and do not change review timing.`)));
+      el('p', 'teacher-note', tx(`「${selected}」を使った自分の文。`,
+        `Your own sentences with 「${selected}」.`)));
     const add = biLabel('button', 'chip', '身につける — 作文の練習を追加', 'Master · add writing practice');
     add.type = 'button'; add.id = 'sentence-add-production'; add.disabled = !!state.pending || !recordWritable();
     add.addEventListener('click', () => commitSentenceChoice(state, context, start, end, ['production']));
@@ -31026,8 +30980,8 @@ function renderSentencePractice(main) {
     const hasListening = approvedSentenceCue(entry.plan.listeningCue);
     if (!hasListening && !availableSentenceListeningCue(context)) section.append(voicePendingNote('sentence-listening-pending'));
     else {
-      section.append(el('p', 'teacher-note', tx('この文の合成音声を聞き、自分の言葉で意味を残す。復習予定は変わらない。',
-        'Hear this sentence’s synthetic recording and explain its meaning in your own words. Review timing stays the same.')));
+      section.append(el('p', 'teacher-note', tx('聞いて、意味を自分の言葉で説明します。',
+        'Listen and explain the meaning in your own words.')));
       const button = biLabel('button', 'chip', hasListening ? 'この文を聞いて練習する' : '身につける — 聞く練習を追加',
         hasListening ? 'practice listening to this sentence' : 'Master · add listening practice');
       button.type = 'button'; button.id = hasListening ? 'sentence-listening-start' : 'sentence-add-listening';
@@ -31231,8 +31185,8 @@ function renderSentenceRecallFace(face, rv, item) {
   if (reading && !rv.revealed && [1, 3].includes(scheduled?.state) &&
       Date.parse(scheduled.due) > Date.now() && rv.queue.slice(0, rv.ix).some(previous => previous.id === item.id)) {
     const early = el('p', 'teacher-note', tx(
-      '前の採点は保存済みです。この札の予定時刻は後ですが、この回を終えられるよう次の練習を早めに表示しています。',
-      'Your last grade is saved. This card is scheduled for later; this session brings the next learning step forward so you can finish.'));
+      'このカードはまた出ます。今は次の段階です。',
+      'This card comes back later. Here is the next step now.'));
     early.id = 'kanji-reading-early-step'; early.setAttribute('role', 'status'); face.append(early);
   }
   const line = el('p', 'sentence-recall-cue'); line.lang = 'ja';
@@ -31270,7 +31224,7 @@ function renderSentenceRecallFace(face, rv, item) {
         : reading ? checked.matchesReading ? tx('付いている読みと一致した。', 'Your response matches the supplied reading.')
           : tx('付いている読みとは異なる。元の文の読みを確かめよう。', 'Your response differs from the supplied reading. Check the reading in the source sentence.')
         : checked.matchesWording ? tx('この出典の表現と一致した。', 'Your response matches this source’s wording.')
-          : tx('この出典の表現とは異なる。文として誤りだという意味ではない。', 'Your response differs from this source’s wording. This does not judge whether it is valid Japanese.'));
+          : tx('本文とは違います。日本語として正しい場合もあります。', 'Different from the text. It may still be good Japanese.'));
       if (reading) { feedback.id = 'kanji-reading-response-feedback'; feedback.tabIndex = -1; }
       face.append(feedback);
       if (response.text) face.append(el('p', 'sentence-response-text', `${tx('自分の回答', 'My response')}: ${response.text}`));
@@ -36562,15 +36516,7 @@ function renderSchedule(container) {
       // the scheduler is named for the learner; its internal parameter-set
       // slug (bunki-fsrs6-…) is provenance and stays in exports/debug —
       // it leaked into every entry footer (P2, full-instrument review).
-      // When the learner's own fitted weights rule (R3-D), the footer says
-      // so: the schedule shown is never passed off as the default's.
-      el(
-        'p',
-        'card-kind',
-        tx('予定される復習', 'if you reviewed this now') +
-          ' — FSRS-6' +
-          (srsCustom ? tx('・自分の記録で調整済み', ' · tuned from your record') : ''),
-      ),
+      el('p', 'card-kind', tx('予定される復習', 'if you reviewed this now') + ' — FSRS-6'),
   );
   if (!preview) {
     container.append(el('div', 'sem-empty', tx('スケジューラを読み込めなかった。', 'The scheduler failed to load.')));
@@ -36601,9 +36547,6 @@ function renderSchedule(container) {
     table.append(row);
   }
   container.append(table);
-  const note = el('div', 'note');
-  note.textContent = tx('実計算のプレビュー。まだ何も保存されない。', 'A real FSRS-6 preview — nothing is saved yet.');
-  container.append(note);
 }
 
 /* 学習の記録 — one quiet fold at the foot of every entry (operator,
@@ -36962,48 +36905,6 @@ function calendarPlanForSentence(ex) {
   const article = ex?.passage ? D.passages.find(p => p.id === ex.passage) : null;
   return calendarExcerpt(ex, article);
 }
-// The reader can own one dictionary word over several raw article tokens.
-// Keep the raw slice, offsets and return address. Only fold display cells for
-// a word the same reader still prints at that exact place. A plausible split
-// with no proof must not put the whole word's mark on just its first piece.
-function sentenceReaderGroups(ex, source, target, annotations, calendarPlan) {
-  const tokens = ex.tokens, at = ex.targetOffset;
-  const first = tokens[at];
-  if (!Number.isSafeInteger(at) || at < 0 || !first?.s || typeof target !== 'string' ||
-      first.b === target || first.s === target || !target.startsWith(first.s) ||
-      !/^[\p{Script=Han}々〆ヶ]+$/u.test(target)) return null;
-  let surface = first.s, end = at;
-  while (end < at + 3 && surface.length < target.length && tokens[end + 1]?.s)
-    surface += tokens[++end].s;
-  if (surface !== target) return null;
-
-  const groups = new Map();
-  if (!source || source.index !== ex.start || source.passage !== ex.passage ||
-      !calendarPlan?.valid || calendarPlan.byIndex?.length !== tokens.length) return groups;
-  const p = D.passages.find(row => row.id === source.passage);
-  if (!p?.tokens || p.rubySource === 'markup' || ex.rubySource === 'markup' ||
-      !tokens.every((token, i) => token === p.tokens[source.index + i])) return groups;
-  const rows = readerRenderedTokens(p, glossaryCrossRefPlan(p));
-  for (const { index, token } of rows) {
-    const offset = index - source.index, last = token.readerSourceEnd - source.index;
-    if (!Number.isSafeInteger(last) || offset < 0 || last <= offset || last >= tokens.length ||
-        !token.c || token.b !== target || token.s !== target ||
-        !token.r || !Array.isArray(token.f) || token.f.map(piece => piece?.t).join('') !== target ||
-        kataToHira(token.f.map(piece => piece?.r || piece?.t).join('')) !== kataToHira(token.r) ||
-        (offset <= at && at <= last && (offset !== at || last !== end))) continue;
-    const pieces = tokens.slice(offset, last + 1);
-    if (pieces.some((piece, j) => annotations.has(offset + j) || calendarPlan.byIndex[offset + j] ||
-        piece.rs === 'markup' || piece.seq != null || piece.sense != null)) continue;
-    if (pieces.map(piece => piece.s).join('') !== target ||
-        pieces.map(piece => piece.r || '').join('') !== token.r) continue;
-    groups.set(offset, token);
-    for (let i = offset + 1; i <= last; i++) groups.set(i, null);
-  }
-  // Never move a selection to a different repeat when the intended one fails.
-  if (!groups.get(at)) groups.clear();
-  return groups;
-}
-
 function renderSentenceTokens(container, tokens, opts = {}) {
   // No later prose pass may add lookups to protected text, hidden answers or punctuation.
   if (container?.dataset) container.dataset.sentenceTokens = '';
@@ -37042,11 +36943,15 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   // entire group if a non-live target touches any of its members.
   const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
   const sentencePlan = calendarPlanForSentence(ex);
-  const groups = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
-    ex.tokens === tokens && !ex.bank && ex.passage && (ex.own === true || (opts.targetLive && ex.t === 'sent')) &&
-    typeof opts.matches === 'function' && Number.isSafeInteger(ex.targetOffset) &&
-    ex.targetOffset >= 0 && ex.targetOffset < tokens.length && opts.matches(tokens[ex.targetOffset])
-      ? sentenceReaderGroups(ex, source, target, annotations, sentencePlan) : null;
+  // An article's sentence outside the reader is cut as the reader cuts it: one word of the reader's, one tap.
+  const cut = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
+    ex.tokens === tokens && !ex.bank && ex.passage
+      ? sentenceReaderCut(ex, source, target, annotations, sentencePlan,
+        (at) => (opts.matches ? !!opts.matches(tokens[at]) : !!target && tokens[at].b === target)) : null;
+  const groups = cut?.groups;
+  // The marked word spelled by several pieces: where the reader proves it, the joined word carries the mark. Unproven,
+  // a learner's own or saved sentence marks nothing (never the whole word's mark on its first piece); elsewhere as cut.
+  const whole = !!cut?.split && (!!groups.get(ex.targetOffset) || ex.own === true || (!!opts.targetLive && ex.t === 'sent'));
   const calendar = calendarView(calendarSlots(sentencePlan, tokens, {
     allKana: S.dials.kanji === 2,
     author: ex.rubySource === 'markup', annotations,
@@ -37063,7 +36968,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     if (joined === null) return;
     const token = joined || original;
     if (inReader && joined) joinedThrough = joined.readerSourceEnd - source.index;
-    const isTarget = groups ? index === ex.targetOffset && !!joined
+    const isTarget = whole ? index === ex.targetOffset && !!joined
       : opts.matches ? opts.matches(original) : target && token.b === target;
     if (clozeGuard) {
       const cell = clozeGuard.cells[index];
@@ -37945,8 +37850,8 @@ function renderAiReading(main) {
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.airead)));
   const sub = el('p', 'shelf-snippet intro');
   sub.textContent = tx(
-    '興味のあることを、自分に合う長さと文体で。語彙・読み・文法などの学習記録を参考にする。証拠が少ないときは、実力を決めつけない。',
-    'Read about your interests, in the length and style you choose. Your vocabulary, reading and grammar practice guide the tutor; limited evidence stays uncertain.',
+    '興味のあることを、好きな長さと文体で読めます。',
+    'Read about your interests, in the length and style you choose.',
   );
   main.append(sub);
 
@@ -39881,10 +39786,6 @@ function renderKanjiStructure(sheet, node) {
     }
     const info = kanjiStructureModel.inspect(node.id);
     if (info.grouping.status !== 'available') {
-      section.append(el('p', 'fine', tx(
-        'この字の部品の位置・重なりは未収録です。下の部品一覧は配置や語源を示すものではありません。',
-        'Source grouping is not bundled for this character. The listed components below do not establish their positions or origins.',
-      )));
       section.hidden = true; // tighten pass (2026-11-10): nothing to inspect, so no heading and no note about the gap
       return;
     }
@@ -39946,7 +39847,6 @@ function renderKanjiStructure(sheet, node) {
       controls.append(childButton);
     });
     section.append(controls);
-    if (!selected.childIds.length) section.append(el('p', 'fine', tx('この資料では、ここまでの細分です。', 'This source supplies no smaller group here.')));
     if (typeof toSources === 'function') {
       const box = toSources(sheet);
       if (!box.querySelector('[data-source-key="kanjivg-structure"]')) {
@@ -43748,12 +43648,8 @@ function licencePanel() {
   box.append(
     document.createTextNode(
       tx(
-        '出典と licence。二つのプールは別ファイルに分けて配っている（corpus #51/#41）。' +
-          'この試作は両方を読み込むので、成果物自体は ShareAlike 側に従う。' +
-          'それを黙って混ぜるのではなく、こう表に出している。',
-        'Sources and licences. The two pools ship as separate files (corpus #51/#41). ' +
-          'This prototype loads both, so the artifact itself follows the ShareAlike side — ' +
-          'stated here rather than mixed silently.',
+        '出典とライセンス。組み合わせた部分には CC BY-SA 4.0 が適用されます。',
+        'Sources and licences. CC BY-SA 4.0 applies where these sources are combined.',
       ),
     ),
   );
@@ -44159,7 +44055,7 @@ function trialDoors() {
 if (typeof window !== 'undefined') {
   (window.__bunkiPrototypeRows ||= []).push({
     id: 'trial-doors',
-    name: ['試作の入口（クエスト・字の部屋）', 'Trial doors: quests, kanji rooms'],
+    name: ['クエストと漢字の部屋', 'Quests and kanji rooms'],
     on: trialDoors,
     set: (on) => {
       try { if (on) localStorage.removeItem(TRIAL_DOORS_STORE); else localStorage.setItem(TRIAL_DOORS_STORE, '0'); } catch { /* no storage */ }

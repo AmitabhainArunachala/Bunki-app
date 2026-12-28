@@ -64,7 +64,7 @@ test('missing recordings have no inert play icon or auto word request, and an ar
   assert(guard >= 0 && guard < mount);
   assert.match(marks.slice(guard, mount), /dropMark\(have\);[\s\S]*continue;/u);
   assert(marks.indexOf('!hasRecording(now?.voiceKey, now?.sentences)', mount) > mount);
-  assert.match(marks, /No recording in this preview/u);
+  assert.match(marks, /tx\('録音はありません', 'No recording'\)/u);
   assert.match(layer, /previewMissing/u);
   assert.match(corridorDeclarations('corridor.js', ['buildListenRow']), /previewMissing/u);
 });
