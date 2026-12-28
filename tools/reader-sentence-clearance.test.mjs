@@ -149,6 +149,17 @@ function measure(card) {
   const lines = [...range.getClientRects()].filter((r) => r.width && r.height);
   const word = card.querySelector('.mini-word');
   const head = word.getBoundingClientRect();
+  // The word's line is taller than its characters and may reach past the card's edge: the characters may not.
+  const em = parseFloat(getComputedStyle(word).fontSize);
+  const top = head.top + (head.height - em) / 2;
+  const ink = {
+    left: head.left,
+    right: head.right,
+    top,
+    bottom: top + em,
+    width: head.width,
+    height: em,
+  };
   const reading = rect('.mini-reading');
   const dot = getComputedStyle(word, '::after');
   const diameter = parseFloat(dot.width);
@@ -165,8 +176,7 @@ function measure(card) {
     title: card.querySelector('#mini-sentence-title').textContent,
     word: word.textContent,
     reading: card.querySelector('.mini-reading').textContent,
-    head:
-      visible(head) && visible(reading) && head.bottom > reading.top && reading.bottom > head.top,
+    head: visible(ink) && visible(reading) && ink.bottom > reading.top && reading.bottom > ink.top,
     depth: card.dataset.depth,
     dot: dot.content !== 'none' && diameter === 6 && dot.backgroundColor !== 'rgba(0, 0, 0, 0)',
     gap,
