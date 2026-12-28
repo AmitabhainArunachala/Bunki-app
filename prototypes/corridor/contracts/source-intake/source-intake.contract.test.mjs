@@ -24,10 +24,12 @@ const ROOT = realpathSync(resolve(CORRIDOR, '..', '..'));
 const SOURCE_INBOX = join(CORRIDOR, 'source-inbox.mjs');
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const clone = (value) => JSON.parse(JSON.stringify(value));
-/** base bytes of the tests the contract keeps unchanged (95b88309e; identical at the G2 integration base) */
+// The unit suite keeps the original G2 pin. The browser verifier at cd4661dbf uses the current
+// navigation and Save chooser. Pin its shared restore confirmation checks alongside it.
 const PINNED = {
   'prototypes/corridor/tools/source-inbox.test.mjs': 'b1bd06179f82ac7f04bd85bf737ef059440a2fccf96a985c880ece96e9ab5c59',
-  'prototypes/corridor/tools/verify-source-inbox.mjs': '43c898eadf446c49b500a80bb7a4d6fc004fd4c390c9dc9dff7e75bda2b6e34f',
+  'prototypes/corridor/tools/verify-source-inbox.mjs': 'de01242bb626f23f97f854d9f1bb03b2cbc4903e76beed1dac79b6dc89d4a52d',
+  'prototypes/corridor/tools/record-fixture-support.mjs': 'cd1aef4a1f6172a69fd85dbaeeb59654686fde2e405acfabc22f8cdce53999fe',
 };
 /** every export of source-inbox.mjs at the base: all must survive the extension */
 const BASE_EXPORTS = ['SOURCE_INBOX_LIMITS', 'SourceInboxError', 'TRANSCRIPT_LIMITS', 'FILE_SOURCE_LIMITS', 'parseFileReference',
@@ -221,8 +223,8 @@ test('source intake contract · G11', async (t) => {
     assert.deepEqual(planted[0].api.sort(), ['acceptShelfInboxItem', 'createShelfCapture']);
   });
 
-  await t.test('[5] the existing tests are unchanged and still green against the same staging', () => {
-    for (const [path, pinned] of Object.entries(PINNED)) assert.equal(sha(readFileSync(join(ROOT, path))), pinned, `${path} is byte-identical to the base`);
+  await t.test('[5] the reviewed test files match their pins and the unit suite passes on the same staging', () => {
+    for (const [path, pinned] of Object.entries(PINNED)) assert.equal(sha(readFileSync(join(ROOT, path))), pinned, `${path} is byte-identical to its reviewed version`);
     // the runner's own context variable must not reach the grandchild, or it reports as a test child instead of printing TAP
     const { NODE_TEST_CONTEXT, ...env } = process.env;
     const out = execFileSync(process.execPath, ['--test', 'prototypes/corridor/tools/source-inbox.test.mjs'], { cwd: ROOT, encoding: 'utf8', env: { ...env, KAIRO_SITE_DIR: STAGE }, stdio: ['ignore', 'pipe', 'pipe'] });
