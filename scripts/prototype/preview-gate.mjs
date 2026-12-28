@@ -33,7 +33,7 @@ import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
 import { lookAgain, saidAgain } from './second-try.mjs';
-import { FINISHED_WORD, checkWordArt, finishedPages } from './word-art-check.mjs';
+import { checkWordArt, finishedPage, finishedPages } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback = '') => {
@@ -336,8 +336,8 @@ async function visit(name, seat) {
       // a whole build opens a word with its finished page where it has one: then that page, with this word, is the place
       const word = new URL(row.go, BASE).searchParams.get('word');
       const plain = place(page, row.land);
-      const own = finished.words.has(word) && page.locator(FINISHED_WORD).first();
-      const thing = own ? plain.or(own).first() : plain;
+      const own = finished.words.has(word) && page.locator(finishedPage(word)).first();
+      const thing = own ? plain.or(own).filter({ visible: true }).first() : plain;
       if (row.land.see === '#bunki-sky')
         await page
           .waitForFunction(
@@ -351,11 +351,7 @@ async function visit(name, seat) {
             must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
       await thing.waitFor({ state: 'visible', timeout: 60000 });
-      if (own && !(await plain.isVisible())) {
-        const says = (await own.innerText()).replace(/\s+/g, '');
-        must(says.includes(word), `the finished page says "${says}", not ${word}`);
-        return `lands on the finished page of ${word}`;
-      }
+      if (own && (await own.isVisible())) return `lands on the finished page of ${word}`;
       // the thing stands on the page already: Go owes it a place on the glass, not below its edge
       if (row.arrive?.show)
         await page

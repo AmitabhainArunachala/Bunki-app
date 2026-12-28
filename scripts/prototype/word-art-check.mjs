@@ -20,8 +20,8 @@ const RECORD = fileURLToPath(
   new URL('../../prototypes/corridor/word-art/index.json', import.meta.url),
 );
 const PHONE = { width: 390, height: 844 };
-/** the word at the head of a finished page (it stands in the page's own shadow root) */
-export const FINISHED_WORD = '#sheet[data-art="on"] > .art-entry #word';
+/** the finished page of a word, open and in the place of the plain one (prototypes/corridor/modules/art-entry.mjs) */
+export const finishedPage = (word) => `#sheet[data-art="on"] > .art-entry[aria-label^="${word} "]`;
 /** the words that have a finished page at this address, by their spelling and by their number; none where it has no such pages */
 export async function finishedPages(base) {
   const answer = await globalThis.fetch(new URL('word-entries/index.json', base));
@@ -223,48 +223,27 @@ function faultsOf(row, view, seen, viewport) {
   return wrong;
 }
 
-/** what is wrong with the finished page of a word that is open, in words */
-const finishedFaults = async (page, row, viewport) => {
-  const word = page.locator(FINISHED_WORD).first();
-  const came = await word.waitFor({ state: 'visible', timeout: 30000 }).then(
+/** what is wrong with the finished page of a word that is open, in words. `pictures`: how each entry's pictures were answered */
+const finishedFaults = async (page, row, viewport, pictures) => {
+  const own = page.locator(finishedPage(row.word)).first();
+  const came = await own.waitFor({ state: 'visible', timeout: 30000 }).then(
     () => true,
     () => false,
   );
   if (!came) return ['its finished page did not open'];
+  const slug = await own.getAttribute('data-slug');
+  for (let turn = 0; !pictures.has(slug) && turn < 40; turn += 1) await page.waitForTimeout(150);
   await page.waitForTimeout(1200);
-  const seen = await page.evaluate(async () => {
-    const root = document.querySelector('#sheet > .art-entry').shadowRoot;
-    const picture = [...root.querySelectorAll('img')].find(
-      (image) => image.getBoundingClientRect().width > 100,
-    );
-    for (let turn = 0; picture && !picture.naturalWidth && turn < 40; turn += 1)
-      await new Promise((done) => setTimeout(done, 150));
-    const { top, bottom, left, right } = root.querySelector('#word').getBoundingClientRect();
-    return {
-      loaded: picture?.naturalWidth ?? 0,
-      word: {
-        top,
-        bottom,
-        left,
-        right,
-        text: root.querySelector('#word').textContent.replace(/\s+/g, ''),
-      },
-      past: document.scrollingElement.scrollWidth,
-    };
-  });
   const wrong = [];
-  if (!seen.word.text.includes(row.word)) wrong.push(`its finished page says "${seen.word.text}"`);
-  if (!seen.loaded) wrong.push('the picture of its finished page did not load');
-  if (
-    seen.word.top < 0 ||
-    seen.word.bottom > viewport.height ||
-    seen.word.left < 0 ||
-    seen.word.right > viewport.width
-  )
-    wrong.push(
-      `its word is off the first screen (${Math.round(seen.word.top)} to ${Math.round(seen.word.bottom)})`,
-    );
-  if (seen.past > viewport.width + 1) wrong.push(`its finished page is ${seen.past} px wide`);
+  const answers = pictures.get(slug) || [];
+  if (!answers.length) wrong.push('its finished page asked for no picture');
+  if (answers.some((status) => status !== 200))
+    wrong.push(`a picture of its finished page was answered ${answers.join(', ')}`);
+  const { y: top, height } = await own.boundingBox();
+  if (height < 200 || top >= viewport.height / 2)
+    wrong.push(`its finished page is not on the first screen (from ${top}, ${height} high)`);
+  const wide = await page.evaluate(() => document.scrollingElement.scrollWidth);
+  if (wide > viewport.width + 1) wrong.push(`its finished page is ${wide} px wide`);
   return wrong;
 };
 
@@ -284,9 +263,14 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
   for (const viewport of finished.length ? [PHONE, DESKS[1]] : []) {
     const look = viewport === PHONE ? 'phone' : 'desk';
     const { page, context } = await openApp(browser, base, viewport, engine, true, false, true);
+    const pictures = new Map(); // the entry's own folder -> the answers its pictures got
+    page.on('response', (response) => {
+      const slug = /\/word-entries\/([^/]+)\/art\//u.exec(response.url())?.[1];
+      if (slug) pictures.set(slug, [...(pictures.get(slug) || []), response.status()]);
+    });
     for (const row of finished) {
       await openWord(page, row);
-      const faults = await finishedFaults(page, row, viewport);
+      const faults = await finishedFaults(page, row, viewport, pictures);
       wrong.push(...faults.map((line) => `${row.word} (${look} ${viewport.width}): ${line}`));
       const file = join(out, `${look}-${viewport.width}-${row.seq}-${row.word}-finished.jpg`);
       await page.screenshot({ path: file, type: 'jpeg', quality: 72 });
