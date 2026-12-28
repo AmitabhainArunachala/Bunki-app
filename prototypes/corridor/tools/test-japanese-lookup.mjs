@@ -13,6 +13,7 @@ import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 const source = readAuthoredCorridor(fileURLToPath(new URL('../', import.meta.url))).source;
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const names = ['QUICK_ENGLISH', 'learnerGlosses', 'slipWordDisplay', 'wordSenseRef',
+  'entryFactsFor', 'entryFacts', 'rowMeansEntry', 'listRows', 'rowsBySpelling', 'sayings', 'bareGloss', 'meaningWords', 'FILLER', 'classNames', 'OWN_FORMS', 'CLASS_NAMES',
   'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary',
   'dictionaryReadingSupportsForm', 'dictionarySummaryFor', 'dictionaryRowsForForm', 'dictionaryRowBySeq',
   'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD',

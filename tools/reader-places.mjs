@@ -26,7 +26,7 @@ const FROM_CORRIDOR =
   SENSE_MUST_END senseNumberBefore GLOSS_MESSY GLOSS_LEAD inflateExampleToken ownSentenceExample articleEnglish
   cacheDictionaryRow cacheDictionaryFormRows`);
 const FROM_DICTIONARY =
-  words(`lookup dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
+  words(`lookup entryFactsFor dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
   readyTokenReading readingForm kanaIru teFormAnswer teFormSenseGlosses teFormRecord dictionaryAnsweredForm
   readingTokenEntry readingToken tokenReading lemmaReading lemmaTakesForm dictionaryRowsReadAs narrowLemmaEntries
   kanjiReadingsOf soundChangeReadings soundChangeDoor OTHER_SPELLINGS otherLemmas alternateLemmaDoor
@@ -37,7 +37,7 @@ const FROM_DICTIONARY =
   exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence
   validDictionaryRow ensureDictionaryRowsForForm ensureTeFormAnswer ensureSense`);
 /** Declarations a base may lack; a test then fails on what the app does, not on a missing name. */
-const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence'];
+const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence', 'entryFactsFor'];
 
 let shared = null;
 /** The one reader the tests of a process share. */

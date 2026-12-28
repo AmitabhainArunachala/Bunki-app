@@ -91,6 +91,7 @@ function defineRows() {
   const NAMES = ['personalHost', 'plainRecord', 'owns', 'nonEmptyString', 'safeJsonValue', 'finiteNumber', 'srsKey', 'NODE_KIND',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD', 'dayKey',
     'WORD_CAPTIONS', 'wordCaption', 'resultCaption', 'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
+    'entryFactsFor', 'entryFacts', 'rowMeansEntry', 'listRows', 'rowsBySpelling', 'sayings', 'bareGloss', 'meaningWords', 'FILLER', 'classNames', 'OWN_FORMS', 'CLASS_NAMES',
     'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
     'dictionarySummaryFor', 'validDictionaryRow', 'cacheDictionaryRow', 'cacheDictionaryFormRows', 'dictionaryRowBySeq',
     'dictionaryRowsForForm', 'readerReadingFits', 'readerSummaryFor', 'readerQuickRecord', 'readerGlossMissText', 'readerCaptureReasonText',
