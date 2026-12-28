@@ -1,6 +1,6 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
 import { articleWordAt } from './article-words.mjs';
-import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
+import { articleWordNote, entryFacts, learnerGlosses, rowMeansEntry, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, nearLevelFirst, wordLevelNumber, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, jlptRank, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -12,6 +12,8 @@ import { wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
+  // the older list's level goes with its own reading: 我 われ takes none from 我 が
+  const gradedAs = (r) => (D.words?.[id]?.r === r ? D.words[id].jlpt : undefined);
   const full = D.dict[id];
   // Reader and lesson tokens were editorially resolved into the boot core.
   // Opening the larger index must never make their immediate reading/meaning
@@ -27,7 +29,11 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       kataToHira(summary[0]) === wanted && dictionaryReadingSupportsForm(row, summary[0], id))) || null
     : null;
   if (!seq && full && !readAs) {
-    return { head: id, r: full.r, m: full.m, p: full.p, jlpt: full.jlpt, k: full.k || [], alt: full.alt };
+    // a listed word without a class takes it from the entry it stands for, once that is here (居る, 超える)
+    const own = !full.p && D.dictionaryCompleteForms?.has(id)
+      ? dictionaryRowsForForm(id).find((row) => dictionaryReadingSupportsForm(row, full.r, id) && rowMeansEntry(full, row)) : null;
+    const p = own ? entryFactsFor(id, id, own, true).p : full.p;
+    return { head: id, r: full.r, m: full.m, p, jlpt: full.jlpt, graded: gradedAs(full.r), k: full.k || [], alt: full.alt };
   }
   const indexed = seq ? dictionaryRowBySeq(seq) : readAs || dictionaryRowsForForm(id)[0];
   if (indexed) {
@@ -62,7 +68,6 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
     const permitted = writtenGlosses(indexed, id, reading);
     const exact = permitted && (!requestedGloss || permitted.includes(requestedGloss));
     if (exact) head = id;
-    const core = D.dict[id] || D.dict[head];
     const available = exact ? permitted : glosses || [];
     const first = exact ? requestedGloss || permitted[0] : firstGloss;
     const orderedMeanings = first ? [first, ...available.filter((gloss) => gloss !== first)] : available;
@@ -71,8 +76,7 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       head,
       r: reading,
       m: orderedMeanings,
-      p: core?.p,
-      jlpt: core?.jlpt,
+      ...entryFactsFor(id, head, indexed, !!seq),
       k: [...head].filter((c) => /[一-鿌々]/.test(c)),
       alt: written?.find((form) => form !== head) || null,
       written: written || [],
@@ -89,6 +93,7 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       m: kept.m || [],
       p: kept.p,
       jlpt: kept.jlpt,
+      graded: gradedAs(kept.r),
       k: kept.k || [...id].filter((c) => /[一-鿌々]/.test(c)),
       alt: kept.alt,
     };
@@ -124,6 +129,12 @@ async function loadDictionaryJson(name) {
 
 function hasEmbeddedDictionaryIndex() {
   return window.__CORRIDOR_STANDALONE__ === true || !!document.getElementById('corridor-dictionary-index');
+}
+
+/** An entry's own class and level (word-guide.mjs entryFacts), never those of another entry with its spelling. */
+function entryFactsFor(id, head, row, named) {
+  return entryFacts(id, head, row, { detail: D.dictionaryDetails?.get(String(row[0])), dict: D.dict, words: D.words, named,
+    reads: dictionaryReadingSupportsForm });
 }
 
 function dictionaryCoreMatch(form, row) {
@@ -3095,7 +3106,9 @@ function conjugations(word, pos) {
     if (!row) return null;
     const stem = word.slice(0, -1);
     const [a, i, e, o] = row;
-    const te = word.endsWith('行く') || word === '行く' ? `${stem}って` : stem + GODAN_TE[last];
+    // 行く takes って in kana too, and 問う keeps its う (問うて)
+    const te = /(?:行く|いく)$/.test(word) || /v5k-s/.test(pos) ? `${stem}って`
+      : /[問訪乞請]う$/.test(word) || /v5u-s/.test(pos) ? `${stem}うて` : stem + GODAN_TE[last];
     return [
       ['ます形', 'polite', `${stem}${i}ます`],
       ['て形', 'te-form', te],
@@ -3149,6 +3162,8 @@ function conjugations(word, pos) {
 }
 
 function renderConjugation(sheet, word, pos) {
+  // a verb with forms of its own (ある, くれる, なさる, する) has no table rather than one with a wrong form in it
+  if (/(?:ある|有る|在る|ゆく)$/.test(word) || /v1-s|v5aru|v5r-i|v5uru|vs-i/.test(pos)) return;
   const rows = conjugations(word, pos);
   if (!rows) return;
   const formsLabel = withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline');

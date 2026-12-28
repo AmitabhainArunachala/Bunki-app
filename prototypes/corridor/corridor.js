@@ -38882,7 +38882,7 @@ function renderWordNode(sheet, node, owner = sheet) {
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
   // An unresolved page lends nothing of the entry (no level, no part of speech)
   const facts = [];
-  const jlpt = own?.jlpt || (!unresolved && legacy?.jlpt ? `N${legacy.jlpt}` : null);
+  const jlpt = own?.jlpt || (!unresolved && own?.graded);
   if (jlpt) {
     const level = String(jlpt).replace(/^N?/, 'N');
     facts.push(referenceCollectionChip(`JLPT ${level}`, `jlpt:${level}`));
