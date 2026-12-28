@@ -1,0 +1,111 @@
+# Temporary branch only. One observation per canonical gate, never a release battery.
+name: Checks on the frozen version
+on:
+  push:
+    branches: [claude/frozen-gates-20261228]
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ matrix.gate }} · ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    # The battery enforces each producer limit. Setup and evidence upload get 15 minutes outside it.
+    timeout-minutes: ${{ matrix.job_minutes }}
+    strategy:
+      fail-fast: false
+      # six at a time, so changes on their way into next still find free machines
+      max-parallel: 7
+      matrix:
+        include:
+          - { gate: hfix2c-contrast-webkit, engine: webkit, job_minutes: 35 }
+          - { gate: hfix2e-contrast-webkit, engine: webkit, job_minutes: 35 }
+          - { gate: hfix2e2, engine: chromium, job_minutes: 35 }
+          - { gate: hfix2e2-webkit, engine: webkit, job_minutes: 35 }
+          - { gate: contrast-sweep, engine: chromium, job_minutes: 35 }
+          - { gate: design-reader-shelf, engine: chromium, job_minutes: 35 }
+          - { gate: design-reader-shelf-webkit, engine: webkit, job_minutes: 35 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # hfix2e2 compares with older commits
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: ${{ matrix.engine == 'all' && 'chromium webkit' || matrix.engine }}
+      - name: Build the same site as the battery, outside the checkout
+        run: |
+          echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/measurement"
+          node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/kairo-site" > "$RUNNER_TEMP/measurement/build.json"
+      - name: Verify the build and time one complete gate
+        env:
+          GATE: ${{ matrix.gate }}
+          ENGINE: ${{ matrix.engine }}
+          JOB_MINUTES: ${{ matrix.job_minutes }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { join } from 'node:path';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { batteryGates, runGates, verifyArtifact } from './scripts/verify-release-gates.mjs';
+          import { withRunnerSignals } from './scripts/ci/battery.mjs';
+
+          const { GATE, ENGINE, JOB_MINUTES, GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, KAIRO_SITE_DIR, RUNNER_TEMP } = process.env;
+          const out = join(RUNNER_TEMP, 'measurement');
+          const row = {
+            gate: GATE, engine: ENGINE, runId: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT, sha: GITHUB_SHA,
+            status: 'failed', seconds: null, healthy: false,
+          };
+          try {
+            const artifact = await verifyArtifact(KAIRO_SITE_DIR, true);
+            assert.equal(artifact.gitSha, GITHUB_SHA);
+            assert.equal(artifact.sourceDirty, false);
+            const artifactSha256 = artifact.artifactSha256;
+            const env = { KAIRO_SITE_DIR, KAIRO_VERIFIED_ARTIFACT_SHA256: artifactSha256, KAIRO_ARTIFACT_SHA256: artifactSha256 };
+            const matches = batteryGates(out, { ...process.env, ...env }).filter((g) => g.name === GATE);
+            assert.equal(matches.length, 1);
+            const gate = matches[0];
+            assert.equal(gate.env.KAIRO_BROWSER, ENGINE);
+            assert.equal(gate.timeoutMs, (Number(JOB_MINUTES) - 15) * 60_000);
+            Object.assign(row, {
+              artifactSha256, timeoutMs: gate.timeoutMs, command: [gate.command, ...gate.args],
+              producer: gate.requiredPath,
+              producerSha256: createHash('sha256').update(readFileSync(gate.requiredPath)).digest('hex'),
+            });
+            const receipt = await withRunnerSignals((signal) => runGates({
+              gates: [{ ...gate, env: { ...gate.env, ...env } }], root: process.cwd(), out, signal,
+              source: { sha: GITHUB_SHA, dirty: false, site: KAIRO_SITE_DIR, artifactSha256 },
+            }));
+            assert.equal(receipt.gates.length, 1);
+            const result = receipt.gates[0];
+            assert.equal(result.name, GATE);
+            const { startedAt, completedAt, producerStatus, admissionStatus, processExitCode } = result;
+            const seconds = (Date.parse(completedAt) - Date.parse(startedAt)) / 1000;
+            Object.assign(row, {
+              startedAt, completedAt, producerStatus, admissionStatus, processExitCode, status: receipt.status,
+              seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : null,
+            });
+            row.healthy = receipt.status === 'passed' && receipt.exitCode === 0 && producerStatus === 'passed'
+              && admissionStatus === 'passed' && processExitCode === 0 && row.seconds !== null;
+          } finally {
+            const line = JSON.stringify(row);
+            writeFileSync(join(out, 'timing.jsonl'), line + '\n', { flag: 'wx' });
+            console.log(line);
+            if (!row.healthy) process.exitCode = 1;
+          }
+          NODE
+      - name: Keep timing, receipt and gate diagnostics on either outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-${{ matrix.gate }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/measurement/timing.jsonl
+            ${{ runner.temp }}/measurement/battery.json
+            ${{ runner.temp }}/measurement/${{ matrix.gate }}.attempt.json
+            ${{ runner.temp }}/measurement/${{ matrix.gate }}.log
+            ${{ runner.temp }}/measurement/build.json
