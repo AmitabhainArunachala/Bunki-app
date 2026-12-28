@@ -49,18 +49,28 @@ export function textsOf(source, name = 'file.mjs') {
     }
     return null;
   };
-  const visit = (node) => {
+  function visitValues(node) {
+    if (ts.isParenthesizedExpression(node)) visitValues(node.expression);
+    else if (ts.isTemplateExpression(node))
+      node.templateSpans.forEach((span) => visit(span.expression));
+    else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      // A joined literal is one text, but a call such as label + ' ' + tx(ja, en) has its own texts.
+      for (const child of [node.left, node.right]) {
+        if (valueOf(child) === null) visit(child);
+        else visitValues(child);
+      }
+    }
+  }
+  function visit(node) {
     const text = valueOf(node);
     if (text !== null) {
       const { line } = tree.getLineAndCharacterOfPosition(node.getStart(tree));
       texts.push({ line: line + 1, text });
-      // what stands inside a value that was put in is a text of its own
-      if (ts.isTemplateExpression(node))
-        node.templateSpans.forEach((span) => visit(span.expression));
+      visitValues(node);
       return;
     }
     ts.forEachChild(node, visit);
-  };
+  }
   visit(tree);
   return texts;
 }

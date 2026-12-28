@@ -1788,7 +1788,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       'div',
       'sem-empty',
       none
-        ? ksTx(deps, 'この字を含む語は、このアプリの辞書にはない。', 'No word in this app’s dictionaries contains this kanji.')
+        ? ksTx(deps, 'この漢字を使う言葉は辞書にありません。', 'No word with this kanji in the dictionary.')
         : ksTx(deps, 'この字を含む語はまだ収録されていません。部品から辿れます。', 'No listed word contains this kanji yet — continue through its parts.'),
     );
     if (none) empty.dataset.wordless = 'checked';

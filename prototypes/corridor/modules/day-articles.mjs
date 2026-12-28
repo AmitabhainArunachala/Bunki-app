@@ -172,7 +172,7 @@ export function dayArticleFoot(p, { el, tx }) {
       });
       kept = response.ok && (await response.json()).kept === true;
     } catch { /* told below */ }
-    said.textContent = kept ? tx('届きました。', 'Kept. It reaches the makers.')
+    said.textContent = kept ? tx('ありがとうございます。', 'Thank you.')
       : tx('届きませんでした。もう一度押してください。', 'That did not arrive. Please press again.');
     return kept;
   };

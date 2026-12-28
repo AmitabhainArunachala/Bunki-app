@@ -529,7 +529,7 @@ const ROWS = {
     await closeSheet(page);
     await openEntry(page, '淫');
     const wordless = await page.locator('#sheet [data-wordless="checked"]').innerText({ timeout: 3000 }).catch(() => '');
-    assert(/No word in this app.s dictionaries contains this kanji/.test(wordless), `淫: "${wordless}"`);
+    assert(/^No word with this kanji in the dictionary\.$/.test(wordless), `淫: "${wordless}"`);
     notes.push(`淫: "${wordless}"`);
     await closeSheet(page);
     return notes.join(' · ');

@@ -1,0 +1,466 @@
+[
+  [
+    "この版の構築環境から国語研基盤に到達できず、未測定のまま示す（偽の数値は出さない）",
+    "the NINJAL substrate was unreachable from this build environment — shown as unmeasured, never faked"
+  ],
+  [
+    "#58 で測定済み：jreadability はやさしい日本語を「易しくない」と採点する（符号が逆、2 seed で再現）。だから単一の数値は出さない。",
+    "Measured on #58: jreadability grades Easy-Japanese as \"not easy\" (sign inverted, reproduced on 2 seeds). That is why no single number is shown."
+  ],
+  ["信号は別々に。平均しない。", "Signals stay separate — never averaged."],
+  ["不確実 — 3信号が … 段ずれている", "uncertain — the 3 signals are … step(s) apart"],
+  ["指標のずれ …段", "the measures differ by … step(s)"],
+  ["実計算のプレビュー。まだ何も保存されない。", "A real FSRS-6 preview — nothing is saved yet."],
+  [
+    "出典と licence。二つのプールは別ファイルに分けて配っている（corpus #51/#41）。この試作は両方を読み込むので、成果物自体は ShareAlike 側に従う。それを黙って混ぜるのではなく、こう表に出している。",
+    "Sources and licences. The two pools ship as separate files (corpus #51/#41). This prototype loads both, so the artifact itself follows the ShareAlike side — stated here rather than mixed silently."
+  ],
+  ["この音声は未収録です。", "No recording in this preview"],
+  ["試作の入口（クエスト・字の部屋）", "Trial doors: quests, kanji rooms"],
+  [
+    "以前の要約と回答も記録に残している。元の問題の版が不明なため、古い途中の練習は再開せず、新しい練習を始める。",
+    "Earlier summaries and answers are preserved. Their original question versions are unknown, so an old unfinished run cannot be resumed. Start a new attempt below."
+  ],
+  ["ここでの答えは記録に残ります。", "What you answer here is kept."],
+  [
+    "採点だけ。予定は変わらない — 育てるのは復習のほう。",
+    "A score, nothing more — your review schedule is untouched. The reviews do the growing."
+  ],
+  [
+    "この回の練習結果です。習得・長期記憶を示す点数ではありません。",
+    "These results describe this practice session. They do not establish mastery or long-term retention."
+  ],
+  [
+    "ヘルプを使った回答：…件。詳細はこの練習中だけ保持します。",
+    "Answers with help: …. Detailed help history lasts for this session only."
+  ],
+  ["復習練習は元のコース点数を書き換えません。", "Repair practice keeps the original unit scores."],
+  [
+    "記録からの練習では、元の点数は変わりません。",
+    "Retrying checks from your record keeps the original scores."
+  ],
+  [
+    "元の結果を記録すると、まちがえた目標だけを練習できます。",
+    "Keep the original result to start repair practice."
+  ],
+  [
+    "まちがえた分だけの稽古。レッスンの点数は … / … のまま。",
+    "Practice on the missed ones only — the lesson's score stays … of …."
+  ],
+  [
+    "まちがえた分だけの稽古。レッスンの点数は変わらない。",
+    "Practice on the missed ones only — the lesson's score does not change."
+  ],
+  [
+    "答えを確認しましたか。既存の復習カードに記録する場合だけ選んでください。",
+    "Check your answer. Choose below only to record this attempt on an existing review card."
+  ],
+  [
+    "このクエストを終えても、それだけで復習が記録されるわけではありません。答えられたかどうかを選ぶたびに、その答えが復習に記録されたかどうかが表示されます。",
+    "Finishing this quest doesn’t save a review by itself. Each time you say whether you knew an answer, you’ll see whether it was recorded for review."
+  ],
+  [
+    "やめても不利になることはなく、復習にも影響しません。ただし、このクエストは再開できなくなり、新しいクエストははじめからになります。",
+    "Ending it adds no penalty and changes no review. You can’t resume this quest afterwards; a new one starts from the beginning."
+  ],
+  [
+    "答えられたかどうかを選んでください。選ぶと、クエストの進み具合に反映されます。復習に記録されるのは、札の復習の時期が来ているときだけです。",
+    "Say whether you knew it; this counts toward the quest. A review is recorded only when the card is due."
+  ],
+  [
+    "練習の途中経過は、読み込み直したりアプリを閉じたりすると残らないため、最初のことばから始めます。記録済みの復習はそのまま残ります。",
+    "Practice in progress isn’t kept when you reload or close the app, so this set starts from the first word. Reviews already recorded stay as they are."
+  ],
+  [
+    "保存された回答の記録。点数や正誤の判定ではない。",
+    "Saved responses, not a score or a correctness assessment."
+  ],
+  [
+    "同じ練習に異なる記録がある。ここでは選んだ回答だけを表示している。",
+    "Different records exist for this practice. This page shows only the responses you selected."
+  ],
+  [
+    "この問題の版は、この端末では利用できない。保存された回答と項目の参照を表示している。",
+    "This question version is unavailable on this device. The stored responses and item references are shown below."
+  ],
+  [
+    "このアプリで記録できた操作時間 … 秒。閉じていた時間は不明。時間制限の結果ではない。",
+    "… seconds of recorded activity in this app. Time while the app was closed is unknown. This was untimed practice."
+  ],
+  [
+    "解答との照合結果。回答と問題の版は保存済み。… の合否や習熟度の判定には使わない。必要な言葉だけ、下から保存できる。",
+    "Your answers are saved. Use this as practice rather than a … readiness score."
+  ],
+  [
+    "この字形には複数の資料上のグループがあります。下の字形は資料の関連記録で、互換性を意味しません。",
+    "This glyph belongs to multiple source groups. Related forms below are recorded source relationships, not a claim that the characters are interchangeable."
+  ],
+  [
+    "この字の部品の位置・重なりは未収録です。下の部品一覧は配置や語源を示すものではありません。",
+    "Source grouping is not bundled for this character. The listed components below do not establish their positions or origins."
+  ],
+  ["この資料では、ここまでの細分です。", "This source supplies no smaller group here."],
+  [
+    "作者が設定した難しさ：…。…実力の判定ではない。",
+    "Authored for …. … This is not an ability estimate."
+  ],
+  [
+    "自分の文を残す練習。自動採点や復習予定の変更は行わない。",
+    "Keeps your own written response. It is not automatically checked and does not change review timing."
+  ],
+  [
+    "意味が伝わるか、表現・文法・場面が合っているかを振り返る。ここでは自動採点しない。",
+    "Consider whether your meaning is clear and the expression, grammar and register fit. It is not scored automatically."
+  ],
+  [
+    "「…」を使った自分の文を残す。自動採点や復習予定の変更は行わない。",
+    "Keep your own sentences using 「…」. They are not scored automatically and do not change review timing."
+  ],
+  [
+    "この文の合成音声を聞き、自分の言葉で意味を残す。復習予定は変わらない。",
+    "Hear this sentence’s synthetic recording and explain its meaning in your own words. Review timing stays the same."
+  ],
+  [
+    "合成音声を聞き、自分の言葉で意味を残す。",
+    "Hear the synthetic recording and explain its meaning in your own words."
+  ],
+  [
+    "この出典の表現とは異なる。文として誤りだという意味ではない。",
+    "Your response differs from this source’s wording. This does not judge whether it is valid Japanese."
+  ],
+  [
+    "本文を保存しただけでは復習は増えない。このボタンで選んだ練習を始める。",
+    "Saving the source adds no reviews. This button starts only the practice you chose."
+  ],
+  [
+    "前の採点は保存済みです。この札の予定時刻は後ですが、この回を終えられるよう次の練習を早めに表示しています。",
+    "Your last grade is saved. This card is scheduled for later; this session brings the next learning step forward so you can finish."
+  ],
+  [
+    "文章はオフラインでも読める。リンクだけでも残せる。復習は増えない。",
+    "Saved text can be read offline. A link alone works too. Capturing adds no reviews."
+  ],
+  [
+    "下書きはこの端末に残る。保存しても復習は増えない。",
+    "Your draft stays on this device. Saving creates no reviews."
+  ],
+  [
+    "下書きはこの端末に残る。字幕を保存しても復習は増えない。",
+    "Your draft stays on this device. Saving a transcript creates no reviews."
+  ],
+  [
+    "リンクはそのまま残る。動画・音声・字幕は取得しない。",
+    "Your original link stays intact. No video, audio or captions are retrieved."
+  ],
+  [
+    "元のアプリで、この時間まで移動する。再生位置は自動では変わらない。",
+    "In the original player, move to the saved time. This link does not seek automatically."
+  ],
+  [
+    "自分で用意した文章を確認・修正してから保存する。入力した時刻と出典を一緒に残す。字幕は自動取得しない。",
+    "Paste text you supply, check it and correct it before saving. Keep its source and the time you enter. Captions are not retrieved automatically."
+  ],
+  [
+    "字幕の時刻は、用意した内容に基づく。改行は読みやすく統一し、書式タグは文字のまま表示する。元の字幕も保存している。",
+    "Times come from the transcript you supplied. Line endings are unified for reading; formatting tags stay as text. The original transcript is kept too."
+  ],
+  [
+    "リンクを残した。本文や字幕は取得していない。元のリンクから続きを読める。",
+    "Your link is saved. No article text or captions have been retrieved. Open the source to continue."
+  ],
+  [
+    "残したリンクを開ける。本文や字幕は取得していない。",
+    "Your saved link is ready to open. No article text or captions have been retrieved."
+  ],
+  [
+    "リンクを保存している。記事本文と見出しは端末に保存していない。",
+    "The link is saved. The article text and headline are not stored on this device."
+  ],
+  [
+    "このブラウザでは出版社のサイトを開いて読む。Mac アプリでは見出しも取得できる。",
+    "Open publishers below to read in this browser. The Mac app also fetches headlines."
+  ],
+  [
+    "見出しの取得は Mac アプリで利用できる。出版社のサイトはここから開ける。",
+    "Headlines are available in the Mac app. You can open the publisher’s site here."
+  ],
+  [
+    "興味のあることを、自分に合う長さと文体で。語彙・読み・文法などの学習記録を参考にする。証拠が少ないときは、実力を決めつけない。",
+    "Read about your interests, in the length and style you choose. Your vocabulary, reading and grammar practice guide the tutor; limited evidence stays uncertain."
+  ],
+  ["この二つの文をもう一度確認できませんでした。", "We couldn’t verify these two passages again."],
+  [
+    "復習の予定は自分の記録（… 回の復習）で調整済み",
+    "scheduling tuned from your own record (… reviews)"
+  ],
+  ["復習の予定は自分の記録で調整済み", "scheduling tuned from your own record"],
+  ["・自分の記録で調整済み", "· tuned from your record"],
+  [
+    "…のテストは、まだありません。アプリの単語表と例文から、…の短い練習セットが…つあり、今すぐ使えます。",
+    "No … tests yet. … short … sets from the app’s word lists and example sentences are ready now."
+  ],
+  [
+    "この端末に保存した問題と音声を確認してから計時を始めます。",
+    "The questions and audio stored on this device are checked before the timer starts."
+  ],
+  [
+    "結果は、公式の得点区分ごとの正答数で表示します。尺度得点への換算や合否の予測はしません。",
+    "Results show your raw correct answers for each official score section. No conversion to a scaled score and no pass prediction."
+  ],
+  [
+    "この模試の正答数です。JLPT公式の換算点や合否予測ではありません。",
+    "This is your accuracy on this test, not an official JLPT score or pass prediction."
+  ],
+  [
+    "本試験の得点は項目応答理論による尺度得点（各0–60）で、素点からは換算できません。",
+    "Real JLPT scores are scaled by item response theory (0–60 per section); raw counts can’t be converted."
+  ],
+  [
+    "本試験の得点は項目応答理論による尺度得点（…）で、素点からは換算できません。この結果は合否の予測ではありません。",
+    "Real scores are scaled by item response theory (…); a raw count cannot be converted into them. This is not a pass prediction."
+  ],
+  [
+    "…問の短縮練習 · 本試験の全科目ではありません",
+    "…-question practice set · not a complete JLPT examination"
+  ],
+  [
+    "…問・…分の短縮練習です。JLPT本試験の全問題・全科目ではありません。…",
+    "… questions · … minutes: a shorter practice set, not a complete JLPT examination.…"
+  ],
+  [
+    "回答は保存します。この結果は弱点の判定やカードの自動追加に使いません。",
+    "Your answers will be saved. This stopped test won’t create weakness reports or automatic review cards."
+  ],
+  [
+    "回答を保存しました。中断した結果は弱点の判定に使いません。",
+    "Your answers are saved. A stopped test won’t count toward your weak spots."
+  ],
+  ["以前に同じ問題を見たかどうか：未記録", "Previous exposure: not recorded"],
+  [
+    "問題ごとの助けの記録なし … · 助けあり … · 未回答 …",
+    "No item-level help recorded … · With help … · Unanswered …"
+  ],
+  [
+    "不正解…問の記録を保存しました。目印の有無に関わらず、関連する言葉や文法との次の出会いに引き継ぎます。未回答は、言葉を知らないという判定には使いません。",
+    "… wrong answers saved, with or without bookmarks. Related words and grammar can reappear in later study. Unanswered questions are pacing evidence, not vocabulary weaknesses."
+  ],
+  [
+    "採点の指定と異なる回答は…件で、そのうち辞書に載っている別の読みは…件です。目印の有無にかかわらず回答は保存しました。未回答は、言葉を知らないという判定には使いません。",
+    "Responses that differed from the key · …. Other dictionary readings among them · …. Responses are saved with or without bookmarks. Unanswered questions indicate timing only."
+  ],
+  [
+    "不正解は「あとで見直す」を押さなくても自動保存し、ほかの練習でその語にまた出会えるようにします。「あとで見直す」は目印です。",
+    "Wrong answers are saved automatically, even without a bookmark, so those words come back in your other practice. A bookmark is just your reminder."
+  ],
+  [
+    "不正解は目印なしでも、終了時に自動保存されます。",
+    "Wrong answers are saved automatically when you finish, with or without a bookmark."
+  ],
+  [
+    "別の端末から異なる結果が届きました。確認が済むまで学習に反映しません。",
+    "Different versions arrived from another device. These results won’t guide learning until the conflict is resolved."
+  ],
+  [
+    "一部の結果は、対応する問題を読み込んでから復習に反映します。",
+    "Some results are waiting for their question pack before review cards can be prepared."
+  ],
+  [
+    "結果を保存しました。先生との学習にも引き継がれます。",
+    "Results saved for your next study session with Sensei."
+  ],
+  [
+    "前に解いた問題です。問題の復習として記録します。",
+    "You’ve seen this question before. This review measures recall of this question."
+  ],
+  [
+    "気楽な1回練習です。復習スケジュールには影響しません。",
+    "Quick extra practice — does not change your review schedule."
+  ],
+  ["届きました。", "Kept. It reaches the makers."],
+  [
+    "級ごとに、解いた問題の記録を振り返る。合格するかどうかは、ここでは分かりません。",
+    "See how you answered questions at each level. Whether you would pass can't be known from here."
+  ],
+  [
+    "採点のついた記録はまだない。下は、それ以外に残ったもの。",
+    "No judged answers yet — what follows is what the record holds besides them."
+  ],
+  [
+    "過去の練習解答 … 件を記録に残している。問題の版と解答の条件が分からないので、能力の測定には使っていない。",
+    "… earlier practice answers remain in your record. Their question versions and answer conditions are unknown, so they are not used to measure ability."
+  ],
+  [
+    "どの級もまだ測定 … 件に届かない — 判断はしない。",
+    "no level has reached … measured answers yet — so nothing is claimed."
+  ],
+  ["（会話からの観察だけ）", "(mined from conversation only)"],
+  [
+    "…・はじめて読み終えた … 編、… 字、調べた語 ……。…から数えた目安で、証明ではない",
+    "… · … first reading…, … characters, … word… asked… · counted since …; a signal, not proof"
+  ],
+  [
+    "この項目は参考資料にはありますが、学習用の項目データは未収録です。My Study への登録はまだできません。読み・意味などの未収録情報は推測で補っていません。",
+    "This source record is available for reference, but its study-entry data is not bundled. It cannot yet be added to My Study. Missing readings or meanings have not been guessed."
+  ],
+  [
+    "この練習は共通の学習にまだ対応していません。記録は保持されています。",
+    "This practice is not mapped to shared study. Its existing history is preserved."
+  ],
+  ["この層に記録がない。", "No record in this layer."],
+  [
+    "この文法はまだ一覧にないため、札にできない。",
+    "This grammar pattern isn’t in Bunki’s grammar list yet, so it can’t become a card."
+  ],
+  [
+    "この回の練習結果です。習得・長期記憶を示す点数ではありません。",
+    "These results describe this practice session. They do not establish mastery or long-term retention."
+  ],
+  [
+    "このアプリにはこの字の筆順データが未収録です。",
+    "This app does not bundle stroke paths for this character."
+  ],
+  [
+    "画数 — … 画。このアプリにはこの字の筆順データが未収録です。",
+    "Stroke count — …. This app does not bundle stroke paths for this character."
+  ],
+  [
+    "字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。",
+    "Dictionary classification within this finder. Use Parts to search visible components."
+  ],
+  [
+    "ヘルプの記録を確認できなかったため、内容はまだ表示していません。",
+    "The help record could not be confirmed, so this content has not been shown."
+  ],
+  [
+    "この字を含む語は、このアプリの辞書にはない。",
+    "No word in this app’s dictionaries contains this kanji."
+  ],
+  ["稽古 …回（記録であって、習熟ではない）", "… practice … — evidence, not mastery"],
+  ["この音声は未収録です。", "No recording in this preview"],
+  [
+    "試作です。ここでは何も保存せず、復習にも数えていません。",
+    "Preview. Nothing here was saved or counted as review."
+  ],
+  [
+    "試作です。ここでは何も保存せず、復習にも数えません。戻っても、アプリを再読み込みするまでは続きから再開できます。",
+    "Preview. Nothing here is saved or counted as review. Back keeps your place until the app is reloaded."
+  ],
+  [
+    "全件とは、このアプリに収録された資料の全件です。閲覧しても My Study には追加されません。「My Study に登録」は登録数で、習得数ではありません。",
+    "“All entries” means every available record in this app’s bundled sources. Browsing adds nothing to My Study. “In My Study” counts saved items, not known or mastered items."
+  ],
+  [
+    "JLPT の級は資料ごとのタグです。現在の試験には公式の語彙・漢字・文法の網羅的な出題一覧はありません。辞書層と語彙層を合わせ、N1 も収録。級が異なる項目は各資料の級に表示し、相違を明記しています。漢字の JLPT タグは別資料です。",
+    "KAIRO groups these entries using the level labels in its dictionaries. The JLPT does not publish a complete list of the vocabulary, kanji or grammar that can appear on the exam. Vocabulary combines the dictionary and word layers, including N1. Conflicting tags retain membership in each source level and are marked on entries. Kanji tags come from a separate metadata layer."
+  ],
+  [
+    "従来のアプリ内の配当表は 2,453 字ですが、参考書庫では拡張された収録資料も統合し、異体字・字形未収録の記録も残しています。各級の数はその級に配当された記録で、下の級を含む累計ではありません。準1級・1級の公式範囲すべての保証ではありません。1/準1級、準1級、配当外、級未設定などの資料上の区分は、推測で再分類せず残しています。",
+    "The original app’s Kentei table contains 2,453 characters; this reference adds the extended committed Kentei corpus, including variant forms and source records without a Unicode glyph. Counts are distinct records assigned to a grade, not cumulative exam targets. They are not proof of official exam completeness (approximately 3,000 characters at pre-1 and 6,000 at grade 1). Explicit source bins, including grade 1/pre-1, pre-1, outside assigned grades, and unassigned metadata, remain separate; no grade is guessed."
+  ],
+  [
+    "漢検の拡張資料 … 行を統合。字形未収録は … 件あり、資料 ID で表示します。読み・意味の不足や、現行 JLPT 漢字 N3 にタグ付き項目がないことを、推測で埋めません。",
+    "The extended Kentei corpus contributes … source rows. … records lack a Unicode glyph and are identified by source ID. Missing metadata stays visible. There are no N3-tagged kanji in these sources; historical pre-2010 levels are not guessed into modern JLPT levels."
+  ],
+  [
+    "収録資料：dict.json・words.json（語彙）、kanji.json（読み・意味）、strokes.json の meta（JLPT 漢字）、kanken.json・corpus/datasets/kanji/kanken.jsonl（漢検配当）。reference-extra.json は Kotobako・Drift の収録語彙と KANJIDIC 由来のメタデータも保持しています。級をまたぐ合計には同じ項目が含まれる場合があります。",
+    "Bundled sources: dict.json and words.json (vocabulary); kanji.json (readings and meanings); strokes.json meta (JLPT kanji); kanken.json and corpus/datasets/kanji/kanken.jsonl (Kentei assignments). reference-extra.json also preserves vocabulary from the committed Kotobako and Drift sources and KANJIDIC-derived metadata. Summing level counts can count the same entry more than once."
+  ],
+  [
+    "資料の区分は残していますが、項目を推測で補うことはしません。",
+    "The source bin is preserved; missing records are not invented."
+  ],
+  [
+    "閲覧だけで登録されることはありません。覚える項目は、各項目のページで選びます。",
+    "A reference shelf, not an assignment. Choose what to memorize from an entry’s own page."
+  ],
+  [
+    "標準コードを先に表示します。別分類は、資料に記録された位置の違いや数え違いです。習熟度や正誤の評価ではありません。",
+    "Canonical codes come first. Alternates are source-recorded positional classifications or common miscounts, not mastery levels or a judgment of your answer."
+  ],
+  [
+    "N1〜N3 の札は、公開の JLPT 語彙リスト（open-anki-jlpt-decks 系、2010年以前の旧基準）による目安。JLPT は公式の語彙リストを出していない。リストに載っていない語には札がない。",
+    "N1–N3 labels are estimates from public vocabulary lists based on pre-2010 standards. JLPT publishes no official vocabulary list. Words absent from those lists carry no level label."
+  ],
+  ["練習です。復習の予定は変わりません。", "Practice only. Your review schedule stays as it was."],
+  [
+    "「字」カードは単語の漢字ひとつが穴。〔 〕の読みを手がかりに、その字を思い出す（語ごとに一つの文章で）。穴埋めと4択のときだけ出てくる（読んで思い出すでは休み。記録は消えない）。",
+    "Kanji cards hide one character and provide a bracketed reading cue. They appear in fill-the-blank or multiple-choice mode. Read-and-recall mode rests them without deleting their records."
+  ],
+  [
+    "このデッキは AJATT の MCD（Massive-Context Cloze Deletion）の文章でできています。ふだんは「読んで思い出す」で解きます。",
+    "This deck uses AJATT’s Massive-Context Cloze Deletion passages. Read and recall is the default mode."
+  ],
+  [
+    "読む・検索する・答えを見る操作は復習予定を変えません。",
+    "Reading, searching, and revealing do not change your schedule."
+  ],
+  [
+    "FSRS-6・ts-fsrs 5.4.1・目標記憶率 0.90・学習 1分/10分・再学習 10分。答えは自分で採点します。表示や検索だけで習得とは判定しません。",
+    "FSRS-6 · ts-fsrs 5.4.1 · retention 0.90 · 1m/10m learning · 10m relearning. Each answer stays learner-graded. Views and lookups never count as mastery."
+  ],
+  [
+    "コレクションはこの端末に保存します。読むだけでは復習記録は増えません。準備ができたら学習を選んでください。",
+    "The collection stays on this device. Reading does not create review evidence. Choose Study when you are ready."
+  ],
+  [
+    "自分の文章をBunkiに持ち込む。一つの問いから、文脈全体へ。",
+    "Bring your own paragraphs into Bunki. One focused question, with room for the whole idea."
+  ],
+  [
+    "辞書の準備ができませんでした。文章と復習は引き続き使えます。",
+    "Dictionary preparation is unavailable. The paragraph and review remain available."
+  ],
+  [
+    null,
+    "This grammar pattern is not in Bunki’s packaged dictionary. The paragraph explanation remains available."
+  ],
+  [
+    "これは短い練習です。習得度の判定ではありません。",
+    "This was a short practice, not a mastery test."
+  ],
+  [
+    "「…」の読みは確かめられていないので、問題はありません。",
+    "Bunki has no confirmed reading for …, so there is nothing to answer. Your reviews stay as they are."
+  ],
+  [
+    "読みを選ぶか入力してください。この回はヒントありとして記録されます。",
+    "Choose a reading or type it. This turn counts as assisted."
+  ],
+  [null, "Nothing was checked, so your review schedule is unchanged."],
+  ["次の復習日は変わりません。", "Your review schedule is unchanged."],
+  [
+    "今回は練習です。復習リストでまた会いましょう。",
+    "This answer was practice. Find the card in Review."
+  ],
+  ["字を組み立てる · 試作", "Build a character · preview"],
+  [
+    "ここでは学習記録に何も保存されません。残した字は再読み込みすると消え、下にあるヘルプの扱いもまだ適用されません。",
+    "Nothing here is saved to your record. Kept characters last until you reload, and the help rule described below is not applied yet."
+  ],
+  [
+    "この試作は、https か、このパソコン自身のアドレス（localhost）でだけ開けます。",
+    "This preview opens only over https, or on this computer’s own address (localhost)."
+  ],
+  [
+    "外しても復習には影響しません。あとでまた組み立てられます。",
+    "Removing it changes no review. You can build it again later."
+  ],
+  ["バージョン …（この写しにはビルド番号がない）", "version … (this copy carries no build number)"],
+  [null, "Saved here and queued in Lavish. Use Send to Agent in Lavish when you are ready."],
+  [
+    null,
+    "Review mode: save your report here, then use Send to Agent in Lavish to share the queued feedback."
+  ],
+  [
+    null,
+    "The receipt digest does not match the saved payload. It was kept on this device for inspection."
+  ],
+  [
+    null,
+    "The receipt digest does not match this device’s saved payload. The report is retained for inspection."
+  ],
+  [
+    null,
+    "This saved report belongs to a different guest session. Its original identity was preserved."
+  ]
+]

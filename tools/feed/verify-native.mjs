@@ -519,10 +519,7 @@ try {
       );
       await current.page.locator('#feed-panel-saved').click();
       assert.equal(await current.page.locator('.feed-entry').count(), 1);
-      assert.match(
-        await current.page.locator('.feed-entry').textContent(),
-        /headline are not stored/u,
-      );
+      assert.match(await current.page.locator('.feed-entry').textContent(), /Link saved\./u);
       const restored = await current.page.evaluate(() =>
         JSON.parse(localStorage.getItem('kairo-corridor-v1')),
       );

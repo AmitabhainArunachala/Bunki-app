@@ -36,8 +36,8 @@ function meHelpLine() {
   const per = month.per1000 === null ? '—' : month.per1000.toFixed(1);
   line.append(el('b', 'me-help-n', per), el('span', 'me-help-l', tx('千字あたりの手助け', 'help per 1,000 characters')),
     el('span', 'me-help-m', tx(
-      `${label}・はじめて読み終えた ${month.articles} 編、${month.chars.toLocaleString('ja-JP')} 字、調べた語 ${month.help}${month.level ? `・平均 ${month.level}` : ''}。${since}から数えた目安で、証明ではない`,
-      `${label} · ${month.articles} first reading${month.articles === 1 ? '' : 's'}, ${month.chars.toLocaleString('en-GB')} characters, ${month.help} word${month.help === 1 ? '' : 's'} asked${month.level ? ` · about ${month.level}` : ''} · counted since ${since}; a signal, not proof`)));
+      `${label}・はじめて読み終えた ${month.articles} 編、${month.chars.toLocaleString('ja-JP')} 字、調べた語 ${month.help}${month.level ? `・平均 ${month.level}` : ''}。${since}から`,
+      `${label} · ${month.articles} first reading${month.articles === 1 ? '' : 's'}, ${month.chars.toLocaleString('en-GB')} characters, ${month.help} word${month.help === 1 ? '' : 's'} asked${month.level ? ` · about ${month.level}` : ''} · counted since ${since}`)));
   return line;
 }
 

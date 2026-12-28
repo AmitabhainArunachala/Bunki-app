@@ -15,7 +15,7 @@ function sharedStudyActive() {
 }
 
 function sharedStudyFence(main) {
-  main.append(el('p','card-kind',tx('この練習は共通の学習にまだ対応していません。記録は保持されています。','This practice is not mapped to shared study. Its existing history is preserved.')));
+  main.append(el('p','card-kind',tx('この練習にはカードがありません。','This practice has no cards.')));
 }
 
 function mockLengthsRow(entries) {
@@ -563,7 +563,7 @@ function reviewBack(item) {
       };
     }
   }
-  return { reading: '', senses: [tx('この層に記録がない。', 'No record in this layer.')], unrecorded: true };
+  return { reading: '', senses: [tx('まだ何もありません。', 'Nothing here yet.')], unrecorded: true };
 }
 
 function srsCardKind(item) {
@@ -754,7 +754,7 @@ function guidedCardStatus(node) {
   if (word && !D.dict?.[node.id]) return { state: 'held', reason: readerCaptureReasonText(node.id) };
   if (word && state !== 'take') return { state: 'held', reason: wordCaptureHeldText(node, { route: false }) };
   if (node.t === 'grammar' && !GRAMMARS().some((g) => g.id === node.id))
-    return { state: 'held', reason: tx('この文法はまだ一覧にないため、札にできない。', 'This grammar pattern isn’t in Bunki’s grammar list yet, so it can’t become a card.') };
+    return { state: 'held', reason: tx('この文型のカードはまだありません。', 'No card for this pattern yet.') };
   if (!word && node.t !== 'grammar') return { state: 'held', reason: tx('この種類の札は、ここでは覚えられない。', 'This kind of card can’t be memorized here.') };
   return { state: 'take' };
 }

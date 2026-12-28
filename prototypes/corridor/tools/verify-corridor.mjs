@@ -4869,7 +4869,10 @@ async function main() {
       paramsAfter.basedOnReviews === 500 &&
       String(paramsAfter.source).startsWith(candidateR3D.parameterSetId),
     `custom=${paramsAfter.custom} · basedOnReviews=${paramsAfter.basedOnReviews} · ${paramsAfter.source}`);
-  await openToday(page);
+  await openRecord(page);
+  if (await detail.count()) await detail.click();
+  if (!(await page.locator('#srs-prefs').isVisible())) await page.locator('#srs-prefs-toggle').click();
+  const fitted = await page.locator('#srs-prefs').innerText();
   await page.waitForSelector('.tray-line');
   await page.locator('.tray-line').first().click();
   await page.waitForSelector('#sheet');
@@ -4881,8 +4884,9 @@ async function main() {
     `[...document.querySelectorAll('#sheet p.card-kind')].map((n) => n.textContent).find((t) => t.includes('FSRS-6')) ?? ''`,
   );
   check('R3-D · the entry footer says the truth about the weights in force',
-    footerR3D.includes('FSRS-6') && footerR3D.includes('tuned from your record'),
-    JSON.stringify(footerR3D));
+    footerR3D.endsWith(' — FSRS-6') &&
+      (fitted.includes('Fitted to your own 500 reviews') || fitted.includes('自分の復習500回に合わせています')),
+    JSON.stringify({ footer: footerR3D, pace: fitted }));
   await shoot(page, shotsDir, '22-r3d-fitted-params');
   // a malformed parameter file is refused AT THE DOOR: told once, store kept
   const badDirR3D = mkdtempSync(join(EVIDENCE_DIR, 'r3d-bad-'));
