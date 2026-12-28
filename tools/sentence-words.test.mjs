@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { test } from 'vitest';
-import { corridorDeclarations } from './corridor-declarations.mjs';
+import { corridorDeclarations, noReaderJoins, READER_CUT } from './corridor-declarations.mjs';
 import {
   directKureRequest,
   guidePhrasePattern,
@@ -26,7 +26,7 @@ import {
 // The joined sentence renderer plans the reader's calendar hints (calendarPlanForSentence, from the second encounter).
 const calendar = { calendarExcerpt, calendarMember, calendarPress, calendarSlots, calendarView };
 
-const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
+const render = READER_CUT + corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
 
 // A sentence is a detour, never an answer. Exercise real dialog keys, Back
@@ -288,6 +288,9 @@ function draw(
   };
   const clicked = [];
   const environment = {
+    ...noReaderJoins,
+    calendarExcerpt,
+    phoneticAnnotationIndices: () => new Set(),
     el,
     withEn: (n) => n,
     directKureRequest,
@@ -376,10 +379,9 @@ function draw(
 }
 
 test('tapping the line and the breakdown gives the same local meaning without turning notes into a card', () => {
-  const lift = corridorDeclarations('corridor.js', [
-    'calendarPlanForSentence',
-    'renderSentenceTokens',
-  ]);
+  const lift =
+    READER_CUT +
+    corridorDeclarations('corridor.js', ['calendarPlanForSentence', 'renderSentenceTokens']);
   const token = word('読め', '読める', 'よめ', '動詞');
   const p = { id: 'market', tokens: [quote, token] };
   const note = { lead: 'can’t read', related: '読む' };
@@ -389,6 +391,7 @@ test('tapping the line and the breakdown gives the same local meaning without tu
     let slip, opened, menu;
     const renderLine = vm.runInNewContext(lift + ';renderSentenceTokens', {
       ...calendar,
+      ...noReaderJoins,
       el,
       S: { view: 'reader', passageId: mode === 'different' ? 'other' : p.id, dials: {} },
       D: { dict: {}, passages: [p] },
@@ -452,11 +455,13 @@ test('tapping the line and the breakdown gives the same local meaning without tu
 });
 
 test('opening a guide prefix or numeral leaves the earlier reading behind', async () => {
-  const source = corridorDeclarations('corridor.js', [
-    'calendarPlanForSentence',
-    'renderSentenceTokens',
-    'openJapaneseLookup',
-  ]);
+  const source =
+    READER_CUT +
+    corridorDeclarations('corridor.js', [
+      'calendarPlanForSentence',
+      'renderSentenceTokens',
+      'openJapaneseLookup',
+    ]);
   for (const contextId of ['guide', 'article']) {
     for (const isKanji of [true, false]) {
       const line = el('p', 'use-ja');
@@ -472,6 +477,7 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
       const passage = { passage: 'article', index: 27 };
       const renderer = vm.runInNewContext(source + ';renderSentenceTokens', {
         ...calendar,
+        ...noReaderJoins,
         el: (...args) => Object.assign(el(...args), { classList: { contains: () => false } }),
         S: { dials: { furigana: 2 } },
         D: { dict: {}, kanji: { 五: { m: 'five' } }, passages: [] },
