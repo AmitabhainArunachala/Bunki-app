@@ -77,7 +77,8 @@ function manageRunFolder(dir) {
   if (!original) return;
   const cleanup = () => {
     try {
-      if (!existsSync(dir) || !isDeepStrictEqual(original, identity(dir))) return;
+      if (existsSync(keep(dir)) || !existsSync(dir) || !isDeepStrictEqual(original, identity(dir)))
+        return;
       rmSync(dir, { recursive: true, force: true });
     } catch (error) {
       console.error(`could not remove test run folder ${dir}: ${error.message}`);
@@ -91,10 +92,10 @@ function manageRunFolder(dir) {
     // A completed marker is created only after the verifier has finished. An
     // interrupted run, kept run, supplied folder or old unmarked run is ineligible.
     const script = realpathSync(process.argv[1]);
-    process.once('exit', () => {
+    process.once('exit', (exitCode) => {
       try {
         if (existsSync(dir) && isDeepStrictEqual(original, identity(dir)))
-          retainManualRuns(dir, script, original);
+          retainManualRuns(dir, script, original, exitCode);
       } catch (error) {
         console.error(`could not rotate run folders for ${script}: ${error.message}`);
       }
@@ -103,6 +104,7 @@ function manageRunFolder(dir) {
 }
 
 const runName = /^run-[a-zA-Z0-9]{6}$/u;
+const keep = (dir) => join(dirname(dir), '.' + basename(dir) + '.bunki-keep');
 const marker = (dir) => join(dirname(dir), '.' + basename(dir) + '.bunki-completed');
 
 function identity(dir) {
@@ -113,38 +115,47 @@ function identity(dir) {
 
 function completed(dir) {
   try {
+    if (existsSync(keep(dir))) return null;
     const stamp = lstatSync(marker(dir), { bigint: true });
     if (!stamp.isFile() || stamp.size > 16384n) return null;
     const record = JSON.parse(readFileSync(marker(dir), 'utf8'));
     const actual = identity(dir);
     if (!actual || !isDeepStrictEqual(record.identity, actual)) return null;
-    return { dir, script: record.script, time: stamp.mtimeNs };
+    if (!Number.isInteger(record.exitCode)) return null;
+    return { dir, script: record.script, time: stamp.mtimeNs, success: record.exitCode === 0 };
   } catch {
     return null;
   }
 }
 
-// A completed run may later be explicitly selected as evidence. Relinquish
-// ownership in its parent, leaving the supplied folder and its contents untouched.
+// A borrower can arrive before the maker exits. The keep mark lives beside
+// the run, so neither the supplied evidence nor its immutable site is modified.
 function protectSupplied(out) {
   const root = canonical(join(homedir(), '.dharma', 'bunki', 'corridor'));
   if (!inside(root, out)) return;
   const [check, name] = relative(root, out).split(sep);
   if (!check || !name || !runName.test(name)) return;
   const dir = join(root, check, name);
-  if (completed(dir)) rmSync(marker(dir), { force: true });
+  try {
+    writeFileSync(keep(dir), '', { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
 }
 
-function retainManualRuns(dir, script, id) {
-  if (!runName.test(basename(dir))) return;
-  writeFileSync(marker(dir), JSON.stringify({ identity: id, script }), { flag: 'wx', mode: 0o600 });
+function retainManualRuns(dir, script, id, exitCode) {
+  if (!runName.test(basename(dir)) || existsSync(keep(dir))) return;
+  writeFileSync(marker(dir), JSON.stringify({ identity: id, script, exitCode }), {
+    flag: 'wx',
+    mode: 0o600,
+  });
   const base = dirname(dir);
   const owned = readdirSync(base)
     .filter((name) => name.startsWith('.') && name.endsWith('.bunki-completed'))
     .map((name) => name.slice(1, -'.bunki-completed'.length))
     .filter((name) => runName.test(name))
     .map((name) => completed(join(base, name)))
-    .filter((entry) => entry?.script === script)
+    .filter((entry) => entry?.script === script && entry.success === (exitCode === 0))
     .sort((a, b) => (a.time > b.time ? -1 : a.time < b.time ? 1 : b.dir.localeCompare(a.dir)));
   for (const entry of owned.slice(3)) {
     const current = completed(entry.dir);
@@ -177,6 +188,7 @@ export function resolveCorridorSite() {
     if (supplied !== undefined) {
       assert(isAbsolute(supplied), 'KAIRO_SITE_DIR must name an absolute staged artifact');
       site = realpathSync(supplied);
+      protectSupplied(site);
     } else {
       site = join(run, 'site');
       const output = execFileSync(
