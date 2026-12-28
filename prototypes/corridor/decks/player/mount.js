@@ -3572,6 +3572,7 @@ function settingsScreen() {
   };
   box.append(seg(t("一日の新しいカード"), 'newPerDay', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]));
   const answering = seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]);
+  if (ctx.prefs.mode === 'choice') answering.append(el('p', 'kp-sub', t('練習だけです。復習の予定は変わりません。', 'Practice only. Your reviews stay as they are.')));
   box.append(answering);
   box.append(seg(t("英語の意味（答えの「英語」）"), 'gloss', [['tap', t("タップで開く")], ['show', t("いつも開いておく")]]));
   box.append(suspendedField());
