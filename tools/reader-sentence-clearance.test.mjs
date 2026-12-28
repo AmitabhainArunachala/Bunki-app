@@ -173,6 +173,13 @@ function measure(card) {
     focus: document.activeElement.id,
     back: visible(rect('#mini-sentence-back')),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    boxes: {
+      word: [head.left, head.top, head.right, head.bottom].map(Math.round),
+      reading: [reading.left, reading.top, reading.right, reading.bottom].map(Math.round),
+      card: [box.left, box.top, box.right, box.bottom].map(Math.round),
+      classes: card.className,
+      layout: getComputedStyle(card.querySelector('.mini-head-text')).display,
+    },
   };
 }
 
@@ -233,6 +240,10 @@ for (const engine of [chromium, webkit]) {
             // The article's English can arrive late and cause a second placement.
             await settle(page, '#mini .reader-context-en[lang="en"]');
             const view = await mini.evaluate(measure);
+            console.log(`CARD ${engine.name()} ${width} ${ui} ${JSON.stringify(view)}`);
+            await page.screenshot({
+              path: join(process.env.KAIRO_EVIDENCE_DIR, `${engine.name()}-${width}-${ui}.png`),
+            });
             expect(view).toMatchObject({
               title: ui === 'ja' ? 'この文' : 'This sentence',
               text: sentence,
