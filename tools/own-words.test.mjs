@@ -461,3 +461,105 @@ test('the reporting sheet names a public issue only when that is the destination
     assert.match(form, locale === 'ja' ? /公開ページ/u : /Issues in this repository are public/u);
   }
 });
+
+// Run the relevant branches of the real renderers without requiring a browser or a study record.
+function displayBranch(file, start, end, locals, includeStart = false) {
+  const program = readFileSync(join(CORRIDOR, file), 'utf8');
+  const from = program.indexOf(start);
+  const to = program.indexOf(end, from + start.length);
+  assert.ok(from >= 0 && to > from, file);
+  return vm.runInNewContext(
+    '(function () {' + program.slice(includeStart ? from : from + start.length, to) + '})()',
+    locals,
+  );
+}
+
+test('four-choice practice is explained only in the choice settings', () => {
+  const source = readFileSync(join(CORRIDOR, 'decks/player/mount.js'), 'utf8');
+  for (const [language, expected] of [
+    [0, '練習だけです。復習の予定は変わりません。'],
+    [1, 'Practice only. Your reviews stay as they are.'],
+  ]) {
+    assert.equal(source.split(expected).length - 1, 1);
+    for (const mode of ['read', 'self', 'choice']) {
+      const lines = [];
+      displayBranch(
+        'decks/player/mount.js',
+        '[\'choice\', t("4択")]]);',
+        'box.append(answering);',
+        {
+          ctx: { prefs: { mode } },
+          answering: { append: (line) => lines.push(line) },
+          el: (tag, style, text) => text,
+          t: (...pair) => pair[language],
+        },
+      );
+      assert.deepEqual(lines, mode === 'choice' ? [expected] : []);
+    }
+  }
+});
+
+test('an unknown count of unaided answers stays unknown in both languages', () => {
+  for (const [independent, expected] of [
+    [null, ['ヒントあり 2 ・未回答 1', 'With help 2 · Unanswered 1']],
+    [3, ['自力 3 · 助けあり 2 · 未回答 1', 'Independent 3 · With help 2 · Unanswered 1']],
+  ]) {
+    const lines = [];
+    displayBranch(
+      'assessment-view.mjs',
+      "if (independence) main.append(node('p', 'exam-independence',",
+      "const counts = node('dl', 'exam-counts');",
+      {
+        independence: { answered: 5, assisted: 2, unanswered: 1, independent },
+        main: { append: (line) => lines.push(...line) },
+        node: (tag, style, text) => text,
+        tx: (...pair) => pair,
+      },
+      true,
+    );
+    assert.deepEqual(lines, expected);
+  }
+});
+
+test('a question unavailable here still has its answers', () => {
+  const version = {};
+  displayBranch(
+    'corridor.js',
+    "version.textContent = resolved.status === 'available'",
+    'body.append(version);',
+    {
+      resolved: { status: 'unavailable' },
+      loading: null,
+      version,
+      tx: (...pair) => pair,
+    },
+    true,
+  );
+  assert.deepEqual(version.textContent, [
+    'この問題はここでは表示できません。答えは下にあります。',
+    "This question can't be shown here. Your answers are below.",
+  ]);
+});
+
+test('the practice chooser adds a status paragraph only on error', () => {
+  for (const error of [undefined, '', 'test error']) {
+    const nodes = [];
+    const note = {};
+    displayBranch(
+      'corridor.js',
+      "['cloze', 'production', 'listening'].filter((mode) => state[mode])));",
+      '\n  }\n  const hasCloze = entry.plan',
+      {
+        state: { error },
+        choices: 'choices',
+        confirm: 'confirm',
+        note,
+        main: { append: (...values) => nodes.push(...values) },
+      },
+    );
+    assert.deepEqual(
+      nodes,
+      error ? ['choices', 'confirm', { textContent: error }] : ['choices', 'confirm'],
+    );
+  }
+});

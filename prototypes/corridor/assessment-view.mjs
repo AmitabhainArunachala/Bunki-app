@@ -1565,8 +1565,8 @@ export function createAssessmentView(host) {
         (independence?.assistedCorrect ? tx(`（うち助けあり ${independence.assistedCorrect}）`, `, including ${independence.assistedCorrect} with help`) : '')));
       main.append(node('p', 'exam-score-note', tx('正解の割合です。JLPTの得点ではありません。', 'Correct answers, not a JLPT score.')));
       if (independence) main.append(node('p', 'exam-independence', independence.independent === null
-        ? tx(`ヒントなし ${independence.answered - independence.assisted} ・ヒントあり ${independence.assisted} ・未回答 ${independence.unanswered}`,
-          `Without help ${independence.answered - independence.assisted} · With help ${independence.assisted} · Unanswered ${independence.unanswered}`)
+        ? tx(`ヒントあり ${independence.assisted} ・未回答 ${independence.unanswered}`,
+          `With help ${independence.assisted} · Unanswered ${independence.unanswered}`)
         : tx(`自力 ${independence.independent} · 助けあり ${independence.assisted} · 未回答 ${independence.unanswered}`,
           `Independent ${independence.independent} · With help ${independence.assisted} · Unanswered ${independence.unanswered}`)));
       const counts = node('dl', 'exam-counts');
