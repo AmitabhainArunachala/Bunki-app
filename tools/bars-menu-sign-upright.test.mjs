@@ -1,4 +1,4 @@
-/* global document, window, process, getComputedStyle, URL, console */
+/* global document, window, process, getComputedStyle, setInterval, performance, URL, console */
 // The Menu sign stands upright. Found on the build of 2026-12-28 by a first-time visitor: on a phone, with the list
 // of all destinations open, the sign lay on its side at the top of the window and its name read from top to bottom.
 // A rule of August turned the sign a quarter while its list was open; it was a round glyph then. Since 2026-12-21 the
@@ -10,6 +10,12 @@
 // and stood in the row at no width; where the build carries the sky, the sky turns it into the door to the stars
 // when it can offer a visit and back when it cannot, and each turn moved every place of the path. There the door's
 // room now stands from the first paint, and the door waits in it unprinted.
+//
+// And its places keep one width. Found while watching that row: before the door came, the places went back and forth
+// between two widths, six or seven times in a page's first three seconds. The app draws the row again whenever it
+// draws the page again, and the mark that gives the places their widths (data-pl-edge, set by the layer that keeps
+// the head's tools reachable) came back about a tenth of a second after each new row. The layer now marks a new row
+// in the moment it is drawn.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -105,8 +111,10 @@ const MAC = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 /**
  * A visitor in a window of that size, reading English. With `sky`, the page comes as the whole build writes it: with
  * the mark of a build that carries the sky on its html element, in the page's own source, before anything is painted.
+ * With `woven`, also with the mark of the sky's rooms woven into the page (data-weave), which the build writes there
+ * as well; the path's places take their widths from it on a phone.
  */
-async function visitor(browser, size, { sky = false } = {}) {
+async function visitor(browser, size, { sky = false, woven = false } = {}) {
   const context = await browser.newContext({ ...size, serviceWorkers: 'block' });
   // tests are silent: no voice request leaves the page
   await context.route('**/v1/audio/**', (route) =>
@@ -116,7 +124,13 @@ async function visitor(browser, size, { sky = false } = {}) {
     await context.route(`${origin}/**`, async (route) => {
       if (route.request().resourceType() !== 'document') return route.fallback();
       const response = await route.fetch();
-      return route.fulfill({ response, body: withSkyMark(await response.text()) });
+      const page = withSkyMark(await response.text());
+      return route.fulfill({
+        response,
+        body: woven
+          ? page.replace('<html data-new-sky', '<html data-new-sky data-weave="sky"')
+          : page,
+      });
     });
   await context.addInitScript(() => {
     if (!window.location.origin.startsWith('http')) return;
@@ -249,6 +263,29 @@ function pathThroughATurn() {
   };
 }
 
+/**
+ * Runs in the page from before its first script: every tenth of a second, where the path under a word's head stands,
+ * whether it carries the mark that gives its places their widths, and how wide each place but the first door is.
+ */
+function readThePathEveryTenthOfASecond() {
+  window.__pathRead = [];
+  setInterval(() => {
+    const row = document.querySelector('#sheet > .scale-thread');
+    if (!row || !row.getClientRects().length) return;
+    const door = row.querySelector(':scope > [data-scale-out]');
+    window.__pathRead.push({
+      t: Math.round(performance.now()),
+      marked: row.hasAttribute('data-pl-edge'),
+      places: [...row.children]
+        .filter((place) => place !== door && place.getClientRects().length)
+        .map((place) => [
+          place.textContent.trim().slice(0, 12) || place.className,
+          Math.round(place.getBoundingClientRect().width * 10) / 10,
+        ]),
+    });
+  }, 100);
+}
+
 describe.skipIf(!BROWSERS).each([
   ['chromium', chromium, ['--mute-audio']],
   ['webkit', webkit, []],
@@ -272,8 +309,9 @@ describe.skipIf(!BROWSERS).each([
   });
 
   /** A word's page, opened from its article, with the path under its head standing. */
-  async function wordPage(size, sky) {
-    const seen = await visitor(browser, size, { sky });
+  async function wordPage(size, sky, { woven = false, first = null } = {}) {
+    const seen = await visitor(browser, size, { sky, woven });
+    if (first) await seen.context.addInitScript(first);
     await seen.page.goto(`${origin}/${WORD}`, { waitUntil: 'domcontentloaded' });
     await seen.page.waitForFunction(() => document.body.dataset.ready === '1');
     await seen.page.locator('#sheet > .scale-thread > [data-scale-home]').waitFor();
@@ -327,6 +365,50 @@ describe.skipIf(!BROWSERS).each([
             home: true,
             waiting: { room: 0 },
           });
+          expect(errors).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      }),
+    120_000,
+  );
+
+  it.each([
+    ['a phone', PHONE],
+    ['a Mac', MAC],
+  ])(
+    'every place of the path keeps one width through the page’s first three seconds, on %s',
+    (where, size) =>
+      withOneSecondTry(`the widths of the path of a word’s page on ${where}`, async () => {
+        const { context, page, errors } = await wordPage(size, true, {
+          woven: true,
+          first: readThePathEveryTenthOfASecond,
+        });
+        try {
+          // three seconds from the first reading that found the path; a page busy with opening lets fewer than
+          // thirty readings through, and a row without its mark waits for the same free moment a reading waits for
+          await page.waitForFunction(
+            () =>
+              window.__pathRead.length &&
+              window.__pathRead.at(-1).t - window.__pathRead[0].t >= 3000,
+          );
+          const read = await page.evaluate(() =>
+            window.__pathRead.filter((one) => one.t - window.__pathRead[0].t <= 3000),
+          );
+          const widths = new Map();
+          for (const one of read)
+            for (const [place, wide] of one.places)
+              widths.set(place, (widths.get(place) || new Set()).add(wide));
+          expect(
+            [...widths]
+              .filter(([, seen]) => seen.size > 1)
+              .map(([place, seen]) => [place, ...seen]),
+            'the places that had more than one width',
+          ).toEqual([]);
+          expect(
+            read.filter((one) => !one.marked).map((one) => `${one.t} ms`),
+            'the readings that found the path without the mark that gives its places their widths',
+          ).toEqual([]);
           expect(errors).toEqual([]);
         } finally {
           await context.close();
