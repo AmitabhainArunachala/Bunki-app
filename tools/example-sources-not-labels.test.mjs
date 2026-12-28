@@ -29,6 +29,7 @@ const code = [
 
 const sentencePage = (node) => `(async () => {
   const { sentenceExpression, sentencePartNote } = await import('/modules/word-guide.mjs');
+  const { shownAttribution } = await import('/modules/article-source.mjs');
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const bi = () => true, tx = (ja, en) => en, withEn = (node) => node, biLabel = (tag, cls, ja, en) => el(tag, cls, en);
   const learnerSourceLabel = (p) => p.sourceLabel || '';

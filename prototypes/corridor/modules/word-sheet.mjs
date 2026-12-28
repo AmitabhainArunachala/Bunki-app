@@ -1443,8 +1443,8 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
         'fine',
         wsTx(
           deps,
-          '近い言葉 — JMdict / EDRDG (CC BY-SA 4.0)。意味の近い語はこのアプリの編集による',
-          'Near words — JMdict / EDRDG (CC BY-SA 4.0). Words near in meaning were chosen for this app',
+          '近い言葉：JMdict / EDRDG（CC BY-SA 4.0）',
+          'Near words: JMdict / EDRDG (CC BY-SA 4.0)',
         ),
       ),
     );

@@ -12,7 +12,7 @@ const { test } = await import(
 );
 
 test(
-  'a pending JLPT paper says whether its questions and audio are being reviewed',
+  'a pending JLPT paper says in two words that it is not ready',
   { timeout: 60_000 },
   () => {
     const file = new URL('../prototypes/corridor/assessment-view.mjs', import.meta.url);
@@ -79,7 +79,7 @@ test(
 
     assert.deepEqual(
       [asideFor({ reading: 6, listening: 4 }), asideFor({ reading: 10 })],
-      ['Question and audio review in progress', 'Question review in progress'],
+      ['Not ready yet', 'Not ready yet'],
     );
   },
 );

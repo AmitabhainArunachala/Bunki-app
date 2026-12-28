@@ -11,6 +11,7 @@ const code = (path) => readFileSync(resolve(root, path), 'utf8');
 const mod = (path) => import(pathToFileURL(resolve(root, path)));
 const voice = await mod('modules/voice-layer.mjs');
 const { voiceKeyOf } = await mod('modules/voice-seam.mjs');
+const { shownAttribution } = await mod('modules/article-source.mjs');
 const { calendarExcerpt } = await mod('modules/calendar-context.mjs');
 const { calendarSlots, calendarView } = await mod('modules/calendar-display.mjs');
 const src = code('corridor.js'),
@@ -206,6 +207,7 @@ const body = [
 const model = runInNewContext(body, {
   ...voice,
   voiceKeyOf,
+  shownAttribution,
   calendarExcerpt,
   calendarSlots,
   calendarView,

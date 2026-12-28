@@ -9,8 +9,12 @@ import { URL, URLSearchParams } from 'node:url';
 import { TextDecoder, TextEncoder } from 'node:util';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
+import { withGrammarDefinitions } from '../prototypes/corridor/modules/grammar-definition.mjs';
 import { createTrialAudio } from '../prototypes/corridor/vendor/shared-study-engine/client/app/trial-audio.mjs';
+import * as engine from '../prototypes/corridor/vendor/shared-study-engine/client/grammar/renderer.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
 
 const frameURL = new URL('../prototypes/corridor/decks/player/shared-frame.mjs', import.meta.url),
   appURL = new URL(
@@ -35,8 +39,9 @@ const hostPlatform = (extra = {}) =>
   });
 
 /** Run the frame entry as written and return what it hands to the canonical mount. `points` are the grammar points the
- * deck holds (none, unless a test is about them) and `definitions` answers for modules/grammar-definition.mjs. */
-async function mountedBy(platform, { points = [], definitions } = {}) {
+ * deck holds (none, unless a test is about them), `renderer` is the engine's grammar renderer, and `definitions` answers
+ * for modules/grammar-definition.mjs: without it, that program fails to load. */
+async function mountedBy(platform, { points = [], definitions, renderer } = {}) {
   let mounted = null;
   const frameBinding = {
     dictionary: { buildSha256: digest },
@@ -108,11 +113,10 @@ async function mountedBy(platform, { points = [], definitions } = {}) {
         return { dispose() {} };
       },
     },
-    '../../vendor/shared-study-engine/client/grammar/renderer.mjs': {
+    '../../vendor/shared-study-engine/client/grammar/renderer.mjs': renderer ?? {
       prepareGrammarModule: async () => ({ records: points, tasks: [] }),
-      renderGrammarBack: () => 'the engine’s own back',
-      renderGrammarFront: () => 'the engine’s own front',
     },
+    '../../modules/article-source.mjs': { shownAttribution },
     ...(definitions ? { '../../modules/grammar-definition.mjs': definitions } : {}),
     '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs': {
       loadOfflineDictionary: async () => ({}),
@@ -225,31 +229,69 @@ describe('a Bunki host with no voice keeps the canonical study screen silent', (
 });
 
 describe('the grammar the frame hands to the study screen', () => {
-  const points = [{ guid: 'nsrs-g-test' }];
+  const json = (path) =>
+    JSON.parse(readFileSync(new URL(`../prototypes/corridor/${path}`, import.meta.url), 'utf8'));
+  const { rows } = json('data/grammar-definitions-ja.json');
+  const { doc: page } = fakeDocument();
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  let renderer;
+  let record;
+  let task;
+  const backOf = (grammar) => grammar.renderGrammarBack(page, record, task);
+  const lines = (back) => [...back.children].map((node) => [node.className, node.textContent]);
+  /** The engine's own back as the learner may see it: its two lines on the making gone, its source line the source. */
+  const plain = () =>
+    lines(backOf(engine))
+      .filter(([name]) => !['grammar-reading-source', 'grammar-audit'].includes(name))
+      .map(([name, text]) => [
+        name,
+        name === 'grammar-source' ? `${record.level} · ${record.source}` : text,
+      ]);
+
+  beforeAll(async () => {
+    const module = await engine.prepareGrammarModule(json('data/shared-study/grammar.json'), {
+      identityRegistry: json('data/shared-study/registry.json'),
+      reviewIndex: json('data/shared-study/grammar-reviews.json'),
+    });
+    renderer = { ...engine, prepareGrammarModule: async () => module };
+    // a point whose back carries all three lines
+    record = module.records.find((one) => one.audit?.length && rows[one.guid]);
+    task = module.tasks.find((one) => one.noteGuid === record.guid);
+  });
+
+  it('shows no line on how a back was made, on a back drawn at once and when the definitions’ program fails to load', async () => {
+    const own = lines(backOf(engine)).map(([, text]) => text);
+    expect(own.join('\n')).toMatch(/AI作成.*\n.*機械生成・未確認.*\n.*AI修正履歴/u);
+    const { grammar } = await mountedBy(hostPlatform(), { points: [record], renderer });
+    expect(lines(backOf(grammar))).toEqual(plain());
+    await settled();
+    expect(lines(backOf(grammar))).toEqual(plain());
+  });
 
   it('puts Bunki’s Japanese definitions on the back once they are here, on a screen that did not wait', async () => {
     let arrive;
     const { grammar } = await mountedBy(hostPlatform(), {
-      points,
+      points: [record],
+      renderer,
       definitions: {
         loadGrammarDefinitions: () => new Promise((resolve) => (arrive = resolve)),
-        withGrammarDefinitions: (engine, rows) => ({
-          renderGrammarBack: (...given) => `${engine.renderGrammarBack(...given)} and ${rows}`,
-        }),
+        withGrammarDefinitions,
       },
     });
     await settled();
-    expect(grammar.renderGrammarBack()).toBe('the engine’s own back');
-    arrive('the definition');
+    expect(lines(backOf(grammar))).toEqual(plain());
+    arrive(new Map(Object.entries(rows)));
     await settled();
-    expect(grammar.renderGrammarBack()).toBe('the engine’s own back and the definition');
-    expect(grammar.renderGrammarFront()).toBe('the engine’s own front');
+    const back = lines(backOf(grammar));
+    expect(back.filter(([name]) => name === 'definition grammar-definition')).toHaveLength(1);
+    expect(back.filter(([name]) => name !== 'definition grammar-definition')).toEqual(plain());
+    expect(grammar.renderGrammarFront).toBe(engine.renderGrammarFront);
   });
 
-  it('keeps the engine’s own back when the definitions cannot be had', async () => {
+  it('shows the back without a definition when the definitions cannot be had', async () => {
     const { grammar } = await mountedBy(hostPlatform(), {
-      points,
+      points: [record],
+      renderer,
       definitions: {
         loadGrammarDefinitions: async () => {
           throw Error('grammar-definitions-unavailable');
@@ -258,6 +300,6 @@ describe('the grammar the frame hands to the study screen', () => {
       },
     });
     await settled();
-    expect(grammar.renderGrammarBack()).toBe('the engine’s own back');
+    expect(lines(backOf(grammar))).toEqual(plain());
   });
 });

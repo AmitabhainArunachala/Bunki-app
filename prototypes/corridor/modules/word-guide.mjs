@@ -2259,8 +2259,7 @@ export function renderWordsBuiltOn(sheet, word, reading, node) {
 
 export function wordGuideCredit() {
   const { el, tx } = requireWordGuideHost();
-  const line = el('p', 'dictionary-credit', tx('使い方・言いまわし・言葉のちがいの説明は、AIがBunkiのために書いたものです。専門家の確認は受けていません。',
-    'How it is used, the phrases and the notes on similar words were written for Bunki by AI. No teacher has checked them.'));
+  const line = el('p', 'dictionary-credit', tx('使い方・言いまわし・言葉のちがい：Bunki', 'Usage, phrases and similar words: Bunki'));
   line.dataset.guideCredit = '';
   return line;
 }

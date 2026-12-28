@@ -103,7 +103,7 @@ describe('the record of the pictures', () => {
     for (const row of words) {
       expect(Boolean(row.work) !== Boolean(row.made), row.word).toBe(true);
       if (row.work) expect(row.work.museum && row.work.number && row.work.license).toBeTruthy();
-      expect(wordArtCredit(row, 'en')).toMatch(row.made ? /made with AI/u : /Smithsonian/u);
+      expect(wordArtCredit(row, 'en')).toMatch(row.made ? /^Picture: Bunki’s own/u : /Smithsonian/u);
       expect(wordArtCredit(row, 'ja')).toMatch(/^絵：/u);
     }
   });

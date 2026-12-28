@@ -1354,7 +1354,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
         ['産', '霊'],
       );
       assert.equal(credits.length, 1);
-      assert.match(credits[0].textContent, /written for Bunki by AI/u);
+      assert.match(credits[0].textContent, /^Note: Bunki$/u);
       assert.equal(box.findAll((n) => n.className === 'dictionary-credit').length, 0);
       if (state === 'unavailable') assert.ok(box.children.includes(retry));
       assert.equal(
@@ -1945,15 +1945,11 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
 
     const enCredit = wordGuideModule.wordGuideCredit();
     expect(enCredit.dataset.guideCredit).toBe('');
-    expect(enCredit.textContent).toBe(
-      'How it is used, the phrases and the notes on similar words were written for Bunki by AI. No teacher has checked them.',
-    );
+    expect(enCredit.textContent).toBe('Usage, phrases and similar words: Bunki');
 
     wordGuideModule.configureWordGuideHost(makeFakeHost({ lang: 'ja' }));
     const jaCredit = wordGuideModule.wordGuideCredit();
-    expect(jaCredit.textContent).toBe(
-      '使い方・言いまわし・言葉のちがいの説明は、AIがBunkiのために書いたものです。専門家の確認は受けていません。',
-    );
+    expect(jaCredit.textContent).toBe('使い方・言いまわし・言葉のちがい：Bunki');
   });
 });
 
