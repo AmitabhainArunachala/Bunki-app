@@ -240,7 +240,7 @@ export function createSpeakRoom(host) {
       const json = await post(tp, `/models/${tp.ears}:generateContent`, core.buildTurnRequest({ system, history, mode, wavBase64, typed, target, nudge }), TURN_BUDGET_MS);
       const usd = addCost(tp.ears, json.usageMetadata);
       const text = (json.candidates?.[0]?.content?.parts || []).map((part) => part.text || '').join('');
-      return { turn: core.parseTurn(text, { mode }), usage: json.usageMetadata || null, ms: Math.round(performance.now() - started), usd };
+      return { turn: core.parseTurn(text, { mode, typed }), usage: json.usageMetadata || null, ms: Math.round(performance.now() - started), usd };
     };
 
     let answer = await ask(null);
@@ -676,8 +676,9 @@ export function createSpeakRoom(host) {
     const reply = addLine({ who: replySpeaker === 'second' ? 'second' : 'tutor', kind: mode === 'bridge' ? 'bridge' : 'reply', text: tr.reply.text,
       tokens: tr.reply.tokens, speaker: replySpeaker, englishNote: answer.englishNote });
     for (const r of tr.reached) if (!s.reached.some((x) => x.word === r.word)) s.reached.push(r);
-    const plantWords = new Set(s.plants.map((p) => p.word));
-    const usedNow = tr.used.filter((w) => plantWords.has(w));
+    // a planted word counts as said only when it stands in the line itself, never on the model's word alone
+    const plantsByWord = new Map(s.plants.map((p) => [p.word, p]));
+    const usedNow = tr.used.filter((w) => plantsByWord.has(w) && core.standsInLine(plantsByWord.get(w), tr));
     for (const w of usedNow) s.used.add(`said:${w}`);
     for (const note of tr.remember) if (s.remember.length < 3 && !s.remember.includes(note)) s.remember.push(note);
     if (mode === 'bridge') {
@@ -1338,6 +1339,7 @@ export function createSpeakRoom(host) {
       'This source is not available for the spoken conversation yet — sharing is not allowed for it, or the source changed. Your text and question are still here.'],
     'not-saved': ['この一往復は記録に残せませんでした。', 'This turn wasn’t saved to your record.'],
     accounting: ['この端末に費用を記録できませんでした。記録できるまで、次の一往復は始めません。', 'This device couldn’t record what the last turn cost. The next turn waits until it can.'],
+    'too-long': [`一度に送れるのは${core.TYPED_LIMIT}字までです。書いたことはそのまま残っています。`, `One line can be up to ${core.TYPED_LIMIT} characters. What you wrote is still here.`],
     'still-answering': ['先生がまだ答えています。書いたことはそのまま残っています。', 'The tutor is still answering. What you wrote is still here.'],
   };
   function setStatus(kind, detail = {}) {
@@ -1385,6 +1387,7 @@ export function createSpeakRoom(host) {
       event.preventDefault();
       const typed = input.value.trim();
       if (!typed || !st.session) return;
+      if (typed.length > core.TYPED_LIMIT) { setStatus('too-long'); return; }
       // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
       const before = st.mode;
       if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
@@ -1933,7 +1936,7 @@ export function createSpeakRoom(host) {
     st.phase = 'rest';
   }
 
-  /** A scene by id: an article he read (its bounded excerpt quoted to the tutor), or one of the generic templates. */
+  /** A scene by id: an article the learner read (quoted to the tutor, whole where the app may send it), or a template. */
   async function resolveScene(id) {
     if (typeof id === 'string' && id.startsWith('article:')) {
       const article = await host.article(id.slice(8));

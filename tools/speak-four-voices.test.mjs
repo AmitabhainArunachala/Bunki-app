@@ -13,6 +13,9 @@
  * The voice route is the app's own (the static host with the Node half), its provider a stand-in; the ears and brain
  * are answered in the page by canned turns (the Speak mock partner's lines). No check reaches a provider or reads a key.
  *
+ * The same harness holds whose words a talk is made of (2026-12-29): a typed line is kept as it was written, a
+ * correction of words nobody wrote never reaches the record, and a line that is too long stays in its field, unsent.
+ *
  * Planted faults (SPEAK_FOUR_VOICES_FAULT, for a person proving the check; never set in CI): `label` puts the old name
  * back in the station label, `fifth` answers a tutor line in a fifth voice, `switch` moves a talk to another voice
  * after its first line. Each must fail an assertion here.
@@ -145,12 +148,12 @@ test("the room's own files name no voice outside the four, and the tutor is 先�
 /* ------------------------------------------------------------------ in a muted browser, on the built site */
 
 /** One canned turn as the ears and brain answer it (the shape speak-core parses). */
-function turnAnswer({ heard = '', reply, speaker = 'main', model }) {
+function turnAnswer({ heard = '', reply, speaker = 'main', corrections = [], model }) {
   const turn = {
     heard,
     heardKana: '',
     reply: { text: reply.text, tokens: reply.tokens, speaker },
-    corrections: [],
+    corrections,
     reached: [],
     used: [],
     remember: [],
@@ -204,9 +207,9 @@ async function shownText(page, selector) {
   }, selector);
 }
 
-/** One learner on a fresh device, in one UI language: the Speak station, the room, a talk of two tutor lines, then a
- * two-person scene. Returns what was shown and every speech request with its answer; verifyTalk() judges it. */
-async function walkSpeak(browser, origin, ui) {
+/** A learner's fresh device in one UI language: no microphone, a stand-in key and limit, and the ears and brain
+ * answered in the page by `respond`. */
+async function freshDevice(browser, origin, ui, respond = brain) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     locale: ui === 'ja' ? 'ja-JP' : 'en-US',
@@ -249,9 +252,26 @@ async function walkSpeak(browser, origin, ui) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(brain(route.request())),
+        body: JSON.stringify(respond(route.request())),
       }),
   );
+  return context;
+}
+
+/** The typed line's field: offered once the room finds no microphone (after the opening, or on a tap of the ring). */
+async function typeField(page) {
+  const input = page.locator('.speak-type-input');
+  if (!(await input.isVisible().catch(() => false))) {
+    await input.waitFor({ timeout: 8000 }).catch(() => page.locator('#speak-enso').click());
+    await input.waitFor();
+  }
+  return input;
+}
+
+/** One learner on a fresh device, in one UI language: the Speak station, the room, a talk of two tutor lines, then a
+ * two-person scene. Returns what was shown and every speech request with its answer; verifyTalk() judges it. */
+async function walkSpeak(browser, origin, ui) {
+  const context = await freshDevice(browser, origin, ui);
   // the planted faults: served files changed, or one answer of the voice route changed
   const plant = (body, from, to, file) => {
     assert.equal(body.split(from).length, 2, `fault anchor occurs once in ${file}`);
@@ -327,15 +347,6 @@ async function walkSpeak(browser, origin, ui) {
     while (Date.now() < until && speaks.filter((row) => row.phase === name).length < count)
       await page.waitForTimeout(100);
   };
-  // the typed line's field: offered once the room finds no microphone (after the opening, or on a tap of the ring)
-  const typeField = async () => {
-    const input = page.locator('.speak-type-input');
-    if (!(await input.isVisible().catch(() => false))) {
-      await input.waitFor({ timeout: 8000 }).catch(() => page.locator('#speak-enso').click());
-      await input.waitFor();
-    }
-    return input;
-  };
   const linesOf = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('.speak-script > li.speak-line')].map((li) => ({
@@ -362,7 +373,7 @@ async function walkSpeak(browser, origin, ui) {
     await page.locator('#speak-enso').click();
     await page.locator('.speak-script > li.speak-line').first().waitFor();
     await speaksFor('talk', 1);
-    await (await typeField()).fill('名付けました。');
+    await (await typeField(page)).fill('名付けました。');
     await page.locator('.speak-type button[type="submit"]').click();
     await page.waitForFunction(
       () => document.querySelectorAll('.speak-script > li.speak-line').length >= 3,
@@ -386,7 +397,7 @@ async function walkSpeak(browser, origin, ui) {
     await page.locator('#speak-enso').click();
     await page.locator('.speak-script > li.speak-line').first().waitFor();
     await speaksFor('two', 2);
-    await (await typeField()).fill('高めがいいです。');
+    await (await typeField(page)).fill('高めがいいです。');
     await page.locator('.speak-type button[type="submit"]').click();
     await page.waitForFunction(
       () => document.querySelectorAll('.speak-script > li.speak-line').length >= 3,
@@ -517,6 +528,128 @@ test(
       // the provider was asked for Japanese only, with the server's key, never the page's
       assert.ok(stub.calls.length >= 3);
       assert.ok(stub.calls.every((call) => call.keyGiven && /[\u3040-\u9fff]/u.test(call.text)));
+    } finally {
+      await browser?.close();
+      await host.close();
+    }
+  },
+);
+
+test(
+  "browser: a typed line is the learner's own, an invented mistake is not recorded, and nothing too long is cut",
+  { skip: !acceptance && !process.env.BUNKI_TEST_CHROME, timeout: 120000 },
+  async () => {
+    const { chromium } = createRequire(import.meta.url)('playwright-core');
+    const WRITTEN = '毎日、会社を勤めています。';
+    const LONG = '駅まで歩きました。'.repeat(120).slice(0, 1000);
+    const { OPENINGS, TURNS } = MOCK_LINES;
+    const sent = [];
+    // the tutor mends the line without a word, marks one thing that stands in it and one that nobody wrote
+    const respond = (request) => {
+      const parts = request
+        .postDataJSON()
+        .contents.at(-1)
+        .parts.map((part) => part.text || '');
+      const typed = parts.find((text) => text.startsWith('TYPED'));
+      if (!typed) return turnAnswer({ reply: OPENINGS.free, model: 'model' });
+      sent.push(JSON.parse(typed.slice(typed.indexOf(':') + 1).trim()));
+      const mark = (wrong, right, code, subject) => ({
+        wrong,
+        right,
+        code,
+        subject,
+        subjectType: 'word',
+      });
+      return turnAnswer({
+        heard: '毎日、会社に勤めています。',
+        reply: TURNS['003'].reply,
+        corrections: [
+          mark('名を付けった', '名付けた', 'form-miss', '名付ける'),
+          mark('会社を', '会社に', 'particle-drop', '勤める'),
+        ],
+        model: 'model',
+      });
+    };
+    // the room opens its ring only where there is a voice
+    const voice = createNodeVoice({
+      falKey: STAND_IN_KEY,
+      synthesize: stubSynthesize().synthesize,
+      fetch: noNetwork,
+      guard: createLoopGuard({ clips: 1000 }),
+    });
+    const host = await startStaticHost({ site: siteDir, port: 0, voice });
+    let browser;
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        args: ['--mute-audio'],
+        executablePath:
+          process.env.CHROMIUM_PATH ||
+          (!acceptance && process.env.BUNKI_TEST_CHROME !== '1'
+            ? process.env.BUNKI_TEST_CHROME
+            : undefined),
+      });
+      const context = await freshDevice(browser, host.origin, 'en', respond);
+      // the record is read from the app itself: what it kept as the learner's line, and what it says of the learner
+      await context.route(
+        (url) => url.origin === host.origin && url.pathname === '/corridor.js',
+        async (route) => {
+          const body = await (await route.fetch()).text();
+          const hook =
+            '\nwindow.__RECORD__ = async () => { const said = await aiLogAll("speak"); return JSON.parse(JSON.stringify({ seen: S.obslog, said })); };';
+          await route.fulfill({
+            status: 200,
+            body: body + hook,
+            contentType: 'text/javascript; charset=utf-8',
+          });
+        },
+      );
+      const page = await context.newPage();
+      page.setDefaultTimeout(20000);
+      await page.goto(`${host.origin}/?ui=en&room=dojo`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
+        timeout: 45000,
+      });
+      await page.locator('[data-study-door="speak"]').click();
+      await page.locator('#speak-enso').click();
+      await page.locator('.speak-script > li.speak-line').first().waitFor();
+      const send = page.locator('.speak-type button[type="submit"]');
+      const lines = (count) =>
+        page.waitForFunction(
+          (n) => document.querySelectorAll('.speak-script > li.speak-line').length >= n,
+          count,
+        );
+
+      await (await typeField(page)).fill(WRITTEN);
+      await send.click();
+      await lines(3);
+      // the turn's lines and its marks are one write, which lands just after the line is drawn
+      const marks = (kept) => kept.seen.filter((row) => row[1] === 'sensei').map((row) => row[2]);
+      let record = await page.evaluate(() => window.__RECORD__());
+      for (const until = Date.now() + 5000; !marks(record).length && Date.now() < until;) {
+        await page.waitForTimeout(100);
+        record = await page.evaluate(() => window.__RECORD__());
+      }
+      const own = record.said.filter((row) => row.role === 'user').map((row) => row.content);
+      assert.deepEqual(own, [WRITTEN], 'the record keeps the line as it was written');
+      assert.deepEqual(
+        marks(record),
+        ['word:勤める'],
+        'only the mark that points at the line is recorded',
+      );
+      assert.equal(await page.locator('.speak-shu-wrong').first().innerText(), '会社を');
+
+      const tooLong = 'あ'.repeat(core.TYPED_LIMIT + 1);
+      const field = await typeField(page);
+      await field.fill(tooLong);
+      await send.click();
+      await page.locator('.speak-status[data-kind="too-long"]').waitFor();
+      assert.equal(await field.inputValue(), tooLong, 'what was written stays in its field');
+      await field.fill(LONG);
+      await send.click();
+      await lines(5);
+      assert.deepEqual(sent, [WRITTEN, LONG], 'a long line is sent whole, a longer one not at all');
+      await context.close();
     } finally {
       await browser?.close();
       await host.close();

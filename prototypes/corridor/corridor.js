@@ -35112,12 +35112,12 @@ function speakHost() {
     english: bi,
     isCurrent: () => S.view === 'speak',
     render: () => { if (S.view === 'speak') render(); },
-    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to the tutor)
+    // an article the learner read, for its scene; `whole`: the app's own text, the only kind the tutor may be sent entire
     article: async (id) => {
       const p = D.passages.find((x) => x.id === id);
       if (!p) return null;
       try { await ensureArticle(p); } catch { /* the title still makes a scene */ }
-      return { id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null,
+      return { id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null, whole: p.pool === 'original' && TEACHER_ORIGINAL_CATALOGS.has(p.source),
         text: p.text || (p.tokens || []).map((token) => token.s).join('') };
     },
     // what he finished lately, newest first, with today's story ahead of them

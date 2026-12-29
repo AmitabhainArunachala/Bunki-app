@@ -515,4 +515,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#reader .tok[data-index="702"][data-index-end="704"]' },
   },
+  {
+    id: 'own-line',
+    ja: '書いた文は、書いたまま',
+    en: 'What you type stays as you typed it',
+    lineJa: '「話す」では、長い文も途中で切れずに先生に届きます。書いていないことばが、まちがいとして記録されることもなくなりました。',
+    lineEn: 'In Speak, a long line reaches the tutor whole. Words you never wrote can no longer be recorded as your mistake.',
+    go: '?room=dojo&pl=own-line',
+    arrive: { press: 'button.study-door[data-study-door="speak"]' },
+    land: { see: '#speak-enso' },
+  },
 ]);

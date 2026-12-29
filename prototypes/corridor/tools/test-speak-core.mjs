@@ -348,6 +348,67 @@ test('archive · past conversations group by session; openings are remembered fo
   assert.deepEqual(core.recentOpenings(rows), ['こんにちは。']);
 });
 
+/* ---- the floor under every teacher: whose words these are, what the tutor was given, what a mark points at */
+const LINE = (text) => ({ text, tokens: [{ s: text, b: text, r: text }] });
+test('floor · a typed line stays as it was written, whatever the tutor sends back as "heard"', () => {
+  const typed = '昨日、駅へ友達を会いました。';
+  const turn = core.parseTurn({ heard: '昨日、駅で友達に会いました。', reply: LINE('いいですね。') }, { typed });
+  assert.equal(turn.heard, typed);
+  const long = 'あ'.repeat(core.TYPED_LIMIT);
+  assert.equal(core.parseTurn({ heard: long, reply: LINE('はい。') }, { typed: long })?.heard, long, 'a long line is not refused for its echo');
+  assert.equal(core.parseTurn({ heard: 'はい', reply: LINE('はい。') }).heard, 'はい', 'a spoken line is still the one heard');
+});
+test('floor · a correction must point at letters that stand in the line; an invented one is dropped, never recorded', () => {
+  const corrections = [
+    { wrong: '雨が食べる', right: '雨が降る', code: 'collocation', subject: '雨', subjectType: 'word' },
+    { wrong: ' 友達を ', right: '友達に', code: 'particle-drop', subject: '友達', subjectType: 'word' },
+  ];
+  const line = '駅で友達を会いました。';
+  for (const turn of [core.parseTurn({ heard: line, reply: LINE('はい。'), corrections }), core.parseTurn({ heard: '', reply: LINE('はい。'), corrections }, { typed: line })])
+    assert.deepEqual(turn.corrections.map((c) => c.right), ['友達に']);
+  assert.equal(core.parseTurn({ heard: '駅で友達に会いました。', reply: LINE('はい。'), corrections }, { typed: '駅で友達に会いました。' }).corrections.length, 0);
+});
+test('floor · "used" counts only a word that stands in the line, in any of its forms', () => {
+  const says = (word, reading, heard, heardKana = '') => core.standsInLine({ word, reading }, { heard, heardKana });
+  assert.equal(says('食べる', 'たべる', 'もう食べました。'), true);
+  assert.equal(says('食べる', 'たべる', 'もうたべました。'), true);
+  assert.equal(says('内閣', 'ないかく', '新しい内閣です。'), true);
+  assert.equal(says('内閣', 'ないかく', '新しい政府です。'), false);
+  assert.equal(says('加工', 'かこう', '……', 'しんじゅのかこうです'), true);
+  assert.equal(says('しっかり', '', 'しっかり休みました。'), true);
+  assert.equal(says('しっかり', '', 'ゆっくり休みました。'), false);
+});
+test('floor · nothing written is cut without a word: a line fits whole or is refused', () => {
+  const essay = '駅まで歩きました。'.repeat(120).slice(0, 1000);
+  const sent = core.buildTurnRequest({ system: 'S', typed: essay }).contents.at(-1).parts[0].text;
+  assert.ok(sent.includes(JSON.stringify(essay)), 'a thousand characters arrive as a thousand');
+  assert.throws(() => core.buildTurnRequest({ system: 'S', typed: 'あ'.repeat(core.TYPED_LIMIT + 1) }), /typed-too-long/u);
+  const later = core.buildTurnRequest({ system: 'S', history: [{ who: 'me', text: essay }], typed: 'はい' });
+  assert.equal(later.contents[0].parts[0].text, essay, 'and are still whole in the next turn');
+});
+test('floor · the tutor has the whole article where the app may send it, and is told so where it has only a part', () => {
+  const text = `${'この町には古い橋があります。'.repeat(80)}ただし、今は渡れません。`;
+  const own = core.articleScene({ id: 'a', title: '橋', text, whole: true });
+  assert.equal(own.source.extent, 'whole');
+  assert.ok(own.source.text.endsWith('ただし、今は渡れません。'));
+  assert.doesNotMatch(core.buildSystemInstruction({ scene: own }), /PART:/u);
+  const other = core.articleScene({ id: 'b', title: '橋', text });
+  assert.equal(other.source.extent, 'beginning');
+  assert.ok(other.source.text.length <= 700, 'no more leaves the device than before');
+  assert.match(core.buildSystemInstruction({ scene: other }), /PART: .*beginning/u);
+  assert.equal(core.articleScene({ id: 'c', title: '橋', text: '短い。' }).source.extent, 'whole');
+  const bare = core.articleScene({ id: 'd', title: '橋', text: '' });
+  assert.equal(bare.source.extent, 'title');
+  assert.match(core.buildSystemInstruction({ scene: bare }), /PART: .*title/u);
+});
+test('floor · the prompt gives the learner no gender, in any scene', () => {
+  for (const scene of [...core.SCENE_TEMPLATES, core.articleScene({ id: 'a', title: '橋', text: '短い。' })]) {
+    const system = core.buildSystemInstruction({ scene, plants: [{ word: '橋', reading: 'はし' }], notes: [{ text: '犬がいる' }] });
+    assert.doesNotMatch(system, /\b(?:he|him|his|himself)\b/iu, scene.id);
+  }
+  assert.doesNotMatch(JSON.stringify(core.buildTurnRequest({ system: '', typed: 'はい' }).contents), /\bhe\b/iu);
+});
+
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\ntest-speak-core: ${results.length - failed}/${results.length} passed`);
 process.exitCode = failed;
