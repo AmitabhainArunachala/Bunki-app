@@ -41,6 +41,22 @@ function readLoopRow(row) {
 const SENSEI = Object.freeze({ misread: 'reading', 'form-miss': 'using', 'sense-miss': 'meaning', 'particle-drop': 'using', 'prod-gap': 'using', collocation: 'using' });
 const CHOICE = 0.25; // one answer in four is right by luck
 
+/** Today and the loop read the same review indices and per-word drill stacks. */
+export function lessonWithdrawals(revlog, obslog) {
+  const undone = new Set(revlog.filter((r) => Array.isArray(r) && r[2] === 0).map((r) => r[3]));
+  const struck = new Set();
+  const standing = new Map();
+  obslog.forEach((row, i) => {
+    if (!Array.isArray(row)) return;
+    if (row[1] !== 'dojo') return;
+    const stack = standing.get(row[2]) || [];
+    if (row[3] === 0) stack.length && struck.add(stack.pop());
+    else stack.push(i);
+    standing.set(row[2], stack);
+  });
+  return { undone, struck };
+}
+
 /** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
  *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
  *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
@@ -50,15 +66,12 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     if (Number.isFinite(at)) out.push({ id, at, type: 'answer', node, ok, help: 'none', place, ...more });
   };
   const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
-  const undone = new Set(revlog.filter((r) => Array.isArray(r) && r[2] === 0).map((r) => r[3]));
+  const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
+  const { undone, struck } = lessonWithdrawals(revlog, obslog);
   revlog.forEach((row, i) => {
     if (!Array.isArray(row) || undone.has(i) || !(row[2] >= 1 && row[2] <= 4) || !itemKey.test(row[1])) return;
     add(`r${revOffset + i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
   });
-  const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
-  // a drill's undo takes back the last drill answer still standing for that word
-  const struck = new Set();
-  const standing = new Map();
   const turns = new Map();
   obslog.forEach((row, i) => {
     if (!Array.isArray(row)) return;
@@ -72,11 +85,6 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
         if (row[3] !== obslog[first][3]) struck.add(first);
       }
     }
-    if (row[1] !== 'dojo') return;
-    const stack = standing.get(row[2]) || [];
-    if (row[3] === 0) stack.length && struck.add(stack.pop());
-    else stack.push(i);
-    standing.set(row[2], stack);
   });
   obslog.forEach((row, i) => {
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;

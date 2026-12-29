@@ -32,6 +32,7 @@ import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
+import { lessonWithdrawals } from './modules/learning-map.mjs';
 import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
@@ -18601,20 +18602,23 @@ function todaySkyPicks(dayWord, today, readPick) {
     return at > 0 ? key.slice(at + 1) : '';
   };
   const itemOf = (key) => S.taken.find((item) => srsKey(item.t, item.id) === key) || null;
-  // 1 · missed lately: every miss with its day, the latest first, each word once
   const misses = [];
-  for (const row of S.revlog || []) {
-    if (Array.isArray(row) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
+  const { undone, struck } = lessonWithdrawals(S.revlog || [], S.obslog || []);
+  for (const [i, row] of (S.revlog || []).entries()) {
+    if (Array.isArray(row) && !undone.has(i) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
   }
-  for (const row of S.obslog || []) {
-    if (!Array.isArray(row) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
-    if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0], test: row[1] === 'mock' });
+  for (const [i, row] of (S.obslog || []).entries()) {
+    if (!Array.isArray(row) || struck.has(i) || row[0] < since || !['probe', 'dojo', 'lesson'].includes(row[1])) continue;
+    if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0] });
   }
   try {
-    const priorities = assessmentLearningModule?.assessmentPracticePriorities(S.assessmentLearning);
+    const priorities = S.assessmentLearning && allAssessmentEvidence().priorities;
     for (const target of priorities?.targets || []) {
-      if (target.suppressed || !(target.lastMissAt >= since) || !/^(word|kanji):/u.test(target.subject)) continue;
-      misses.push({ key: target.subject, at: target.lastMissAt, test: true });
+      if (target.suppressed || !/^(word|kanji):/u.test(target.subject)) continue;
+      for (const e of target.evidence) {
+        const at = typeof e.completedAt === 'number' ? e.completedAt : Date.parse(e.completedAt);
+        if (!e.provisional && at >= since) misses.push({ key: target.subject, at, test: true });
+      }
     }
   } catch { /* a learning record this build cannot read draws no stars */ }
   for (const miss of todaySkyDeckMisses()) misses.push({ key: `word:${miss.term}`, at: miss.at });
@@ -18626,18 +18630,14 @@ function todaySkyPicks(dayWord, today, readPick) {
     const now = room?.standing(miss.key, miss.at);
     if (now !== 'proved') add(label(miss.key), 'missed', todaySkyWhy(now === 'back' ? 'back' : 'missed', miss), itemOf(miss.key));
   }
-  // 2 · marked not yet — BOTH marks (X-9). The review room's old まだ (an obslog 'reveal' row,
-  // which nothing writes any more) and, since Hfix-2b, the mark the word page itself writes and
-  // he actually presses. Reading only the first meant a word marked on its page never reached
-  // this sky at all. `add` keeps the first of a word, so the newer moment wins its place.
+  // Keep legacy and current not-yet marks. The most recent one wins.
   const unknown = (S.obslog || [])
     .filter((row) => Array.isArray(row) && row[1] === 'reveal' && row[3] === 0)
     .map((row) => ({ key: row[2], at: row[0] }))
     .concat(notYetMarks(S).map((mark) => ({ key: mark.key, at: mark.at })))
     .sort((x, y) => y.at - x.at);
   for (const row of unknown) add(label(row.key), 'unknown', todaySkyWhy('unknown'), itemOf(row.key));
-  // 3 · looked up on two or more occasions (ten minutes apart), and not kept
-  // A tap names its article but no occurrence: the reading is the one the loaded article's own exact tokens give, and
+  // Repeat lookups ten minutes apart. Use the article's exact reading, and
   // only when they agree. A passage without that evidence keeps the word out of the sky; a bank-only look keeps the
   // ordinary dictionary reading it had before.
   const lookReading = (p, word) => {

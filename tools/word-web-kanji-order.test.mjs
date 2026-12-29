@@ -313,6 +313,7 @@ function levelApp(level, extra = {}) {
     ownSentenceExample: () => extra.own || null,
   });
   levelSource ??= [
+    corridorDeclarations('modules/learning-map.mjs', ['lessonWithdrawals']),
     corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
     corridorDeclarations(
       'corridor.js',
@@ -937,8 +938,8 @@ test('the shelf: an original the learner has opened keeps its card; at N2, N1, w
 });
 
 test('Today’s stars: his misses first whatever the level, then the story’s words and the day word’s family nearest it', () => {
-  const stars = (level, revlog = []) => {
-    const run = room(level, { S: { taken: [], revlog, obslog: [] } });
+  const stars = (level, revlog = [], obslog = []) => {
+    const run = room(level, { S: { taken: [], revlog, obslog } });
     run(`D.kanjiWords = { 飲: ['飲む', '飲酒', '飲み物'] }; assessmentLearningModule = null;
       srsKey = (t, id) => t + ':' + id; todaySkyDeckMisses = () => []; notYetMarks = () => [];
       todaySkyWhy = () => ''; todayStoryWords = () => ['開催', '形式', '自然', '学校', '先生', '会社'];`);
@@ -950,6 +951,34 @@ test('Today’s stars: his misses first whatever the level, then the story’s w
   expect(stars(null).slice(-2)).toEqual(['飲酒', '飲み物']);
   expect(stars('N5').slice(-2)).toEqual(['飲み物', '飲酒']);
   expect(stars('N5', [[Date.now(), 'word:換算', 1]])[0]).toBe('換算');
+  const now = Date.now();
+  expect(
+    stars('N5', [
+      [now, 'word:換算', 1],
+      [now + 1, 'word:換算', 0, 0],
+    ]),
+  ).not.toContain('換算');
+  expect(
+    stars(
+      'N5',
+      [],
+      [
+        [now, 'dojo', 'word:換算', 1],
+        [now + 1, 'dojo', 'word:換算', 0],
+      ],
+    ),
+  ).not.toContain('換算');
+  expect(
+    stars(
+      'N5',
+      [],
+      [
+        [now, 'dojo', 'word:換算', 1],
+        [now + 1, 'dojo', 'word:換算', 3],
+        [now + 2, 'dojo', 'word:換算', 0],
+      ],
+    )[0],
+  ).toBe('換算');
 });
 
 test('the Living World: the words under a kanji stand nearest the level first; no level, the everyday ones as before', () => {
