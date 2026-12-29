@@ -573,7 +573,7 @@ test(
   { skip: !acceptance && !process.env.BUNKI_TEST_CHROME, timeout: 120000 },
   async () => {
     const { chromium } = createRequire(import.meta.url)('playwright-core');
-    const WRITTEN = '毎日、会社を勤めています。';
+    const WRITTEN = '　毎日、会社を勤めています。  ';
     const LONG = '駅まで歩きました。'.repeat(120).slice(0, 1000);
     const { OPENINGS, TURNS } = MOCK_LINES;
     const sent = [];

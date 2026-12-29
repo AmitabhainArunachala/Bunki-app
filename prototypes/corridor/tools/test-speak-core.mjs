@@ -421,6 +421,14 @@ test('floor · a scene fits any learner: no subject is chosen for them, and the 
   assert.doesNotMatch(JSON.stringify(core.buildTurnRequest({ system: '', typed: 'はい' }).contents), /\bhe\b/iu);
 });
 
+test('floor · typed punctuation and boundary spaces survive both the request and the reply', () => {
+  const typed = '　友達と会いました。  ';
+  const turn = core.parseTurn({ heard: typed.trim(), reply: LINE('はい。') }, { typed });
+  assert.equal(turn.heard, typed);
+  const next = core.buildTurnRequest({ system: 'S', history: [{ who: 'me', text: turn.heard }] });
+  assert.equal(next.contents[0].parts[0].text, typed);
+});
+
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\ntest-speak-core: ${results.length - failed}/${results.length} passed`);
 process.exitCode = failed;

@@ -453,8 +453,8 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
     try { data = JSON.parse(raw); } catch { return null; }
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const isTyped = typeof typed === 'string' && typed.length > 0;
-  const heard = isTyped ? typed : str(data.heard ?? '', 600);
+  const written = typeof typed === 'string' && typed.length > 0;
+  const heard = written ? str(typed, TYPED_LIMIT) : str(data.heard ?? '', 600);
   if (heard === null) return null;
   const reply = parseLine(data.reply, { allowEmpty: mode === 'shadow' });
   if (!reply) return null;
@@ -475,7 +475,7 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
   const remember = (Array.isArray(data.remember) ? data.remember : []).filter((w) => typeof w === 'string' && w.trim() && w.length <= 80).slice(0, 1);
   const bridge = data.bridge == null ? null : parseLine(data.bridge);
   if (data.bridge != null && !bridge) return null;
-  return { heard: heard.trim(), heardKana: isTyped ? '' : kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
+  return { heard: written ? heard : heard.trim(), heardKana: written ? '' : kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
     reply: { ...reply, speaker }, corrections, reached, used, bridge, remember };
 }
 

@@ -1385,8 +1385,8 @@ export function createSpeakRoom(host) {
     form.append(input, send);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const typed = input.value.trim();
-      if (!typed || !st.session) return;
+      const typed = input.value;
+      if (!typed.trim() || !st.session) return;
       if (typed.length > core.TYPED_LIMIT) { setStatus('too-long'); return; }
       // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
       const before = st.mode;
