@@ -525,4 +525,14 @@ export const ROWS = Object.freeze([
     arrive: { press: 'button.study-door[data-study-door="speak"]' },
     land: { see: '#speak-enso' },
   },
+  {
+    id: 'explain-scene',
+    ja: '知らない人に、説明する',
+    en: 'You do the explaining',
+    lineJa: '場面の一覧に「知らない人に、説明する」が入りました。自分がよく知っていることを、初めて聞く人に話してみてください。話題の決まった五つの場面は外しました。',
+    lineEn: 'Tap the scene’s name and choose “Explain it to someone who doesn’t know”. Pick anything you know well. It replaces five scenes with set topics.',
+    go: '?room=dojo&pl=explain-scene',
+    arrive: { press: 'button.study-door[data-study-door="speak"]' },
+    land: { see: '.speak-scene-door' },
+  },
 ]);

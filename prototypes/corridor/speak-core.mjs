@@ -171,13 +171,12 @@ export function hourEstimate(voiceModel = VOICE_LOCK.model, earsModel = EARS_MOD
 }
 
 /* ---------------------------------------------------------------- scenes
- * Generic templates only. A scene from his own life comes from his notebook, on his device, never from this file.
- * The field topics are the public senmon deck's groups (the mind and learning, Indian and Buddhist philosophy, AI and
- * semiconductors, Japanese about Japanese, wider interests). */
+ * Generic templates only: a situation any learner can be in, never a subject chosen for them. What the talk is about comes
+ * from the learner: what they say, the article they read, or their notebook on their device, never from this file. */
 export const SCENE_KINDS = Object.freeze({
   article: Object.freeze({ ja: '記事の話', en: 'About what you read' }),
   inquiry: Object.freeze({ ja: '選んだ文の続き', en: 'Continue from this text' }),
-  field: Object.freeze({ ja: '専門の話', en: 'Your field' }),
+  field: Object.freeze({ ja: '自分の得意な話', en: 'Something you know well' }),
   life: Object.freeze({ ja: '暮らしの話', en: 'Daily life' }),
   two: Object.freeze({ ja: '二人の場面', en: 'Two people' }),
   free: Object.freeze({ ja: '自由に', en: 'Free talk' }),
@@ -186,24 +185,12 @@ const scene = (value) => Object.freeze(value);
 export const SCENE_TEMPLATES = Object.freeze([
   scene({ id: 'free', kind: 'free', title: { ja: '今日の話', en: 'Today' }, role: { ja: '先生', en: 'the tutor' }, register: 'polite',
     brief: 'Free conversation about whatever the learner wants to talk about today.' }),
-  scene({ id: 'field-memory', kind: 'field', title: { ja: '忘却曲線は、本当は何を測ったのか', en: 'What the forgetting curve measured' },
-    role: { ja: '「一日で67％忘れる」と信じている友人', en: 'a friend who believes we forget 67% in a day' }, register: 'casual',
-    brief: 'Talk about what Ebbinghaus actually measured (savings in relearning nonsense syllables) and what it does and does not mean.' }),
-  scene({ id: 'field-bodhisena', kind: 'field', title: { ja: '大仏の目を開いたのは、インドから来た僧だった', en: 'The monk from India who opened the Great Buddha’s eyes' },
-    role: { ja: '東大寺のガイド', en: 'a guide at Tōdai-ji' }, register: 'polite',
-    brief: 'Bodhisena (菩提僊那) led the eye-opening ceremony of the Great Buddha at Tōdai-ji in 752.' }),
-  scene({ id: 'field-self-reference', kind: 'field', title: { ja: '自分を指さす文', en: 'Sentences that point at themselves' },
-    role: { ja: 'パズル好きの友人', en: 'a friend who loves puzzles' }, register: 'casual',
-    brief: 'Make self-referential sentences together, like 「この文は十六文字で書かれている」, and check them.' }),
-  scene({ id: 'field-chips', kind: 'field', title: { ja: '半導体の微細化は、どこまで続くか', en: 'How far chips can keep shrinking' },
-    role: { ja: '技術者の友人', en: 'an engineer friend' }, register: 'casual',
-    brief: 'Talk about why chips keep getting smaller and what limits it, at a general level.' }),
-  scene({ id: 'field-zazen', kind: 'field', title: { ja: '二十回目の音を、初めてのように', en: 'The twentieth sound, as if the first' },
-    role: { ja: '坐禅をする友人', en: 'a friend who sits zazen' }, register: 'polite',
-    brief: 'Talk about hearing a familiar sound freshly, as in zazen practice.' }),
-  scene({ id: 'life-architect', kind: 'life', title: { ja: '部屋をひとつ相談する電話', en: 'A phone call about one room' },
-    role: { ja: '設計事務所の担当者', en: 'your architect’s office' }, register: 'keigo',
-    brief: 'A business phone call with an architect’s office about the design of one room. Use the notebook for any details the learner gave before; ask for anything else.' }),
+  scene({ id: 'field-explain', kind: 'field', title: { ja: '知らない人に、説明する', en: 'Explain it to someone who doesn’t know' },
+    role: { ja: 'その話を初めて聞く人', en: 'someone hearing about it for the first time' }, register: 'polite',
+    brief: 'The learner picks something they know well: work, study, a hobby, a place, how to make a dish. Ask what it is, then listen as someone curious who knows nothing about it. When a line could be taken two ways (who did it, when, how many, on what condition, seen or only heard), ask one short question about exactly that. Never explain the subject yourself.' }),
+  scene({ id: 'life-call', kind: 'life', title: { ja: '問い合わせの電話', en: 'A phone call to ask about something' },
+    role: { ja: '電話に出た係の人', en: 'the person who answers' }, register: 'keigo',
+    brief: 'The learner calls an office, a shop or a clinic with a question or a request of their own. Answer as its staff would, ask what it is about, and settle one small thing.' }),
   scene({ id: 'life-counter', kind: 'life', title: { ja: '欠航の朝、窓口で', en: 'At the counter, the boat is cancelled' },
     role: { ja: '窓口の人', en: 'the person at the counter' }, register: 'keigo',
     brief: 'At a ferry office counter on a stormy morning: today’s boat is cancelled; help with tomorrow’s.' }),

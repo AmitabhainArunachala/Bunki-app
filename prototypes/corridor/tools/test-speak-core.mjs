@@ -401,7 +401,9 @@ test('floor · the tutor has the whole article where the app may send it, and is
   assert.equal(bare.source.extent, 'title');
   assert.match(core.buildSystemInstruction({ scene: bare }), /PART: .*title/u);
 });
-test('floor · the prompt gives the learner no gender, in any scene', () => {
+test('floor · a scene fits any learner: no subject is chosen for them, and the prompt gives them no gender', () => {
+  const field = core.SCENE_TEMPLATES.filter((s) => s.kind === 'field');
+  assert.deepEqual(field.map((s) => s.id), ['field-explain']);
   for (const scene of [...core.SCENE_TEMPLATES, core.articleScene({ id: 'a', title: '橋', text: '短い。' })]) {
     const system = core.buildSystemInstruction({ scene, plants: [{ word: '橋', reading: 'はし' }], notes: [{ text: '犬がいる' }] });
     assert.doesNotMatch(system, /\b(?:he|him|his|himself)\b/iu, scene.id);
