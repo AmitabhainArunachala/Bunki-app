@@ -4,6 +4,7 @@
  */
 /* global URL */
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
   createLearningLoop,
@@ -631,4 +632,39 @@ describe('fresh evidence at every level', () => {
     loop.apply(state, { id: 'undo-hint', at: 3 * DAY, type: 'withdrawn', of: hint.id });
     expect(loop.isOpen(state, part)).toBe(false);
   });
+});
+
+// Exercise the production callbacks with a queued record and no DOM.
+function lessonHost(stubs) {
+  const text = readFileSync(
+    new URL('../prototypes/corridor/modules/study-host.mjs', import.meta.url),
+    'utf8',
+  );
+  const source = text.slice(
+    text.indexOf('let learningRoomHere'),
+    text.indexOf('function renderCauseDoor'),
+  );
+  return vm.runInNewContext(source + '\nlearningRoom()', {
+    createLearningRoom: (host) => host,
+    tx: null,
+    el: null,
+    ...stubs,
+  });
+}
+
+it('a lost acknowledgement cannot append the same lesson answer twice', async () => {
+  const answer = [101, 'lesson', 'word:電話', 1, 'loop|reading|-|plain'];
+  const concurrent = [101, 'lesson', 'word:電車', 1, 'loop|reading|-|plain'];
+  let latest = { obslog: [] },
+    commit = 0;
+  const host = lessonHost({
+    commitStorePatch: async (produce) => {
+      latest = { ...latest, ...produce(latest) };
+      return ++commit > 1;
+    },
+  });
+  expect(await host.save([answer])).toBe(false);
+  latest = JSON.parse(JSON.stringify({ obslog: [...latest.obslog, concurrent] }));
+  expect(await host.save([answer])).toBe(true);
+  expect(latest).toEqual({ obslog: [answer, concurrent] });
 });

@@ -1174,7 +1174,16 @@ function learningRoom() {
     },
     record: () => S,
     notYet: () => notYetMarks(S),
-    save: (rows) => commitStorePatch((latest) => ({ obslog: [...(latest.obslog || []), ...rows] })),
+    // A durable write can lose its acknowledgement. Compare the complete
+    // immutable lesson row inside the queued producer before retrying it.
+    save: (rows) => commitStorePatch((latest) => {
+      const obslog = [...(latest.obslog || [])];
+      for (const row of rows) {
+        if (!obslog.some((old) => old?.[0] === row[0] && old.length === row.length &&
+          row.every((value, i) => old[i] === value))) obslog.push(row);
+      }
+      return { obslog };
+    }),
     epoch: () => recordEpoch,
     redraw: () => { if (S.view === 'lessons') render(); },
     leave: () => { render(); window.scrollTo(0, 0); },
