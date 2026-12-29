@@ -244,6 +244,23 @@ describe('the record as evidence', () => {
     expect(read.quick({ obslog: JSON.parse(JSON.stringify(obslog)) })).toBe(true);
   });
 
+  it('teaching on the first millisecond of a study day cannot prove itself', () => {
+    const node = 'word:電話@reading';
+    const obslog = [
+      [t - DAY, 'probe', 'word:電話', 1, 0],
+      loopRow(t, node, true, { method: 'try' }),
+    ];
+    const read = createLearner(loop);
+    const state = read({ obslog });
+    expect(loop.isOpen(state, node)).toBe(true);
+    expect(loop.results(state)).toEqual({});
+    obslog.push(loopRow(t + DAY, node, true, { place: 'line1' }));
+    const retested = read({ obslog });
+    expect(loop.isOpen(retested, node)).toBe(false);
+    expect(loop.results(retested)).toEqual({ 'word@reading': { try: { n: 1, ok: 1 } } });
+    expect(retested).toEqual(loop.replay(recordEvents({ obslog })));
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);
