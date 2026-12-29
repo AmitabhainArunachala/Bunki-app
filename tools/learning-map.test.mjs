@@ -806,6 +806,57 @@ describe('the room', () => {
     expect(sentence({ ja: '果物を買う。' }).kids[1].textContent).toBe('果物');
   });
 
+  it('retries a failed example on the next study day without refetching it on every redraw', async () => {
+    const record = {
+      revlog: [
+        [80 * DAY, 'word:果物', 1],
+        [90 * DAY, 'word:果物', 3],
+      ],
+      obslog: [loopRow(79 * DAY, 'word:果物@card', true)],
+    };
+    let now = NOW;
+    let attempts = 0;
+    const { room } = open(record, {
+      now: () => now,
+      fetch: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('temporary failure');
+      },
+      sentences: () => (attempts > 1 ? [{ ja: '果物を食べる。', at: 0 }] : []),
+    });
+    room.door();
+    await settle();
+    expect(room.door()).toBeNull();
+    expect(attempts).toBe(1);
+    now += DAY;
+    room.door();
+    await settle();
+    expect(attempts).toBe(2);
+    expect(room.door()?.words).toContain('果物');
+  });
+
+  it('keeps the daily limit when more words arrive after a partial batch', async () => {
+    const waiting = words.filter((w) => /^\p{Unified_Ideograph}{2}$/u.test(w)).slice(0, 18);
+    const record = { revlog: [], obslog: [] };
+    const add = (start, end) => {
+      for (let i = start; i < end; i += 1) {
+        const w = waiting[i];
+        record.revlog.push([80 * DAY + i, `word:${w}`, 1], [90 * DAY + i, `word:${w}`, 3]);
+        record.obslog.push(loopRow(79 * DAY + i, `word:${w}@card`, true));
+      }
+    };
+    let attempts = 0;
+    add(0, 3);
+    const { room } = open(record, { fetch: async () => (attempts += 1) });
+    room.door();
+    await settle();
+    expect(attempts).toBe(3);
+    add(3, waiting.length);
+    room.door();
+    await settle();
+    expect(attempts).toBe(12);
+  });
+
   it('never stands still on a word it can make no question for: the next one has its turn', async () => {
     const strange = '高校; 高等学校';
     const { room } = open(missed([97, '電話'], [98, strange]));

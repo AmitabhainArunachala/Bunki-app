@@ -160,7 +160,7 @@ export function createLearningRoom(host) {
   const askers = new Set();
   const fetched = new Set();
   let fetching = false;
-  let spent = { day: null, n: 0 };
+  let fetchDay = null;
 
   // A switch may take place without a render, including while an old button or an idle job is queued.
   function checkOwner() {
@@ -171,7 +171,7 @@ export function createLearningRoom(host) {
     askers.clear();
     fetched.clear();
     fetching = false;
-    spent = { day: null, n: 0 };
+    fetchDay = null;
   }
   function active() {
     checkOwner();
@@ -309,17 +309,19 @@ export function createLearningRoom(host) {
   /** A word that was got back is proved somewhere new, and for a word that is a sentence. The app keeps no sentences until
    * they are asked for: when nothing else is left to do, a few of the words waiting are fetched, the newest first. */
   async function gather(then) {
+    if (fetching || !state || !engine) return;
     const today = host.dayOf(host.now());
-    if (spent.day !== today) spent = { day: today, n: 0 };
-    if (fetching || !state || !engine || spent.n >= FETCH_DAY) return;
+    // A temporary failure holds this word back for one study day, never for the whole session.
+    if (fetchDay !== today) { fetchDay = today; fetched.clear(); }
+    const limit = Math.min(FETCH, FETCH_DAY - fetched.size);
+    if (!limit) return;
     const lastOf = (id) => state.nodes.get(id).own.at(-1);
     const waiting = [...state.open].filter((id) => kindOf(id) === 'word' && lastOf(id).ok && host.dayOf(lastOf(id).at) < today)
       .sort((a, b) => lastOf(b).at - lastOf(a).at).map(itemOf);
-    const wanted = [...new Set(waiting)].filter((id) => !fetched.has(id) && host.word(id) && !engine.sentences(id).length).slice(0, FETCH);
+    const wanted = [...new Set(waiting)].filter((id) => !fetched.has(id) && host.word(id) && !engine.sentences(id).length).slice(0, limit);
     if (!wanted.length) return;
     const epoch = host.epoch();
     fetching = true;
-    spent.n += wanted.length;
     for (const id of wanted) fetched.add(id);
     await Promise.all(wanted.map((id) => Promise.resolve(host.fetch(id)).catch(() => {})));
     if (host.epoch() !== epoch) return;
@@ -327,7 +329,7 @@ export function createLearningRoom(host) {
     for (const id of wanted) {
       engine.forget(id);
       // without a connection a word is simply not asked yet, and may be fetched another time
-      if (!host.online() && !engine.sentences(id).length) { fetched.delete(id); spent.n -= 1; }
+      if (!host.online() && !engine.sentences(id).length) fetched.delete(id);
     }
     if (run) return;
     if (decide()) then?.();
