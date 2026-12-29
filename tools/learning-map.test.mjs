@@ -154,11 +154,24 @@ describe('the record as evidence', () => {
   it("the loop's own row reads back as what was taught, how, and what was answered where", () => {
     const row = record.obslog.at(-1);
     expect(row.slice(1, 4)).toEqual(['lesson', 'kanji:電', 3]);
-    const mine = events.filter((e) => e.id.startsWith('o17'));
+    const mine = events.filter((e) => e.id === 'l17t' || e.id === 'o17');
     expect(mine.map((e) => [e.type, e.node, e.method || e.place])).toEqual([
       ['taught', 'kanji:電=デン@reading', 'try'],
       ['answer', 'kanji:電=デン@reading', '電車'],
     ]);
+  });
+  it('does not count a lesson answer as later proof or a teaching trial at the study-day boundary', () => {
+    const node = 'word:電話@reading';
+    const state = loop.replay(
+      recordEvents({
+        obslog: [
+          loopRow(9 * DAY, node, false, { place: 'plain' }),
+          loopRow(10 * DAY, node, true, { method: 'show', place: '電話をかける' }),
+        ],
+      }),
+    );
+    expect(loop.settledAt(state, node)).toBe(Infinity);
+    expect(loop.results(state)['word@reading']).toBeUndefined();
   });
   it('changes nothing in the record it reads', () => {
     const before = JSON.stringify(record);

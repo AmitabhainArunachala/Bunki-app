@@ -75,7 +75,7 @@ export function recordEvents(record, { notYet = [] } = {}) {
       const own = readLoopRow(row);
       if (own) {
         // taught, then asked at once: the teaching first, so this answer never counts as proof of it
-        if (own.method) out.push({ id: `${id}t`, at: at - 1, type: 'taught', node: own.node, method: own.method });
+        if (own.method) out.push({ id: `l${i}t`, at, type: 'taught', node: own.node, method: own.method });
         return void add(id, at, own.node, value === 3, own.place, { guess: CHOICE });
       }
       const run = String(row[4]);
