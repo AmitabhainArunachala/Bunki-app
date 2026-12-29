@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 import {
   SPEAK_PATH,
@@ -39,6 +40,7 @@ import * as core from '../prototypes/corridor/speak-core.mjs';
 import { MOCK_LINES } from '../prototypes/corridor/tools/speak-mock-partner.mjs';
 import { startStaticHost } from '../prototypes/bunki-desktop/lib/static-host.cjs';
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
@@ -143,6 +145,34 @@ test("the room's own files name no voice outside the four, and the tutor is 先�
   assert.match(room, /'師'\);/u, 'the tutor seal is 師');
   assert.ok(!/'相'/u.test(room), 'the old seal is gone');
   assert.ok(!/['"]kore['"]/iu.test(room), 'no line is kept as who "kore"');
+});
+
+test('What you read lists the four most recent finished catalog articles', () => {
+  const S = { readDone: {} };
+  const D = {
+    passages: ['oldest', 'older', 'old', 'recent', 'newest', 'unread'].map((id) => ({
+      id,
+      title: id,
+    })),
+  };
+  const { recentArticles } = runInNewContext(
+    `${corridorDeclarations('corridor.js', ['speakHost'])}\nspeakHost();`,
+    { S, D, bi: true, speakSentence: () => null },
+  );
+  const ids = () => Array.from(recentArticles(), (article) => article.id);
+  assert.deepEqual(ids(), []);
+  S.readDone = {
+    'capture:1': 9,
+    'publisher:1': 8,
+    'capture:2': 7,
+    'publisher:2': 6,
+    older: 2,
+    newest: 5,
+    oldest: 1,
+    recent: 4,
+    old: 3,
+  };
+  assert.deepEqual(ids(), ['newest', 'recent', 'old', 'older']);
 });
 
 /* ------------------------------------------------------------------ in a muted browser, on the built site */

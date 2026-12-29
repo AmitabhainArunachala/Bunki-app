@@ -35105,8 +35105,8 @@ function speakHost() {
     },
     // what the learner finished lately, newest first; today's story is one they have not read, so it is not among them
     recentArticles: () => {
-      const ids = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id).slice(0, 4);
-      return ids.map((id) => D.passages.find((p) => p.id === id)).filter(Boolean)
+      const ids = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id);
+      return ids.map((id) => D.passages.find((p) => p.id === id)).filter(Boolean).slice(0, 4)
         .map((p) => ({ id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null }));
     },
     // his words for the conversation: Today's sky's picks in their order and with their reasons (read only), each with
