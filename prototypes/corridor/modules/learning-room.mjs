@@ -498,7 +498,8 @@ export function createLearningRoom(host) {
     }
     box.append(list);
     if (run.picked) {
-      const next = host.button('つぎへ', 'Next', onPage(goOn), 'cause-next');
+      const retry = !run.saving && !run.kept;
+      const next = host.button(retry ? '保存をやり直す' : 'つぎへ', retry ? 'Retry save' : 'Next', onPage(goOn), 'cause-next');
       next.disabled = run.saving;
       box.append(next);
     }

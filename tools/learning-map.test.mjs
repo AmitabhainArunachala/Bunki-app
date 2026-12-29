@@ -595,6 +595,32 @@ describe('the room', () => {
     expect(record.obslog).toHaveLength(3);
   });
 
+  it('a failed save prompts a retry of the same row, even after a rejected write', async () => {
+    const writes = [];
+    const { room } = open(missed([98, '電話']), {
+      save: async ([row]) => {
+        writes.push(row);
+        if (writes.length === 1) throw new Error('offline');
+        return writes.length > 2;
+      },
+    });
+    room.begin();
+    while (focused === 'cause-show' || focused === 'cause-ask') await press(focused);
+    const answer = page.all.find((n) => n.className === 'lesson-option');
+    answer.press();
+    answer.press();
+    await settle();
+    expect(writes).toHaveLength(1);
+    for (let i = 0; i < 2; i += 1) {
+      expect(focused).toBe('cause-next');
+      expect(page.said).toContain('Retry save');
+      await press(focused);
+    }
+    expect(writes).toEqual([writes[0], writes[0], writes[0]]);
+    expect(page.said).toContain('Next');
+    expect(page.said).not.toContain('Retry save');
+  });
+
   it('never stands still on a word it can make no question for: the next one has its turn', async () => {
     const strange = '高校; 高等学校';
     const { room } = open(missed([97, '電話'], [98, strange]));
