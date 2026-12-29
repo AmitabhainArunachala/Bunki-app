@@ -38,7 +38,7 @@ function besideGloss(data, near, labels) {
   return related;
 }
 /** a reading as it stands in a dictionary (い.きる, -ノン) as the sound itself */
-const bare = (r) => asHiragana(String(r || '').split('.')[0]).replace(/[^ぁ-ゖー]/gu, '');
+const lessonReadingStem = (r) => asHiragana(String(r || '').split('.')[0]).replace(/[^ぁ-ゖー]/gu, '');
 /** the same sound however it is softened or shortened inside a word: ほん ぼん ぽん, がく がっ */
 const loose = (r) => asHiragana(r).normalize('NFD').replace(/[\u3099\u309a]/gu, '').replace(/っ/gu, 'つ');
 const VOICED = 'かきくけこさしすせそたちつてとはひふへほ';
@@ -72,7 +72,7 @@ export function makeQuestion(node, place, data, roll) {
   let asks = ability === 'reading' ? 'reading' : 'meaning';
   const offer = (text, key = plainGloss(text)) => { if (text && key && !options.has(key)) options.set(key, text); };
   const fill = (make) => { for (let i = 0; i < 300 && options.size < 4; i += 1) make(i); };
-  const own = (c) => [...(data.kanji[c]?.on || []), ...(data.kanji[c]?.kun || [])].map(bare).filter(Boolean);
+  const own = (c) => [...(data.kanji[c]?.on || []), ...(data.kanji[c]?.kun || [])].map(lessonReadingStem).filter(Boolean);
   /** the other readings of a word as far as anything here knows them, and whether that is all of them */
   const rest = (w) => {
     const all = data.others?.(w);
