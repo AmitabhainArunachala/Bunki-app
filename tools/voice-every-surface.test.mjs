@@ -142,6 +142,38 @@ describe('every surface speaks (M2)', () => {
     page.mark('lesson-word').click();
     expect(page.now().texts).toEqual(texts);
   });
+  // the lessons' room behind the misses (learning-room.mjs) asks a word inside a sentence
+  const lessonSentence = (page, side, word = '果物') =>
+    page.html(
+      'div',
+      { class: 'review-face', ...(side ? { 'data-card-face': side } : {}) },
+      page.html(
+        'p',
+        { class: 'cause-sentence', 'data-lesson-word': word },
+        '駅前で',
+        page.html('b', { class: 'cause-mark' }, word),
+        'を買った。',
+      ),
+    );
+  it('a lesson’s sentence is heard whole once it is answered', async () => {
+    const page = await voicePage();
+    page.show(lessonSentence(page));
+    expect(page.reads).toEqual([]);
+    page.mark('lesson-sentence').click();
+    expect(page.now().texts).toEqual(['駅前で果物を買った。']);
+  });
+  it('while it is asked, the sentence is read with a pause where the word stands', async () => {
+    const page = await voicePage();
+    page.show(lessonSentence(page, 'question'));
+    page.mark('lesson-sentence').click();
+    expect(page.now().texts).toEqual(['駅前で', 'を買った。']);
+  });
+  it('a word written in kana has no reading to give away: its sentence is read whole from the start', async () => {
+    const page = await voicePage();
+    page.show(lessonSentence(page, 'question', 'りんご'));
+    page.mark('lesson-sentence').click();
+    expect(page.now().texts).toEqual(['駅前でりんごを買った。']);
+  });
   it('a lesson’s kanji word with no reading to be had has no speaker, and no card front gains one by accident', async () => {
     const page = await voicePage();
     page.show(

@@ -757,6 +757,28 @@ describe('the room', () => {
     expect(record.obslog).toHaveLength(3);
   });
 
+  it('its words open once nothing is asked; until then the face counts as a question', async () => {
+    const opened = [];
+    const { room, host } = open(missed([98, '電話']), {
+      openWords: (node, text) => {
+        opened.push(text);
+        node.textContent = text;
+      },
+    });
+    const face = () => page.all.find((n) => n.className === 'review-face');
+    room.begin();
+    while (focused === 'cause-show' || focused === 'cause-ask') await press(focused);
+    opened.length = 0;
+    host.redraw();
+    expect(opened).toEqual([]);
+    expect(face().dataset.cardFace).toBe('question');
+    const asked = page.all.find((n) => /cause-front/u.test(n.className)).said.replaceAll(' ', '');
+    page.all.find((n) => n.className === 'lesson-option').press();
+    await settle();
+    expect(opened).toContain(asked);
+    expect(face().dataset.cardFace).toBeUndefined();
+  });
+
   it('a failed save prompts a retry of the same row, even after a rejected write', async () => {
     const writes = [];
     const { room } = open(missed([98, '電話']), {

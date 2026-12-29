@@ -156,6 +156,7 @@ async function walk(lang) {
   for (const w of [...WORDS, '電']) assert.ok(door.includes(w), door);
 
   let knows = false;
+  const tapped = new Set();
   const steps = [];
   async function sitting(day) {
     for (let i = 0; i < 40; i += 1) {
@@ -171,6 +172,9 @@ async function walk(lang) {
         if ((await act.getAttribute('id')) === 'cause-ask') {
           if (text.includes('でん')) knows = true;
           await shot(`day${day}-teach${steps.length}`);
+          const word = WORDS.find((w) => text.includes(w));
+          if (word && !tapped.has('teach')) await opens(page, word);
+          if (word) tapped.add('teach');
         }
         await act.click();
         continue;
@@ -186,6 +190,7 @@ async function walk(lang) {
       const right = rightOne({ face, mark, options });
       assert.ok(right >= 0, `no right answer among ${options.join(' | ')} for ${face} ${mark}`);
       // 電 is unknown until it has been taught: every question that needs its reading goes wrong until then
+      await closed(page);
       const needs = mark
         ? mark === '電' && options.includes('でん')
         : face.includes('電') && options.some((o) => o.startsWith('でん'));
@@ -200,6 +205,10 @@ async function walk(lang) {
       if (pick !== right) assert.equal(marks[pick], '×', 'the wrong pick is not marked');
       assert.equal(marks.filter((m) => /[○×]/u.test(m)).length, pick === right ? 1 : 2);
       steps.push({ day, face, mark, prompt: text.split('\n')[0], ok: pick === right });
+      if (WORDS.includes(face) && !tapped.has('answered')) {
+        await opens(page, face);
+        tapped.add('answered');
+      }
       if (steps.length === 1) await shot('answered');
       await page.click('#cause-next');
     }
@@ -287,9 +296,45 @@ async function walk(lang) {
     'nothing is taught twice',
   );
 
+  assert.deepEqual([...tapped].sort(), ['answered', 'teach'], 'a taught and an answered word open');
   assert.deepEqual(errors, []);
   assert.ok(readings > 0, 'the list of other readings is loaded');
   await context.close();
+}
+/** While a question waits, nothing on it opens the dictionary or says the word: its face counts as a card's front. */
+async function closed(page) {
+  const found = await page.evaluate(() => ({
+    doors: document.querySelectorAll('.cause-room .japanese-lookup-word').length,
+    side: document.querySelector('.cause-room .review-face').dataset.cardFace,
+    said: document.querySelectorAll('.cause-room [data-voice-say="lesson-word"]').length,
+  }));
+  assert.deepEqual(found, { doors: 0, side: 'question', said: 0 });
+}
+/** Once nothing is asked, a word says its reading, then its meaning, and the next tap opens its entry, as in any text; the
+ * lesson stands as it was when it closes. */
+async function opens(page, word) {
+  assert.equal(await page.$eval('.cause-room .review-face', (n) => n.dataset.cardFace), undefined);
+  const lesson = () =>
+    page.$$eval('.cause-room :is(.card-kind, .cause-prompt, .lesson-option, .take)', (all) =>
+      all.map((n) => n.textContent),
+    );
+  const before = await lesson();
+  const at = `.cause-room .review-face .japanese-lookup-word[data-lookup-text="${word}"]`;
+  for (let tap = 0; tap < 3 && !(await page.$('#mini')); tap += 1) {
+    const was = await page.$eval(at, (n) => n.dataset.ladderRung || '');
+    await page.locator(at).first().click();
+    await page.waitForFunction(
+      ([where, rung]) =>
+        document.querySelector('#mini') ||
+        (document.querySelector(where)?.dataset.ladderRung || '') !== rung,
+      [at, was],
+    );
+  }
+  await page.waitForSelector('#mini .mini-word');
+  assert.ok((await page.locator('#mini .mini-word').first().textContent()).includes(word));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#mini', { state: 'detached' });
+  assert.deepEqual(await lesson(), before);
 }
 /** A word that rests on nothing smaller (果物 is read くだもの as a whole): it is taught itself, and then asked in a sentence. */
 async function whole() {
@@ -371,10 +416,20 @@ async function whole() {
           ? (right + 1) % 4
           : right;
       const prompt = await page.$eval('.cause-room .card-kind', (n) => n.textContent);
+      await closed(page);
       if (shots && sentence) await page.screenshot({ path: join(shots, `whole-day${day}.png`) });
       await page.locator('.lesson-option').nth(pick).click();
       await page.waitForSelector('#cause-next:not([disabled])');
       seen.push({ day, prompt, face, sentence, ok: pick === right });
+      if (sentence) {
+        const printed = await page.$eval('.cause-sentence', (n) => {
+          const copy = n.cloneNode(true);
+          for (const mark of copy.querySelectorAll('button')) mark.remove();
+          return copy.textContent;
+        });
+        assert.equal(printed, sentence, 'the sentence reads the same once its words open');
+        await opens(page, face);
+      }
       await page.click('#cause-next');
     }
   }

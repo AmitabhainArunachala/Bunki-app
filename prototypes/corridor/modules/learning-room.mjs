@@ -175,7 +175,9 @@ const FETCH_DAY = 12; // at most this many in a day: each may be a file of its o
 
 /** host: tx, el, button(ja, en, onPress), record(), notYet(), save(rows) → true once kept, redraw(), leave(), epoch(), word(id),
  * kanji(), words(), sentences(id) → [{ ja, en, at }] with UTF-16 target offset, fetch(id) → a promise that they are, online(),
- * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn) */
+ * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn),
+ * openWords(node, text, block, mark): writes the text with every word in it a door to the dictionary, one Tab stop a
+ * block, the character `mark` in red */
 export function createLearningRoom(host) {
   const { tx, el } = host;
   let engine = null;
@@ -433,15 +435,21 @@ export function createLearningRoom(host) {
 
   // ---- the screen
   const line = (cls, text) => el('p', cls, text);
+  /** While a question waits, no word on the page may tell its answer: neither opened (M12) nor heard. */
+  const waiting = () => (run.phase === 'ask' && !run.picked) || (run.phase === 'teach' && !run.shown);
+  const open = () => !!host.openWords && !waiting();
+  /** Japanese to study: its words open like those of any other text, once nothing is being asked. */
+  function study(node, text, block = node) {
+    if (open()) host.openWords(node, text, block);
+    else node.textContent = text;
+    return node;
+  }
   /** The studied kanji stands in the one red, inside the word it is met in. */
-  function front(text, mark, reading = '') {
+  function front(face, text, mark, reading = '') {
     const box = el('div', 'review-front cause-front');
-    for (const c of text) {
-      const span = document.createElement('span');
-      span.textContent = c;
-      if (mark && c === mark && text !== mark) span.className = 'cause-mark';
-      box.append(span);
-    }
+    const red = text === mark ? '' : mark;
+    if (open()) host.openWords(box, text, face, red);
+    else for (const c of text) box.append(study(el('span', c === red ? 'cause-mark' : ''), c));
     if (reading) box.dataset.lessonSay = reading;
     return box;
   }
@@ -463,28 +471,29 @@ export function createLearningRoom(host) {
     return tx('読みと意味は？', 'Which reading and meaning?');
   }
   /** Everything a thing has to say for itself, shown whole. */
-  function facts(node, place) {
+  function facts(face, node, place) {
     const out = [];
+    const told = (cls, text) => study(el('p', cls), text, face);
     const id = itemOf(node);
     if (kindOf(node) === 'kanji') {
       const [c, reading] = id.split('=');
       const rec = engine.data.kanji[c];
       if (reading) {
-        out.push(front(place, c, said(place)), el('div', 'review-reading', said(place)));
+        out.push(front(face, place, c, said(place)), el('div', 'review-reading', said(place)));
         const here = engine.map.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || asHiragana(reading);
-        out.push(line('review-sense', tx(`${c} は「${here}」`, `${c} is read ${here}`)));
+        out.push(told('review-sense', tx(`${c} は「${here}」`, `${c} is read ${here}`)));
         if (host.word(place)?.m?.[0]) out.push(line('review-sense', host.word(place).m[0]));
       } else {
-        out.push(front(c, ''), line('review-sense', rec.m));
-        for (const w of engine.map.places(node).slice(0, 2)) out.push(line('gloss', `${w}（${said(w)}） ${host.word(w)?.m?.[0] || ''}`));
+        out.push(front(face, c, ''), line('review-sense', rec.m));
+        for (const w of engine.map.places(node).slice(0, 2)) out.push(told('gloss', `${w}（${said(w)}） ${host.word(w)?.m?.[0] || ''}`));
       }
       return out;
     }
     const rec = host.word(id);
-    out.push(front(id, '', rec.r));
+    out.push(front(face, id, '', rec.r));
     if (rec.r && rec.r !== id) out.push(el('div', 'review-reading', rec.r));
     const sounds = engine.map.soundsIn(id);
-    if (sounds?.length > 1) out.push(line('gloss', sounds.map((s) => `${s.char} ${s.said}`).join('　')));
+    if (sounds?.length > 1) out.push(told('gloss', sounds.map((s) => `${s.char} ${s.said}`).join('　')));
     for (const m of rec.m.slice(0, 3)) out.push(line('review-sense', m));
     return out;
   }
@@ -504,21 +513,22 @@ export function createLearningRoom(host) {
     const { step } = run;
     box.append(line('card-kind', purpose(step)));
     const face = el('div', 'review-face');
+    if (waiting()) face.dataset.cardFace = 'question'; // its text selected is not read out either (voice-layer.mjs)
     box.append(face);
     if (run.phase === 'teach') {
       if (!run.shown) {
         const q = kindOf(step.node) === 'kanji' && itemOf(step.node).includes('=') ? { face: run.place, mark: itemOf(step.node).split('=')[0] } : { face: itemOf(step.node).split('=')[0], mark: kindOf(step.node) === 'kanji' ? itemOf(step.node) : '' };
-        face.append(front(q.face, q.mark), line('gloss', tx('まず自分で言ってみて。それから答えを見る。', 'Say it to yourself first. Then look.')));
+        face.append(front(face, q.face, q.mark), line('gloss', tx('まず自分で言ってみて。それから答えを見る。', 'Say it to yourself first. Then look.')));
         box.append(host.button('答えを見る', 'Show me', onPage(() => { run.shown = true; draw(); }), 'cause-show'));
         return;
       }
       if (step.method === 'words') {
         const [c, reading] = itemOf(step.node).split('=');
-        face.append(line('review-sense', tx(`${c} を「${asHiragana(reading)}」と読むことば`, `Words where ${c} is read ${asHiragana(reading)}`)));
+        face.append(study(el('p', 'review-sense'), tx(`${c} を「${asHiragana(reading)}」と読むことば`, `Words where ${c} is read ${asHiragana(reading)}`), face));
         for (const w of [...new Set([run.place, ...engine.map.places(step.node)])].slice(0, 3)) {
-          face.append(front(w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
+          face.append(front(face, w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
         }
-      } else face.append(...facts(step.node, run.place));
+      } else face.append(...facts(face, step.node, run.place));
       box.append(host.button('聞いてみて', 'Now ask me', onPage(() => { run.phase = 'ask'; draw(); }), 'cause-ask'));
       return;
     }
@@ -527,13 +537,12 @@ export function createLearningRoom(host) {
     if (sentence) {
       const { at } = sentence;
       const text = el('p', 'cause-sentence');
-      const word = document.createElement('b');
-      word.className = 'cause-mark';
-      word.textContent = q.face;
-      text.append(sentence.ja.slice(0, at), word, sentence.ja.slice(at + q.face.length));
+      const part = (s) => (open() ? study(el('span'), s, face) : s);
+      text.append(part(sentence.ja.slice(0, at)), study(el('b', 'cause-mark'), q.face, face), part(sentence.ja.slice(at + q.face.length)));
+      text.dataset.lessonWord = q.face; // its speaker (voice-layer.mjs, lesson-sentence)
       face.append(text);
       if (run.picked && sentence.en) face.append(line('gloss', sentence.en));
-    } else face.append(front(q.face, q.mark, run.picked && kindOf(step.node) !== 'kanji' ? said(q.face) : ''));
+    } else face.append(front(face, q.face, q.mark, run.picked && kindOf(step.node) !== 'kanji' ? said(q.face) : ''));
     const what = el('h2', 'cause-prompt', prompt(step.node, q));
     what.id = 'cause-prompt';
     what.tabIndex = -1;
@@ -577,7 +586,7 @@ export function createLearningRoom(host) {
     for (const { node, ok, place } of met.values()) {
       const [id, reading] = itemOf(node).split('=');
       const row = el('div', 'lesson-enroll-row');
-      row.append(el('span', `lesson-enroll-mark${ok ? ' right' : ' wrong'}`, ok ? '○' : '×'), el('span', 'lesson-enroll-word', id));
+      row.append(el('span', `lesson-enroll-mark${ok ? ' right' : ' wrong'}`, ok ? '○' : '×'), study(el('span', 'lesson-enroll-word'), id));
       const more = reading ? `${asHiragana(reading)} · ${place}` : kindOf(node) === 'kanji' ? engine.data.kanji[id]?.m : [said(id), host.word(id)?.m?.[0]].filter((x) => x && x !== id).join(' · ');
       row.append(el('span', 'cause-fact', more || ''));
       list.append(row);

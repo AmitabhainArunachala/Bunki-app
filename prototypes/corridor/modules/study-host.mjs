@@ -2,7 +2,7 @@
 import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
-import { lookup, wordExamples } from './dictionary.mjs';
+import { appendJapaneseLookup, lookup, wordExamples } from './dictionary.mjs';
 import { createLearningRoom } from './learning-room.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { notYetMarks, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
@@ -1183,6 +1183,13 @@ function learningRoom() {
       return { revlog, obslog, assessmentLearning: { ...assessmentLearning, followups } };
     },
     notYet: () => notYetMarks(S),
+    openWords: (node, text, block, mark) => {
+      appendJapaneseLookup(node, text, { block });
+      if (!mark) return;
+      const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), parts = [];
+      while (walk.nextNode()) parts.push(walk.currentNode);
+      for (const part of parts) part.replaceWith(...part.data.split(mark).flatMap((rest, i) => (i ? [el('span', 'cause-mark', mark), rest] : [rest])).filter(Boolean));
+    },
     // A durable write can lose its acknowledgement. Compare the complete
     // immutable lesson row inside the queued producer before retrying it.
     save: (rows) => commitStorePatch((latest) => {

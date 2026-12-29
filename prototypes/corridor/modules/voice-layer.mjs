@@ -1815,6 +1815,13 @@ export function installVoiceLayer(host) {
         if (reads.length === 1) reads[0] = wordSaid(reads[0].text, shownText(node));
         return { sentences: reads, voiceKey: voiceKeyOf('word', shownText(node)), single: reads.length === 1 };
       } },
+    // A lesson's word asked inside a sentence. While it is asked the word is a pause, as on a card's front (M3): a later
+    // question may ask how it is read. A word written in kana has nothing to hide, and its sentence is read whole.
+    { id: 'lesson-sentence', find: '.review-face > .cause-sentence[data-lesson-word]', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => {
+        const word = node.dataset.lessonWord, asked = node.closest('.review-face').dataset.cardFace === 'question' && VOICE_KANJI.test(word);
+        return { sentences: asked ? reviewFrontSentences(node, word) : japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('word', word) };
+      } },
     // Every article can be heard: a saved publisher article, a pasted, PDF or picture text, a tutor-written reading.
     { id: 'publisher-body', find: '#publisher-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
     { id: 'source-body', find: '#source-reader-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
