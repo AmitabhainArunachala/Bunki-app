@@ -112,7 +112,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     return partsOf.get(node);
   };
 
-  const empty = () => ({ entries: new Map(), nodes: new Map(), open: new Set(), withdrawn: new Set(), tally: {}, base: {}, links: {}, rate: {} });
+  const empty = () => ({ entries: new Map(), conflicts: new Set(), nodes: new Map(), open: new Set(), withdrawn: new Set(), tally: {}, base: {}, links: {}, rate: {} });
   const nodeOf = (state, id) => {
     let n = state.nodes.get(id);
     if (!n) state.nodes.set(id, (n = { own: [], hints: [], taught: [], seen: [], over: [], wholes: [], judged: [], first: null, linked: [] }));
@@ -149,7 +149,16 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const parsed = parseEvent(raw);
     const event = parsed.type === 'answer' && parsed.help === 'none' && Number.isFinite(parsed.readingShownAt) &&
       dayOf(parsed.readingShownAt) === dayOf(parsed.at) ? { ...parsed, help: 'hint' } : parsed;
-    if (state.entries.has(event.id)) return state;
+    if (state.conflicts.has(event.id)) return state;
+    const prior = state.entries.get(event.id);
+    if (prior) {
+      // Identical retransmissions are harmless. No arrival order can decide which conflicting payload to trust.
+      const keys = Object.keys(prior);
+      if (keys.length === Object.keys(event).length && keys.every((k) => Object.hasOwn(event, k) && prior[k] === event[k])) return state;
+      state.entries.delete(event.id);
+      state.conflicts.add(event.id);
+      return waiting ? state : replayUncontested(state);
+    }
     if (event.type === 'withdrawn') {
       state.entries.set(event.id, event);
       if (state.withdrawn.has(event.of)) return state;
@@ -288,12 +297,19 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     } else helped(state, event, (over) => remove(over, event.id));
     touch(state, event.node);
   }
+  // Rebuild only on a collision, including when the disputed event had withdrawn another answer.
+  // The surviving entries are unique by construction. Keep the disputed ids to ignore later retries.
+  function replayUncontested(state) {
+    const { conflicts } = state;
+    return Object.assign(state, replay(state.entries.values()), { conflicts });
+  }
   /** A whole log at once: the same state as adding its entries one by one, worked out once per thing at the end. */
   function replay(events) {
     const state = empty();
     waiting = new Set();
     try {
       for (const event of [...events].sort(byTime)) apply(state, event);
+      if (state.conflicts.size) return replayUncontested(state);
       const ids = waiting;
       waiting = null;
       for (const id of ids) touch(state, id);

@@ -597,6 +597,29 @@ describe('replay after synchronization', () => {
     expect(state.rate).toEqual(loop.replay([]).rate);
   });
 
+  it('quarantines conflicting identities without counting either version or losing a separate answer', () => {
+    const loop = make();
+    const miss = answer(1, 'word:電話@reading', false);
+    const hit = { ...miss, ok: true };
+    const keep = answer(2, 'word:電車@reading', true);
+    const expected = loop.replay([keep]);
+    for (const rows of [
+      [miss, keep, hit, miss],
+      [hit, keep, miss, hit],
+    ]) {
+      const live = rows.reduce(loop.apply, loop.empty());
+      expect(live.rate).toEqual(expected.rate);
+      expect(live).toEqual(loop.replay(rows));
+      same(live, expected);
+    }
+    const withdrawal = { id: 'withdrawal', type: 'withdrawn', at: 3 * DAY, of: keep.id };
+    const conflict = { ...withdrawal, of: miss.id };
+    const log = [keep, withdrawal, conflict, withdrawal];
+    expect(log.reduce(loop.apply, loop.empty()).rate).toEqual(expected.rate);
+    expect(loop.replay(log).rate).toEqual(expected.rate);
+    expect(loop.replay([keep, { ...keep }])).toEqual(expected);
+  });
+
   it('withdraws the same answer only once when two devices undo it', () => {
     const loop = make();
     const miss = answer(1, 'word:電話@reading', false);
