@@ -429,6 +429,23 @@ test('floor · typed punctuation and boundary spaces survive both the request an
   assert.equal(next.contents[0].parts[0].text, typed);
 });
 
+test('floor · a model reading cannot supply a missing word for a typed turn, or count a repeat as independent use', () => {
+  const raw = { heard: '加工です。', heardKana: 'かこうです', reply: LINE('はい。'), used: ['加工', '加工'] };
+  const turn = core.parseTurn(raw, { typed: '別の話です。' });
+  assert.equal(core.standsInLine({ word: '加工', reading: 'かこう' }, turn), false);
+  assert.deepEqual(core.parseTurn(raw, { mode: 'sayit' }).used, []);
+  assert.deepEqual(core.parseTurn(raw).used, ['加工']);
+  assert.equal(core.standsInLine({ word: '加工', reading: 'かこう' }, core.parseTurn(raw)), true);
+});
+test('floor · sharing a kanji with a planted verb is not enough, but inflections keep their stem', () => {
+  const used = (word, reading, heard) => core.standsInLine({ word, reading }, { heard });
+  assert.equal(used('食べる', 'たべる', '食事の時間です。'), false);
+  assert.equal(used('書く', 'かく', '図書館です。'), false);
+  assert.equal(used('食べる', 'たべる', '食べました。'), true);
+  assert.equal(used('書く', 'かく', '書きました。'), true);
+  assert.equal(used('書く', 'かく', '書いた。'), true);
+});
+
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\ntest-speak-core: ${results.length - failed}/${results.length} passed`);
 process.exitCode = failed;

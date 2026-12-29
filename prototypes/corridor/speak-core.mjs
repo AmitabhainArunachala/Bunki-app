@@ -471,7 +471,9 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
     const word = str(r?.word, 20);
     if (word && japaneseChars.test(word)) reached.push({ word, reading: kana(str(r.reading || '', 40) || '') });
   }
-  const used = [...new Set((Array.isArray(data.used) ? data.used : []).filter((w) => typeof w === 'string' && w.length <= 20))].slice(0, 10);
+  // Repeating a supplied line in Say it is assisted, even when the model calls it independent.
+  const claims = mode === 'talk' && Array.isArray(data.used) ? data.used : [];
+  const used = [...new Set(claims.filter((w) => typeof w === 'string' && w.length <= 20))].slice(0, 10);
   const remember = (Array.isArray(data.remember) ? data.remember : []).filter((w) => typeof w === 'string' && w.trim() && w.length <= 80).slice(0, 1);
   const bridge = data.bridge == null ? null : parseLine(data.bridge);
   if (data.bridge != null && !bridge) return null;
@@ -479,17 +481,31 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
     reply: { ...reply, speaker }, corrections, reached, used, bridge, remember };
 }
 
-/** Whether a word really stands in the learner's line, whatever the model says it "used": its written stem (食べる in
- * 食べました) or its reading's (たべ), in the line or in the kana heard. */
+// Require an actual ending after the stem. A shared character alone (食 in 食事 for 食べる)
+// proves nothing. This deliberately covers common forms only, with no dictionary or network.
+const SPOKEN_ENDINGS = Object.freeze({
+  う: /^(?:いま|わな|っ[たて])/u, く: /^(?:きま|かな|い[たて])/u, ぐ: /^(?:ぎま|がな|い[だで])/u,
+  す: /^(?:しま|さな|し[たて])/u, つ: /^(?:ちま|たな|っ[たて])/u, ぬ: /^(?:にま|なな|ん[だで])/u,
+  ぶ: /^(?:びま|ばな|ん[だで])/u, む: /^(?:みま|まな|ん[だで])/u, る: /^(?:り?ま[すしせ]|ら?な[いか]|っ?[たて])/u,
+  い: /^(?:かった|く[てな])/u,
+});
+/** A surface check on a proposed word, not a judgment of its meaning. */
 export function standsInLine({ word, reading = '' } = {}, { heard = '', heardKana = '' } = {}) {
-  const w = String(word || '');
+  const w = kana(word);
   if (!w) return false;
-  const lastKanji = Math.max(-1, ...[...w.matchAll(/[\p{Script=Han}々〆ヶ]/gu)].map((m) => m.index + m[0].length));
-  if (lastKanji > 0 && heard.includes(w.slice(0, lastKanji))) return true;
-  const said = kana(String(reading || '') || (lastKanji > 0 ? '' : w));
-  // only a word whose spelling ends in kana after its kanji (食べる) changes its last sound
-  const stem = lastKanji > 0 && lastKanji < w.length && [...said].length > 2 ? said.slice(0, -1) : said;
-  return [...stem].length > 1 && (kana(heard).includes(stem) || kana(heardKana).includes(stem));
+  const ending = HAN.test(w) && SPOKEN_ENDINGS[w.at(-1)];
+  const matches = (term, text) => {
+    if (text.includes(term)) return true;
+    if (!ending || term.length < 2 || term.at(-1) !== w.at(-1)) return false;
+    const stem = term.slice(0, -1);
+    for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1))
+      if (ending.test(text.slice(i + stem.length))) return true;
+    return false;
+  };
+  const line = kana(heard);
+  if (matches(w, line)) return true;
+  const said = kana(reading || (HAN.test(w) ? '' : w));
+  return [...said].length > 1 && (matches(said, line) || matches(said, kana(heardKana)));
 }
 
 /** A line is Japanese when most of its letters are Japanese script; an English reply outside Bridge is refused. */

@@ -657,7 +657,9 @@ export function createSpeakRoom(host) {
     const tr = answer.turn;
     if (mode === 'shadow') return shadowResult(tr, pcm16k, answer);
     if (mode === 'sayit') {
-      const check = core.moraDiff(tr.heardKana || core.kana(tr.heard), s.bridgeLine.kana || readingOf(s.bridgeLine), { targetTokens: s.bridgeLine.tokens });
+      const expected = s.bridgeLine.kana || readingOf(s.bridgeLine);
+      const actual = typed && typed.trim() === s.bridgeLine.text ? expected : tr.heardKana || core.kana(tr.heard);
+      const check = core.moraDiff(actual, expected, { targetTokens: s.bridgeLine.tokens });
       s.bridgeTries += 1;
       if (!check.match && s.bridgeTries < 2) {
         st.lastHeard = { heard: tr.heard, check };
