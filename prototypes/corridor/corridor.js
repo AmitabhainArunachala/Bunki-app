@@ -18608,8 +18608,8 @@ function todaySkyPicks(dayWord, today, readPick) {
     if (Array.isArray(row) && !undone.has(i) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
   }
   for (const [i, row] of (S.obslog || []).entries()) {
-    if (!Array.isArray(row) || struck.has(i) || row[0] < since || !['probe', 'dojo', 'lesson'].includes(row[1])) continue;
-    if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0] });
+    if (!Array.isArray(row) || struck.has(i) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
+    if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0], test: row[1] === 'mock' });
   }
   try {
     const priorities = S.assessmentLearning && allAssessmentEvidence().priorities;
@@ -18617,7 +18617,7 @@ function todaySkyPicks(dayWord, today, readPick) {
       if (target.suppressed || !/^(word|kanji):/u.test(target.subject)) continue;
       for (const e of target.evidence) {
         const at = typeof e.completedAt === 'number' ? e.completedAt : Date.parse(e.completedAt);
-        if (!e.provisional && at >= since) misses.push({ key: target.subject, at, test: true });
+        if (at >= since) misses.push({ key: target.subject, at, test: true });
       }
     }
   } catch { /* a learning record this build cannot read draws no stars */ }

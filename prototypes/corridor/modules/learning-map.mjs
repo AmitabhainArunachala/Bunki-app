@@ -6,6 +6,7 @@
  *   word:電話@reading    how it is read              word:電話@meaning   what it means
  *   kanji:電@meaning     the kanji's core meaning    kanji:電=デン@reading   this one reading of it, not "its reading"
  *   …@using              used in the learner's own sentence (Speak)
+ *   …@test, …@spelling   asked in a practice test: in a sentence, or which kanji it is written with
  *   pair:歩|足@telling    kept apart from the one it was mixed up with
  *
  * Every relation comes from the dictionary, never from a person's or a model's opinion of what is hard. How much a word
@@ -40,6 +41,12 @@ function readLoopRow(row) {
 /* ---------------------------------------------------------------- the record as evidence */
 const SENSEI = Object.freeze({ misread: 'reading', 'form-miss': 'using', 'sense-miss': 'meaning', 'particle-drop': 'using', 'prod-gap': 'using', collocation: 'using' });
 const CHOICE = 0.25; // one answer in four is right by luck
+// Used in a sentence of one's own, or asked in a test (in a sentence, or for its spelling): Bunki has no exercise of its own
+// for these, so a miss leads to the word itself and to what lies under it.
+const RESTS = new Set(['using', 'test', 'spelling']);
+// A test whose key no person has checked yet is a reason to ask, and nothing more: a miss there opens a difficulty, and no
+// answer there proves a recovery or judges a way of teaching.
+const LEAD = Object.freeze({ observedOnly: true, slip: 0.2, guess: CHOICE });
 
 /** Today and the loop read the same review indices and per-word drill stacks. */
 export function lessonWithdrawals(revlog, obslog) {
@@ -109,9 +116,10 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
     const [at, kind, key, value] = row;
     const id = `o${obsOffset + i}`;
-    // Legacy mock rows have no item revision, assistance or editorial decision (study-host's unverified practice).
     // A legacy reveal records the learner's declaration. Only its revocable review grade is an answer.
-    if (kind === 'mock' || kind === 'reveal') return;
+    if (kind === 'reveal') return;
+    // a legacy test row names no revision of its question, and no help given
+    if (kind === 'mock') return void (value > 0 && add(id, at, `${key}@card`, value >= 2, `test:${row[4]}`, LEAD));
     if (kind === 'dojo' && value > 0) add(id, at, `${key}@card`, value >= 2, `drill:${row[4] || ''}`);
     else if (kind === 'probe') add(id, at, `${key}@reading`, value === 3, 'reading');
     else if (kind === 'lesson') {
@@ -140,9 +148,9 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
   });
   for (const mark of notYet) if (itemKey.test(mark?.key || '') && mark.at > 0) add(`m${mark.key}`, mark.at, `${mark.key}@card`, false, 'marked', { slip: 0.2, guess: 0.2 });
   for (const sat of record?.assessmentLearning?.followups || []) {
-    // The assessment host can use provisional keys as practice leads. They cannot judge a learner or a method.
-    if (!['complete', 'pending-mapping'].includes(sat.status) || sat.editorialAtStart?.status === 'unreviewed' ||
-        sat.editorialAtStart?.policyVersion === 'bunki-machine-check/1') continue;
+    if (!['complete', 'pending-mapping'].includes(sat.status) || sat.editorialAtStart?.status === 'unreviewed') continue;
+    // nearly every test Bunki offers is of this class (assessment-delivery.mjs): checked by machines, awaiting a person
+    const lead = sat.editorialAtStart?.policyVersion === 'bunki-machine-check/1' ? LEAD : null;
     const at = typeof sat.completedAt === 'number' ? sat.completedAt : Date.parse(sat.completedAt);
     for (const e of sat.evidence || []) {
       // unanswered and not reached are about time, not about the word
@@ -154,7 +162,7 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
       const ability = e.task === 'kanji-reading' ? 'reading' : e.task === 'paraphrase' ? 'meaning' :
         e.task === 'orthography' ? 'spelling' : 'test';
       if (itemKey.test(subject)) add(`a${e.id}:${subject}`, at, `${subject}@${ability}`, e.outcome === 'correct',
-        `test:${e.item?.id}`, { guess: CHOICE, help: e.assistance ? 'hint' : 'none' });
+        `test:${e.item?.id}`, { guess: CHOICE, ...lead, help: e.assistance ? 'hint' : 'none' });
     }
   }
   return out;
@@ -217,7 +225,7 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
     const id = itemOf(node);
     if (kind === 'pair') return id.split('|').map((one) => ({ node: `${[...one].length === 1 && known(one) ? 'kanji' : 'word'}:${one}@meaning`, need: NEED.both }));
     if (kind === 'word' || kind === 'idiom') {
-      if (ability === 'using') return [{ node: `${kind}:${id}@card`, need: NEED.both }];
+      if (RESTS.has(ability)) return [{ node: `${kind}:${id}@card`, need: NEED.both }];
       if (ability === 'card') return ['reading', 'meaning'].map((a) => ({ node: `${kind}:${id}@${a}`, need: NEED.half }));
       if (ability === 'meaning') return kanjiOf(id).filter((c) => known(c)?.m).map((c) => ({ node: `kanji:${c}@meaning`, need: NEED.sense }));
       if (ability === 'reading') {
@@ -228,7 +236,7 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
     }
     if (kind === 'kanji') {
       const rec = known(id.split('=')[0]);
-      if (ability === 'using') return [{ node: `kanji:${id}@card`, need: NEED.both }];
+      if (RESTS.has(ability)) return [{ node: `kanji:${id}@card`, need: NEED.both }];
       if (ability === 'card' && rec) {
         const first = rec.on?.[0] || rec.kun?.[0]?.split('.')[0];
         return [{ node: `kanji:${id}@meaning`, need: NEED.half }, ...(first ? [{ node: `kanji:${id}=${first}@reading`, need: NEED.both }] : [])];

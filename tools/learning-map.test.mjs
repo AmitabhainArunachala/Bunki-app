@@ -318,7 +318,6 @@ describe('the record as evidence', () => {
       { status: 'stopped' },
       { status: 'pending-review' },
       { editorialAtStart: { status: 'unreviewed' } },
-      { editorialAtStart: { policyVersion: 'bunki-machine-check/1' } },
     ]) {
       const assessmentLearning = { followups: [{ ...paper, ...patch }] };
       const state = createLearner(loop)({ obslog, assessmentLearning });
@@ -329,12 +328,42 @@ describe('the record as evidence', () => {
     }
   });
 
-  it('legacy mock rows without an immutable answer key are not grades', () => {
-    const obslog = [
-      [t, 'mock', 'word:電話', 1, 'n3-01'],
-      [t + 1, 'mock', 'word:電気', 3, 'n3-01#kanji-reading'],
-    ];
-    expect(createLearner(loop)({ obslog }).rate).toEqual({});
+  it('a test whose key no person has checked is a reason to ask, and settles nothing', () => {
+    const paper = (outcome, day) => ({
+      status: 'complete',
+      completedAt: t + day * DAY,
+      editorialAtStart: { status: 'ai-reviewed-practice', policyVersion: 'bunki-machine-check/1' },
+      evidence: [{ id: `e${day}`, item: { id: `q${day}` }, outcome, subjects: ['word:電話'] }],
+    });
+    const node = 'word:電話@test';
+    const card = 'word:電話@card';
+    const missed = { assessmentLearning: { followups: [paper('incorrect', 0)] } };
+    const legacy = { obslog: [[t, 'mock', 'word:電話', 1, 'n3-01']] };
+    // a miss there opens a difficulty
+    expect([...createLearner(loop)(missed).open]).toEqual([node]);
+    expect([...createLearner(loop)(legacy).open]).toEqual([card]);
+    // a right answer there, on a later day and somewhere new, proves nothing and judges no teaching
+    const taught = [loopRow(t - DAY, card, false), loopRow(t, card, true, { method: 'show' })];
+    const right = [t + DAY, 'mock', 'word:電話', 3, 'n3-02'];
+    const state = createLearner(loop)({ obslog: [...taught, right] });
+    expect([...state.open]).toEqual([card]);
+    expect(loop.results(state)).toEqual({});
+    // the same answer where the key was checked does both
+    const checked = createLearner(loop)({
+      obslog: [...taught, loopRow(t + DAY, card, true, { place: 'plain2' })],
+    });
+    expect(checked.open.size).toBe(0);
+  });
+
+  it('every kind of missed test question leads somewhere', () => {
+    for (const task of ['kanji-reading', 'paraphrase', 'orthography', 'contextual', 'usage']) {
+      const evidence = [
+        { id: 'e', task, item: { id: 'q' }, outcome: 'incorrect', subjects: ['word:電話'] },
+      ];
+      const paper = { id: 'f', status: 'complete', completedAt: t, evidence };
+      const state = createLearner(loop)({ assessmentLearning: { followups: [paper] } });
+      expect(loop.next(state, { now: t + 3600e3 }), task).toMatchObject({ do: 'ask' });
+    }
   });
 
   it('only the single skill and subject asked by an assessment get evidence', () => {
