@@ -463,12 +463,10 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
   for (const c of Array.isArray(data.corrections) ? data.corrections.slice(0, 6) : []) {
     const wrong = str(c?.wrong, 60), right = str(c?.right, 60);
     if (!wrong?.trim() || !right?.trim() || !SENSEI_CODES.includes(c.code) || !heard.includes(wrong.trim())) continue;
-    // A valid quote does not verify the proposed dictionary key. Reject an
-    // unsupported mark on exact input. Speech may have been transcribed with
-    // different spelling, so keep its suggestion untyped (display only).
+    // A valid quote does not verify the proposed dictionary key. Where the key stands neither in the line nor in the
+    // correction, the learner still sees the correction, but it is untyped: nothing is recorded about that word.
     const subject = (str(c.subject || '', 20) || '').trim();
     const linked = standsInLine({ word: subject }, { heard }) || standsInLine({ word: subject }, { heard: right });
-    if (written && subject && !linked) continue;
     const subjectType = linked && ['word', 'kanji'].includes(c.subjectType) ? c.subjectType : '';
     corrections.push({ wrong, right, rightReading: kana(str(c.rightReading || '', 80) || ''), code: c.code,
       subject, subjectType });
@@ -484,7 +482,7 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
   const remember = (Array.isArray(data.remember) ? data.remember : []).filter((w) => typeof w === 'string' && w.trim() && w.length <= 80).slice(0, 1);
   const bridge = data.bridge == null ? null : parseLine(data.bridge);
   if (data.bridge != null && !bridge) return null;
-  return { heard: written ? heard : heard.trim(), heardKana: written ? '' : kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
+  return { heard: written ? heard : heard.trim(), heardKana: written && mode !== 'sayit' ? '' : kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
     reply: { ...reply, speaker }, corrections, reached, used, bridge, remember };
 }
 
@@ -496,17 +494,32 @@ const SPOKEN_ENDINGS = Object.freeze({
   ぶ: /^(?:びま|ばな|ん[だで])/u, む: /^(?:みま|まな|ん[だで])/u, る: /^(?:り?ま[すしせ]|ら?な[いか]|っ?[たて])/u,
   い: /^(?:かった|く[てな])/u,
 });
+// The wider forms (行こう, 飲めない, 高ければ), asked only of a stem that is written with a kanji or is two kana long:
+// one kana and a common ending turn up anywhere. The noun a verb makes (休み, 動き) is not its use.
+const POLITE = '(?:ま[すしせ]|た[いくか]|ながら|そう|すぎ|やす|にく|つつ)';
+const godan = (a, i, e, o) => new RegExp(`^(?:${i}${POLITE}|${a}[なずれせ]|${e}[ばるまなたて]|${o}う)`, 'u');
+const WIDER_ENDINGS = Object.freeze({
+  う: godan('わ', 'い', 'え', 'お'), く: godan('か', 'き', 'け', 'こ'), ぐ: godan('が', 'ぎ', 'げ', 'ご'),
+  す: godan('さ', 'し', 'せ', 'そ'), つ: godan('た', 'ち', 'て', 'と'), ぬ: godan('な', 'に', 'ね', 'の'),
+  ぶ: godan('ば', 'び', 'べ', 'ぼ'), む: godan('ま', 'み', 'め', 'も'),
+  る: new RegExp(`^(?:り?${POLITE}|ら?(?:な|ず|れ)|させ|らせ|[よろ]う)`, 'u'),
+  い: /^(?:かろう|く|けれ|そう|すぎ)/u,
+});
 /** A surface check on a proposed word, not a judgment of its meaning. */
 export function standsInLine({ word, reading = '' } = {}, { heard = '', heardKana = '' } = {}) {
   const w = kana(word);
   if (!w) return false;
-  const ending = HAN.test(w) && SPOKEN_ENDINGS[w.at(-1)];
+  const last = w.at(-1);
+  // 勉強する is one word in two pieces
+  if (w.length > 2 && w.endsWith('する') && kana(heard).split(w.slice(0, -2)).slice(1).some((after) => /^を?(?:す[るれ]|し|さ[せれ]|せず|でき)/u.test(after))) return true;
+  const ending = HAN.test(w) && SPOKEN_ENDINGS[last];
   const matches = (term, text) => {
     if (text.includes(term)) return true;
-    if (!ending || term.length < 2 || term.at(-1) !== w.at(-1)) return false;
+    if (!ending || term.length < 2 || term.at(-1) !== last) return false;
     const stem = term.slice(0, -1);
     for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1))
-      if (ending.test(text.slice(i + stem.length))) return true;
+      if (ending.test(text.slice(i + stem.length)) || (w.endsWith('行く') && /^っ[たて]/u.test(text.slice(i + stem.length))) ||
+          ((HAN.test(stem) || stem.length > 1) && WIDER_ENDINGS[last].test(text.slice(i + stem.length)))) return true;
     return false;
   };
   const line = kana(heard);

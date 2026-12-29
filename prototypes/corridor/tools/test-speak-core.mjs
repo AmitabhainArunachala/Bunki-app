@@ -446,6 +446,35 @@ test('floor · sharing a kanji with a planted verb is not enough, but inflection
   assert.equal(used('書く', 'かく', '書いた。'), true);
 });
 
+test('floor · the everyday forms of a verb or an adjective are its use, and a noun that shares its kanji is not', () => {
+  const used = (word, reading, heard, heardKana = '') => core.standsInLine({ word, reading }, { heard, heardKana });
+  for (const [word, reading, ...lines] of [
+    ['行く', 'いく', '学校に行った。', '行ってから話す。', '明日行こう。', '行けばいい。', '行きたい。'],
+    ['食べる', 'たべる', '食べよう。', '食べれば', '寿司が食べられる。', '食べながら話す。', 'すしをたべられる。'],
+    ['飲む', 'のむ', '飲めない。', '飲んだ。', '飲もう。'],
+    ['帰る', 'かえる', '帰った。', '帰ろう。', '帰りたい。', '帰らず'],
+    ['勉強する', 'べんきょうする', '勉強しました。', '勉強をした。', '勉強できない。'],
+    ['高い', 'たかい', '高ければ', '高くありません。', '高かった。'],
+  ]) for (const line of lines) assert.equal(used(word, reading, line), true, `${word} · ${line}`);
+  for (const [word, reading, line] of [
+    ['食べる', 'たべる', '食事をした。'], ['食べる', 'たべる', '食べ物です。'], ['休む', 'やすむ', '休みの日です。'],
+    ['飲む', 'のむ', 'そのもう一つです。'], ['勉強する', 'べんきょうする', '勉強が好きです。'], ['行く', 'いく', '銀行です。'],
+  ]) assert.equal(used(word, reading, line), false, `${word} · ${line}`);
+  // the word comes from the model: whatever it writes is text, never a pattern
+  assert.equal(used('(する', '', '何かした。'), false);
+});
+test('floor · a correction whose word is not in the line is still shown, and says nothing of that word', () => {
+  const typed = '明日学校を行こう。';
+  const [seen] = core.parseTurn({ corrections: [{ wrong: '学校を', right: '学校に', code: 'particle-drop', subject: '太陽', subjectType: 'word' }], reply: LINE('はい。') }, { typed }).corrections;
+  assert.deepEqual([seen.wrong, seen.right, seen.subjectType], ['学校を', '学校に', '']);
+});
+test('floor · a line typed in Say it is compared by its sound, whichever way it is written', () => {
+  const data = { heardKana: 'わたしはがくせいです', reply: LINE('はい。'), used: ['学生'] };
+  const turn = core.parseTurn(data, { mode: 'sayit', typed: 'わたしは学生です' });
+  assert.equal(turn.heardKana, 'わたしはがくせいです');
+  assert.deepEqual(turn.used, []);
+});
+
 test('floor · quoting a real phrase cannot attach a miss to an unrelated dictionary word', () => {
   const correction = (wrong, right, subject) => ({ wrong, right, subject, subjectType: 'word', code: 'collocation' });
   const heard = '会社を勤めています。友達と働いています。';
