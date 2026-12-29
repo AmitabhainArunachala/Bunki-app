@@ -110,6 +110,8 @@ function app(view = 'drift') {
     recordReady: () => true,
     preserveVisibleDrafts: () => true,
     placesLayout: () => false,
+    // the learning loop's room stands in the lessons and has a sitting of its own (modules/learning-room.mjs)
+    learningRoom: () => ({ active: () => S.sitting === true, stop: () => (S.sitting = false) }),
     plainRecord: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
     render: () => {
       const press = whileDrawing;
@@ -143,7 +145,7 @@ function app(view = 'drift') {
       },
     },
     location: { href: 'app' },
-    window: { scrollY: 0, scrollTo() {} },
+    window: { scrollY: 0, scrollTo: (_x, y) => (S.scrolledTo = y) },
     document: {
       body: 'body',
       documentElement: 'html',
@@ -308,6 +310,19 @@ describe('Back goes one step', () => {
     ui.call('endLessonRun = () => { S.lessonRun = null; render(); }');
     expect(ui.back()).toBe('lessons');
     expect(ui.S.lessonRun).toBe(null);
+    expect([ui.back(), ui.back()]).toEqual(['dojo', 'drift']);
+  });
+
+  it('a sitting about what lies behind the misses ends at the first Back, and the lessons at the second', () => {
+    const ui = app();
+    ui.tab('dojo');
+    ui.press(
+      "keepDoorReturn('lessons', null, { late: true }); S.view = 'lessons'; S.sitting = true; render()",
+    );
+    ui.S.lessonsScroll = 420;
+    expect(ui.back()).toBe('lessons');
+    expect(ui.S.sitting).toBe(false);
+    expect(ui.S.scrolledTo).toBe(420);
     expect([ui.back(), ui.back()]).toEqual(['dojo', 'drift']);
   });
 

@@ -107,7 +107,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 57 since the row of rooms became a module (2026-12-26): corridor.js reads modules/study-doors.mjs
     // 58 since a day's articles (2026-12-26): corridor.js reads modules/day-articles.mjs
     // 59 since the words of an entry's sentences (2026-12-27): corridor.js reads modules/entry-words.mjs
-    assert.equal(Object.keys(report.pins.before).length, 59);
+    // 62 since the learning loop (2026-12-29): modules/study-host.mjs reads modules/learning-{loop,map,room}.mjs
+    assert.equal(Object.keys(report.pins.before).length, 62);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -137,6 +138,9 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/kanji-parts.mjs',
       'modules/kanji-sheet.mjs',
       'modules/learner.mjs',
+      'modules/learning-loop.mjs',
+      'modules/learning-map.mjs',
+      'modules/learning-room.mjs',
       'modules/lexical-relations.mjs',
       'modules/library.mjs',
       'modules/lookup-rows.mjs',

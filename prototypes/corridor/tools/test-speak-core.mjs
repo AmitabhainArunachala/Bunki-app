@@ -348,6 +348,153 @@ test('archive · past conversations group by session; openings are remembered fo
   assert.deepEqual(core.recentOpenings(rows), ['こんにちは。']);
 });
 
+/* ---- the floor under every teacher: whose words these are, what the tutor was given, what a mark points at */
+const LINE = (text) => ({ text, tokens: [{ s: text, b: text, r: text }] });
+test('floor · a typed line stays as it was written, whatever the tutor sends back as "heard"', () => {
+  const typed = '昨日、駅へ友達を会いました。';
+  const turn = core.parseTurn({ heard: '昨日、駅で友達に会いました。', reply: LINE('いいですね。') }, { typed });
+  assert.equal(turn.heard, typed);
+  const long = 'あ'.repeat(core.TYPED_LIMIT);
+  assert.equal(core.parseTurn({ heard: long, reply: LINE('はい。') }, { typed: long })?.heard, long, 'a long line is not refused for its echo');
+  assert.equal(core.parseTurn({ heard: 'はい', reply: LINE('はい。') }).heard, 'はい', 'a spoken line is still the one heard');
+});
+test('floor · a typed turn ignores the model reading and keeps each used word once', () => {
+  const data = { heardKana: 'がっこう', used: ['学校', '会社', '会社'], reply: LINE('はい。') };
+  const school = { word: '学校', reading: 'がっこう' };
+  const turn = core.parseTurn(data, { typed: '会社に行った。' });
+  assert.equal(core.standsInLine(school, turn), false);
+  assert.equal(turn.heardKana, '');
+  assert.equal(core.standsInLine({ word: '会社', reading: 'かいしゃ' }, turn), true);
+  assert.deepEqual(turn.used, ['学校', '会社']);
+  assert.equal(core.standsInLine(school, core.parseTurn(data)), true, 'spoken turns still use the transcribed reading');
+});
+test('floor · a correction must point at letters that stand in the line; an invented one is dropped, never recorded', () => {
+  const corrections = [
+    { wrong: '雨が食べる', right: '雨が降る', code: 'collocation', subject: '雨', subjectType: 'word' },
+    { wrong: ' 友達を ', right: '友達に', code: 'particle-drop', subject: '友達', subjectType: 'word' },
+  ];
+  const line = '駅で友達を会いました。';
+  for (const turn of [core.parseTurn({ heard: line, reply: LINE('はい。'), corrections }), core.parseTurn({ heard: '', reply: LINE('はい。'), corrections }, { typed: line })])
+    assert.deepEqual(turn.corrections.map((c) => c.right), ['友達に']);
+  assert.equal(core.parseTurn({ heard: '駅で友達に会いました。', reply: LINE('はい。'), corrections }, { typed: '駅で友達に会いました。' }).corrections.length, 0);
+});
+test('floor · "used" counts only a word that stands in the line, in any of its forms', () => {
+  const says = (word, reading, heard, heardKana = '') => core.standsInLine({ word, reading }, { heard, heardKana });
+  assert.equal(says('食べる', 'たべる', 'もう食べました。'), true);
+  assert.equal(says('食べる', 'たべる', 'もうたべました。'), true);
+  assert.equal(says('内閣', 'ないかく', '新しい内閣です。'), true);
+  assert.equal(says('内閣', 'ないかく', '新しい政府です。'), false);
+  assert.equal(says('加工', 'かこう', '……', 'しんじゅのかこうです'), true);
+  assert.equal(says('しっかり', '', 'しっかり休みました。'), true);
+  assert.equal(says('しっかり', '', 'ゆっくり休みました。'), false);
+});
+test('floor · nothing written is cut without a word: a line fits whole or is refused', () => {
+  const essay = '駅まで歩きました。'.repeat(120).slice(0, 1000);
+  const sent = core.buildTurnRequest({ system: 'S', typed: essay }).contents.at(-1).parts[0].text;
+  assert.ok(sent.includes(JSON.stringify(essay)), 'a thousand characters arrive as a thousand');
+  assert.throws(() => core.buildTurnRequest({ system: 'S', typed: 'あ'.repeat(core.TYPED_LIMIT + 1) }), /typed-too-long/u);
+  const later = core.buildTurnRequest({ system: 'S', history: [{ who: 'me', text: essay }], typed: 'はい' });
+  assert.equal(later.contents[0].parts[0].text, essay, 'and are still whole in the next turn');
+});
+test('floor · the tutor has the whole article where the app may send it, and is told so where it has only a part', () => {
+  const text = `${'この町には古い橋があります。'.repeat(80)}ただし、今は渡れません。`;
+  const own = core.articleScene({ id: 'a', title: '橋', text, whole: true });
+  assert.equal(own.source.extent, 'whole');
+  assert.ok(own.source.text.endsWith('ただし、今は渡れません。'));
+  assert.doesNotMatch(core.buildSystemInstruction({ scene: own }), /PART:/u);
+  const other = core.articleScene({ id: 'b', title: '橋', text });
+  assert.equal(other.source.extent, 'beginning');
+  assert.ok(other.source.text.length <= 700, 'no more leaves the device than before');
+  assert.match(core.buildSystemInstruction({ scene: other }), /PART: .*beginning/u);
+  assert.equal(core.articleScene({ id: 'c', title: '橋', text: '短い。' }).source.extent, 'whole');
+  const bare = core.articleScene({ id: 'd', title: '橋', text: '' });
+  assert.equal(bare.source.extent, 'title');
+  assert.match(core.buildSystemInstruction({ scene: bare }), /PART: .*title/u);
+});
+test('floor · a scene fits any learner: no subject is chosen for them, and the prompt gives them no gender', () => {
+  const field = core.SCENE_TEMPLATES.filter((s) => s.kind === 'field');
+  assert.deepEqual(field.map((s) => s.id), ['field-explain']);
+  for (const scene of [...core.SCENE_TEMPLATES, core.articleScene({ id: 'a', title: '橋', text: '短い。' })]) {
+    const system = core.buildSystemInstruction({ scene, plants: [{ word: '橋', reading: 'はし' }], notes: [{ text: '犬がいる' }] });
+    assert.doesNotMatch(system, /\b(?:he|him|his|himself)\b/iu, scene.id);
+  }
+  assert.doesNotMatch(JSON.stringify(core.buildTurnRequest({ system: '', typed: 'はい' }).contents), /\bhe\b/iu);
+});
+
+test('floor · typed punctuation and boundary spaces survive both the request and the reply', () => {
+  const typed = '　友達と会いました。  ';
+  const turn = core.parseTurn({ heard: typed.trim(), reply: LINE('はい。') }, { typed });
+  assert.equal(turn.heard, typed);
+  const next = core.buildTurnRequest({ system: 'S', history: [{ who: 'me', text: turn.heard }] });
+  assert.equal(next.contents[0].parts[0].text, typed);
+});
+
+test('floor · a model reading cannot supply a missing word for a typed turn, or count a repeat as independent use', () => {
+  const raw = { heard: '加工です。', heardKana: 'かこうです', reply: LINE('はい。'), used: ['加工', '加工'] };
+  const turn = core.parseTurn(raw, { typed: '別の話です。' });
+  assert.equal(core.standsInLine({ word: '加工', reading: 'かこう' }, turn), false);
+  assert.deepEqual(core.parseTurn(raw, { mode: 'sayit' }).used, []);
+  assert.deepEqual(core.parseTurn(raw).used, ['加工']);
+  assert.equal(core.standsInLine({ word: '加工', reading: 'かこう' }, core.parseTurn(raw)), true);
+});
+test('floor · sharing a kanji with a planted verb is not enough, but inflections keep their stem', () => {
+  const used = (word, reading, heard) => core.standsInLine({ word, reading }, { heard });
+  assert.equal(used('食べる', 'たべる', '食事の時間です。'), false);
+  assert.equal(used('書く', 'かく', '図書館です。'), false);
+  assert.equal(used('食べる', 'たべる', '食べました。'), true);
+  assert.equal(used('書く', 'かく', '書きました。'), true);
+  assert.equal(used('書く', 'かく', '書いた。'), true);
+});
+
+test('floor · the everyday forms of a verb or an adjective are its use, and a noun that shares its kanji is not', () => {
+  const used = (word, reading, heard, heardKana = '') => core.standsInLine({ word, reading }, { heard, heardKana });
+  for (const [word, reading, ...lines] of [
+    ['行く', 'いく', '学校に行った。', '行ってから話す。', '明日行こう。', '行けばいい。', '行きたい。'],
+    ['食べる', 'たべる', '食べよう。', '食べれば', '寿司が食べられる。', '食べながら話す。', 'すしをたべられる。'],
+    ['飲む', 'のむ', '飲めない。', '飲んだ。', '飲もう。'],
+    ['帰る', 'かえる', '帰った。', '帰ろう。', '帰りたい。', '帰らず'],
+    ['勉強する', 'べんきょうする', '勉強しました。', '勉強をした。', '勉強できない。'],
+    ['高い', 'たかい', '高ければ', '高くありません。', '高かった。'],
+  ]) for (const line of lines) assert.equal(used(word, reading, line), true, `${word} · ${line}`);
+  for (const [word, reading, line] of [
+    ['食べる', 'たべる', '食事をした。'], ['食べる', 'たべる', '食べ物です。'], ['休む', 'やすむ', '休みの日です。'],
+    ['飲む', 'のむ', 'そのもう一つです。'], ['勉強する', 'べんきょうする', '勉強が好きです。'], ['行く', 'いく', '銀行です。'],
+  ]) assert.equal(used(word, reading, line), false, `${word} · ${line}`);
+  // the word comes from the model: whatever it writes is text, never a pattern
+  assert.equal(used('(する', '', '何かした。'), false);
+});
+test('floor · a correction whose word is not in the line is still shown, and says nothing of that word', () => {
+  const typed = '明日学校を行こう。';
+  const [seen] = core.parseTurn({ corrections: [{ wrong: '学校を', right: '学校に', code: 'particle-drop', subject: '太陽', subjectType: 'word' }], reply: LINE('はい。') }, { typed }).corrections;
+  assert.deepEqual([seen.wrong, seen.right, seen.subjectType], ['学校を', '学校に', '']);
+});
+test('floor · a line typed in Say it is compared by its sound, whichever way it is written', () => {
+  const data = { heardKana: 'わたしはがくせいです', reply: LINE('はい。'), used: ['学生'] };
+  const turn = core.parseTurn(data, { mode: 'sayit', typed: 'わたしは学生です' });
+  assert.equal(turn.heardKana, 'わたしはがくせいです');
+  assert.deepEqual(turn.used, []);
+});
+
+test('floor · quoting a real phrase cannot attach a miss to an unrelated dictionary word', () => {
+  const correction = (wrong, right, subject) => ({ wrong, right, subject, subjectType: 'word', code: 'collocation' });
+  const heard = '会社を勤めています。友達と働いています。';
+  const corrections = [
+    correction('会社を', '会社に', '太陽'),
+    correction('会社を', '会社に', '勤める'),
+    correction('働いています', '勤めています', '勤める'),
+    correction('友達', ' ', '友達'),
+  ];
+  for (const options of [{ typed: heard }, {}]) {
+    const turn = core.parseTurn({ heard, corrections, reply: LINE('はい。') }, options);
+    assert.equal(turn.corrections.some((c) => c.subject === '太陽' && c.subjectType), false);
+    assert.equal(turn.corrections.some((c) => !c.right.trim()), false);
+    assert.ok(turn.corrections.some((c) => c.subject === '勤める' && c.subjectType === 'word'));
+  }
+  // A correction can supply a dictionary form absent from the original line.
+  const fixed = core.parseTurn({ heard: '会社で働いています。', corrections: [corrections[2]], reply: LINE('はい。') });
+  assert.equal(fixed.corrections[0].subjectType, 'word');
+});
+
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\ntest-speak-core: ${results.length - failed}/${results.length} passed`);
 process.exitCode = failed;

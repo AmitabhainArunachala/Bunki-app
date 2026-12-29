@@ -464,6 +464,8 @@ function todaySkyWhy(kind, detail = {}) {
     return when === 'today' ? tx('今日まちがえた', 'missed today') : when === 'yesterday' ? tx('きのうまちがえた', 'missed yesterday')
       : tx(`${when}日前にまちがえた`, `missed ${when} days ago`);
   }
+  if (kind === 'cause') return tx(`まちがえた ${detail.words.slice(0, 3).join('・')} のどれにもある`, `in ${detail.words.length} words you missed: ${detail.words.slice(0, 3).join(', ')}`);
+  if (kind === 'back') return tx('とりもどしたことば。新しい場面で使ってみよう', 'you got this back; try it somewhere new');
   if (kind === 'unknown') return tx('「まだ」にした', 'you marked it not yet');
   if (kind === 'looked') return detail.times === 2 ? tx('2回調べた', 'you looked it up twice') : tx(`${detail.times}回調べた`, `you looked it up ${detail.times} times`);
   if (kind === 'due') return tx('今日の復習', 'due today');

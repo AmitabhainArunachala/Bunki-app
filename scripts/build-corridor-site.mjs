@@ -108,6 +108,10 @@ try {
   execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], {
     stdio: 'pipe',
   });
+  // Nor with a question whose wrong answer is another reading of the word.
+  execFileSync(process.execPath, [join(source, 'tools/build-other-readings.mjs'), '--check'], {
+    stdio: 'pipe',
+  });
   for (const path of [
     'corridor.js',
     'device-voice.mjs',
@@ -116,11 +120,15 @@ try {
     'modules/word-entry.mjs',
     'modules/capture.mjs',
     'modules/study-host.mjs',
+    'modules/learning-loop.mjs',
+    'modules/learning-map.mjs',
+    'modules/learning-room.mjs',
     'modules/return.mjs',
     'modules/worlds.mjs',
     'modules/shape-families.mjs',
     'modules/shape-labels.mjs',
     'data/share_alike/shape-tails.mjs',
+    'data/share_alike/other-readings.mjs',
     'modules/radical-index.mjs',
     'modules/radical-room.mjs',
     'modules/reader-english.mjs',

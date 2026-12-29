@@ -1,10 +1,11 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
+import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
-import { lookup } from './dictionary.mjs';
+import { lookup, wordExamples } from './dictionary.mjs';
+import { createLearningRoom } from './learning-room.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
-import { kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
+import { notYetMarks, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
@@ -1157,4 +1158,119 @@ function cardDepth(node, now = Date.now()) {
   return stability >= INK_DEPTH.owned ? 'owned' : stability >= INK_DEPTH.recalled ? 'recalled' : 'again';
 }
 
-export { todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+/** The learning loop (learning-loop.mjs) on this learner's own record and Bunki's own dictionary: what lies behind the
+ * misses, asked and taught in the lessons room, and told to Today's sky and to Speak. It writes lesson rows and nothing
+ * else, so no review date ever moves by it. */
+let learningRoomHere = null;
+let otherReadingsHere = null;
+function learningRoom() {
+  return learningRoomHere ||= createLearningRoom({
+    tx, el,
+    button: (ja, en, onPress, id) => {
+      const b = biLabel('button', id === 'cause-done' ? 'chip' : 'take', ja, en);
+      b.type = 'button'; b.id = id;
+      b.addEventListener('click', onPress);
+      return b;
+    },
+    // A removed attempt and an accepted alternative cannot supply a weakness.
+    // If the answer checker failed to load, leave the test out until it returns.
+    record: () => {
+      const { revlog, obslog, assessmentLearning } = S;
+      if (!assessmentLearning || !assessmentV2Module) return { revlog, obslog };
+      const followups = assessmentLearning.followups.filter((sat) => assessmentAttemptVisible(sat.attemptId))
+        .map((sat) => ({ ...sat, evidence: sat.evidence.filter((e) => e.outcome !== 'incorrect' ||
+          !assessmentV2Module.assessmentListedReading(sat.form, e.item, e.response)) }));
+      return { revlog, obslog, assessmentLearning: { ...assessmentLearning, followups } };
+    },
+    notYet: () => notYetMarks(S),
+    // A durable write can lose its acknowledgement. Compare the complete
+    // immutable lesson row inside the queued producer before retrying it.
+    save: (rows) => commitStorePatch((latest) => {
+      const obslog = [...(latest.obslog || [])];
+      for (const row of rows) {
+        if (!obslog.some((old) => old?.[0] === row[0] && old.length === row.length &&
+          row.every((value, i) => old[i] === value))) obslog.push(row);
+      }
+      return { obslog };
+    }),
+    epoch: () => recordEpoch,
+    redraw: () => { if (S.view === 'lessons') render(); },
+    leave: () => { render(); window.scrollTo(0, S.lessonsScroll || 0); }, // the list where the learner left it
+    word: (id) => {
+      const rec = lookup(id);
+      return rec ? { r: rec.r || '', m: rec.m || [], readings: String(D.words?.[id]?.r || '').split('; ') } : null;
+    },
+    kanji: () => D.kanji || {},
+    words: () => Object.entries(D.dict || {}).filter(([, rec]) => rec.k?.length).map(([w, rec]) => [w, Number(rec.jlpt?.slice(1)) || 0])
+      .sort((a, b) => b[1] - a[1]).map(([w]) => w),
+    // the ones with an English line first, then the shorter: the English stands there only once the answer is given
+    sentences: (id) => wordExamples({ t: 'word', id }, { bankLimit: 12 })
+      .filter((ex) => !ex.grim && Array.isArray(ex.tokens) && ex.tokens[ex.targetOffset]?.s === id)
+      .map(({ tokens, en, targetOffset }) => ({ ja: tokens.map((token) => token.s).join(''), en: en || '',
+        at: tokens.slice(0, targetOffset).reduce((n, token) => n + token.s.length, 0) }))
+      .filter((ex) => ex.ja.length <= 80)
+      .sort((a, b) => !!b.en - !!a.en || a.ja.length - b.ja.length),
+    fetch: (id) => ensureBankExamples(id),
+    online: () => navigator.onLine !== false,
+    // a word of the core dictionary that the list does not name has no other reading; '' says the list does not know
+    prepare: () => import('../data/share_alike/other-readings.mjs').then((list) => { otherReadingsHere = list.otherReadings; }),
+    others: (id) => (!otherReadingsHere || !Object.hasOwn(D.dict || {}, id) || otherReadingsHere[id] === '' ? null : (otherReadingsHere[id] || '').split(' ').filter(Boolean)),
+    dayOf: (at) => {
+      if (!Number.isFinite(at)) return at;
+      const day = studyClock(new Date(at));
+      return Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86400000;
+    },
+    now: () => Date.now(),
+    roll: Math.random,
+    whenIdle: (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 400)),
+  });
+}
+/** The first row of the lessons when there is something to find out; nothing at all when there is not. */
+function renderCauseDoor(main) {
+  const door = learningRoom().door();
+  if (!door) return;
+  const lane = el('section', 'learn-section lesson-lane cause-lane');
+  const title = tx('まちがいのもと', 'What’s behind your misses');
+  lane.append(learnHead('', title, title, ''));
+  const row = el('button', 'entry-row lesson-row');
+  row.type = 'button';
+  row.id = 'cause-start';
+  row.append(el('span', 'row-main', door.words.join('・')));
+  if (door.cause) row.append(el('span', 'lesson-score', tx(`どれにも「${door.cause}」`, `${door.cause} is in each`)));
+  row.append(el('span', 'row-go', '›'));
+  row.addEventListener('click', () => { S.lessonsScroll = window.scrollY; learningRoom().begin(); window.scrollTo(0, 0); });
+  lane.append(row);
+  main.append(lane);
+}
+/** The decks: named lists above the months that fill themselves — the lists page's own sections. */
+function renderDeckTable(main, today) {
+  const now = new Date();
+  const table = el('div', 'deck-table');
+  table.id = 'deck-table';
+  const head = el('div', 'deck-row deck-head');
+  head.setAttribute('aria-hidden', 'true');
+  head.append(el('span', 'd-name', tx('デッキ', 'Deck')));
+  for (const [kind, ja, en] of [['new', '新規', 'New'], ['learn', '学習', 'Learn'], ['due', '復習', 'Due']]) {
+    head.append(el('span', `c-${kind}`, tx(ja, en)));
+  }
+  table.append(head);
+  for (const deck of [{ name: tx('すべての札', 'All cards'), items: null }, ...srsDecks()]) {
+    const label = deck.label || deck.name;
+    // a deck row is todayQueue scoped to that deck, under the same day's room — the session it opens
+    const q = deck.items ? todayQueue(now, deck.items) : today;
+    const n = { new: q.new.length, learn: q.learn.length, due: q.review.length };
+    const total = n.new + n.learn + n.due;
+    // All cards is the summary of Begin above, rather than a second Begin.
+    const row = el(deck.items ? 'button' : 'div', 'deck-row' + (deck.items ? '' : ' deck-all deck-total'));
+    if (deck.items) { row.type = 'button'; row.disabled = !total || !scheduler; }
+    row.dataset.deck = deck.items ? deck.name : '*';
+    row.setAttribute('aria-label', tx(`${label} — 新規 ${n.new}・学習 ${n.learn}・復習 ${n.due}`,
+      `${label} — ${n.new} new, ${n.learn} learning, ${n.due} due`));
+    row.append(el('span', 'd-name', label));
+    for (const kind of ['new', 'learn', 'due']) row.append(el('span', `c-${kind}${n[kind] ? '' : ' zero'}`, String(n[kind])));
+    if (deck.items) row.addEventListener('click', () => startReview(deck.items));
+    table.append(row);
+  }
+  main.append(table);
+}
+export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };

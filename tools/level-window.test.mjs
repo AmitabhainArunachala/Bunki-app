@@ -381,6 +381,17 @@ describe('the level is a window', () => {
     expect(app.reached.length).toBeGreaterThan(app.askers.length);
   });
 
+  test('learning module names are unambiguous across the corridor and its modules', () => {
+    const units = app.units.filter((u) => /^(corridor\.js|modules\/[^#]+\.mjs)#/u.test(u));
+    for (const unit of units.filter((u) => u.startsWith('modules/learning-'))) {
+      const suffix = unit.slice(unit.indexOf('#'));
+      expect(
+        units.filter((u) => u.endsWith(suffix)),
+        unit,
+      ).toEqual([unit]);
+    }
+  });
+
   test('whoever asks for the level is named here with what it chooses', () => {
     expect(seen.asks).toEqual(NOTHING);
   });

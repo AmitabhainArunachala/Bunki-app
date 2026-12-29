@@ -3536,6 +3536,11 @@ html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data
   cursor: pointer;
 }
 html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.lesson-option, .mock-opt, .gs-choice, .cd-choice:where(:not(.cd-primary))):hover:where(:not(:disabled)) { background: var(--color-fill); }
+/* an answered lesson says which one was right and which was picked, by the ○ and × its end list uses: a mark, not a colour */
+html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) .lesson-option:is(.right, .wrong) { position: relative; padding-inline-end: 44px; }
+html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) .lesson-option:is(.right, .wrong)::after { position: absolute; inset-block-start: 50%; inset-inline-end: 14px; translate: 0 -50%; content: '×'; }
+html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) .lesson-option.right { border-color: var(--color-ink); background: var(--color-fill); }
+html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) .lesson-option.right::after { content: '○'; }
 /* a toggle keeps its slip and takes the chosen mark (F's underline) when on */
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) .chip:where(.pool-tag, .cat-chip, .exam-level-card, .t-kanji, .t-word, .t-radical, .t-idiom):where(.on, [aria-pressed='true']):where(:not(.btn-primary)) {
   color: var(--color-ink);

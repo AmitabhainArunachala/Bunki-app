@@ -444,8 +444,9 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
       0,
     );
     // 125 from the room's line + 114 from the second encounter (shelf-links x96, example-links x17, shape-tails.mjs)
-    expect(distributedPoolFiles).toBe(239);
-    expect(distributedPoolFiles + 2).toBe(241);
+    // and one for the words' other readings (other-readings.mjs), so that a question has one right answer
+    expect(distributedPoolFiles).toBe(240);
+    expect(distributedPoolFiles + 2).toBe(242);
   });
 });
 
@@ -1271,9 +1272,9 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         expectedDistributed.set(siteRel, manifest.poolFileDigests[pool][rel].sha256);
       }
     }
-    expect(expectedDistributed.size).toBe(241); // 239 distributed pool files (108 prior + 16 guide shards + examples/s-23 + the second encounter's 114 shelf, example-link and shape-tail files) + data/manifest.json + data/jmdict-pin.json
+    expect(expectedDistributed.size).toBe(242); // 240 distributed pool files (other-readings.mjs + 108 prior + 16 guide shards + examples/s-23 + the second encounter's 114 shelf, example-link and shape-tail files) + data/manifest.json + data/jmdict-pin.json
 
-    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 241 distributed files
+    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 242 distributed files
     const sourceAssets = new Set(
       corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
     );
@@ -1499,7 +1500,7 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         filter: ['**/*'],
       });
       const poolSummary = verifyPackagedLicencePools(stagedSite.directory);
-      expect(poolSummary.verifiedDistributedFiles).toBe(241);
+      expect(poolSummary.verifiedDistributedFiles).toBe(242);
       assertCompletePackagedSite(stagedSite.directory, 'Desktop-staged');
 
       // Negative fail-closed proofs on Bunki.app/Contents/Resources/site/corridor:

@@ -173,6 +173,7 @@
       "kanji.json",
       "kkld.json",
       "near.json",
+      "other-readings.mjs",
       "parts-graph/README-G5-INPUTS.md",
       "parts-graph/SHA256SUMS",
       "parts-graph/bricks.json",
@@ -300,9 +301,9 @@
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
-      "fileCount": 91,
-      "totalBytes": 70924292,
-      "poolSha256": "4ec1f7e88a626d1a63900416e33841a6b19630b1404bb6225cbadebd7bd97c1f"
+      "fileCount": 92,
+      "totalBytes": 70975079,
+      "poolSha256": "ea509c2ce0baa511bb148bf307ed818552072df17aa2d2d4277f1047012c527d"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -875,6 +876,10 @@
       "near.json": {
         "bytes": 703219,
         "sha256": "392cfe77c09090c6e7b138e77f84732da9768808a2609e02bda1dfcaf8db135b"
+      },
+      "other-readings.mjs": {
+        "bytes": 50787,
+        "sha256": "30862b30c47b026582bf1fb8386886a70cdaae7dcc8d7cfdc79845828f04f6d5"
       },
       "parts-graph/README-G5-INPUTS.md": {
         "bytes": 1488,
