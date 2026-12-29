@@ -69,6 +69,9 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
     const [at, kind, key, value] = row;
     const id = `o${obsOffset + i}`;
+    // Legacy mock rows have no item revision, assistance or editorial decision (study-host's unverified practice).
+    // A legacy reveal records the learner's declaration. Only its revocable review grade is an answer.
+    if (kind === 'mock' || kind === 'reveal') return;
     if (kind === 'dojo' && value > 0) add(id, at, `${key}@card`, value >= 2, `drill:${row[4] || ''}`);
     else if (kind === 'probe') add(id, at, `${key}@reading`, value === 3, 'reading');
     else if (kind === 'lesson') {
@@ -81,10 +84,9 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
       const reading = /:reading(:|$)/u.test(run);
       add(id, at, `${key}@${reading ? 'reading' : 'meaning'}`, value === 3, `lesson:${run.replace(/:(missed|assisted)/gu, '')}`,
         { guess: reading ? 0.05 : CHOICE, help: /:assisted/u.test(run) ? 'hint' : 'none' });
-    } else if (kind === 'mock' && value > 0) add(id, at, `${key}@card`, value >= 2, `test:${row[4]}`, { guess: CHOICE });
+    }
     // a conversation is heard and judged by a model: it speaks more softly than an answer Bunki checked itself
     else if (kind === 'sensei' && SENSEI[row[4]]) add(id, at, `${key}@${SENSEI[row[4]]}`, value === 3, `talk:${row[5]}`, { slip: 0.3, guess: 0.3 });
-    // A legacy reveal records the learner's declaration. Only its revocable review grade is an answer.
     else if (kind === 'confuse' && itemKey.test(value || '')) {
       const pair = [key, value].map((k) => k.slice(k.indexOf(':') + 1)).sort();
       if (pair[0] !== pair[1]) add(id, at, `pair:${pair.join('|')}@telling`, false, 'talk');
@@ -95,7 +97,9 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
   });
   for (const mark of notYet) if (itemKey.test(mark?.key || '') && mark.at > 0) add(`m${mark.key}`, mark.at, `${mark.key}@card`, false, 'marked', { slip: 0.2, guess: 0.2 });
   for (const sat of record?.assessmentLearning?.followups || []) {
-    if (sat.status === 'stopped') continue;
+    // The assessment host can use provisional keys as practice leads. They cannot judge a learner or a method.
+    if (!['complete', 'pending-mapping'].includes(sat.status) || sat.editorialAtStart?.status === 'unreviewed' ||
+        sat.editorialAtStart?.policyVersion === 'bunki-machine-check/1') continue;
     const at = typeof sat.completedAt === 'number' ? sat.completedAt : Date.parse(sat.completedAt);
     for (const e of sat.evidence || []) {
       // unanswered and not reached are about time, not about the word

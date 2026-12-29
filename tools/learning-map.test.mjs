@@ -275,6 +275,40 @@ describe('the record as evidence', () => {
     }
   });
 
+  it('unverified papers cannot create or resolve a weakness or judge a teaching method', () => {
+    const node = 'word:電話@card';
+    const paper = {
+      status: 'complete',
+      completedAt: t + DAY,
+      evidence: [
+        { id: 'e', item: { id: 'q' }, outcome: 'correct', subjects: ['word:電話'] },
+        { id: 'other', item: { id: 'r' }, outcome: 'incorrect', subjects: ['word:電気'] },
+      ],
+    };
+    const obslog = [loopRow(t - DAY, node, false), loopRow(t, node, true, { method: 'show' })];
+    for (const patch of [
+      { status: 'stopped' },
+      { status: 'pending-review' },
+      { editorialAtStart: { status: 'unreviewed' } },
+      { editorialAtStart: { policyVersion: 'bunki-machine-check/1' } },
+    ]) {
+      const assessmentLearning = { followups: [{ ...paper, ...patch }] };
+      const state = createLearner(loop)({ obslog, assessmentLearning });
+      expect([...state.open]).toEqual([node]);
+      expect(state.entries.size).toBe(3);
+      expect(loop.results(state)).toEqual({});
+      expect(state.rate['word@card'].n).toBe(2);
+    }
+  });
+
+  it('legacy mock rows without an immutable answer key are not grades', () => {
+    const obslog = [
+      [t, 'mock', 'word:電話', 1, 'n3-01'],
+      [t + 1, 'mock', 'word:電気', 3, 'n3-01#kanji-reading'],
+    ];
+    expect(createLearner(loop)({ obslog }).rate).toEqual({});
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);
