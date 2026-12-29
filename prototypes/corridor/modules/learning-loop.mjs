@@ -284,6 +284,10 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     for (const list of [n.taught, n.seen, n.over]) for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].at <= at) { last = Math.max(last, list[i].at); break; }
     return last;
   };
+  const helpedOnAnswerDay = (n, at) => {
+    const help = lastHelp(n, at);
+    return help > -Infinity && dayOf(help) === dayOf(at);
+  };
   function weigh(state, n) {
     let l = 0;
     let rank = 0;
@@ -291,7 +295,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const e = n.own[i];
       const guess = clamp(e.guess ?? 0.05);
       const slip = clamp(e.slip ?? R.slip);
-      const fresh = dayOf(lastHelp(n, e.at)) === dayOf(e.at) ? R.sameDay : 1;
+      const fresh = helpedOnAnswerDay(n, e.at) ? R.sameDay : 1;
       const says = e.ok ? fresh * Math.log((1 - slip) / guess) : Math.log(slip / (1 - guess));
       l += R.recent ** rank * says;
       rank += 1;
@@ -366,7 +370,14 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const miss = n?.own.findLast((e) => !e.ok);
     if (!miss) return null;
     const own = n.own.find((e) => byTime(e, miss) > 0 && proves(state, n, e));
-    const whole = n.wholes.find((e) => e.need >= R.holds && dayOf(e.at) > dayOf(miss.at) && dayOf(e.at) > dayOf(helpBetween(state, e.of, id, e.at)));
+    const whole = n.wholes.find((e) => {
+      if (e.need < R.holds) return false;
+      const day = dayOf(e.at);
+      if (day <= dayOf(miss.at)) return false;
+      const help = helpBetween(state, e.of, id, e.at);
+      if (help > -Infinity) return day > dayOf(help);
+      return true;
+    });
     return Math.min(own?.at ?? Infinity, whole?.at ?? Infinity);
   }
   const opened = (state, id, n) => settledAt(state, id, n) === Infinity;
@@ -379,7 +390,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (!miss) return [];
     // the thing itself is judged by what it has managed before. Its failures are not held against it while its parts
     // could explain them: the parts clear or incriminate themselves when they are asked
-    const before = n.own.slice(-R.keep).filter((e) => e.ok && byTime(e, miss) < 0 && dayOf(lastHelp(n, e.at)) !== dayOf(e.at));
+    const before = n.own.slice(-R.keep).filter((e) => e.ok && byTime(e, miss) < 0 && !helpedOnAnswerDay(n, e.at));
     // taught already and failing still: then it is less likely to be the thing itself, and what lies under it comes up
     const already = n.taught.filter((t) => byTime(t, miss) < 0).length;
     const general = 1 - (graph.alone?.(id) ?? 1 - (graph.start?.(id) ?? R.start));
@@ -501,7 +512,10 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       let s = null;
       if (!n.own.at(-1).ok) s = placed(follow(state, id, reach));
       // mended for now: it is proved on a later day, somewhere new
-      else if (dayOf(n.own.at(-1).at) < today && (s = placed(step('prove', id, [id], []))) && dayOf(helpWith(state, id, now)) >= today) s = null;
+      else if (dayOf(n.own.at(-1).at) < today && (s = placed(step('prove', id, [id], [])))) {
+        const help = helpWith(state, id, now);
+        if (help > -Infinity && dayOf(help) >= today) s = null;
+      }
       if (s && !resting(s.node)) steps.push(s);
     }
     // one cause under several difficulties comes first; then what has been begun; then the newest

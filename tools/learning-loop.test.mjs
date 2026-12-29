@@ -266,6 +266,34 @@ describe('what it may never do', () => {
     expect([...state.nodes.keys()].map((id) => loop.belief(state, id))).toEqual(now);
   });
 
+  describe('a study clock that rejects non-finite timestamps', () => {
+    const loop = make({ dayOf: (at) => new Date(at).toISOString().slice(0, 10) });
+    const node = 'word:電話@meaning';
+
+    it('weighs an answer given without help', () => {
+      const state = loop.replay([answer(1, node, true)]);
+      expect(loop.belief(state, node)).toBeGreaterThan(loop.belief(loop.empty(), node));
+    });
+
+    it('lets a later unaided whole settle an earlier miss on its part', () => {
+      const whole = answer(2, 'word:電話@card', true);
+      const state = loop.replay([answer(1, node, false), whole]);
+      expect(loop.settledAt(state, node)).toBe(whole.at);
+    });
+
+    it('offers proof on a later day when there was no help', () => {
+      const state = loop.replay([answer(1, node, false), answer(1, node, true, { place: 'here' })]);
+      expect(loop.next(state, 2 * DAY)).toMatchObject({ do: 'prove', node });
+    });
+
+    it('can consider an earlier unaided success when diagnosing a miss', () => {
+      const state = loop.replay([answer(1, node, true), answer(2, node, false)]);
+      expect(loop.blame(state, node)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ cause: 'itself', node })]),
+      );
+    });
+  });
+
   it('writes no grade and no date, reads no clock, calls no model and keeps nothing', () => {
     const code = readFileSync(
       new URL('../prototypes/corridor/modules/learning-loop.mjs', import.meta.url),
