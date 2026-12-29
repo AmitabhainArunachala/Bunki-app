@@ -635,12 +635,12 @@ export function createSpeakRoom(host) {
     return true;
   }
   /** One turn: his take (or typed line) → ears and brain → his line as heard, her reply → one atomic write → her voice. */
-  async function turn({ wav = null, pcm16k = null, typed = null }) {
+  async function turn({ wav = null, pcm16k = null, typed = null, restoreDraft = null }) {
     const s = st.session;
     const mode = st.mode === 'bridge' ? 'bridge' : st.mode === 'sayit' ? 'sayit' : st.mode === 'shadow' ? 'shadow' : 'talk';
     // an ended talk takes no new turn; shadowing its lines from the look back still listens (it adds no line to the talk)
     const open = () => !s.ended || mode === 'shadow';
-    if (!s || !open() || !canRequest()) { setPhase('rest'); return; }
+    if (!s || !open() || !canRequest()) { restoreDraft?.(); setPhase('rest'); return; }
     const epoch = st.epoch;
     const target = mode === 'sayit' ? s.bridgeLine?.text : mode === 'shadow' ? st.shadow?.line?.text : null;
     setPhase('thinking');
@@ -648,7 +648,7 @@ export function createSpeakRoom(host) {
     try {
       answer = await brain({ mode, wav, typed, target, live: () => epoch === st.epoch && s === st.session && open() });
     } catch (error) {
-      if (epoch === st.epoch) { setPhase('rest'); failTurn(error); }
+      if (epoch === st.epoch) { restoreDraft?.(); setPhase('rest'); failTurn(error); }
       return;
     }
     const live = () => epoch === st.epoch && s === st.session && open();
@@ -1391,10 +1391,17 @@ export function createSpeakRoom(host) {
       if (!typed.trim() || !st.session) return;
       if (typed.length > core.TYPED_LIMIT) { setStatus('too-long'); return; }
       // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
-      const before = st.mode;
-      if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
-      if (!startTurn({ typed })) { st.mode = before; setStatus('still-answering'); return; }
+      const before = st.mode, session = st.session;
+      // Leave room for the next draft while waiting. A refused turn may restore
+      // only its own still-empty field, and never crosses a session boundary.
+      const restoreDraft = () => {
+        if (session !== st.session || session.ended || input.value) return;
+        input.value = typed;
+        st.mode = before;
+      };
       input.value = '';
+      if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
+      if (!startTurn({ typed, restoreDraft })) { restoreDraft(); setStatus('still-answering'); }
     });
     return form;
   }

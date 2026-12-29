@@ -682,6 +682,27 @@ test(
       await send.click();
       await lines(5);
       assert.deepEqual(sent, [WRITTEN, LONG], 'a long line is sent whole, a longer one not at all');
+
+      // A local refusal must neither send nor clear the line. Returning online cannot submit it.
+      await context.setOffline(true);
+      await page.locator('.speak-status[data-kind="offline"]').waitFor();
+      const draft = '　次の便は何時ですか。';
+      await field.fill(draft);
+      await send.click();
+      assert.equal(await field.inputValue(), draft, 'offline submission leaves the draft intact');
+      await context.setOffline(false);
+      await page.locator('.speak-status[data-kind="typed"]').waitFor();
+      assert.deepEqual(sent, [WRITTEN, LONG], 'no resend on reconnect');
+
+      // A rejected request after the network check leaves the same draft for a deliberate retry.
+      await context.route(
+        (url) => url.origin === host.origin && url.pathname.startsWith('/v1beta/'),
+        (route) => route.abort(),
+        { times: 1 },
+      );
+      await send.click();
+      await page.locator('.speak-status[data-kind="error"]').waitFor();
+      assert.equal(await field.inputValue(), draft, 'network failure leaves the draft intact');
       await context.close();
     } finally {
       await browser?.close();
