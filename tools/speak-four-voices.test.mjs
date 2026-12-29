@@ -599,6 +599,7 @@ test(
         corrections: [
           mark('名を付けった', '名付けた', 'form-miss', '名付ける'),
           mark('会社を', '会社に', 'particle-drop', '勤める'),
+          mark('毎日', 'いつも', 'collocation', '太陽'),
         ],
         model: 'model',
       });
@@ -707,7 +708,11 @@ test(
       await page.locator('.speak-scene-door').click();
       await page.locator('.speak-scene').first().click();
       await field.waitFor();
-      assert.equal(await field.inputValue(), '', 'a new conversation cannot inherit an unsent line');
+      assert.equal(
+        await field.inputValue(),
+        '',
+        'a new conversation cannot inherit an unsent line',
+      );
       await context.close();
     } finally {
       await browser?.close();

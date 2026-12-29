@@ -446,6 +446,26 @@ test('floor · sharing a kanji with a planted verb is not enough, but inflection
   assert.equal(used('書く', 'かく', '書いた。'), true);
 });
 
+test('floor · quoting a real phrase cannot attach a miss to an unrelated dictionary word', () => {
+  const correction = (wrong, right, subject) => ({ wrong, right, subject, subjectType: 'word', code: 'collocation' });
+  const heard = '会社を勤めています。友達と働いています。';
+  const corrections = [
+    correction('会社を', '会社に', '太陽'),
+    correction('会社を', '会社に', '勤める'),
+    correction('働いています', '勤めています', '勤める'),
+    correction('友達', ' ', '友達'),
+  ];
+  for (const options of [{ typed: heard }, {}]) {
+    const turn = core.parseTurn({ heard, corrections, reply: LINE('はい。') }, options);
+    assert.equal(turn.corrections.some((c) => c.subject === '太陽' && c.subjectType), false);
+    assert.equal(turn.corrections.some((c) => !c.right.trim()), false);
+    assert.ok(turn.corrections.some((c) => c.subject === '勤める' && c.subjectType === 'word'));
+  }
+  // A correction can supply a dictionary form absent from the original line.
+  const fixed = core.parseTurn({ heard: '会社で働いています。', corrections: [corrections[2]], reply: LINE('はい。') });
+  assert.equal(fixed.corrections[0].subjectType, 'word');
+});
+
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\ntest-speak-core: ${results.length - failed}/${results.length} passed`);
 process.exitCode = failed;

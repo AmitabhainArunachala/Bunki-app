@@ -462,9 +462,16 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
   const corrections = [];
   for (const c of Array.isArray(data.corrections) ? data.corrections.slice(0, 6) : []) {
     const wrong = str(c?.wrong, 60), right = str(c?.right, 60);
-    if (!wrong?.trim() || !right || !SENSEI_CODES.includes(c.code) || !heard.includes(wrong.trim())) continue;
+    if (!wrong?.trim() || !right?.trim() || !SENSEI_CODES.includes(c.code) || !heard.includes(wrong.trim())) continue;
+    // A valid quote does not verify the proposed dictionary key. Reject an
+    // unsupported mark on exact input. Speech may have been transcribed with
+    // different spelling, so keep its suggestion untyped (display only).
+    const subject = (str(c.subject || '', 20) || '').trim();
+    const linked = standsInLine({ word: subject }, { heard }) || standsInLine({ word: subject }, { heard: right });
+    if (written && subject && !linked) continue;
+    const subjectType = linked && ['word', 'kanji'].includes(c.subjectType) ? c.subjectType : '';
     corrections.push({ wrong, right, rightReading: kana(str(c.rightReading || '', 80) || ''), code: c.code,
-      subject: str(c.subject || '', 20) || '', subjectType: c.subjectType === 'kanji' ? 'kanji' : c.subjectType === 'word' ? 'word' : '' });
+      subject, subjectType });
   }
   const reached = [];
   for (const r of Array.isArray(data.reached) ? data.reached.slice(0, 6) : []) {
