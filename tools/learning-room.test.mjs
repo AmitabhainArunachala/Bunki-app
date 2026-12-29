@@ -395,6 +395,117 @@ afterAll(async () => {
   server?.close();
 });
 
+async function checkSave(switchLearner) {
+  const page = await browser.newPage();
+  try {
+    await page.route(`${origin}/save-case`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<main></main><script type="module">
+          import { createLearningRoom } from '/modules/learning-room.mjs';
+          window.createLearningRoom = createLearningRoom;
+        </script>`,
+      }),
+    );
+    await page.goto(`${origin}/save-case`);
+    await page.waitForFunction(() => !!window.createLearningRoom);
+    return await page.evaluate(
+      async ({ switchLearner, day }) => {
+        const { promise, resolve, reject } = Promise.withResolvers();
+        const words = {
+          果物: { r: 'くだもの', m: ['fruit'] },
+          電車: { r: 'でんしゃ', m: ['train'] },
+          漫画: { r: 'まんが', m: ['comic'] },
+          鉛筆: { r: 'えんぴつ', m: ['pencil'] },
+        };
+        const record = { obslog: [[day, 'lesson', 'word:果物', 1, 'lesson:meaning']] };
+        const main = document.querySelector('main');
+        const el = (tag, cls, text) => {
+          const node = document.createElement(tag);
+          if (cls) node.className = cls;
+          if (text) node.textContent = text;
+          return node;
+        };
+        let epoch = 1;
+        let redraws = 0;
+        let seed = 23;
+        const writes = [];
+        const characters = { 果: {} };
+        const room = window.createLearningRoom({
+          tx: (_ja, en) => en,
+          el,
+          button: (_ja, en, click, id) => {
+            const button = el('button', '', en);
+            button.id = id;
+            button.addEventListener('click', click);
+            return button;
+          },
+          record: () => record,
+          notYet: () => [],
+          save: async (rows) => {
+            writes.push(rows);
+            if (writes.length === 1) await promise;
+            record.obslog.push(...rows);
+            return true;
+          },
+          epoch: () => epoch,
+          redraw: () => {
+            redraws += 1;
+            main.replaceChildren();
+            room.render(main);
+          },
+          word: (id) => words[id],
+          kanji: () => characters,
+          words: () => Object.keys(words),
+          sentences: () => [],
+          dayOf: (at) => Math.floor(at / day),
+          now: () => 2 * day,
+          roll: () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32,
+        });
+        room.begin();
+        main.querySelector('#cause-show')?.click();
+        main.querySelector('#cause-ask')?.click();
+        [...main.querySelectorAll('.lesson-option')].find((b) => b.textContent === 'fruit').click();
+        const next = () => main.querySelector('#cause-next');
+        const disabledWhileSaving = next().disabled;
+        const before = redraws;
+        if (switchLearner) {
+          epoch += 1;
+          resolve();
+        } else reject(new Error('save rejected'));
+        const settle = () => new Promise((done) => window.setTimeout(done, 0));
+        await settle();
+        const redrewAfterSave = redraws !== before;
+        const active = room.active();
+        const retryEnabled = next()?.disabled === false;
+        if (!switchLearner && retryEnabled) {
+          next().click();
+          await settle();
+        }
+        return { disabledWhileSaving, redrewAfterSave, active, retryEnabled, writes };
+      },
+      { switchLearner, day: DAY },
+    );
+  } finally {
+    await page.close();
+  }
+}
+
+it('enables Next after a rejected save and retries the same answer', async () => {
+  const result = await checkSave(false);
+  assert.equal(result.disabledWhileSaving, true);
+  assert.equal(result.retryEnabled, true);
+  assert.equal(result.writes.length, 2);
+  assert.deepEqual(result.writes[0], result.writes[1]);
+});
+
+it('clears a sitting without redrawing it when the learner switches mid-save', async () => {
+  const result = await checkSave(true);
+  assert.equal(result.disabledWhileSaving, true);
+  assert.equal(result.redrewAfterSave, false);
+  assert.equal(result.active, false);
+});
+
 // three learners in three browsers of their own, side by side
 describe.concurrent('what lies behind the misses, in the built app', () => {
   it(

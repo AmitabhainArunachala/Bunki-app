@@ -333,8 +333,12 @@ export function createLearningRoom(host) {
     const mine = run;
     run.saving = true;
     draw();
-    const kept = await host.save([run.row]);
-    if (run !== mine) return;
+    let kept;
+    try { kept = await host.save([mine.row]); } catch { kept = false; }
+    if (run !== mine || mine.epoch !== host.epoch()) {
+      if (run === mine) run = null;
+      return;
+    }
     run.saving = false;
     run.kept = kept;
     draw();
