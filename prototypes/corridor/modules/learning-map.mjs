@@ -104,9 +104,14 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     for (const e of sat.evidence || []) {
       // unanswered and not reached are about time, not about the word
       if (e.outcome !== 'correct' && e.outcome !== 'incorrect') continue;
-      for (const subject of new Set(e.subjects || [])) {
-        if (itemKey.test(subject)) add(`a${e.id}:${subject}`, at, `${subject}@card`, e.outcome === 'correct', `test:${e.item?.id}`, { guess: CHOICE, help: e.assistance ? 'hint' : 'none' });
-      }
+      // A single score cannot settle several subjects. A selected reading does not settle the meaning too.
+      const subjects = new Set(e.subjects || []);
+      if (subjects.size !== 1) continue;
+      const [subject] = subjects;
+      const ability = e.task === 'kanji-reading' ? 'reading' : e.task === 'paraphrase' ? 'meaning' :
+        e.task === 'orthography' ? 'spelling' : 'test';
+      if (itemKey.test(subject)) add(`a${e.id}:${subject}`, at, `${subject}@${ability}`, e.outcome === 'correct',
+        `test:${e.item?.id}`, { guess: CHOICE, help: e.assistance ? 'hint' : 'none' });
     }
   }
   return out;

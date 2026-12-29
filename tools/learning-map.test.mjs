@@ -309,6 +309,36 @@ describe('the record as evidence', () => {
     expect(createLearner(loop)({ obslog }).rate).toEqual({});
   });
 
+  it('only the single skill and subject asked by an assessment get evidence', () => {
+    const key = 'word:点検';
+    const item = (task, subjects) => ({
+      task,
+      id: task,
+      item: { id: task },
+      outcome: 'correct',
+      subjects,
+    });
+    const paper = {
+      status: 'complete',
+      completedAt: t + DAY,
+      evidence: [
+        item('kanji-reading', [key, key]),
+        item('paraphrase', ['word:あらかじめ']),
+        item('orthography', ['word:繰り上げる']),
+        item('usage', ['word:水', 'word:風']),
+      ],
+    };
+    const record = { revlog: [[t, key, 1]], assessmentLearning: { followups: [paper] } };
+    const state = createLearner(loop)(record);
+    expect(loop.isOpen(state, 'word:点検@card')).toBe(true);
+    expect(
+      [...state.entries.values()]
+        .filter((e) => e.id.startsWith('a'))
+        .map((e) => e.node)
+        .sort(),
+    ).toEqual(['word:点検@reading', 'word:あらかじめ@meaning', 'word:繰り上げる@spelling'].sort());
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);
