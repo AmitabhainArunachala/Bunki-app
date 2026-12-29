@@ -358,6 +358,16 @@ test('floor · a typed line stays as it was written, whatever the tutor sends ba
   assert.equal(core.parseTurn({ heard: long, reply: LINE('はい。') }, { typed: long })?.heard, long, 'a long line is not refused for its echo');
   assert.equal(core.parseTurn({ heard: 'はい', reply: LINE('はい。') }).heard, 'はい', 'a spoken line is still the one heard');
 });
+test('floor · a typed turn ignores the model reading and keeps each used word once', () => {
+  const data = { heardKana: 'がっこう', used: ['学校', '会社', '会社'], reply: LINE('はい。') };
+  const school = { word: '学校', reading: 'がっこう' };
+  const turn = core.parseTurn(data, { typed: '会社に行った。' });
+  assert.equal(core.standsInLine(school, turn), false);
+  assert.equal(turn.heardKana, '');
+  assert.equal(core.standsInLine({ word: '会社', reading: 'かいしゃ' }, turn), true);
+  assert.deepEqual(turn.used, ['学校', '会社']);
+  assert.equal(core.standsInLine(school, core.parseTurn(data)), true, 'spoken turns still use the transcribed reading');
+});
 test('floor · a correction must point at letters that stand in the line; an invented one is dropped, never recorded', () => {
   const corrections = [
     { wrong: '雨が食べる', right: '雨が降る', code: 'collocation', subject: '雨', subjectType: 'word' },

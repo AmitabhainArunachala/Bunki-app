@@ -453,7 +453,8 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
     try { data = JSON.parse(raw); } catch { return null; }
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const heard = typeof typed === 'string' && typed ? typed : str(data.heard ?? '', 600);
+  const isTyped = typeof typed === 'string' && typed.length > 0;
+  const heard = isTyped ? typed : str(data.heard ?? '', 600);
   if (heard === null) return null;
   const reply = parseLine(data.reply, { allowEmpty: mode === 'shadow' });
   if (!reply) return null;
@@ -470,11 +471,11 @@ export function parseTurn(raw, { mode = 'talk', typed = null } = {}) {
     const word = str(r?.word, 20);
     if (word && japaneseChars.test(word)) reached.push({ word, reading: kana(str(r.reading || '', 40) || '') });
   }
-  const used = (Array.isArray(data.used) ? data.used : []).filter((w) => typeof w === 'string' && w.length <= 20).slice(0, 10);
+  const used = [...new Set((Array.isArray(data.used) ? data.used : []).filter((w) => typeof w === 'string' && w.length <= 20))].slice(0, 10);
   const remember = (Array.isArray(data.remember) ? data.remember : []).filter((w) => typeof w === 'string' && w.trim() && w.length <= 80).slice(0, 1);
   const bridge = data.bridge == null ? null : parseLine(data.bridge);
   if (data.bridge != null && !bridge) return null;
-  return { heard: heard.trim(), heardKana: kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
+  return { heard: heard.trim(), heardKana: isTyped ? '' : kana(str(data.heardKana || '', 600) || ''), targetKana: kana(str(data.targetKana || '', 600) || ''),
     reply: { ...reply, speaker }, corrections, reached, used, bridge, remember };
 }
 
