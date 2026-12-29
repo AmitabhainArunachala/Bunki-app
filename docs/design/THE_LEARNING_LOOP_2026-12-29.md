@@ -40,6 +40,9 @@ nothing about which is better until each has been tried eight times.
 - After three failures in a day a thing is left alone until another day.
 - With nowhere new to ask, it keeps quiet and does not repeat the old question.
 - AI models have no part in it. One could later suggest a relation or write an exercise; the evidence decides.
+- What the Speak tutor reports, and an answer in a practice test whose key no person has checked yet, are reasons to ask.
+  They never prove that something came back, and never judge a way of teaching. Nearly all of Bunki's tests are of this kind.
+- An answer given on a day its reading was looked at is no proof of the reading.
 
 ## Where it stands in the app
 
@@ -64,40 +67,46 @@ starts as a guess and is corrected by the learner's own answers. **Nobody who te
 
 Thirty pretend learners in each row, never used while the algorithm was being tuned. The figures are the share of review
 cards answered at the end: words they practised / words they never practised. _Random_ takes the same steps but picks the
-cause at random. _Again_ shows the missed card once more.
+cause at random. _Again_ shows the missed card once more. The comparison was made fairer by the second review: every way sees
+the same cards, pays for its time and cannot see the words held back. Small differences here mean nothing.
 
 | How the pretend learner forgets | Level    | Loop    | Random  | Again   |
 | ------------------------------- | -------- | ------- | ------- | ------- |
-| Words rest on their parts       | beginner | 11 / 3  | 8 / 3   | 7 / 2   |
-|                                 | middle   | 34 / 16 | 25 / 14 | 26 / 11 |
-|                                 | advanced | 74 / 47 | 56 / 44 | 66 / 42 |
-| Half of them do                 | beginner | 17 / 5  | 11 / 5  | 22 / 4  |
-|                                 | middle   | 40 / 19 | 30 / 19 | 46 / 17 |
-|                                 | advanced | 76 / 48 | 59 / 47 | 73 / 46 |
-| None do                         | beginner | 27 / 9  | 17 / 9  | 58 / 9  |
-|                                 | middle   | 54 / 26 | 38 / 26 | 71 / 26 |
-|                                 | advanced | 84 / 50 | 63 / 50 | 81 / 50 |
-| The relations are partly wrong  | beginner | 7 / 3   | 6 / 3   | 7 / 2   |
-|                                 | middle   | 24 / 16 | 21 / 14 | 26 / 11 |
-|                                 | advanced | 65 / 47 | 52 / 45 | 66 / 42 |
-| Answers are noisy               | beginner | 8 / 2   | 8 / 3   | 7 / 2   |
-|                                 | middle   | 25 / 14 | 22 / 14 | 26 / 11 |
-|                                 | advanced | 63 / 45 | 52 / 44 | 63 / 42 |
+| Words rest on their parts       | beginner | 10 / 3  | 8 / 3   | 5 / 2   |
+|                                 | middle   | 32 / 16 | 25 / 15 | 23 / 10 |
+|                                 | advanced | 76 / 47 | 58 / 44 | 66 / 40 |
+| Half of them do                 | beginner | 14 / 5  | 11 / 5  | 19 / 4  |
+|                                 | middle   | 37 / 19 | 30 / 20 | 41 / 17 |
+|                                 | advanced | 77 / 47 | 61 / 47 | 74 / 45 |
+| None do                         | beginner | 24 / 9  | 17 / 9  | 53 / 9  |
+|                                 | middle   | 53 / 26 | 38 / 26 | 68 / 26 |
+|                                 | advanced | 84 / 50 | 64 / 50 | 82 / 50 |
+| The relations are partly wrong  | beginner | 5 / 3   | 6 / 2   | 5 / 2   |
+|                                 | middle   | 23 / 13 | 20 / 13 | 23 / 10 |
+|                                 | advanced | 67 / 45 | 56 / 43 | 66 / 40 |
+| Answers are noisy               | beginner | 6 / 3   | 7 / 3   | 5 / 2   |
+|                                 | middle   | 24 / 14 | 21 / 14 | 22 / 10 |
+|                                 | advanced | 60 / 44 | 54 / 44 | 62 / 40 |
 
-- Finding the cause beats picking one at random on practised words in 14 of the 15 rows.
+- Finding the cause beats picking one at random on practised words in 13 of the 15 rows.
 - Where words rest on their parts, it also beats showing the card again, and it carries over to words never practised.
 - **Where they do not, showing the card again is better for beginners and the middle, by a lot.** So this stands beside
   ordinary review and does not replace it.
 
-Speed on a record of 65,700 answers, on the build machine: 1.1 s to read it the first time, in a quiet moment, then
-10 ms for one more answer and the next decision (95th percentile). A phone has not been measured.
+Speed on a record of 65,700 answers, on the build machine: 0.9 s to read it the first time, in a quiet moment, then 4 ms
+for one more answer and the next decision (95th percentile). On a busier machine it took up to 7.5 s and 128 ms. A phone
+has not been measured.
 
-## Checked by a second reader
+## Checked by other readers
 
-A separate review of the code found ten faults, all fixed, each with a test that fails without the fix. The worst: a
+A first review of the code found ten faults, all fixed, each with a test that fails without the fix. The worst: a
 right answer could be marked wrong, because the word has another reading; the room could stop at a word it had no
 question for; fifteen misses it could do nothing about silenced it. Afterwards every possible question was made once or
 twice, about 93,000 in all, and none had a second reading of the word among its wrong answers.
+
+A second review, by two others, found that credit was given too easily: after a reveal, at a place already met, or on
+the tutor's word. It also found controls that outlived a change of learner, an answer that could be kept twice, and more
+questions with two right answers (川 offered both river and stream). All of it is fixed, with tests.
 
 One thing is left as it is: seeing the right answer after a question is not counted as help with the next word that
 shares a kanji.
@@ -110,7 +119,9 @@ this way answered unaided more often than missed words that only went through re
 
 ## Next
 
-1. A teacher of Japanese reviews a sample of the relations and the starting strengths.
-2. The rooms that are not read yet.
-3. Grammar and listening: more kinds of question, the same algorithm.
-4. The month-long comparison above.
+1. Step aside by itself: notice when a learner's words do not rest on their parts, and show the card again instead.
+2. A teacher of Japanese reviews a sample of the relations and the starting strengths.
+3. The rooms that are not read yet.
+4. Verbs in example sentences: only a word in its dictionary form counts today, so few verbs have a new place to be proved.
+5. Grammar and listening: more kinds of question, the same algorithm.
+6. The month-long comparison above.
