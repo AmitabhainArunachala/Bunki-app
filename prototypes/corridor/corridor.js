@@ -3309,7 +3309,7 @@ async function commitStorePatch(patch, appendArchive = [], { restoringCapture = 
  * target write (record-app: a producer error rejects before a target write) and is reported as not published. */
 const PRODUCER_DECLINED = 'producer-declined';
 const declineWrite = (reason) => Object.assign(new Error(PRODUCER_DECLINED), { code: PRODUCER_DECLINED, reason });
-export { declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart };
+export { assessmentAttemptVisible, assessmentV2Module, declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart };
 
 /** commitStorePatch with the save's publication outcome (HOOKS-SPEC §3.3), for callers that must not mistake a lost
  * acknowledgment for a refusal: { outcome, acknowledged, reason? }.
@@ -18619,8 +18619,7 @@ function todaySkyPicks(dayWord, today, readPick) {
   } catch { /* a learning record this build cannot read draws no stars */ }
   for (const miss of todaySkyDeckMisses()) misses.push({ key: `word:${miss.term}`, at: miss.at });
   misses.sort((x, y) => y.at - x.at);
-  // the learning loop (learningRoom; not in a harness that lifts only this function): one kanji under several of these
-  // misses comes before them, and a word proved since, unaided and somewhere new, is no longer a miss
+  // Shared causes lead. Leave out misses proved since.
   const room = misses.length && typeof learningRoom === 'function' ? learningRoom() : null;
   for (const cause of room?.causes({ since, then: todayRedrawSky }) || []) add(cause.kanji, 'cause', todaySkyWhy('cause', cause), itemOf(`kanji:${cause.kanji}`));
   for (const miss of misses) {

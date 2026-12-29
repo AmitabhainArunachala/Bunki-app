@@ -668,3 +668,29 @@ it('a lost acknowledgement cannot append the same lesson answer twice', async ()
   expect(await host.save([answer])).toBe(true);
   expect(latest).toEqual({ obslog: [answer, concurrent] });
 });
+
+it('respects hidden assessments and listed alternate answers before inferring a miss', () => {
+  const attempt = (attemptId) => ({
+    attemptId,
+    form: { id: 'f' },
+    evidence: ['other', 'listed'].map((optionId) => ({
+      outcome: 'incorrect',
+      item: { id: 'i' },
+      response: { optionId },
+    })),
+  });
+  const S = { assessmentLearning: { followups: [attempt('hidden'), attempt('visible')] } };
+  const data = { S, assessmentAttemptVisible: (id) => id !== 'hidden' };
+  const controller = {
+    assessmentListedReading: (form, item, response) =>
+      form.id === 'f' && item.id === 'i' && response.optionId === 'listed',
+  };
+  const host = lessonHost({ ...data, assessmentV2Module: controller });
+  const evidence = host.record().assessmentLearning.followups;
+  expect(evidence.map((f) => f.attemptId)).toEqual(['visible']);
+  expect(evidence[0].evidence.map((e) => e.response.optionId)).toEqual(['other']);
+  expect(
+    lessonHost({ ...data, assessmentV2Module: null }).record().assessmentLearning?.followups ?? [],
+  ).toHaveLength(0);
+  expect(S.assessmentLearning.followups[1].evidence).toHaveLength(2);
+});
