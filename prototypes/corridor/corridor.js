@@ -35120,11 +35120,9 @@ function speakHost() {
       return { id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null, whole: p.pool === 'original' && TEACHER_ORIGINAL_CATALOGS.has(p.source),
         text: p.text || (p.tokens || []).map((token) => token.s).join('') };
     },
-    // what he finished lately, newest first, with today's story ahead of them
+    // what the learner finished lately, newest first; today's story is one they have not read, so it is not among them
     recentArticles: () => {
-      const done = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id);
-      const today = todayReadPick()?.passage?.id;
-      const ids = [...new Set([...(today ? [today] : []), ...done])].slice(0, 4);
+      const ids = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id).slice(0, 4);
       return ids.map((id) => D.passages.find((p) => p.id === id)).filter(Boolean)
         .map((p) => ({ id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null }));
     },

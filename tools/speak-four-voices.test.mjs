@@ -423,6 +423,9 @@ function verifyTalk(evidence) {
     const named = namesIn(text);
     if (named.length) problems.push(`${ui} ${where}: names another voice (${named.join(', ')})`);
   }
+  // this learner has read nothing yet: no article is offered to them, or named to the tutor, as one they read
+  if (/what you read|読んだ記事|記事の話/iu.test(evidence.shown.scenes || ''))
+    problems.push(`${ui} scenes: an article nobody read is listed as read`);
   if (!/先生|tutor/iu.test(evidence.shown.station || ''))
     problems.push(`${ui} station: does not name the tutor ("${evidence.shown.station}")`);
   const tutorKey = core.TUTOR_OPEN_KEY;
