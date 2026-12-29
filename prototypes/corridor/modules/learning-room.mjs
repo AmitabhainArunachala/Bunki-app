@@ -67,10 +67,10 @@ export function makeQuestion(node, place, data, roll) {
       right = data.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || '';
       if (!right) return null;
       offer(right);
-      // a wrong answer must be wrong. A kanji standing alone may be read in any of its ways, and so may one in a word whose
-      // other readings are not known; in a word whose readings are all known, only those are ruled out
+      // A partial list cannot rule out a second right answer. The app always supplies this resolver.
       const alone = [...place].length === 1;
       const { all, list } = rest(place);
+      if (data.others && !all) return null;
       const wrong = (s) => loose(s) !== loose(right) && !(alone || !all ? own(c) : []).some((o) => loose(o) === loose(s)) && !list.some((r) => loose(r).includes(loose(s)));
       // this kanji's own other readings first, where they are wrong: that is the mistake people make
       for (const other of own(c)) if (options.size < 3 && other !== asHiragana(reading) && wrong(other)) offer(other);
@@ -102,6 +102,7 @@ export function makeQuestion(node, place, data, roll) {
     };
     const said = asHiragana(rec.r);
     const { all, list } = rest(id);
+    if (data.others && !all && (ability === 'reading' || (ability === 'card' && rec.r && rec.r !== id))) return null;
     const valid = new Set([said, ...list, ...([...id].length === 1 ? own(id) : [])]);
     const sounds = data.soundsIn(id);
     const wrongReading = (i) => {
@@ -196,10 +197,19 @@ export function createLearningRoom(host) {
     // things no fair question can be made about: the loop is told there is no exercise for them, and goes on without
     const barred = new Set();
     const loop = createLearningLoop({ graph: map.graph, activities: (n) => (barred.has(n) ? [] : map.activities(n)), methods: (n) => (barred.has(n) ? [] : map.methods(n)), dayOf: host.dayOf });
-    engine = { kanji, map, loop, barred, sentences, forget: (id) => lines.delete(id), read: createLearner(loop), data: { word: host.word, kanji, words, soundsIn: map.soundsIn, others: host.others } };
-    // with every reading known more can be asked, and fairly; until then, and without it, only what cannot go wrong
-    Promise.resolve(host.prepare?.()).then(() => barred.clear(), () => {});
+    engine = { kanji, map, loop, barred, sentences, forget: (id) => lines.delete(id), read: createLearner(loop), data: { word: host.word, kanji, words, soundsIn: map.soundsIn, others: host.others || (() => null) } };
+    prepareReadings(engine);
     return engine;
+  }
+  // The first render may have found only unverified readings. Invite one fresh decision once the list is ready.
+  async function prepareReadings(mine) {
+    if (!host.prepare || mine.started) return;
+    mine.started = true;
+    try { await host.prepare(); }
+    catch { mine.started = false; return; } // retry on a later visit, never redraw on failure
+    if (engine !== mine || owner !== host.epoch() || !mine.barred.size) return;
+    mine.barred.clear();
+    if (!run) host.redraw();
   }
   /** This learner's state, kept up with the record. */
   function current() {
@@ -316,6 +326,7 @@ export function createLearningRoom(host) {
   function door() {
     const s = soon(host.redraw);
     if (!s) return null;
+    if (host.online()) prepareReadings(engine);
     if (!decide()) { gather(host.redraw); return null; }
     const [cause] = causes({ most: 1 });
     if (cause) return { words: cause.words.slice(0, 4), cause: cause.kanji };

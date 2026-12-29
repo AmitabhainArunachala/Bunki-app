@@ -428,6 +428,20 @@ describe('exactly one right answer', () => {
       expect(q.options.filter((o) => word(w).m.includes(o))).toEqual([q.right]);
     }
   });
+  it('waits for the full reading list, even when the core dictionary holds only one reading', () => {
+    const pending = { ...known, others: () => null };
+    for (const [w, seed] of [
+      ['帰す', 2],
+      ['毎月', 446],
+    ]) {
+      expect(makeQuestion(`word:${w}@reading`, 'plain', pending, rng(seed))).toBeNull();
+      expect(makeQuestion(`word:${w}@card`, 'plain', pending, rng(seed))).toBeNull();
+      expect(makeQuestion(`word:${w}@meaning`, 'plain', pending, rng(seed))).not.toBeNull();
+      const q = makeQuestion(`word:${w}@reading`, 'plain', known, rng(seed));
+      for (const reading of others(w)) expect(q.options).not.toContain(reading);
+    }
+    expect(makeQuestion('kanji:月=つき@reading', '毎月', pending, rng(1))).toBeNull();
+  });
   it('a reading people do use for the word is never the wrong answer, whether or not the list has loaded', () => {
     for (const data of [known, unknown]) {
       expect(offered(ask('kanji:月=つき@reading', '毎月', data))).not.toContain('げつ');
@@ -629,6 +643,46 @@ describe('the room', () => {
     expect(writes).toEqual([writes[0], writes[0], writes[0]]);
     expect(page.said).toContain('Next');
     expect(page.said).not.toContain('Retry save');
+  });
+
+  it('offers the skipped reading as soon as its other readings are known', async () => {
+    let ready = false;
+    let finish;
+    const pending = new Promise((done) => {
+      finish = done;
+    });
+    const { room, host } = open(missed([98, '果物']), {
+      others: (id) => (ready ? others(id) : null),
+      prepare: () => pending,
+    });
+    room.door();
+    expect(room.door()).toBeNull();
+    const before = host.redraws;
+    ready = true;
+    finish();
+    await settle();
+    expect(host.redraws).toBe(before + 1);
+    expect(room.door()?.words).toContain('果物');
+  });
+
+  it('retries a reading load that failed offline on the next visit, without a redraw loop', async () => {
+    let attempts = 0;
+    const { room, host } = open(missed([98, '果物']), {
+      others: (id) => (attempts > 1 ? others(id) : null),
+      prepare: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('offline');
+      },
+    });
+    room.door();
+    await settle();
+    expect(attempts).toBe(1);
+    expect(host.redraws).toBe(1);
+    room.door();
+    await settle();
+    expect(attempts).toBe(2);
+    expect(room.door()?.words).toContain('果物');
+    expect(host.redraws).toBe(2);
   });
 
   it('never stands still on a word it can make no question for: the next one has its turn', async () => {
