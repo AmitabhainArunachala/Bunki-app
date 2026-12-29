@@ -539,6 +539,62 @@ describe('the room', () => {
     obslog: rows.map(([day, w]) => [day * DAY, 'probe', `word:${w}`, 1, 0]),
   });
 
+  it('a learner switch invalidates both the old result and the old answer buttons immediately', async () => {
+    let epoch = 1;
+    const previous = missed([97, '電話'], [98, '電気']);
+    previous.obslog.push(loopRow(99 * DAY, 'word:電話@reading', true));
+    const next = { revlog: [], obslog: [] };
+    const { room, host } = open(previous, {
+      epoch: () => epoch,
+      record: () => (epoch === 1 ? previous : next),
+      save: async (rows) => (next.obslog.push(...rows), true),
+    });
+    room.door();
+    expect(room.standing('word:電話', 97 * DAY)).toBe('proved');
+    room.begin();
+    while (focused === 'cause-show' || focused === 'cause-ask') await press(focused);
+    const stale = page.all.find((n) => n.className === 'lesson-option');
+    epoch += 1;
+    // The host does not redraw a room that is no longer in view.
+    host.redraw = () => {};
+    stale.press();
+    await settle();
+    expect(next.obslog).toEqual([]);
+    expect(room.standing('word:電話', 97 * DAY)).toBe('');
+    expect(room.active()).toBe(false);
+  });
+  it('drops outstanding redraws and the cached standing when the owner changes', () => {
+    let epoch = 1;
+    const waiting = [];
+    const previous = missed([97, '電話']);
+    previous.obslog.push(loopRow(99 * DAY, 'word:電話@reading', true));
+    const { room, host } = open(previous, { epoch: () => epoch, whenIdle: (f) => waiting.push(f) });
+    room.causes();
+    waiting.pop()();
+    expect(room.standing('word:電話', 97 * DAY)).toBe('proved');
+    epoch += 1;
+    expect(room.standing('word:電話', 97 * DAY)).toBe('');
+    room.door();
+    epoch += 1;
+    waiting.pop()();
+    expect(host.redraws).toBe(0);
+  });
+
+  it('an earlier question cannot write an answer into the next one', async () => {
+    const record = missed([98, '電話'], [98, '電車']);
+    const { room } = open(record);
+    room.begin();
+    while (focused === 'cause-show' || focused === 'cause-ask') await press(focused);
+    const stale = page.all.find((n) => n.className === 'lesson-option');
+    stale.press();
+    await settle();
+    await press('cause-next');
+    expect(focused).not.toBe('cause-title');
+    stale.press();
+    await settle();
+    expect(record.obslog).toHaveLength(3);
+  });
+
   it('never stands still on a word it can make no question for: the next one has its turn', async () => {
     const strange = '高校; 高等学校';
     const { room } = open(missed([97, '電話'], [98, strange]));

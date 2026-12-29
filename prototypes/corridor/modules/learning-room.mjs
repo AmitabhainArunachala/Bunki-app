@@ -150,6 +150,31 @@ export function createLearningRoom(host) {
   let engine = null;
   let state = null;
   let run = null;
+  let owner = host.epoch();
+  const askers = new Set();
+  const fetched = new Set();
+  let fetching = false;
+  let spent = { day: null, n: 0 };
+
+  // A switch may take place without a render, including while an old button or an idle job is queued.
+  function checkOwner() {
+    const epoch = host.epoch();
+    if (owner === epoch) return;
+    owner = epoch;
+    engine = state = run = null;
+    askers.clear();
+    fetched.clear();
+    fetching = false;
+    spent = { day: null, n: 0 };
+  }
+  function active() {
+    checkOwner();
+    return !!run;
+  }
+  function onPage(action) {
+    const page = run.page;
+    return () => { if (active() && run.page === page) action(); };
+  }
 
   function ready() {
     const kanji = host.kanji();
@@ -178,15 +203,17 @@ export function createLearningRoom(host) {
     state = e.read(host.record(), { notYet: host.notYet() });
     return state;
   }
-  const askers = new Set();
   /** The state if it takes no time to work out; otherwise it waits for a quiet moment, and whoever asked draws again. */
   function soon(then) {
+    checkOwner();
     if (state && engine?.kanji === host.kanji() && engine.read.quick(host.record(), { notYet: host.notYet() })) return current();
     state = null;
     const first = !askers.size;
     askers.add(then);
     if (first) {
+      const epoch = owner;
       host.whenIdle(() => {
+        if (epoch !== host.epoch()) return;
         const all = [...askers];
         askers.clear();
         if (current()) for (const redraw of all) redraw?.();
@@ -217,6 +244,7 @@ export function createLearningRoom(host) {
   /** What became of a miss of this word or kanji made at that moment: 'proved' (since then unaided, on a later day, somewhere
    * new), 'back' (right since), or ''. */
   function standing(key, at) {
+    checkOwner();
     if (!state) return '';
     const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
     const rec = kind === 'kanji' ? engine.kanji[id] : null;
@@ -253,9 +281,6 @@ export function createLearningRoom(host) {
 
   /** A word that was got back is proved somewhere new, and for a word that is a sentence. The app keeps no sentences until
    * they are asked for: when nothing else is left to do, a few of the words waiting are fetched, the newest first. */
-  const fetched = new Set();
-  let fetching = false;
-  let spent = { day: null, n: 0 };
   async function gather(then) {
     const today = host.dayOf(host.now());
     if (spent.day !== today) spent = { day: today, n: 0 };
@@ -270,13 +295,14 @@ export function createLearningRoom(host) {
     spent.n += wanted.length;
     for (const id of wanted) fetched.add(id);
     await Promise.all(wanted.map((id) => Promise.resolve(host.fetch(id)).catch(() => {})));
+    if (host.epoch() !== epoch) return;
     fetching = false;
     for (const id of wanted) {
       engine.forget(id);
       // without a connection a word is simply not asked yet, and may be fetched another time
       if (!host.online() && !engine.sentences(id).length) { fetched.delete(id); spent.n -= 1; }
     }
-    if (host.epoch() !== epoch || run) return;
+    if (run) return;
     if (decide()) then?.();
     else if (host.online()) gather(then);
   }
@@ -295,7 +321,8 @@ export function createLearningRoom(host) {
 
   // ---- a sitting
   function begin() {
-    run = { epoch: host.epoch(), steps: 0, step: null, phase: '', question: null, picked: '', results: [], at: 0, saving: false };
+    checkOwner();
+    run = { steps: 0, step: null, phase: '', question: null, picked: '', results: [], at: 0, saving: false };
     advance();
   }
   function advance() {
@@ -315,6 +342,7 @@ export function createLearningRoom(host) {
   /** Draws the room and puts the keyboard where the learner goes on from. */
   const draw = () => {
     host.redraw();
+    if (!active()) return;
     const here = run.phase === 'end' ? 'cause-title' : run.phase === 'teach' ? (run.shown ? 'cause-ask' : 'cause-show') : run.picked && !run.saving ? 'cause-next' : 'cause-prompt';
     document.getElementById(here)?.focus({ preventScroll: true });
   };
@@ -333,12 +361,11 @@ export function createLearningRoom(host) {
     const mine = run;
     run.saving = true;
     draw();
+    if (!active() || run !== mine) return;
     let kept;
-    try { kept = await host.save([mine.row]); } catch { kept = false; }
-    if (run !== mine || mine.epoch !== host.epoch()) {
-      if (run === mine) run = null;
-      return;
-    }
+    try { kept = await host.save([mine.row]); }
+    catch { kept = false; }
+    if (!active() || run !== mine) return;
     run.saving = false;
     run.kept = kept;
     draw();
@@ -412,7 +439,8 @@ export function createLearningRoom(host) {
   }
 
   function render(main) {
-    if (!run) return;
+    if (!active()) return;
+    run.page = {};
     const box = el('section', 'cause-room');
     box.dataset.japaneseLookup = 'off';
     box.dataset.phase = run.phase;
@@ -426,7 +454,7 @@ export function createLearningRoom(host) {
       if (!run.shown) {
         const q = kindOf(step.node) === 'kanji' && itemOf(step.node).includes('=') ? { face: run.place, mark: itemOf(step.node).split('=')[0] } : { face: itemOf(step.node).split('=')[0], mark: kindOf(step.node) === 'kanji' ? itemOf(step.node) : '' };
         face.append(front(q.face, q.mark), line('gloss', tx('まず自分で言ってみて。それから答えを見る。', 'Say it to yourself first. Then look.')));
-        box.append(host.button('答えを見る', 'Show me', () => { run.shown = true; draw(); }, 'cause-show'));
+        box.append(host.button('答えを見る', 'Show me', onPage(() => { run.shown = true; draw(); }), 'cause-show'));
         return;
       }
       if (step.method === 'words') {
@@ -436,7 +464,7 @@ export function createLearningRoom(host) {
           face.append(front(w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
         }
       } else face.append(...facts(step.node, run.place));
-      box.append(host.button('聞いてみて', 'Now ask me', () => { run.phase = 'ask'; draw(); }, 'cause-ask'));
+      box.append(host.button('聞いてみて', 'Now ask me', onPage(() => { run.phase = 'ask'; draw(); }), 'cause-ask'));
       return;
     }
     const q = run.question;
@@ -465,12 +493,12 @@ export function createLearningRoom(host) {
         b.disabled = true;
         if (option === q.right) b.classList.add('right');
         else if (option === run.picked) b.classList.add('wrong');
-      } else b.addEventListener('click', () => answer(option));
+      } else b.addEventListener('click', onPage(() => answer(option)));
       list.append(b);
     }
     box.append(list);
     if (run.picked) {
-      const next = host.button('つぎへ', 'Next', goOn, 'cause-next');
+      const next = host.button('つぎへ', 'Next', onPage(goOn), 'cause-next');
       next.disabled = run.saving;
       box.append(next);
     }
@@ -499,13 +527,9 @@ export function createLearningRoom(host) {
       list.append(row);
     }
     if (run.results.length) box.append(list);
-    if (run.steps >= SITTING && decide()) box.append(host.button('もう少し', 'A few more', begin, 'cause-more'));
-    box.append(host.button('レッスン一覧へ', 'Back to lessons', () => { run = null; host.leave(); }, 'cause-done'));
+    if (run.steps >= SITTING && decide()) box.append(host.button('もう少し', 'A few more', onPage(begin), 'cause-more'));
+    box.append(host.button('レッスン一覧へ', 'Back to lessons', onPage(() => { run = null; host.leave(); }), 'cause-done'));
   }
 
-  return Object.freeze({ causes, standing, door, begin, render, active: () => {
-    // another learner's record is open now: this sitting was not theirs
-    if (run && run.epoch !== host.epoch()) run = null;
-    return !!run;
-  }, stop: () => { run = null; } });
+  return Object.freeze({ causes, standing, door, begin, render, active, stop: () => { run = null; } });
 }
