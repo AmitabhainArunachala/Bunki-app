@@ -671,7 +671,9 @@ test(
         ['word:勤める'],
         'only the mark that points at the line is recorded',
       );
-      assert.equal(await page.locator('.speak-shu-wrong').first().innerText(), '会社を');
+      // 毎日 stands in the line but is labelled with a word that does not: shown, and not recorded (above). What the
+      // learner never wrote is not shown at all
+      assert.deepEqual(await page.locator('.speak-shu-wrong').allInnerTexts(), ['毎日', '会社を']);
 
       const tooLong = 'あ'.repeat(core.TYPED_LIMIT + 1);
       const field = await typeField(page);

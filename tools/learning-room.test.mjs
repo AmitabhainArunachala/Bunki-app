@@ -255,10 +255,17 @@ async function walk(lang) {
   // Back leaves a sitting for the list, not the lessons for the room before
   await page.click('#cause-done');
   await page.waitForSelector('#cause-start');
-  await page.click('#cause-start');
-  await page.waitForSelector('.cause-room');
+  // and the list stands where it was left, whichever way the sitting ends
+  const begin = () =>
+    page.evaluate(() => {
+      window.scrollTo(0, 60);
+      document.querySelector('#cause-start').click();
+      return document.querySelector('.cause-room') ? window.scrollY : 'not begun';
+    });
+  assert.equal(await begin(), 0, 'a sitting begins at its top');
   await page.click('#back');
   await page.waitForSelector('#cause-start');
+  assert.equal(await page.evaluate(() => window.scrollY), 60);
 
   // two later days, each after a reload: what was answered is still there, and it comes back somewhere new
   const later = [];

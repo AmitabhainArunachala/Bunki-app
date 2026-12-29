@@ -1195,7 +1195,7 @@ function learningRoom() {
     }),
     epoch: () => recordEpoch,
     redraw: () => { if (S.view === 'lessons') render(); },
-    leave: () => { render(); window.scrollTo(0, 0); },
+    leave: () => { render(); window.scrollTo(0, S.lessonsScroll || 0); }, // the list where the learner left it
     word: (id) => {
       const rec = lookup(id);
       return rec ? { r: rec.r || '', m: rec.m || [], readings: String(D.words?.[id]?.r || '').split('; ') } : null;

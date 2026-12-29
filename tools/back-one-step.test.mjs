@@ -145,7 +145,7 @@ function app(view = 'drift') {
       },
     },
     location: { href: 'app' },
-    window: { scrollY: 0, scrollTo() {} },
+    window: { scrollY: 0, scrollTo: (_x, y) => (S.scrolledTo = y) },
     document: {
       body: 'body',
       documentElement: 'html',
@@ -319,8 +319,10 @@ describe('Back goes one step', () => {
     ui.press(
       "keepDoorReturn('lessons', null, { late: true }); S.view = 'lessons'; S.sitting = true; render()",
     );
+    ui.S.lessonsScroll = 420;
     expect(ui.back()).toBe('lessons');
     expect(ui.S.sitting).toBe(false);
+    expect(ui.S.scrolledTo).toBe(420);
     expect([ui.back(), ui.back()]).toEqual(['dojo', 'drift']);
   });
 

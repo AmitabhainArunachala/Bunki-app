@@ -6294,6 +6294,7 @@ function back({ instant = false } = {}) {
   if (S.view === 'lessons' && !S.kanjiCourse && learningRoom().active()) {
     learningRoom().stop();
     render();
+    window.scrollTo(0, S.lessonsScroll || 0);
     return;
   }
   if (S.view === 'lessons' && S.lessonRun && !S.kanjiCourse) {
