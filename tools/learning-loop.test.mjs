@@ -694,3 +694,11 @@ it('respects hidden assessments and listed alternate answers before inferring a 
   ).toHaveLength(0);
   expect(S.assessmentLearning.followups[1].evidence).toHaveLength(2);
 });
+
+it('keeps the verified occurrence when a word also appears inside another word', () => {
+  const tokens = ['公園', 'で', '園', 'の人に会う。'].map((s) => ({ s }));
+  const wordExamples = () => [0, 2, -1].map((targetOffset) => ({ tokens, targetOffset }));
+  expect(lessonHost({ wordExamples }).sentences('園')).toEqual([
+    { ja: '公園で園の人に会う。', en: '', at: 3 },
+  ]);
+});

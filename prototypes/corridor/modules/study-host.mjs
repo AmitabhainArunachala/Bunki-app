@@ -1204,8 +1204,11 @@ function learningRoom() {
     words: () => Object.entries(D.dict || {}).filter(([, rec]) => rec.k?.length).map(([w, rec]) => [w, Number(rec.jlpt?.slice(1)) || 0])
       .sort((a, b) => b[1] - a[1]).map(([w]) => w),
     // the ones with an English line first, then the shorter: the English stands there only once the answer is given
-    sentences: (id) => wordExamples({ t: 'word', id }, { bankLimit: 12 }).filter((ex) => !ex.grim && Array.isArray(ex.tokens))
-      .map((ex) => ({ ja: ex.tokens.map((token) => token.s).join(''), en: ex.en || '' })).filter((ex) => ex.ja.length <= 80)
+    sentences: (id) => wordExamples({ t: 'word', id }, { bankLimit: 12 })
+      .filter((ex) => !ex.grim && Array.isArray(ex.tokens) && ex.tokens[ex.targetOffset]?.s === id)
+      .map(({ tokens, en, targetOffset }) => ({ ja: tokens.map((token) => token.s).join(''), en: en || '',
+        at: tokens.slice(0, targetOffset).reduce((n, token) => n + token.s.length, 0) }))
+      .filter((ex) => ex.ja.length <= 80)
       .sort((a, b) => !!b.en - !!a.en || a.ja.length - b.ja.length),
     fetch: (id) => ensureBankExamples(id),
     online: () => navigator.onLine !== false,
