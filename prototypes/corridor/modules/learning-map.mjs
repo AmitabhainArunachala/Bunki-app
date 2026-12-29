@@ -58,8 +58,20 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
   // a drill's undo takes back the last drill answer still standing for that word
   const struck = new Set();
   const standing = new Map();
+  const turns = new Map();
   obslog.forEach((row, i) => {
-    if (!Array.isArray(row) || row[1] !== 'dojo') return;
+    if (!Array.isArray(row)) return;
+    if (row[1] === 'sensei' && Object.hasOwn(SENSEI, row[4])) {
+      // The miner can send several codes for one skill in one exchange. Conflicting reports settle nothing.
+      const signal = JSON.stringify([row[5], row[2], SENSEI[row[4]]]);
+      const first = turns.get(signal);
+      if (first === undefined) turns.set(signal, i);
+      else {
+        struck.add(i);
+        if (row[3] !== obslog[first][3]) struck.add(first);
+      }
+    }
+    if (row[1] !== 'dojo') return;
     const stack = standing.get(row[2]) || [];
     if (row[3] === 0) stack.length && struck.add(stack.pop());
     else stack.push(i);
@@ -86,10 +98,11 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
         { guess: reading ? 0.05 : CHOICE, help: /:assisted/u.test(run) ? 'hint' : 'none' });
     }
     // a conversation is heard and judged by a model: it speaks more softly than an answer Bunki checked itself
-    else if (kind === 'sensei' && SENSEI[row[4]]) add(id, at, `${key}@${SENSEI[row[4]]}`, value === 3, `talk:${row[5]}`, { slip: 0.3, guess: 0.3 });
+    else if (kind === 'sensei' && Object.hasOwn(SENSEI, row[4])) add(id, at, `${key}@${SENSEI[row[4]]}`, value === 3,
+      `talk:${row[5]}`, { observedOnly: true, slip: 0.3, guess: 0.3 });
     else if (kind === 'confuse' && itemKey.test(value || '')) {
       const pair = [key, value].map((k) => k.slice(k.indexOf(':') + 1)).sort();
-      if (pair[0] !== pair[1]) add(id, at, `pair:${pair.join('|')}@telling`, false, 'talk');
+      if (pair[0] !== pair[1]) add(id, at, `pair:${pair.join('|')}@telling`, false, 'talk', { observedOnly: true });
     } else if (kind === 'tap' && value >= 2) {
       // looked up: the gloss was on the screen, so an answer the same day says little
       for (const ability of ['reading', 'meaning']) out.push({ id: `${id}${ability[0]}`, at, type: 'seen', node: `${key}@${ability}` });
@@ -268,11 +281,19 @@ export function createLearner(loop) {
   const logs = (record) => [record?.revlog, record?.obslog].map((log) => (Array.isArray(log) ? log : []));
   const rest = (record, extra) => JSON.stringify([record?.assessmentLearning?.scope,
     recordEvents({ assessmentLearning: record?.assessmentLearning }, extra)]);
+  const revisesPractice = (tail) => {
+    const turns = new Set();
+    for (const row of tail) {
+      if (row?.[1] === 'dojo' && row[3] === 0) return true;
+      if (row?.[1] === 'sensei') turns.add(row[5]);
+    }
+    return turns.size > 0 && last.obslog.some((r) => r?.[1] === 'sensei' && turns.has(r[5]));
+  };
   const adds = (revlog, obslog, other) => !!last && last.other === other &&
     (!last.futureUndo || revlog.length === last.revlog.length) &&
     prefix(last.revlog, revlog) && prefix(last.obslog, obslog) &&
     !revlog.slice(last.revlog.length).some((r) => r?.[2] === 0) &&
-    !obslog.slice(last.obslog.length).some((r) => r?.[1] === 'dojo' && r[3] === 0);
+    !revisesPractice(obslog.slice(last.obslog.length));
   /** Would reading this record now take no time to speak of? A long one read from the start takes about a second. */
   read.quick = (record, extra = {}) => {
     const [revlog, obslog] = logs(record);

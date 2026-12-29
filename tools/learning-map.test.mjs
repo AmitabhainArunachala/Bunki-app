@@ -339,6 +339,32 @@ describe('the record as evidence', () => {
     ).toEqual(['word:点検@reading', 'word:あらかじめ@meaning', 'word:繰り上げる@spelling'].sort());
   });
 
+  it('one exchange contributes once per target and skill, and conflicting reports withdraw that signal', () => {
+    const key = 'word:食べる';
+    const obslog = [
+      [t, 'sensei', key, 1, 'form-miss', 'turn-1'],
+      [t, 'sensei', key, 1, 'particle-drop', 'turn-1'],
+      [t, 'sensei', key, 1, 'misread', 'turn-1'],
+      [t + 1, 'sensei', key, 1, 'form-miss', 'turn-2'],
+    ];
+    const read = createLearner(loop);
+    const state = read({ obslog });
+    expect(state.rate['word@using']).toEqual({ n: 2, ok: 0 });
+    expect(state.rate['word@reading']).toEqual({ n: 1, ok: 0 });
+    obslog.push([t, 'sensei', key, 3, 'prod-gap', 'turn-1']);
+    const corrected = read({ obslog });
+    expect(corrected).toEqual(loop.replay(recordEvents({ obslog })));
+    expect(corrected.rate['word@using']).toEqual({ n: 1, ok: 0 });
+    expect(corrected.rate['word@reading']).toEqual({ n: 1, ok: 0 });
+    expect(createLearner(loop)({ obslog: obslog.reverse() }).rate).toEqual(corrected.rate);
+  });
+
+  it('keeps a tutor observation distinct from an independently checked answer', () => {
+    const row = [t, 'sensei', 'word:食べる', 3, 'misread', 'turn-1'];
+    const [one] = recordEvents({ obslog: [row] });
+    expect(one).toMatchObject({ observedOnly: true, node: 'word:食べる@reading', ok: true });
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);
