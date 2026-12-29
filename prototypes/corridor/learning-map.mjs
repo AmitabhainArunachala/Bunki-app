@@ -1,0 +1,250 @@
+/** What the learning loop is told about Bunki: this learner's record as evidence, and Bunki's dictionary as a map of
+ * what rests on what. Pure: no screen, no storage, no learner of its own. It writes nothing and changes no row.
+ *
+ * A thing to be learned is `kind:item@ability`. The ability is the one the exercise really asked for:
+ *   word:電話@card       the review card: reading and meaning together
+ *   word:電話@reading    how it is read              word:電話@meaning   what it means
+ *   kanji:電@meaning     the kanji's core meaning    kanji:電=デン@reading   this one reading of it, not "its reading"
+ *   …@using              used in the learner's own sentence (Speak)
+ *   pair:歩|足@telling    kept apart from the one it was mixed up with
+ *
+ * Every relation comes from the dictionary, never from a person's or a model's opinion of what is hard. How much a word
+ * really fails without a part (NEED) is a guess to start from: the loop corrects it from the learner's own answers. */
+import { kanjiSoundsIn } from './modules/kanji-context.mjs';
+
+export const NEED = Object.freeze({ half: 0.9, sound: 0.7, sense: 0.4, piece: 0.25, both: 0.6, little: 0.25, none: 0.1 });
+
+const HAN = /\p{Unified_Ideograph}/u;
+const itemKey = /^(word|kanji|idiom|grammar|particle):(.+)$/su;
+const kanjiOf = (word) => [...new Set([...word].filter((c) => HAN.test(c)))];
+export const itemOf = (node) => node.slice(node.indexOf(':') + 1, node.lastIndexOf('@'));
+export const kindOf = (node) => node.slice(0, node.indexOf(':'));
+export const abilityOf = (node) => node.slice(node.lastIndexOf('@') + 1);
+
+/* ---------------------------------------------------------------- the loop's own rows
+ * The loop's questions are kept as ordinary lesson rows, [t, 'lesson', key, 1|3, name], which every build can read. The
+ * name says what was asked, how it had just been taught, and where: loop|<ability>|<method or ->|<place>. */
+export function loopRow(at, node, ok, { method = '', place = 'plain' } = {}) {
+  const [item, reading] = itemOf(node).split('=');
+  const ability = abilityOf(node) + (reading ? `=${reading}` : '');
+  return [at, 'lesson', `${kindOf(node)}:${item}`, ok ? 3 : 1, `loop|${ability}|${method || '-'}|${place}`];
+}
+function readLoopRow(row) {
+  const [mark, asked, method, ...place] = String(row[4]).split('|');
+  if (mark !== 'loop' || !asked || !method) return null;
+  const [ability, reading] = asked.split('=');
+  return { node: `${row[2]}${reading ? `=${reading}` : ''}@${ability}`, method: method === '-' ? '' : method, place: place.join('|') || 'plain' };
+}
+
+/* ---------------------------------------------------------------- the record as evidence */
+const SENSEI = Object.freeze({ misread: 'reading', 'form-miss': 'using', 'sense-miss': 'meaning', 'particle-drop': 'using', 'prod-gap': 'using', collocation: 'using' });
+const CHOICE = 0.25; // one answer in four is right by luck
+
+/** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
+ *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
+ *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
+export function recordEvents(record, { notYet = [] } = {}) {
+  const out = [];
+  const add = (id, at, node, ok, place, more = {}) => {
+    if (Number.isFinite(at)) out.push({ id, at, type: 'answer', node, ok, help: 'none', place, ...more });
+  };
+  const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
+  const undone = new Set(revlog.filter((r) => Array.isArray(r) && r[2] === 0).map((r) => r[3]));
+  revlog.forEach((row, i) => {
+    if (!Array.isArray(row) || undone.has(i) || !(row[2] >= 1 && row[2] <= 4) || !itemKey.test(row[1])) return;
+    add(`r${i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
+  });
+  const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
+  // a drill's undo takes back the last drill answer still standing for that word
+  const struck = new Set();
+  const standing = new Map();
+  obslog.forEach((row, i) => {
+    if (!Array.isArray(row) || row[1] !== 'dojo') return;
+    const stack = standing.get(row[2]) || [];
+    if (row[3] === 0) stack.length && struck.add(stack.pop());
+    else stack.push(i);
+    standing.set(row[2], stack);
+  });
+  obslog.forEach((row, i) => {
+    if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
+    const [at, kind, key, value] = row;
+    const id = `o${i}`;
+    if (kind === 'dojo' && value > 0) add(id, at, `${key}@card`, value >= 2, `drill:${row[4] || ''}`);
+    else if (kind === 'probe') add(id, at, `${key}@reading`, value === 3, 'reading');
+    else if (kind === 'lesson') {
+      const own = readLoopRow(row);
+      if (own) {
+        // taught, then asked at once: the teaching first, so this answer never counts as proof of it
+        if (own.method) out.push({ id: `${id}t`, at: at - 1, type: 'taught', node: own.node, method: own.method });
+        return void add(id, at, own.node, value === 3, own.place, { guess: CHOICE });
+      }
+      const run = String(row[4]);
+      const reading = /:reading(:|$)/u.test(run);
+      add(id, at, `${key}@${reading ? 'reading' : 'meaning'}`, value === 3, `lesson:${run.replace(/:(missed|assisted)/gu, '')}`,
+        { guess: reading ? 0.05 : CHOICE, help: /:assisted/u.test(run) ? 'hint' : 'none' });
+    } else if (kind === 'mock' && value > 0) add(id, at, `${key}@card`, value >= 2, `test:${row[4]}`, { guess: CHOICE });
+    // a conversation is heard and judged by a model: it speaks more softly than an answer Bunki checked itself
+    else if (kind === 'sensei' && SENSEI[row[4]]) add(id, at, `${key}@${SENSEI[row[4]]}`, value === 3, `talk:${row[5]}`, { slip: 0.3, guess: 0.3 });
+    else if (kind === 'reveal') add(id, at, `${key}@card`, value === 1, 'review', { slip: 0.2, guess: 0.2 });
+    else if (kind === 'confuse' && itemKey.test(value || '')) {
+      const pair = [key, value].map((k) => k.slice(k.indexOf(':') + 1)).sort();
+      if (pair[0] !== pair[1]) add(id, at, `pair:${pair.join('|')}@telling`, false, 'talk');
+    } else if (kind === 'tap' && value >= 2) {
+      // looked up: the gloss was on the screen, so an answer the same day says little
+      for (const ability of ['reading', 'meaning']) out.push({ id: `${id}${ability[0]}`, at, type: 'seen', node: `${key}@${ability}` });
+    }
+  });
+  for (const mark of notYet) if (itemKey.test(mark?.key || '') && mark.at > 0) add(`m${mark.key}`, mark.at, `${mark.key}@card`, false, 'marked', { slip: 0.2, guess: 0.2 });
+  for (const sat of record?.assessmentLearning?.followups || []) {
+    if (sat.status === 'stopped') continue;
+    const at = typeof sat.completedAt === 'number' ? sat.completedAt : Date.parse(sat.completedAt);
+    for (const e of sat.evidence || []) {
+      // unanswered and not reached are about time, not about the word
+      if (e.outcome !== 'correct' && e.outcome !== 'incorrect') continue;
+      for (const subject of new Set(e.subjects || [])) {
+        if (itemKey.test(subject)) add(`a${e.id}:${subject}`, at, `${subject}@card`, e.outcome === 'correct', `test:${e.item?.id}`, { guess: CHOICE, help: e.assistance ? 'hint' : 'none' });
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- the dictionary as a map
+ *   word(id)    { r, m } or null        kanji   { char: { on, kun, m, parts, kk } }
+ *   words       every word form of the dictionary, the commonest first: the places a kanji can be met in
+ *   lines(id)   how many sentences the app has that show this word: each is a place the word has not been met in */
+export function createLearningMap({ word, kanji, words = [], lines = null, most = 6 }) {
+  const known = (c) => (Object.hasOwn(kanji, c) ? kanji[c] : null);
+  // 漢検 grades run from 10級 (first year of school) up to 1級: a piece helps when it is itself a kanji taught no later
+  const GRADES = ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '準2級', '2級'];
+  const taughtBefore = (c, whole) => {
+    const grade = GRADES.indexOf(known(c)?.kk);
+    return grade >= 0 && !!known(c).m && (GRADES.indexOf(whole.kk) < 0 || grade <= GRADES.indexOf(whole.kk));
+  };
+  const plainWord = /^[\p{Unified_Ideograph}\p{Script=Hiragana}\p{Script=Katakana}々ー]+$/u;
+  const sounds = new Map();
+  /** the reading each kanji takes in this word, or null when the dictionary does not settle it */
+  function soundsIn(id) {
+    if (!sounds.has(id)) {
+      const rec = word(id);
+      sounds.set(id, rec?.r ? kanjiSoundsIn(id, rec.r, kanji) : null);
+    }
+    return sounds.get(id);
+  }
+  let index = null;
+  const wordsWith = (c) => {
+    if (!index) {
+      index = new Map();
+      for (const w of words) if (plainWord.test(w)) for (const k of kanjiOf(w)) index.has(k) ? index.get(k).push(w) : index.set(k, [w]);
+    }
+    return index.get(c) || [];
+  };
+  const carriers = new Map();
+  /** words this kanji is met in; with a reading, only the ones where it is read that way */
+  function places(node) {
+    if (!carriers.has(node)) {
+      const [c, reading] = itemOf(node).split('=');
+      const found = [];
+      for (const w of wordsWith(c)) {
+        if (found.length >= most) break;
+        if (reading ? soundsIn(w)?.some((s) => s.char === c && s.as === reading) : [...w].length > 1 && word(w)?.r) found.push(w);
+      }
+      carriers.set(node, found);
+    }
+    return carriers.get(node);
+  }
+
+  function parts(node) {
+    const kind = kindOf(node);
+    const ability = abilityOf(node);
+    const id = itemOf(node);
+    if (kind === 'pair') return id.split('|').map((one) => ({ node: `${[...one].length === 1 && known(one) ? 'kanji' : 'word'}:${one}@meaning`, need: NEED.both }));
+    if (kind === 'word' || kind === 'idiom') {
+      if (ability === 'using') return [{ node: `${kind}:${id}@card`, need: NEED.both }];
+      if (ability === 'card') return ['reading', 'meaning'].map((a) => ({ node: `${kind}:${id}@${a}`, need: NEED.half }));
+      if (ability === 'meaning') return kanjiOf(id).filter((c) => known(c)?.m).map((c) => ({ node: `kanji:${c}@meaning`, need: NEED.sense }));
+      if (ability === 'reading') {
+        const seen = new Set();
+        return (soundsIn(id) || []).map((s) => `kanji:${s.char}=${s.as}@reading`).filter((n) => !seen.has(n) && seen.add(n))
+          .map((n) => ({ node: n, need: NEED.sound }));
+      }
+    }
+    if (kind === 'kanji') {
+      const rec = known(id.split('=')[0]);
+      if (ability === 'using') return [{ node: `kanji:${id}@card`, need: NEED.both }];
+      if (ability === 'card' && rec) {
+        const first = rec.on?.[0] || rec.kun?.[0]?.split('.')[0];
+        return [{ node: `kanji:${id}@meaning`, need: NEED.half }, ...(first ? [{ node: `kanji:${id}=${first}@reading`, need: NEED.both }] : [])];
+      }
+      if (ability === 'meaning') return (rec?.parts || []).filter((c) => c !== id && taughtBefore(c, rec)).map((c) => ({ node: `kanji:${c}@meaning`, need: NEED.piece }));
+    }
+    return [];
+  }
+
+  const wordPlaces = (id) => ['plain', ...Array.from({ length: Math.min(3, lines?.(id) || 0) }, (_, i) => `line${i + 1}`)];
+
+  /** What Bunki can ask about exactly this, and where. Nothing here for grammar, whole kanji cards or free speech yet. */
+  function activities(node) {
+    const kind = kindOf(node);
+    const ability = abilityOf(node);
+    const id = itemOf(node);
+    if (kind === 'kanji' && (ability === 'reading' || ability === 'meaning')) {
+      const [c, reading] = id.split('=');
+      if (!known(c) || (ability === 'reading' ? !reading : !known(c).m)) return [];
+      const where = places(node);
+      if (ability === 'reading' && !where.length) return [];
+      return [{ id: ability, guess: CHOICE, seconds: 8, places: ability === 'meaning' ? ['plain', ...where] : where }];
+    }
+    if (kind === 'word' || kind === 'idiom') {
+      const rec = word(id);
+      if (!rec?.m?.[0] || (ability !== 'meaning' && (!rec.r || rec.r === id))) return ability === 'card' && rec?.m?.[0] ? [{ id: 'meaning', guess: CHOICE, seconds: 8, places: wordPlaces(id) }] : [];
+      if (['card', 'reading', 'meaning'].includes(ability)) return [{ id: ability, guess: CHOICE, seconds: ability === 'card' ? 12 : 8, places: wordPlaces(id) }];
+    }
+    return [];
+  }
+  /** Ways this can be taught here. `show`: read it through. `try`: say it first, then look. `words`: the same reading at
+   * work in other words. Which is better is not decided here: the loop finds out, for this learner. */
+  function methods(node) {
+    if (!activities(node).length) return [];
+    const ways = [{ id: 'show' }, { id: 'try' }];
+    if (kindOf(node) === 'kanji' && abilityOf(node) === 'reading' && places(node).length >= 3) ways.push({ id: 'words' });
+    return ways;
+  }
+  // before any evidence nothing is assumed about anyone, the level they chose included: what is believed comes from answers
+  const start = () => 0.5;
+  /** What a thing asks for beyond its parts. A review card is its reading and its meaning and nothing else; a word read
+   * from its kanji (電気) has little left of its own, one read as a whole (今日) has everything. */
+  const alone = (node) => {
+    if (abilityOf(node) === 'card') return NEED.none;
+    if (abilityOf(node) === 'reading' && kindOf(node) !== 'kanji' && parts(node).length) return NEED.little;
+    return 1 - start();
+  };
+  return Object.freeze({ graph: Object.freeze({ parts, start, alone }), activities, methods, soundsIn, places });
+}
+
+/** The state of one learner, kept up with their record. Rows added at the end of a log are added to what is already
+ * worked out; a record that changed in any other way (an undo, a merge, another learner) is read again from the start. */
+export function createLearner(loop) {
+  let last = null;
+  const longer = (was, is) => is.length >= was.length && (was.length === 0 || (is[0] === was[0] && is[was.length - 1] === was[was.length - 1]) ||
+    (JSON.stringify(is[0]) === JSON.stringify(was[0]) && JSON.stringify(is[was.length - 1]) === JSON.stringify(was[was.length - 1])));
+  const undoes = (row) => !Array.isArray(row) || row[2] === 0 || (row[1] === 'dojo' && row[3] === 0);
+  return function read(record, extra = {}) {
+    const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
+    const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
+    const other = JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status])]);
+    const grown = last && last.other === other && longer(last.revlog, revlog) && longer(last.obslog, obslog) &&
+      !revlog.slice(last.revlog.length).some(undoes) && !obslog.slice(last.obslog.length).some(undoes);
+    let state;
+    if (grown) {
+      state = last.state;
+      const blank = (rows, from) => rows.map((row, i) => (i < from ? null : row));
+      if (revlog.length > last.revlog.length || obslog.length > last.obslog.length) {
+        for (const e of recordEvents({ revlog: blank(revlog, last.revlog.length), obslog: blank(obslog, last.obslog.length) })) loop.apply(state, e);
+      }
+    } else state = loop.replay(recordEvents(record, extra));
+    // the logs are copied by their ends only: they are never rewritten in place
+    last = { state, other, revlog: revlog.slice(), obslog: obslog.slice() };
+    return state;
+  };
+}

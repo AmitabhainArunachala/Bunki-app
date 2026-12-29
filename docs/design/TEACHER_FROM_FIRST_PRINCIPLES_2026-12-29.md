@@ -12,6 +12,8 @@ Those are data the learner brings; none of them belongs in code, a prompt or thi
 
 A feature that serves none of the four steps is decoration. Only step 4 is evidence of learning.
 
+How Bunki chooses the next step for one learner is in [The learning loop](THE_LEARNING_LOOP_2026-12-29.md).
+
 ## The floor
 
 Whatever the teacher does above it, these hold.

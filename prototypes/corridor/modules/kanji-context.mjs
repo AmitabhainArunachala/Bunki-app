@@ -178,6 +178,15 @@ function align(word, reading, yomi, rows, kanji) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+/** Which reading each kanji of a word takes, from the dictionary's own readings: null unless there is exactly one way to
+ * divide the sound. `said` is the sound in this word, `as` the reading it comes from (ごく in 中国語 is こく). */
+export function kanjiSoundsIn(word, reading, kanji) {
+  const yomi = contextHira(reading), rows = FORM.test(word || '') ? literalRows(word) : [];
+  if (!yomi || !rows.length || rows.length > 6) return null;
+  const parts = align(word, reading, yomi, rows, kanji);
+  return parts && parts.map((part, i) => ({ char: rows[i].char, said: contextHira(part.text), as: part.label }));
+}
+
 // A connection is only an overlap between independent dictionary fields.
 // Neither vocabulary in examples nor free-form substrings license one.
 const GENERIC = /^(?:going|gone|come|coming|came|get|getting|make|making|made|take|taking|taken|give|giving|given|thing|things|something|someone|someone's|being|used|using|have|having|that|this|with|from|when|which|where|other|more|some|very|about|into|only|also|over|under|than|will|would|could|should|must)$/u;

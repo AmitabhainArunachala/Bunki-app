@@ -3,6 +3,7 @@ import { calendarSlots, calendarView, calendarPress, calendarMember } from './mo
 import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { addArticleWordDetails, articleWordRows, entryCredit } from './modules/article-words.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
+import { createLearningRoom } from './learning-room.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
@@ -6287,6 +6288,11 @@ function back({ instant = false } = {}) {
     // and the tray holds the way back in (and the quiet やめる to let it go);
     // in the layout under test, Saved holds it
     S.view = placesLayout() ? 'saved' : 'tray';
+    render();
+    return;
+  }
+  if (S.view === 'lessons' && !S.kanjiCourse && learningRoom().active()) {
+    learningRoom().stop();
     render();
     return;
   }
@@ -18614,7 +18620,14 @@ function todaySkyPicks(dayWord, today, readPick) {
   } catch { /* a learning record this build cannot read draws no stars */ }
   for (const miss of todaySkyDeckMisses()) misses.push({ key: `word:${miss.term}`, at: miss.at });
   misses.sort((x, y) => y.at - x.at);
-  for (const miss of misses) add(label(miss.key), 'missed', todaySkyWhy('missed', miss), itemOf(miss.key));
+  // the learning loop (learningRoom; not in a harness that lifts only this function): one kanji under several of these
+  // misses comes before them, and a word proved since, unaided and somewhere new, is no longer a miss
+  const room = misses.length && typeof learningRoom === 'function' ? learningRoom() : null;
+  for (const cause of room?.causes({ since, then: todayRedrawSky }) || []) add(cause.kanji, 'cause', todaySkyWhy('cause', cause), itemOf(`kanji:${cause.kanji}`));
+  for (const miss of misses) {
+    const now = room?.standing(miss.key);
+    if (now !== 'proved') add(label(miss.key), 'missed', todaySkyWhy(now === 'back' ? 'back' : 'missed', miss), itemOf(miss.key));
+  }
   // 2 · marked not yet — BOTH marks (X-9). The review room's old まだ (an obslog 'reveal' row,
   // which nothing writes any more) and, since Hfix-2b, the mark the word page itself writes and
   // he actually presses. Reading only the first meant a word marked on its page never reached
@@ -21560,13 +21573,73 @@ function lessonFront(word, reading) {
   if (says) front.dataset.lessonSay = says;
   return front;
 }
+/** The learning loop (learning-loop.mjs) on this learner's own record and Bunki's own dictionary: what lies behind the
+ * misses, asked and taught in the lessons room, and told to Today's sky and to Speak. It writes lesson rows and nothing
+ * else, so no review date ever moves by it. */
+let learningRoomHere = null;
+function learningRoom() {
+  return learningRoomHere ||= createLearningRoom({
+    tx, el,
+    button: (ja, en, onPress, id) => {
+      const b = biLabel('button', id === 'cause-done' ? 'chip' : 'take', ja, en);
+      b.type = 'button'; b.id = id;
+      b.addEventListener('click', onPress);
+      return b;
+    },
+    record: () => S,
+    notYet: () => notYetMarks(S),
+    save: (rows) => commitStorePatch((latest) => ({ obslog: [...(latest.obslog || []), ...rows] })),
+    epoch: () => recordEpoch,
+    redraw: () => { if (['lessons', 'tray'].includes(S.view)) render(); },
+    leave: () => { render(); window.scrollTo(0, 0); },
+    word: (id) => {
+      const rec = lookup(id);
+      return rec ? { r: rec.r || '', m: rec.m || [], readings: String(D.words?.[id]?.r || '').split('; ') } : null;
+    },
+    kanji: () => D.kanji || {},
+    words: () => Object.entries(D.dict || {}).filter(([, rec]) => rec.k?.length).map(([w, rec]) => [w, Number(rec.jlpt?.slice(1)) || 0])
+      .sort((a, b) => b[1] - a[1]).map(([w]) => w),
+    // the ones with an English line first, then the shorter: the English stands there only once the answer is given
+    sentences: (id) => wordExamples({ t: 'word', id }, { bankLimit: 12 }).filter((ex) => !ex.grim && Array.isArray(ex.tokens))
+      .map((ex) => ({ ja: ex.tokens.map((token) => token.s).join(''), en: ex.en || '' })).filter((ex) => ex.ja.length <= 80)
+      .sort((a, b) => !!b.en - !!a.en || a.ja.length - b.ja.length),
+    fetch: (id) => ensureBankExamples(id),
+    dayOf: (at) => {
+      if (!Number.isFinite(at)) return at;
+      const day = studyClock(new Date(at));
+      return Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86400000;
+    },
+    now: () => Date.now(),
+    roll: Math.random,
+    whenIdle: (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 400)),
+  });
+}
+/** The first row of the lessons when there is something to find out; nothing at all when there is not. */
+function renderCauseDoor(main) {
+  const door = learningRoom().door();
+  if (!door) return;
+  const lane = el('section', 'learn-section lesson-lane cause-lane');
+  const title = tx('まちがいのもと', 'What’s behind your misses');
+  lane.append(learnHead('', title, title, ''));
+  const row = el('button', 'entry-row lesson-row');
+  row.type = 'button';
+  row.id = 'cause-start';
+  row.append(el('span', 'row-main', door.words.join('・')));
+  if (door.cause) row.append(el('span', 'lesson-score', tx(`どれにも「${door.cause}」`, `${door.cause} is in each`)));
+  row.append(el('span', 'row-go', '›'));
+  row.addEventListener('click', () => { S.lessonsScroll = window.scrollY; learningRoom().begin(); window.scrollTo(0, 0); });
+  lane.append(row);
+  main.append(lane);
+}
 function renderLessons(main) {
   if (S.kanjiCourse) { renderKanjiCourse(main); return; }
+  if (learningRoom().active()) { learningRoom().render(main); return; }
   const run = S.lessonRun;
   main.append(withEn(el('p', 'eyebrow', 'レッスン'), 'lessons', 'en-inline'));
   if (!run) {
     const order = lessonOrder(); // M10 · nearest the learner's level first
     main.append(el('h1', 'view-title', tx(...order.title)));
+    renderCauseDoor(main);
     const previous = lessonPreviousRuns();
     const section = (kind, lvl, label) => {
       const plan = lessonPlan(kind, lvl);
