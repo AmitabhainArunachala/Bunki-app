@@ -541,7 +541,7 @@ export const ROWS = Object.freeze([
     en: 'Find out what’s behind your misses',
     lineJa: 'まちがえたことばがあると、レッスンのいちばん上に「まちがいのもと」が出ます。どこでつまずいたかを短い質問でさがし、足りなかったところだけを覚えて、もとのことばに戻ります。別の日に、ちがう文でもう一度たしかめます。レッスンの答えには、○と×がまた付くようになりました。',
     lineEn: 'After you miss a word, “What’s behind your misses” comes first in Lessons. A few short questions find the part that was missing, teach only that and go back to the word. Another day it asks again, in a new sentence. Lesson answers show ○ and × again.',
-    go: '?room=tray&pl=behind-misses',
+    go: '?room=dojo&pl=behind-misses',
     arrive: { press: 'button.study-door[data-study-door="lessons"]' },
     land: { see: '.lesson-lane' },
   },
