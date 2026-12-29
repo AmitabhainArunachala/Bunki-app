@@ -429,6 +429,16 @@ describe('the record as evidence', () => {
 });
 
 describe('a record nobody meant to write', () => {
+  it('an unfamiliar or damaged loop lesson name cannot crash replay or become an ordinary gloss quiz', () => {
+    const obslog = [
+      [DAY, 'lesson', 'word:電話', 1, 'loop|bad-id|-|plain'],
+      [DAY, 'lesson', 'word:電話', 1, 'loop|reading|other|plain'],
+      [DAY, 'lesson', 'word:電話', 1, 'loop|reading|'],
+      [DAY + 1, 'probe', 'word:電気', 1, 0],
+    ];
+    expect([...createLearner(loop)({ obslog }).open]).toEqual(['word:電気@reading']);
+  });
+
   it('a key with a line break in it is left out, and the rest is read', () => {
     const rows = [
       [DAY, 'probe', 'word:電\n話', 1, 0],

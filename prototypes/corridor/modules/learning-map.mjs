@@ -31,7 +31,8 @@ export function loopRow(at, node, ok, { method = '', place = 'plain' } = {}) {
 }
 function readLoopRow(row) {
   const [mark, asked, method, ...place] = String(row[4]).split('|');
-  if (mark !== 'loop' || !asked || !method) return null;
+  if (mark !== 'loop' || !/^(?:card|meaning|reading(?:=[^=|\n\r\u2028\u2029]+)?)$/u.test(asked) ||
+      !['-', 'show', 'try', 'words'].includes(method) || !place[0]) return null;
   const [ability, reading] = asked.split('=');
   return { node: `${row[2]}${reading ? `=${reading}` : ''}@${ability}`, method: method === '-' ? '' : method, place: place.join('|') || 'plain' };
 }
@@ -87,12 +88,14 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     if (kind === 'dojo' && value > 0) add(id, at, `${key}@card`, value >= 2, `drill:${row[4] || ''}`);
     else if (kind === 'probe') add(id, at, `${key}@reading`, value === 3, 'reading');
     else if (kind === 'lesson') {
-      const own = readLoopRow(row);
-      if (own) {
+      const run = String(row[4]);
+      if (run.startsWith('loop|')) {
+        const own = readLoopRow(row);
+        if (!own) return;
+        // The same row represents both. Moving the teaching even 1 ms earlier can cross a study-day boundary.
         if (own.method) out.push({ id: `l${obsOffset + i}t`, at, type: 'taught', node: own.node, method: own.method });
         return void add(id, at, own.node, value === 3, own.place, { guess: CHOICE });
       }
-      const run = String(row[4]);
       const reading = /:reading(:|$)/u.test(run);
       add(id, at, `${key}@${reading ? 'reading' : 'meaning'}`, value === 3, `lesson:${run.replace(/:(missed|assisted)/gu, '')}`,
         { guess: reading ? 0.05 : CHOICE, help: /:assisted/u.test(run) ? 'hint' : 'none' });
