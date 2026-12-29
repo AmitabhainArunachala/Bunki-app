@@ -685,6 +685,28 @@ describe('the room', () => {
     expect(host.redraws).toBe(2);
   });
 
+  it('marks the exact token in a sentence with another occurrence inside a compound', () => {
+    const record = {
+      revlog: [
+        [80 * DAY, 'word:果物', 1],
+        [90 * DAY, 'word:果物', 3],
+      ],
+      obslog: [loopRow(80 * DAY - 1, 'word:果物@card', true)],
+    };
+    const ja = '果物屋で果物を買った。';
+    const sentence = (s) => {
+      const { room } = open(record, { sentences: () => [s] });
+      room.begin();
+      return page.all.find((n) => n.className === 'cause-sentence');
+    };
+    const marked = sentence({ ja, at: 4 });
+    expect(marked.kids[0]).toBe('果物屋で');
+    expect(marked.kids[1].textContent).toBe('果物');
+    expect(sentence({ ja, at: 2 })).toBeUndefined();
+    expect(sentence({ ja })).toBeUndefined();
+    expect(sentence({ ja: '果物を買う。' }).kids[1].textContent).toBe('果物');
+  });
+
   it('never stands still on a word it can make no question for: the next one has its turn', async () => {
     const strange = '高校; 高等学校';
     const { room } = open(missed([97, '電話'], [98, strange]));

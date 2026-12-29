@@ -149,7 +149,7 @@ const FETCH = 4; // words whose example sentences are fetched at a time, and
 const FETCH_DAY = 12; // at most this many in a day: each may be a file of its own
 
 /** host: tx, el, button(ja, en, onPress), record(), notYet(), save(rows) → true once kept, redraw(), leave(), epoch(), word(id),
- * kanji(), words(), sentences(id) → [{ ja, en }] as far as they are here, fetch(id) → a promise that they are, online(),
+ * kanji(), words(), sentences(id) → [{ ja, en, at }] with UTF-16 target offset, fetch(id) → a promise that they are, online(),
  * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn) */
 export function createLearningRoom(host) {
   const { tx, el } = host;
@@ -190,7 +190,19 @@ export function createLearningRoom(host) {
     if (!words.length) return null;
     const lines = new Map();
     const sentences = (id) => {
-      if (!lines.has(id)) lines.set(id, (host.sentences(id) || []).filter((s) => s.ja.includes(id)).slice(0, 3));
+      if (!lines.has(id)) {
+        const found = [];
+        for (const s of host.sentences(id) || []) {
+          if (typeof s?.ja !== 'string') continue;
+          // Keep the host's verified token. An older source with no anchor is usable only for a unique occurrence.
+          const at = s.at === undefined ? s.ja.indexOf(id) : s.at;
+          if (!Number.isSafeInteger(at) || at < 0 || !s.ja.startsWith(id, at)) continue;
+          if (s.at === undefined && at !== s.ja.lastIndexOf(id)) continue;
+          found.push({ ...s, at });
+          if (found.length === 3) break;
+        }
+        lines.set(id, found);
+      }
       return lines.get(id);
     };
     const map = createLearningMap({ word: host.word, kanji, words, lines: (id) => sentences(id).length });
@@ -486,7 +498,7 @@ export function createLearningRoom(host) {
     const q = run.question;
     const sentence = sentenceOf(step.node, run.place);
     if (sentence) {
-      const at = sentence.ja.indexOf(q.face);
+      const { at } = sentence;
       const text = el('p', 'cause-sentence');
       const word = document.createElement('b');
       word.className = 'cause-mark';
