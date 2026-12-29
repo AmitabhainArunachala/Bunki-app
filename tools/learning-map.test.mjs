@@ -418,6 +418,16 @@ describe('exactly one right answer', () => {
   };
   const offered = (rows) => new Set(rows.flatMap((q) => q.options));
 
+  it('keeps even a short dictionary sense out of the wrong answers', () => {
+    for (const [w, seed] of [
+      ['氏', 13],
+      ['無', 320],
+      ['己', 485],
+    ]) {
+      const q = makeQuestion(`word:${w}@meaning`, 'plain', known, rng(seed));
+      expect(q.options.filter((o) => word(w).m.includes(o))).toEqual([q.right]);
+    }
+  });
   it('a reading people do use for the word is never the wrong answer, whether or not the list has loaded', () => {
     for (const data of [known, unknown]) {
       expect(offered(ask('kanji:月=つき@reading', '毎月', data))).not.toContain('げつ');

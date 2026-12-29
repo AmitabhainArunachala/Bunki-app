@@ -9,7 +9,12 @@ const SITTING = 8; // steps before the room stops by itself; going on is a choic
 const asHiragana = (s) => String(s || '').replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 const plainGloss = (s) => String(s || '').normalize('NFKC').trim().toLowerCase();
 const SMALL = new Set(['the', 'and', 'for', 'with', 'from', 'etc', 'one', 'someone', 'something', 'not', 'being']);
-const wordsOf = (s) => new Set(plainGloss(s).replace(/\([^)]*\)/gu, ' ').split(/[^a-z]+/u).filter((w) => w.length > 2 && !SMALL.has(w)));
+function wordsOf(s) {
+  const gloss = plainGloss(s);
+  const text = gloss.replace(/\([^)]*\)/gu, ' ').replace(/\s+/gu, ' ').trim();
+  // Whole senses such as "I", "he" or "one" are answers even when they are too short or common for word overlap.
+  return new Set([gloss, text, ...text.split(/[^a-z]+/u).filter((w) => w.length > 2 && !SMALL.has(w))].filter(Boolean));
+}
 /** a reading as it stands in a dictionary (い.きる, -ノン) as the sound itself */
 const bare = (r) => asHiragana(String(r || '').split('.')[0]).replace(/[^ぁ-ゖー]/gu, '');
 /** the same sound however it is softened or shortened inside a word: ほん ぼん ぽん, がく がっ */
