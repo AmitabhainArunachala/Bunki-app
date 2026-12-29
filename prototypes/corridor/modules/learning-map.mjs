@@ -232,11 +232,20 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
  * worked out; a record that changed in any other way (an undo, a merge, another learner) is read again from the start. */
 export function createLearner(loop) {
   let last = null;
-  const longer = (was, is) => is.length >= was.length && (was.length === 0 || (is[0] === was[0] && is[was.length - 1] === was[was.length - 1]) ||
-    (JSON.stringify(is[0]) === JSON.stringify(was[0]) && JSON.stringify(is[was.length - 1]) === JSON.stringify(was[was.length - 1])));
+  const longer = (was, is) => {
+    if (is.length < was.length) return false;
+    for (let i = 0; i < was.length; i += 1) {
+      const old = was[i], row = is[i];
+      if (row === old) continue;
+      if (!Array.isArray(old) || !Array.isArray(row) || old.length !== row.length) return false;
+      for (let j = 0; j < old.length; j += 1) if (old[j] !== row[j]) return false;
+    }
+    return true;
+  };
+  const snapshotRow = (row) => Array.isArray(row) ? row.slice() : row;
   const undoes = (row) => !Array.isArray(row) || row[2] === 0 || (row[1] === 'dojo' && row[3] === 0);
   const logs = (record) => [record?.revlog, record?.obslog].map((log) => (Array.isArray(log) ? log : []));
-  const rest = (record, extra) => JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status])]);
+  const rest = (record, extra) => JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status, f.completedAt, f.evidence])]);
   const adds = (revlog, obslog, other) => !!last && last.other === other && longer(last.revlog, revlog) && longer(last.obslog, obslog) &&
     !revlog.slice(last.revlog.length).some(undoes) && !obslog.slice(last.obslog.length).some(undoes);
   /** Would reading this record now take no time to speak of? A long one read from the start takes about a second. */
@@ -249,16 +258,16 @@ export function createLearner(loop) {
     const [revlog, obslog] = logs(record);
     const other = rest(record, extra);
     const grown = adds(revlog, obslog, other);
-    let state;
     if (grown) {
-      state = last.state;
       const blank = (rows, from) => rows.map((row, i) => (i < from ? null : row));
       if (revlog.length > last.revlog.length || obslog.length > last.obslog.length) {
-        for (const e of recordEvents({ revlog: blank(revlog, last.revlog.length), obslog: blank(obslog, last.obslog.length) })) loop.apply(state, e);
+        for (const e of recordEvents({ revlog: blank(revlog, last.revlog.length), obslog: blank(obslog, last.obslog.length) })) loop.apply(last.state, e);
+        for (let i = last.revlog.length; i < revlog.length; i += 1) last.revlog.push(snapshotRow(revlog[i]));
+        for (let i = last.obslog.length; i < obslog.length; i += 1) last.obslog.push(snapshotRow(obslog[i]));
       }
-    } else state = loop.replay(recordEvents(record, extra));
-    // the logs are copied by their ends only: they are never rewritten in place
-    last = { state, other, revlog: revlog.slice(), obslog: obslog.slice() };
-    return state;
+    } else {
+      last = { state: loop.replay(recordEvents(record, extra)), other, revlog: revlog.map(snapshotRow), obslog: obslog.map(snapshotRow) };
+    }
+    return last.state;
   }
 }

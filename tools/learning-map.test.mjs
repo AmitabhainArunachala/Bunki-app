@@ -210,6 +210,35 @@ describe('the record as evidence', () => {
       expect(loop.next(a, now + DAY)).toEqual(loop.next(b, now + DAY));
     }
   });
+  it.each([
+    ['revlog', [t + 1, 'word:電話', 1], [t + 1, 'word:電話', 3]],
+    ['obslog', [t + 1, 'probe', 'word:電話', 1], [t + 1, 'probe', 'word:電話', 3]],
+  ])('replays when a middle row changes in %s', (log, miss, correct) => {
+    const read = createLearner(loop);
+    const left = [t, 'word:電車', 3];
+    const right = [t + 2, 'word:電気', 3];
+    const live = { [log]: [left, miss, right] };
+    expect(read(live).open.size).toBe(1);
+    live[log] = [left, correct, right];
+    expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+    correct[correct.length - 1] = 1;
+    expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+  });
+  it('replays changed assessment evidence and completion time even when its id and status stay the same', () => {
+    const read = createLearner(loop);
+    const followup = { id: 'followup', status: 'complete', completedAt: t, evidence: [] };
+    const live = { assessmentLearning: { followups: [followup] } };
+    expect(read(live).open.size).toBe(0);
+    followup.evidence.push({
+      id: 'e1',
+      item: { id: 'q1' },
+      outcome: 'incorrect',
+      subjects: ['word:電話'],
+    });
+    expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+    followup.completedAt += DAY;
+    expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+  });
 });
 
 describe('a record nobody meant to write', () => {
