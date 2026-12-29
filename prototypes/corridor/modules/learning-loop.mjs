@@ -203,10 +203,14 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     n.linked = [];
     if (n.first === null || !n.hints.length) return;
     const asked = n.own[0];
-    const taught = n.taught[0]?.at ?? Infinity;
     const why = n.hints.findLast((h) => !h.ok && byTime(h, asked) < 0);
-    for (const h of n.hints) {
-      if (!h.by || h.at >= taught || (why && thingOf(h.of) === thingOf(why.of))) continue;
+    // One witness per distinct word, strictly before the first check.
+    // Its later outcomes cannot establish what the learner lacked then.
+    const heard = new Set(why ? [thingOf(why.of)] : []);
+    for (let i = n.hints.length - 1; i >= 0; i -= 1) {
+      const h = n.hints[i];
+      if (!h.by || byTime(h, asked) >= 0 || heard.has(thingOf(h.of)) || state.entries.get(h.id)?.observedOnly) continue;
+      heard.add(thingOf(h.of));
       n.linked.push({ by: h.by, was: n.first ? 'fine' : 'missing', ok: h.ok });
     }
     for (const l of n.linked) { row(l.by)[l.was].n += 1; row(l.by)[l.was].ok += l.ok ? 1 : 0; }
@@ -293,7 +297,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const help = lastHelp(n, at);
     return help > -Infinity && dayOf(help) === dayOf(at);
   };
-  function weigh(state, n) {
+  function weigh(state, n, except) {
     let l = 0;
     let rank = 0;
     for (let i = n.own.length - 1; i >= 0 && rank < R.keep; i -= 1) {
@@ -305,15 +309,16 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       l += R.recent ** rank * says;
       rank += 1;
     }
-    return l + around(state, n);
+    return l + around(state, n, except);
   }
   /** What the tasks around it say: is their pattern of right and wrong likelier if this were missing? Each task speaks
    * once, by its latest answer, so one hard word asked ten times is not ten witnesses. */
-  function around(state, n) {
+  function around(state, n, except) {
     let l = 0;
     const heard = new Set();
     for (let i = n.hints.length - 1; i >= 0 && heard.size < R.keep; i -= 1) {
       const h = n.hints[i];
+      if (h.id === except) continue;
       const item = thingOf(h.of);
       if (heard.has(item)) continue;
       heard.add(item);
@@ -330,10 +335,10 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     return base?.n ? (general * R.own + base.ok) / (R.own + base.n) : general;
   }
   /** How likely it is that the learner has this, by their own answers and by the wholes it stands in. */
-  function belief(state, id) {
+  function belief(state, id, except) {
     const n = state.nodes.get(id);
     if (!n) return startOf(state, id);
-    return chance(weigh(state, n) + logit(startOf(state, id)));
+    return chance(weigh(state, n, except) + logit(startOf(state, id)));
   }
 
   /** The last time any of the answer was shown: this thing itself, or a part it cannot do without. A word is no more
@@ -390,7 +395,9 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     // taught already and failing still: then it is less likely to be the thing itself, and what lies under it comes up
     const already = n.taught.filter((t) => byTime(t, miss) < 0).length;
     const general = 1 - (graph.alone?.(id) ?? 1 - (graph.start?.(id) ?? R.start));
-    const rows = parts(id).map((p) => ({ cause: 'part', node: p.node, u: need(state, id, p) * (1 - (mended(state, p.node, miss) ? 0.95 : belief(state, p.node))) }));
+    // The likelihood below already conditions on this miss. Do not also
+    // include the very same event in the part's prior via spread().
+    const rows = parts(id).map((p) => ({ cause: 'part', node: p.node, u: need(state, id, p) * (1 - (mended(state, p.node, miss) ? 0.95 : belief(state, p.node, miss.id))) }));
     rows.push({ cause: 'itself', node: id, u: 1 - chance(logit(general) + before.length * 0.7 + Math.min(4, already) * R.taught) });
     const lastOk = n.own.findLast((e) => e.ok);
     const misses = n.own.filter((e) => !e.ok && (!lastOk || byTime(e, lastOk) > 0)).length || 1;

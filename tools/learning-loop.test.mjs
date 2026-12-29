@@ -757,3 +757,28 @@ it('a tutor observation is a lead, never proof or a verdict about the method', (
     expect(loop.isOpen(state, part)).toBe(false);
   }
 });
+
+describe('causal evidence', () => {
+  const w = 'word:x@reading',
+    part = 'kanji:字@reading';
+  const edge = { node: part, need: 0.7 };
+  const loop = make({ graph: { parts: (id) => (id.startsWith('word:') ? [edge] : []) } });
+  it('conditions a part on one new miss exactly once', () => {
+    const state = loop.replay([answer(1, w, false)]);
+    // P(part causes the miss) = prior hazard times likelihood, normalized
+    // by P(miss) with two independent hazards and a possible slip.
+    const hazard = 0.7 * 0.5,
+      none = (1 - hazard) * 0.5;
+    const expected = (hazard * 0.95) / (none * 0.1 + (1 - none) * 0.95);
+    expect(loop.blame(state, w).find((c) => c.node === part).p).toBeCloseTo(expected, 8);
+  });
+  it('does not learn dependence from the future or repeated tries on one word', () => {
+    const log = [answer(1, w, true), answer(2, 'word:y@reading', false), answer(3, part, false)];
+    const one = loop.need(loop.replay(log), w, edge);
+    expect(one).not.toEqual(edge.need);
+    const attempts = [answer(1, w, true), ...log, answer(4, 'word:z@reading', false)];
+    const state = attempts.reverse().reduce(loop.apply, loop.empty());
+    expect(loop.need(state, w, edge)).toBe(one);
+    same(state, loop.replay(attempts));
+  });
+});
