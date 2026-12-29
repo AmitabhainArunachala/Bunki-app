@@ -15,6 +15,28 @@ function wordsOf(s) {
   // Whole senses such as "I", "he" or "one" are answers even when they are too short or common for word overlap.
   return new Set([gloss, text, ...text.split(/[^a-z]+/u).filter((w) => w.length > 2 && !SMALL.has(w))].filter(Boolean));
 }
+// If two labels occur together in a common entry, do not ask the learner to choose between them.
+// One hop only. A shared gloss can rule out a distractor, never establish that two meanings are equal.
+const glossIndexes = new WeakMap();
+function besideGloss(data, near, labels) {
+  let index = glossIndexes.get(data);
+  if (!index) {
+    index = new Map();
+    for (const w of near) {
+      const meanings = data.word(w)?.m;
+      if (!meanings || meanings.length < 2) continue;
+      const group = meanings.map(plainGloss);
+      for (const label of group) {
+        if (!index.has(label)) index.set(label, []);
+        index.get(label).push(group);
+      }
+    }
+    glossIndexes.set(data, index);
+  }
+  const related = new Set();
+  for (const label of labels) for (const group of index.get(plainGloss(label)) || []) for (const gloss of group) related.add(gloss);
+  return related;
+}
 /** a reading as it stands in a dictionary (い.きる, -ノン) as the sound itself */
 const bare = (r) => asHiragana(String(r || '').split('.')[0]).replace(/[^ぁ-ゖー]/gu, '');
 /** the same sound however it is softened or shortened inside a word: ほん ぼん ぽん, がく がっ */
@@ -83,7 +105,8 @@ export function makeQuestion(node, place, data, roll) {
     } else {
       right = rec.m;
       offer(right);
-      const mine = new Set([right, ...(data.word(c)?.m || [])].flatMap((m) => [...wordsOf(m)]));
+      const labels = [right, ...(data.word(c)?.m || [])];
+      const mine = new Set([...labels.flatMap((m) => [...wordsOf(m)]), ...besideGloss(data, near, labels)]);
       fill(() => {
         const other = pick([...pick(near)].filter((x) => data.kanji[x]?.m && x !== c));
         if (other && ![...wordsOf(data.kanji[other].m)].some((w) => mine.has(w))) offer(data.kanji[other].m);
@@ -96,9 +119,11 @@ export function makeQuestion(node, place, data, roll) {
     // a wrong answer comes from a word written the same way (two kanji for two kanji), so it is not given away by its shape
     const shape = (w) => w.replace(/[^ぁ-ゖァ-ヾー]/gu, '字');
     const alike = () => { let w = pick(near); for (let i = 0; i < 40 && shape(w) !== shape(id); i += 1) w = pick(near); return data.word(w); };
+    let related;
     const wrongMeaning = () => {
+      related ??= besideGloss(data, near, rec.m);
       const other = alike();
-      return other?.m?.[0] && !other.m.some((m) => [...wordsOf(m)].some((w) => senses.has(w))) ? other.m[0] : '';
+      return other?.m?.[0] && !related.has(plainGloss(other.m[0])) && !other.m.some((m) => [...wordsOf(m)].some((w) => senses.has(w))) ? other.m[0] : '';
     };
     const said = asHiragana(rec.r);
     const { all, list } = rest(id);

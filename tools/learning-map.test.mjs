@@ -249,7 +249,10 @@ describe('the record as evidence', () => {
     const show = [2 * DAY, 'tap', 'word:電話', 1, 'a1'];
     const answer = loopRow(2 * DAY + 1, node, true, { place: 'line1' });
     expect(recordEvents({ obslog: [show] })).toEqual([]);
-    for (const tail of [[show, answer], [answer, show]]) {
+    for (const tail of [
+      [show, answer],
+      [answer, show],
+    ]) {
       const read = createLearner(loop);
       const obslog = [[DAY, 'probe', 'word:電話', 1, 0]];
       read({ obslog });
@@ -263,7 +266,9 @@ describe('the record as evidence', () => {
       obslog.push(loopRow(3 * DAY, node, true, { place: 'line2' }));
       expect(loop.isOpen(read({ obslog }), node)).toBe(false);
     }
-    const state = loop.replay(recordEvents({ obslog: [show, loopRow(2 * DAY + 1, 'word:電話@meaning', true)] }));
+    const state = loop.replay(
+      recordEvents({ obslog: [show, loopRow(2 * DAY + 1, 'word:電話@meaning', true)] }),
+    );
     expect(state.entries.get('o1').help).toBe('none');
   });
 
@@ -506,6 +511,11 @@ describe('exactly one right answer', () => {
     return Array.from({ length: times }, () => makeQuestion(node, place, data, roll));
   };
   const offered = (rows) => new Set(rows.flatMap((q) => q.options));
+
+  it('does not contrast two labels listed together for another common word', () => {
+    const q = makeQuestion('word:パパ@meaning', 'plain', known, rng(153));
+    expect(q.options.filter((m) => word('お父さん').m.includes(m))).toEqual([q.right]);
+  });
 
   it('excludes standalone senses of a kanji even when its short label uses a synonym', () => {
     for (const [c, seed] of [
