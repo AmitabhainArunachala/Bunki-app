@@ -703,6 +703,11 @@ test(
       await send.click();
       await page.locator('.speak-status[data-kind="error"]').waitFor();
       assert.equal(await field.inputValue(), draft, 'network failure leaves the draft intact');
+
+      await page.locator('.speak-scene-door').click();
+      await page.locator('.speak-scene').first().click();
+      await field.waitFor();
+      assert.equal(await field.inputValue(), '', 'a new conversation cannot inherit an unsent line');
       await context.close();
     } finally {
       await browser?.close();

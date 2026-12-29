@@ -1388,7 +1388,7 @@ export function createSpeakRoom(host) {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const typed = input.value;
-      if (!typed.trim() || !st.session) return;
+      if (st.typedFormEl !== form || !typed.trim() || !st.session) return;
       if (typed.length > core.TYPED_LIMIT) { setStatus('too-long'); return; }
       // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
       const before = st.mode, session = st.session;
@@ -1938,6 +1938,9 @@ export function createSpeakRoom(host) {
     stopVoice();
     if (st.take) void endTake(false);
     abortRequests();
+    // Redraws of this talk share the draft. Another talk must get a fresh field.
+    st.typedFormEl?.remove();
+    st.typedFormEl = null;
     st.session = null;
     st.mode = 'talk';
     st.shadow = null;
