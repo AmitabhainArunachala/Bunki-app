@@ -178,6 +178,72 @@ describe('the record as evidence', () => {
     recordEvents(record);
     expect(JSON.stringify(record)).toBe(before);
   });
+  it('a merge or learner switch with identical log ends cannot retain an earlier answer', () => {
+    const logs = {
+      revlog: [
+        [t, 'word:電話', 3],
+        [t + 1, 'word:電流', 1],
+        [t + 2, 'word:電気', 3],
+      ],
+      obslog: [
+        [t + 3, 'probe', 'word:電話', 3, 0],
+        [t + 4, 'dojo', 'word:電車', 1, 'kanji'],
+        [t + 5, 'probe', 'word:電気', 3, 0],
+      ],
+    };
+    const read = createLearner(loop);
+    expect(read(logs).open.size).toBe(2);
+    const adopted = JSON.parse(JSON.stringify(logs));
+    adopted.revlog[1][1] = 'word:水';
+    adopted.obslog[1][2] = 'word:風';
+    expect(read(adopted)).toEqual(loop.replay(recordEvents(adopted)));
+    // A changed row can also share the same object identity as before.
+    adopted.revlog[1][2] = 3;
+    adopted.obslog[1][3] = 3;
+    adopted.obslog.push([t + 6, 'probe', 'word:火', 1, 0]);
+    expect(read(adopted)).toEqual(loop.replay(recordEvents(adopted)));
+  });
+
+  it('a long log with a replaced interior row needs a full read, even if it also grew', () => {
+    const read = createLearner(loop);
+    const revlog = Array.from({ length: 3100 }, (_, i) => [t + i, 'word:電話', 3]);
+    read({ revlog });
+    expect(read.quick({ revlog: revlog.map((r) => r.slice()) })).toBe(true);
+    revlog[1000][2] = 1;
+    revlog.push([t + 4000, 'word:電話', 3]);
+    expect(read.quick({ revlog })).toBe(false);
+  });
+
+  it('a revocation delivered before the referenced review still applies on append', () => {
+    const read = createLearner(loop);
+    const revlog = [[t + 1, 'word:電話', 0, 1]];
+    read({ revlog });
+    revlog.push([t, 'word:電話', 1]);
+    expect(read({ revlog })).toEqual(loop.replay(recordEvents({ revlog })));
+  });
+
+  it('reloads changed assessment evidence even when the followup id and status match', () => {
+    const read = createLearner(loop);
+    const sat = {
+      id: 'same',
+      status: 'complete',
+      completedAt: t,
+      evidence: [{ id: 'e', item: { id: 'q' }, outcome: 'incorrect', subjects: ['word:電話'] }],
+    };
+    const next = { assessmentLearning: { followups: [sat] } };
+    expect(read(next).open.size).toBe(1);
+    sat.evidence[0].outcome = 'correct';
+    expect(read(next)).toEqual(loop.replay(recordEvents(next)));
+  });
+
+  it('copied schedule settings beside a long record do not keep requesting idle replay', () => {
+    const read = createLearner(loop);
+    const obslog = Array.from({ length: 3000 }, (_, i) => [t + i, 'note', 'op', 'text']);
+    obslog.push([t + 3000, 'params', 'schedule', 0.9, [1, 10]]);
+    read({ obslog });
+    expect(read.quick({ obslog: JSON.parse(JSON.stringify(obslog)) })).toBe(true);
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);

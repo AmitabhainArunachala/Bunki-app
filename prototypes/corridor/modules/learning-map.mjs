@@ -43,7 +43,7 @@ const CHOICE = 0.25; // one answer in four is right by luck
 /** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
  *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
  *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
-export function recordEvents(record, { notYet = [] } = {}) {
+export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0 } = {}) {
   const out = [];
   const add = (id, at, node, ok, place, more = {}) => {
     if (Number.isFinite(at)) out.push({ id, at, type: 'answer', node, ok, help: 'none', place, ...more });
@@ -52,7 +52,7 @@ export function recordEvents(record, { notYet = [] } = {}) {
   const undone = new Set(revlog.filter((r) => Array.isArray(r) && r[2] === 0).map((r) => r[3]));
   revlog.forEach((row, i) => {
     if (!Array.isArray(row) || undone.has(i) || !(row[2] >= 1 && row[2] <= 4) || !itemKey.test(row[1])) return;
-    add(`r${i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
+    add(`r${revOffset + i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
   });
   const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
   // a drill's undo takes back the last drill answer still standing for that word
@@ -68,14 +68,14 @@ export function recordEvents(record, { notYet = [] } = {}) {
   obslog.forEach((row, i) => {
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
     const [at, kind, key, value] = row;
-    const id = `o${i}`;
+    const id = `o${obsOffset + i}`;
     if (kind === 'dojo' && value > 0) add(id, at, `${key}@card`, value >= 2, `drill:${row[4] || ''}`);
     else if (kind === 'probe') add(id, at, `${key}@reading`, value === 3, 'reading');
     else if (kind === 'lesson') {
       const own = readLoopRow(row);
       if (own) {
         // taught, then asked at once: the teaching first, so this answer never counts as proof of it
-        if (own.method) out.push({ id: `l${i}t`, at, type: 'taught', node: own.node, method: own.method });
+        if (own.method) out.push({ id: `l${obsOffset + i}t`, at, type: 'taught', node: own.node, method: own.method });
         return void add(id, at, own.node, value === 3, own.place, { guess: CHOICE });
       }
       const run = String(row[4]);
@@ -232,22 +232,39 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
  * worked out; a record that changed in any other way (an undo, a merge, another learner) is read again from the start. */
 export function createLearner(loop) {
   let last = null;
-  const longer = (was, is) => {
-    if (is.length < was.length) return false;
-    for (let i = 0; i < was.length; i += 1) {
-      const old = was[i], row = is[i];
-      if (row === old) continue;
-      if (!Array.isArray(old) || !Array.isArray(row) || old.length !== row.length) return false;
-      for (let j = 0; j < old.length; j += 1) if (old[j] !== row[j]) return false;
+  // A merged log can have the same ends and different answers in the middle.
+  // Snapshot only the cells that affect evidence, never the caller's mutable rows.
+  const prefix = (saved, log) => {
+    if (saved.length > log.length) return false;
+    for (let i = 0; i < saved.length; i += 1) {
+      const before = saved[i], row = log[i];
+      if (!before && !Array.isArray(row)) continue;
+      if (!before || !Array.isArray(row)) return false;
+      for (let j = 0; j < before.length; j += 1) if (before[j] !== row[j]) return false;
     }
     return true;
   };
-  const snapshotRow = (row) => Array.isArray(row) ? row.slice() : row;
-  const undoes = (row) => !Array.isArray(row) || row[2] === 0 || (row[1] === 'dojo' && row[3] === 0);
+  const remember = (saved, log, width) => {
+    for (let i = saved.length; i < log.length; i += 1) {
+      const row = log[i];
+      if (!Array.isArray(row)) saved.push(null);
+      // A note's free text and a schedule's nested step list are neither answers nor cache keys.
+      else if (row[1] === 'params' || row[1] === 'note') saved.push([row[0], row[1]]);
+      else {
+        const cells = row.slice(0, width);
+        cells.length = width;
+        saved.push(cells);
+      }
+    }
+  };
   const logs = (record) => [record?.revlog, record?.obslog].map((log) => (Array.isArray(log) ? log : []));
-  const rest = (record, extra) => JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status, f.completedAt, f.evidence])]);
-  const adds = (revlog, obslog, other) => !!last && last.other === other && longer(last.revlog, revlog) && longer(last.obslog, obslog) &&
-    !revlog.slice(last.revlog.length).some(undoes) && !obslog.slice(last.obslog.length).some(undoes);
+  const rest = (record, extra) => JSON.stringify([record?.assessmentLearning?.scope,
+    recordEvents({ assessmentLearning: record?.assessmentLearning }, extra)]);
+  const adds = (revlog, obslog, other) => !!last && last.other === other &&
+    (!last.futureUndo || revlog.length === last.revlog.length) &&
+    prefix(last.revlog, revlog) && prefix(last.obslog, obslog) &&
+    !revlog.slice(last.revlog.length).some((r) => r?.[2] === 0) &&
+    !obslog.slice(last.obslog.length).some((r) => r?.[1] === 'dojo' && r[3] === 0);
   /** Would reading this record now take no time to speak of? A long one read from the start takes about a second. */
   read.quick = (record, extra = {}) => {
     const [revlog, obslog] = logs(record);
@@ -257,17 +274,18 @@ export function createLearner(loop) {
   function read(record, extra = {}) {
     const [revlog, obslog] = logs(record);
     const other = rest(record, extra);
-    const grown = adds(revlog, obslog, other);
-    if (grown) {
-      const blank = (rows, from) => rows.map((row, i) => (i < from ? null : row));
-      if (revlog.length > last.revlog.length || obslog.length > last.obslog.length) {
-        for (const e of recordEvents({ revlog: blank(revlog, last.revlog.length), obslog: blank(obslog, last.obslog.length) })) loop.apply(last.state, e);
-        for (let i = last.revlog.length; i < revlog.length; i += 1) last.revlog.push(snapshotRow(revlog[i]));
-        for (let i = last.obslog.length; i < obslog.length; i += 1) last.obslog.push(snapshotRow(obslog[i]));
-      }
+    if (adds(revlog, obslog, other)) {
+      const revOffset = last.revlog.length, obsOffset = last.obslog.length;
+      if (revlog.length === revOffset && obslog.length === obsOffset) return last.state;
+      const tail = { revlog: revlog.slice(revOffset), obslog: obslog.slice(obsOffset) };
+      for (const e of recordEvents(tail, { revOffset, obsOffset })) loop.apply(last.state, e);
     } else {
-      last = { state: loop.replay(recordEvents(record, extra)), other, revlog: revlog.map(snapshotRow), obslog: obslog.map(snapshotRow) };
+      // A review undo can arrive before the row at its target index.
+      const futureUndo = revlog.some((r) => r?.[2] === 0 && r[3] >= revlog.length);
+      last = { state: loop.replay(recordEvents(record, extra)), other, futureUndo, revlog: [], obslog: [] };
     }
+    remember(last.revlog, revlog, 4);
+    remember(last.obslog, obslog, 6);
     return last.state;
   }
 }
