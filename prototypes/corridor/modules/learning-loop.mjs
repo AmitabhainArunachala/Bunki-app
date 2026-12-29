@@ -353,7 +353,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     list.some((x) => x.place === e.place && byTime(x, e) < 0));
   /** Unaided, on a later day than any help, and somewhere this had not been met. */
   function proves(state, n, e) {
-    if (!e.ok || e.help !== 'none') return false;
+    if (!e.ok || e.observedOnly || e.help !== 'none') return false;
     const help = helpWith(state, e.node, e.at);
     const lastMiss = n.own.findLast((x) => !x.ok && byTime(x, e) < 0);
     const day = dayOf(e.at);
@@ -565,7 +565,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const rows = [];
     n.taught.forEach((t, i) => {
       const until = n.taught[i + 1]?.at ?? Infinity;
-      const later = n.own.find((e) => byTime(e, t) > 0 && e.at < until && e.help === 'none' && dayOf(e.at) > dayOf(helpWith(state, id, e.at)) &&
+      const later = n.own.find((e) => byTime(e, t) > 0 && e.at < until && !e.observedOnly && e.help === 'none' && dayOf(e.at) > dayOf(helpWith(state, id, e.at)) &&
         freshPlace(n, e));
       // taught again before it was tried: neither teaching can be judged
       if (later) rows.push({ method: t.method, ok: later.ok });

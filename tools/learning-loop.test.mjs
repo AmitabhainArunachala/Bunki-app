@@ -740,3 +740,20 @@ describe('simulation controls', () => {
     }
   });
 });
+
+it('a tutor observation is a lead, never proof or a verdict about the method', () => {
+  const loop = make();
+  const word = 'word:電話@reading';
+  const part = 'kanji:電=デン@reading';
+  const log = [answer(1, word, false), answer(1, part, false), taught(2, word)];
+  for (const ok of [true, false]) {
+    const reported = answer(4, word, ok, { observedOnly: true, place: 'talk:one' });
+    const state = loop.replay([...log, reported]);
+    expect(loop.results(state)).toEqual({});
+    expect(loop.isOpen(state, word)).toBe(true);
+    expect(loop.isOpen(state, part)).toBe(true);
+    loop.apply(state, answer(6, word, true, { place: 'line1' }));
+    expect(loop.results(state)['word@reading'].show).toEqual({ ok: 1, n: 1 });
+    expect(loop.isOpen(state, part)).toBe(false);
+  }
+});
