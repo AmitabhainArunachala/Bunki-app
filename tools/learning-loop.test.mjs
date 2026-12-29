@@ -586,3 +586,49 @@ describe('replay after synchronization', () => {
     }
   });
 });
+
+describe('fresh evidence at every level', () => {
+  const word = 'word:電話@reading';
+  const part = 'kanji:電=デン@reading';
+  it('a correct answer with help uses up that place for proof and for teaching results', () => {
+    const loop = make();
+    const log = [
+      answer(1, word, false),
+      taught(2, word),
+      answer(3, word, true, { help: 'hint', place: 'here' }),
+      answer(4, word, true, { place: 'here' }),
+    ];
+    const state = loop.replay(log);
+    expect(loop.isOpen(state, word)).toBe(true);
+    expect(loop.results(state)).toEqual({});
+    expect(loop.next(state, 5 * DAY).place).toBe('there');
+    loop.apply(state, answer(5, word, true, { place: 'there' }));
+    expect(loop.isOpen(state, word)).toBe(false);
+    expect(loop.results(state)['word@reading'].show).toEqual({ ok: 1, n: 1 });
+  });
+  it('a repeated word in the same place cannot close its part, even after a late sync', () => {
+    const loop = make();
+    const first = answer(1, word, true);
+    const miss = answer(2, part, false);
+    const later = answer(3, word, true);
+    const state = loop.replay([miss, later]);
+    expect(loop.isOpen(state, part)).toBe(false);
+    loop.apply(state, first);
+    expect(loop.isOpen(state, part)).toBe(true);
+    same(state, loop.replay([first, miss, later]));
+    loop.apply(state, { id: 'remove', at: 4 * DAY, type: 'withdrawn', of: first.id });
+    expect(loop.isOpen(state, part)).toBe(false);
+  });
+  it('help on a sibling disqualifies the whole as a witness, even if help arrives last', () => {
+    const loop = make();
+    const miss = answer(1, part, false);
+    const hint = taught(2, 'kanji:話=ワ@reading');
+    const hit = answer(2, word, true);
+    const state = loop.replay([miss, hit]);
+    loop.apply(state, hint);
+    expect(loop.isOpen(state, part)).toBe(true);
+    same(state, loop.replay([miss, hint, hit]));
+    loop.apply(state, { id: 'undo-hint', at: 3 * DAY, type: 'withdrawn', of: hint.id });
+    expect(loop.isOpen(state, part)).toBe(false);
+  });
+});

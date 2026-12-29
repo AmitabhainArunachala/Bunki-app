@@ -231,7 +231,11 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     });
     for (const id of shown) {
       touch(state, id);
-      for (const whole of new Set(state.nodes.get(id).hints.map((h) => h.of))) touch(state, whole);
+      for (const whole of new Set(state.nodes.get(id).hints.map((h) => h.of))) {
+        touch(state, whole);
+        // Help can disqualify this whole as a witness for a different part.
+        spread({ node: whole }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
+      }
       spread({ ...event, node: id, ok: true }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
     }
   }
@@ -344,17 +348,9 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     down(id, 1, 0);
     return last;
   }
-  /** The last time anything between a whole and one of its parts was shown, both ends included. */
-  function helpBetween(state, whole, part, at) {
-    const down = (node, depth) => {
-      const n = state.nodes.get(node);
-      const own = n ? lastHelp(n, at) : -Infinity;
-      if (node === part) return own;
-      const under = depth < 3 ? parts(node).map((p) => down(p.node, depth + 1)).filter((x) => x !== null) : [];
-      return under.length ? Math.max(own, ...under) : null;
-    };
-    return down(whole, 0) ?? -Infinity;
-  }
+  // An earlier prompt consumes its place even when help kept it out of the answer history.
+  const freshPlace = (n, e) => ![n.own, n.seen].some((list) =>
+    list.some((x) => x.place === e.place && byTime(x, e) < 0));
   /** Unaided, on a later day than any help, and somewhere this had not been met. */
   function proves(state, n, e) {
     if (!e.ok || e.help !== 'none') return false;
@@ -363,7 +359,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const day = dayOf(e.at);
     if (help > -Infinity && dayOf(help) >= day) return false;
     if (lastMiss && dayOf(lastMiss.at) >= day) return false;
-    return !n.own.some((x) => byTime(x, e) < 0 && x.place === e.place);
+    return freshPlace(n, e);
   }
   /** When its last failure was made good, by its own answer or by a whole that cannot do without it: Infinity while it is
    * open, null when it never failed. */
@@ -375,9 +371,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       if (e.need < R.holds) return false;
       const day = dayOf(e.at);
       if (day <= dayOf(miss.at)) return false;
-      const help = helpBetween(state, e.of, id, e.at);
-      if (help > -Infinity) return day > dayOf(help);
-      return true;
+      const help = helpWith(state, id, e.at);
+      return (help === -Infinity || day > dayOf(help)) && proves(state, state.nodes.get(e.of), state.entries.get(e.id));
     });
     return Math.min(own?.at ?? Infinity, whole?.at ?? Infinity);
   }
@@ -498,7 +493,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         const method = choose(state, s.node, salt);
         return method ? { ...s, method } : null;
       }
-      const met = new Set((state.nodes.get(s.node)?.own || []).map((e) => e.place));
+      const asked = state.nodes.get(s.node);
+      const met = new Set(asked ? [...asked.own, ...asked.seen].map((e) => e.place) : []);
       const fresh = (a) => (a.places || []).find((place) => !met.has(place));
       const options = s.activity ? [s.activity] : activities(s.node);
       const activity = options.find(fresh) || (s.do === 'prove' ? null : options[0]);
@@ -570,7 +566,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     n.taught.forEach((t, i) => {
       const until = n.taught[i + 1]?.at ?? Infinity;
       const later = n.own.find((e) => byTime(e, t) > 0 && e.at < until && e.help === 'none' && dayOf(e.at) > dayOf(helpWith(state, id, e.at)) &&
-        !n.own.some((x) => byTime(x, e) < 0 && x.place === e.place));
+        freshPlace(n, e));
       // taught again before it was tried: neither teaching can be judged
       if (later) rows.push({ method: t.method, ok: later.ok });
     });
