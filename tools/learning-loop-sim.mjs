@@ -3,7 +3,7 @@
  * Simulated learners for the learning loop (prototypes/corridor/modules/learning-loop.mjs).
  *
  * Each learner is made with gaps only this file knows. The loop sees their answers and nothing else. Three ways of
- * spending the same minutes are compared, and the exam is on tasks in places nobody practised:
+ * spending the same time budget are compared. The final score reads the latent state directly:
  *   loop     the algorithm
  *   again    what the app does today: whatever was missed is shown and asked again
  *   guess    the loop's steps with the cause picked at random, so a gain must come from the diagnosis
@@ -106,7 +106,11 @@ export function runLearner({
     );
   const can = (id) => holds.has(id) && (real.get(id) || []).every(can);
   // what the loop is told: the map, with some of it wrong where the world says so
-  const all = [...nodes];
+  const practiceSize = 160;
+  // A wrong edge can name a different part, never a word reserved for transfer.
+  const all = [...nodes].filter(
+    (id) => !id.startsWith('word:') || Number(id.slice(5, id.indexOf('@'))) < practiceSize,
+  );
   const told = new Map(
     [...map].map(([id, list]) => [
       id,
@@ -118,6 +122,9 @@ export function runLearner({
     ]),
   );
   const live = rng(seed * 7919 + 13);
+  // A policy consumes a variable number of draws. Give the common daily
+  // cards and their response noise their own stream, paired across policies.
+  const daily = rng(seed * 3571 + 29);
   const loop = createLearningLoop({
     graph: {
       parts: (id) => told.get(id) || [],
@@ -147,8 +154,8 @@ export function runLearner({
   const fresh = new Map(); // learned today: held until tonight
   const holdsNow = (id) =>
     (holds.has(id) || fresh.get(id) === true) && (real.get(id) || []).every(holdsNow);
-  const answer = (id, place) => {
-    const ok = live() < (holdsNow(id) ? 1 - W.slip : W.guess);
+  const answer = (id, place, random = live) => {
+    const ok = random() < (holdsNow(id) ? 1 - W.slip : W.guess);
     log({ type: 'answer', node: id, ok, help: 'none', place, guess: W.guess });
     return ok;
   };
@@ -166,11 +173,11 @@ export function runLearner({
   };
   const found = { right: 0, wrong: 0 };
   const missed = [];
-  const window = Array.from({ length: 160 }, (_, i) => `word:${i}@card`); // 160–259 are never practised
+  const window = Array.from({ length: practiceSize }, (_, i) => `word:${i}@card`);
   for (let day = 0; day < days; day += 1) {
     for (let i = 0; i < 12; i += 1) {
-      const id = window[Math.floor(live() * window.length)];
-      if (!answer(id, `${id}#d${day}`)) missed.unshift(id);
+      const id = window[Math.floor(daily() * window.length)];
+      if (!answer(id, `${id}#d${day}`, daily)) missed.unshift(id);
     }
     let left = minutes * 60;
     while (left > 0) {
@@ -179,6 +186,10 @@ export function runLearner({
         if (!id) break;
         // shown again as a whole: both halves of the card at once, then asked
         const halves = map.get(id).map((e) => e.node);
+        if (left < halves.length * COST.teach + COST.answer) {
+          missed.unshift(id);
+          break;
+        }
         for (const half of halves) teach(half, live() < 0.5 ? 'tell' : 'recall');
         left -= halves.length * COST.teach + COST.answer;
         if (!answer(id, `${id}#again`)) missed.push(id);
@@ -186,6 +197,7 @@ export function runLearner({
       }
       let s = loop.next(state, clock, { salt: `s${seed}` });
       if (!s) break;
+      if (left < (s.do === 'teach' ? COST.teach : COST.answer)) break;
       if (policy === 'guess' && s.do !== 'prove') {
         // the same steps, spent on a part chosen by chance
         const under = [
@@ -195,8 +207,14 @@ export function runLearner({
             ...(told.get(e.node) || []).map((x) => x.node),
           ]),
         ];
-        if (s.do === 'teach' || s.do === 'ask')
-          s = { ...s, node: under[Math.floor(live() * under.length)] };
+        if (s.do === 'teach' || s.do === 'ask') {
+          // Cards are always held in this model. Teaching a card directly
+          // would spend time on a no-op unavailable to the other policies.
+          const eligible = [...new Set([...under, s.node])].filter(
+            (id) => s.do !== 'teach' || !id.endsWith('@card'),
+          );
+          s = { ...s, node: eligible[Math.floor(live() * eligible.length)] };
+        }
         if (s.do === 'ask') s = { ...s, place: `${s.node}#g${n}` };
       }
       if (s.do === 'teach') {
@@ -215,7 +233,13 @@ export function runLearner({
     for (let i = from; i < to; i += 1) ok += can(`word:${i}@card`) ? 1 : 0;
     return ok / (to - from);
   };
-  return { practised: score(0, 160), unseen: score(160, 260), found, state, loop };
+  return {
+    practised: score(0, practiceSize),
+    unseen: score(practiceSize, 260),
+    found,
+    state,
+    loop,
+  };
 }
 
 export function compare({

@@ -702,3 +702,41 @@ it('keeps the verified occurrence when a word also appears inside another word',
     { ja: '公園で園の人に会う。', en: '', at: 3 },
   ]);
 });
+
+describe('simulation controls', () => {
+  const simulate = (policy, options = {}) =>
+    runLearner({
+      policy,
+      level: 'beginner',
+      seed: 751,
+      world: 'wrongmap',
+      days: 4,
+      ...options,
+    });
+  const events = (policy, options) => [...simulate(policy, options).state.entries.values()];
+  const intake = (e) => /#d\d+$/u.test(e.place);
+  it('compares the same daily cards irrespective of practice choices', () => {
+    const agenda = (policy) =>
+      events(policy)
+        .filter(intake)
+        .map((e) => e.place);
+    expect(agenda('loop')).toEqual(agenda('again'));
+    expect(agenda('guess')).toEqual(agenda('loop'));
+  });
+  it.each(['again', 'loop', 'guess'])('%s stays inside its daily practice budget', (policy) => {
+    const days = new Map();
+    for (const e of events(policy, { minutes: 1 })) {
+      if (intake(e)) continue;
+      const day = Math.floor(e.at / DAY);
+      days.set(day, (days.get(day) || 0) + (e.type === 'taught' ? 20 : 8));
+    }
+    expect(Math.max(...days.values())).toBeLessThanOrEqual(60);
+  });
+  it('keeps held-out words out of the corrupted map and never teaches an ineligible card', () => {
+    for (const policy of ['loop', 'guess']) {
+      const log = events(policy, { days: 10 });
+      expect(log.filter((e) => e.type === 'taught' && e.node.endsWith('@card'))).toEqual([]);
+      expect(log.filter((e) => Number(/^word:(\d+)@/u.exec(e.node)?.[1]) >= 160)).toEqual([]);
+    }
+  });
+});
