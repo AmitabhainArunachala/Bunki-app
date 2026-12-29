@@ -561,3 +561,28 @@ describe('against simulated learners', () => {
     expect(Math.abs(loop.unseen - again.unseen)).toBeLessThan(0.05);
   }, 30000);
 });
+
+describe('replay after synchronization', () => {
+  it('withdraws the same answer only once when two devices undo it', () => {
+    const loop = make();
+    const miss = answer(1, 'word:電話@reading', false);
+    const kept = answer(1, 'word:電車@reading', true);
+    const withdrawals = ['a', 'b'].map((id) => ({
+      id,
+      at: 2 * DAY,
+      type: 'withdrawn',
+      of: miss.id,
+    }));
+    const want = loop.replay([kept]);
+    for (const rows of [
+      [miss, kept, ...withdrawals],
+      [...withdrawals, kept, miss],
+      [withdrawals[1], miss, kept, withdrawals[0]],
+    ]) {
+      const state = rows.reduce(loop.apply, loop.empty());
+      expect(state.rate).toEqual(want.rate);
+      same(state, want);
+      same(loop.replay(rows), want);
+    }
+  });
+});

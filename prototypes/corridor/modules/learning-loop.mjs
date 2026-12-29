@@ -150,6 +150,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (state.entries.has(event.id)) return state;
     if (event.type === 'withdrawn') {
       state.entries.set(event.id, event);
+      if (state.withdrawn.has(event.of)) return state;
       state.withdrawn.add(event.of);
       const gone = state.entries.get(event.of);
       if (gone && gone.type !== 'withdrawn') unfile(state, gone);
