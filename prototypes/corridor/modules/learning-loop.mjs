@@ -146,7 +146,9 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
 
   /** Adds one entry. The state is this learner's alone; it is changed in place and returned. */
   function apply(state, raw) {
-    const event = parseEvent(raw);
+    const parsed = parseEvent(raw);
+    const event = parsed.type === 'answer' && parsed.help === 'none' && Number.isFinite(parsed.readingShownAt) &&
+      dayOf(parsed.readingShownAt) === dayOf(parsed.at) ? { ...parsed, help: 'hint' } : parsed;
     if (state.entries.has(event.id)) return state;
     if (event.type === 'withdrawn') {
       state.entries.set(event.id, event);

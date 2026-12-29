@@ -57,13 +57,32 @@ export function lessonWithdrawals(revlog, obslog) {
   return { undone, struck };
 }
 
+// A furigana tap is not an attempt. Keep its time only to qualify later answers that require the reading.
+function readingReveals(rows, times = new Map()) {
+  if (Array.isArray(rows)) for (const row of rows) {
+    if (row?.[1] !== 'tap' || row[3] !== 1 || !Number.isFinite(row[0])) continue;
+    const key = row[2];
+    if (!times.has(key)) times.set(key, []);
+    const list = times.get(key);
+    list.push(row[0]);
+    if (list.at(-2) > row[0]) list.sort((a, b) => a - b);
+  }
+  return times;
+}
+
 /** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
  *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
  *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
-export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0 } = {}) {
+export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0, reveals = readingReveals(record?.obslog) } = {}) {
   const out = [];
   const add = (id, at, node, ok, place, more = {}) => {
-    if (Number.isFinite(at)) out.push({ id, at, type: 'answer', node, ok, help: 'none', place, ...more });
+    if (!Number.isFinite(at)) return;
+    const e = { id, at, type: 'answer', node, ok, help: 'none', place, ...more };
+    if (node.endsWith('@reading') || node.endsWith('@card')) {
+      const seen = reveals.get(node.slice(0, node.lastIndexOf('@')))?.findLast((time) => time <= at);
+      if (seen !== undefined) e.readingShownAt = seen;
+    }
+    out.push(e);
   };
   const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
   const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
@@ -296,6 +315,7 @@ export function createLearner(loop) {
     const turns = new Set();
     for (const row of tail) {
       if (row?.[1] === 'dojo' && row[3] === 0) return true;
+      if (row?.[1] === 'tap' && row[3] === 1 && row[0] <= last.through) return true;
       if (row?.[1] === 'sensei') turns.add(row[5]);
     }
     return turns.size > 0 && last.obslog.some((r) => r?.[1] === 'sensei' && turns.has(r[5]));
@@ -318,11 +338,18 @@ export function createLearner(loop) {
       const revOffset = last.revlog.length, obsOffset = last.obslog.length;
       if (revlog.length === revOffset && obslog.length === obsOffset) return last.state;
       const tail = { revlog: revlog.slice(revOffset), obslog: obslog.slice(obsOffset) };
-      for (const e of recordEvents(tail, { revOffset, obsOffset })) loop.apply(last.state, e);
+      const reveals = readingReveals(tail.obslog, last.reveals);
+      for (const e of recordEvents(tail, { revOffset, obsOffset, reveals })) {
+        loop.apply(last.state, e);
+        last.through = Math.max(last.through, e.at);
+      }
     } else {
       // A review undo can arrive before the row at its target index.
       const futureUndo = revlog.some((r) => r?.[2] === 0 && r[3] >= revlog.length);
-      last = { state: loop.replay(recordEvents(record, extra)), other, futureUndo, revlog: [], obslog: [] };
+      const reveals = readingReveals(obslog);
+      const events = recordEvents(record, { ...extra, reveals });
+      const through = events.reduce((max, e) => Math.max(max, e.at), -Infinity);
+      last = { state: loop.replay(events), other, futureUndo, reveals, through, revlog: [], obslog: [] };
     }
     remember(last.revlog, revlog, 4);
     remember(last.obslog, obslog, 6);

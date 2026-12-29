@@ -244,6 +244,29 @@ describe('the record as evidence', () => {
     expect(read.quick({ obslog: JSON.parse(JSON.stringify(obslog)) })).toBe(true);
   });
 
+  it('a furigana reveal is no attempt but prevents assisted reading proof, even on late sync', () => {
+    const node = 'word:電話@reading';
+    const show = [2 * DAY, 'tap', 'word:電話', 1, 'a1'];
+    const answer = loopRow(2 * DAY + 1, node, true, { place: 'line1' });
+    expect(recordEvents({ obslog: [show] })).toEqual([]);
+    for (const tail of [[show, answer], [answer, show]]) {
+      const read = createLearner(loop);
+      const obslog = [[DAY, 'probe', 'word:電話', 1, 0]];
+      read({ obslog });
+      for (const row of tail) {
+        obslog.push(row);
+        read({ obslog });
+      }
+      const state = read({ obslog });
+      expect(loop.isOpen(state, node)).toBe(true);
+      expect(state).toEqual(loop.replay(recordEvents({ obslog })));
+      obslog.push(loopRow(3 * DAY, node, true, { place: 'line2' }));
+      expect(loop.isOpen(read({ obslog }), node)).toBe(false);
+    }
+    const state = loop.replay(recordEvents({ obslog: [show, loopRow(2 * DAY + 1, 'word:電話@meaning', true)] }));
+    expect(state.entries.get('o1').help).toBe('none');
+  });
+
   it('teaching on the first millisecond of a study day cannot prove itself', () => {
     const node = 'word:電話@reading';
     const obslog = [
