@@ -3,7 +3,7 @@ import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_M
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup, wordExamples } from './dictionary.mjs';
-import { createLearningRoom } from '../learning-room.mjs';
+import { createLearningRoom } from './learning-room.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { notYetMarks, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';

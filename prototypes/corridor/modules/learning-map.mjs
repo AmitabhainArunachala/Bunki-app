@@ -10,13 +10,13 @@
  *
  * Every relation comes from the dictionary, never from a person's or a model's opinion of what is hard. How much a word
  * really fails without a part (NEED) is a guess to start from: the loop corrects it from the learner's own answers. */
-import { kanjiSoundsIn } from './modules/kanji-context.mjs';
+import { kanjiSoundsIn } from './kanji-context.mjs';
 
 export const NEED = Object.freeze({ half: 0.9, sound: 0.7, sense: 0.4, piece: 0.25, both: 0.6, little: 0.25, none: 0.1 });
 
-const HAN = /\p{Unified_Ideograph}/u;
+const ONE_KANJI = /\p{Unified_Ideograph}/u;
 const itemKey = /^(word|kanji|idiom|grammar|particle):(.+)$/su;
-const kanjiOf = (word) => [...new Set([...word].filter((c) => HAN.test(c)))];
+const kanjiOf = (word) => [...new Set([...word].filter((c) => ONE_KANJI.test(c)))];
 export const itemOf = (node) => node.slice(node.indexOf(':') + 1, node.lastIndexOf('@'));
 export const kindOf = (node) => node.slice(0, node.indexOf(':'));
 export const abilityOf = (node) => node.slice(node.lastIndexOf('@') + 1);

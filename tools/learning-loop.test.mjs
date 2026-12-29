@@ -1,11 +1,15 @@
 /**
- * The learning loop (prototypes/corridor/learning-loop.mjs): what it decides, what it may never do, and how it holds up
+ * The learning loop (prototypes/corridor/modules/learning-loop.mjs): what it decides, what it may never do, and how it holds up
  * against simulated learners. Nothing here shows that a person learns more; that needs people.
  */
 /* global URL */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createLearningLoop, parseEvent, RULES } from '../prototypes/corridor/learning-loop.mjs';
+import {
+  createLearningLoop,
+  parseEvent,
+  RULES,
+} from '../prototypes/corridor/modules/learning-loop.mjs';
 import { compare, rng, runLearner } from './learning-loop-sim.mjs';
 
 const DAY = 86400000;
@@ -264,7 +268,7 @@ describe('what it may never do', () => {
 
   it('writes no grade and no date, reads no clock, calls no model and keeps nothing', () => {
     const code = readFileSync(
-      new URL('../prototypes/corridor/learning-loop.mjs', import.meta.url),
+      new URL('../prototypes/corridor/modules/learning-loop.mjs', import.meta.url),
       'utf8',
     ).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
     expect(code).not.toMatch(

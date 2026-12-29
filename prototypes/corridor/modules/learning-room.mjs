@@ -6,7 +6,7 @@ import { createLearningLoop } from './learning-loop.mjs';
 import { abilityOf, createLearner, createLearningMap, itemOf, kindOf, loopRow } from './learning-map.mjs';
 
 const SITTING = 8; // steps before the room stops by itself; going on is a choice
-const hira = (s) => String(s || '').replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+const asHiragana = (s) => String(s || '').replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 const plainGloss = (s) => String(s || '').normalize('NFKC').trim().toLowerCase();
 const wordsOf = (s) => new Set(plainGloss(s).replace(/\([^)]*\)/gu, ' ').split(/[^a-z]+/u).filter((w) => w.length > 2));
 
@@ -35,14 +35,14 @@ export function makeQuestion(node, place, data, roll) {
       if (!right) return null;
       offer(right);
       // the wrong answers are this kanji's own other readings first: that is the mistake people make
-      for (const other of [...(rec.on || []), ...(rec.kun || [])].map((r) => hira(r.split('.')[0]))) if (options.size < 3 && other !== hira(reading)) offer(other);
+      for (const other of [...(rec.on || []), ...(rec.kun || [])].map((r) => asHiragana(r.split('.')[0]))) if (options.size < 3 && other !== asHiragana(reading)) offer(other);
       // then the same kind of reading, as long, from other kanji: a wrong answer nobody would give tells nothing
-      const kun = hira(reading) === reading;
+      const kun = asHiragana(reading) === reading;
       let tries = 0;
       fill(() => {
         const other = pick(data.soundsIn(pick(near)) || []);
         tries += 1;
-        if (other && (tries > 200 || ((hira(other.as) === other.as) === kun && [...other.said].length === [...right].length))) offer(other.said);
+        if (other && (tries > 200 || ((asHiragana(other.as) === other.as) === kun && [...other.said].length === [...right].length))) offer(other.said);
       });
     } else {
       right = rec.m;
@@ -64,17 +64,17 @@ export function makeQuestion(node, place, data, roll) {
       const other = alike()?.m?.[0];
       return other && ![...wordsOf(other)].some((w) => senses.has(w)) ? other : '';
     };
-    const valid = new Set([rec.r, ...(rec.readings || [])].map(hira));
+    const valid = new Set([rec.r, ...(rec.readings || [])].map(asHiragana));
     const sounds = data.soundsIn(id);
     const wrongReading = () => {
       // the same word with one kanji read the way it is read elsewhere; failing that, another word of the same length
       const at = sounds && pick(sounds);
-      const other = at && pick([...(data.kanji[at.char]?.on || []), ...(data.kanji[at.char]?.kun || [])].map((r) => hira(r.split('.')[0])));
-      const made = other && roll() < 0.7 ? hira(rec.r).replace(at.said, other) : hira(alike()?.r);
+      const other = at && pick([...(data.kanji[at.char]?.on || []), ...(data.kanji[at.char]?.kun || [])].map((r) => asHiragana(r.split('.')[0])));
+      const made = other && roll() < 0.7 ? asHiragana(rec.r).replace(at.said, other) : asHiragana(alike()?.r);
       return made && !valid.has(made) && Math.abs([...made].length - [...rec.r].length) <= 1 ? made : '';
     };
     if (ability === 'reading') {
-      right = hira(rec.r);
+      right = asHiragana(rec.r);
       offer(right);
       fill(() => offer(wrongReading()));
     } else if (ability === 'meaning' || !rec.r || rec.r === id) {
@@ -83,14 +83,14 @@ export function makeQuestion(node, place, data, roll) {
       fill(() => offer(wrongMeaning()));
     } else {
       // reading and meaning together, each wrong once and both wrong once, so neither half alone gives the answer
-      right = `${hira(rec.r)} · ${rec.m[0]}`;
+      right = `${asHiragana(rec.r)} · ${rec.m[0]}`;
       offer(right);
       fill(() => {
         const r = wrongReading();
         const m = wrongMeaning();
         if (!r || !m) return;
         offer(`${r} · ${rec.m[0]}`);
-        offer(`${hira(rec.r)} · ${m}`);
+        offer(`${asHiragana(rec.r)} · ${m}`);
         offer(`${r} · ${m}`);
       });
     }
@@ -157,7 +157,7 @@ export function createLearningRoom(host) {
     for (const { node, under } of engine.loop.shared(s, { since })) {
       const [kanji, reading = ''] = itemOf(node).split('=');
       if (kindOf(node) !== 'kanji' || rows.some((r) => r.kanji === kanji)) continue;
-      rows.push({ kanji, reading: hira(reading), words: listed(under) });
+      rows.push({ kanji, reading: asHiragana(reading), words: listed(under) });
       if (rows.length >= most) break;
     }
     return rows;
@@ -305,7 +305,7 @@ export function createLearningRoom(host) {
       const rec = engine.data.kanji[c];
       if (reading) {
         out.push(front(place, c, said(place)), el('div', 'review-reading', said(place)));
-        const here = engine.map.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || hira(reading);
+        const here = engine.map.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || asHiragana(reading);
         out.push(line('review-sense', tx(`${c} は「${here}」`, `${c} is read ${here}`)));
         if (host.word(place)?.m?.[0]) out.push(line('review-sense', host.word(place).m[0]));
       } else {
@@ -347,7 +347,7 @@ export function createLearningRoom(host) {
       }
       if (step.method === 'words') {
         const [c, reading] = itemOf(step.node).split('=');
-        face.append(line('review-sense', tx(`${c} を「${hira(reading)}」と読むことば`, `Words where ${c} is read ${hira(reading)}`)));
+        face.append(line('review-sense', tx(`${c} を「${asHiragana(reading)}」と読むことば`, `Words where ${c} is read ${asHiragana(reading)}`)));
         for (const w of [...new Set([run.place, ...engine.map.places(step.node)])].slice(0, 3)) {
           face.append(front(w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
         }
@@ -410,7 +410,7 @@ export function createLearningRoom(host) {
       const [id, reading] = itemOf(node).split('=');
       const row = el('div', 'lesson-enroll-row');
       row.append(el('span', `lesson-enroll-mark${ok ? ' right' : ' wrong'}`, ok ? '○' : '×'), el('span', 'lesson-enroll-word', id));
-      const more = reading ? `${hira(reading)} · ${place}` : kindOf(node) === 'kanji' ? engine.data.kanji[id]?.m : [said(id), host.word(id)?.m?.[0]].filter((x) => x && x !== id).join(' · ');
+      const more = reading ? `${asHiragana(reading)} · ${place}` : kindOf(node) === 'kanji' ? engine.data.kanji[id]?.m : [said(id), host.word(id)?.m?.[0]].filter((x) => x && x !== id).join(' · ');
       row.append(el('span', 'cause-fact', more || ''));
       list.append(row);
     }

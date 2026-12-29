@@ -3,12 +3,12 @@
 One algorithm that decides, for any learner at any level, what to do about a difficulty. It names no field, hobby or
 person. What differs between two learners is their record; what differs between two levels is the dictionary behind it.
 
-| Part                                    | What it is                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------ |
-| `prototypes/corridor/learning-loop.mjs` | The algorithm. No Japanese in it, no screen, no storage, no clock, no AI |
-| `prototypes/corridor/learning-map.mjs`  | Bunki's record read as evidence, and what rests on what in Japanese      |
-| `prototypes/corridor/learning-room.mjs` | The one screen where it asks and teaches, at the head of the lessons     |
-| `tools/learning-loop-sim.mjs`           | Pretend learners whose real gaps are known, to see whether it finds them |
+| Part                                            | What it is                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------ |
+| `prototypes/corridor/modules/learning-loop.mjs` | The algorithm. No Japanese in it, no screen, no storage, no clock, no AI |
+| `prototypes/corridor/modules/learning-map.mjs`  | Bunki's record read as evidence, and what rests on what in Japanese      |
+| `prototypes/corridor/modules/learning-room.mjs` | The one screen where it asks and teaches, at the head of the lessons     |
+| `tools/learning-loop-sim.mjs`                   | Pretend learners whose real gaps are known, to see whether it finds them |
 
 ## Three loops in one
 

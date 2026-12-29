@@ -1,7 +1,7 @@
 /* global document, getComputedStyle, indexedDB, localStorage, process, sessionStorage, URL, window */
 /**
  * What lies behind the misses, walked in the built app: Today's sky, the lessons' first row, a sitting, the record
- * (prototypes/corridor/learning-room.mjs, corridor.js learningRoom).
+ * (prototypes/corridor/modules/learning-room.mjs, corridor.js learningRoom).
  *
  * The first learner is pretend and knows everything except that 電 is read でん, until the room has taught it. They missed
  * 電話, 電車 and 電気 two days ago. The app must find the one thing the three have in common, teach it, go back to the
@@ -18,7 +18,7 @@ import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
-import { createLearningMap } from '../prototypes/corridor/learning-map.mjs';
+import { createLearningMap } from '../prototypes/corridor/modules/learning-map.mjs';
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 const shots = process.env.SHOTS_DIR;

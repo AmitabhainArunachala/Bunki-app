@@ -324,6 +324,9 @@ function defineRows() {
       clock: 0, performance: { now: () => context.clock }, timers: [],
       setTimeout: (run, ms) => context.timers.push({ run, ms }), clearTimeout: () => {}, queueMicrotask,
       recordEpoch: 1, recordWritable: () => true, recordReady: () => true, render: () => {},
+      // the learning loop's room (modules/learning-room.mjs) is a guest of the lessons page: here it has nothing to ask,
+      // and its own walk is tools/learning-room.test.mjs
+      learningRoom: () => ({ active: () => false, door: () => null }), renderCauseDoor: () => {},
       recordFailure: (reason) => { context.failures.push(reason); },
       resetAssessmentQuestionReview: () => {},
       queueAssessmentWork: (work) => work(),

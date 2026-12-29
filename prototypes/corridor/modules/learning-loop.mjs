@@ -46,9 +46,9 @@ const TYPES = new Set(['answer', 'taught', 'seen', 'withdrawn']);
 const clamp = (p) => Math.min(0.98, Math.max(0.02, p));
 const logit = (p) => Math.log(clamp(p) / (1 - clamp(p)));
 const chance = (l) => 1 / (1 + Math.exp(-l));
-const text = (v) => typeof v === 'string' && v !== '';
+const given = (v) => typeof v === 'string' && v !== '';
 const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const itemOf = (node) => node.slice(0, node.lastIndexOf('@'));
+const thingOf = (node) => node.slice(0, node.lastIndexOf('@'));
 export const classOf = (node) => `${node.slice(0, node.indexOf(':'))}@${node.slice(node.lastIndexOf('@') + 1)}`;
 
 /** One entry of the log, or a refusal that names what is wrong with it. */
@@ -57,15 +57,15 @@ export function parseEvent(raw) {
     throw new TypeError(`learning event: ${why}`);
   };
   if (!raw || typeof raw !== 'object') bad('not an object');
-  if (!text(raw.id) || !Number.isFinite(raw.at) || !TYPES.has(raw.type)) bad('id, at and type are required');
-  if (raw.type === 'withdrawn') return text(raw.of) ? raw : bad('names what it withdraws');
+  if (!given(raw.id) || !Number.isFinite(raw.at) || !TYPES.has(raw.type)) bad('id, at and type are required');
+  if (raw.type === 'withdrawn') return given(raw.of) ? raw : bad('names what it withdraws');
   if (!/^[a-z]+:.+@[a-z]+$/u.test(raw.node || '')) bad(`a node is kind:item@ability, got ${raw.node}`);
   if (raw.type === 'answer') {
     if (typeof raw.ok !== 'boolean') bad('an answer is right or wrong');
     if (!HELP.includes(raw.help)) bad('an answer says what help there was');
-    if (!text(raw.place)) bad('an answer says where it was given');
+    if (!given(raw.place)) bad('an answer says where it was given');
   }
-  if (raw.type === 'taught' && !text(raw.method)) bad('teaching names its method');
+  if (raw.type === 'taught' && !given(raw.method)) bad('teaching names its method');
   return raw;
 }
 
@@ -204,7 +204,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const taught = n.taught[0]?.at ?? Infinity;
     const why = n.hints.findLast((h) => !h.ok && byTime(h, asked) < 0);
     for (const h of n.hints) {
-      if (!h.by || h.at >= taught || (why && itemOf(h.of) === itemOf(why.of))) continue;
+      if (!h.by || h.at >= taught || (why && thingOf(h.of) === thingOf(why.of))) continue;
       n.linked.push({ by: h.by, was: n.first ? 'fine' : 'missing', ok: h.ok });
     }
     for (const l of n.linked) { row(l.by)[l.was].n += 1; row(l.by)[l.was].ok += l.ok ? 1 : 0; }
@@ -294,7 +294,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const heard = new Set();
     for (let i = n.hints.length - 1; i >= 0 && heard.size < R.keep; i -= 1) {
       const h = n.hints[i];
-      const item = itemOf(h.of);
+      const item = thingOf(h.of);
       if (heard.has(item)) continue;
       heard.add(item);
       const usual = missRate(state, h.of);
@@ -407,7 +407,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         for (const p of parts(whole)) {
           if (seen.has(p.node)) continue;
           seen.add(p.node);
-          reach.set(p.node, (reach.get(p.node) || new Set()).add(itemOf(id)));
+          reach.set(p.node, (reach.get(p.node) || new Set()).add(thingOf(id)));
           if (depth < 2) down(p.node, depth + 1);
         }
       };
@@ -478,7 +478,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     }
     // one cause under several difficulties comes first; then what has been begun; then the newest
     const under = new Map();
-    for (const s of steps) under.set(s.node, (under.get(s.node) || new Set()).add(itemOf(s.path[0])));
+    for (const s of steps) under.set(s.node, (under.get(s.node) || new Set()).add(thingOf(s.path[0])));
     const rank = { return: 0, teach: 1, ask: 2, prove: 3 };
     const ready = steps.filter((s) => !resting(s.node)).map((s, i) => ({ ...s, root: s.path[0], under: under.get(s.node).size, i }))
       .sort((a, b) => b.under - a.under || rank[a.do] - rank[b.do] || a.i - b.i);
@@ -517,7 +517,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
           const hangs = strength * need(state, whole, p);
           if (seen.has(p.node) || hangs < R.matter) continue;
           seen.add(p.node);
-          if (itemOf(p.node) !== itemOf(id) && !mended(state, p.node, miss)) {
+          if (thingOf(p.node) !== thingOf(id) && !mended(state, p.node, miss)) {
             if (!rows.has(p.node)) rows.set(p.node, []);
             rows.get(p.node).push(id);
           }
@@ -526,7 +526,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       };
       down(id, 1, 0);
     }
-    return [...rows].filter(([, under]) => new Set(under.map(itemOf)).size >= least)
+    return [...rows].filter(([, under]) => new Set(under.map(thingOf)).size >= least)
       .map(([node, under]) => ({ node, under, missing: 1 - belief(state, node) }))
       .filter((r) => r.missing >= R.sure)
       .sort((a, b) => b.under.length - a.under.length || b.missing - a.missing || (a.node < b.node ? -1 : 1));

@@ -1,19 +1,19 @@
 /* global URL */
 /**
- * What the learning loop is told about Bunki (prototypes/corridor/learning-map.mjs, learning-room.mjs), on Bunki's own
+ * What the learning loop is told about Bunki (prototypes/corridor/modules/learning-map.mjs, learning-room.mjs), on Bunki's own
  * dictionary: the record read as evidence, what rests on what, and questions with exactly one right answer.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createLearningLoop, parseEvent } from '../prototypes/corridor/learning-loop.mjs';
+import { createLearningLoop, parseEvent } from '../prototypes/corridor/modules/learning-loop.mjs';
 import {
   createLearner,
   createLearningMap,
   itemOf,
   loopRow,
   recordEvents,
-} from '../prototypes/corridor/learning-map.mjs';
-import { makeQuestion } from '../prototypes/corridor/learning-room.mjs';
+} from '../prototypes/corridor/modules/learning-map.mjs';
+import { makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
 import { rng } from './learning-loop-sim.mjs';
 
 const json = (name) =>

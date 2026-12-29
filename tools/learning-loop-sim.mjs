@@ -1,6 +1,6 @@
 /* global process */
 /**
- * Simulated learners for the learning loop (prototypes/corridor/learning-loop.mjs).
+ * Simulated learners for the learning loop (prototypes/corridor/modules/learning-loop.mjs).
  *
  * Each learner is made with gaps only this file knows. The loop sees their answers and nothing else. Three ways of
  * spending the same minutes are compared, and the exam is on tasks in places nobody practised:
@@ -18,7 +18,7 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { createLearningLoop } from '../prototypes/corridor/learning-loop.mjs';
+import { createLearningLoop } from '../prototypes/corridor/modules/learning-loop.mjs';
 
 export const WORLDS = Object.freeze({
   fits: { needs: 1, wrong: 0, slip: 0.1, guess: 0.05 },
