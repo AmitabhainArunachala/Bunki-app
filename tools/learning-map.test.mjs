@@ -261,6 +261,20 @@ describe('the record as evidence', () => {
     expect(retested).toEqual(loop.replay(recordEvents({ obslog })));
   });
 
+  it('a legacy recall declaration cannot duplicate a grade or outlive its undo as a miss', () => {
+    for (const declared of [0, 1]) {
+      const key = 'word:電話';
+      const revlog = [[t, key, declared ? 3 : 1]];
+      const obslog = [[t - 1, 'reveal', key, declared]];
+      const read = createLearner(loop);
+      expect(read({ revlog, obslog }).rate['word@card'].n).toBe(1);
+      revlog.push([t + 1, key, 0, 0]);
+      const undone = read({ revlog, obslog });
+      expect(undone.rate).toEqual({});
+      expect(undone.open.size).toBe(0);
+    }
+  });
+
   it('keeping up with a growing record gives the same state as reading it from the start, an undo included', () => {
     const read = createLearner(loop);
     const roll = rng(4);

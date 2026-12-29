@@ -84,7 +84,7 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
     } else if (kind === 'mock' && value > 0) add(id, at, `${key}@card`, value >= 2, `test:${row[4]}`, { guess: CHOICE });
     // a conversation is heard and judged by a model: it speaks more softly than an answer Bunki checked itself
     else if (kind === 'sensei' && SENSEI[row[4]]) add(id, at, `${key}@${SENSEI[row[4]]}`, value === 3, `talk:${row[5]}`, { slip: 0.3, guess: 0.3 });
-    else if (kind === 'reveal') add(id, at, `${key}@card`, value === 1, 'review', { slip: 0.2, guess: 0.2 });
+    // A legacy reveal records the learner's declaration. Only its revocable review grade is an answer.
     else if (kind === 'confuse' && itemKey.test(value || '')) {
       const pair = [key, value].map((k) => k.slice(k.indexOf(':') + 1)).sort();
       if (pair[0] !== pair[1]) add(id, at, `pair:${pair.join('|')}@telling`, false, 'talk');
