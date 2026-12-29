@@ -484,6 +484,16 @@ describe('exactly one right answer', () => {
   };
   const offered = (rows) => new Set(rows.flatMap((q) => q.options));
 
+  it('excludes standalone senses of a kanji even when its short label uses a synonym', () => {
+    for (const [c, seed] of [
+      ['川', 19],
+      ['家', 589],
+    ]) {
+      const q = makeQuestion(`kanji:${c}@meaning`, 'plain', known, rng(seed));
+      const valid = new Set([kanji[c].m, ...word(c).m].map((m) => m.toLowerCase()));
+      expect(q.options.filter((o) => valid.has(o.toLowerCase()))).toEqual([q.right]);
+    }
+  });
   it('keeps even a short dictionary sense out of the wrong answers', () => {
     for (const [w, seed] of [
       ['氏', 13],

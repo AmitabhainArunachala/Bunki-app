@@ -83,7 +83,7 @@ export function makeQuestion(node, place, data, roll) {
     } else {
       right = rec.m;
       offer(right);
-      const mine = wordsOf(right);
+      const mine = new Set([right, ...(data.word(c)?.m || [])].flatMap((m) => [...wordsOf(m)]));
       fill(() => {
         const other = pick([...pick(near)].filter((x) => data.kanji[x]?.m && x !== c));
         if (other && ![...wordsOf(data.kanji[other].m)].some((w) => mine.has(w))) offer(data.kanji[other].m);
