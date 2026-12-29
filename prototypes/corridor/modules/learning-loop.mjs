@@ -167,6 +167,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const r = (state.rate[classOf(event.node)] ??= { ok: 0, n: 0 });
     r.n += sign;
     r.ok += event.ok ? sign : 0;
+    if (r.n === 0) delete state.rate[classOf(event.node)];
   }
   const missRate = (state, node) => {
     const r = state.rate[classOf(node)] || { ok: 0, n: 0 };
@@ -184,24 +185,35 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const base = (state.base[classOf(id)] ??= { ok: 0, n: 0 });
       if (n.first !== null) { base.n -= 1; base.ok -= n.first ? 1 : 0; }
       if (first !== null) { base.n += 1; base.ok += first ? 1 : 0; }
+      if (base.n === 0) delete state.base[classOf(id)];
       n.first = first;
     }
     link(state, id, n);
     if (!n.taught.length && !n.judged.length) return;
     // the tally of what teaching led to follows this one thing; the others stand as they are
-    const row = (method) => ((state.tally[classOf(id)] ??= {})[method] ??= { ok: 0, n: 0 });
+    const kind = classOf(id);
+    const methodsHere = state.tally[kind] ??= {};
     for (const [list, sign] of [[n.judged, -1], [(n.judged = trials(state, id, n)), 1]]) {
       for (const { method, ok } of list) {
-        row(method).n += sign;
-        row(method).ok += ok ? sign : 0;
+        const row = methodsHere[method] ??= { ok: 0, n: 0 };
+        row.n += sign;
+        row.ok += ok ? sign : 0;
+        if (row.n === 0) delete methodsHere[method];
       }
     }
+    if (!Object.keys(methodsHere).length) delete state.tally[kind];
   }
   /** Does the whole really fail without this part? Asked by itself, a part turned out missing or fine; how had the
    * wholes it stands in gone until then? The word whose failure led to the question is left out, all of it: it is why we asked. */
   function link(state, id, n) {
-    const row = (by) => (state.links[`${by}>${classOf(id)}`] ??= { missing: { ok: 0, n: 0 }, fine: { ok: 0, n: 0 } });
-    for (const l of n.linked) { row(l.by)[l.was].n -= 1; row(l.by)[l.was].ok -= l.ok ? 1 : 0; }
+    const adjust = (l, sign) => {
+      const key = `${l.by}>${classOf(id)}`;
+      const row = state.links[key] ??= { missing: { ok: 0, n: 0 }, fine: { ok: 0, n: 0 } };
+      row[l.was].n += sign;
+      row[l.was].ok += l.ok ? sign : 0;
+      if (row.missing.n === 0 && row.fine.n === 0) delete state.links[key];
+    };
+    for (const l of n.linked) adjust(l, -1);
     n.linked = [];
     if (n.first === null || !n.hints.length) return;
     const asked = n.own[0];
@@ -215,7 +227,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       heard.add(thingOf(h.of));
       n.linked.push({ by: h.by, was: n.first ? 'fine' : 'missing', ok: h.ok });
     }
-    for (const l of n.linked) { row(l.by)[l.was].n += 1; row(l.by)[l.was].ok += l.ok ? 1 : 0; }
+    for (const l of n.linked) adjust(l, 1);
   }
   /** How badly the whole fails without the part: the graph's word for it, moved by what this learner's answers show. */
   function need(state, whole, p) {

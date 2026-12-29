@@ -564,6 +564,39 @@ describe('against simulated learners', () => {
 });
 
 describe('replay after synchronization', () => {
+  it.each(['base', 'tally', 'links'])(
+    'late help removes the last %s counter as in full replay',
+    (key) => {
+      const loop = make();
+      const word = 'word:電話@reading';
+      const given = {
+        base: [answer(2, word, true)],
+        tally: [taught(1, word, 'try'), answer(2, word, true, { place: 'line1' })],
+        links: [answer(1, word, true), answer(2, 'kanji:電=デン@reading', true)],
+      }[key];
+      const late = {
+        id: 'tap',
+        type: 'seen',
+        at: 2 * DAY,
+        node: key === 'links' ? 'word:電気@reading' : word,
+      };
+      const state = loop.replay(given);
+      expect(Object.keys(state[key])).toHaveLength(1);
+      loop.apply(state, late);
+      const replayed = loop.replay([...given, late]);
+      expect(replayed[key]).toEqual({});
+      expect(state[key]).toEqual(replayed[key]);
+    },
+  );
+
+  it('removes the last rate counter when the only answer is withdrawn', () => {
+    const loop = make();
+    const one = answer(1, 'word:電話@reading', true);
+    const state = loop.replay([one]);
+    loop.apply(state, { id: 'undo-only', type: 'withdrawn', of: one.id, at: 2 * DAY });
+    expect(state.rate).toEqual(loop.replay([]).rate);
+  });
+
   it('withdraws the same answer only once when two devices undo it', () => {
     const loop = make();
     const miss = answer(1, 'word:電話@reading', false);
