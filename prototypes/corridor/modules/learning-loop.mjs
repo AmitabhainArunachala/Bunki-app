@@ -34,7 +34,8 @@ export const RULES = Object.freeze({
   map: 5, // answers after which what was seen of a kind of link outweighs what the graph says of it
   rest: 3, // failures of one thing in a day before it is left until another day
   matter: 0.3, // a shared cause counts when at least this much of the task hangs on it
-  consider: 15, // open difficulties weighed for one decision, the newest first
+  holds: 0.5, // a whole hangs this much on a part: it vouches for the part, and showing the one shows the other
+  consider: 15, // how many difficulties that something can be done about are weighed at once, the newest first
   poolCap: 10, // other learners' results never weigh more than this many of one's own
   trials: 8, // results a way of teaching needs before anything is said about it
   better: 0.95, // and how sure it must be
@@ -114,7 +115,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   const empty = () => ({ entries: new Map(), nodes: new Map(), open: new Set(), withdrawn: new Set(), tally: {}, base: {}, links: {}, rate: {} });
   const nodeOf = (state, id) => {
     let n = state.nodes.get(id);
-    if (!n) state.nodes.set(id, (n = { own: [], hints: [], taught: [], seen: [], wholes: [], judged: [], first: null, linked: [] }));
+    if (!n) state.nodes.set(id, (n = { own: [], hints: [], taught: [], seen: [], over: [], wholes: [], judged: [], first: null, linked: [] }));
     return n;
   };
   const insert = (list, item) => {
@@ -218,16 +219,26 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const shown = Math.max(0, Math.min(1, 1 - without / fine));
     return (p.need * R.map + shown * l.missing.n) / (R.map + l.missing.n);
   }
-  /** Help with one thing is help with every whole that rests on it, and with every part a whole was to vouch for. */
-  function helped(state, n, event) {
-    for (const whole of new Set(n.hints.map((h) => h.of))) touch(state, whole);
-    spread({ ...event, ok: true }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
+  /** Showing a thing shows the parts it hangs on. Help with any of them is help with every whole that rests on it, and
+   * with every part a whole was to vouch for. */
+  function helped(state, event, change) {
+    const shown = [event.node];
+    spread({ ...event, ok: true }, (part, hint) => {
+      if (hint.need < R.holds) return;
+      change(nodeOf(state, part).over);
+      shown.push(part);
+    });
+    for (const id of shown) {
+      touch(state, id);
+      for (const whole of new Set(state.nodes.get(id).hints.map((h) => h.of))) touch(state, whole);
+      spread({ ...event, node: id, ok: true }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
+    }
   }
   function file(state, event) {
     const n = nodeOf(state, event.node);
     if (event.type === 'taught' || event.type === 'seen' || !counts(event)) {
       insert(event.type === 'taught' ? n.taught : n.seen, event);
-      helped(state, n, event);
+      helped(state, event, (over) => insert(over, event));
     } else {
       insert(n.own, event);
       pace(state, event, 1);
@@ -251,7 +262,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         remove(m.wholes, event.id);
         touch(state, part);
       });
-    } else helped(state, n, event);
+    } else helped(state, event, (over) => remove(over, event.id));
     touch(state, event.node);
   }
   /** A whole log at once: the same state as adding its entries one by one, worked out once per thing at the end. */
@@ -270,7 +281,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   // ---- what the evidence says
   const lastHelp = (n, at) => {
     let last = -Infinity;
-    for (const list of [n.taught, n.seen]) for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].at <= at) { last = Math.max(last, list[i].at); break; }
+    for (const list of [n.taught, n.seen, n.over]) for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].at <= at) { last = Math.max(last, list[i].at); break; }
     return last;
   };
   function weigh(state, n) {
@@ -349,13 +360,16 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (lastMiss && dayOf(lastMiss.at) >= day) return false;
     return !n.own.some((x) => byTime(x, e) < 0 && x.place === e.place);
   }
-  /** A difficulty is open from a failure until it is proved, by its own answer or by a whole that cannot do without it. */
-  function opened(state, id, n) {
-    const miss = n.own.findLast((e) => !e.ok);
-    if (!miss) return false;
-    if (n.own.some((e) => byTime(e, miss) > 0 && proves(state, n, e))) return false;
-    return !n.wholes.some((e) => e.need >= 0.5 && dayOf(e.at) > dayOf(miss.at) && dayOf(e.at) > dayOf(helpBetween(state, e.of, id, e.at)));
+  /** When its last failure was made good, by its own answer or by a whole that cannot do without it: Infinity while it is
+   * open, null when it never failed. */
+  function settledAt(state, id, n = state.nodes.get(id)) {
+    const miss = n?.own.findLast((e) => !e.ok);
+    if (!miss) return null;
+    const own = n.own.find((e) => byTime(e, miss) > 0 && proves(state, n, e));
+    const whole = n.wholes.find((e) => e.need >= R.holds && dayOf(e.at) > dayOf(miss.at) && dayOf(e.at) > dayOf(helpBetween(state, e.of, id, e.at)));
+    return Math.min(own?.at ?? Infinity, whole?.at ?? Infinity);
   }
+  const opened = (state, id, n) => settledAt(state, id, n) === Infinity;
 
   /** The competing explanations of the last failure, likeliest first. Several can be true at once, so they need not add
    * up to one: each is the chance that this is missing, given that the whole failed. `slip`: nothing is missing. */
@@ -462,26 +476,10 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   function next(state, now, { salt = '' } = {}) {
     const today = dayOf(now);
     const roots = [...state.open].map((id) => ({ id, miss: state.nodes.get(id).own.findLast((e) => !e.ok) }))
-      .sort((a, b) => byTime(b.miss, a.miss)).slice(0, R.consider);
-    const reach = reachOf(state, roots.filter(({ id }) => !state.nodes.get(id).own.at(-1).ok).map(({ id }) => id));
+      .sort((a, b) => byTime(b.miss, a.miss));
+    const reach = reachOf(state, roots.filter(({ id }) => !state.nodes.get(id).own.at(-1).ok).slice(0, R.consider).map(({ id }) => id));
     // enough for one day: whatever has failed this often today, the task itself or a part being mended, is left alone
     const resting = (id) => (state.nodes.get(id)?.own || []).filter((e) => !e.ok && dayOf(e.at) === today).length >= R.rest;
-    const steps = [];
-    for (const { id } of roots) {
-      const n = state.nodes.get(id);
-      if (resting(id)) continue;
-      if (n.own.at(-1).ok) {
-        // mended for now: it is proved on a later day, somewhere new
-        const last = Math.max(n.own.at(-1).at, helpWith(state, id, now));
-        if (dayOf(last) < today) steps.push(step('prove', id, [id], []));
-      } else steps.push(follow(state, id, reach));
-    }
-    // one cause under several difficulties comes first; then what has been begun; then the newest
-    const under = new Map();
-    for (const s of steps) under.set(s.node, (under.get(s.node) || new Set()).add(thingOf(s.path[0])));
-    const rank = { return: 0, teach: 1, ask: 2, prove: 3 };
-    const ready = steps.filter((s) => !resting(s.node)).map((s, i) => ({ ...s, root: s.path[0], under: under.get(s.node).size, i }))
-      .sort((a, b) => b.under - a.under || rank[a.do] - rank[b.do] || a.i - b.i);
     /** The step with its exercise and place, or null: nowhere new to prove it is said by silence, never by asking the same again. */
     const placed = (s) => {
       if (s.do === 'teach') {
@@ -494,15 +492,33 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const activity = options.find(fresh) || (s.do === 'prove' ? null : options[0]);
       return activity ? { ...s, activity, place: fresh(activity) || activity.places?.[0] || null } : null;
     };
-    for (const { i: _i, ...s } of ready) {
-      const now = placed(s);
-      if (!now) continue;
-      if (s.do !== 'prove') return now;
-      // a whole that can be proved now proves its parts with it: a part is not asked by itself first
-      const holds = (whole) => { let has = false; spread({ node: whole.node }, (part, { need: n }) => { if (part === s.node && n >= 0.5) has = true; }); return has; };
-      return ready.filter((w) => w.do === 'prove' && holds(w)).map(({ i: _w, ...w }) => placed(w)).find(Boolean) || now;
+    const steps = [];
+    for (const { id } of roots) {
+      // what nothing can be done about here takes nobody's place
+      if (steps.length >= R.consider) break;
+      const n = state.nodes.get(id);
+      if (resting(id)) continue;
+      let s = null;
+      if (!n.own.at(-1).ok) s = placed(follow(state, id, reach));
+      // mended for now: it is proved on a later day, somewhere new
+      else if (dayOf(n.own.at(-1).at) < today && (s = placed(step('prove', id, [id], []))) && dayOf(helpWith(state, id, now)) >= today) s = null;
+      if (s && !resting(s.node)) steps.push(s);
     }
-    return null;
+    // one cause under several difficulties comes first; then what has been begun; then the newest
+    const under = new Map();
+    for (const s of steps) under.set(s.node, (under.get(s.node) || new Set()).add(thingOf(s.path[0])));
+    const rank = { return: 0, teach: 1, ask: 2, prove: 3 };
+    const ready = steps.map((s, i) => ({ ...s, root: s.path[0], under: under.get(s.node).size, i }))
+      .sort((a, b) => b.under - a.under || rank[a.do] - rank[b.do] || a.i - b.i);
+    if (!ready.length) return null;
+    const { i: _i, ...first } = ready[0];
+    if (first.do !== 'prove') return first;
+    // a whole that can be proved now proves its parts with it: a part is not asked by itself first
+    const holds = (whole) => { let has = false; spread({ node: whole.node }, (part, { need: n }) => { if (part === first.node && n >= R.holds) has = true; }); return has; };
+    const whole = ready.find((w) => w.do === 'prove' && holds(w));
+    if (!whole) return first;
+    const { i: _w, ...proof } = whole;
+    return proof;
   }
 
   /** One thing under several open difficulties, and probably missing: what mends most when it is mended. */
@@ -583,5 +599,5 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     return { best: enough && won / rounds >= R.better ? id : null, sure: won / rounds, results: rows.map((r) => ({ id: r.id, n: r.n })) };
   }
 
-  return Object.freeze({ empty, apply, replay, belief, blame, need, next, shared, results, choose, verdict, isOpen: (state, id) => state.open.has(id) });
+  return Object.freeze({ empty, apply, replay, belief, blame, need, next, shared, results, choose, verdict, isOpen: (state, id) => state.open.has(id), settledAt });
 }

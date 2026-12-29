@@ -1,10 +1,10 @@
-/* global URL */
+/* global URL, setTimeout */
 /**
  * What the learning loop is told about Bunki (prototypes/corridor/modules/learning-map.mjs, learning-room.mjs), on Bunki's own
  * dictionary: the record read as evidence, what rests on what, and questions with exactly one right answer.
  */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLearningLoop, parseEvent } from '../prototypes/corridor/modules/learning-loop.mjs';
 import {
   createLearner,
@@ -13,7 +13,8 @@ import {
   loopRow,
   recordEvents,
 } from '../prototypes/corridor/modules/learning-map.mjs';
-import { makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
+import { otherReadings } from '../prototypes/corridor/data/share_alike/other-readings.mjs';
+import { createLearningRoom, makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
 import { rng } from './learning-loop-sim.mjs';
 
 const json = (name) =>
@@ -35,6 +36,10 @@ const words = Object.entries(dict)
   .map(([w, r]) => [w, Number(r.jlpt?.slice(1)) || 0])
   .sort((a, b) => b[1] - a[1])
   .map(([w]) => w);
+const others = (id) =>
+  !Object.hasOwn(dict, id) || otherReadings[id] === ''
+    ? null
+    : (otherReadings[id] || '').split(' ').filter(Boolean);
 const map = createLearningMap({ word, kanji, words, lines: () => 2 });
 const DAY = 86400000;
 const loop = createLearningLoop({ ...map, dayOf: (at) => Math.floor(at / DAY) });
@@ -194,6 +199,16 @@ describe('the record as evidence', () => {
   });
 });
 
+describe('a record nobody meant to write', () => {
+  it('a key with a line break in it is left out, and the rest is read', () => {
+    const rows = [
+      [DAY, 'probe', 'word:電\n話', 1, 0],
+      [DAY + 1, 'probe', 'word:電話', 1, 0],
+    ];
+    expect([...loop.replay(recordEvents({ obslog: rows })).open]).toEqual(['word:電話@reading']);
+  });
+});
+
 describe('the questions', () => {
   const data = { word, kanji, words, soundsIn: map.soundsIn };
   it('have four different answers, one of them right, and no other that would also be right', () => {
@@ -218,6 +233,259 @@ describe('the questions', () => {
   it('never show the answer to a reading: the face is the written form alone', () => {
     const q = makeQuestion('kanji:電=デン@reading', '電話', data, rng(1));
     expect(q).toMatchObject({ face: '電話', mark: '電', right: 'でん' });
+  });
+});
+
+describe('exactly one right answer', () => {
+  const known = { word, kanji, words, soundsIn: map.soundsIn, others };
+  const unknown = { word, kanji, words, soundsIn: map.soundsIn };
+  const ask = (node, place, data, times = 60) => {
+    const roll = rng(4);
+    return Array.from({ length: times }, () => makeQuestion(node, place, data, roll));
+  };
+  const offered = (rows) => new Set(rows.flatMap((q) => q.options));
+
+  it('a reading people do use for the word is never the wrong answer, whether or not the list has loaded', () => {
+    for (const data of [known, unknown]) {
+      expect(offered(ask('kanji:月=つき@reading', '毎月', data))).not.toContain('げつ');
+      expect(offered(ask('word:毎月@reading', 'plain', data))).not.toContain('まいげつ');
+      expect(offered(ask('word:年@reading', 'plain', data))).not.toContain('ねん');
+      expect(offered(ask('word:人@reading', 'plain', data))).not.toContain('にん');
+    }
+  });
+  it('a kanji standing alone is not asked with its own other readings', () => {
+    const own = ['ひと', 'にん', 'じん'];
+    const [reading] = map.soundsIn('人').map((s) => s.as);
+    for (const q of ask(`kanji:人=${reading}@reading`, '人', known))
+      expect(q.options.filter((o) => own.includes(o))).toEqual([q.right]);
+  });
+  it('a word where the kanji is read two ways is no place to ask for either', () => {
+    expect(map.places('kanji:日=ニチ@reading')).not.toContain('日曜日');
+    expect(map.places('kanji:日=ひ@reading')).not.toContain('日曜日');
+    expect(map.readsIn('電話', '電', 'デン')).toBe(true);
+  });
+  it('the mistake people make is still offered where it is a mistake', () => {
+    expect(offered(ask('kanji:生=セイ@reading', '先生', known))).toContain('しょう');
+  });
+  it('no answer carries the marks of a dictionary', () => {
+    for (const q of ask('kanji:音=オン@reading', '音楽', known))
+      expect(q.options.join('')).not.toMatch(/[-‐.]/u);
+  });
+  it('a long word gets a question too', () => {
+    for (const w of ['一生懸命', '発展途上国'])
+      expect(ask(`word:${w}@reading`, 'plain', known, 20)).not.toContain(null);
+  });
+  it('a word written in kana is asked for its meaning, and says so', () => {
+    expect(ask('word:あっさり@card', 'plain', known, 3).map((q) => q.asks)).toEqual([
+      'meaning',
+      'meaning',
+      'meaning',
+    ]);
+    expect(ask('word:電話@card', 'plain', known, 1)[0].asks).toBe('both');
+  });
+});
+
+describe('the room', () => {
+  // just enough of a page to press its buttons
+  class Node {
+    constructor(tag, cls = '', text = '') {
+      Object.assign(this, { tag, className: cls || '', textContent: text || '', kids: [] });
+      this.dataset = {};
+      this.classList = { add: (c) => (this.className += ` ${c}`) };
+    }
+    append(...kids) {
+      this.kids.push(...kids);
+    }
+    addEventListener(_, press) {
+      this.press = press;
+    }
+    get all() {
+      return [this, ...this.kids.flatMap((k) => (k instanceof Node ? k.all : []))];
+    }
+    get said() {
+      return this.all.map((n) => n.textContent).join(' ');
+    }
+  }
+  let page = new Node('main');
+  let focused = '';
+  const real = globalThis.document;
+  beforeAll(() => {
+    globalThis.document = {
+      createElement: (tag) => new Node(tag),
+      getElementById: (id) => {
+        const found = page.all.find((n) => n.id === id && !n.disabled);
+        return found ? { focus: () => (focused = id) } : null;
+      },
+    };
+  });
+  afterAll(() => {
+    globalThis.document = real;
+  });
+  const NOW = 100 * DAY + 3600000;
+  function open(record, over = {}) {
+    const host = {
+      tx: (_, en) => en,
+      el: (tag, cls, text) => new Node(tag, cls, text),
+      button: (_, en, press, id) => Object.assign(new Node('button', '', en), { press, id }),
+      record: () => record,
+      notYet: () => [],
+      save: async (rows) => (record.obslog.push(...rows), true),
+      redraws: 0,
+      redraw: () => {
+        host.redraws += 1;
+        focused = '';
+        page = new Node('main');
+        if (room.active()) room.render(page);
+        else room.door();
+      },
+      leave: () => {},
+      epoch: () => 1,
+      word,
+      kanji: () => kanji,
+      words: () => words,
+      others,
+      sentences: () => [],
+      fetch: async () => [],
+      online: () => true,
+      dayOf: (at) => Math.floor(at / DAY),
+      now: () => NOW,
+      roll: rng(3),
+      whenIdle: (fn) => fn(),
+      ...over,
+    };
+    const room = createLearningRoom(host);
+    return { room, host };
+  }
+  const press = async (id) => {
+    page.all.find((n) => n.id === id).press();
+    await new Promise((done) => setTimeout(done, 0));
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+  const missed = (...rows) => ({
+    revlog: [],
+    obslog: rows.map(([day, w]) => [day * DAY, 'probe', `word:${w}`, 1, 0]),
+  });
+
+  it('never stands still on a word it can make no question for: the next one has its turn', async () => {
+    const strange = '高校; 高等学校';
+    const { room } = open(missed([97, '電話'], [98, strange]));
+    room.door();
+    room.begin();
+    expect(page.said).not.toContain('That’s it for now');
+    expect(page.said).toContain('電');
+    expect(page.said).not.toContain(strange);
+  });
+  it('fetches a few sentences, not everything ever missed', async () => {
+    const many = words.filter((w) => /^\p{Unified_Ideograph}{2}$/u.test(w)).slice(0, 300);
+    const record = {
+      revlog: many.flatMap((w, i) => [
+        [80 * DAY + i, `word:${w}`, 1],
+        [90 * DAY + i, `word:${w}`, 3],
+      ]),
+      obslog: [],
+    };
+    // a question about the bare word has been answered already, so only a sentence is left
+    for (const w of many) record.obslog.push(loopRow(80 * DAY - 1, `word:${w}@card`, true));
+    let fetches = 0;
+    const { room, host } = open(record, { fetch: async () => (fetches += 1) });
+    room.door();
+    await settle();
+    expect(fetches).toBeGreaterThan(0);
+    expect(fetches).toBeLessThanOrEqual(12);
+    expect(host.redraws).toBeLessThanOrEqual(1);
+    room.door();
+    await settle();
+    expect(fetches).toBeLessThanOrEqual(12);
+  });
+  it('names words and kanji as a learner does, and counts only words as words', () => {
+    const record = missed([97, '電話'], [97, '電気']);
+    record.obslog.push(
+      loopRow(98 * DAY, 'kanji:電=デン@reading', false, { place: '電車' }),
+      [98 * DAY + 5, 'confuse', 'word:電気', 'word:電話'],
+      [98 * DAY + 6, 'dojo', 'kanji:電', 1, 'kanji'],
+    );
+    const { room } = open(record);
+    const door = room.door();
+    expect(JSON.stringify([door, room.causes()])).not.toMatch(/[=|@:]\p{L}/u);
+    for (const cause of room.causes()) {
+      expect(cause.words).not.toContain(cause.kanji);
+      expect(cause.words.length).toBeGreaterThan(1);
+    }
+  });
+  it('draws again for everyone who asked while it was reading the record', () => {
+    const waiting = [];
+    let today = 0;
+    const { room, host } = open(missed([98, '電話']), { whenIdle: (fn) => waiting.push(fn) });
+    room.causes({ then: () => (today += 1) });
+    expect(room.door()).toBeNull();
+    for (const fn of waiting) fn();
+    expect([today, host.redraws]).toEqual([1, 1]);
+    expect(room.door()).not.toBeNull();
+  });
+  it('knows which miss was made good and which came after', () => {
+    const at = (day) => day * DAY;
+    const standing = (rows, key, day) => {
+      const { room } = open({ revlog: [], obslog: rows });
+      room.causes();
+      return room.standing(key, at(day));
+    };
+    const meaning = [
+      loopRow(at(90), 'kanji:電@meaning', false),
+      loopRow(at(92), 'kanji:電@meaning', true, { place: '電話' }),
+    ];
+    const reading = [loopRow(at(95), 'kanji:電=デン@reading', false, { place: '電車' })];
+    const mended = [loopRow(at(97), 'kanji:電=デン@reading', true, { place: '電気' })];
+    expect(standing(meaning, 'kanji:電', 90)).toBe('proved');
+    // another ability of the same kanji, missed since
+    expect(standing([...meaning, ...reading], 'kanji:電', 95)).toBe('');
+    expect(standing([...meaning, ...reading], 'kanji:電', 90)).toBe('proved');
+    expect(standing([...reading, ...mended], 'kanji:電', 95)).toBe('proved');
+    // missed in a study deck, which the loop does not read, after it was proved here
+    const proved = [
+      [at(90), 'probe', 'word:電話', 1, 0],
+      loopRow(at(92), 'word:電話@reading', true),
+    ];
+    expect(standing(proved, 'word:電話', 90)).toBe('proved');
+    expect(standing(proved, 'word:電話', 99)).toBe('');
+  });
+  it('keeps the keyboard where the learner goes on from, at every step', async () => {
+    const seen = new Set();
+    for (let seed = 1; seed < 12; seed += 1) {
+      const { room } = open(missed([98, '果物']), { roll: rng(seed) });
+      room.door();
+      room.begin();
+      for (let i = 0; i < 12 && focused !== 'cause-title'; i += 1) {
+        expect(focused).not.toBe('');
+        seen.add(focused);
+        if (focused === 'cause-prompt') {
+          page.all.find((n) => n.className === 'lesson-option').press();
+          await new Promise((done) => setTimeout(done, 0));
+        } else await press(focused);
+      }
+      expect(focused).toBe('cause-title');
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['cause-ask', 'cause-prompt', 'cause-next']));
+  });
+  it('a record read before is not read again from the start while a page is being drawn', () => {
+    const waiting = [];
+    const obslog = Array.from({ length: 4000 }, (_, i) => [
+      50 * DAY + i,
+      'probe',
+      `word:${words[i % 400]}`,
+      i % 3 ? 3 : 1,
+      0,
+    ]);
+    const record = { revlog: [], obslog };
+    const marks = [];
+    const { room } = open(record, { whenIdle: (fn) => waiting.push(fn), notYet: () => marks });
+    room.causes();
+    waiting.pop()();
+    room.causes();
+    expect(waiting).toHaveLength(0);
+    marks.push({ key: 'word:電話', at: 99 * DAY });
+    room.causes();
+    expect(waiting).toHaveLength(1);
+    expect(room.standing('word:電話', 1)).toBe('');
   });
 });
 

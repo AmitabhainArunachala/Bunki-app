@@ -91,6 +91,7 @@ const SHELL = [
   'modules/shape-families.mjs',
   'modules/shape-labels.mjs',
   'data/share_alike/shape-tails.mjs',
+  'data/share_alike/other-readings.mjs',
   'modules/radical-index.mjs',
   'modules/radical-room.mjs',
   'modules/reader-english.mjs',

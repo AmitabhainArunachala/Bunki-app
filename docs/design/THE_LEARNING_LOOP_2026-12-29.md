@@ -14,8 +14,8 @@ person. What differs between two learners is their record; what differs between 
 
 **About the learner.** The record is the only memory. Everything believed about a learner is worked out from their own
 answers, so a withdrawn answer takes its consequences with it, the order in which answers arrive makes no difference,
-and nothing known about one learner reaches another. Help counts as help: a right answer on the day the thing, or a part
-of it, was shown proves nothing. No belief falls because time has passed.
+and nothing known about one learner reaches another. Help counts as help: a right answer on the day the thing was shown,
+by itself, in a part of it or in a word that contains it, proves nothing. No belief falls because time has passed.
 
 **About the difficulty.** When something goes wrong:
 
@@ -35,7 +35,8 @@ nothing about which is better until each has been tried eight times.
 
 - It writes ordinary lesson rows and nothing else: no review grade, no review date.
 - It never says a learner knows or does not know something. It says what was missed and what stands under it.
-- It asks nothing it cannot ask fairly: four different answers, one right, no second one that would also be right.
+- It asks nothing it cannot ask fairly: four different answers, one right. The core dictionary keeps one reading a
+  word, so the others come from the full one (`tools/build-other-readings.mjs`): 毎月 is never asked with both つき and げつ.
 - After three failures in a day a thing is left alone until another day.
 - With nowhere new to ask, it keeps quiet and does not repeat the old question.
 - AI models have no part in it. One could later suggest a relation or write an exercise; the evidence decides.
@@ -68,20 +69,20 @@ cause at random. _Again_ shows the missed card once more.
 | How the pretend learner forgets | Level    | Loop    | Random  | Again   |
 | ------------------------------- | -------- | ------- | ------- | ------- |
 | Words rest on their parts       | beginner | 11 / 3  | 8 / 3   | 7 / 2   |
-|                                 | middle   | 34 / 16 | 24 / 14 | 26 / 11 |
-|                                 | advanced | 74 / 46 | 56 / 44 | 66 / 42 |
-| Half of them do                 | beginner | 16 / 5  | 11 / 5  | 22 / 4  |
-|                                 | middle   | 40 / 20 | 31 / 19 | 46 / 17 |
-|                                 | advanced | 76 / 48 | 60 / 47 | 73 / 46 |
+|                                 | middle   | 34 / 16 | 25 / 14 | 26 / 11 |
+|                                 | advanced | 74 / 47 | 56 / 44 | 66 / 42 |
+| Half of them do                 | beginner | 17 / 5  | 11 / 5  | 22 / 4  |
+|                                 | middle   | 40 / 19 | 30 / 19 | 46 / 17 |
+|                                 | advanced | 76 / 48 | 59 / 47 | 73 / 46 |
 | None do                         | beginner | 27 / 9  | 17 / 9  | 58 / 9  |
-|                                 | middle   | 54 / 26 | 37 / 26 | 71 / 26 |
-|                                 | advanced | 85 / 50 | 63 / 50 | 81 / 50 |
+|                                 | middle   | 54 / 26 | 38 / 26 | 71 / 26 |
+|                                 | advanced | 84 / 50 | 63 / 50 | 81 / 50 |
 | The relations are partly wrong  | beginner | 7 / 3   | 6 / 3   | 7 / 2   |
-|                                 | middle   | 25 / 16 | 21 / 15 | 26 / 11 |
-|                                 | advanced | 64 / 47 | 53 / 46 | 66 / 42 |
-| Answers are noisy               | beginner | 7 / 2   | 8 / 3   | 7 / 2   |
+|                                 | middle   | 24 / 16 | 21 / 14 | 26 / 11 |
+|                                 | advanced | 65 / 47 | 52 / 45 | 66 / 42 |
+| Answers are noisy               | beginner | 8 / 2   | 8 / 3   | 7 / 2   |
 |                                 | middle   | 25 / 14 | 22 / 14 | 26 / 11 |
-|                                 | advanced | 62 / 45 | 53 / 45 | 63 / 42 |
+|                                 | advanced | 63 / 45 | 52 / 44 | 63 / 42 |
 
 - Finding the cause beats picking one at random on practised words in 14 of the 15 rows.
 - Where words rest on their parts, it also beats showing the card again, and it carries over to words never practised.
@@ -89,7 +90,17 @@ cause at random. _Again_ shows the missed card once more.
   ordinary review and does not replace it.
 
 Speed on a record of 65,700 answers, on the build machine: 1.1 s to read it the first time, in a quiet moment, then
-13 ms for one more answer and the next decision (95th percentile). A phone has not been measured.
+10 ms for one more answer and the next decision (95th percentile). A phone has not been measured.
+
+## Checked by a second reader
+
+A separate review of the code found ten faults, all fixed, each with a test that fails without the fix. The worst: a
+right answer could be marked wrong, because the word has another reading; the room could stop at a word it had no
+question for; fifteen misses it could do nothing about silenced it. Afterwards every possible question was made once or
+twice, about 93,000 in all, and none had a second reading of the word among its wrong answers.
+
+One thing is left as it is: seeing the right answer after a question is not counted as help with the next word that
+shares a kanji.
 
 ## Not known
 

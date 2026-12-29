@@ -91,6 +91,11 @@ async function walk(lang) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
+  // the words' other readings: without them the room still asks, but only what cannot have a second right answer
+  let readings = 0;
+  page.on('response', (r) => {
+    if (r.url().includes('/other-readings.mjs') && r.ok()) readings += 1;
+  });
   await page.addInitScript((seed) => {
     const ahead = Number(sessionStorage.getItem('ahead')) || 0;
     const now = Date.now.bind(Date);
@@ -276,6 +281,7 @@ async function walk(lang) {
   );
 
   assert.deepEqual(errors, []);
+  assert.ok(readings > 0, 'the list of other readings is loaded');
   await context.close();
 }
 /** A word that rests on nothing smaller (果物 is read くだもの as a whole): it is taught itself, and then asked in a sentence. */

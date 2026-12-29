@@ -443,6 +443,70 @@ describe('learning to teach', () => {
   });
 });
 
+describe('what a fresh pair of eyes found', () => {
+  const taught = (day, node) => ({
+    id: `t${String((made += 1)).padStart(5, '0')}`,
+    at: day * DAY + made,
+    type: 'taught',
+    node,
+    method: 'show',
+  });
+  const SOUND = 'kanji:電=デン@reading';
+  it('showing a word shows its reading and its kanji: neither is proved the same day', () => {
+    const loop = make();
+    const missed = answer(90, SOUND, false, { place: 'here' });
+    const shown = taught(95, 'word:電話@card');
+    const right = answer(95, SOUND, true, { place: 'there' });
+    expect(loop.isOpen(loop.replay([missed, right]), SOUND)).toBe(false);
+    const state = loop.replay([missed, shown, right]);
+    expect(loop.isOpen(state, SOUND)).toBe(true);
+    // on a later day it counts, and so it does when the teaching is taken back
+    const later = answer(96, SOUND, true, { place: 'far' });
+    expect(loop.isOpen(loop.replay([missed, shown, right, later]), SOUND)).toBe(false);
+    loop.apply(state, { id: 'w1', at: 97 * DAY, type: 'withdrawn', of: shown.id });
+    expect(loop.isOpen(state, SOUND)).toBe(false);
+  });
+  it('the parts of a word that was just shown are not offered as proof that day', () => {
+    const loop = make();
+    const state = loop.replay([
+      answer(90, SOUND, false, { place: 'here' }),
+      answer(91, SOUND, true, { place: 'here' }),
+      taught(95, 'word:電話@card'),
+    ]);
+    expect(loop.next(state, 95 * DAY + 5000)).toBeNull();
+    expect(loop.next(state, 96 * DAY + 5000)).toMatchObject({ do: 'prove', node: SOUND });
+  });
+  it('help from a whole is the same in any order of arrival', () => {
+    const loop = make();
+    const log = [
+      answer(90, SOUND, false, { place: 'here' }),
+      answer(91, 'word:電車@card', false),
+      taught(95, 'word:電話@card'),
+      answer(95, SOUND, true, { place: 'there' }),
+      answer(95, 'word:電車@card', true, { place: 'there' }),
+      taught(96, 'word:電気@card'),
+      answer(97, 'word:電車@card', true, { place: 'far' }),
+    ];
+    const open = (events) => [...events.reduce(loop.apply, loop.empty()).open].sort();
+    const roll = rng(5);
+    const whole = [...loop.replay(log).open].sort();
+    for (let i = 0; i < 60; i += 1) expect(open([...log].sort(() => roll() - 0.5))).toEqual(whole);
+  });
+  it('any number of difficulties nothing can be done about here take nobody’s place', () => {
+    const loop = make({
+      activities: (id) =>
+        id.startsWith('grammar:') ? [] : [{ id: 'ask', guess: 0.05, seconds: 8, places: PLACES }],
+      methods: (id) => (id.startsWith('grammar:') ? [] : [{ id: 'show' }]),
+    });
+    const log = [answer(80, 'word:電話@card', false)];
+    for (let i = 0; i < 40; i += 1) log.push(answer(90, `grammar:g${i}@card`, false));
+    for (let i = 0; i < 40; i += 1) {
+      log.push(answer(85, `grammar:h${i}@card`, false), answer(91, `grammar:h${i}@card`, true));
+    }
+    expect(loop.next(loop.replay(log), 95 * DAY)?.root).toBe('word:電話@card');
+  });
+});
+
 describe('against simulated learners', () => {
   const run = (world, level, policies) =>
     compare({ world, level, learners: 6, policies, from: 150001 });

@@ -1162,6 +1162,7 @@ function cardDepth(node, now = Date.now()) {
  * misses, asked and taught in the lessons room, and told to Today's sky and to Speak. It writes lesson rows and nothing
  * else, so no review date ever moves by it. */
 let learningRoomHere = null;
+let otherReadingsHere = null;
 function learningRoom() {
   return learningRoomHere ||= createLearningRoom({
     tx, el,
@@ -1175,7 +1176,7 @@ function learningRoom() {
     notYet: () => notYetMarks(S),
     save: (rows) => commitStorePatch((latest) => ({ obslog: [...(latest.obslog || []), ...rows] })),
     epoch: () => recordEpoch,
-    redraw: () => { if (['lessons', 'tray'].includes(S.view)) render(); },
+    redraw: () => { if (S.view === 'lessons') render(); },
     leave: () => { render(); window.scrollTo(0, 0); },
     word: (id) => {
       const rec = lookup(id);
@@ -1189,6 +1190,10 @@ function learningRoom() {
       .map((ex) => ({ ja: ex.tokens.map((token) => token.s).join(''), en: ex.en || '' })).filter((ex) => ex.ja.length <= 80)
       .sort((a, b) => !!b.en - !!a.en || a.ja.length - b.ja.length),
     fetch: (id) => ensureBankExamples(id),
+    online: () => navigator.onLine !== false,
+    // a word of the core dictionary that the list does not name has no other reading; '' says the list does not know
+    prepare: () => import('../data/share_alike/other-readings.mjs').then((list) => { otherReadingsHere = list.otherReadings; }),
+    others: (id) => (!otherReadingsHere || !Object.hasOwn(D.dict || {}, id) || otherReadingsHere[id] === '' ? null : (otherReadingsHere[id] || '').split(' ').filter(Boolean)),
     dayOf: (at) => {
       if (!Number.isFinite(at)) return at;
       const day = studyClock(new Date(at));

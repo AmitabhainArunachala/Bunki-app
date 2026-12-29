@@ -15,7 +15,7 @@ import { kanjiSoundsIn } from './kanji-context.mjs';
 export const NEED = Object.freeze({ half: 0.9, sound: 0.7, sense: 0.4, piece: 0.25, both: 0.6, little: 0.25, none: 0.1 });
 
 const ONE_KANJI = /\p{Unified_Ideograph}/u;
-const itemKey = /^(word|kanji|idiom|grammar|particle):(.+)$/su;
+const itemKey = /^(word|kanji|idiom|grammar|particle):([^\n\r\u2028\u2029]+)$/u;
 const kanjiOf = (word) => [...new Set([...word].filter((c) => ONE_KANJI.test(c)))];
 export const itemOf = (node) => node.slice(node.indexOf(':') + 1, node.lastIndexOf('@'));
 export const kindOf = (node) => node.slice(0, node.indexOf(':'));
@@ -139,6 +139,12 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
     }
     return index.get(c) || [];
   };
+  /** Is this kanji read this way in this word, every time it stands there? In 日曜日 it is read にち once and び once, so the
+   * word is no place to ask for either. */
+  function readsIn(w, c, reading) {
+    const here = (soundsIn(w) || []).filter((s) => s.char === c);
+    return here.length > 0 && here.every((s) => s.as === reading);
+  }
   const carriers = new Map();
   /** words this kanji is met in; with a reading, only the ones where it is read that way */
   function places(node) {
@@ -147,7 +153,7 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
       const found = [];
       for (const w of wordsWith(c)) {
         if (found.length >= most) break;
-        if (reading ? soundsIn(w)?.some((s) => s.char === c && s.as === reading) : [...w].length > 1 && word(w)?.r) found.push(w);
+        if (reading ? readsIn(w, c, reading) : [...w].length > 1 && word(w)?.r) found.push(w);
       }
       carriers.set(node, found);
     }
@@ -219,7 +225,7 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
     if (abilityOf(node) === 'reading' && kindOf(node) !== 'kanji' && parts(node).length) return NEED.little;
     return 1 - start();
   };
-  return Object.freeze({ graph: Object.freeze({ parts, start, alone }), activities, methods, soundsIn, places });
+  return Object.freeze({ graph: Object.freeze({ parts, start, alone }), activities, methods, soundsIn, readsIn, places });
 }
 
 /** The state of one learner, kept up with their record. Rows added at the end of a log are added to what is already
@@ -229,12 +235,20 @@ export function createLearner(loop) {
   const longer = (was, is) => is.length >= was.length && (was.length === 0 || (is[0] === was[0] && is[was.length - 1] === was[was.length - 1]) ||
     (JSON.stringify(is[0]) === JSON.stringify(was[0]) && JSON.stringify(is[was.length - 1]) === JSON.stringify(was[was.length - 1])));
   const undoes = (row) => !Array.isArray(row) || row[2] === 0 || (row[1] === 'dojo' && row[3] === 0);
-  return function read(record, extra = {}) {
-    const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
-    const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
-    const other = JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status])]);
-    const grown = last && last.other === other && longer(last.revlog, revlog) && longer(last.obslog, obslog) &&
-      !revlog.slice(last.revlog.length).some(undoes) && !obslog.slice(last.obslog.length).some(undoes);
+  const logs = (record) => [record?.revlog, record?.obslog].map((log) => (Array.isArray(log) ? log : []));
+  const rest = (record, extra) => JSON.stringify([extra.notYet || [], (record?.assessmentLearning?.followups || []).map((f) => [f.id, f.status])]);
+  const adds = (revlog, obslog, other) => !!last && last.other === other && longer(last.revlog, revlog) && longer(last.obslog, obslog) &&
+    !revlog.slice(last.revlog.length).some(undoes) && !obslog.slice(last.obslog.length).some(undoes);
+  /** Would reading this record now take no time to speak of? A long one read from the start takes about a second. */
+  read.quick = (record, extra = {}) => {
+    const [revlog, obslog] = logs(record);
+    return revlog.length + obslog.length < 3000 || adds(revlog, obslog, rest(record, extra));
+  };
+  return read;
+  function read(record, extra = {}) {
+    const [revlog, obslog] = logs(record);
+    const other = rest(record, extra);
+    const grown = adds(revlog, obslog, other);
     let state;
     if (grown) {
       state = last.state;
@@ -246,5 +260,5 @@ export function createLearner(loop) {
     // the logs are copied by their ends only: they are never rewritten in place
     last = { state, other, revlog: revlog.slice(), obslog: obslog.slice() };
     return state;
-  };
+  }
 }

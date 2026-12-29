@@ -18624,7 +18624,7 @@ function todaySkyPicks(dayWord, today, readPick) {
   const room = misses.length && typeof learningRoom === 'function' ? learningRoom() : null;
   for (const cause of room?.causes({ since, then: todayRedrawSky }) || []) add(cause.kanji, 'cause', todaySkyWhy('cause', cause), itemOf(`kanji:${cause.kanji}`));
   for (const miss of misses) {
-    const now = room?.standing(miss.key);
+    const now = room?.standing(miss.key, miss.at);
     if (now !== 'proved') add(label(miss.key), 'missed', todaySkyWhy(now === 'back' ? 'back' : 'missed', miss), itemOf(miss.key));
   }
   // 2 · marked not yet — BOTH marks (X-9). The review room's old まだ (an obslog 'reveal' row,
