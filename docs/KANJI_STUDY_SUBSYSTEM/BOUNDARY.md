@@ -34,8 +34,11 @@ same change.
 | `skip-core.js`, `skip-ui.js`, `skip-ui.css`                              | Finding a kanji by its shape code (SKIP)                                                |
 | `kanji-world-encounter.mjs`, `kanji-world-encounter.css`, `kanji-world/` | The one picture lesson of 門: `rajomon-content.json` and `rajomon-r1.png`               |
 
-Still in the old main file, `corridor.js`, are the finder, the screens of the course, the family and structure panels and
-the writing room. They belong to the module and are to move.
+Not yet in files of the module are the finder, the screens of the course, the family and structure panels and the writing
+room. They belong to it and are to move. Today they stand in two files, so look in both. `corridor.js`, the old main file,
+holds the larger part. `modules/worlds.mjs`, which was cut out of it on 6 November, holds the rest: the results and the
+drawing pad of the finder, the way into the course and its quests, the opening of the family and structure panels, and the
+page of a kanji with its strokes. It belongs to the ring of modules that import the main file, so the module may not load it.
 
 ## What it may borrow
 
@@ -44,10 +47,13 @@ strokes, radicals and words, two helpers for kana and for related words, the two
 inside a word, the brush's ink, and the names and sounds of the Living World. The old main file is never on it, nor is
 any file of the ring of modules that import the main file.
 
+One of the sources has a licence of its own: the drawn strokes in `data/arphic_copyleft/animcjk/`, under the Arphic Public
+License. An app that takes the module along has to take the licence text along with them.
+
 ## The port
 
-`posterHost()` in `corridor.js` gives the Wall these 16 methods. The Wall asks for nothing else, except at the places
-named below.
+`posterHost()` in `corridor.js` gives the Wall these 16 methods. The Wall asks for nothing else, except for what stands
+under "What crosses the boundary today".
 
 | Method                   | What the module gets from it                                                                 |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
@@ -75,12 +81,17 @@ opens the Wall again as it was, `open({ restoreSnapshot: true })`. The Wall does
 
 - `poster/poster-app.mjs` loads `corridor.js` itself, late, to open the writing room (row W01 of the scoreboard).
 - The same file reads the sky's global name, `window.__SKY__`, at six places (row W02).
+- The same file reads the page it lies on: the body's `data-view` (which screen is behind the Wall, and whether it has
+  changed), the body's class `ui-bi` (the language), the document's `data-theme` (the look), and whether `#stroke-page` or an
+  open `dialog.lw-dialog` lies over it. No row asks for these.
 
-Both are to go through the port. Then the Wall can stand in a page of its own.
+The first two are to go through the port. A page of its own has to give the Wall the third, or the Wall takes its defaults:
+Japanese, the plain paper, and nothing over it.
 
 ## How this paper stays true
 
 The check `scripts/prototype/kanji-checks/P01.mjs` reads both papers and the code: every listed file is on disk, every
 file of the module's folder is listed, a module named for kanji is on one of the two lists, and the port is what
 `posterHost()` returns. It runs in the required check. Whoever adds a file to the module or a method to the port adds it
-here in the same change.
+here in the same change. What a file fetches by an address while it runs the check does not see: that goes onto the list
+`shared` by hand.
