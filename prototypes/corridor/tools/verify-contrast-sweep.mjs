@@ -473,6 +473,13 @@ const IN_PAGE = () => {
       const value = bs.getPropertyValue(name).trim();
       if (value) pigments.push({ name: `role ${name}`, value, colour: colourOf(value) });
     }
+    // the two pigments of an article's own picture, and the one surface printed from them: the page's ground behind an
+    // article (depth.css, print section 6; print-look.mjs hands them over). John, 2026-11-11: "the articles are fine as
+    // they are!" 朱 grinds its own printed vermilion into them (--sky-a, --sky-b: each a mix of two of its pigments). On
+    // every other surface, and on that one without a picture, they are no pigments of the world.
+    const cover = root.hasAttribute('data-cover') && body.dataset.view === 'reader'
+      ? [...['--cover-a', '--cover-b'].map((name) => ({ name, colour: colourOf(root.style.getPropertyValue(name).trim()) })),
+        ...(root.dataset.theme === 'shu' ? ['--sky-a', '--sky-b'].map((name) => ({ name, colour: colourOf(getComputedStyle(body).getPropertyValue(name).trim()) })) : [])] : [];
     const page = colourOf('var(--color-page, var(--page, var(--ground)))');
     const bodyBg = getComputedStyle(body).backgroundColor;
     // painted layers: every element (and its ::before/::after) that reaches the viewport
@@ -568,6 +575,25 @@ const IN_PAGE = () => {
       }
       return 'doc';
     };
+    // a fixed control that stands on an overlay (Notes in the head over an open word's page) is not under it: across its
+    // whole band the control, or a part of the page that holds it and not the overlay, is met before the overlay is
+    const standsOver = (el, o, band) => scrollerOf(el) === 'fixed' && [band.top + 0.25, (band.top + band.bottom) / 2, band.bottom - 0.25].every((y) =>
+      [0, 1 / 4, 1 / 2, 3 / 4, 1].every((f) => {
+        const hits = document.elementsFromPoint(band.left + 0.5 + (band.right - band.left - 1) * f, y);
+        const first = hits.findIndex((h) => h === el || el.contains(h) || (h.contains(el) && !h.contains(o.el)));
+        const over = hits.findIndex((h) => o.el.contains(h));
+        return first >= 0 && (over < 0 || first < over);
+      }));
+    const wordPage = document.getElementById('sheet');
+    const behindPage = (el, q) => {
+      if (!wordPage || wordPage.contains(el) || onBar(el) || layerOf(el)) return false;
+      const y = (q.top + q.bottom) / 2;
+      return [q.left + 2, (q.left + q.right) / 2, q.right - 2].every((x) => {
+        const hits = document.elementsFromPoint(x, y), page = hits.findIndex((h) => wordPage.contains(h) && !onBar(h));
+        const mine = hits.findIndex((h) => h === el || el.contains(h));
+        return page >= 0 && (mine < 0 || page < mine);
+      });
+    };
     const meets = (e, b) => e.left < b.right && e.right > b.left && e.top < b.bottom && e.bottom > b.top;
     // text runs
     const texts = [];
@@ -623,6 +649,9 @@ const IN_PAGE = () => {
       for (const q of rects) {
         const entry = { line: q.line, rect: { left: q.left, top: q.top, right: q.right, bottom: q.bottom }, native: native[q.line] };
         const open = own || (q.top >= openTop - 0.5 && q.bottom <= openBottom + 0.5);
+        // a line of the room under an open word's page: where the bars are looked through, that page stands over its whole
+        // midline, so it is as covered under the foot bar's edge as it is in the open area, and no scroll brings it out
+        if (!open && behindPage(el, q)) { lines.push({ ...entry, state: 'occluded' }); continue; }
         if (!open) { lines.push({ ...entry, state: 'wait', why: 'outside the open area', need: q.top < openTop ? q.top - openTop - 12 : q.bottom - openBottom + 12 }); continue; }
         const ys = (q.top + q.bottom) / 2;
         const mids = [q.left + 2, (q.left + q.right) / 2, q.right - 2].map((x) => document.elementFromPoint(x, ys));
@@ -632,7 +661,7 @@ const IN_PAGE = () => {
         // overlay's shadow (past its box) is not obscured and is read here as before; it is listed (shaded). Where a line
         // is moved, its new place must clear the whole painted extent, shadow included (clearSpans)
         const foreignLayers = layers.filter((o) => o !== mine && !o.el.contains(el));
-        const blockers = foreignLayers.filter((o) => meets(o.rect, band)).map((o) => ({ layer: o.id, sel: o.sel, rect: o.rect, extent: o.extent }));
+        const blockers = foreignLayers.filter((o) => meets(o.rect, band) && !standsOver(el, o, band)).map((o) => ({ layer: o.id, sel: o.sel, rect: o.rect, extent: o.extent }));
         const shaded = foreignLayers.filter((o) => !meets(o.rect, band) && meets(o.extent, band)).map((o) => o.sel);
         const cols = Math.max(3, Math.min(24, Math.ceil((band.right - band.left) / 6))), foreign = [];
         for (const y of [band.top + 0.25, (band.top + band.bottom) / 2, band.bottom - 0.25]) for (let i = 0; i < cols; i++) {
@@ -681,7 +710,7 @@ const IN_PAGE = () => {
     }).filter(Boolean);
     probe.remove();
     return {
-      pigments, page, bodyBg, paints, texts, figures: figureRects, kanji, open: { top: openTop, bottom: openBottom },
+      pigments, cover, page, bodyBg, paints, texts, figures: figureRects, kanji, open: { top: openTop, bottom: openBottom },
       bars: bars.map((b) => ({ sel: b.sel, top: b.top, rect: b.rect, shade: b.shade })),
       overlays: layers.map((o) => ({ layer: o.id, sel: o.sel, part: parts.includes(o), rect: o.rect, extent: o.extent })), fixedOther,
       scroll: window.__sweep.scrollState(),
@@ -705,11 +734,15 @@ const IN_PAGE = () => {
     if (!style) {
       style = document.createElement('style');
       style.id = 'sweep-hide';
-      style.textContent = `*, *::before, *::after, *::marker, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important;
+      // The ground is read with no letter on it, so this rule has to reach every letter. The head's own sheet (bars.css) names
+      // its ink with !important inside a layer, and there the first layer wins over the later ones and over every rule that
+      // stands in no layer, whatever the selectors: said outside a layer, this rule left the names in the head on the ground
+      // shot and compared their ink with itself (1:1). So it is the page's first layer.
+      style.textContent = `@layer sweep-hide { *, *::before, *::after, *::marker, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important;
         text-shadow: none !important; caret-color: transparent !important; text-decoration-color: transparent !important;
         -webkit-text-stroke-color: transparent !important; transition: none !important; }
-        svg text, svg tspan { fill: transparent !important; stroke: transparent !important; }`;
-      document.head.append(style);
+        svg text, svg tspan { fill: transparent !important; stroke: transparent !important; } }`;
+      document.head.prepend(style);
     }
   };
   /** One layer of one painted surface, drawn alone at its own size over its own base (C4). */
@@ -1002,6 +1035,7 @@ const STEPS = {
   async words(page) {
     await page.locator('#tab-words').click();
     await page.locator('.search-page').first().waitFor({ timeout: 10000 });
+    await webAtRest(page);
     await page.evaluate(() => { document.activeElement?.blur?.(); scrollTo(0, 0); }); await settle(page, 600);
   },
   async me(page) {
@@ -1068,6 +1102,30 @@ const STEPS = {
     await resting(page); await settle(page, 300);
   },
 };
+/** The word web is drawn once more when its example sentence arrives (corridor.js wwWatchPassages: a look every 1.8 s, five
+ * at the most), which replaces every one of its nodes. It is read once that has happened, or can no longer happen. */
+async function webAtRest(page) {
+  await page.waitForFunction(() => !document.querySelector('.ww .ww-nodes') || document.querySelector('.ww .ww-n-passage'), null, { timeout: 10000 }).catch(() => {});
+}
+/** C5 where the shelf stands without a key-kanji sheet. Every story has a picture of its own by now, and the sheet is what a
+ * story shows when its picture does not come (worlds.mjs storyPicture). So it is met as a learner meets it: the shelf is
+ * opened with its pictures out of reach, the first sheet is brought onto the glass and judged by the same rule. */
+async function kanjiWithoutPictures(context, world) {
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(IN_PAGE);
+    await page.route('**/data/articles/pictures/**', (route) => route.abort());
+    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`); await ready(page);
+    const sheet = page.locator('.story-picture.is-kanji').first();
+    for (let turn = 0; turn < 40 && !(await sheet.count()); turn += 1) { await page.evaluate(() => scrollBy({ top: innerHeight * 0.8, behavior: 'instant' })); await delay(200); }
+    if (!(await sheet.count())) return [];
+    await sheet.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' })); await settle(page, 600);
+    const data = await page.evaluate(([owned, inks]) => window.__sweep.collect(owned, [], inks), [OWNED, INKS]);
+    await page.evaluate(() => window.__sweep.hide(true));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    return analyse(world, 'shelf', data, decodePng(await page.screenshot({ type: 'png' })), []).kanji;
+  } finally { await page.close(); }
+}
 async function resting(page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -1284,6 +1342,7 @@ function analyse(world, state, data, shot, bands) {
   const out = { world, state, pairs: [], unresolved: [], occluded: 0, figures: [], roots: [], banding: [], kanji: [], muddy: [] };
   const pigments = data.pigments.map((p) => ({ name: p.name, ...parseColour(p.colour) })).filter((p) => Number.isFinite(p.r) && p.a > 0);
   out.pigmentCount = pigments.length;
+  const cover = (data.cover || []).map((p) => ({ name: p.name, ...parseColour(p.colour) })).filter((p) => Number.isFinite(p.r) && p.a === 1);
   const page = parseColour(data.page);
   // C1 text
   for (const t of data.texts) {
@@ -1336,7 +1395,7 @@ function analyse(world, state, data, shot, bands) {
     if (p.owned) { const c = parseColour(p.bg); if (c && c.a > 0) stopsOf.push(c); }
     for (const c of stopsOf) {
       if (c.a === 0) continue;
-      const verdict = rooted(c, pigments);
+      const verdict = rooted(c, cover.length >= 2 && /^html > body[^ ]*::before$/.test(p.sel) ? [...pigments, ...cover] : pigments);
       if (!verdict.ok) out.roots.push({ sel: p.sel, ok: false, colour: hex(c), nearest: verdict.via, off: Math.round(verdict.d * 10) / 10 });
     }
   }
@@ -2196,7 +2255,9 @@ try {
       }
       if (onlyStates?.includes('shelf') || !onlyStates) {
         const ks = report.results.filter((r) => r.engine === engine && r.world === world && r.state === 'shelf');
-        check(`${world}/shelf.C5-present`, `${world}: the shelf's first screen shows a key-kanji sheet`, ks.some((r) => r.kanji.length > 0), ks.map((r) => r.kanji.length));
+        const stood = ks.flatMap((r) => r.kanji), met = stood.length ? stood : await kanjiWithoutPictures(context, world);
+        check(`${world}/shelf.C5-present`, `${world}: a story without its picture shows its key-kanji sheet on the shelf, in its wash and read at ≥ 4.5:1`,
+          met.length > 0 && met.every((k) => k.ok), { onTheFirstScreen: stood.length, pictures: stood.length ? 'served' : 'out of reach', sheets: met });
       }
       check(`${world}.page-errors`, `${world}: no page errors`, errors.length === 0, errors.slice(0, 6));
       await context.close();
