@@ -43092,9 +43092,9 @@ function layerPathFor(view = S.view) {
  * also takes back, and only that: a child hidden for its own reasons keeps them. */
 const layerHidden = new WeakMap();
 function applyLayerLaw(root) {
-  const live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu' : S.stack.length ? 'sheet'
-    // the kanji Wall covers a room down to its tabs; over the sky the gate in the middle of the Wall is the app's own
-    : S.view !== 'drift' && root.querySelector('html[data-poster-open] *') ? 'primary-tabs' : null;
+  const live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu'
+    // the kanji Wall covers a page or a room down to its tabs; over the sky the gate in its middle is the app's own
+    : (S.stack.length || S.view !== 'drift') && root.querySelector('html[data-poster-open] *') ? 'primary-tabs' : S.stack.length ? 'sheet' : null;
   for (const child of root.children) {
     const was = layerHidden.get(child);
     if (!live || child.id === live) {
