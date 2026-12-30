@@ -1,0 +1,8 @@
+{
+  "row": "R18",
+  "surface": "No screen of its own. The learner walk, scripts/prototype/learner-walk.mjs, begins with the first screen a person gets.",
+  "data": "The app's own choice of its first screen, prototypes/corridor/sky/mount.mjs, asked as a person's browser would ask.",
+  "action": "Nothing changes for a learner. A button that lies under another on the real first screen turns the walk red before anybody is shown the build.",
+  "record": "Nothing is written.",
+  "test": "The step first-screen of the learner walk, part of the required check; scripts/prototype/kanji-checks/R18.mjs proves that the step looks at the screen that is served"
+}

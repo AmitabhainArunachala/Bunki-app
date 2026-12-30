@@ -1,0 +1,8 @@
+{
+  "row": "D04",
+  "surface": "The first screen a person gets, the star sky: the column of characters at its right edge, whose last one (表) leads to the Kanji Wall.",
+  "data": "None. It is about two buttons: the seal 表 of the sky and the sign that reports a fault.",
+  "action": "A press on 表 opens the Kanji Wall. The report sign stands under the column and no longer over its last character.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/D04.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check; also the step first-screen of scripts/prototype/learner-walk.mjs"
+}
