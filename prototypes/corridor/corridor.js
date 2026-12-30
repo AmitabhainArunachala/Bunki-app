@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
+import { courseUnitFoot, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
@@ -21511,12 +21511,7 @@ function renderKanjiCourse(main) {
     main.append(repair);
   }
   main.append(button('kanji-course-retake', '最初から試す', 'Try the full unit again', () => start('check')));
-  main.append(el('p', 'fine', tx('カードにする場合は全項目を開き、そこで保存を選びます。', 'To add a review card, open its full entry and choose Save there.')));
-  for (const target of unit.targets) {
-    const row = button(`kanji-course-result-${target.id}`, target.kanji, target.kanji,
-      () => go(kanjiCourseEntryNode(visit, target, 'kanji'), { invoker: row }), 'chip');
-    main.append(row);
-  }
+  courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode });
 }
 /** A lesson's word as its page prints it, with what its speaker says (voice-layer.mjs, lesson-word): the readings the lesson
  * teaches, or a kana word as it stands; with neither, no speaker. */

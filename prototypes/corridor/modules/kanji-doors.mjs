@@ -45,3 +45,13 @@ export function kanjiSittingDone(sitting, reviews, tx) {
   return tx(`漢字の練習おわり — ${n} 字${more ? `（${reviews} 回）` : ''}`,
     `Session done — ${n} kanji${more ? `, ${reviews} reviews` : ''}`);
 }
+
+/** The foot of a finished unit of the kanji course: how its kanji come into Review, and a door to each kanji's page. */
+export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode }) {
+  main.append(el('p', 'fine', tx('カードにする場合は全項目を開き、そこで保存を選びます。', 'To add a review card, open its full entry and choose Save there.')));
+  for (const target of unit.targets) {
+    const row = button(`kanji-course-result-${target.id}`, target.kanji, target.kanji,
+      () => go(kanjiCourseEntryNode(visit, target, 'kanji'), { invoker: row }), 'chip');
+    main.append(row);
+  }
+}
