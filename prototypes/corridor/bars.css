@@ -478,9 +478,6 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
 body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
   inset: auto calc(var(--bars-sign-in, 4px) + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + var(--bars-sign-up, 4px)) auto !important;
 }
-/* The sky has a column of seals at that same edge, down to the stations: its last one, the way to the Wall, lay under the
-   sign. The column now ends above the sign, by the sign's own height (read in sky/star6/sky-web.js). */
-body:not(.zen).has-primary-tabs[data-view='drift'] { --bars-sign-room: 44px; }
 /* On one's own texts a card has a bar of its own that stands still above the stations, as wide as the window up to
    940: a line that ends in a key's name, then Show answer, or the four grades. Just above the stations the sign lay
    over the end of that button and of the fourth grade. It stands in the bar's first line, at its end: its 44 by 44

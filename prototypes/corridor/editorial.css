@@ -4278,6 +4278,9 @@ html[data-room='door'] body.ginga #drift-layer #hint {
 body.ginga:not(.ui-bi) #drift-layer #hint { font-style: normal; font-family: var(--serif, serif); }
 /* the first screen's five tabs (tighten pass 2026-11-10): the invitation stands above them, never under */
 body.ginga.has-primary-tabs #drift-layer #hint { bottom: calc(var(--primary-tabs-height, 60px) + 12px); }
+/* The sky's column of seals stands at the same edge as the report sign (placed in bars.css), and its last seal, the way to
+   the Wall, lay under it. The column now ends above the sign, by the sign's own height (read in sky/star6/sky-web.js). */
+body:not(.zen).has-primary-tabs[data-view='drift'] { --bars-sign-room: 44px; }
 /* (b) the torii and the bug are seals of the family: a hairline square on thin paper, no lift */
 html[data-room='door'] body.ginga #ginga-symbol.nav-symbol {
   background: transparent;
