@@ -1455,6 +1455,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   height: 46px; border-radius: 6px; border: 1px solid var(--kp-line);
   background: var(--kp-card); color: var(--kp-ink); cursor: pointer;
+  content-visibility: auto; /* 1級 has 2,497 of them, and thirty are in view */
 }
 .kp-at-pcell:hover { border-color: var(--kp-shu); }
 .kp-at-pcell.is-cur { border: 2px solid var(--kp-shu); background: color-mix(in srgb, var(--kp-shu) 10%, var(--kp-paper)); }
