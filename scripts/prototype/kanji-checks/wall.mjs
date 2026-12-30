@@ -7,18 +7,20 @@ import '../../../tools/one-clock.mjs';
 const DAY = 24 * 3600e3;
 export const PRACTICE_KEY = 'bunki.poster.practice.v1';
 
-/** An invented learner's record. Each group is a string of kanji:
- *  due       their review day has come
+/** An invented learner's record, made today or so many days ago with no answer given since. Each group holds kanji:
+ *  due       their review day has come; they come back after six days (dueLearning: after one, dueStrong: after sixty)
  *  learning  answered once, back tomorrow
  *  growing   back in eight days
  *  strong    back in sixty days
  *  resting   the learner let them rest
  *  started   in Review and never answered yet
  *  saved     saved, not in Review */
-export function wallLearner(groups) {
-  const now = Date.now();
+export function wallLearner(groups, daysAgo = 0) {
+  const now = Date.now() - daysAgo * DAY;
   const cards = {
     due: [6, -1],
+    dueLearning: [1, -1],
+    dueStrong: [60, -1],
     learning: [1, 1],
     growing: [8, 8],
     strong: [60, 60],

@@ -1,5 +1,5 @@
 /** L02 · level-view-from-existing-counts. On the Wall a learner opens one view of the twelve levels and sees for each how
- * many kanji it has, how many of them are in Review, and how those stand: due, learning, growing, strong.
+ * many kanji it has, how many of them are in Review, how many of those are due, and how they stand: learning, growing, strong.
  *
  * What a change must give this check:
  *   data-act="open-levels"   the control that opens the view; it can be seen on the Wall, or in one of its menus or trays
@@ -9,8 +9,13 @@
  * The numbers are read as they stand on the screen.
  * How it could be true for nothing: zeros, or numbers from a tally of its own. So the record is invented with kanji in
  * every state on five levels, and the numbers have to be those of the app's own answer about each kanji,
- * getKanjiStanding, sorted by the Wall's tiers: due when it can be served now, strong from 21 days, growing from 4,
- * learning before that. Kanji that are saved and not started are in no count.
+ * getKanjiStanding, sorted by the steps of the Wall's tiers: strong from 21 days, growing from 4, learning before that,
+ * and due when it can be served now. Kanji that are saved and not started are in no count.
+ * No number falls with time. A kanji that falls due keeps its step, so due stands beside the three steps and not in the
+ * place of one, and the steps together are the kanji in Review. The same learner is looked at once more thirty days later
+ * with no answer given in between: only the number that is due may have changed.
+ * (Until 30 December 2026 this check asked for the tiers one beside the other. There a kanji leaves "strong" on the day it
+ * falls due, and the number drops although nothing was forgotten.)
  * The view may not judge. One level of the record is strong to its last kanji: its row has to look like every other, and
  * no word of the view may say done, passed or how many percent. And the count of places that judge the learner
  * (scripts/ci/four-walls.mjs) may not be higher than at the ground. */
@@ -69,34 +74,58 @@ export const check = {
     [...table.chars].forEach((char, at) => sets[order[table.tiers[at] - 1]].push(char));
     const part = (level, from, to) => sets[level].slice(from, to);
     const groups = {
-      strong: [...sets['10級'], ...part('9級', 0, 3), ...part('2級', 0, 1)],
+      strong: [...sets['10級'].slice(5), ...part('9級', 0, 3), ...part('2級', 0, 1)],
+      dueStrong: [...part('10級', 0, 5), ...part('8級', 5, 9)],
+      dueLearning: [...part('5級', 8, 11)],
       due: [...part('9級', 3, 8), ...part('8級', 0, 2), ...part('準2級', 4, 7)],
       growing: [...part('9級', 8, 12), ...part('5級', 0, 6)],
       learning: [...part('9級', 12, 14), ...part('8級', 2, 5)],
       started: [...part('5級', 6, 8)],
       saved: [...part('9級', 14, 24), ...part('2級', 1, 9)],
     };
-    const tally = (level) => {
+    const tally = (level, later = false) => {
       const count = (...names) =>
         names.flatMap((name) => groups[name]).filter((one) => sets[level].includes(one)).length;
+      const steps = {
+        learning: count('learning', 'started', 'dueLearning'),
+        growing: count('growing', 'due'),
+        strong: count('strong', 'dueStrong'),
+      };
       return {
         total: sets[level].length,
-        review: count('strong', 'due', 'growing', 'learning', 'started'),
-        due: count('due'),
-        learning: count('learning', 'started'),
-        growing: count('growing'),
-        strong: count('strong'),
+        review: steps.learning + steps.growing + steps.strong,
+        due: count('due', 'dueStrong', 'dueLearning', ...(later ? ['growing', 'learning'] : [])),
+        ...steps,
       };
     };
 
-    const { page } = await openWall(t, { record: wallLearner(groups) });
-    const door = page.locator('#bunki-poster-root [data-act="open-levels"]').first();
+    /** The Wall as this learner meets it so many days after the record was made, and the control that opens the view. */
+    const visit = async (days) => {
+      const { page } = await openWall(t, { record: wallLearner(groups, days) });
+      return { page, door: page.locator('#bunki-poster-root [data-act="open-levels"]').first() };
+    };
+    const view = async ({ page, door }) => {
+      if (!(await door.isVisible())) {
+        const menu = await door.evaluate((node) => {
+          const pop = node.closest('.kp-pop, .kp-tray');
+          return pop?.id
+            ? `[aria-controls="${pop.id}"]`
+            : `[data-pop="${pop?.dataset.el?.replace('pop-', '')}"]`;
+        });
+        await page.locator(`#bunki-poster-root ${menu}`).first().tap();
+      }
+      await door.tap();
+      await page.locator('#bunki-poster-root [data-el="levels"]').waitFor({ state: 'visible' });
+      return page.evaluate(read);
+    };
+
+    const today = await visit(0);
     const judged =
       now > was ? `; places that judge the learner: ${was} at the ground, ${now} now` : '';
-    if (!(await door.count()))
+    if (!(await today.door.count()))
       return { ok: false, saw: `no control on the Wall opens a view of the levels${judged}` };
     // the invented record says what it is meant to, by the app's own answer
-    const stands = await page.evaluate(() =>
+    const stands = await today.page.evaluate(() =>
       Object.fromEntries(
         globalThis.__BUNKI_POSTER__.data.items
           .filter(({ kanjiStudy }) => kanjiStudy.enrolled)
@@ -106,6 +135,8 @@ export const check = {
     const tiers = {
       strong: 'mastered',
       due: 'due',
+      dueStrong: 'due',
+      dueLearning: 'due',
       growing: 'growing',
       learning: 'learning',
       started: 'learning',
@@ -113,20 +144,8 @@ export const check = {
     for (const [group, tier] of Object.entries(tiers))
       for (const one of groups[group])
         if (stands[one] !== tier) throw new Error(`${one} was to be ${tier} and is ${stands[one]}`);
-
-    if (!(await door.isVisible())) {
-      const menu = await door.evaluate((node) => {
-        const pop = node.closest('.kp-pop, .kp-tray');
-        return pop?.id
-          ? `[aria-controls="${pop.id}"]`
-          : `[data-pop="${pop?.dataset.el?.replace('pop-', '')}"]`;
-      });
-      await page.locator(`#bunki-poster-root ${menu}`).first().tap();
-    }
-    await door.tap();
-    await page.locator('#bunki-poster-root [data-el="levels"]').waitFor({ state: 'visible' });
-    const { rows, text } = await page.evaluate(read);
-    await t.shot(page);
+    const { rows, text } = await view(today);
+    await t.shot(today.page);
 
     const faults = [];
     if (rows.map(({ level }) => level).join() !== order.join())
@@ -140,15 +159,19 @@ export const check = {
       );
     const unseen = rows.filter(({ named, shown }) => !named || !shown).map(({ level }) => level);
     if (unseen.length) faults.push(`rows without their level's name: ${some(unseen)}`);
-    for (const { level, counts } of rows) {
-      if (!sets[level]) continue;
-      const truth = tally(level);
-      const wrong = COUNTS.filter((one) => counts[one] !== truth[one]);
-      if (wrong.length)
-        faults.push(
-          `${level}: ${wrong.map((one) => `${one} ${counts[one] ?? 'missing'} for ${truth[one]}`).join(', ')}`,
-        );
-    }
+    const compare = (seen, later) => {
+      for (const { level, counts } of seen) {
+        if (!sets[level]) continue;
+        const truth = tally(level, later);
+        const wrong = COUNTS.filter((one) => counts[one] !== truth[one]);
+        if (wrong.length)
+          faults.push(
+            `${level}${later ? ' thirty days later' : ''}: ${wrong.map((one) => `${one} ${counts[one] ?? 'missing'} for ${truth[one]}`).join(', ')}`,
+          );
+      }
+    };
+    compare(rows, false);
+    compare((await view(await visit(30))).rows, true);
     const makes = new Set(rows.map(({ make, words }) => `${make} ${words}`));
     if (makes.size > 1)
       faults.push('a level that is strong throughout, or empty, looks different from the others');
