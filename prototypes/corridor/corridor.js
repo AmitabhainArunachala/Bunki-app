@@ -39,7 +39,7 @@ import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, qu
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
-import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, navStation, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
+import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, navStation, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayDetail, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
@@ -18774,13 +18774,6 @@ function todayOpenUniverse(from) {
 /** Today's line (S, John 2026-10-16: "i hate the plus symbols above the artile and word box. the box in general is bad
  * taste"): two plain lines on the page and no box — the cards waiting (#review-start, the one door into today's review,
  * built by renderTray) and today's reading — each under a hairline, in the house's type, the room's arrow at its end. */
-const TODAY_DETAIL_KEY = 'bunki-today-detail';
-/** "3 due · 15 new" from [n, ja, en] parts, every zero left out ('' when all are zero): a count of zero
- * is not printed (tighten pass, 2026-11-10). Today's Decks row and Learn's Decks head read it. */
-function countsLine(parts, sepJa = '・', sepEn = ' · ') {
-  const shown = parts.filter(([n]) => n > 0);
-  return tx(shown.map(([n, ja]) => `${ja} ${n}`).join(sepJa), shown.map(([n, , en]) => `${n} ${en}`).join(sepEn));
-}
 /** Today's record drawer (tighten pass, John 2026-11-10: "keep what works, clean up all the noise"): the decks,
  * bookmarks, saved notes, sync, backup and the note to the builder, folded into one closed row at the foot of
  * the same page, every id inside unchanged. Once opened it stays open for the session; a door that lands inside
@@ -18798,35 +18791,6 @@ function renderTodayRecord() {
     if (!fold.open) S.todayDetailHeld = false;
   });
   return fold;
-}
-/** The deck room, folded under the line: the counts, the forecast, the deck rows, the doors and
- * the pace. Open by default; a learner who folds it finds it folded next time (this device only). */
-function renderTodayDetail(today) {
-  const section = el('section', 'today-detail');
-  section.id = 'today-detail';
-  let open = true;
-  try { open = localStorage.getItem(TODAY_DETAIL_KEY) !== 'closed'; } catch { /* storage may be blocked */ }
-  open ||= S.todayDetailHeld;
-  const toggle = el('button', 'today-detail-toggle');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-controls', 'today-detail-body');
-  toggle.setAttribute('aria-expanded', String(open));
-  toggle.append(el('span', 'today-detail-name', tx('デッキ', 'Decks')));
-  const sum = today ? countsLine([[today.new.length, '新規', 'new'], [today.learn.length, '学習', 'learning'], [today.review.length, '復習', 'due']]) : '';
-  if (sum) toggle.append(el('span', 'today-detail-sum', sum));
-  toggle.append(el('i', 'today-detail-caret'));
-  const body = el('div', 'today-detail-body');
-  body.id = 'today-detail-body';
-  body.hidden = !open;
-  toggle.addEventListener('click', () => {
-    const next = body.hidden;
-    S.todayDetailHeld = false;
-    body.hidden = !next;
-    toggle.setAttribute('aria-expanded', String(next));
-    try { localStorage.setItem(TODAY_DETAIL_KEY, next ? 'open' : 'closed'); } catch { /* per-device convenience only */ }
-  });
-  section.append(toggle, body);
-  return { section, body };
 }
 /** The entry sheet's one capture button, named once: Today's empty state quotes this same label,
  * so the two can never disagree about what the button is called (round 4 review, LABELS.md). One verb

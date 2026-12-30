@@ -712,6 +712,43 @@ function renderTodayLine(door, read, deckDoor) {
   return line;
 }
 
+const TODAY_DETAIL_KEY = 'bunki-today-detail';
+/** "3 due · 15 new" from [n, ja, en] parts, every zero left out ('' when all are zero): a count of zero
+ * is not printed (tighten pass, 2026-11-10). Today's Decks row and Learn's Decks head read it. */
+function countsLine(parts, sepJa = '・', sepEn = ' · ') {
+  const shown = parts.filter(([n]) => n > 0);
+  return tx(shown.map(([n, ja]) => `${ja} ${n}`).join(sepJa), shown.map(([n, , en]) => `${n} ${en}`).join(sepEn));
+}
+/** The deck room, folded under the line: the counts, the forecast, the deck rows, the doors and
+ * the pace. Open by default; a learner who folds it finds it folded next time (this device only). */
+function renderTodayDetail(today) {
+  const section = el('section', 'today-detail');
+  section.id = 'today-detail';
+  let open = true;
+  try { open = localStorage.getItem(TODAY_DETAIL_KEY) !== 'closed'; } catch { /* storage may be blocked */ }
+  open ||= S.todayDetailHeld;
+  const toggle = el('button', 'today-detail-toggle');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-controls', 'today-detail-body');
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.append(el('span', 'today-detail-name', tx('デッキ', 'Decks')));
+  const sum = today ? countsLine([[today.new.length, '新規', 'new'], [today.learn.length, '学習', 'learning'], [today.review.length, '復習', 'due']]) : '';
+  if (sum) toggle.append(el('span', 'today-detail-sum', sum));
+  toggle.append(el('i', 'today-detail-caret'));
+  const body = el('div', 'today-detail-body');
+  body.id = 'today-detail-body';
+  body.hidden = !open;
+  toggle.addEventListener('click', () => {
+    const next = body.hidden;
+    S.todayDetailHeld = false;
+    body.hidden = !next;
+    toggle.setAttribute('aria-expanded', String(next));
+    try { localStorage.setItem(TODAY_DETAIL_KEY, next ? 'open' : 'closed'); } catch { /* per-device convenience only */ }
+  });
+  section.append(toggle, body);
+  return { section, body };
+}
+
 function landOnKeptWords() {
   if (S.view !== 'tray' || !S.taken.length) return;
   const newest = S.taken.reduce((best, row) => (!best || (row.ts || 0) >= (best.ts || 0) ? row : best), null);
@@ -1298,4 +1335,4 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   return station;
 }
 
-export { navStation, todayScene, dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
+export { navStation, todayScene, dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayDetail, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
