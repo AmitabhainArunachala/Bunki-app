@@ -487,6 +487,13 @@ function contrast(p) {
   };
   return structuredClone({ raw, adapter });
 }
+test('the scope the contract compares is the one the contrast check writes', () => {
+  const check = readFileSync(
+    new URL('../../prototypes/corridor/tools/verify-hfix2c-contrast.mjs', import.meta.url),
+    'utf8',
+  );
+  assert(check.includes(`scope: '${HFIX2C.adapterScope}'`));
+});
 test('X8 requires both histories for all five decks after the coaching line retired', () => {
   const shots = ['n2', 'n1', 'senmon', 'mcd', 'kotoba'].flatMap((deck) =>
     ['new', 'returning'].map(

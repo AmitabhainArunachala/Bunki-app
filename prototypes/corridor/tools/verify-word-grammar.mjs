@@ -171,6 +171,15 @@ if (${JSON.stringify(skyFixtureRows)}.some(row => WALL.some(entry => entry[0] ==
   throw new Error("named glyph fixture no longer matches the absent production corpus");
 WALL.push(...${JSON.stringify(skyFixtureRows)});
 Object.assign(K, ${JSON.stringify(skyFixtureCaptions)});
+// A word's place in the sky follows from its spelling, so a pair can stand more than a screen apart, and the sky then fades
+// the first word at the glass edge and lets it go. The pair stands side by side here, the cover pinned like any walked word.
+window.__fixtureBeside = (cover, target) => {
+  const a = WORDIX[cover], b = WORDIX[target];
+  if (!a || !b) return false;
+  a.wx = b.wx + (b.wx > WR.w / 2 ? -40 : 40); a.wy = b.wy + (b.wy > WR.h / 2 ? -170 : 170); a.walked = true;
+  if (a.node) { a.node.wx = a.wx; a.node.wy = a.wy; }
+  return true;
+};
 ${skyFixtureAnchor}` });
 // G5: --g5-only runs only the G5 walks (hold = seal, the strip, the tray flight, layers); --g5-controls adds its three
 // negative controls (a second hold un-keeps, the strip covers a button, a layer stays open after a tap elsewhere)
@@ -1472,7 +1481,7 @@ function g6StaticSkyHubs() {
   assert(hubs.length > 0 && hubs.length <= 42, 'actual static hub list');
   return g6StaticHubCache = { hubs: [...hubs], sha256 };
 }
-async function g6PrivateHubPoint(page, hubs) {
+async function g6PrivateHubPoint(page, hubs, timeout = 5000) {
   const point = await page.waitForFunction(hubs => {
     const place = window.__DRIFT__?.capturePlace();
     if (!place) return null;
@@ -1500,8 +1509,28 @@ async function g6PrivateHubPoint(page, hubs) {
       }
     }
     return null;
-  }, hubs, { timeout: 5000 });
+  }, hubs, { timeout });
   try { return await point.jsonValue(); } finally { await point.dispose(); }
+}
+// In one arrangement of words every hub on the glass can lie under a word or behind the tabs. The sky is then pushed with
+// real drags, as a finger would, toward the next painted hub until one stands free. The journey begins only after that.
+async function g6PushToFreeHub(page, hubs) {
+  const tried = [];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    // words still arrive after a push and may cover it: free means free a second later as well
+    const free = () => g6PrivateHubPoint(page, hubs, 900).catch(() => null);
+    if (await free() && (await delay(1200), await free())) return tried;
+    const next = await page.evaluate((tried) => window.__paintedDriftHubs.filter((h) => performance.now() - h.at < 220 && !tried.includes(h.label))
+      .map((h) => ({ label: h.label, dx: innerWidth / 2 - h.x, dy: 410 - h.hubY })).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))[0] || null, tried);
+    assert(next, `no painted hub left to push toward after ${tried.join()}`);
+    const p = await g6SkyPoint(page), within = (d) => Math.max(-150, Math.min(150, d));
+    assert(p, 'unobstructed real push start');
+    if (Math.hypot(next.dx, next.dy) <= 150) tried.push(next.label);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x + within(next.dx), p.y + within(next.dy), { steps: 15 }); await page.mouse.up();
+    await g6CameraSettled(page);
+  }
+  assert.fail(`no hub stood free after ten pushes, tried ${tried.join()}`);
 }
 const g6PrivateFocusFacts = page => page.evaluate(() => {
   const n = document.activeElement, b = n?.getBoundingClientRect(), style = n ? getComputedStyle(n) : null;
@@ -1512,9 +1541,10 @@ const g6PrivateFocusFacts = page => page.evaluate(() => {
 });
 async function g6PrivateSkyKeyboardReturn(page, { emit }) {
   await page.addInitScript(installPaintedHubProbe);
-  const home = await g6SkyHome(page);
+  const home = await g6SkyHome(page), geometry = g6StaticSkyHubs();
+  await g6PushToFreeHub(page, geometry.hubs);
   const before = await g6SkyFacts(page), sourceBefore = await g6ScaleFacts(page);
-  const record = await readAppRecordSnapshot(page), geometry = g6StaticSkyHubs();
+  const record = await readAppRecordSnapshot(page);
   assert.equal(JSON.parse(before.place.path).length, 0, 'fixture begins at actual outer sky');
   assert.equal(sourceBefore.tokenIndex, String(home.origin.index), 'fixture retains a real nonzero source occurrence');
   const point = await g6PrivateHubPoint(page, geometry.hubs);
@@ -2351,6 +2381,7 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
       const back=page.locator('#back');assert.equal(await back.count(),1,'the room chrome Back control');
       await back.click();await page.waitForFunction(()=>document.body.dataset.view==='shelf');
     }
+    let asking=null;
     const cancelled=await sourceFacts(),cancelledFocus=await focusFacts();
     phase='release';release();
     const finishDeadline=Date.now()+10000;while(!finished.length&&Date.now()<finishDeadline)await delay(25);
@@ -2364,6 +2395,12 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
       const otherText=await other.evaluate(n=>n.dataset.lookupText);
       const newest=menus.length===1&&witness.mounted.length===1&&menus[0].includes(otherText)&&!menus[0].includes(before.text);
       emit('menu.newest-only','overlapping preparations mount only the newest request, never the superseded word',newest,{menus,witness,first:before.text,other:otherText,requests,finished});
+      asking=await readAppRecord(page);
+      if(newest){
+        await page.locator('#seal-strip[data-mode="choose"] #seal-strip-review').click();
+        await page.locator('#seal-strip[data-mode="placed"]').waitFor({timeout:5000});
+      }
+      await delay(900);
       await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('seal-strip'));
     }else{
       const sameRoom=kind!=='room'?cancelled.view==='reader'&&cancelled.connected&&!cancelled.inert&&cancelled.scrollY===before.scrollY&&(kind!=='escape'||cancelled.focused):cancelled.view==='shelf';
@@ -2375,14 +2412,16 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
     }
     const recordAfter=await readAppRecord(page);
     if(kind==='overlap'){
-      // G5 · a completed hold keeps its word (hold = seal): the newest hold's word is kept once, the superseded word never,
-      // and nothing but the keep's own roots (taken, its deepWords snapshot) changes
+      // SAVE (2026-11-11): the strip asks first and nothing is kept meanwhile. Review, picked, keeps the newest hold's word
+      // once, the superseded word never, and nothing but the keep's own roots (taken, its deepWords snapshot) changes
       const otherText=await other.evaluate(n=>n.dataset.lookupText);
       const added=recordAfter.taken.filter(row=>!recordBefore.taken.some(old=>old.t===row.t&&old.id===row.id));
       const changed=[...new Set([...Object.keys(recordBefore),...Object.keys(recordAfter)])].filter(key=>JSON.stringify(recordBefore[key])!==JSON.stringify(recordAfter[key]));
       const keptNewest=added.length===1&&added[0].t==='word'&&(added[0].label===otherText||added[0].id===otherText)&&
         !added.some(row=>row.label===before.text||row.id===before.text)&&changed.every(key=>['taken','deepWords'].includes(key));
-      emit('menu.no-record-work','overlapping holds keep only the newest word, once, and never the superseded one',keptNewest,{before:recordBefore,after:recordAfter,added,changed});
+      const keptWhileAsking=JSON.stringify(asking)!==JSON.stringify(recordBefore);
+      emit('menu.no-record-work','overlapping holds keep nothing while the strip asks, then only the newest word, once, and never the superseded one',
+        keptNewest&&!keptWhileAsking,{added,changed,keptWhileAsking,before:recordBefore,after:recordAfter});
     }else emit('menu.no-record-work','opening and cancelling the pending hold write no record',JSON.stringify(recordBefore)===JSON.stringify(recordAfter),{before:recordBefore,after:recordAfter});
   }finally{
     release();context.off('requestfinished',onFinished);
@@ -2892,7 +2931,8 @@ try {
         // First let the app bring the exact cover into view. Locking it and a distant target in the same task leaves
         // its old world position edge-faded to zero, even if a later DOM transform puts its rectangle on the glass.
         // This bounded lifecycle wait changes no camera, opacity, display or product hit rule. Every case uses it.
-        const opened = { cover: window.__lockWord('誇り'), target: false };
+        const beside = window.__fixtureBeside('誇り', sourceWord);
+        const opened = { cover: beside && window.__lockWord('誇り'), target: false };
         const sky = document.querySelector('#drift-layer.active #sky');
         const liveCover = () => [...sky.querySelectorAll(':scope > .word.bctr')]
           .find((node) => node.querySelector('.base')?.textContent === '誇り');
@@ -3134,33 +3174,34 @@ try {
     });
 
     await walk('G3-current-save', async (page) => {
-      await openStory(page, { story: { id: 'aozora:049966-1', search: '河口慧海' } });
-      const meaning = page.locator('#reader .tok[data-index="540"]');
-      const shina = page.locator('#reader .tok[data-index="547"]');
+      // なア stands for a word the dictionary cannot confirm: シナ, which stood here, has its checked entry since 2026-12-25
+      await openStory(page, { story: { id: 'aozora:000628', search: 'ごん狐' } });
+      const house = page.locator('#reader .tok[data-index="989"]');
+      const unconfirmed = page.locator('#reader .tok[data-index="2424"]');
       // Hfix-1A (one Save on screen; it pinned "the bar names the stage's word" while the stage stood): while a stage stands
       // the bar's Save steps aside (hidden, its room kept, inert) and still names that word; folded, it returns naming it
       const keep = () => page.evaluate(() => { const bar = document.getElementById('chrome-keep'); return bar && { name: bar.getAttribute('aria-label'), text: bar.textContent,
         disabled: bar.disabled, held: bar.classList.contains('reader-capture-held'), rest: bar.hasAttribute('data-save-rest'),
         aside: bar.hasAttribute('data-aside') && bar.inert && getComputedStyle(bar).visibility === 'hidden', shown: !bar.inert && getComputedStyle(bar).visibility === 'visible' }; });
-      await stage(page, meaning);
+      await stage(page, house);
       const first = await keep();
-      check('G3.save.fixture', 'the first stage refers to 意味, and while it stands the bar\'s Save steps aside, naming 意味', (await slipFacts(page)).word === '意味' && first?.aside === true && /意味/u.test(first.name || ''), { first, stage: await slipFacts(page) });
+      check('G3.save.fixture', 'the first stage refers to 家, and while it stands the bar\'s Save steps aside, naming 家', (await slipFacts(page)).word === '家' && first?.aside === true && /家/u.test(first.name || ''), { first, stage: await slipFacts(page) });
       await leaveStage(page);
       const folded = await keep();
-      check('G3.save.folded', 'folded, the bar\'s Save returns and names 意味', folded?.shown === true && !folded.aside && /意味/u.test(folded.name || ''), folded);
-      await stage(page, shina);
+      check('G3.save.folded', 'folded, the bar\'s Save returns and names 家', folded?.shown === true && !folded.aside && /家/u.test(folded.name || ''), folded);
+      await stage(page, unconfirmed);
       await page.waitForFunction(() => document.getElementById('mini')?.getAttribute('aria-busy') !== 'true');
       const state = await page.evaluate(() => { const save = document.querySelector('#mini #mini-take'); return { word: document.querySelector('#mini .mini-word')?.textContent.trim(), held: save?.disabled }; });
       state.bar = await keep();
-      check('G3.save.current', 'unconfirmed シナ holds Save; the bar\'s Save stands aside and never leaves live 意味 in the top bar', state.word === 'シナ' && state.held === true && state.bar?.aside === true && (state.bar.rest || (state.bar.held && /シナ/u.test(`${state.bar.name} ${state.bar.text}`))) && !/意味/u.test(`${state.bar?.name} ${state.bar?.text}`), state);
+      check('G3.save.current', 'unconfirmed なア holds Save; the bar\'s Save stands aside and never leaves live 家 in the top bar', state.word === 'なア' && state.held === true && state.bar?.aside === true && (state.bar.rest || (state.bar.held && /なア/u.test(`${state.bar.name} ${state.bar.text}`))) && !/家/u.test(`${state.bar?.name} ${state.bar?.text}`), state);
       await leaveStage(page);
       state.folded = await keep();
-      check('G3.save.current-folded', 'folded, the bar\'s Save returns and never names live 意味: at rest, or holding シナ', state.folded?.shown === true && (state.folded.rest || (state.folded.held && /シナ/u.test(`${state.folded.name} ${state.folded.text}`))) && !/意味/u.test(`${state.folded.name} ${state.folded.text}`), state.folded);
+      check('G3.save.current-folded', 'folded, the bar\'s Save returns and never names live 家: at rest, or holding なア', state.folded?.shown === true && (state.folded.rest || (state.folded.held && /なア/u.test(`${state.folded.name} ${state.folded.text}`))) && !/家/u.test(`${state.folded.name} ${state.folded.text}`), state.folded);
       const beforeSave = await readAppRecord(page);
       if (state.folded && !state.folded.disabled) await page.locator('#chrome-keep').click();
       await delay(500);
       const record = await readAppRecord(page);
-      check('G3.save.no-phantom', 'changing stage never saves the previous word', JSON.stringify(record.taken) === JSON.stringify(beforeSave.taken) && !record.taken.some((item) => item.t === 'word' && item.id === '意味'), record.taken);
+      check('G3.save.no-phantom', 'changing stage never saves the previous word', JSON.stringify(record.taken) === JSON.stringify(beforeSave.taken) && !record.taken.some((item) => item.t === 'word' && item.id === '家'), record.taken);
     });
 
     await walk('G3-kana', async (page) => {
@@ -3201,18 +3242,22 @@ try {
         JSON.stringify(beforeParticleSave.taken) === JSON.stringify(afterParticleSave.taken), { before: beforeParticleSave.taken, after: afterParticleSave.taken });
     });
 
+    // An ordinary word of the example sentence. Not its 年: a word inside a date has no English of its own under it, and on
+    // the page of 月 the date holds the page's word and stays unread, so 年 opens its card at once (2026-12-17)
+    const SENTENCE_WORD = { surface: '官邸', reading: 'かんてい' };
     for (const surface of ['example', 'page']) for (const [mode, name] of [[0, 'off'], [1, 'on-touch'], [2, 'always']]) {
       await walk(`G3-sentence-${surface}-${name}`, async (page) => {
         await openStory(page); await furigana(page, mode);
         const month = page.locator('#reader .tok[data-index="4"]');
         assert.equal(await month.getAttribute('data-prose-label'), '月', 'the authored counting-month fixture stays exact');
         await stage(page, month); await page.locator('#mini .mini-word').tap(); await pageSettled(page);
-        let target = page.locator('#sheet .example-ja .sentence-tok[data-prose-label="年"]').first();
+        let target = page.locator(`#sheet .example-ja .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         await target.waitFor();
         if (surface === 'page') {
-          await target.locator('xpath=ancestor::p[contains(@class,"example-ja")][1]').locator('.sent-door').tap();
+          // "Word by word ›" stands under the line, not in it
+          await target.locator('xpath=ancestor::div[contains(concat(" ",@class," ")," example ")][1]').locator('.sent-door').tap();
           await page.locator('#sheet .sent-reader').waitFor(); await delay(350);
-          target = page.locator('#sheet .sent-reader .sentence-tok[data-prose-label="年"]').first();
+          target = page.locator(`#sheet .sent-reader .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         }
         await target.scrollIntoViewIfNeeded(); await delay(300);
         const id = `G3.sentence.${surface}.${name}`;
@@ -3224,8 +3269,8 @@ try {
         })) });
         const resting = await state(), parentPage = resting.parentPage;
         check(`${id}.bare`, `${surface}/${name}: actual ruby ink is ${mode === 2 ? 'visible' : 'absent'} before activation outside .reader`,
-          resting.surface === '年' && resting.outsideReader && !resting.stages && resting.reading === (mode === 2) &&
-          (mode === 0 ? resting.annotations.length === 0 : resting.annotations.some(rt => rt.text === 'ねん')), resting);
+          resting.surface === SENTENCE_WORD.surface && resting.outsideReader && !resting.stages && resting.reading === (mode === 2) &&
+          (mode === 0 ? resting.annotations.length === 0 : resting.annotations.some(rt => rt.text === SENTENCE_WORD.reading)), resting);
         // Ladder (John, 10-19): a sentence's word climbs as the reader's does — its reading where it is not already up (off
         // too), then its English under it, then its stage
         await tapSettled(page, target, { pause: 300 });
@@ -3243,15 +3288,15 @@ try {
         await tapSettled(page, target, { pause: 450 });
         const staged = await state();
         check(`${id}.stage`, `${surface}/${name}: one stage retains the occurrence, its reading and its English`,
-          staged.stages === 1 && staged.word === '年' && staged.parentPage === parentPage && staged.reading && !!staged.english, staged);
+          staged.stages === 1 && staged.word === SENTENCE_WORD.surface && staged.parentPage === parentPage && staged.reading && !!staged.english, staged);
         if (staged.stages !== 1) return;
         await page.locator('#mini .mini-word').tap(); await pageSettled(page);
         const full = await pageFacts(page);
-        check(`${id}.page`, 'the sentence word opens its own whole-screen entry', coversViewport(full) && full.headword.startsWith('年'), full);
+        check(`${id}.page`, 'the sentence word opens its own whole-screen entry', coversViewport(full) && full.headword.startsWith(SENTENCE_WORD.surface), full);
         await page.locator('#sheet-back').tap(); await delay(550);
         const returned = await state();
         check(`${id}.return-stage`, 'Back restores the same sentence stage above its original page',
-          returned.stages === 1 && returned.word === '年' && returned.parentPage === parentPage && returned.reading && !!returned.english, returned);
+          returned.stages === 1 && returned.word === SENTENCE_WORD.surface && returned.parentPage === parentPage && returned.reading && !!returned.english, returned);
         await page.keyboard.press('Escape'); await delay(350);
         const gone = await state();
         check(`${id}.clear`, `${surface}/${name}: dismissal ${mode === 2 ? 'keeps always-on ruby' : 'leaves no rendered reading'}, no English, and restores the parent page`,
@@ -3292,11 +3337,16 @@ try {
       const second = await webFacts(page, target);
       check(`${id}.stage`, 'second peripheral activation opens one current stage with a separate recenter action',
         second.stages === 1 && second.word === word && !second.page && second.centre === centre && second.recenter === 1, second);
+      // Hfix-2e (2026-10-20): a right-click on a plate word does what a hold does: its strip opens, never the slip
       await target.click({ button: 'right' }); await delay(350);
-      const held = await webFacts(page, target);
-      check(`${id}.hold-same-stage`, 'holding the staged occurrence refreshes that one stage without diving or re-centring',
-        held.stages === 1 && held.word === word && !held.page && held.centre === centre && held.recenter === 1 && held.reading, held);
-      if (held.page) return; // a named hold failure is never repaired with Back or extra taps
+      const held = { ...await webFacts(page, target), strips: await page.locator('#seal-strip').count() };
+      if (held.strips) { await page.keyboard.press('Escape'); await delay(300); }
+      const put = { ...await webFacts(page, target), strips: await page.locator('#seal-strip').count() };
+      check(`${id}.hold-same-stage`, 'holding the staged occurrence puts one strip in the place of its slip, without diving or re-centring, and Escape puts it away',
+        held.strips === 1 && !held.stages && !held.page && held.centre === centre &&
+        !put.strips && !put.stages && !put.page && put.centre === centre, { held, put });
+      if (held.page || put.page) return; // a named hold failure is never repaired with Back or extra taps
+      await target.tap(); await delay(350); await target.tap(); await delay(500);
       await target.tap(); await delay(600);
       const third = await pageFacts(page);
       check(`${id}.page`, 'third peripheral activation opens its whole-screen entry', coversViewport(third) && third.headword.startsWith(word), third);

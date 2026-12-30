@@ -1581,6 +1581,11 @@ body.v-depth-layered #reader, #reader.reader {
   #reader:not(.fg-always) rt.hidden-rt { transition: none; }
   #reader:not(.fg-always) rt.hidden-rt[data-touch-fading] { display: none; }
 }
+/* WebKit does not take `ruby-text` as a written value, so there the box went at once and nothing faded: revert is the
+   browser's own box for a reading, in every engine */
+@media (prefers-reduced-motion: no-preference) {
+  #reader:not(.fg-always) rt.hidden-rt[data-touch-fading] { display: revert; }
+}
 /* at 200 % text on a phone (a column under 240 CSS px) a bracketed word can be wider than the line: there the
    closing mark may start a line rather than run off the screen (the kinsoku rule yields to the page's edge) */
 @media (max-width: 240px) {
@@ -2447,8 +2452,6 @@ html[data-register='attempt'] .mock-nav .chip { min-height: 48px; padding: 0 var
     color: var(--color-bar-quiet);
     box-shadow: inset 0 0 0 1px var(--color-bar-quiet);
   }
-  /* its name is wider than the ring is at its foot: the ring stops at the name, so that no line runs through the letters */
-  body.has-primary-tabs[data-view='reader'] .layers-mark:not([data-docked]) > .seal-caption { padding-inline: 2px; background: var(--color-bar); }
 }
 /* Hfix-1A · open, the mark stands in its block's own corner (corridor.js dockLayersMark): the block's lines flow round it,
    so it is never over a glyph or a gloss; the block holds it (flow-root) however short it is */
@@ -4278,6 +4281,9 @@ html[data-room='door'] body.ginga #drift-layer #hint {
 body.ginga:not(.ui-bi) #drift-layer #hint { font-style: normal; font-family: var(--serif, serif); }
 /* the first screen's five tabs (tighten pass 2026-11-10): the invitation stands above them, never under */
 body.ginga.has-primary-tabs #drift-layer #hint { bottom: calc(var(--primary-tabs-height, 60px) + 12px); }
+/* The sky's column of seals stands at the same edge as the report sign (placed in bars.css), and its last seal, the way to
+   the Wall, lay under it. The column now ends above the sign, by the sign's own height (read in sky/star6/sky-web.js). */
+body:not(.zen).has-primary-tabs[data-view='drift'] { --bars-sign-room: 44px; }
 /* (b) the torii and the bug are seals of the family: a hairline square on thin paper, no lift */
 html[data-room='door'] body.ginga #ginga-symbol.nav-symbol {
   background: transparent;

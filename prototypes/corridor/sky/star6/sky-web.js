@@ -193,7 +193,7 @@
    * "reading" reached across the wall and over a kanji. Each seal is a typographic entry in a vertical index at the right edge, its gloss below
    * it and both inside the one tap target. A pale column of the sky's own ink falls away to the left under the type; the chosen seal keeps a
    * luminous tick. No boxes, no pills, no pointer tooltips, no transforms of the flow. */
-  .sky.hand-seals .tools { position: absolute; right: 6px; top: auto; bottom: calc(var(--sky-foot, 0px) + 6px); transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; width: 60px; max-width: 60px; max-height: calc(100% - 158px); padding: 2px 0 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; border-radius: 0; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 88%, transparent), color-mix(in srgb, var(--sky-deep) 46%, transparent) 54%, transparent); z-index: 4; }
+  .sky.hand-seals .tools { position: absolute; right: 6px; top: auto; bottom: calc(var(--sky-foot, 0px) + var(--bars-sign-room, 0px) + 6px); transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; width: 60px; max-width: 60px; max-height: calc(100% - 158px); padding: 2px 0 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; border-radius: 0; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 88%, transparent), color-mix(in srgb, var(--sky-deep) 46%, transparent) 54%, transparent); z-index: 4; }
   .sky.hand-seals .tools::-webkit-scrollbar { width: 0; height: 0; }
   .sky.hand-seals .tools::before { content: none; display: none; }
   .sky.hand-seals .tools .gap { display: none; }
@@ -329,14 +329,20 @@
     .sky.hand-seals .tools button .nm { letter-spacing: normal; text-wrap: balance; line-break: strict; }
   }
   /* Both host seals occupy the first 56px plus the safe top. Subtract
-     the measured foot as well as the 6px gap below this scrolling rail.
+     the measured foot as well as the 6px gap below this scrolling rail,
+     and the room of the host's report sign, which stands under the rail.
      The old 96px cap assumed a 30px header when the tabs took 60px. */
   .sky.hand-seals .tools {
-    --rail-free: calc(100% - var(--sky-foot, 0px) - 70px - env(safe-area-inset-top, 0px));
+    --rail-free: calc(100% - var(--sky-foot, 0px) - var(--bars-sign-room, 0px) - 70px - env(safe-area-inset-top, 0px));
     max-height: min(calc(100% - 158px), var(--rail-free));
   }
   @media (orientation: landscape) and (max-height: 560px) {
     .sky.hand-seals .tools { max-height: var(--rail-free); }
+  }
+  /* A phone's browser with its bars showing leaves about 664px of height. Eleven seals of 48px did not fit above the
+     report sign there, and the last one, the way to the Wall, went under the column's edge. So each is 44px high. */
+  @media (max-height: 700px) {
+    .sky.hand-seals .tools button { padding-block: 3px; }
   }
   /* Leave all names and all direct taps at the edge. A fine line distinguishes
      the Wall pair and the navigation controls from the five orders. */

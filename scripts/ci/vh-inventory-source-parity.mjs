@@ -31,8 +31,11 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-12-27: the walk opens its story in the list of articles (a reading in progress also stands under Continue), and
   // judges the move of a tapped word by the room its card had (word-seat-support.mjs). No check is added, dropped or
   // renamed. Re-pin of the producer bytes only, by the builder that made the change: not yet read by a second reviewer.
+  // 2026-12-30: the quiet labels are measured on the ground painted behind them, the walk waits for the redraw its dial
+  // causes and takes the station to Learn, and the Tab row also follows the page's three outside tools (renamed for it).
+  // Still 66 rows. Re-pin by the builder that made the change: not yet read by a second reviewer.
   [`${P}verify-corridor-accessibility.mjs`]:
-    '403a5e8f8acdc9a698c79e16b7741203902e9138691c7be5ffb9f98656a66bd8',
+    '24e0949e5602a11117a535cacf115f3cf16bad8e181dbf42eaab401de4d3c710',
   // 2026-11-06 (G3): the builder folds the eleven corridor seams back into the standalone document; the recordImports
   // map it declares is unchanged (9 rows) — reviewed re-pin of the producer bytes only
   // 2026-11-10 (pull request #146): the builder also folds device-voice.mjs, which corridor.js has imported since
@@ -58,7 +61,10 @@ const PRODUCER_PINS = Object.freeze({
   // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
   // 2026-12-27: b50f1511a bundles the stroke player with the brush the file carries (one resolve rule, one load rule); the
   // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
-  [`${P}build-standalone.mjs`]: 'd846e293d172d17dc7eefd2b605e7572c44df7506bf2910f3fcb1bd8f9e976ae',
+  // 2026-12-30 (one backup): the stores a backup opens beside the record are loaded from the file itself, by one more load
+  // rule and four more rows in deviceStoreImports; the recordImports map is unchanged (11 rows). Re-pin of the producer
+  // bytes only, by the builder that made the change: not yet read by a second reviewer.
+  [`${P}build-standalone.mjs`]: 'd2c5d726ca8a1128887a750d4cca0a55b18cc415296572c5635ea0b4fcebbc18',
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   // 2026-12-27: 現在の生 is せい, 'life'; the added reading and sense check read by someone other than its author.
   [`${P}verify-sense-truth.mjs`]:

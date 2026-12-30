@@ -1,0 +1,8 @@
+{
+  "row": "R07",
+  "surface": "Learn, the reference library, the tab for kanji: the cards for the levels of the JLPT and of the Kanji Kentei, and the list behind each card.",
+  "data": "The level labels in the kanji and dictionary files of prototypes/corridor/data/share_alike/ (kanji.json, strokes.json, reference-extra.json), read by reference-core.js. No label is changed: no kanji carries N3 there.",
+  "action": "Every list that is offered has kanji in it, and the number on its card is the number of its rows. Where a level has none, a line says so.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/R07.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}

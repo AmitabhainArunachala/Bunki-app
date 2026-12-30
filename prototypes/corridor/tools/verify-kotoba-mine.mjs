@@ -2764,10 +2764,10 @@ async function verifyVisual(browser, base) {
       topic: [...document.querySelectorAll('.kp-group')].filter((g) => g.style.getPropertyValue('--kp-topic') || parseFloat(getComputedStyle(g).borderLeftWidth) > 1).length })`);
     await o.page.click('#kp-to-settings');
     await o.page.waitForSelector('#kp-backup');
-    const set = await o.page.evaluate(`(() => { const m = document.querySelector('.kp-settings #kp-method'); return { method: !!m, summary: m?.querySelector('summary')?.textContent, lines: m ? m.querySelectorAll('p').length : 0, groups: document.querySelectorAll('.kp-settings [role="radiogroup"]').length }; })()`);
+    const set = await o.page.evaluate(`(() => { const m = document.querySelector('.kp-settings #kp-method'); return { method: !!m, summary: m?.querySelector('summary')?.textContent, lines: m ? m.querySelectorAll('p:not(.kp-sub)').length : 0, source: m ? [...m.querySelectorAll('p.kp-sub')].map((p) => p.textContent) : [], groups: document.querySelectorAll('.kp-settings [role="radiogroup"]').length }; })()`);
     check(
       "K131", 'a) the deck home has no 見て覚えるコツ panel, no method panel and no topic hue on its rows; このデッキのしくみ sits in 設定 with every line of the method, beside three choice rows (no 色 picker: the deck wears the world)',
-      home.tips === 0 && home.method === 0 && home.topic === 0 && set.method && set.summary === 'How this deck works' && set.lines === mcd.method.length && set.groups === 3,
+      home.tips === 0 && home.method === 0 && home.topic === 0 && set.method && set.summary === 'How this deck works' && set.lines === mcd.method.length && JSON.stringify(set.source) === JSON.stringify(['Level source: open-anki-jlpt-decks']) && set.groups === 3,
       JSON.stringify({ home, set }),
     );
     await close(o);
