@@ -13,7 +13,7 @@ whole climb. It has to be measured on a quiet machine, on a build that no builde
    is another one by now) with its site at `~/.dharma/kanji/site-next`. The checks lie uncommitted in `$REPO`.
 2. From `$REPO`, twice, one after the other, with nothing else running:
    `node scripts/prototype/kanji-scoreboard.mjs --repo ../next --site ~/.dharma/kanji/site-next --json ../run-1.json 2>&1 | tee ../run-1.log`
-   and the same with `run-2`. Each run takes about a quarter of an hour. Start it in the background and end your turn, rather than
+   and the same with `run-2`. Each run takes between a quarter and three quarters of an hour. Start it in the background and end your turn, rather than
    waiting inside a command.
 3. Every row that is `broken`, and every row whose two answers differ: run it alone twice more (`--only <ID>`) and keep the output.
    Do not repair a check. Say what you saw.

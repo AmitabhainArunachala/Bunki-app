@@ -22,6 +22,8 @@ for copy in "$copies"/*/; do
     git -C "$copy" format-patch --stdout "$from^..HEAD" > "$out/$name/commits.patch"
     base=$(git -C "$copy" rev-parse "$from^")
   fi
+  # the joined checks also as one patch that lies on untouched `next`: a builder on another machine starts with it
+  if [ "$name" = join ]; then git -C "$copy" diff --binary origin/next HEAD > "$out/$name/on-next.patch"; fi
   if [ "$open" != 0 ]; then
     # an index of its own, so that the working copy's own index stays as it is
     index=$(mktemp) && cp "$(git -C "$copy" rev-parse --absolute-git-dir)/index" "$index"

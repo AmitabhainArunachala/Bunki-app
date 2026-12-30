@@ -1,11 +1,11 @@
 checks-b	branch local/kanji-checks-b	base 695d8676e01f	7 commits	0 open files
 checks-c	branch local/kanji-checks-c	base 695d8676e01f	1 commits	27 open files
 failing-scripts	branch claude/kanji-failing-scripts	base 695d8676e01f	12 commits	0 open files
-join	branch local/kanji-join	base 695d8676e01f	1 commits	54 open files
+join	branch local/kanji-join	base 695d8676e01f	2 commits	0 open files
 kanji-first-screen	branch claude/kanji-first-screen	base 41ec1c123d7a	0 commits	6 open files
 kanji-papers	branch claude/kanji-papers	base 3cf0b07d963c	3 commits	0 open files
 kanji-true-numbers	branch claude/kanji-true-numbers	base 41ec1c123d7a	1 commits	0 open files
 kanji-waiting	branch claude/kanji-waiting	base 3cf0b07d963c	7 commits	4 open files
-scoreboard	branch claude/kanji-scoreboard	base 695d8676e01f	4 commits	0 open files
+scoreboard	branch claude/kanji-scoreboard	base 695d8676e01f	4 commits	3 open files
 scripts-run	branch claude/kanji-scripts-run	base 41ec1c123d7a	1 commits	1 open files
 wall-door	branch claude/kanji-wall-door	base 3cf0b07d963c	3 commits	1 open files
