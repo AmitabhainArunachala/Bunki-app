@@ -261,6 +261,13 @@ async function climbToStage(page, occurrence, activate) {
   }
   assert.fail('no stage stood after the reading and the English');
 }
+/** Bring a thing into view, also when the page draws it anew meanwhile (a dictionary's answer fills the page in). */
+async function intoView(locator) {
+  for (let tries = 1; ; tries += 1) {
+    try { return await locator.scrollIntoViewIfNeeded(); }
+    catch (error) { if (tries === 5 || !/not attached to the DOM/u.test(String(error?.message))) throw error; }
+  }
+}
 async function stage(page, locator) {
   // A revealed ruby changes textContent. Retain the selected occurrence so
   // a text-filtered locator cannot silently move a later tap to a neighboring word.
@@ -3291,7 +3298,7 @@ try {
           await page.locator('#sheet .sent-reader').waitFor(); await delay(350);
           target = page.locator(`#sheet .sent-reader .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         }
-        await target.scrollIntoViewIfNeeded(); await delay(300);
+        await intoView(target); await delay(300);
         const id = `G3.sentence.${surface}.${name}`;
         const state = async () => ({ ...await ladderFacts(page, target), ...await target.evaluate(node => ({
           surface: node.dataset.proseLabel, outsideReader: !node.closest('.reader'), rung: node.dataset.ladderRung || null,
