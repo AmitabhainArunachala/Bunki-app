@@ -291,3 +291,15 @@ test('on every phone the sheet fits the window with kanji of 18px or more', () =
   }
   assert.equal(phoneColumns(390, 28, 2, 26), 11);
 });
+
+test('on a phone the lists of colours and of ways to search are not hung on their own buttons, from where they ran out of the window', () => {
+  const css = readFileSync(
+    new URL('../prototypes/corridor/poster/poster.css', import.meta.url),
+    'utf8',
+  );
+  const phone = css.slice(css.indexOf('@media (max-width: 820px)'));
+  const block = phone.slice(0, phone.indexOf('\n}'));
+  assert.match(block, /\.kp-menu-wrap:has\(> \[data-el='pop-color'\]\) \{ position: static; \}/u);
+  assert.match(block, /\.kp-search-wrap > \.kp-pop-smode \{ left: auto; right: 0; \}/u);
+  assert.match(css, /\.kp-pos-btn > \[lang='ja'\] \{ font-size: 18px; \}/u);
+});

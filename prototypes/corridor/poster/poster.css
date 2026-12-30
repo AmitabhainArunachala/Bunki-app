@@ -1105,6 +1105,9 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-pos-btn:hover { border-color: var(--kp-line-strong); background: var(--kp-paper-2); }
 .kp-pos-btn.is-active { background: var(--kp-ink); color: var(--kp-paper); border-color: var(--kp-ink); }
 .kp-pos-ico { width: 13px; height: 13px; flex: none; }
+/* a kanji that can be pressed is 18px; beside it the longer names go to a second line */
+.kp-pos-btn { flex-wrap: wrap; }
+.kp-pos-btn > [lang='ja'] { font-size: 18px; }
 .kp-pos-note {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 8px; border-radius: 5px; background: var(--kp-paper); border: 1px solid var(--kp-line);
@@ -1835,6 +1838,10 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   .kp-mini-seat { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
   .kp-pop { right: auto; left: 0; max-width: calc(100vw - 24px); }
   .kp-pop-wide { width: calc(100vw - 24px); }
+  /* the lists of colours and of ways to search begin at the left edge of the window: from their own buttons they ran out of it */
+  .kp-menu-wrap:has(> [data-el='pop-color']) { position: static; }
+  .kp-menu-wrap > [data-el='pop-color'] { left: 10px; }
+  .kp-search-wrap > .kp-pop-smode { left: auto; right: 0; }
   .kp-detail {
     position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 66vh;
     border-left: 0; border-top: 1px solid var(--kp-line-strong);
