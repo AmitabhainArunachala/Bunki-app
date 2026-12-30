@@ -25,8 +25,10 @@ const studio = (ch, answer) => async (page) => {
 };
 const five = studio('誤');
 const marked = studio('本', { word: '～本', reading: 'ほん' });
+const both = studio('回', { word: '回る、回す', reading: 'まわる、まわす' });
 export const pictures = [
   { name: 'studio-level-en', lang: 'en', go: '', before: five, after: five },
   { name: 'studio-level-ja', lang: 'ja', go: '', before: five, after: five },
   { name: 'studio-hon-en', lang: 'en', go: '', before: marked, after: marked },
+  { name: 'studio-both-en', lang: 'en', go: '', before: both, after: both },
 ];

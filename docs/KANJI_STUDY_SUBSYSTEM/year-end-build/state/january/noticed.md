@@ -28,6 +28,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
 - **G04 belongs before a landing.** When Codex finds nothing it leaves only a summary, and a second reading writes over it. After
   the landing nobody can show the first one any more. `node scripts/prototype/kanji-checks/G04.mjs <number>` judges a change that
   is still open.
+- **What G04 takes for an answer** (`speaks` in `G04.mjs`; Devin on #411). An answer that begins with a robot's name is passed
+  over, although it may say something, and a labelled link alone counts, although it says nothing. No landed change has either.
+  The test for the repair: a name followed by an answer, an order to a robot alone, a labelled link alone.
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 

@@ -47,8 +47,9 @@ Written 30 December 2026, 19:12 UTC (31 December in Japan). This page is rewritt
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - Lane A (each adds a test file): door → waiting → learn-row → page-doors → page-forms → ties → entry → address.
   - Lane B: wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers.
-- **What clashes with `next`** (tried at 17:16 on 1ec224c68, before #408): in every branch that holds the door only the two import lines at the top of `corridor.js` (keep the names of both sides) and the pinned number
-  (391 now, plus the branch's own file).
+- **What clashes with `next`** (tried at 19:12 on 00a478794 with #411 and #412 in it, nothing changed): every branch that holds the door clashes in the same four files, and in each of them both sides stay.
+  `corridor.js`: the two import lines at the top, keep the names of both. `whats-new.mjs`: keep both rows, `whole-backup` and the branch's own. `scripts/ci/framework-receipt.test.mjs`: 391 plus the branch's own
+  file. `tools/saved-answer-source.test.mjs`: 64 becomes 65, with the lines of both. `kanji-address` and `kanji-course-end` clash in `scripts/prototype/learner-walk.mjs` as well. `kanji-failing-scripts` joins cleanly.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
 - **Not this run's:** the rows N01–N07 and S01–S03, on `claude/kanji-levels-20261230`.
 
