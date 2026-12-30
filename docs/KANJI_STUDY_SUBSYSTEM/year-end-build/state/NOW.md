@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 21:35 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 21:56 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -41,7 +41,7 @@ Written 30 December 2026, 21:35 UTC (31 December in Japan). This page is rewritt
   | `kanji-wall-phone`      | adf5ee09d | R13                             | whole loop, a reader on an earlier head           | the reader on the repairs, WebKit                                                                                                                  |
   | `kanji-wall-japanese`   | 007aa0450 | R14                             | short list, a reader on an earlier head           | the reader on the repairs, whole loop, WebKit                                                                                                      |
   | `kanji-level-view`      | 142606952 | L02                             | node tests                                        | walls, lint, browser tests                                                                                                                         |
-  | `kanji-level-list`      | def3c7c38 | L01, with `kanji-finder-levels` | node tests, L02 true                              | walls, lint, browser tests                                                                                                                         |
+  | `kanji-level-list`      | def3c7c38 | L01, with `kanji-finder-levels` | node tests, L02 true                              | three lines for a test (`january/early-review-stand-in.patch`), walls, lint, browser tests                                                         |
 
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
 

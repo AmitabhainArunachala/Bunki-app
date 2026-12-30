@@ -1,0 +1,21 @@
+diff --git a/scripts/ci/early-review.node.mjs b/scripts/ci/early-review.node.mjs
+index eb0774818..9454c1a9f 100644
+--- a/scripts/ci/early-review.node.mjs
++++ b/scripts/ci/early-review.node.mjs
+@@ -9,6 +9,7 @@ const host = read('corridor.js'),
+   me = read('modules/learner.mjs'),
+   adapter = read('study-engine-adapter.mjs');
+ const srsCore = await import('../../prototypes/corridor/modules/srs-days.mjs');
++const { kankenList } = await import('../../prototypes/corridor/modules/kanji-levels.mjs');
+ function cut(text, from, to) {
+   const i = text.indexOf(from),
+     j = text.indexOf(to, i + from.length);
+@@ -348,6 +349,8 @@ function book() {
+     ME_FIELDS: [{ id: 'one' }, { id: 'two' }],
+     tx: (_, en) => en,
+     owns: Object.hasOwn,
++    kankenList,
++    meListMissing: false,
+     meNum: String,
+     render: () => {
+       events.push('render');

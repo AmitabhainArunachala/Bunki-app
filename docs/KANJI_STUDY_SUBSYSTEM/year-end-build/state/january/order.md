@@ -25,6 +25,11 @@ W04 compares the Wall's older tests with the start of the run and says no as soo
 The repair, in a change of its own and by another hand than the ties: let the comparison (`scripts/prototype/kanji-checks/same-tests.mjs`) leave out the four lists of permissions of `level-window.test.mjs` (`ASKS`, `CARRIED`, `OPEN`, `MADE_WITH`), and demand in exchange that the test still compares them
 both ways. For the second one, name the old and the new assertion in the check with the reason. **M02 and M03 use the same comparison with the start of the run,** so without the repair they could never come true once the one entry has landed.
 
+## A test that has to know the one list of levels
+
+On the joined copy two cases of `scripts/ci/early-review.node.mjs` (lines 374 and 440) are red: "kankenList is not defined". The program lifts the function that makes Me's goals out of `modules/learner.mjs` and runs it with stand-ins, and that function now asks the one list of levels. With the real list handed in, all
+11 cases pass; `january/early-review-stand-in.patch` holds the three lines. No case and no assertion changes. It belongs into `claude/kanji-level-list`. The program runs in the job "Node contracts", which is not part of the required check, so nothing but a look into its log would have shown it.
+
 ## Two papers to fill in on the way
 
 - `held/W01.json` on `claude/kanji-wall-ties` names the test for the way out of the writing room as `R16.mjs`, without its folder. P02 looks for the file and does not find it. It has to say `scripts/prototype/kanji-checks/R16.mjs`.
