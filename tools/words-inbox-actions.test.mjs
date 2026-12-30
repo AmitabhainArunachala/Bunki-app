@@ -325,7 +325,13 @@ test('projected cards keep ready choices separate from pending and discarded car
 
 // A checked card's word reaches Review. Without shared study Review serves only the saved words, so the wish of
 // Save, Add to study or Save & study next must follow the reader's one keep, never replace it.
-const NEW_IN_WORD_ENTRY = ['captureAddition', 'keepDraftWord', 'draftKeepToUndo', 'undoDraftWish'];
+const NEW_IN_WORD_ENTRY = [
+  'captureAddition',
+  'keepDraftWord',
+  'draftKeepToUndo',
+  'undoDraftWish',
+  'wishDraft',
+];
 const LIFTED =
   corridorDeclarations('corridor.js', [
     'createBridgeForScope',
@@ -690,6 +696,20 @@ test('two presses at once are one wish, and its Undo takes the card back', async
   assert.equal(wishes().length, 1);
   await undo(pressed.find(Boolean));
   assert.deepEqual(review(), []);
+});
+
+test('a Save pressed while Undo is still at work leaves no wish without its card', async () => {
+  for (let wait = 0; wait < 20; wait += 1) {
+    const { confirm, undo, said, review } = await bridgeWith();
+    const first = await confirm('save');
+    const undoing = undo(first);
+    for (let i = 0; i < wait; i += 1) await null;
+    await confirm('add-to-study');
+    await undoing;
+    assert.equal(!!said(), review().length > 0, `after ${wait} turns`);
+    if (!said()) await confirm('save');
+    assert.deepEqual(review(), ['word:図書館']);
+  }
 });
 
 test('two wishes for one card, as an older window left them: the card goes only with the last of them', async () => {
