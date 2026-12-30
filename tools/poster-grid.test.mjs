@@ -297,7 +297,7 @@ test('on a phone the lists of colours and of ways to search are not hung on thei
     new URL('../prototypes/corridor/poster/poster.css', import.meta.url),
     'utf8',
   );
-  const phone = css.slice(css.indexOf('@media (max-width: 820px)'));
+  const phone = css.slice(css.indexOf('@media (max-width: 820px) {\n  .kp-head {'));
   const block = phone.slice(0, phone.indexOf('\n}'));
   assert.match(block, /\.kp-menu-wrap:has\(> \[data-el='pop-color'\]\) \{ position: static; \}/u);
   assert.match(block, /\.kp-search-wrap > \.kp-pop-smode \{ left: auto; right: 0; \}/u);
