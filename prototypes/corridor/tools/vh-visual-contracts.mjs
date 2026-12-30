@@ -121,6 +121,51 @@ export function readingSenseProofs(row, detail, form, reading, gloss) {
     return [{ seq, form, reading, senseIndex, gloss, pos: sense[0] || [] }];
   });
 }
+/** The original word layer (words.json) names no part of speech. Its meaning is a list ("to ask, to inquire; to visit"),
+ * and an entry of the full dictionary that writes and reads the word so may give one of those very meanings. That exact
+ * sense is the evidence of the word's class. No shared meaning, no evidence. */
+export function wordLayerProofs(row, detail, form, reading, gloss) {
+  const bare = value => String(value || '').replace(/\([^)]*\)/gu, ' ').replace(/\s+/gu, ' ').trim();
+  const own = new Set(bare(gloss).split(/\s*[;,]\s*/u).filter(Boolean));
+  const shared = new Set((detail?.[3] || []).flatMap(sense => (sense[10] || []).map(value => value[0])).filter(value => own.has(bare(value))));
+  return [...shared].flatMap(value => readingSenseProofs(row, detail, form, reading, value));
+}
+/** Is a text's form (written `s`, read `r`) a regular form of the verb a card names (written `form`, read `reading`, with
+ * the entry's parts of speech `pos`)? The kanji must be the same ones in the same order, the kana each side writes after
+ * its last kanji must end its own reading, and the whole reading must be one the verb's class makes. So 省け is 省く
+ * ("can leave out"), 漂よっ is 漂う in an older spelling and 行っ read おこなっ is 行う, while 行っ read いっ is not. */
+const GODAN = { v5u: 'わいうえお', v5k: 'かきくけこ', 'v5k-s': 'かきくけこ', v5g: 'がぎぐげご', v5s: 'さしすせそ', v5t: 'たちつてと',
+  v5n: 'なにぬねの', v5b: 'ばびぶべぼ', v5m: 'まみむめも', v5r: 'らりるれろ' };
+const JOINED = { v5u: 'っ', v5k: 'い', 'v5k-s': 'っ', v5g: 'い', v5t: 'っ', v5n: 'ん', v5b: 'ん', v5m: 'ん', v5r: 'っ' };
+const E_TO_U = Object.fromEntries([...'えうけくげぐせすぜずてつでづねぬへふべぶめむれる'.matchAll(/(.)(.)/gu)].map(([, e, u]) => [e, u]));
+export function regularVerbForms(reading, pos) {
+  const read = proofReading(reading), stem = read.slice(0, -1), last = read.at(-1), forms = new Set();
+  for (const kind of pos || []) {
+    const row = GODAN[kind];
+    if (row && row[2] === last) {
+      for (const kana of row) forms.add(stem + kana);
+      if (JOINED[kind]) forms.add(stem + JOINED[kind]);
+    } else if (kind === 'v1' && last === 'る') {
+      for (const end of ['', 'る', 'れ', 'ろ', 'よ', 'させ']) forms.add(stem + end);
+      // the older pattern the text may keep: 備うる for 備える
+      const older = E_TO_U[stem.at(-1)];
+      if (older) for (const end of ['る', 'れ']) forms.add(stem.slice(0, -1) + older + end);
+    } else if (kind === 'vk' && read.endsWith('くる')) {
+      for (const end of ['き', 'こ', 'くる', 'くれ', 'こい', 'これ']) forms.add(read.slice(0, -2) + end);
+    }
+  }
+  return forms;
+}
+export function regularVerbForm({ s, r }, { form, reading, pos }) {
+  const kanji = value => String(value || '').replace(/[^\p{Script=Han}々]/gu, '');
+  const tail = value => proofReading(/[^\p{Script=Han}々]*$/u.exec(String(value || ''))[0]);
+  if (!s || !r || !form || !reading || !kanji(form) || kanji(s) !== kanji(form)) return false;
+  const said = proofReading(r), read = proofReading(reading);
+  return said.endsWith(tail(s)) && read.endsWith(tail(form)) && regularVerbForms(read, pos).has(said);
+}
+/** Is `base` the "can" verb of a verb written `form` (省ける of 省く, こなせる of こなす)? */
+export const canVerb = (base, form, pos) => (pos || []).some(kind => GODAN[kind]?.[2] === String(form || '').at(-1)
+  && base === `${form.slice(0, -1)}${GODAN[kind][3]}る`);
 /** A lexical phrase has its own POS only with an exact contiguous spelling AND
  * reading witness. Unlike the legacy exp check, this uses no inflection guesses. */
 export function exactExpressionSpan(tokens, index, form, reading) {
@@ -154,10 +199,11 @@ export function classEvidence(tokenClass, entry, expression = false, wholeSpan =
     && wholeSpan.from <= wholeSpan.index && wholeSpan.index <= wholeSpan.to
     && typeof wholeSpan.form === 'string' && wholeSpan.form.length > 0
     && typeof wholeSpan.reading === 'string' && wholeSpan.reading.length > 0;
-  const exactAdverb = proof => spanValid && proof.pos.includes('adv') && proof.form === wholeSpan.form
+  // a word the text writes in two or more pieces (間|も|なく, 思いがけ|ない) has its own class, whatever its pieces are
+  const wholeWord = proof => spanValid && ['adv', 'adj-i'].some(kind => proof.pos.includes(kind)) && proof.form === wholeSpan.form
     && proofReading(proof.reading) === proofReading(wholeSpan.reading);
   // Ambiguous matching entries cannot borrow the one compatible homograph's POS.
-  const proved = !unknown && proofs.every(proof => fits(proof.pos) || (expression && proof.pos.includes('exp')) || exactAdverb(proof));
+  const proved = !unknown && proofs.every(proof => fits(proof.pos) || (expression && proof.pos.includes('exp')) || wholeWord(proof));
   return { proved, required: true, unknown, pos, proofs };
 }
 export function specialEvidence({ article, index, token, card, proof }) {

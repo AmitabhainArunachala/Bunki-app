@@ -340,6 +340,7 @@ export function batteryGates(out, env = process.env) {
       const name = engine === 'chromium' ? 'hfix2d' : 'hfix2d-webkit';
       return {
         ...node(name, tool('verify-hfix2d'), [], { ...report(name, 'hfix2d'), engine }),
+        timeoutMs: 30 * 60 * 1000, // 675 s in WebKit
         env: {
           KAIRO_BROWSER: engine,
           KAIRO_EXPECT_GITSHA: env.KAIRO_SITE_DIR
@@ -516,8 +517,8 @@ export function batteryGates(out, env = process.env) {
     node('reading-position-integration', tool('verify-record-reading-position')),
     // This gate runs the whole suite, including the shared-study browser checks.
     // Run 51887804879 hit the 20 min default. The last unsplit core run
-    // (51808879720) took 47 min for this step. Keep the usual 2x headroom.
-    { ...npm('vitest', 'test'), timeoutMs: 100 * 60 * 1000 },
+    // (51808879720) took 47 min for this step, the full run of 30 December 2026 54. Keep the usual 2x headroom.
+    { ...npm('vitest', 'test'), timeoutMs: 120 * 60 * 1000 },
     {
       name: 'desktop-host',
       command: process.execPath,
@@ -734,21 +735,23 @@ export function batteryGates(out, env = process.env) {
     { ...node('type-ruby', tool('verify-type-ruby')), env: { KAIRO_BROWSER: 'all' } },
     { ...node('continuity', tool('verify-continuity')), env: { KAIRO_BROWSER: 'all' } },
     // R3 (2026-10-18): the sense a word's text uses, for every one of the reviewed taps, the flash while a sense is still to
-    // come, and the class sweeps. One gate per engine: each runs 15–25 minutes, past the battery's default, so each
-    // carries its own floor, twice its longest healthy run (battery.test: a measured run stays under half its timeout)
+    // come, and the class sweeps. One gate per engine, each with its own floor, twice its longest healthy run (battery.test:
+    // a measured run stays under half its timeout). It passed in 57 minutes in WebKit on 28 December 2026; the shelf has
+    // grown since: on the 30th 60 minutes were up at 1,276 of 1,631 rows
     {
       ...node('sense-truth', tool('verify-sense-truth')),
       env: { KAIRO_BROWSER: 'chromium' },
-      timeoutMs: 60 * 60 * 1000,
+      timeoutMs: 180 * 60 * 1000,
     },
     {
       ...node('sense-truth-webkit', tool('verify-sense-truth')),
       env: { KAIRO_BROWSER: 'webkit' },
-      timeoutMs: 60 * 60 * 1000,
+      timeoutMs: 180 * 60 * 1000,
     },
-    // Reader controls run serially in Chromium (1,942 s) and in independent
-    // WebKit contexts within the original 40 minutes. Speak negatives still
-    // run one mutant at a time. Reading-truth includes the full sweep.
+    // Reader controls run serially in Chromium (1,942 s) and in independent WebKit contexts, which no longer end within
+    // 40 minutes. Speak negatives still run one mutant at a time. Reading-truth includes the full sweep (WebKit: 126
+    // minutes for 3,003 words; Chromium was cut at 180). The two sweeps open every place in every look: 14 and 20
+    // minutes in Chromium, more than 20 in WebKit. Runs of 30 December 2026, in a full battery
     ...['chromium', 'webkit'].flatMap((engine) => {
       const suffix = engine === 'webkit' ? '-webkit' : '';
       return [
@@ -756,12 +759,12 @@ export function batteryGates(out, env = process.env) {
         ['speak', 'verify-speak', []],
         ['speak-negatives', 'verify-speak', ['--negatives'], 60 * 60 * 1000],
         ['vh-sense-controls', 'verify-vh-sense-controls', []],
-        ['reader-doors', 'verify-reader-doors', [], (engine === 'webkit' ? 40 : 80) * 60 * 1000],
-        ['reading-truth', 'verify-reading-truth', [], 3 * 60 * 60 * 1000],
+        ['reader-doors', 'verify-reader-doors', [], (engine === 'webkit' ? 120 : 80) * 60 * 1000],
+        ['reading-truth', 'verify-reading-truth', [], 270 * 60 * 1000],
         ['comb-0', 'verify-comb-0', [], 30 * 60 * 1000],
-        ['sweep', 'verify-sweep', []],
-        ['contrast-sweep', 'verify-contrast-sweep', []],
-        ['design-reader-shelf', 'verify-design-reader-shelf', []],
+        ['sweep', 'verify-sweep', [], 60 * 60 * 1000],
+        ['contrast-sweep', 'verify-contrast-sweep', [], 90 * 60 * 1000],
+        ['design-reader-shelf', 'verify-design-reader-shelf', [], 30 * 60 * 1000],
       ].map(([name, file, args, floor]) => ({
         ...node(name + suffix, tool(file), args),
         env: { KAIRO_BROWSER: engine },
@@ -771,17 +774,17 @@ export function batteryGates(out, env = process.env) {
     node('vh-voice-controls', tool('verify-vh-voice-controls')),
     // G1–G6 (one-hand): the word's grammar — the page and its cut (G1), depth and the help ledger (G2), the tap ladder
     // (G3), ink (G4), hold = seal (G5) and the scale thread (G6) — with every slice's negative controls. One gate per
-    // engine: each runs 22–25 minutes with controls (site-5: 1,309 s Chromium, 1,521 s WebKit), so each carries its own
-    // floor, twice its longest healthy run
+    // engine, each with its own floor, twice its longest healthy run. Since October (22 to 25 minutes) the pages and the
+    // rows have grown: on 30 December 2026 60 minutes were up at 700 of 731 rows in Chromium
     {
       ...node('word-grammar', tool('verify-word-grammar'), ['--controls']),
       env: { KAIRO_BROWSER: 'chromium' },
-      timeoutMs: 60 * 60 * 1000,
+      timeoutMs: 180 * 60 * 1000,
     },
     {
       ...node('word-grammar-webkit', tool('verify-word-grammar'), ['--controls']),
       env: { KAIRO_BROWSER: 'webkit' },
-      timeoutMs: 60 * 60 * 1000,
+      timeoutMs: 180 * 60 * 1000,
     },
     // the living-thread guided session (operator-approved 2026-09-23): journey, real deck, moments
     { ...node('guided-session', tool('verify-guided-session')), env: { KAIRO_BROWSER: 'all' } },

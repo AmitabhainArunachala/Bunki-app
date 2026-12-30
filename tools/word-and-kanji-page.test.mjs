@@ -504,12 +504,11 @@ describe("Escape closes the page from the page's own three tools too", () => {
           for (let touch = 0; touch < 4 && !(await page.locator('#mini').count()); touch += 1) {
             const rung = await word.getAttribute('data-ladder-rung');
             await word.click();
-            await page.waitForFunction(
-              (was) =>
-                document.getElementById('mini') ||
-                document.querySelectorAll('#reader .tok.content')[2].dataset.ladderRung !== was,
-              rung ?? undefined,
-            );
+            // the word is at "stage" before its card stands: one more touch then would open the card's page
+            await page.waitForFunction((was) => {
+              const now = document.querySelectorAll('#reader .tok.content')[2].dataset.ladderRung;
+              return document.getElementById('mini') || (now !== was && now !== 'stage');
+            }, rung ?? undefined);
           }
           await page.locator('#mini .mini-word').click();
           await page.locator('#sheet .headword').first().waitFor();
