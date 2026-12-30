@@ -275,34 +275,6 @@ describe.skipIf(!BROWSERS).each([
     120_000,
   );
 
-  // a quick press, or a slow line: the page is open before anything of the dictionary is there. It asked which いる was
-  // meant and stayed at that question, though the text names it
-  it.each(PLACES.filter(({ drawn }) => drawn === 'いる'))(
-    '$drawn "$meaning", opened before the dictionary answers, becomes its own word’s page',
-    async (place) => {
-      let letGo;
-      const arrives = new Promise((done) => (letGo = done));
-      let held = 0;
-      await lookAt(
-        place,
-        async (page) => {
-          await page.waitForTimeout(1200);
-          expect(held, 'files held back').toBeGreaterThan(0);
-          expect(await page.evaluate(factsOnThePage)).toMatchObject({ kind: null, forms: [] });
-          letGo();
-          await says(page).toEqual(place.says);
-        },
-        (context) =>
-          context.route('**/dict-v2/**', async (route) => {
-            held += 1;
-            await arrives;
-            await route.continue().catch(() => {});
-          }),
-      ).finally(() => letGo());
-    },
-    120_000,
-  );
-
   it('says nothing of a kind while the entry is on its way, then its own', async () => {
     let letGo;
     const arrives = new Promise((done) => (letGo = done));

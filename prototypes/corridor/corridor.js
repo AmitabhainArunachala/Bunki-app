@@ -38551,12 +38551,11 @@ function resolveReaderChoice(node) {
         node.matchedHead = matching[0].head;
         node.matchedGloss = matching[0].gloss || null;
         choice.state = 'single';
-      } else if (readerChoiceNamed(node)) return;
-      else if (matching.length) {
+      } else if (matching.length) {
         choice.state = 'choose';
         choice.total = matching.length;
         choice.candidates = matching.slice(0, READER_CHOICE_MAX);
-      } else {
+      } else if (!readerChoiceNamed(node)) {
         choice.state = 'none';
         choice.formRows = rows.length;
       }

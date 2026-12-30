@@ -873,11 +873,10 @@ function readerEntryNode(token, index, p) {
 const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
 
 /** The rows a waiting page is matched with. A printed form without any may stand for another word (スーペル|リーガ, 一神|教,
- * 読み取れる → 読み取る), and one with several (いる) is told apart by the sense its text uses: everything the small card asks
- * for there is asked for here too. */
+ * 読み取れる → 読み取る): everything the small card asks for there is asked for here too. */
 async function readerChoiceRows(choice) {
   const rows = await ensureDictionaryRowsForForm(choice.form || choice.b || choice.s);
-  const token = readerChoiceMatch(choice, rows).rows.length === 1 ? null : readerChoicePassage(choice)?.tokens?.[choice.index];
+  const token = rows.length ? null : readerChoicePassage(choice)?.tokens?.[choice.index];
   if (token) {
     await readyTokenReading(token);
     await ensureSense(token, readingTokenEntry(token)).catch(() => {});
