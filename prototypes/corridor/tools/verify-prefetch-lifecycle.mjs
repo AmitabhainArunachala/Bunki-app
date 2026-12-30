@@ -491,6 +491,20 @@ function installNativeDepartureProbe({ traceKey, mode }) {
     nativeFetchSource: Function.prototype.toString.call(nativeFetch),
     nativeSetTimeoutSource: Function.prototype.toString.call(nativeSetTimeout),
   });
+  // The real 350 ms timer starts in the same task that paints readiness. A round trip
+  // through the driver can outlast it. Depart in this document after that task instead.
+  if (
+    mode === 'real-beforeunload-delayed-reload' &&
+    !JSON.parse(localStorage.getItem(traceKey)).some((e) => e.kind === 'reload-start')
+  ) {
+    const ready = new MutationObserver(() => {
+      if (document.body?.dataset.ready !== '1') return;
+      ready.disconnect();
+      note('reload-start');
+      window.location.reload();
+    });
+    ready.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+  }
   // Synchronous storage retains Chromium departure events whose console
   // notifications may disappear together with the old document's session.
   for (const name of ['beforeunload', 'pagehide', 'pageshow'])
@@ -560,24 +574,48 @@ async function nativeDepartureCase(browser, engine, mode) {
       )
       .map((event) => event.path);
   try {
-    await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
-    await page.waitForFunction(() => document.body.dataset.ready === '1');
-    const docId = await page.evaluate(() => window.__articleDepartureProbe.docId);
+    const url = `${origin}/index.html?entry=shelf&ui=bi`;
+    let docId;
     if (delayed) {
-      assert.deepEqual(bodyPaths(), [], 'The native first prefetch timer is still pending');
-      observe('reload-start');
+      // Arm the reload request observer before either navigation. As before,
+      // the response deadline applies to the reload, not the first cold boot.
+      let documents = 0;
       await Promise.all([
-        page.waitForResponse(
-          (response) => response.url() === origin + target && response.status() === 200,
+        page.waitForRequest(
+          (request) =>
+            request.isNavigationRequest() &&
+            request.frame() === page.mainFrame() &&
+            request.url() === url &&
+            ++documents === 2,
         ),
-        (async () => {
-          await page.reload({ waitUntil: 'domcontentloaded' });
-          await page.waitForFunction(() => document.body.dataset.ready === '1');
-          assert.notEqual(await page.evaluate(() => window.__articleDepartureProbe.docId), docId);
-        })(),
+        page.goto(url, { waitUntil: 'commit' }),
       ]);
+      await page.waitForResponse(
+        (response) => response.url() === origin + target && response.status() === 200,
+      );
       await page.waitForLoadState('networkidle');
+      await page.waitForFunction(() => document.body.dataset.ready === '1');
+      const starts = await page.evaluate(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).filter((event) => event.kind === 'reload-start'),
+        traceKey,
+      );
+      assert.equal(starts.length, 1, 'Exactly one ready document initiates a reload');
+      docId = starts[0].docId;
+      assert.notEqual(await page.evaluate(() => window.__articleDepartureProbe.docId), docId);
+      const delay = row.serverEvents.findIndex((event) => event.kind === 'document-delay');
+      assert(delay >= 0, 'A second document reached the real server');
+      assert.deepEqual(
+        row.serverEvents
+          .slice(0, delay)
+          .filter((e) => e.kind === 'request' && isArticleBody(e.path)),
+        [],
+        'The native first prefetch timer is still pending when reload starts',
+      );
     } else {
+      await page.goto(url);
+      await page.waitForFunction(() => document.body.dataset.ready === '1');
+      docId = await page.evaluate(() => window.__articleDepartureProbe.docId);
       const limit = Date.now() + 10000;
       while (!row.releaseHeldArticle && Date.now() < limit)
         await new Promise((done) => setTimeout(done, 10));
