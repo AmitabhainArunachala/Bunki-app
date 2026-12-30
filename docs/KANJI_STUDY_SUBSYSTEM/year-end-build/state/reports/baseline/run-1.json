@@ -1,0 +1,391 @@
+{
+  "commit": "41ec1c123d7ae42ad46f730732444d908f84fab1",
+  "built": "41ec1c123d7ae42ad46f730732444d908f84fab1",
+  "results": [
+    {
+      "id": "G01",
+      "needs": "github",
+      "state": "true",
+      "saw": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
+      "ms": 6089
+    },
+    {
+      "id": "G02",
+      "needs": "source",
+      "state": "false",
+      "saw": "there is no scoreboard to run",
+      "ms": 0
+    },
+    {
+      "id": "G03",
+      "needs": "github",
+      "state": "false",
+      "saw": "no kanji change has landed yet",
+      "ms": 11876
+    },
+    {
+      "id": "G04",
+      "needs": "github",
+      "state": "false",
+      "saw": "no kanji change has landed yet",
+      "ms": 0
+    },
+    {
+      "id": "R18",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the learner walk has no step that looks at the real first screen",
+      "ms": 529
+    },
+    {
+      "id": "D01",
+      "needs": "browser",
+      "state": "false",
+      "saw": "no row for the Wall in the menu on Today, Read, Learn, Words, Me, Review",
+      "ms": 9563
+    },
+    {
+      "id": "D02",
+      "needs": "browser",
+      "state": "false",
+      "saw": "Learn has no row that begins with Kanji among its 8 rows",
+      "ms": 1670
+    },
+    {
+      "id": "D03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the page of 海 has no control \"See on the Wall\"",
+      "ms": 2710
+    },
+    {
+      "id": "D04",
+      "needs": "browser",
+      "state": "false",
+      "saw": "on the first screen (star7) the Wall seal is 50x48, the report button 44x44; they share 44x38",
+      "ms": 7998
+    },
+    {
+      "id": "V01",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the Review home says \"6 waiting\" and has no row for the 4 kanji among them",
+      "ms": 3556
+    },
+    {
+      "id": "V02",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the Review home has no row for waiting kanji that could start it",
+      "ms": 3825
+    },
+    {
+      "id": "V03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "after 21 cards with 20 kanji the screen names no number of kanji: \"FOCUS Session done — 21 reviews KEPT 20 AGAIN 1 Back to Today undo last grade\"",
+      "ms": 20466
+    },
+    {
+      "id": "R03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "13 of the 13 marked words refuse their plain reading: ～円 for えん, ～側 for がわ, ～冊 for さつ, 何～ for なん and 9 more",
+      "ms": 7646
+    },
+    {
+      "id": "R04",
+      "needs": "browser",
+      "state": "false",
+      "saw": "36 of 39 kanji: 万 (9級) is called 10級, 東 (9級) is called 10級, 黒 (9級) is called 10級, 丁 (8級) is called 10級 and 32 more; 万 is marked strict 10級, 並 is marked strict 10級, 並ぶ is marked strict 10級 and 2 more",
+      "ms": 10219
+    },
+    {
+      "id": "R05a",
+      "needs": "browser",
+      "state": "false",
+      "saw": "428 of 11532 questions hold their answer: 人 (ひと) in “Grade 1 · 人 ひと”, 入 (いる) in “Grade 1 · 入 いる”, 力 (ちから) in “Grade 1 · 力 ちから”, 口 (くち) in “Grade 1 · 口 くち” and 424 more",
+      "ms": 6578
+    },
+    {
+      "id": "R05b",
+      "needs": "browser",
+      "state": "false",
+      "saw": "3 of 3 missed answers are kept as passed: 右 as correct, 日 as correct, 人 as correct",
+      "ms": 11939
+    },
+    {
+      "id": "R06",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the control on the page of 海 says \"Practice writing 9 strokes\" and opens the writing room, which takes no stroke",
+      "ms": 30876
+    },
+    {
+      "id": "R07",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the list N3 is offered and has nothing in it (21 lists looked at)",
+      "ms": 14001
+    },
+    {
+      "id": "R08",
+      "needs": "browser",
+      "state": "broken",
+      "saw": "the Wall did not open",
+      "ms": 36037
+    },
+    {
+      "id": "R09",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the page offers another form that has no page: 歳 → 歲, 肉 → ⺼, 辶 → ⻌, 邑 → ⻏, 阜 → ⻖",
+      "ms": 8128
+    },
+    {
+      "id": "R10a",
+      "needs": "browser",
+      "state": "false",
+      "saw": "not named as kanji lessons: the Lessons row in Learn says \"Lessons Vocabulary lessons\"; the button in the kanji finder says \"Learn 51 characters in words\"; the button on the page of 日 says \"Practise 日 in words\"; the Lessons row in Learn says \"レッスン 語彙の稽古\"; the button in the kanji finder says \"ことばで学ぶ 51 字\"; the button on the page of 日 says \"「日」をことばで練習\"",
+      "ms": 15839
+    },
+    {
+      "id": "R10b",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the end of the unit 日月明田 offers no way to put its kanji into Review",
+      "ms": 14121
+    },
+    {
+      "id": "R11",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the practice announces another number than it asks: 清 says \"Three short questions\" and asks 2; 晴 says \"Three short questions\" and asks 2; 海 says \"Two short questions\" and asks 1; 森 says \"Two short questions\" and asks 1",
+      "ms": 27472
+    },
+    {
+      "id": "R12a",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the review card names a reading twice for 生 (なま-); 方 (-かた, -がた); 人 (-り, -と); 日 (-び, -か)",
+      "ms": 6438
+    },
+    {
+      "id": "R12b",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the review card has a reading line with nothing in it for 込 (On readings), 畑 (On readings), 央 (Kun readings), 駅 (Kun readings)",
+      "ms": 7122
+    },
+    {
+      "id": "R12c",
+      "needs": "browser",
+      "state": "false",
+      "saw": "the undo button lies over the count of cards left (\"0\") on the front of 上 in the review and over the clock (\"19:59\") on the front of 生 in the timed sitting (12 of 12 sides)",
+      "ms": 17397
+    },
+    {
+      "id": "R13",
+      "needs": "browser",
+      "state": "false",
+      "saw": "every control lies free in the window in 13 views; kanji under 18px that can be pressed: 一 at 15.1px on the sheet as it opens, 一 at 15.1px on the sheet after Fit",
+      "ms": 31916
+    },
+    {
+      "id": "R14",
+      "needs": "browser",
+      "state": "false",
+      "saw": "176 labels are English: 86 on buttons and panels (“Sky”, “All”, “Grade”, “Mono” and 82 more), 62 on the sheet (“2,136 KANJI · SCHOOL GRADE · MONOCHROME INK”, “BUNKI KANJI ARCHIVE”, “160 KANJI · SCHOOL GRADE · MONOCHROME INK” and 59 more), 28 read aloud or under a finger (“Return to Bunki Living Sky (Esc)”, “Choose how to search (All, KKLD #, SKIP, Radical, Reading, A”, “Full Multi-Dimensional Dictionary Index (SKIP, KKLD #, Radic” and 25 more)",
+      "ms": 23743
+    },
+    {
+      "id": "R16",
+      "needs": "browser",
+      "state": "false",
+      "saw": "after its own Back in the writing room opened from the Wall a writing room still stands",
+      "ms": 31875
+    },
+    {
+      "id": "T01",
+      "needs": "source",
+      "state": "false",
+      "saw": "0 of 12 scripts run in the required check; no machine runs test-kanji-course.mjs, test-kanji-structure.mjs, test-kanji-structure-ui.mjs, test-kanji-context.mjs and 8 more",
+      "ms": 13
+    },
+    {
+      "id": "T02",
+      "needs": "source",
+      "state": "false",
+      "saw": "0 of 2 scripts run in the required check; no machine runs verify-skip-left-parts.mjs, test-kanji-trust.mjs",
+      "ms": 1
+    },
+    {
+      "id": "T03",
+      "needs": "source",
+      "state": "false",
+      "saw": "0 of 7 scripts run in the required check; no machine runs test-kanji-course-ui.mjs, test-kanji-family.mjs, test-kanji-family-navigation.mjs, test-kanji-library-inventory.mjs and 3 more; no paper judges them",
+      "ms": 1
+    },
+    {
+      "id": "T04",
+      "needs": "browser",
+      "state": "false",
+      "saw": "0 of 2 scripts run in the required check; no machine runs verify-m4-quests.mjs, verify-m4-quest-adapter.mjs",
+      "ms": 2
+    },
+    {
+      "id": "P01",
+      "needs": "source",
+      "state": "false",
+      "saw": "no boundary paper; today the Wall's folder holds 6 files and posterHost() returns 16 methods",
+      "ms": 373
+    },
+    {
+      "id": "P02",
+      "needs": "board",
+      "state": "false",
+      "saw": "the papers of this build are not here, so no true row has one",
+      "ms": 1
+    },
+    {
+      "id": "W01",
+      "needs": "source",
+      "state": "false",
+      "saw": "poster/poster-app.mjs:1142 imports late ../corridor.js; no method of the port opens the writing room",
+      "ms": 1090
+    },
+    {
+      "id": "W02",
+      "needs": "source",
+      "state": "false",
+      "saw": "6 lines read window.__SKY__: poster/poster-app.mjs:1002, poster/poster-app.mjs:1095, poster/poster-app.mjs:2923, poster/poster-app.mjs:3306, poster/poster-app.mjs:4239, poster/poster-app.mjs:4308; the Wall uses no method of the port for setPaused, openWord, openKanji",
+      "ms": 65
+    },
+    {
+      "id": "W03",
+      "needs": "source",
+      "state": "false",
+      "saw": "no boundary paper; of 19 imports and addresses these leave the kanji folders: corridor.js, data/share_alike/idioms.json, data/share_alike/kkld.json, data/share_alike/skip.json, living-world/lw-data.mjs, living-world/lw-foley.mjs, modules/romaji-kana.mjs, modules/stroke-player.mjs, sky/star7/wall.json",
+      "ms": 49
+    },
+    {
+      "id": "W04",
+      "needs": "source",
+      "state": "false",
+      "saw": "the ties are not cut yet (W01, W02, W03 false); the 18 test files of the Wall still demand all they did",
+      "ms": 431
+    },
+    {
+      "id": "E01",
+      "needs": "source",
+      "state": "false",
+      "saw": "no file exports mountKanji; the app starts the Wall at corridor.js:40864 with poster/poster-app.mjs",
+      "ms": 847
+    },
+    {
+      "id": "E02",
+      "needs": "source",
+      "state": "false",
+      "saw": "there is no one entry file: no file exports mountKanji",
+      "ms": 5
+    },
+    {
+      "id": "E03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "no file exports mountKanji, so the Wall cannot be mounted without Bunki",
+      "ms": 9
+    },
+    {
+      "id": "E04",
+      "needs": "source",
+      "state": "true",
+      "saw": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
+      "ms": 2843
+    },
+    {
+      "id": "L01",
+      "needs": "browser",
+      "state": "false",
+      "saw": "Me (\"Kanken kanji\") says 2,453 for Kanken, the data holds 5,477, the finder says 201 for 7級, the data holds 202, the finder says 183 for 2級, the data holds 185 and 3 more",
+      "ms": 21687
+    },
+    {
+      "id": "L02",
+      "needs": "browser",
+      "state": "false",
+      "saw": "no control on the Wall opens a view of the levels",
+      "ms": 13523
+    },
+    {
+      "id": "L03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "no sentence in Japanese says where the marks are kept; no sentence in English says where the marks are kept",
+      "ms": 9581
+    },
+    {
+      "id": "L04",
+      "needs": "source",
+      "state": "false",
+      "saw": "there is no docs/KANJI_STUDY_SUBSYSTEM/units/units.json and no docs/KANJI_STUDY_SUBSYSTEM/units/README.md",
+      "ms": 1
+    },
+    {
+      "id": "A01",
+      "needs": "browser",
+      "state": "false",
+      "saw": "?room=kanji opens no Wall; it leads to \"drift\"",
+      "ms": 20720
+    },
+    {
+      "id": "A02",
+      "needs": "browser",
+      "state": "false",
+      "saw": "?room=kanji opens no Wall; it leads to \"drift\", so there is no place to keep",
+      "ms": 48739
+    },
+    {
+      "id": "A03",
+      "needs": "browser",
+      "state": "false",
+      "saw": "Bunki does not install itself for use without a network",
+      "ms": 137091
+    },
+    {
+      "id": "M01",
+      "needs": "browser",
+      "state": "broken",
+      "saw": "page.goto: Timeout 20000ms exceeded.",
+      "ms": 33266
+    },
+    {
+      "id": "M02",
+      "needs": "source",
+      "state": "false",
+      "saw": "54 of the 54 declarations of the kanji course are in corridor.js, 1127 lines from line 20303 on",
+      "ms": 383
+    },
+    {
+      "id": "M03",
+      "needs": "source",
+      "state": "false",
+      "saw": "32 of the 32 declarations of the kanji finder are in corridor.js, 931 lines from line 25334 on",
+      "ms": 134
+    },
+    {
+      "id": "M04",
+      "needs": "source",
+      "state": "false",
+      "saw": "28 of the 28 declarations of the family and structure panels are in corridor.js, 551 lines from line 39363 on",
+      "ms": 48
+    },
+    {
+      "id": "M05",
+      "needs": "source",
+      "state": "false",
+      "saw": "corridor.js is 0 lines shorter than at the ground; no kanji block has moved yet; the ring has 12 files and 77 imports, none of them new",
+      "ms": 1819
+    }
+  ]
+}
