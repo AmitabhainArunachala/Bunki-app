@@ -520,43 +520,58 @@ test(
         corridorDeclarations('modules/library.mjs', [
           'readerChoiceMatch',
           'readerChoicePassage',
+          'readerChoiceToken',
           'readerChoiceRows',
           'readerChoiceNamed',
           'readerChoiceTokenHolds',
         ]),
+        corridorDeclarations('modules/dictionary.mjs', ['readerJoinedToken']),
         'return resolveReaderChoice;',
       ].join('\n'),
     )(...Object.values(host));
-    const seen = { own: 0, dictionary: 0 };
+    const seen = { own: 0, dictionary: 0, spelled: 0 };
     const wrong = [];
+    // each word once for every page it opens: the same word with the same meaning needs no second look
+    const looked = new Set();
     try {
       for (const id of R.ids) {
-        for (const { index } of R.article(id).rows) {
+        const { passage, rows } = R.article(id);
+        for (const { token, index } of rows) {
           Object.assign(D, whole);
-          const late = R.opens(id, index);
+          const late = reader.readerEntryNode(token, index, passage);
           if (late.t !== 'word' || !late.seq) continue;
+          const opens = JSON.stringify([token.s, token.b, token.r, { ...late, from: null }]);
+          if (looked.has(opens)) continue;
+          looked.add(opens);
           Object.assign(D, start());
-          const page = R.opens(id, index);
+          const page = reader.readerEntryNode(token, index, passage);
           const asked = page.readerChoice && (page.readerChoice.form || page.readerChoice.b);
-          if (!asked || whole.dictionaryByForm.get(asked)?.length) continue;
+          if (!asked) continue;
           let arrive;
           answer = new Promise((done) => (arrive = done));
           Object.assign(S, { passageId: id, stack: [page] });
           resolvePage(page);
           assert.equal(page.readerChoice.state, 'pending', 'while it waits it says so');
           arrive();
-          await new Promise(setImmediate);
+          for (let turn = 0; turn < 50 && page.readerChoice?.state === 'pending'; turn += 1)
+            await new Promise(setImmediate);
           if (page.id !== late.id || page.seq !== late.seq || page.readerChoice)
-            wrong.push(`${id} ${index}: ${late.id} ${late.seq}, not ${page.id} ${page.seq}`);
+            wrong.push(
+              `${id} ${index}: ${late.id} ${late.seq}, not ${page.id} ${page.seq} ${page.readerChoice?.state}`,
+            );
           else assert.deepEqual(page, late, `${id} ${index}`);
-          seen[/^9\d{7}$/u.test(late.seq) ? 'own' : 'dictionary'] += 1;
+          if (whole.dictionaryByForm.get(asked)?.length) seen.spelled += 1;
+          else seen[/^9\d{7}$/u.test(late.seq) ? 'own' : 'dictionary'] += 1;
         }
       }
     } finally {
       Object.assign(D, whole);
     }
     assert.deepEqual(wrong, []);
-    assert.ok(seen.own >= 50 && seen.dictionary >= 50, JSON.stringify(seen));
+    assert.ok(
+      seen.own >= 50 && seen.dictionary >= 50 && seen.spelled >= 1_000,
+      JSON.stringify(seen),
+    );
     for (const [id, at, word] of [
       ['wikinews:44381', 178, 'スーペルリーガ'],
       ['bunki-graded-n4-letter', 202, '読み取る'],

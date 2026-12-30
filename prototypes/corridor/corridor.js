@@ -38548,8 +38548,7 @@ function readerSummaryFor(row, kanaIndex, form = '') {
 }
 
 
-/** The token a choice was opened from still stands where it stood. */
-
+/** A waiting page's word, by its place or its reading. */
 function resolveReaderChoice(node) {
   const choice = node.readerChoice;
   if (!choice || choice.state !== 'pending' || choice.requested) return;
@@ -38565,6 +38564,7 @@ function resolveReaderChoice(node) {
   };
   readerChoiceRows(choice).then(
     (rows) => settle(() => {
+      if (readerChoiceNamed(node)) return;
       const { rows: matching, ...match } = readerChoiceMatch(choice, rows);
       Object.assign(choice, { mismatch: null }, match);
       // a reading mismatch is only ever offered, even as one candidate
@@ -38575,12 +38575,9 @@ function resolveReaderChoice(node) {
         node.matchedGloss = matching[0].gloss || null;
         choice.state = 'single';
       } else if (matching.length) {
-        choice.state = 'choose';
-        choice.total = matching.length;
-        choice.candidates = matching.slice(0, READER_CHOICE_MAX);
-      } else if (!readerChoiceNamed(node)) {
-        choice.state = 'none';
-        choice.formRows = rows.length;
+        Object.assign(choice, { state: 'choose', total: matching.length, candidates: matching.slice(0, READER_CHOICE_MAX) });
+      } else {
+        Object.assign(choice, { state: 'none', formRows: rows.length });
       }
     }),
     () => settle(() => { choice.state = 'unavailable'; }),
