@@ -21501,6 +21501,7 @@ function renderKanjiCourse(main) {
   main.append(button('kanji-course-retake', '最初から試す', 'Try the full unit again', () => start('check')));
   courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy: learningEnrollmentPending.has(visit),
     inReview: (id) => S.taken.some((row) => row.t === 'kanji' && row.id === id && !savedItemNeedsStart(row)),
+    resting: (id) => owns(S.suspended, srsKey('kanji', id)), refused: () => showReaderToast(placeFailureWords()),
     add: (nodes) => commitLearningEnrollment(visit, nodes, current) });
 }
 /** A lesson's word as its page prints it, with what its speaker says (voice-layer.mjs, lesson-word): the readings the lesson
@@ -40762,6 +40763,9 @@ function posterHost() {
   };
 }
 
+hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
+  place: () => [S.view, S.stack.length, S.stack.at(-1)?.id, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+
 let posterReady = null;
 function bootKanjiPoster(signal) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
@@ -40779,9 +40783,6 @@ function stillHome() {
   return S.ready && S.view === 'drift' && !S.stack.length && !window.__CORRIDOR_BUNDLE__
     && window.__bunkiSkyApp?.state === 'gave-back' && !window.__SKY__;
 }
-
-hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
-  place: () => [S.view, S.stack.length, S.stack.at(-1)?.id, S.navOpen, S.navigationDepartures, recordEpoch].join() });
 
 let stillRequest = 0;
 async function openStillDoor(which) {

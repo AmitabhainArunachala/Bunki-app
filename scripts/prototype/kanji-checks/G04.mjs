@@ -7,8 +7,9 @@
  *   node scripts/prototype/kanji-checks/G04.mjs <number of the pull request>
  *
  * It prints what stands in the way and exits 1 while something does. It then also names what the coordinator reads and this
- * row does not ask for: the "ready to show" jobs, findings on the pull request that nobody has answered, and who edited
- * the checks. The last because no test sees a check that one change weakens and the next one then passes.
+ * row does not ask for: the "ready to show" jobs, findings on the pull request that nobody has answered, what the job
+ * "Node contracts" says besides its known fault, and who edited the checks. The last because no test sees a check that one
+ * change weakens and the next one then passes.
  * A change from another branch that touches the kanji files is named and not judged.
  * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
  * count, because the commit it names is compared with the head. */
@@ -105,6 +106,21 @@ export function judgeLanding(t, number) {
   return { ok: !problems.length, number, head, app, problems, beside };
 }
 
+/** The job beside the required one, and the fault of `next` that keeps it red. Every other line it has would be red in the
+ * full verification as well, and behind the known one nobody sees it. */
+const CONTRACTS = 'next / core · Node contracts';
+const KNOWN = 'scripts/ci/battery.test.mjs:767';
+function whatTheContractsSay({ gh, logOf }, head) {
+  const run = checkRuns({ gh }, head).get(CONTRACTS);
+  if (said(run) !== 'failure') return [`"${CONTRACTS}" is ${said(run)}`];
+  const faults = [...logOf(run.id).matchAll(/ FAIL (\S+:\d+) (.*)$/gmu)]
+    .filter(([, place]) => place !== KNOWN)
+    .map(([, place, name]) => `"${CONTRACTS}" fails in ${place} ${name.trim()}`);
+  return faults.length
+    ? [...new Set(faults)]
+    : [`"${CONTRACTS}" fails in ${KNOWN} alone, as on next`];
+}
+
 const CHECKS = 'scripts/prototype/kanji-checks';
 /** Which files of the scoreboard a pull request edits, and for each row it wins who edited that row's check before it. */
 function whoEditedTheChecks(t, number) {
@@ -113,7 +129,8 @@ function whoEditedTheChecks(t, number) {
     const [last] = t.gh(`{repo}/commits?sha=next&path=${path}&per_page=1`);
     if (!last) return 'by this change itself, which brings it in';
     const pulls = t.gh(`{repo}/commits/${last.sha}/pulls`).map((one) => `#${one.number}`);
-    return `in ${[last.sha.slice(0, 9), ...pulls].join(', ')}`;
+    // the commit is exact; GitHub names every pull request that holds it, also one that has nothing to do with the row
+    return `in ${last.sha.slice(0, 9)}${pulls.length ? ` (held by ${pulls.join(', ')})` : ''}`;
   };
   const edited = files
     .filter((one) =>
@@ -159,16 +176,22 @@ export const check = {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const number = Number(process.argv[2]);
   if (!(number > 0)) throw new Error('say which pull request');
-  const gh = (path) =>
-    JSON.parse(
-      execFileSync('gh', ['api', path.replace('{repo}', 'repos/AmitabhainArunachala/Bunki-app')], {
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-      }),
-    );
-  const { ok, head, app, problems, beside } = judgeLanding({ gh }, number);
+  const ask = (path) =>
+    execFileSync('gh', ['api', path.replace('{repo}', 'repos/AmitabhainArunachala/Bunki-app')], {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  const github = {
+    gh: (path) => JSON.parse(ask(path)),
+    logOf: (job) => ask(`{repo}/actions/jobs/${job}/logs`),
+  };
+  const { ok, head, app, problems, beside } = judgeLanding(github, number);
   for (const problem of problems) console.log(`IN THE WAY  ${problem}`);
-  for (const one of [...beside, ...whoEditedTheChecks({ gh }, number)])
+  for (const one of [
+    ...beside,
+    ...whatTheContractsSay(github, head),
+    ...whoEditedTheChecks(github, number),
+  ])
     console.log(`ALSO        ${one}`);
   console.log(
     `#${number} at ${head.slice(0, 9)}, ${app} commits on the app: ${ok ? 'the gate is passed' : 'not yet'}`,
