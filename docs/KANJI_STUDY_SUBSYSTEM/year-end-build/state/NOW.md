@@ -1,16 +1,17 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 16:06 UTC (01:06 Japan time). This page is rewritten every round.
+Written 30 December 2026, 16:48 UTC (31 December, 01:48 Japan time). This page is rewritten every round.
 
-- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402 and #403 have landed; #394, #389, #388 and
-  #397 are of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
+- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394 and #389 have landed; #388 and
+  #397 are still to come, both of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
   message in the run's conversation ends the hold. The times of the brief stay: last push for this year 02:00 UTC on the 31st, last landing 04:30 UTC, final report by 08:00 UTC.
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
   since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). #405 brings the score to 13.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46).
 - **At the gate:** nothing of this run.
 - **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Both robots have read it, both points are answered, and its whole gate is green.
-- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: #402 and #403 came after.
+- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: it is 1ec224c68 now, with #402, #403, #394 and #389, and
+  knows 388 unit test files, so the next change that adds one pins 389.
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
@@ -52,6 +53,7 @@ Written 30 December 2026, 16:06 UTC (01:06 Japan time). This page is rewritten e
 - A row is held by its paper row `year-end-build/held/<ID>.json`; `tools/kanji-rungs-1.test.mjs` to `-3` run the check of every held row inside the required check.
 - **A change that adds a `tools/*.test.mjs`** raises three numbers in `scripts/ci/framework-receipt.test.mjs` to the number on `next` plus one and adds the name there. Whoever lands later joins `next` and sets the number
   anew; the coordinator runs that test on its joined tree before every landing.
+- When #404 of another session lands (it waits for the owner's word), every new file of the app needs a line in `scripts/ci/app-parts.mjs`: here `modules/kanji-doors.mjs`, `modules/kanji-levels.mjs`, `poster/kanji-entry.mjs`.
 - **`tools/level-window.test.mjs`** lists every road the learner's level may take. The list may not get longer: a line may only be pointed at where the road runs now.
 - Every pull request says in its text whether it adds a unit test file, a row in "New in this build", a file that `corridor.js` reads, or a place where a learner's data is kept.
 - A branch that has been pushed is brought up to date by merging. It is never rebased, because that would need a force push, and a force push is on the owner's ask-first list.
