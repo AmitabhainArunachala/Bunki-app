@@ -376,7 +376,7 @@ export const ASSESSMENT_CASES = Object.freeze({
     'and its door still opens the grammar point the key names',
     'a ledger of confusions and no grades still shows them, and says the grades are missing',
     'four mined successes clear nothing — observed evidence is never sufficient alone',
-    'and the sentence says the MEASURED evidence is short, not that nothing was answered',
+    'the unsampled band names the threshold of four answers at one level',
     'a card recalled the hard way is a recall — Again alone is the miss',
     'a level answered 25 times and cleared by none reads as failing, never as unsampled',
     'unverified legacy practice preserves question modalities and raw answers without measuring ability',

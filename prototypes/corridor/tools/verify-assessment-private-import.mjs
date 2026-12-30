@@ -243,9 +243,13 @@ async function runEngine(engine) {
     }
     const sections = await page.locator('[data-official-section]').evaluateAll((rows) => rows.map((row) => ({ id: row.dataset.officialSection, raw: row.querySelector('.exam-official-raw').textContent, mark: row.querySelector('.exam-official-mark').textContent })));
     assert.deepEqual(sections.map((row) => row.id), ['language-knowledge', 'reading', 'listening']);
-    for (const row of sections) assert.match(row.mark, /19/u);
-    assert.match(await page.locator('.exam-official-pass').innerText(), /100/u);
-    assert.match(await page.locator('.exam-official-scale').innerText(), /can’t be converted/u);
+    // The section counts are raw. Only the official minima and pass mark use scaled scores.
+    for (const row of sections) {
+      assert.match(row.raw, /^\d+ of \d+ correct$/u);
+      assert.equal(row.mark, 'Sectional minimum 19 (on a 0–60 scaled score)');
+    }
+    assert.equal(await page.locator('.exam-official-pass').innerText(), 'Pass mark 100 of 180 (total of scaled scores)');
+    assert.equal(await page.locator('.exam-official-scale').count(), 0);
     assert.equal(await page.locator('#exam-sensei').count(), 0, 'no Sensei for a real paper');
     assert.equal(await page.getByText('Ask Sensei about this question').count(), 0);
     step('results-by-official-section', sections.map((row) => ({ id: row.id, raw: row.raw })));
