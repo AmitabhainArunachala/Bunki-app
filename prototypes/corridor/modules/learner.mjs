@@ -1,7 +1,8 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, ensureCanonicalSheetData, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
+import { kankenList } from './kanji-levels.mjs';
 import { articleReadChars } from './library.mjs';
 import { studyDayKey } from './study-day.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -533,6 +534,9 @@ function meReadUnaided() {
   return { n: Math.max(0, read - helped), read, articles: finished.length, looked: looked.size };
 }
 
+/** The Wall's list of the levels could not be had: Me then leaves the line about kanji out, until it is opened again. */
+let meListMissing = false;
+
 function meHorizons(decks) {
   const rows = [];
   // a card's word, as the ledger and the deck name it
@@ -592,11 +596,11 @@ function meHorizons(decks) {
     rows.push({ id: d.id, deck: true, level: meta.level || null, ja: meta.ja || d.index?.ja || '…', en: meta.en || d.index?.en || '…',
       counting, n: counting ? 0 : heldIn(d), of: d.index?.total ?? null, begun: true, measure: byRecall });
   }
-  const kk = D.kanken || {};
+  const list = kankenList(D.wall);
   const met = new Set();
   const heldK = new Set();
   const add = (text, held) => {
-    for (const c of String(text || '')) if (owns(kk, c)) { met.add(c); if (held) heldK.add(c); }
+    for (const c of String(text || '')) if (list?.has(c)) { met.add(c); if (held) heldK.add(c); }
   };
   let saved = 0;
   let savedHeld = 0;
@@ -614,7 +618,8 @@ function meHorizons(decks) {
       if (w) add(w.term, rec?.state === 2 && !owns(d.ledger.suspended || {}, cardId));
     }
   }
-  rows.push({ id: 'kanken', ja: '漢検の漢字', en: 'Kanken kanji', n: heldK.size, of: Object.keys(kk).length, met: met.size, begun: met.size > 0,
+  rows.push({ id: 'kanken', ja: '漢検の漢字', en: 'Kanken kanji', counting: !list, unread: !list && meListMissing,
+    n: heldK.size, of: list?.total ?? null, met: met.size, begun: !list || met.size > 0,
     measure: tx(`想起で保持 · 出会った ${meNum(met.size)} 字`, `held by recall · ${meNum(met.size)} met`) });
   rows.push({ id: 'saved', ja: '集めた言葉', en: 'Words you saved', n: savedHeld, of: saved, begun: saved > 0,
     measure: tx('想起で保持 · 自分で集めた札', 'held by recall · cards you saved yourself') });
@@ -765,7 +770,7 @@ function meHorizonRow(h, { quiet = false } = {}) {
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
     n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
   }[h.id] || fieldsDeckHome());
-  else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
+  else if (h.counting) sub.textContent = h.id === 'kanken' ? tx('漢字を数えている…', 'counting your kanji…') : tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
     if (h.of) sub.append(el('b', '', ` · ${((h.n / h.of) * 100).toFixed(1)}%`));
@@ -1187,6 +1192,7 @@ function renderMe(main, shared, previous = null) {
     horizons.replaceWith(next);
     horizons = next;
   };
+  meListMissing = false;
   let horizons = meHorizonsPart(decks, redrawHorizons, retryIndexes);
   let home = meCameHomePart(decks, !partial && !!first, history?.examples);
   book.append(horizons);
@@ -1212,6 +1218,11 @@ function renderMe(main, shared, previous = null) {
   else main.append(book);
   if (shared) meBindings.set(book, { host: meHost(), shared, repaint: () => renderMe(main, shared, book) });
   void meReadShared(book, shared);
+  // the line about kanji counts by the Wall's list, which comes after the page
+  if (!kankenList(D.wall)) void ensureCanonicalSheetData().catch(() => null).then(() => {
+    meListMissing = !kankenList(D.wall);
+    if (book.isConnected) redrawHorizons();
+  });
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
   function requestIndex(d) {
     const publish = index => {

@@ -1,0 +1,8 @@
+{
+  "row": "R13",
+  "surface": "The Kanji Wall on a phone: the sheet as it opens, after \"Fit\" and seen from afar, and every button, menu, tray and panel around it.",
+  "data": "The Wall's own kanji. No data file changed.",
+  "action": "Open the Wall: every kanji is drawn at 18px or more and a tap opens it. Go far away with \"−\": a tap comes nearer and leaves the kanji under the finger, and the next tap opens it.",
+  "record": "Nothing. Looking at the Wall writes nothing.",
+  "test": "tools/poster-grid.test.mjs and the row's own check, scripts/prototype/kanji-checks/R13.mjs"
+}

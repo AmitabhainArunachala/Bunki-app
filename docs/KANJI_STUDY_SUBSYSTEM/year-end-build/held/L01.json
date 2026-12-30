@@ -1,0 +1,8 @@
+{
+  "row": "L01",
+  "surface": "The kanji finder's lens \"by level\" (漢検) and the small level under each kanji it finds; the line \"Kanken kanji\" on Me; the Wall's sets and levels.",
+  "data": "One list of the twelve Kanken levels, the Wall's own (sky/star7/wall.json), read by modules/kanji-levels.mjs. No data file changed. The lessons are still cut from their own table.",
+  "action": "Open Words, Kanji by shape, by level, and press a level: the line says how many of its kanji have a page. The last button holds the kanji that the list does not know and belongs to no level. When the list cannot be loaded the finder says so and has a button to try again.",
+  "record": "Nothing is written.",
+  "test": "tools/kanji-finder-levels.test.mjs and scripts/prototype/kanji-checks/L01.mjs"
+}

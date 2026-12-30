@@ -1,0 +1,8 @@
+{
+  "row": "R04",
+  "surface": "The head, the list of kanji, the arrows, the strict switch, the mark on a word and the last button of the writing studio.",
+  "data": "The level table the Wall sorts by (KANKEN_LEVELS and the wall list in poster-data.mjs), edition of 30 December 2026: 5,477 kanji in 12 levels and 290 in none.",
+  "action": "The learner practises a kanji and reads its own level; the arrows and the list stay in that level. A kanji in no level is given none.",
+  "record": "nothing; the practice marks keep their version atelier-10kyu-v1 and their scope words",
+  "test": "tools/poster-practice.test.mjs and scripts/prototype/kanji-checks/R04.mjs, held by tools/kanji-rungs-1.test.mjs to -3"
+}

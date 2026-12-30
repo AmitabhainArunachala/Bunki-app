@@ -1,0 +1,8 @@
+{
+  "row": "R14",
+  "surface": "The Kanji Wall in Japanese mode: its buttons, menus, trays and panels, the headings and notes on the sheet, and the words that are read aloud or appear under a held finger.",
+  "data": "The names in the Wall's own tables (poster-data.mjs) got a Japanese one beside the English one. No reading, meaning, example or level changed.",
+  "action": "Set Bunki to Japanese and open the Wall, its menus and the panel of a kanji: every label is Japanese. The English meanings of kanji and words stay, because they are what is studied.",
+  "record": "Nothing. A practice mark still keeps the name of the filter in English, as before, whichever language is shown.",
+  "test": "tools/poster-detail-language.test.mjs and the row's own check, scripts/prototype/kanji-checks/R14.mjs"
+}
