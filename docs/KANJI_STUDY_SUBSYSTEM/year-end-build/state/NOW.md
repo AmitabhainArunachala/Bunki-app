@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 20:59 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 21:08 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -12,11 +12,13 @@ Written 30 December 2026, 20:59 UTC (31 December in Japan). This page is rewritt
   **G04 was true and is false since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). No other row was lost.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00) · #408, the writing studio (R03, R04, and L03's sentence; 18:52) · #412, a reading in the writing studio has to read all that stands in the frame, and the empty field no longer shows the answer (19:41) · #415, three checks of the scoreboard put right (L03; 20:36). Eight changes, all on `next`.
 - **Nothing of this run is at the gate.** The last push that may land tonight is at 21:00 UTC, and the hold still stands, so nothing more goes up unless the owner writes.
-- **What comes now:** the coordinator names the commit for the complete run by 23:30 UTC; the scoreboard is measured on that commit, because two changes of other sessions (#416, #414) are still to land. Then the report at 00:00 UTC, a note on each pull
-  request of this run that is still open (none is open now), and the final report by 08:00 UTC.
+- **What comes now:** the coordinator named the last version of `next` for this year at 21:05 UTC, 4c6b93891 (#415, #416, #414), and the complete run has started on it. The scoreboard is measured on this commit. Then the report at 00:00 UTC and the final report by
+  08:00 UTC. No pull request of this run is open.
+- **While the hold stands, what waits is only tested, not built:** the review card with what it stands on is true in Safari's engine; `kanji-address`, which holds the whole first line, is being judged row by row with the checks of `next`.
 - **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
   them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is true and is pinned later:** its check has to accept the day when the backup holds the practice marks as well (`january/noticed.md`).
+- **What the way to the Wall still needs** stands in `january/wall-door.md`: two small points, how it joins with `next`, and what its pull request has to say.
 - **What was noticed and not repaired** stands in `january/noticed.md`; the first group there, in the writing studio, is worth a slice of its own.
 - **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is d0255992c now, with #405, #408, #412, #415 and
   the repairs of other sessions, and knows 391 unit test files, so the next change that adds one pins 392.
