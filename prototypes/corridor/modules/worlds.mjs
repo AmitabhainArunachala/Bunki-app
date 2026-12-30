@@ -2813,6 +2813,7 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
     // the radical with its name (耳 みみへん): how it is called is part of what a learner comes here for
     door = el('button', 'kanji-fact', tx(`部首 ${named}`, `Radical ${named}`));
     door.type = 'button';
+    door.dataset.uiContentValue = [glyph, name].filter(Boolean).join('|');
     door.setAttribute('aria-label', tx(`部首 ${named} の漢字をすべて見る`, `Radical ${named}: see every kanji`));
     door.addEventListener('click', () => open(door));
   } else {

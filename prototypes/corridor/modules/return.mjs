@@ -214,6 +214,7 @@ function scaleThread() {
       button.dataset.node = `${bead.node.t}:${bead.node.id}`;
       button.dataset.stackIndex = String(bead.index);
       button.dataset.reading = bead.node.reading || '';
+      button.dataset.uiContentValue = [bead.label, bead.node.reading].filter(Boolean).join('|');
       if (bead.node.seq != null) button.dataset.seq = String(bead.node.seq);
     }
     if (bead.out) {

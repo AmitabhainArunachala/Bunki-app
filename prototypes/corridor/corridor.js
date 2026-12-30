@@ -25295,7 +25295,9 @@ function renderYojiBody(all, level = null) {
     const kana = level ? '' : yojiRow(i.r);
     if (kana && kana !== lastRow) {
       lastRow = kana;
-      rows.append(el('h2', 'eyebrow list-section', tx(`${kana}行`, `${kana} row`)));
+      const head = el('h2', 'eyebrow list-section', tx(`${kana}行`, `${kana} row`));
+      head.dataset.uiContentValue = kana;
+      rows.append(head);
     }
     const row = el('button', 'entry-row compound');
     row.type = 'button';
@@ -38947,6 +38949,7 @@ function renderWordNode(sheet, node, owner = sheet) {
       open.classList.add('example-open');
       open.textContent = tx('語ごとに見る ›', 'Word by word ›');
       const sentence = (ex.tokens || []).map((token) => token.s || '').join('');
+      open.dataset.uiContentValue = sentence;
       open.setAttribute('aria-label',
         `${open.getAttribute('aria-label') || tx('この文だけをひらく', 'open this sentence on its own page')} — ${sentence}`);
       line.append(open);
@@ -42568,7 +42571,10 @@ function dressStage(visit, stage, { word, label, token, kind, nodeFor, reading, 
     sayStageWord(voice, { surface: label, reading }, { automatic: true });
   };
   if (written && !strokeReduced()) {
-    const brush = el('button', 'mini-mark mini-brush', '筆');
+    const brush = el('button', 'mini-mark mini-brush');
+    const mark = el('span', '', '筆'); // a drawn mark, as Home's 宙: the button's own name says what it does
+    mark.setAttribute('aria-hidden', 'true');
+    brush.append(mark);
     brush.type = 'button';
     brush.id = 'mini-brush';
     brush.lang = 'ja';

@@ -2069,6 +2069,7 @@ export function wordDoor(cls, item, node, ...parts) {
   const door = el('button', cls);
   door.type = 'button';
   door.dataset.guideWord = item.word;
+  door.dataset.uiContentValue = [item.word, item.reading, item.beside].filter(Boolean).join('|');
   door.dataset.japaneseLookup = 'off';
   door.append(...parts);
   door.addEventListener('click', () => go({ t: 'word', id: item.word, ...(item.reading ? { reading: item.reading } : {}), from: node?.from || null }, { invoker: door }));
@@ -2499,7 +2500,7 @@ export function renderWordUse(sheet, guide, drawSentence = null) {
 /** Words a learner takes for this one, each with what sets it apart; a tap opens the word. */
 export function renderWordMixups(sheet, guide, node) {
   const { el } = requireWordGuideHost();
-  const rows = (guide[3] || []).map(([word, reading, how]) => wordDoor('mix-row', { word, reading }, node,
+  const rows = (guide[3] || []).map(([word, reading, how]) => wordDoor('mix-row', { word, reading, beside: node?.id }, node,
     (() => { const side = el('span', 'mix-word'); side.append(el('span', 'mix-form', word), el('span', 'mix-read', reading)); side.lang = 'ja'; return side; })(),
     (() => { const text = el('span', 'mix-how', how); text.lang = 'en'; return text; })(),
     el('span', 'row-go', '›')));
