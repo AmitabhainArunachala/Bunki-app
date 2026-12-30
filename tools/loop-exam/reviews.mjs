@@ -68,12 +68,15 @@ test('a reading revealed before the third review does not count', () =>
 test('undo withdraws the third review', () => check([...three, [at(3, 13), card, 0, 3]], true));
 test('a later miss starts the count again', () =>
   check([...two, grade(3, 1), grade(4), grade(5)], true));
-test('three lesson choices are not three independent reviews', () =>
-  check(
-    [grade(0, 1)],
-    true,
-    [1, 2, 3].map((d) => loopRow(at(d), card + '@card', true)),
-  ));
+// The first plain prompt after a review is a *new* place. Consume it up front
+// to test repetition separately from genuine later transfer.
+const plain = (d) => loopRow(at(d), card + '@card', true);
+test('three choices in a previously visited place cannot replace reviews', () =>
+  check([grade(0, 1)], true, [-1, 1, 2, 3].map(plain)));
+test('a familiar place cannot supply the third day between two reviews', () =>
+  check(two, true, [-1, 3].map(plain)));
+test('a genuinely new place still proves on the first later unaided answer', () =>
+  check([grade(0, 1)], false, [plain(1)]));
 test('the word closes independently of the reading', () =>
   check(three, false, [loopRow(at(0, 11), part, false, { place: '電車' })]));
 test('a part with its own miss still needs its own answer', () =>
