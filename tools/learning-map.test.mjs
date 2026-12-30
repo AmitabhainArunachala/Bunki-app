@@ -37,8 +37,13 @@ const dict = json('dict').words;
 const kanji = lessonKanji(json('kanji').kanji);
 const older = json('words').words;
 const senseTags = json('dict').senseTags;
-const word = (id) =>
-  Object.hasOwn(dict, id) ? lessonWord(id, dict[id], { dict, words: older, senseTags }) : null;
+// worked out once a word, as the app keeps it
+const worked = new Map();
+const word = (id) => {
+  if (!Object.hasOwn(dict, id)) return null;
+  if (!worked.has(id)) worked.set(id, lessonWord(id, dict[id], { dict, words: older, senseTags }));
+  return worked.get(id);
+};
 const words = Object.entries(dict)
   .filter(([w, r]) => r.k?.length && !/[;；、]/u.test(w)) // as the app hands them over: a row of several words is none
   .map(([w, r]) => [w, Number(r.jlpt?.slice(1)) || 0])
