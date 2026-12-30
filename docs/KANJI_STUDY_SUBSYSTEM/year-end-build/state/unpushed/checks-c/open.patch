@@ -58,7 +58,7 @@ index 4288515b8..95e675785 100644
 +- **What `next / core` cost on 30 December**, on a change that only touched tests: its jobs waited 2.5 to 7 minutes and it was
 +  done 25 minutes after the push; three other green runs of that morning took 23, 49 and 63 minutes.
 diff --git a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/README.md b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/README.md
-index 6b55a4253..bbb616923 100644
+index 6b55a4253..1c1c49bad 100644
 --- a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/README.md
 +++ b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/README.md
 @@ -7,6 +7,8 @@ road, at the end of which kanji is one module with two doors, one inside Bunki a
@@ -70,7 +70,7 @@ index 6b55a4253..bbb616923 100644
  | `GROUND.md`            | What the repository's own rules and checks require of this work, the walls the plan runs into, how the files divide between builders, the local loop, and what one round of checks costs. |
  
  The brief is written in the owner's voice. The coordinating session drafted it on 30 December for the owner to send.
-@@ -16,6 +18,28 @@ that works from it.
+@@ -16,6 +18,32 @@ that works from it.
  The seed and the ground were written by research agents and have not been checked by a person. Where the code says
  otherwise, the code is right, and the paper should be corrected in a change of its own.
  
@@ -91,6 +91,10 @@ index 6b55a4253..bbb616923 100644
 +  edit it. A check that turns out to be wrong is repaired in a change of its own that says what was wrong.
 +- The change that makes a row true adds the paper row `held/<ID>.json`. From then on `tools/kanji-rungs-1.test.mjs` to
 +  `-3` run the check inside the required check, `next / core`, and a change that takes the row away again is red there.
++- The same three files refuse a change that takes a paper row away, and a change that wins a row and edits a check at once.
++- Some checks compare the code with how it stood on 30 December, to prove that a move or a repair left everything else
++  alone. They ask that only of the change that wins the row. Once its paper row is on `next`, later work may change that
++  code freely; what the row promises is still asked.
 +- Four rows cannot be held in that way. G01, G03 and G04 ask GitHub what has landed, and P02 reads the results of all the
 +  others. They are measured with the command above.
 +- Whoever changes a kanji screen on purpose and finds a row red has two honest ways: keep what the row promises, or change

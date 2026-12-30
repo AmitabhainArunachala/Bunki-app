@@ -1,7 +1,7 @@
 From a484285a7c9f19850c48073ed3e0f1ba50e1ee42 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:49 +0000
-Subject: [PATCH 1/2] test(kanji): the Wall's row in the menu is held from now
+Subject: [PATCH 1/3] test(kanji): the Wall's row in the menu is held from now
  on
 
 The new test file stands on the roster of the required check, and the row D01 of the kanji scoreboard has its paper row:
@@ -56,7 +56,7 @@ index 6da0450c7..343133100 100644
 From d302d13f01d1195b8e3aff80ed002956580e5aad Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:35:56 +0000
-Subject: [PATCH 2/2] test(kanji): the pinned list of modules knows the doors
+Subject: [PATCH 2/3] test(kanji): the pinned list of modules knows the doors
  into the kanji module
 
 `corridor.js` reads one module more since the Wall's row stands in every menu. The list in
@@ -90,6 +90,1215 @@ index c04612116..17e921bd2 100644
        'modules/kanji-example-words.mjs',
        'modules/kanji-in-word.mjs',
        'modules/kanji-parts.mjs',
+-- 
+2.43.0
+
+
+From e26d29adc91f1de51db9996933b8c16b7e264960 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:01:49 +0000
+Subject: [PATCH 3/3] docs(kanji): where the kanji module begins and ends, and
+ the table of 152 units
+
+BOUNDARY.md and boundary.json name the module's files, what it may borrow from the app, and the 16 methods of its port.
+units/units.json brings the order of study that was drafted in November, 152 units over the 2,136 everyday kanji; its
+readings and example words are left out, because nobody has checked them. No screen reads either of them.
+
+Rows P01 and L04 of the kanji scoreboard are true with this and have their paper rows.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md        |  83 ++
+ docs/KANJI_STUDY_SUBSYSTEM/README.md          |   2 +
+ docs/KANJI_STUDY_SUBSYSTEM/boundary.json      |  71 ++
+ docs/KANJI_STUDY_SUBSYSTEM/units/README.md    |  32 +
+ docs/KANJI_STUDY_SUBSYSTEM/units/units.json   | 924 ++++++++++++++++++
+ .../year-end-build/held/L04.json              |   8 +
+ .../year-end-build/held/P01.json              |   8 +
+ 7 files changed, 1128 insertions(+)
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/boundary.json
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/units/README.md
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/units/units.json
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/L04.json
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/P01.json
+
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md b/docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md
+new file mode 100644
+index 000000000..521774c14
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md
+@@ -0,0 +1,83 @@
++# Where the kanji module begins and ends
++
++Kanji is to become one module with two doors: one inside Bunki and one that stands alone. For that it has to be known
++which files are the module, what they may borrow from the rest of the app, and through which methods the two speak to
++each other. This paper says it for a reader; [`boundary.json`](boundary.json) says the same for a machine.
++
++The study record is not the module's. There is one record and one scheduler, and both belong to Bunki. The module reads
++a card through the port and starts one through a single method, `lightStarInFsrs`. Its practice marks are kept apart, on
++the device, under a name of their own, and they never move a day of review.
++
++## The files of the module
++
++Paths are counted from `prototypes/corridor/`. The folder `poster/` belongs to the module whole. The other files lie
++where they have always lain; a file that is moved out of the old main file and belongs to kanji joins this list in the
++same change.
++
++| File                                                                     | What it is                                                                              |
++| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
++| `poster/poster-app.mjs`                                                  | The Wall: its screen, menus, search and the panel of a chosen kanji                     |
++| `poster/poster-canvas.mjs`                                               | Draws the Wall and finds the kanji under a finger                                       |
++| `poster/poster-data.mjs`                                                 | The Wall's kanji and their orders, what the record says of each, and the practice marks |
++| `poster/poster-practice.mjs`                                             | The Atelier: reading and writing one kanji by hand                                      |
++| `poster/poster-games.mjs`                                                | The four games of the Wall                                                              |
++| `poster/poster.css`                                                      | The look of all of these                                                                |
++| `modules/kanji-doors.mjs`                                                | The doors that lead from Bunki's screens into the module                                |
++| `modules/kanji-sheet.mjs`                                                | The page of one kanji                                                                   |
++| `modules/stroke-player.mjs`                                              | Shows how a kanji is written; the one authority on stroke order                         |
++| `modules/kanji-parts.mjs`                                                | The parts of a kanji and the forms of a radical                                         |
++| `modules/shape-labels.mjs`, `modules/shape-families.mjs`                 | How a part is named, and which kanji share a shape                                      |
++| `modules/radical-index.mjs`, `modules/radical-room.mjs`                  | The 214 radicals with their kanji, for the finder and the pages                         |
++| `modules/kanji-example-words.mjs`                                        | Example words for a kanji, made by a tool and not edited by hand                        |
++| `kanji-course.js`                                                        | The written kanji course: its units and the steps of a lesson, without a screen         |
++| `kanji-family.js`, `kanji-structure.js`                                  | Families of kanji, and how one kanji is put together, without a screen                  |
++| `skip-core.js`, `skip-ui.js`, `skip-ui.css`                              | Finding a kanji by its shape code (SKIP)                                                |
++| `kanji-world-encounter.mjs`, `kanji-world-encounter.css`, `kanji-world/` | The one picture lesson of 門: `rajomon-content.json` and `rajomon-r1.png`               |
++
++Still in the old main file, `corridor.js`, are the finder, the screens of the course, the family and structure panels and
++the writing room. They belong to the module and are to move.
++
++## What it may borrow
++
++The list `shared` in `boundary.json` names every file the module may load that is not its own: the tables of kanji,
++strokes, radicals and words, two helpers for kana and for related words, the two files that say what a kanji means
++inside a word, the brush's ink, and the names and sounds of the Living World. The old main file is never on it, nor is
++any file of the ring of modules that import the main file.
++
++## The port
++
++`posterHost()` in `corridor.js` gives the Wall these 16 methods. The Wall asks for nothing else, except at the places
++named below.
++
++| Method                   | What the module gets from it                                                                 |
++| ------------------------ | -------------------------------------------------------------------------------------------- |
++| `getAllKanji`            | The app's record of every kanji, each with its classical radical                             |
++| `getRadInfo`             | The table of the radicals                                                                    |
++| `loadRadicalIndex`       | The full index of radicals, fetched when it is first asked for                               |
++| `openRadical`            | Opens the page of a radical                                                                  |
++| `loadKanjiStructure`     | The parts of kanji as drawn, fetched when they are first asked for                           |
++| `getAllWords`            | The app's words                                                                              |
++| `getWordCount`           | How many words hold a kanji                                                                  |
++| `getWordsForKanji`       | A few short words with a kanji, the easiest first                                            |
++| `findReadingDistractors` | Wrong readings for a quick question                                                          |
++| `learnerLevel`           | The level the learner has set for the whole app                                              |
++| `isKept`                 | Whether a kanji or a word is saved                                                           |
++| `getSrsRec`              | The review card of a kanji or a word, to read                                                |
++| `getKanjiStanding`       | Of one kanji: saved, started, resting, its card, and whether it waits today                  |
++| `lightStarInFsrs`        | Saves a kanji and starts its card, by the same way as every other Save. The only one writing |
++| `openEntry`              | Opens the page of a kanji or a word                                                          |
++| `openLivingWorld`        | Opens the Living World on a kanji or a word                                                  |
++
++## What crosses the boundary today
++
++- `poster/poster-app.mjs` loads `corridor.js` itself, late, to open the writing room (row W01 of the scoreboard).
++- The same file reads the sky's global name, `window.__SKY__`, at six places (row W02).
++
++Both are to go through the port. Then the Wall can stand in a page of its own.
++
++## How this paper stays true
++
++The check `scripts/prototype/kanji-checks/P01.mjs` reads both papers and the code: every listed file is on disk, every
++file of the module's folder is listed, a module named for kanji is on one of the two lists, and the port is what
++`posterHost()` returns. It runs in the required check. Whoever adds a file to the module or a method to the port adds it
++here in the same change.
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/README.md b/docs/KANJI_STUDY_SUBSYSTEM/README.md
+index 017ebdcd6..7eb1e50db 100644
+--- a/docs/KANJI_STUDY_SUBSYSTEM/README.md
++++ b/docs/KANJI_STUDY_SUBSYSTEM/README.md
+@@ -8,6 +8,8 @@ Use this folder as the starting context for any kanji work in Bunki. It follows
+ 2. [SURFACES.md](SURFACES.md) shows where those things already live, what each action does and which builds contain it.
+ 3. [ASSESSMENT_AND_REFERENCES.md](ASSESSMENT_AND_REFERENCES.md) maps official Kanken, JLPT and Japanese school expectations and compares dedicated products.
+ 4. [MASTERY_AND_BUILD.md](MASTERY_AND_BUILD.md) gives the exercise inventory and the contracts for connecting new work to the app.
++5. [BOUNDARY.md](BOUNDARY.md) says which files are the kanji module, what they may borrow from the app, and through which methods the two speak to each other.
++6. [units/README.md](units/README.md) is about a table of 152 units over the everyday kanji, a draft that no screen reads yet.
+ 
+ ## The experience to build toward
+ 
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/boundary.json b/docs/KANJI_STUDY_SUBSYSTEM/boundary.json
+new file mode 100644
+index 000000000..a67feaf3c
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/boundary.json
+@@ -0,0 +1,71 @@
++{
++  "folders": ["prototypes/corridor/poster"],
++  "files": [
++    "prototypes/corridor/kanji-course.js",
++    "prototypes/corridor/kanji-family.js",
++    "prototypes/corridor/kanji-structure.js",
++    "prototypes/corridor/kanji-world-encounter.css",
++    "prototypes/corridor/kanji-world-encounter.mjs",
++    "prototypes/corridor/kanji-world/rajomon-content.json",
++    "prototypes/corridor/kanji-world/rajomon-r1.png",
++    "prototypes/corridor/modules/kanji-doors.mjs",
++    "prototypes/corridor/modules/kanji-example-words.mjs",
++    "prototypes/corridor/modules/kanji-parts.mjs",
++    "prototypes/corridor/modules/kanji-sheet.mjs",
++    "prototypes/corridor/modules/radical-index.mjs",
++    "prototypes/corridor/modules/radical-room.mjs",
++    "prototypes/corridor/modules/shape-families.mjs",
++    "prototypes/corridor/modules/shape-labels.mjs",
++    "prototypes/corridor/modules/stroke-player.mjs",
++    "prototypes/corridor/poster/poster-app.mjs",
++    "prototypes/corridor/poster/poster-canvas.mjs",
++    "prototypes/corridor/poster/poster-data.mjs",
++    "prototypes/corridor/poster/poster-games.mjs",
++    "prototypes/corridor/poster/poster-practice.mjs",
++    "prototypes/corridor/poster/poster.css",
++    "prototypes/corridor/skip-core.js",
++    "prototypes/corridor/skip-ui.css",
++    "prototypes/corridor/skip-ui.js"
++  ],
++  "shared": [
++    "prototypes/corridor/corridor-ink.js",
++    "prototypes/corridor/data/original/animcjk-equivalence.json",
++    "prototypes/corridor/data/proprietary_safe/kanken.json",
++    "prototypes/corridor/data/share_alike/idioms.json",
++    "prototypes/corridor/data/share_alike/kanji-family.json",
++    "prototypes/corridor/data/share_alike/kanji-indexes.json",
++    "prototypes/corridor/data/share_alike/kanji-structure.json",
++    "prototypes/corridor/data/share_alike/kanji.json",
++    "prototypes/corridor/data/share_alike/kkld.json",
++    "prototypes/corridor/data/share_alike/radicals214.json",
++    "prototypes/corridor/data/share_alike/shape-tails.mjs",
++    "prototypes/corridor/data/share_alike/skip.json",
++    "prototypes/corridor/data/share_alike/strokes.json",
++    "prototypes/corridor/data/share_alike/words.json",
++    "prototypes/corridor/living-world/lw-data.mjs",
++    "prototypes/corridor/living-world/lw-foley.mjs",
++    "prototypes/corridor/modules/kanji-context.mjs",
++    "prototypes/corridor/modules/kanji-in-word.mjs",
++    "prototypes/corridor/modules/lexical-relations.mjs",
++    "prototypes/corridor/modules/romaji-kana.mjs",
++    "prototypes/corridor/sky/star7/wall.json"
++  ],
++  "port": [
++    "loadRadicalIndex",
++    "openRadical",
++    "loadKanjiStructure",
++    "learnerLevel",
++    "getAllKanji",
++    "getRadInfo",
++    "getAllWords",
++    "getWordCount",
++    "getSrsRec",
++    "isKept",
++    "getKanjiStanding",
++    "getWordsForKanji",
++    "findReadingDistractors",
++    "lightStarInFsrs",
++    "openLivingWorld",
++    "openEntry"
++  ]
++}
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/units/README.md b/docs/KANJI_STUDY_SUBSYSTEM/units/README.md
+new file mode 100644
+index 000000000..0c87b60b8
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/units/README.md
+@@ -0,0 +1,32 @@
++# The table of 152 units
++
++`units.json` puts the 2,136 everyday kanji (常用漢字) into 152 units, in one order of study. Each unit has an id, a title, the
++units that come before it, and its kanji. No kanji stands in two units, and none is missing.
++
++No screen of Bunki reads this table. It lies here so that a later step can decide about it with the table in hand.
++
++## Where it comes from
++
++It was worked out by a program on 7 November 2026, as a draft of a larger paper, and then lay on a side branch. This copy
++is taken from the commit `e65b4e532a1b40f28b483e13397aacf03671aa9f`, file
++`prototypes/corridor/data/kanji-units/manifest-draft/MANIFEST-DRAFT.md`.
++
++- The first 13 units are those of the kanji course that Bunki has today: 51 kanji, three or four in a unit.
++- The other 139 units hold the remaining 2,085 kanji, from 10級 to 2級. Inside one level the program sorted them by radical and
++  by the number of strokes, and cut the list into even pieces of 14 to 17. Each unit comes after the one before it.
++
++## What it is not
++
++- It is not checked by a person. The titles name radicals and not a thought behind the unit, and the pieces are even by
++  count. Whether a learner is well served by this grouping is an open question for somebody who teaches Japanese.
++- It is not complete as teaching material. The draft also gave readings, example words, look-alikes and learning aims for
++  each kanji. They are left out here, because nobody has checked them; the draft still has them.
++- It says nothing about 準1級 and 1級.
++- It is no level that a learner reaches, and nothing in the study record knows it.
++
++## Before a screen teaches from it
++
++What a learner is taught from is the owner's to decide. The first screen that reads this table needs that word, and a
++reader of Japanese who has gone through the units.
++
++The row L04 of the kanji scoreboard compares the units and their kanji with the draft.
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/units/units.json b/docs/KANJI_STUDY_SUBSYSTEM/units/units.json
+new file mode 100644
+index 000000000..86956ef88
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/units/units.json
+@@ -0,0 +1,924 @@
++{
++  "about": "The order of study worked out in November 2026: 152 units over the 2,136 everyday kanji. No screen reads it. README.md in this folder says where it comes from and what it is not.",
++  "units": [
++    {
++      "id": "shapes",
++      "title": "Repeated shapes",
++      "prerequisites": [],
++      "kanji": "木林森本"
++    },
++    {
++      "id": "outlines",
++      "title": "Similar outlines",
++      "prerequisites": ["shapes"],
++      "kanji": "人入大休"
++    },
++    {
++      "id": "combinations",
++      "title": "Useful combinations",
++      "prerequisites": ["shapes"],
++      "kanji": "日月明田"
++    },
++    {
++      "id": "marks",
++      "title": "Small marks matter",
++      "prerequisites": ["shapes", "outlines"],
++      "kanji": "土天未末"
++    },
++    {
++      "id": "sound-clues",
++      "title": "A recurring sound clue",
++      "prerequisites": ["combinations"],
++      "kanji": "青清晴情"
++    },
++    {
++      "id": "word-readings",
++      "title": "Read the word",
++      "prerequisites": ["outlines", "combinations"],
++      "kanji": "生学先行"
++    },
++    {
++      "id": "numbers",
++      "title": "Numbers in words",
++      "prerequisites": ["outlines"],
++      "kanji": "一二三四"
++    },
++    {
++      "id": "positions",
++      "title": "Position words",
++      "prerequisites": ["outlines"],
++      "kanji": "上下左右"
++    },
++    {
++      "id": "directions",
++      "title": "Compass directions",
++      "prerequisites": ["positions"],
++      "kanji": "東西南北"
++    },
++    {
++      "id": "daily-actions",
++      "title": "Everyday actions",
++      "prerequisites": ["word-readings"],
++      "kanji": "食飲見聞"
++    },
++    {
++      "id": "nature",
++      "title": "Nature and weather",
++      "prerequisites": ["combinations", "marks"],
++      "kanji": "山水火雨"
++    },
++    {
++      "id": "more-actions",
++      "title": "Going, reading, writing",
++      "prerequisites": ["outlines", "word-readings"],
++      "kanji": "出来読書"
++    },
++    {
++      "id": "shiki-shoku",
++      "title": "職・識・織 in words",
++      "prerequisites": [],
++      "kanji": "職識織"
++    },
++    {
++      "id": "k10-01",
++      "title": "10級 第1単元 — 部首 八（はち）・十（じゅう）・口（くちへん）",
++      "prerequisites": [
++        "sound-clues",
++        "numbers",
++        "directions",
++        "daily-actions",
++        "nature",
++        "more-actions"
++      ],
++      "kanji": "七中九五八六円力十千口名夕女子字小"
++    },
++    {
++      "id": "k10-02",
++      "title": "10級 第2単元 — 部首 木（きへん）・玉（おうへん）・田（たへん）",
++      "prerequisites": ["k10-01"],
++      "kanji": "川年手文早村校正気犬王玉男町白百"
++    },
++    {
++      "id": "k10-03",
++      "title": "10級 第3単元 — 部首 艸（くさかんむり）・目（めへん）・石（いしへん）",
++      "prerequisites": ["k10-02"],
++      "kanji": "目石空立竹糸耳花草虫貝赤足車金音"
++    },
++    {
++      "id": "k9-01",
++      "title": "9級 第1単元 — 部首 人（にんべん）・儿（ひとあし）・亠（なべぶた）",
++      "prerequisites": ["k10-03"],
++      "kanji": "万丸交京今会体何作元兄光公内冬"
++    },
++    {
++      "id": "k9-02",
++      "title": "9級 第2単元 — 部首 刀（りっとう）・口（くちへん）・十（じゅう）",
++      "prerequisites": ["k9-01"],
++      "kanji": "刀分切前帰午半原友古台合同鳴回"
++    },
++    {
++      "id": "k9-03",
++      "title": "9級 第3単元 — 部首 囗（くにがまえ）・夕（ゆうべ）・土（つちへん）",
++      "prerequisites": ["k9-02"],
++      "kanji": "図国園地場声売夏外多夜太妹姉室"
++    },
++    {
++      "id": "k9-04",
++      "title": "9級 第4単元 — 部首 弓（ゆみへん）・小（しょうがしら）・广（まだれ）",
++      "prerequisites": ["k9-03"],
++      "kanji": "家寺少当岩工市広店弓引弟弱強形"
++    },
++    {
++      "id": "k9-05",
++      "title": "9級 第5単元 — 部首 日（ひへん）・心（りっしんべん）・攴（のぶん）",
++      "prerequisites": ["k9-04"],
++      "kanji": "後心思戸才教数新方星春昼時曜朝"
++    },
++    {
++      "id": "k9-06",
++      "title": "9級 第6単元 — 部首 水（さんずい）・止（とめへん）・毋（なかれ）",
++      "prerequisites": ["k9-05"],
++      "kanji": "楽歌止歩母毎毛池汽活海点父牛理"
++    },
++    {
++      "id": "k9-07",
++      "title": "9級 第7単元 — 部首 糸（いとへん）・田（たへん）・矢（やへん）",
++      "prerequisites": ["k9-06"],
++      "kanji": "用画番直矢知社秋科答算米紙細組"
++    },
++    {
++      "id": "k9-08",
++      "title": "9級 第8単元 — 部首 言（ごんべん）・糸（いとへん）・羽（はね）",
++      "prerequisites": ["k9-07"],
++      "kanji": "絵線羽考肉自船色茶親角言計記話"
++    },
++    {
++      "id": "k9-09",
++      "title": "9級 第9単元 — 部首 辵（しんにょう）・里（さとへん）・門（もんがまえ）",
++      "prerequisites": ["k9-08"],
++      "kanji": "語谷買走近通週道遠里野長門間"
++    },
++    {
++      "id": "k9-10",
++      "title": "9級 第10単元 — 部首 雨（あめかんむり）・頁（おおがい）・風（かぜ）",
++      "prerequisites": ["k9-09"],
++      "kanji": "雪雲電頭顔風首馬高魚鳥麦黄黒"
++    },
++    {
++      "id": "k8-01",
++      "title": "8級 第1単元 — 部首 人（にんべん）・一（いち）・亅（はねぼう）",
++      "prerequisites": ["k9-10"],
++      "kanji": "丁世両州主乗予事仕他代住使係倍全"
++    },
++    {
++      "id": "k8-02",
++      "title": "8級 第2単元 — 部首 力（ちから）・又（また）・匸（かくしがまえ）",
++      "prerequisites": ["k8-01"],
++      "kanji": "具写列助勉動勝化区医去反取受号向"
++    },
++    {
++      "id": "k8-03",
++      "title": "8級 第3単元 — 部首 口（くちへん）・宀（うかんむり）・女（おんなへん）",
++      "prerequisites": ["k8-02"],
++      "kanji": "君味命和品員商問坂央始委守安定実"
++    },
++    {
++      "id": "k8-04",
++      "title": "8級 第4単元 — 部首 宀（うかんむり）・广（まだれ）・尸（しかばね）",
++      "prerequisites": ["k8-03"],
++      "kanji": "客宮宿寒対局屋岸島帳平幸度庫庭式"
++    },
++    {
++      "id": "k8-05",
++      "title": "8級 第5単元 — 部首 心（りっしんべん）・手（てへん）・彳（ぎょうにんべん）",
++      "prerequisites": ["k8-04"],
++      "kanji": "役待急息悪悲想意感所打投拾持指"
++    },
++    {
++      "id": "k8-06",
++      "title": "8級 第6単元 — 部首 日（ひへん）・月（つきへん）・木（きへん）",
++      "prerequisites": ["k8-05"],
++      "kanji": "放整旅族昔昭暑暗曲有服期板柱根"
++    },
++    {
++      "id": "k8-07",
++      "title": "8級 第7単元 — 部首 水（さんずい）・木（きへん）・欠（あくび）",
++      "prerequisites": ["k8-06"],
++      "kanji": "植業様横橋次死氷決油波注泳洋流"
++    },
++    {
++      "id": "k8-08",
++      "title": "8級 第8単元 — 部首 水（さんずい）・田（たへん）・火（ひへん）",
++      "prerequisites": ["k8-07"],
++      "kanji": "消酒深温港湖湯漢炭物球由申界畑"
++    },
++    {
++      "id": "k8-09",
++      "title": "8級 第9単元 — 部首 示（しめすへん）・目（めへん）・癶（はつがしら）",
++      "prerequisites": ["k8-08"],
++      "kanji": "病発登皮皿相県真短研礼神祭福秒"
++    },
++    {
++      "id": "k8-10",
++      "title": "8級 第10単元 — 部首 竹（たけかんむり）・糸（いとへん）・羊（ひつじ）",
++      "prerequisites": ["k8-09"],
++      "kanji": "究章童笛第筆等箱級終緑練羊美着"
++    },
++    {
++      "id": "k8-11",
++      "title": "8級 第11単元 — 部首 艸（くさかんむり）・言（ごんべん）・羽（はね）",
++      "prerequisites": ["k8-10"],
++      "kanji": "習者育苦荷落葉薬血表詩調談豆負"
++    },
++    {
++      "id": "k8-12",
++      "title": "8級 第12単元 — 部首 辵（しんにょう）・車（くるまへん）・邑（おおざと）",
++      "prerequisites": ["k8-11"],
++      "kanji": "起路身転軽農返追送速進遊運部都"
++    },
++    {
++      "id": "k8-13",
++      "title": "8級 第13単元 — 部首 阜（こざとへん）・金（かねへん）・酉（とりへん）",
++      "prerequisites": ["k8-12"],
++      "kanji": "配重鉄銀開院陽階集面題館駅鼻歯"
++    },
++    {
++      "id": "k7-01",
++      "title": "7級 第1単元 — 部首 人（にんべん）・一（いち）・二（に）",
++      "prerequisites": ["k8-13"],
++      "kanji": "不井付令以仲伝位低佐例便信倉候借"
++    },
++    {
++      "id": "k7-02",
++      "title": "7級 第2単元 — 部首 刀（りっとう）・人（にんべん）・八（はち）",
++      "prerequisites": ["k7-01"],
++      "kanji": "健側働億兆児共兵典冷初別利刷副功"
++    },
++    {
++      "id": "k7-03",
++      "title": "7級 第3単元 — 部首 口（くちへん）・力（ちから）・十（じゅう）",
++      "prerequisites": ["k7-02"],
++      "kanji": "加努労勇包卒協博印参司各周単唱器"
++    },
++    {
++      "id": "k7-04",
++      "title": "7級 第4単元 — 部首 宀（うかんむり）・土（つちへん）・大（だい）",
++      "prerequisites": ["k7-03"],
++      "kanji": "固城埼塩変夫失奈好媛季孫完官害富"
++    },
++    {
++      "id": "k7-05",
++      "title": "7級 第5単元 — 部首 山（やまへん）・巾（はばへん）・广（まだれ）",
++      "prerequisites": ["k7-04"],
++      "kanji": "察岐岡崎順差改希席帯底府康建径"
++    },
++    {
++      "id": "k7-06",
++      "title": "7級 第6単元 — 部首 心（りっしんべん）・彳（ぎょうにんべん）・戈（ほこづくり）",
++      "prerequisites": ["k7-05"],
++      "kanji": "徒徳必念愛成戦折挙敗散料旗昨景"
++    },
++    {
++      "id": "k7-07",
++      "title": "7級 第7単元 — 部首 木（きへん）・曰（ひらび）・月（つきへん）",
++      "prerequisites": ["k7-06"],
++      "kanji": "最望札材束松果栃栄案梅巣梨械極"
++    },
++    {
++      "id": "k7-08",
++      "title": "7級 第8単元 — 部首 水（さんずい）・木（きへん）・氏（うじ）",
++      "prerequisites": ["k7-07"],
++      "kanji": "標機欠残氏民求沖治法泣浅浴満滋"
++    },
++    {
++      "id": "k7-09",
++      "title": "7級 第9単元 — 部首 火（ひへん）・水（さんずい）・牛（うしへん）",
++      "prerequisites": ["k7-08"],
++      "kanji": "漁潟灯無然焼照熊熱争牧特産的省"
++    },
++    {
++      "id": "k7-10",
++      "title": "7級 第10単元 — 部首 糸（いとへん）・竹（たけかんむり）・示（しめすへん）",
++      "prerequisites": ["k7-09"],
++      "kanji": "祝票種積競笑節管約結給続縄置群"
++    },
++    {
++      "id": "k7-11",
++      "title": "7級 第11単元 — 部首 艸（くさかんむり）・見（みる）・言（ごんべん）",
++      "prerequisites": ["k7-10"],
++      "kanji": "老臣良芸芽英茨菜街衣要覚観訓試"
++    },
++    {
++      "id": "k7-12",
++      "title": "7級 第12単元 — 部首 辵（しんにょう）・言（ごんべん）・貝（かいへん）",
++      "prerequisites": ["k7-11"],
++      "kanji": "説課議貨賀軍輪辞辺連達選郡量録"
++    },
++    {
++      "id": "k7-13",
++      "title": "7級 第13単元 — 部首 阜（こざとへん）・頁（おおがい）・食（しょくへん）",
++      "prerequisites": ["k7-12"],
++      "kanji": "鏡関阪阜陸隊静類願飛飯養香験鹿"
++    },
++    {
++      "id": "k6-01",
++      "title": "6級 第1単元 — 部首 人（にんべん）・一（いち）・丿（の）",
++      "prerequisites": ["k7-13"],
++      "kanji": "再久仏仮件任似余価舎保修個停備"
++    },
++    {
++      "id": "k6-02",
++      "title": "6級 第2単元 — 部首 口（くちへん）・刀（りっとう）・力（ちから）",
++      "prerequisites": ["k6-01"],
++      "kanji": "像刊判制則効務勢厚句可史告喜因"
++    },
++    {
++      "id": "k6-03",
++      "title": "6級 第3単元 — 部首 土（つちへん）・囗（くにがまえ）・士（さむらい）",
++      "prerequisites": ["k6-02"],
++      "kanji": "団囲圧在均型基堂報墓境増士夢妻"
++    },
++    {
++      "id": "k6-04",
++      "title": "6級 第4単元 — 部首 巾（はばへん）・宀（うかんむり）・尸（しかばね）",
++      "prerequisites": ["k6-03"],
++      "kanji": "婦容寄導営居属布師常幹序弁張往"
++    },
++    {
++      "id": "k6-05",
++      "title": "6級 第5単元 — 部首 手（てへん）・心（りっしんべん）・彳（ぎょうにんべん）",
++      "prerequisites": ["k6-04"],
++      "kanji": "得復志応快性態慣技招授採接提損"
++    },
++    {
++      "id": "k6-06",
++      "title": "6級 第6単元 — 部首 木（きへん）・攴（のぶん）・日（ひへん）",
++      "prerequisites": ["k6-05"],
++      "kanji": "支政故救断旧易暴条枝査格桜検構"
++    },
++    {
++      "id": "k6-07",
++      "title": "6級 第7単元 — 部首 水（さんずい）・止（とめへん）・殳（るまた）",
++      "prerequisites": ["k6-06"],
++      "kanji": "武歴殺毒比永河液混減測準演潔災"
++    },
++    {
++      "id": "k6-08",
++      "title": "6級 第8単元 — 部首 犬（けものへん）・田（たへん）・石（いしへん）",
++      "prerequisites": ["k6-07"],
++      "kanji": "燃版犯状独率現留略益眼破確示"
++    },
++    {
++      "id": "k6-09",
++      "title": "6級 第9単元 — 部首 糸（いとへん）・禾（のぎへん）・示（しめすへん）",
++      "prerequisites": ["k6-08"],
++      "kanji": "祖禁移程税築粉精紀素経統絶綿"
++    },
++    {
++      "id": "k6-10",
++      "title": "6級 第10単元 — 部首 糸（いとへん）・肉（にくづき）・行（ぎょうがまえ）",
++      "prerequisites": ["k6-09"],
++      "kanji": "総編績罪義耕肥能脈興航術衛製"
++    },
++    {
++      "id": "k6-11",
++      "title": "6級 第11単元 — 部首 言（ごんべん）・貝（かいへん）・衣（ころもへん）",
++      "prerequisites": ["k6-10"],
++      "kanji": "複規解設許証評講謝護豊象財貧"
++    },
++    {
++      "id": "k6-12",
++      "title": "6級 第12単元 — 部首 貝（かいへん）・辵（しんにょう）・車（くるまへん）",
++      "prerequisites": ["k6-11"],
++      "kanji": "責貯貸費貿資賛賞質輸述迷逆造"
++    },
++    {
++      "id": "k6-13",
++      "title": "6級 第13単元 — 部首 阜（こざとへん）・辵（しんにょう）・金（かねへん）",
++      "prerequisites": ["k6-12"],
++      "kanji": "過適酸鉱銅防限険際雑非領額飼"
++    },
++    {
++      "id": "k5-01",
++      "title": "5級 第1単元 — 部首 人（にんべん）・乙（おつ）・刀（りっとう）",
++      "prerequisites": ["k6-13"],
++      "kanji": "並乱乳亡仁供俳俵値傷優党冊券刻"
++    },
++    {
++      "id": "k5-02",
++      "title": "5級 第2単元 — 部首 口（くちへん）・刀（りっとう）・卩（ふしづくり）",
++      "prerequisites": ["k5-01"],
++      "kanji": "割創劇勤疑危卵収后吸否呼善困垂"
++    },
++    {
++      "id": "k5-03",
++      "title": "5級 第3単元 — 部首 宀（うかんむり）・大（だい）・子（こへん）",
++      "prerequisites": ["k5-02"],
++      "kanji": "域処奏奮姿存孝宅宇宗宙宝宣密寸"
++    },
++    {
++      "id": "k5-04",
++      "title": "5級 第4単元 — 部首 寸（すん）・尸（しかばね）・己（おのれ）",
++      "prerequisites": ["k5-03"],
++      "kanji": "専射将尊厳就尺届展層己巻幕干幼"
++    },
++    {
++      "id": "k5-05",
++      "title": "5級 第5単元 — 部首 手（てへん）・心（りっしんべん）・广（まだれ）",
++      "prerequisites": ["k5-04"],
++      "kanji": "庁座延律従忘忠恩憲我批承担拝拡"
++    },
++    {
++      "id": "k5-06",
++      "title": "5級 第6単元 — 部首 手（てへん）・日（ひへん）・木（きへん）",
++      "prerequisites": ["k5-05"],
++      "kanji": "捨探推揮操敬敵映晩暖暮朗机枚染"
++    },
++    {
++      "id": "k5-07",
++      "title": "5級 第7単元 — 部首 水（さんずい）・木（きへん）・欠（あくび）",
++      "prerequisites": ["k5-06"],
++      "kanji": "株棒模権樹欲段沿泉洗派済源潮激"
++    },
++    {
++      "id": "k5-08",
++      "title": "5級 第8単元 — 部首 禾（のぎへん）・火（ひへん）・皿（さら）",
++      "prerequisites": ["k5-07"],
++      "kanji": "灰熟片班異痛皇盛盟看砂磁私秘穀"
++    },
++    {
++      "id": "k5-09",
++      "title": "5級 第9単元 — 部首 糸（いとへん）・竹（たけかんむり）・穴（あなかんむり）",
++      "prerequisites": ["k5-08"],
++      "kanji": "穴窓筋策簡糖系紅納純絹縦縮署翌"
++    },
++    {
++      "id": "k5-10",
++      "title": "5級 第10単元 — 部首 肉（にくづき）・艸（くさかんむり）・耳（みみへん）",
++      "prerequisites": ["k5-09"],
++      "kanji": "聖肺胃背胸脳腸腹臓臨至舌若著"
++    },
++    {
++      "id": "k5-11",
++      "title": "5級 第11単元 — 部首 衣（ころもへん）・言（ごんべん）・艸（くさかんむり）",
++      "prerequisites": ["k5-10"],
++      "kanji": "蒸蔵蚕衆裁装補裏視覧討訪訳詞"
++    },
++    {
++      "id": "k5-12",
++      "title": "5級 第12単元 — 部首 言（ごんべん）・貝（かいへん）・辵（しんにょう）",
++      "prerequisites": ["k5-11"],
++      "kanji": "誠誌認誤誕論諸警貴賃退遺郵郷"
++    },
++    {
++      "id": "k5-13",
++      "title": "5級 第13単元 — 部首 阜（こざとへん）・金（かねへん）・門（もんがまえ）",
++      "prerequisites": ["k5-12"],
++      "kanji": "針銭鋼閉閣降陛除障難革頂預骨"
++    },
++    {
++      "id": "k4-01",
++      "title": "4級 第1単元 — 部首 人（にんべん）・一（いち）・丶（てん）",
++      "prerequisites": ["k5-13"],
++      "kanji": "丈与丘丹及乾互介仰伺依侵俗倒偉"
++    },
++    {
++      "id": "k4-02",
++      "title": "4級 第2単元 — 部首 人（にんべん）・刀（りっとう）・力（ちから）",
++      "prerequisites": ["k4-01"],
++      "kanji": "傍傾僧儀舗兼凡凶刈到刺剣剤劣勧"
++    },
++    {
++      "id": "k4-03",
++      "title": "4級 第3単元 — 部首 口（くちへん）・卩（ふしづくり）・匸（かくしがまえ）",
++      "prerequisites": ["k4-02"],
++      "kanji": "匹占即却召叫吐含吹咲唐嘆噴圏坊"
++    },
++    {
++      "id": "k4-04",
++      "title": "4級 第4単元 — 部首 土（つちへん）・女（おんなへん）・大（だい）",
++      "prerequisites": ["k4-03"],
++      "kanji": "執堅堤塔壁壊壱奇奥奴妙姓威娘婚"
++    },
++    {
++      "id": "k4-05",
++      "title": "4級 第5単元 — 部首 尸（しかばね）・宀（うかんむり）・山（やまへん）",
++      "prerequisites": ["k4-04"],
++      "kanji": "寂寝尋尽尾屈峠峰巡巨攻帽幅幾床"
++    },
++    {
++      "id": "k4-06",
++      "title": "4級 第6単元 — 部首 心（りっしんべん）・彳（ぎょうにんべん）・彡（さんづくり）",
++      "prerequisites": ["k4-05"],
++      "kanji": "弾彩影彼征御微徴忙怖怒恒恋恐恥"
++    },
++    {
++      "id": "k4-07",
++      "title": "4級 第7単元 — 部首 心（りっしんべん）・手（てへん）・戈（ほこづくり）",
++      "prerequisites": ["k4-06"],
++      "kanji": "恵悩惨惑慎慢慮憶戒戯扇払扱抗抜"
++    },
++    {
++      "id": "k4-08",
++      "title": "4級 第8単元 — 部首 手（てへん）",
++      "prerequisites": ["k4-07"],
++      "kanji": "抱抵押拍拓拠振捕掘描握援搬摘撃"
++    },
++    {
++      "id": "k4-09",
++      "title": "4級 第9単元 — 部首 日（ひへん）・木（きへん）・攴（のぶん）",
++      "prerequisites": ["k4-08"],
++      "kanji": "敏敷斜旨旬是普暇暦曇更替朱朽杯"
++    },
++    {
++      "id": "k4-10",
++      "title": "4級 第10単元 — 部首 水（さんずい）・木（きへん）・欠（あくび）",
++      "prerequisites": ["k4-09"],
++      "kanji": "枯柄柔桃欄歓歳殖殿汗汚沈沢沼況"
++    },
++    {
++      "id": "k4-11",
++      "title": "4級 第11単元 — 部首 水（さんずい）・火（ひへん）",
++      "prerequisites": ["k4-10"],
++      "kanji": "泊浜浮浸涙淡添渡溶滴漫澄濁濃烈"
++    },
++    {
++      "id": "k4-12",
++      "title": "4級 第12単元 — 部首 犬（けものへん）・火（ひへん）・玉（おうへん）",
++      "prerequisites": ["k4-11"],
++      "kanji": "煮煙燥爆為狂狩狭猛獣獲玄珍環甘"
++    },
++    {
++      "id": "k4-13",
++      "title": "4級 第13単元 — 部首 皿（さら）・目（めへん）・疒（やまいだれ）",
++      "prerequisites": ["k4-12"],
++      "kanji": "畳疲療皆盆盗監盤冒盾眠瞬矛砲祈"
++    },
++    {
++      "id": "k4-14",
++      "title": "4級 第14単元 — 部首 糸（いとへん）・禾（のぎへん）・竹（たけかんむり）",
++      "prerequisites": ["k4-13"],
++      "kanji": "秀称稲稿突端箇範粒紋紹紫絡継維"
++    },
++    {
++      "id": "k4-15",
++      "title": "4級 第15単元 — 部首 肉（にくづき）・糸（いとへん）・网（あみがしら）",
++      "prerequisites": ["k4-14"],
++      "kanji": "網縁緯繁繰罰翼耐肩肪胴脂脚脱腕"
++    },
++    {
++      "id": "k4-16",
++      "title": "4級 第16単元 — 部首 艸（くさかんむり）・肉（にくづき）・舟（ふねへん）",
++      "prerequisites": ["k4-15"],
++      "kanji": "腰腐膚致舞舟般芋芝茂荒菓蓄薄薪"
++    },
++    {
++      "id": "k4-17",
++      "title": "4級 第17単元 — 部首 言（ごんべん）・貝（かいへん）・衣（ころもへん）",
++      "prerequisites": ["k4-16"],
++      "kanji": "被襲触訴詰詳誇誉謡豪弐販賦頼贈"
++    },
++    {
++      "id": "k4-18",
++      "title": "4級 第18単元 — 部首 足（あしへん）・車（くるまへん）・走（そうにょう）",
++      "prerequisites": ["k4-17"],
++      "kanji": "越趣距跡跳踊踏躍軒較載輝輩込迎"
++    },
++    {
++      "id": "k4-19",
++      "title": "4級 第19単元 — 部首 辵（しんにょう）・金（かねへん）・邑（おおざと）",
++      "prerequisites": ["k4-18"],
++      "kanji": "迫逃透途遅違遣避郎釈鈍鉛鋭鎖鑑"
++    },
++    {
++      "id": "k4-20",
++      "title": "4級 第20単元 — 部首 阜（こざとへん）・隹（ふるとり）・雨（あめかんむり）",
++      "prerequisites": ["k4-19"],
++      "kanji": "闘陣陰隠隣隷雄雅雌離雷需震霧"
++    },
++    {
++      "id": "k4-21",
++      "title": "4級 第21単元 — 部首 馬（うまへん）・雨（あめかんむり）・音（おと）",
++      "prerequisites": ["k4-20"],
++      "kanji": "露響項飾駆騒驚髪鬼鮮麗黙鼓齢"
++    },
++    {
++      "id": "k3-01",
++      "title": "3級 第1単元 — 部首 人（にんべん）・丿（の）・乙（おつ）",
++      "prerequisites": ["k4-21"],
++      "kanji": "乏乙了企伏伐伴伸佳侍促倣倹偶催"
++    },
++    {
++      "id": "k3-02",
++      "title": "3級 第2単元 — 部首 力（ちから）・儿（ひとあし）・冖（わかんむり）",
++      "prerequisites": ["k3-01"],
++      "kanji": "債克免冗冠凍凝刑削励勘募匠匿卓"
++    },
++    {
++      "id": "k3-03",
++      "title": "3級 第3単元 — 部首 口（くちへん）・又（また）・土（つちへん）",
++      "prerequisites": ["k3-02"],
++      "kanji": "卑卸厘又双吉吏哀哲啓喚喫嘱坑埋"
++    },
++    {
++      "id": "k3-04",
++      "title": "3級 第4単元 — 部首 土（つちへん）・女（おんなへん）・大（だい）",
++      "prerequisites": ["k3-03"],
++      "kanji": "塊塗墨墜墳墾壇奉契奪如妨姫娯婆"
++    },
++    {
++      "id": "k3-05",
++      "title": "3級 第5単元 — 部首 女（おんなへん）・山（やまへん）・子（こへん）",
++      "prerequisites": ["k3-04"],
++      "kanji": "婿嫁嬢孔孤宴審寿封尿岳峡崩巧帆"
++    },
++    {
++      "id": "k3-06",
++      "title": "3級 第6単元 — 部首 心（りっしんべん）・幺（いとがしら）・广（まだれ）",
++      "prerequisites": ["k3-05"],
++      "kanji": "帝幻幽廊廉弧彫徐忌怪怠恨悔悟悦"
++    },
++    {
++      "id": "k3-07",
++      "title": "3級 第7単元 — 部首 心（りっしんべん）・手（てへん）・戶（とだれ）",
++      "prerequisites": ["k3-06"],
++      "kanji": "惜慌愚慈慨慕憎慰憂憩房抑択抽拘"
++    },
++    {
++      "id": "k3-08",
++      "title": "3級 第8単元 — 部首 手（てへん）",
++      "prerequisites": ["k3-07"],
++      "kanji": "掃排掛控措掲掌揚換揺携搾摂撮擁"
++    },
++    {
++      "id": "k3-09",
++      "title": "3級 第9単元 — 部首 木（きへん）・日（ひへん）・斤（おのづくり）",
++      "prerequisites": ["k3-08"],
++      "kanji": "擦敢斗斤斥施既昇晶暫架某桑棋棄"
++    },
++    {
++      "id": "k3-10",
++      "title": "3級 第10単元 — 部首 水（さんずい）・木（きへん）・欠（あくび）",
++      "prerequisites": ["k3-09"],
++      "kanji": "楼概欧欺殊殴没泌浪湾湿滅滑滝滞"
++    },
++    {
++      "id": "k3-11",
++      "title": "3級 第11単元 — 部首 水（さんずい）・火（ひへん）・牛（うしへん）",
++      "prerequisites": ["k3-10"],
++      "kanji": "漂漏潜潤濫瀬炉炊炎焦邪牲犠猟獄"
++    },
++    {
++      "id": "k3-12",
++      "title": "3級 第12単元 — 部首 禾（のぎへん）・田（たへん）・疒（やまいだれ）",
++      "prerequisites": ["k3-11"],
++      "kanji": "甲畔畜疾痘癖硬碑礎祉稚穂穏穫窒"
++    },
++    {
++      "id": "k3-13",
++      "title": "3級 第13単元 — 部首 糸（いとへん）・竹（たけかんむり）・米（こめへん）",
++      "prerequisites": ["k3-12"],
++      "kanji": "符篤簿籍粋粗粘糧紛紺絞綱緊締緩"
++    },
++    {
++      "id": "k3-14",
++      "title": "3級 第14単元 — 部首 肉（にくづき）・糸（いとへん）・艸（くさかんむり）",
++      "prerequisites": ["k3-13"],
++      "kanji": "縛縫繕翻聴肝胆胎胞脅膜膨芳苗華"
++    },
++    {
++      "id": "k3-15",
++      "title": "3級 第15単元 — 部首 衣（ころもへん）・艸（くさかんむり）・言（ごんべん）",
++      "prerequisites": ["k3-14"],
++      "kanji": "菊葬藩虐虚蛮衝衰袋裂裸覆訂託詠"
++    },
++    {
++      "id": "k3-16",
++      "title": "3級 第16単元 — 部首 言（ごんべん）・貝（かいへん）・走（そうにょう）",
++      "prerequisites": ["k3-15"],
++      "kanji": "該誘請諾諮謀譲豚貫賊賢赦赴超軌"
++    },
++    {
++      "id": "k3-17",
++      "title": "3級 第17単元 — 部首 辵（しんにょう）・邑（おおざと）・酉（とりへん）",
++      "prerequisites": ["k3-16"],
++      "kanji": "軸辛辱逮遂遇遭遵邦郊郭酔酵鋳錠"
++    },
++    {
++      "id": "k3-18",
++      "title": "3級 第18単元 — 部首 阜（こざとへん）・金（かねへん）・門（もんがまえ）",
++      "prerequisites": ["k3-17"],
++      "kanji": "錬錯鍛鎮鐘閲阻陪陳陵陶隆随隔隻"
++    },
++    {
++      "id": "k3-19",
++      "title": "3級 第19単元 — 部首 鬼（きにょう）・雨（あめかんむり）・食（しょくへん）",
++      "prerequisites": ["k3-18"],
++      "kanji": "雇零霊顧飽餓駐騎髄魂魅魔鯨鶏"
++    },
++    {
++      "id": "kj2-01",
++      "title": "準2級 第1単元 — 部首 人（にんべん）・一（いち）・亠（なべぶた）",
++      "prerequisites": ["k3-19"],
++      "kanji": "且丙亜享亭仙伯但併侮侯俊俸倫偏"
++    },
++    {
++      "id": "kj2-02",
++      "title": "準2級 第2単元 — 部首 人（にんべん）・刀（りっとう）・凵（うけばこ）",
++      "prerequisites": ["kj2-01"],
++      "kanji": "偵偽傘傑僕僚儒償充准凸凹刃剖剛"
++    },
++    {
++      "id": "kj2-03",
++      "title": "準2級 第3単元 — 部首 口（くちへん）・力（ちから）・又（また）",
++      "prerequisites": ["kj2-02"],
++      "kanji": "剰劾勅勲升厄叔叙吟呈呉唆唇唯喝"
++    },
++    {
++      "id": "kj2-04",
++      "title": "準2級 第4単元 — 部首 土（つちへん）・口（くちへん）・囗（くにがまえ）",
++      "prerequisites": ["kj2-03"],
++      "kanji": "喪嗣嚇囚坪垣培堀堕堪塀塁塚塑塾"
++    },
++    {
++      "id": "kj2-05",
++      "title": "準2級 第5単元 — 部首 女（おんなへん）・宀（うかんむり）・大（だい）",
++      "prerequisites": ["kj2-04"],
++      "kanji": "壌奔奨妃妄妊妥姻娠媒嫌嫡宜宰宵"
++    },
++    {
++      "id": "kj2-06",
++      "title": "準2級 第6単元 — 部首 宀（うかんむり）・尸（しかばね）・山（やまへん）",
++      "prerequisites": ["kj2-05"],
++      "kanji": "寛寡寧寮尉尚尼履屯岬崇帥幣庶庸"
++    },
++    {
++      "id": "kj2-07",
++      "title": "準2級 第7単元 — 部首 心（りっしんべん）・弓（ゆみへん）・彳（ぎょうにんべん）",
++      "prerequisites": ["kj2-06"],
++      "kanji": "廃廷弊弔弦彰循徹忍恭悠患悼惰愉"
++    },
++    {
++      "id": "kj2-08",
++      "title": "準2級 第8単元 — 部首 心（りっしんべん）・手（てへん）・戶（とだれ）",
++      "prerequisites": ["kj2-07"],
++      "kanji": "愁慶憤憾懐懇懲懸戻扉扶抄把披抹"
++    },
++    {
++      "id": "kj2-09",
++      "title": "準2級 第9単元 — 部首 手（てへん）",
++      "prerequisites": ["kj2-08"],
++      "kanji": "拐拒拙括拷挑挟挿捜据搭摩撤撲擬"
++    },
++    {
++      "id": "kj2-10",
++      "title": "準2級 第10単元 — 部首 木（きへん）・日（ひへん）・方（ほうへん）",
++      "prerequisites": ["kj2-09"],
++      "kanji": "旋昆暁曹朕朴杉析枠枢柳栓核栽桟"
++    },
++    {
++      "id": "kj2-11",
++      "title": "準2級 第11単元 — 部首 水（さんずい）・木（きへん）・欠（あくび）",
++      "prerequisites": ["kj2-10"],
++      "kanji": "棚棟棺槽款殉殻汁江沸泡泥洞津洪"
++    },
++    {
++      "id": "kj2-12",
++      "title": "準2級 第12単元 — 部首 水（さんずい）",
++      "prerequisites": ["kj2-11"],
++      "kanji": "浄泰浦涯涼淑渇渉渋渓渦溝漠漆漬"
++    },
++    {
++      "id": "kj2-13",
++      "title": "準2級 第13単元 — 部首 犬（けものへん）・玉（おうへん）・水（さんずい）",
++      "prerequisites": ["kj2-12"],
++      "kanji": "漸濯煩爵壮猫猶献猿珠琴璽瓶甚畝"
++    },
++    {
++      "id": "kj2-14",
++      "title": "準2級 第14単元 — 部首 疒（やまいだれ）・目（めへん）・石（いしへん）",
++      "prerequisites": ["kj2-13"],
++      "kanji": "疎疫症痢痴癒盲眺睡督矯砕硝硫碁"
++    },
++    {
++      "id": "kj2-15",
++      "title": "準2級 第15単元 — 部首 示（しめすへん）・禾（のぎへん）・穴（あなかんむり）",
++      "prerequisites": ["kj2-14"],
++      "kanji": "磨礁祥禅禍租秩稼窃窮窯筒粧糾紡"
++    },
++    {
++      "id": "kj2-16",
++      "title": "準2級 第16単元 — 部首 糸（いとへん）・肉（にくづき）・网（あみがしら）",
++      "prerequisites": ["kj2-15"],
++      "kanji": "索累紳緒繊繭缶罷羅翁耗粛肌肖肢"
++    },
++    {
++      "id": "kj2-17",
++      "title": "準2級 第17単元 — 部首 艸（くさかんむり）・舟（ふねへん）・虍（とらがしら）",
++      "prerequisites": ["kj2-16"],
++      "kanji": "肯臭舶艇艦茎荘菌薦薫藻虜虞蚊蛇"
++    },
++    {
++      "id": "kj2-18",
++      "title": "準2級 第18単元 — 部首 言（ごんべん）・衣（ころもへん）・虫（むしへん）",
++      "prerequisites": ["kj2-17"],
++      "kanji": "蛍融衡衷裕褐褒襟覇訟診詐詔誓謁"
++    },
++    {
++      "id": "kj2-19",
++      "title": "準2級 第19単元 — 部首 貝（かいへん）・言（ごんべん）・車（くるまへん）",
++      "prerequisites": ["kj2-18"],
++      "kanji": "諭謄謙謹譜貞貢賄賓賜賠購践軟轄"
++    },
++    {
++      "id": "kj2-20",
++      "title": "準2級 第20単元 — 部首 辵（しんにょう）・酉（とりへん）・邑（おおざと）",
++      "prerequisites": ["kj2-19"],
++      "kanji": "迅迭逐逓逝逸遍遮遷還邸酌酢酪酬"
++    },
++    {
++      "id": "kj2-21",
++      "title": "準2級 第21単元 — 部首 金（かねへん）・酉（とりへん）・阜（こざとへん）",
++      "prerequisites": ["kj2-20"],
++      "kanji": "酷醜醸釣鈴鉢銃銘閑閥附陥隅雰"
++    },
++    {
++      "id": "kj2-22",
++      "title": "準2級 第22単元 — 部首 頁（おおがい）・馬（うまへん）・齊（せい）",
++      "prerequisites": ["kj2-21"],
++      "kanji": "霜靴韻頑頒頻顕飢駄騰麻斉斎竜"
++    },
++    {
++      "id": "k2-01",
++      "title": "2級 第1単元 — 部首 人（にんべん）・丿（の）・八（はち）",
++      "prerequisites": ["kj2-22"],
++      "kanji": "串丼眉爽乞伎侶俺傲僅曽煎冥冶凄刹"
++    },
++    {
++      "id": "k2-02",
++      "title": "2級 第2単元 — 部首 口（くちへん）・勹（つつみがまえ）・土（つちへん）",
++      "prerequisites": ["k2-01"],
++      "kanji": "勃勾匂頃呂呪咽哺唄唾喉喩嗅嘲堆塞"
++    },
++    {
++      "id": "k2-03",
++      "title": "2級 第3単元 — 部首 女（おんなへん）・宀（うかんむり）・山（やまへん）",
++      "prerequisites": ["k2-02"],
++      "kanji": "塡妖妬嫉宛蜜尻崖嵐巾畿弥彙須怨恣"
++    },
++    {
++      "id": "k2-04",
++      "title": "2級 第4単元 — 部首 手（てへん）・心（りっしんべん）・戈（ほこづくり）",
++      "prerequisites": ["k2-03"],
++      "kanji": "惧慄憧憬戚戴拉拭拶拳挨挫捉捗捻摯"
++    },
++    {
++      "id": "k2-05",
++      "title": "2級 第5単元 — 部首 木（きへん）・日（ひへん）・文（ぶん）",
++      "prerequisites": ["k2-04"],
++      "kanji": "斑斬旦旺昧曖枕柵柿桁梗椅椎楷毀氾"
++    },
++    {
++      "id": "k2-06",
++      "title": "2級 第6単元 — 部首 水（さんずい）・玉（おうへん）・爪（つめかんむり）",
++      "prerequisites": ["k2-05"],
++      "kanji": "汎汰沃沙淫湧溺潰爪采牙狙弄玩瑠"
++    },
++    {
++      "id": "k2-07",
++      "title": "2級 第7単元 — 部首 疒（やまいだれ）・目（めへん）・竹（たけかんむり）",
++      "prerequisites": ["k2-06"],
++      "kanji": "璃璧瓦畏痕痩瘍睦瞭瞳稽窟箋箸籠"
++    },
++    {
++      "id": "k2-08",
++      "title": "2級 第8単元 — 部首 肉（にくづき）・糸（いとへん）・羊（ひつじ）",
++      "prerequisites": ["k2-07"],
++      "kanji": "綻緻罵羞羨肘股脇脊腎腫腺膝膳臆"
++    },
++    {
++      "id": "k2-09",
++      "title": "2級 第9単元 — 部首 艸（くさかんむり）・虫（むしへん）・臼（うす）",
++      "prerequisites": ["k2-08"],
++      "kanji": "臼舷艶芯苛萎葛蓋蔑蔽藍藤虎虹蜂"
++    },
++    {
++      "id": "k2-10",
++      "title": "2級 第10単元 — 部首 言（ごんべん）・貝（かいへん）・衣（ころもへん）",
++      "prerequisites": ["k2-09"],
++      "kanji": "袖裾訃詣詮誰諦諧謎貌貪貼賂賭踪"
++    },
++    {
++      "id": "k2-11",
++      "title": "2級 第11単元 — 部首 金（かねへん）・辵（しんにょう）・酉（とりへん）",
++      "prerequisites": ["k2-10"],
++      "kanji": "蹴辣遜遡那酎醒釜錦錮鍋鍵鎌闇隙"
++    },
++    {
++      "id": "k2-12",
++      "title": "2級 第12単元 — 部首 頁（おおがい）・食（しょくへん）・刀（りっとう）",
++      "prerequisites": ["k2-11"],
++      "kanji": "韓頓頰顎餅餌駒骸鬱鶴麓麺亀剝𠮟"
++    }
++  ]
++}
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/L04.json b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/L04.json
+new file mode 100644
+index 000000000..23b425c01
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/L04.json
+@@ -0,0 +1,8 @@
++{
++  "row": "L04",
++  "surface": "No screen reads it. The table docs/KANJI_STUDY_SUBSYSTEM/units/units.json and the paper beside it.",
++  "data": "The draft of 7 November 2026 at commit e65b4e532a1b40f28b483e13397aacf03671aa9f: 152 units over the 2,136 everyday kanji. Its readings and example words are left out, because nobody has checked them.",
++  "action": "Nothing changes for a learner. A later step can decide with the table in hand whether a screen teaches in this order.",
++  "record": "Nothing is written, and nothing in the study record knows these units.",
++  "test": "scripts/prototype/kanji-checks/L04.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
++}
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/P01.json b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/P01.json
+new file mode 100644
+index 000000000..9947b028b
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/P01.json
+@@ -0,0 +1,8 @@
++{
++  "row": "P01",
++  "surface": "No screen. The paper docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md and its twin for machines, boundary.json.",
++  "data": "The files of the app and the object that posterHost() returns in corridor.js, as they stand in the same version. No data file of the app is touched.",
++  "action": "Nothing changes for a learner. Whoever works on kanji reads which files are the module and which 16 methods it may ask for.",
++  "record": "Nothing is written: a paper cannot reach the study record. It says that the record belongs to Bunki and that one method of the port starts a card.",
++  "test": "scripts/prototype/kanji-checks/P01.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
++}
 -- 
 2.43.0
 

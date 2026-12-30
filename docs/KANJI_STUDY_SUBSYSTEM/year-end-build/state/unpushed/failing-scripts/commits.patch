@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 01/11] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 01/12] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From 3d1287e45c825ce79f383df3ce5d6c4c01ea61c2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:43:45 +0000
-Subject: [PATCH 02/11] test(kanji): checks for the ground, the unrun scripts,
+Subject: [PATCH 02/12] test(kanji): checks for the ground, the unrun scripts,
  the boundary paper and the Wall's ties
 
 Eleven rows of the kanji scoreboard get a check each: G01 to G04, T01 to T04, P01 and W01 to W03.
@@ -2176,7 +2176,7 @@ index 000000000..980ee6c8b
 From 2dcc4e87c8ed1ed4b5dcf0071d810d824b6811e6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:49:06 +0000
-Subject: [PATCH 03/11] test(kanji): checks for the Wall as before, the one
+Subject: [PATCH 03/12] test(kanji): checks for the Wall as before, the one
  entry and the one scheduler
 
 Rows W04, E01, E02 and E04 of the kanji scoreboard.
@@ -2637,7 +2637,7 @@ index 000000000..b603e9105
 From 3dd8317003b0404f5309bd0b3ab59faaa8419c37 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:10:55 +0000
-Subject: [PATCH 04/11] test(kanji): fourteen kanji scripts run in the required
+Subject: [PATCH 04/12] test(kanji): fourteen kanji scripts run in the required
  check
 
 Twelve scripts with 135 cases and two plain programs guard the kanji course, the character families, the shape finder, the
@@ -2702,7 +2702,7 @@ index e9ad50694..a5a9fee4b 100644
 From cf7870b713e34e420fc6444882e574ac821e25fb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:16:53 +0000
-Subject: [PATCH 05/11] test(kanji): the course scripts find the course where
+Subject: [PATCH 05/12] test(kanji): the course scripts find the course where
  it lives now
 
 Two scripts guard the kanji course: what a check writes into the record, and the way back from the course to the word or kanji
@@ -2822,7 +2822,7 @@ index ff696c213..445db8ec9 100644
 From 968b50f37f4fb677dfb7ff7fb42c25ab4719f437 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:16:53 +0000
-Subject: [PATCH 06/11] test(kanji): the family script knows the new refusal
+Subject: [PATCH 06/12] test(kanji): the family script knows the new refusal
  line and radical visits
 
 The line that says a formation note did not open was shortened on 28 December, so the script asked for words that are gone.
@@ -2872,7 +2872,7 @@ index fefbda513..966e933b8 100644
 From ef30b3871bda3a4ebbef1ac52f01568600b7c932 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:17:49 +0000
-Subject: [PATCH 07/11] test(kanji): the finder's reference script loads again,
+Subject: [PATCH 07/12] test(kanji): the finder's reference script loads again,
  with all 33 cases
 
 A merge on 19 December kept both ways of reading the code, so every function of two modules stood in the script twice and no
@@ -2962,7 +2962,7 @@ index 54d90a5f0..acaa7ebb3 100644
 From 133c07c9ba3953a6253a9d2639d4dcd9dd36a0ac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:22:02 +0000
-Subject: [PATCH 08/11] =?UTF-8?q?test(kanji):=20the=20=E8=81=B7=E3=83=BB?=
+Subject: [PATCH 08/12] =?UTF-8?q?test(kanji):=20the=20=E8=81=B7=E3=83=BB?=
  =?UTF-8?q?=E8=AD=98=E3=83=BB=E7=B9=94=20family=20is=20checked=20against?=
  =?UTF-8?q?=20today's=20example=20files?=
 MIME-Version: 1.0
@@ -3104,7 +3104,7 @@ index ad4b08d7c..f1afac042 100644
 From 6994710b9edf4da82d1bcdfe7005f2aa3345fed4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:29:19 +0000
-Subject: [PATCH 09/11] test(kanji): the shape wheel's marks are held to the
+Subject: [PATCH 09/12] test(kanji): the shape wheel's marks are held to the
  ink of their own page
 
 The script compared the four pattern marks with the ink of the whole
@@ -3166,7 +3166,7 @@ index 7e6134ff1..f96873dc1 100644
 From 150118db10afca0eb1d21ce9e3b2f7972b8611bc Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:31:28 +0000
-Subject: [PATCH 10/11] test(kanji): both quest programs judge the course as it
+Subject: [PATCH 10/12] test(kanji): both quest programs judge the course as it
  is now
 
 A refused save is no longer taken for proof that nothing was written (the
@@ -3508,7 +3508,7 @@ index 32113ccb1..da24f94f6 100644
 From c2ccd00caaf6cb264ceb6d872c786b8f4060c99e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:34:49 +0000
-Subject: [PATCH 11/11] test(kanji): nine scripts that failed run for every
+Subject: [PATCH 11/12] test(kanji): nine scripts that failed run for every
  change
 
 Seven kanji scripts and the two quest programs are on the required check,
@@ -3869,6 +3869,54 @@ index a5a9fee4b..3ef5848f1 100644
 +  },
 +  540000,
 +);
+-- 
+2.43.0
+
+
+From 56353e5a297ab7cd4154f9a3e1b4fe786ec40042 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:12:29 +0000
+Subject: [PATCH 12/12] docs(kanji): two lines more on the paper of the quest
+ programs
+
+The changed line of the objective card stands there whole, and the second
+refused start of a quest has a line of its own.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ .../year-end-build/judged-scripts.json                | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json
+index 7561ab64f..faa9d9f69 100644
+--- a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json
++++ b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json
+@@ -181,8 +181,8 @@
+       "case": "U3: practice after the dictionary is not a first try",
+       "wrong": "test",
+       "why": "DESIGN-LAW.md names the old sentence as one that may not stand on a page (d634470b6, 23 November). Since 17 December (af35aa686) the reading room says it in other words, and these are asked for. The card itself is compared line for line.",
+-      "before": "'Practice after opening the dictionary.'), 'K-25');",
+-      "after": "'Guided practice with the entry you opened.')), 'K-25');"
++      "before": "assert.ok(p.text().includes(lang === 'ja' ? '辞書を見たあとの練習です。初見のテストではありません。' : 'Practice after opening the dictionary.'), 'K-25');",
++      "after": "assert.ok(all(p.main).some((e) => e.text === (lang === 'ja' ? 'さっき見た項目で練習しましょう。' : 'Guided practice with the entry you opened.')), 'K-25');"
+     },
+     {
+       "case": "U10: a refused completion",
+@@ -198,6 +198,13 @@
+       "before": "assert.ok(p.has('Q-20') && p.has('Q-25'));",
+       "after": "assert.ok(p.has(line) && p.has('Q-25'));"
+     },
++    {
++      "case": "U11: a second refused start of a quest",
++      "wrong": "test",
++      "why": "The same change of the record port: the line of the first refusal must stand there again at the second, for either answer of the port, and the warning about the day only once.",
++      "before": "assert.ok(p.has('Q-20'));",
++      "after": "assert.ok(p.has(line));"
++    },
+     {
+       "case": "U12: a refused end of a quest",
+       "wrong": "test",
 -- 
 2.43.0
 

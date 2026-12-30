@@ -1,7 +1,7 @@
 From a484285a7c9f19850c48073ed3e0f1ba50e1ee42 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:49 +0000
-Subject: [PATCH 1/5] test(kanji): the Wall's row in the menu is held from now
+Subject: [PATCH 1/6] test(kanji): the Wall's row in the menu is held from now
  on
 
 The new test file stands on the roster of the required check, and the row D01 of the kanji scoreboard has its paper row:
@@ -56,7 +56,7 @@ index 6da0450c7..343133100 100644
 From d302d13f01d1195b8e3aff80ed002956580e5aad Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:35:56 +0000
-Subject: [PATCH 2/5] test(kanji): the pinned list of modules knows the doors
+Subject: [PATCH 2/6] test(kanji): the pinned list of modules knows the doors
  into the kanji module
 
 `corridor.js` reads one module more since the Wall's row stands in every menu. The list in
@@ -97,7 +97,7 @@ index c04612116..17e921bd2 100644
 From 0454fd658a2e9f8a2cd3ca0616b87df8be36a15a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:31:45 +0000
-Subject: [PATCH 3/5] refactor(today): the fold with the decks stands in
+Subject: [PATCH 3/6] refactor(today): the fold with the decks stands in
  Today's own module
 
 renderTodayDetail moves from the old main file to modules/drift.mjs, beside the
@@ -238,7 +238,7 @@ index 9ec4116bd..f694a13ae 100644
 From 26f76a223bac4a2fcad04908f4d617c60c1e6f6d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:48:01 +0000
-Subject: [PATCH 4/5] feat(review): the kanji that wait today have a line of
+Subject: [PATCH 4/6] feat(review): the kanji that wait today have a line of
  their own
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -549,10 +549,70 @@ index 1e961f3e7..3bbb824c1 100644
 2.43.0
 
 
-From d2ee2eef28ff6f351a2d5e7118796af7edde2b89 Mon Sep 17 00:00:00 2001
+From dc5d3da225047de3eeb330905e60b86aaae65414 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:54:00 +0000
+Subject: [PATCH 5/6] fix(wall): the Wall names its way out where it opens
+
+The name of the way out ("Sky" over the sky, "Back" over another screen) stood in a function of its own. Six existing
+tests of the Wall cut open() out of the file, or give it stand-in elements without a parent, and failed. The naming now
+stands in open() itself; what a learner reads is the same.
+
+Whats-new: none, the words on the button do not change
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ prototypes/corridor/poster/poster-app.mjs | 21 ++++++++-------------
+ 1 file changed, 8 insertions(+), 13 deletions(-)
+
+diff --git a/prototypes/corridor/poster/poster-app.mjs b/prototypes/corridor/poster/poster-app.mjs
+index 0f6c3459f..66ab32e2d 100644
+--- a/prototypes/corridor/poster/poster-app.mjs
++++ b/prototypes/corridor/poster/poster-app.mjs
+@@ -4213,18 +4213,6 @@ export async function mountKanjiPoster(host) {
+   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+ 
+-  /** The way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki. */
+-  function nameWayOut() {
+-    const sky = state.homeView === 'drift';
+-    const english = document.body.classList.contains('ui-bi');
+-    el('out-mark')?.classList.toggle('is-hidden', !sky);
+-    const name = el('out-name');
+-    if (!name) return;
+-    name.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
+-    name.parentElement.title = sky ? 'Return to Bunki Living Sky (Esc)'
+-      : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）';
+-  }
+-
+   let onWallExit = null;
+   function exitWall() {
+     const after = onWallExit;
+@@ -4243,7 +4231,14 @@ export async function mountKanjiPoster(host) {
+     if (!restoring) {
+       onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
+       state.homeView = document.body.dataset.view || 'drift';
+-      nameWayOut();
++      // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
++      const sky = state.homeView === 'drift';
++      const english = document.body.classList.contains('ui-bi');
++      el('out-mark')?.classList.toggle('is-hidden', !sky);
++      const out = el('out-name');
++      if (out) out.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
++      out?.parentElement?.setAttribute('title', sky ? 'Return to Bunki Living Sky (Esc)'
++        : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
+       state.wordFocus = null;
+       const wfEl = el('word-focus');
+       if (wfEl) { wfEl.innerHTML = ''; wfEl.classList.add('is-hidden'); }
+-- 
+2.43.0
+
+
+From ed8bbee267c1749c4f3e91bc126d0c3cfa2ec4a7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:48:01 +0000
-Subject: [PATCH 5/5] test(kanji): the line for the waiting kanji and its
+Subject: [PATCH 6/6] test(kanji): the line for the waiting kanji and its
  sitting are held from now on
 
 The new test file stands on the roster of the required check, and the rows V01, V02 and V03 of the kanji scoreboard have
@@ -565,8 +625,8 @@ Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
  .../year-end-build/held/V02.json              |   8 +
  .../year-end-build/held/V03.json              |   8 +
  scripts/ci/framework-rosters.json             |   2 +
- tools/kanji-review-door.test.mjs              | 273 ++++++++++++++++++
- 5 files changed, 299 insertions(+)
+ tools/kanji-review-door.test.mjs              | 276 ++++++++++++++++++
+ 5 files changed, 302 insertions(+)
  create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/V01.json
  create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/V02.json
  create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/V03.json
@@ -636,11 +696,11 @@ index 343133100..d656f135c 100644
          "tools/kanji-world-builder-label.test.mjs",
 diff --git a/tools/kanji-review-door.test.mjs b/tools/kanji-review-door.test.mjs
 new file mode 100644
-index 000000000..2547c9a2e
+index 000000000..b0dc9bd6f
 --- /dev/null
 +++ b/tools/kanji-review-door.test.mjs
-@@ -0,0 +1,273 @@
-+/* global document, history, localStorage, window */
+@@ -0,0 +1,276 @@
++/* global document, history, window */
 +// The line "Kanji · N waiting" on the Review home and the sitting it starts. The rows V01, V02 and V03 of the kanji
 +// scoreboard say that the line counts right, starts the sitting of Learn and ends with the number of kanji; these are the
 +// promises around them: when the line is not there, which kanji come first, and where each way out of the sitting leads.
@@ -717,12 +777,13 @@ index 000000000..2547c9a2e
 +    expect(await shared.page.locator(LINE).count()).toBe(0);
 +    await shared.page.context().close();
 +
-+    const without = await open({ record, init: () => localStorage.getItem('') });
++    const without = await open({ record });
 +    await without.context.route(/\/ts-fsrs\.mjs/u, (route) => route.abort());
 +    await without.page.goto(`${room.origin}?room=tray`);
 +    await without.page.waitForFunction(() => document.body.dataset.ready === '1');
 +    await view(without.page, 'tray');
 +    expect(await without.page.locator('.today-hero').count()).toBe(1);
++    expect(await waiting(without.page)).toHaveLength(4); // they wait, but nothing could ask them yet
 +    expect(await without.page.locator(LINE).count()).toBe(0);
 +    await without.page.context().close();
 +  }, 120_000);
@@ -848,7 +909,9 @@ index 000000000..2547c9a2e
 +    await answerCards(page, 1);
 +    await timeIsUp(page);
 +    await answerCards(page, 60);
-+    // left by a tab, not by its own way back
++    // left by the tabs, not by its own way back
++    await page.locator('#tab-learn').tap();
++    await view(page, 'dojo');
 +    await page.locator('#tab-today').tap();
 +    await view(page, 'tray');
 +    await startReview(page);

@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 1/6] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 1/7] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From 3d1287e45c825ce79f383df3ce5d6c4c01ea61c2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:43:45 +0000
-Subject: [PATCH 2/6] test(kanji): checks for the ground, the unrun scripts,
+Subject: [PATCH 2/7] test(kanji): checks for the ground, the unrun scripts,
  the boundary paper and the Wall's ties
 
 Eleven rows of the kanji scoreboard get a check each: G01 to G04, T01 to T04, P01 and W01 to W03.
@@ -2176,7 +2176,7 @@ index 000000000..980ee6c8b
 From 2dcc4e87c8ed1ed4b5dcf0071d810d824b6811e6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:49:06 +0000
-Subject: [PATCH 3/6] test(kanji): checks for the Wall as before, the one entry
+Subject: [PATCH 3/7] test(kanji): checks for the Wall as before, the one entry
  and the one scheduler
 
 Rows W04, E01, E02 and E04 of the kanji scoreboard.
@@ -2637,7 +2637,7 @@ index 000000000..b603e9105
 From 555e684754eb9b0fd7f2d05d362058d1c0d687f3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:15:04 +0000
-Subject: [PATCH 4/6] test(kanji): checks for the moves out of the big file,
+Subject: [PATCH 4/7] test(kanji): checks for the moves out of the big file,
  the unit table, the papers and the Atelier
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -4185,7 +4185,7 @@ index 000000000..fde56d2fe
 From 0552bc3eff5ce4051f6330c2ad0254622604c081 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:23 +0000
-Subject: [PATCH 5/6] test(kanji): checks for the Wall on a phone, in Japanese,
+Subject: [PATCH 5/7] test(kanji): checks for the Wall on a phone, in Japanese,
  and by level
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -5006,7 +5006,7 @@ index 000000000..5f20c5eba
 From b9f8bef462fa3cbec0d38435f8845a3e57b40280 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:57:04 +0000
-Subject: [PATCH 6/6] test(kanji): the checks of the scripts, the boundary, the
+Subject: [PATCH 6/7] test(kanji): the checks of the scripts, the boundary, the
  landings, the drill and the Wall are repaired after two readings
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -6571,6 +6571,83 @@ index 36e6002d5..79ecf21a6 100644
 +  ['srs', 'revlog', 'suspended', 'taken', 'stats'].filter(
 +    (root) => !isDeepStrictEqual(before[root], after[root]),
 +  );
+-- 
+2.43.0
+
+
+From 14abe807f02f75233fd89a47a0972f0a3f7189c5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:13:48 +0000
+Subject: [PATCH 7/7] test(kanji): the level check reads the marks before it
+ presses on, and a kanji's meaning is no English label
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/R04.mjs   | 16 ++++++++--------
+ scripts/prototype/kanji-checks/views.mjs | 14 +++++---------
+ 2 files changed, 13 insertions(+), 17 deletions(-)
+
+diff --git a/scripts/prototype/kanji-checks/R04.mjs b/scripts/prototype/kanji-checks/R04.mjs
+index 223358d64..245563450 100644
+--- a/scripts/prototype/kanji-checks/R04.mjs
++++ b/scripts/prototype/kanji-checks/R04.mjs
+@@ -135,6 +135,14 @@ export const check = {
+         other.push(`${char} (${level || 'no level'}) is called ${[...named].join(', ')}`);
+     }
+ 
++    // one more answer, by the learner's own way to be told, and the marks are read again
++    await openAtelier(page, picked[4]);
++    await page.locator('.kp-at-overlay [data-at="read-reveal"]').evaluate((node) => node.click());
++    await page.locator('.kp-at-overlay [data-at="read-next"]').waitFor();
++    const marks = await page.evaluate(
++      (key) => JSON.parse(globalThis.localStorage.getItem(key)).entries,
++      PRACTICE_KEY,
++    );
+     // from a kanji of 9級, of 5級 and of 準1級: what a button or a mark names has to be so
+     const from = ['9級', '5級', '準1級'].map((level) => levels.find(([, one]) => one === level)[0]);
+     const kept = await page.evaluate(promises, from);
+@@ -149,14 +157,6 @@ export const check = {
+       .filter(([word, level]) => [...word].some((one) => own.has(one) && own.get(one) !== level))
+       .map(([word, level]) => `${word} is marked strict ${level}`);
+ 
+-    // one more answer, by the learner's own way to be told, and the marks are read again
+-    await openAtelier(page, picked[4]);
+-    await page.locator('.kp-at-overlay [data-at="read-reveal"]').evaluate((node) => node.click());
+-    await page.locator('.kp-at-overlay [data-at="read-next"]').waitFor();
+-    const marks = await page.evaluate(
+-      (key) => JSON.parse(globalThis.localStorage.getItem(key)).entries,
+-      PRACTICE_KEY,
+-    );
+     const versions = new Set(marks.map(({ itemVersion }) => itemVersion));
+     const same =
+       marks.length === 2 &&
+diff --git a/scripts/prototype/kanji-checks/views.mjs b/scripts/prototype/kanji-checks/views.mjs
+index b0be5323c..c9b7083e2 100644
+--- a/scripts/prototype/kanji-checks/views.mjs
++++ b/scripts/prototype/kanji-checks/views.mjs
+@@ -327,16 +327,12 @@ export function foreignWords() {
+   const shown = (node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+   const around = (node) => () => {
+     let up = node;
+-    // the kanji or word a meaning belongs to stands in the same row or panel
+-    for (
+-      let steps = 0;
+-      (steps < 3 || !/\p{Script=Han}/u.test(up.textContent)) &&
+-      up.parentElement &&
+-      up.parentElement !== root;
+-      steps += 1
+-    )
++    for (let steps = 0; steps < 3 && up.parentElement && up.parentElement !== root; steps += 1)
+       up = up.parentElement;
+-    return up.textContent;
++    // the panel of one kanji gives its meaning far from the kanji itself
++    const open =
++      node.closest('[data-el="detail"]') && globalThis.__BUNKI_POSTER__.state.selectedChar;
++    return `${up.textContent} ${open || ''}`;
+   };
+   const walker = document.createTreeWalker(root, 5);
+   while (walker.nextNode()) {
 -- 
 2.43.0
 

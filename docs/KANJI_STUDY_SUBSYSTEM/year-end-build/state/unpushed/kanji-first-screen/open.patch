@@ -1,0 +1,239 @@
+diff --git a/.github/workflows/next-core.yml b/.github/workflows/next-core.yml
+index 38ed88c78..75a3c1151 100644
+--- a/.github/workflows/next-core.yml
++++ b/.github/workflows/next-core.yml
+@@ -4,7 +4,7 @@
+ # passes only when every part passes. Each part builds the site with the production builder. Four
+ # parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
+ # verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
+-# 27 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
++# 29 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
+ # on its own runner, so no second browser competes with the shared-study browser verifier. The unit
+ # test files are split by their measured time
+ # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
+@@ -121,7 +121,7 @@ jobs:
+         if: ${{ !cancelled() && matrix.part == 'walk' }}
+         run: |
+           bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
+-      - name: Learner walk, 27 checks against the built site
++      - name: Learner walk, 29 checks against the built site
+         if: ${{ !cancelled() && matrix.part == 'walk' }}
+         run: |
+           bash scripts/prototype/core-step.sh report walk 'Learner walk' '^FAIL'
+diff --git a/docs/candidates/agent-handoff.md b/docs/candidates/agent-handoff.md
+index 56d3bd790..aa4df0740 100644
+--- a/docs/candidates/agent-handoff.md
++++ b/docs/candidates/agent-handoff.md
+@@ -150,7 +150,7 @@ npm ci
+ # and it refuses a node_modules that is a symlink.
+ node scripts/build-corridor-site.mjs --out ~/.dharma/bunki-candidates/C/site
+ 
+-# The 27-step learner walk, at 1280 × 800 and on a phone.
++# The 29-step learner walk, at 1280 × 800 and on a phone.
+ node scripts/prototype/learner-walk.mjs --site ~/.dharma/bunki-candidates/C/site \
+   --shots ~/.dharma/bunki-candidates/C/walk
+ 
+diff --git a/prototypes/corridor/bars.css b/prototypes/corridor/bars.css
+index 64c027faa..88ae395ce 100644
+--- a/prototypes/corridor/bars.css
++++ b/prototypes/corridor/bars.css
+@@ -478,6 +478,9 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
+ body:not(.zen).has-primary-tabs:is([data-view='drift'], :not(:has(#app > .chrome[data-bar='room']))):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
+   inset: auto calc(var(--bars-sign-in, 4px) + env(safe-area-inset-right, 0px)) calc(var(--primary-tabs-height, 62px) + var(--bars-sign-up, 4px)) auto !important;
+ }
++/* The sky has a column of seals at that same edge, down to the stations: its last one, the way to the Wall, lay under the
++   sign. The column now ends above the sign, by the sign's own height (read in sky/star6/sky-web.js). */
++body:not(.zen).has-primary-tabs[data-view='drift'] { --bars-sign-room: 44px; }
+ /* On one's own texts a card has a bar of its own that stands still above the stations, as wide as the window up to
+    940: a line that ends in a key's name, then Show answer, or the four grades. Just above the stations the sign lay
+    over the end of that button and of the fourth grade. It stands in the bar's first line, at its end: its 44 by 44
+diff --git a/prototypes/corridor/sky/star6/sky-web.js b/prototypes/corridor/sky/star6/sky-web.js
+index a1a08a3a2..3919825aa 100644
+--- a/prototypes/corridor/sky/star6/sky-web.js
++++ b/prototypes/corridor/sky/star6/sky-web.js
+@@ -193,7 +193,7 @@
+    * "reading" reached across the wall and over a kanji. Each seal is a typographic entry in a vertical index at the right edge, its gloss below
+    * it and both inside the one tap target. A pale column of the sky's own ink falls away to the left under the type; the chosen seal keeps a
+    * luminous tick. No boxes, no pills, no pointer tooltips, no transforms of the flow. */
+-  .sky.hand-seals .tools { position: absolute; right: 6px; top: auto; bottom: calc(var(--sky-foot, 0px) + 6px); transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; width: 60px; max-width: 60px; max-height: calc(100% - 158px); padding: 2px 0 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; border-radius: 0; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 88%, transparent), color-mix(in srgb, var(--sky-deep) 46%, transparent) 54%, transparent); z-index: 4; }
++  .sky.hand-seals .tools { position: absolute; right: 6px; top: auto; bottom: calc(var(--sky-foot, 0px) + var(--bars-sign-room, 0px) + 6px); transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; width: 60px; max-width: 60px; max-height: calc(100% - 158px); padding: 2px 0 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; border-radius: 0; background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 88%, transparent), color-mix(in srgb, var(--sky-deep) 46%, transparent) 54%, transparent); z-index: 4; }
+   .sky.hand-seals .tools::-webkit-scrollbar { width: 0; height: 0; }
+   .sky.hand-seals .tools::before { content: none; display: none; }
+   .sky.hand-seals .tools .gap { display: none; }
+@@ -329,10 +329,11 @@
+     .sky.hand-seals .tools button .nm { letter-spacing: normal; text-wrap: balance; line-break: strict; }
+   }
+   /* Both host seals occupy the first 56px plus the safe top. Subtract
+-     the measured foot as well as the 6px gap below this scrolling rail.
++     the measured foot as well as the 6px gap below this scrolling rail,
++     and the room of the host's report sign, which stands under the rail.
+      The old 96px cap assumed a 30px header when the tabs took 60px. */
+   .sky.hand-seals .tools {
+-    --rail-free: calc(100% - var(--sky-foot, 0px) - 70px - env(safe-area-inset-top, 0px));
++    --rail-free: calc(100% - var(--sky-foot, 0px) - var(--bars-sign-room, 0px) - 70px - env(safe-area-inset-top, 0px));
+     max-height: min(calc(100% - 158px), var(--rail-free));
+   }
+   @media (orientation: landscape) and (max-height: 560px) {
+diff --git a/prototypes/corridor/whats-new.mjs b/prototypes/corridor/whats-new.mjs
+index 44242cd64..54cef6657 100644
+--- a/prototypes/corridor/whats-new.mjs
++++ b/prototypes/corridor/whats-new.mjs
+@@ -564,4 +564,14 @@ export const ROWS = Object.freeze([
+     arrive: { show: true },
+     land: { see: '#sheet .ws-footer-status' },
+   },
++  {
++    id: 'wall-seal',
++    ja: '星空の「表」が押しやすくなりました',
++    en: 'The way to the Wall is free again in the sky',
++    lineJa: '星空の右端に並ぶ字のいちばん下、「表」に虫のしるしが重なっていました。いまは離れて並んでいるので、「表」を押すと漢字一覧表が開きます。',
++    lineEn: 'At the right edge of the sky, the bug sign used to lie over the last character, 表. They now stand apart, so a press on 表 opens the Kanji Wall.',
++    go: '?skydir=star7&pl=wall-seal',
++    arrive: { show: true },
++    land: { see: '#bunki-report-bug' },
++  },
+ ]);
+diff --git a/scripts/prototype/learner-walk.mjs b/scripts/prototype/learner-walk.mjs
+index 6611b40f0..9de296264 100644
+--- a/scripts/prototype/learner-walk.mjs
++++ b/scripts/prototype/learner-walk.mjs
+@@ -1,9 +1,10 @@
+ #!/usr/bin/env node
+-/** The learner walk: 27 checks that the built app does what a learner first asks of it.
++/** The learner walk: 29 checks that the built app does what a learner first asks of it.
+  *
+  * Walks a built site the way a learner does, in a headless browser at 390x844 (touch) and 1280x800 (mouse):
+- * home, an article, a word's lookup, a kanji screen, the study cards, the Rajomon encounter, the tutor, the build
+- * identity the app itself shows, the version in Settings and the shared study engine (10 checks at each size);
++ * the first screen a person gets, home, an article, a word's lookup, a kanji screen, the study cards, the Rajomon
++ * encounter, the tutor, the build identity the app itself shows, the version in Settings and the shared study engine
++ * (11 checks at each size);
+  * then, at phone width, the backup export, each deck's backup and the import into a new browser (3), and what
+  * makes a sound (4). It only looks and presses the app's own controls. No product code is changed, and every run
+  * starts from an empty browser profile that is thrown away afterwards. Sound is recorded as "the app asked for
+@@ -15,6 +16,7 @@
+  *   node scripts/prototype/learner-walk.mjs --base <url>          checks an address that is already served
+  *   ... --shots <dir>     where the screenshots and results.json go (outside the checkout)
+  *   ... --only phone      one viewport only (phone | desktop)
++ *   ... --only first-screen   the first screen a person gets and nothing else, at phone width
+  *   ... --main-only       skip the backup and sound walks
+  *
+  * Written for the 2026-11-10 preview as PROGRAM/preview/learner-check.mjs; the checks are unchanged here.
+@@ -156,7 +158,28 @@ function soundProbe() {
+   }
+ }
+ 
+-async function fresh(browser, device, url = BASE) {
++// The app hands a driven browser an older first screen, and one that draws without a graphics card too (sky/mount.mjs),
++// so that checks meet the screen they were written for. A person never sees that one. A page that starts with this says
++// that a person sits at it and that it has a card, and nothing else; which first screen comes is the app's own choice.
++function asAPerson() {
++  Object.defineProperty(window.Navigator.prototype, 'webdriver', { get: () => false });
++  const canvas = window.HTMLCanvasElement.prototype;
++  const getContext = canvas.getContext;
++  canvas.getContext = function (kind, options) {
++    return kind === 'webgl2'
++      ? getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
++      : getContext.call(this, kind, options);
++  };
++  const gl = window.WebGL2RenderingContext?.prototype;
++  const getParameter = gl?.getParameter;
++  if (gl)
++    gl.getParameter = function (name) {
++      const said = getParameter.call(this, name);
++      return name === 0x9246 || name === this.RENDERER ? 'a graphics card' : said; // 0x9246 asks for the card's name
++    };
++}
++
++async function fresh(browser, device, url = BASE, init = null) {
+   const context = await browser.newContext({
+     ...DEVICES[device],
+     locale: 'en-US',
+@@ -164,6 +187,7 @@ async function fresh(browser, device, url = BASE) {
+     acceptDownloads: true,
+   });
+   await context.addInitScript(soundProbe);
++  if (init) await context.addInitScript(init);
+   const page = await context.newPage();
+   page.setDefaultTimeout(20000);
+   const log = { errors: [], warnings: [], failed: [], bad: [], external: [], dialogs: [] };
+@@ -348,7 +372,71 @@ async function settleReader(page, press) {
+   return demo;
+ }
+ 
++// The first screen a person gets: it comes up, and none of its buttons lies under another. It is drawn without a
++// graphics card here, which takes its time, so it is given a minute.
++async function firstScreen(browser, device) {
++  const session = await fresh(browser, device, BASE, asAPerson);
++  await check(
++    session,
++    'first-screen',
++    'the first screen a person gets comes up, and each of its buttons can be pressed',
++    async (row) => {
++      const { page } = session;
++      await page.waitForFunction(
++        () => ['mounted', 'gave-back', 'off'].includes(window.__bunkiSkyApp?.state),
++        null,
++        { timeout: 60_000 },
++      );
++      const { state, engine, reason } = await page.evaluate(() => ({ ...window.__bunkiSkyApp }));
++      if (state !== 'mounted') throw new Error(`the first screen gave up: ${reason || state}`);
++      const seals = page.locator('#bunki-sky .tools button');
++      if (engine.startsWith('star')) await seals.first().waitFor({ timeout: 60_000 });
++      const buttons = await page.evaluate(() => {
++        // the sky keeps its seals in a tree of its own
++        const within = (root) =>
++          [...root.querySelectorAll('*')].flatMap((node) => [
++            ...(node.matches('button, [role="button"], a[href]') ? [node] : []),
++            ...(node.shadowRoot ? within(node.shadowRoot) : []),
++          ]);
++        const top = (x, y) => {
++          let found = document.elementFromPoint(x, y);
++          while (found?.shadowRoot) {
++            const deeper = found.shadowRoot.elementFromPoint(x, y);
++            if (!deeper || deeper === found) break;
++            found = deeper;
++          }
++          return found;
++        };
++        const says = (node) =>
++          (node.getAttribute('aria-label') || node.textContent || node.id)
++            .replace(/\s+/gu, ' ')
++            .trim()
++            .slice(0, 40);
++        const owner = (node) => node?.closest?.('button, [role="button"], a[href]');
++        return within(document)
++          .filter(
++            (node) => !node.closest('.reach') && node.checkVisibility({ visibilityProperty: true }),
++          )
++          .map((node) => {
++            const { x, y, width, height } = node.getBoundingClientRect();
++            const over = owner(top(x + width / 2, y + height / 2));
++            return { says: says(node), under: over && over !== node ? says(over) : '' };
++          });
++      });
++      row.shots.push(await shot(page, `first-screen-${device}`));
++      const covered = buttons.filter((one) => one.under);
++      if (covered.length)
++        throw new Error(
++          `on the first screen (${engine}) ${covered.map((one) => `"${one.says}" lies under "${one.under}"`).join(', ')}`,
++        );
++      return `${engine} came up; ${buttons.length} buttons, none under another`;
++    },
++  );
++  await session.context.close();
++}
++
+ async function mainWalk(browser, device) {
++  await firstScreen(browser, device);
+   const session = await fresh(browser, device);
+   const { page, press, log } = session;
+ 
+@@ -915,6 +1003,7 @@ try {
+       buildId: /"buildId":\s*"([^"]+)"/.exec(t)?.[1],
+     }));
+   console.log(`Checking ${BASE}  build ${identity.buildId}  commit ${identity.gitSha}\n`);
++  if (ONLY === 'first-screen') await firstScreen(browser, 'phone');
+   for (const device of ['phone', 'desktop'])
+     if (!ONLY || ONLY === device) await mainWalk(browser, device);
+   if (!MAIN_ONLY && (!ONLY || ONLY === 'phone')) {
