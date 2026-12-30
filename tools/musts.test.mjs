@@ -473,6 +473,13 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       card.turn();
       await pause(5);
       expect(card.find('.review-english')).toBeNull();
+      // no English, no box: an empty one would leave a gap on the back (the reading's row holds the speaker, a double here)
+      const empty = card
+        .find('.review-face')
+        .querySelectorAll('div')
+        .filter((box) => !box.hidden && !box.childNodes.length)
+        .filter((box) => !box.classList.contains('review-reading-row'));
+      expect(empty.map((box) => box.className)).toEqual([]);
     }
   });
   it.todo(

@@ -648,12 +648,14 @@ function appendSavedNotes(face, item, practice) {
     const context = practice?.selectSentencePractice(S.sentencePractice, item.id)?.context;
     const p = context?.sourceKind === 'bundled-passage' ? D.passages.find((row) => row.id === context.sourceId) : null;
     if (!p) return;
-    const box = el('div', 'review-saved-english');
-    face.append(box);
+    const place = document.createTextNode(''); // the line's place on the back; without English it takes no room
+    face.append(place);
     void ensureArticle(p).then(() => {
       const tokens = p.tokens?.slice(context.start, context.end);
-      if (box.isConnected && tokens?.map((token) => token.s).join('') === context.quote)
-        appendReviewEnglish(box, { passage: p.id, start: context.start, tokens });
+      if (!place.isConnected || tokens?.map((token) => token.s).join('') !== context.quote) return;
+      const back = document.createDocumentFragment();
+      appendReviewEnglish(back, { passage: p.id, start: context.start, tokens });
+      place.replaceWith(back);
     }).catch(() => {}); // offline without the article: the back stands as it did
     return;
   }
