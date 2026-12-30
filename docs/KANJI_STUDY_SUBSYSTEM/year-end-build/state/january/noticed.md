@@ -10,6 +10,10 @@ data. The first group is worth a slice of its own, because a learner meets it on
   frequent, and only in 15 of 100 does one of them begin or end like the right reading. `findReadingDistractors` in
   `corridor.js` already has a better way for a given word (it looks for words with the same kanji and the same ending); the
   studio does not hand the word over. That would be a join of what exists.
+- **31 words cannot be typed in romaji at all,** those with ん before a vowel or a y: 金曜日, 原因, 今夜, 禁煙 and others.
+  `kin'youbi` becomes きんにょうび, because `normalizeKanaInput` turns `n'` into `nn` one line before it doubles an `nn` that
+  stands before a vowel. With the two lines exchanged, all 31 are taken, no other right reading is refused, and the nine tests
+  pass (a fresh reader tried it in a copy over the whole list). Typing kana works.
 - **The writing step often names a reading that the word does not have.** 1,291 kanji get a prompt with a word. In 771 of them
   the kana asked for is the kanji's own first reading and not the one in the word: 「場＿」（ばあい）の あう, 「上＿」（じょうきょう）の
   みやこ. For 何 the prompt shows the list's raw "なん; なに".
@@ -17,6 +21,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
   回る、回す only まわる.
 - **For 回る、回す the right choice stands out**, because it is the only one with a 、. Two other entries with two spellings, 川; 河
   and 足; 脚, are asked in that form as well.
+- Small, from the same reader: `mawaru; mawasu`, `mawaru/mawasu` and `mawaru・mawasu` are refused, while a comma or a blank is
+  taken. The label "ことば：" stands beside 言葉 and gives its reading away. The test for the empty field looks at it when a
+  question opens and not after a miss.
 - Labels, hints and buttons are in English also when the app is in Japanese. That is row R14 (`claude/kanji-wall-japanese`).
 
 ## Around the scoreboard
