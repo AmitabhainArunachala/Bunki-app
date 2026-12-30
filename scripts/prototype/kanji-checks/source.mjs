@@ -314,7 +314,7 @@ export const nodeTests = (t, file, args = []) =>
 export const unitTests = (t, file, only = '') =>
   once(t, `unit ${file} ${only}`, async () => {
     if (t.held && onTheRoster(t, file)) return { file, ok: true, passed: 0, failed: [], left: 0 };
-    const { out } = await output(
+    const { code, out } = await output(
       t,
       process.execPath,
       [
@@ -333,11 +333,19 @@ export const unitTests = (t, file, only = '') =>
       ? cases.filter((one) => new RegExp(only, 'u').test(one.fullName.trim()))
       : cases;
     const count = (status) => wanted.filter((one) => one.status === status).length;
+    const failed = wanted
+      .filter((one) => one.status === 'failed')
+      .map((one) => one.fullName.trim());
+    // an error outside of every case fails the run although each case passed
+    if (code && !failed.length) failed.push(`${file} ended with ${code}`);
     return {
       file,
-      ok: report.testResults.every((one) => one.status === 'passed') && count('passed') > 0,
+      ok:
+        !failed.length &&
+        report.testResults.every((one) => one.status === 'passed') &&
+        count('passed') > 0,
       passed: count('passed'),
-      failed: wanted.filter((one) => one.status === 'failed').map((one) => one.fullName.trim()),
+      failed,
       left: wanted.length - count('passed') - count('failed'),
     };
   });
