@@ -4,6 +4,9 @@ One Japanese-learning app: source-anchored reading and listening → contextual
 understanding → explicit learning → finite retrieval → later reuse, with a
 durable learner record and explainable adaptation.
 
+**Where it is going:** the [master plan](docs/master-plan/README.md) (version 2.1, 25 December 2026) says what
+is built, in which order, and how each step is proven. Agents and builders start at [`AGENTS.md`](AGENTS.md).
+
 ## Current phone app — Bunki / KAIRO
 
 The phone product is **`prototypes/corridor/`** — one integrated browser
