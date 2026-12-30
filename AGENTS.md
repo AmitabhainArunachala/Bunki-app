@@ -1,5 +1,22 @@
 # Bunki / KAIRO development and releases
 
+**Start here.** The newest plan and the papers that go with it are on the `next` branch. `main` is the public release and does
+not carry them. Read in this order:
+
+1. **The plan:** [`docs/master-plan/MASTER-PLAN.md`](docs/master-plan/MASTER-PLAN.md), part 1. One page: where the app is going,
+   the twelve steps and where everything stands (version 2.1, 25 December 2026). The folder's
+   [`README.md`](docs/master-plan/README.md) says what its other files hold, and [`CHANGES.md`](docs/master-plan/CHANGES.md)
+   what changed and on whose word.
+2. **Your task:** the step you were given and its ticket in [`docs/master-plan/tickets/`](docs/master-plan/tickets/README.md),
+   then [`operations.md`](docs/master-plan/operations.md) for the lines and the one check.
+3. **The look:** [`design/target/README.md`](design/target/README.md), and [`DESIGN-LAW.md`](DESIGN-LAW.md) before anything a
+   learner sees changes.
+4. **Kanji:** [`docs/KANJI_STUDY_SUBSYSTEM/README.md`](docs/KANJI_STUDY_SUBSYSTEM/README.md) is the starting point for any
+   kanji work.
+
+The October vision papers are no longer in this tree. The master plan was made out of the owner's plans of December 2026; for
+what is built and in which order it is the newest paper here.
+
 > **Look:** [`design/target/README.md`](design/target/README.md) is the visual target for every screen, set by the owner on 2026-12-22. Read it first; it outranks every older look in this repository. New designs and experiments are welcome above that floor, and borrowed art and texts must be Japanese.
 >
 > **Design Law:** Read [`DESIGN-LAW.md`](DESIGN-LAW.md) before changing any learner-facing UI, copy, layout, or visual surface.
@@ -14,7 +31,7 @@ branches are implementation history, not separate production authorities.
 and how each step is proven. Read part 1, then the step you were given and its ticket. Work starts from `next` and goes back into
 `next`; `main` is the owner's alone. Where a line below still says `main`, it is older; ticket 0.3-10 puts it right.
 
-- Start from current `main` on a task branch. Preserve unrelated worktrees and edits.
+- Start from current `next` on a task branch, and open your change against `next`. Preserve unrelated worktrees and edits.
 - Read `docs/operator/VERSIONING_AND_RELEASES.md` before changing release behavior.
   `release.json` owns the product version; `Me → Settings` must identify the
   installed code, not a newer version fetched from the network.

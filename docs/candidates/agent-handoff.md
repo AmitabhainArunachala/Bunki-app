@@ -4,7 +4,8 @@ For any agent, in the cloud or on the owner's computer, that helps carry the fou
 candidates to the owner's vote. Read [CANDIDATES.md](../../CANDIDATES.md) first: it says what each
 candidate is. This file says how to work on them. It is the same on all four candidate branches.
 
-Last updated: 23 December 2026 (the gate and the list of open drafts). The rest is from 19 December 2026.
+Last updated: 30 December 2026 (where to start). The gate and the list of open drafts are from 23 December 2026, the rest
+from 19 December 2026.
 
 How Bunki should look is set by [`design/target/README.md`](../../design/target/README.md) (the owner, 22 December
 2026), for every candidate and every new screen.
@@ -40,9 +41,10 @@ refuses an empty or silent screen that does not say why.
 Look here before you start, so two agents don't change the same files. All are drafts, and only the owner merges. The
 state of a draft is on the draft itself; this list says what each is for.
 
-**Start from the joined draft**, `claude/joined-next-20261223`. It holds #218, #219, #220, #221, #222, #223, #224, #226 and #227
-and the work of `claude/youthful-babbage-wh2dun` (the Study Room's look, the speaker-only voice, extra practice). Merging it
-replaces those nine; they stay open until the owner has merged it, and none of them needs to be merged on its own.
+**Start from `next`.** The joined draft, `claude/joined-next-20261223`, landed there on 25 December 2026 as #229. It held #218,
+#219, #220, #221, #222, #223, #224, #226 and #227 and the work of `claude/youthful-babbage-wh2dun` (the Study Room's look, the
+speaker-only voice, extra practice). The table below is the list of 23 December 2026 and is history now. Where the app is going
+stands in the [master plan](../master-plan/README.md).
 
 | Draft           | Branch                                       | What it does                                                                            | Files it owns                                                                                                                                                                                                                                                                                              |
 | --------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
