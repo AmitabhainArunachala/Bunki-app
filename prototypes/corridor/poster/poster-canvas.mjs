@@ -1159,15 +1159,16 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     return px * (colorBy === 'funky' ? 0.57 : sheetMode === 'scale' ? 0.74 : WALL_GLYPH);
   }
 
-  /** The kanji a tap meant on a sheet seen from afar, where the gaps are thinner than any finger. */
-  function nearestTile(sx, sy) {
+  /** The kanji a tap meant that fell between two of them: the gaps are thinner than any finger. `reach` is how far from the
+   * middle of a kanji it may lie, in widths of the kanji: half a width is its edge. */
+  function nearestTile(sx, sy, reach) {
     const w = screenToWorld(sx, sy);
     let best = null;
     let least = Infinity;
     for (const t of visibleTiles) {
       const size = t.size || sheet.cell;
       const away = Math.max(Math.abs(w.x - t.x), Math.abs(w.y - t.y));
-      if (away <= size * 0.75 && away < least) { best = t; least = away; }
+      if (away <= size * reach && away < least) { best = t; least = away; }
     }
     return best;
   }
@@ -1347,22 +1348,23 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       return;
     }
     const hit = hitTest(d.x0, d.y0);
-    const meant = hit?.kind === 'tile' ? hit.tile : hit ? null : nearestTile(d.x0, d.y0);
+    const meant = hit?.kind === 'tile' ? hit.tile : hit ? null : nearestTile(d.x0, d.y0, 0.75);
     if (meant && glyphPx(meant, e.pointerType) < LEAST_GLYPH) {
       comeNearer(meant, d.x0, d.y0);
       return;
     }
-    tapDone = !!hit;
-    if (hit?.kind === 'tile') {
+    const tile = hit ? hit.tile : nearestTile(d.x0, d.y0, 0.55);
+    tapDone = !!(hit || tile);
+    if (tile) {
       if (huntHandler) {
-        huntHandler(hit.tile.char);
+        huntHandler(tile.char);
         scheduleDraw();
         return;
       }
-      selectedChar = hit.tile.char;
+      selectedChar = tile.char;
       relationFocusChar = null;
       recomputeRelations();
-      callbacks.onSelect?.(hit.tile.char);
+      callbacks.onSelect?.(tile.char);
       scheduleDraw();
     } else if (hit?.kind === 'group' && hit.group.filterSpec) {
       callbacks.onGroupClick?.(hit.group.filterSpec);
