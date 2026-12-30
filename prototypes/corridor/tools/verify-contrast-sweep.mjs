@@ -2127,7 +2127,9 @@ try {
     bad.slice(0, 400).map((s) => `${s.file}:${s.line} ${s.property} ${s.why}`));
 
   for (engine of engines) {
-    const browser = await ({ chromium, webkit })[engine].launch({ headless: true });
+    // letters are smoothed in grey, as a phone draws them: where the system smooths them in colour, Chromium changes the
+    // smoothing of a bar's own letters once the room behind it is hidden, and C8 took that for text showing through
+    const browser = await ({ chromium, webkit })[engine].launch({ headless: true, ...(engine === 'chromium' ? { args: ['--disable-lcd-text'] } : {}) });
     const version = browser.version();
     report.engines[engine] = version;
     console.log(`engine ${engine} ${version}`);
@@ -2140,8 +2142,9 @@ try {
       await context.addInitScript(IN_PAGE);
       if (SWEEP_NEGATIVE === 'translucent-bar') await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
-        style.textContent = '#primary-tabs { background: color-mix(in srgb, var(--color-bar, #f5efe0) 55%, transparent) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }';
-        document.head.append(style);
+        // the first layer of the document: among layers the earliest !important wins, and the bars' own rules stand in one
+        style.textContent = '@layer sweep-negative { #primary-tabs { background: color-mix(in srgb, var(--color-bar, #f5efe0) 55%, transparent) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } }';
+        document.head.prepend(style);
       }));
       await context.addInitScript((id) => {
         try {

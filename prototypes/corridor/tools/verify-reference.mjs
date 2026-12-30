@@ -95,9 +95,27 @@ const overview = async () => {
   }
   await page.waitForSelector('#reference-library[data-view="overview"]');
 };
-const open = async (collection) => {
+const openTab = async (collection) => {
   await overview();
   await page.click(`#reference-tab-${collection.family === 'jlpt-kanji' ? 'kanji' : 'vocabulary'}`);
+};
+/** A level with nothing in it has no card since #398 (4e6ac9249): every other card of its family stands there, and under
+ * the JLPT levels one line names the level that has none. */
+const noList = async ({ id, family, level }) => {
+  await openTab({ family });
+  const cards = await page.locator('[data-reference-collection]').evaluateAll((all) => all.map((card) => card.dataset.referenceCollection));
+  assert.deepEqual(
+    cards.filter((card) => card.startsWith(`${family}:`)).sort(),
+    catalog.collections.filter((other) => other.family === family && other.count).map((other) => other.id).sort(),
+    `${id} has nothing in it: every other list of its family has a card, and it has none`,
+  );
+  if (family === 'kanken' || level === 'unknown') return;
+  const lines = await page.locator('#reference-library .reference-footnote').allInnerTexts();
+  const said = family === 'jlpt-kanji' ? /とされている漢字はありません|no kanji the level/u : /とされている語はありません|no word the level/u;
+  assert.equal(lines.filter((line) => said.test(line) && line.includes(level)).length, 1, `one line says that ${level} has none: ${lines.join(' | ')}`);
+};
+const open = async (collection) => {
+  await openTab(collection);
   await page.locator(`[data-reference-collection="${collection.id}"]`).click();
   await page.waitForSelector('#reference-results-count');
 };
@@ -135,6 +153,7 @@ try {
 
   for (const collection of catalog.collections) {
     await check(`${collection.id}: complete count, first page, final page, correct final entry`, async () => {
+      if (!collection.count) { await noList(collection); return; }
       await open(collection);
       assert.equal(Number(await page.locator('#reference-results-count').getAttribute('data-total')), collection.count);
       assert.deepEqual(await rows(), collection.entries.slice(0, 100).map((entry) => entry.key));
@@ -147,7 +166,6 @@ try {
       } else {
         assert.equal(await page.locator('#reference-page-first').isDisabled(), true);
       }
-      if (!collection.count) assert.equal(await page.locator('.reference-empty').count(), 1);
     });
   }
 
