@@ -539,7 +539,9 @@ test('Drift release adapter requires its full matrix, chain, seed and build', ()
   const declaration = gateEvidenceDeclaration(drift, ROOT, out);
   assert.deepEqual(declaration, { kind: 'adapter', name: 'drift-fast' });
   report.sourceSha256 = digestOf(readFileSync(join(ROOT, contract.producer)));
-  const startedAt = new Date().toISOString();
+  // A file's time comes from the kernel's coarser clock and can stand some milliseconds before Date's: the gate starts
+  // a second before its receipt is written, as every real one does.
+  const startedAt = new Date(Date.now() - 1000).toISOString();
   mkdirSync(join(out, drift.name));
   const admit = (value) => {
     writeFileSync(join(out, drift.name, 'report.json'), JSON.stringify(value));

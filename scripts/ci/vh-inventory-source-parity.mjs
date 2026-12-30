@@ -58,7 +58,7 @@ const PRODUCER_PINS = Object.freeze({
   // The sixth row now loads modules/srs-days.mjs. The room styles also strip served-only plates.
   // 2026-12-27: b50f1511a bundles the stroke player with the brush the file carries (one resolve rule, one load rule); the
   // recordImports map is untouched. Re-pin of the producer bytes only, read by someone other than its author.
-  [`${P}build-standalone.mjs`]: '9cfc4f7b742b3763862a126cbdd53dcd12bb732436cdd89f6317e12ef50c6954',
+  [`${P}build-standalone.mjs`]: 'd846e293d172d17dc7eefd2b605e7572c44df7506bf2910f3fcb1bd8f9e976ae',
   // G and C4 require the full reviewed article entries, including the quoted いちちゅう correction.
   // 2026-12-27: 現在の生 is せい, 'life'; the added reading and sense check read by someone other than its author.
   [`${P}verify-sense-truth.mjs`]:
