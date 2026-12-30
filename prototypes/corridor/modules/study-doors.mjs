@@ -100,7 +100,7 @@ export function studyDoors({ el, tx, bi, due, counts, places, guided, speaks, ro
     ['guided', '案内つきの練習', 'Guided test practice', guided],
     ...(speaks ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words')]] : []),
     ...(speaks && carried ? [['write', '書く', 'Write', tx('今日の一枚を、日本語で', 'today’s page, in Japanese')]] : []),
-    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons')],
+    ['lessons', 'レッスン', 'lessons', tx('漢字コースと語彙の稽古', 'the kanji course and vocabulary lessons')],
     ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved')],
     ['probe', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved')],
     // the Wall, where this build has it

@@ -1,0 +1,8 @@
+{
+  "row": "R10a",
+  "surface": "The three doors of the kanji course: the Lessons row in Learn, the button in the kanji finder (Words, Kanji by shape), and the button on the page of a kanji or word that the course teaches.",
+  "data": "The course as it is, prototypes/corridor/kanji-course.js: 51 kanji in 13 units. The number on the finder's button is counted from it. No data file changed.",
+  "action": "Read the name of the door and press it: the kanji course stands there.",
+  "record": "Nothing is written.",
+  "test": "The row's own check, scripts/prototype/kanji-checks/R10a.mjs"
+}

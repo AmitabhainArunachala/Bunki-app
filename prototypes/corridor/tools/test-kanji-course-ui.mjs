@@ -97,7 +97,7 @@ function harness({ language = 'en' } = {}) {
   let scope = { record: { v: 1, taken: [], srs: {}, revlog: [], obslog: [], lessonsDone: {} } };
   let main = new Element('main'), renderCount = 0, now = 1760000000000, sessionNumber = 0;
   class TestDate extends Date { static now() { return now; } }
-  const S = { view: 'lessons', variants: { nav: 'tabs' }, stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
+  const S = { view: 'lessons', taken: [], variants: { nav: 'tabs' }, stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
   const context = vm.createContext({
     shownAttribution, worldPickerEls: null, sealStrip: null, sealPending: null, foldWordLadder: () => false, roomTransitionUpdating: true,
     S, recordEpoch: 1, personalHost: null, window: { scrollTo() {} }, Date: TestDate, srsCore: srsCoreModule, crypto: { randomUUID: () => `session-${++sessionNumber}` },
@@ -105,7 +105,7 @@ function harness({ language = 'en' } = {}) {
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, language === 'ja' ? ja : en),
     tx: (ja, en) => language === 'ja' ? ja : en,
     document: { getElementById: id => descend(main).find(element => element.id === id) || null },
-    courseUnitFoot, courseUnitScore,
+    courseUnitFoot, courseUnitScore, learningEnrollmentPending: new Set(),
     recordReady: epoch => epoch === context.recordEpoch,
     preserveVisibleDrafts: () => true,
     keepNavigationReturn: destination => {
