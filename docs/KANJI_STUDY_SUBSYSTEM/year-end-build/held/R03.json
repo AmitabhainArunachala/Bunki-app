@@ -1,0 +1,8 @@
+{
+  "row": "R03",
+  "surface": "The reading step of the writing studio on the kanji Wall (the Atelier).",
+  "data": "The app's own word list as the Wall reads it, edition of 30 December 2026: 216 of its readings carry a wave dash, a few name two readings or a (する).",
+  "action": "The learner reads ～本 and types ほん, or picks it among four choices; both are right, and a wrong reading is refused.",
+  "record": "nothing in the study record; one practice mark on this device, in the form it always had",
+  "test": "tools/poster-practice.test.mjs and scripts/prototype/kanji-checks/R03.mjs, held by tools/kanji-rungs-1.test.mjs to -3"
+}
