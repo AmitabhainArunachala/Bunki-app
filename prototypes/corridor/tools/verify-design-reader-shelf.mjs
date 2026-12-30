@@ -1358,7 +1358,17 @@ async function openingLine(page) {
   const bounds = await page.locator('#mini-sentence-back').evaluate(buttonMetrics);
   return page.locator('#mini').evaluate((mini, { readingTop, readingBottom }) => {
     const line = mini.querySelector('.mini-sentence-full'), title = mini.querySelector('.mini-word');
-    const word = title.getBoundingClientRect();
+    // the headword as it is printed; the press area round it reaches a few px further, under the bar's edge
+    const letters = [];
+    const inTitle = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    while (inTitle.nextNode()) {
+      const range = new Range();
+      range.selectNodeContents(inTitle.currentNode);
+      if (inTitle.currentNode.data.trim()) letters.push(...[...range.getClientRects()].filter(r => r.width && r.height));
+    }
+    const edge = (side, pick) => (letters.length ? pick(...letters.map(r => r[side])) : 0);
+    const word = { left: edge('left', Math.min), right: edge('right', Math.max), top: edge('top', Math.min), bottom: edge('bottom', Math.max) };
+    word.width = word.right - word.left; word.height = word.bottom - word.top;
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     const fragments = [];
     while (walker.nextNode()) {
@@ -2431,14 +2441,16 @@ try {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(500);
       // the public fixture seats token 816 at the viewport top it had at article scroll 4716 before the ladder
-      // (332 px down a 390×844 screen, its card below it); the page has grown, so the scroll is derived from the token
+      // (332 px down a 390×844 screen, its card below it); the page has grown, so the scroll is derived from the token.
+      // 316 since 2026-12-30: the strip 層 stands on the redesigned bar, its top 3 px over the card's old foot, and the app
+      // rightly moved the page those 3 px to keep the card clear. This fixture wants a card that has its room
       const fixture = await page.evaluate(() => {
         const t = document.querySelector('#reader .tok[data-index="816"]').getBoundingClientRect();
-        const y = Math.round(t.top + scrollY - 332);
+        const y = Math.round(t.top + scrollY - 316);
         window.scrollTo(0, y);
         return { y, top: document.querySelector('#reader .tok[data-index="816"]').getBoundingClientRect().top };
       });
-      assert(Math.abs(fixture.top - 332) <= 1.5 && fixture.y > 0, `the fixture seats the word at 332 px: ${JSON.stringify(fixture)}`);
+      assert(Math.abs(fixture.top - 316) <= 1.5 && fixture.y > 0, `the fixture seats the word at 316 px: ${JSON.stringify(fixture)}`);
       await tapToken(page, 816, { scroll: false }); // G3 · a tap on the word the fixture seats, where it stands
       await page.waitForSelector('#mini #mini-sentence-open');
       await page.waitForTimeout(400);
