@@ -1,0 +1,6 @@
+checks-b	branch local/kanji-checks-b	base 695d8676e01f	3 commits	17 open files
+checks-c	branch local/kanji-checks-c	base 695d8676e01f	1 commits	10 open files
+failing-scripts	branch claude/kanji-failing-scripts	base 695d8676e01f	4 commits	1 open files
+scoreboard	branch claude/kanji-scoreboard	base 695d8676e01f	2 commits	10 open files
+scripts-run	branch claude/kanji-scripts-run	base 41ec1c123d7a	1 commits	0 open files
+wall-door	branch claude/kanji-wall-door	base 41ec1c123d7a	0 commits	3 open files

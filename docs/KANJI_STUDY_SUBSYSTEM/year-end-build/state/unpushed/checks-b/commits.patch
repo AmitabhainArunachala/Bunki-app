@@ -1,0 +1,2635 @@
+From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:21:42 +0000
+Subject: [PATCH 1/3] wip: the runner and the room of the kanji scoreboard
+
+---
+ scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
+ scripts/prototype/kanji-scoreboard.mjs | 193 +++++++++++++++++++++++++
+ tools/kanji-rungs.test.mjs             |  39 +++++
+ 3 files changed, 339 insertions(+)
+ create mode 100644 scripts/prototype/kanji-checks/lib.mjs
+ create mode 100644 scripts/prototype/kanji-scoreboard.mjs
+ create mode 100644 tools/kanji-rungs.test.mjs
+
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+new file mode 100644
+index 000000000..fd07e9efb
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -0,0 +1,107 @@
++/** The room the browser rows of the kanji scoreboard work in: one browser, the built site, and a fresh learner each time.
++ *
++ * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
++ * away, and a learner is invented for it: nothing here reads or writes a real record. */
++/* global URL, document, localStorage */
++// The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
++// loaded before the browser is.
++import '../../../tools/one-clock.mjs';
++import { existsSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { join, resolve } from 'node:path';
++
++const { chromium } = createRequire(import.meta.url)('playwright-core');
++
++export const PHONE = Object.freeze({
++  viewport: { width: 390, height: 844 },
++  deviceScaleFactor: 2,
++  hasTouch: true,
++  isMobile: true,
++});
++/** Where the app keeps the learner's record, and the version it writes. */
++export const STORE_KEY = 'kairo-corridor-v1';
++
++/** Starts the site's own server and one browser for all rows. */
++export async function startRoom({ site, shots = '' }) {
++  if (!existsSync(join(site, 'index.html'))) throw new Error(`no built site in ${site}`);
++  const { startStaticHost } = createRequire(import.meta.url)(
++    '../../../prototypes/bunki-desktop/lib/static-host.cjs',
++  );
++  const host = await startStaticHost({ site: resolve(site), port: 0 });
++  const origin = host.origin.replace(/\/?$/, '/');
++  const browser = await chromium.launch();
++  const contexts = new Set();
++
++  /** Opens the app for one new learner.
++   *  go      the address from its `?` on
++   *  lang    'en' or 'ja': the language the app shows
++   *  record  an invented learner's record, written before the app starts
++   *  store   other storage names to set before the app starts, by name
++   *  init    a function run in the page before the app, for a stand-in */
++  async function open({ go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
++    const context = await browser.newContext({
++      ...PHONE,
++      locale: lang === 'ja' ? 'ja-JP' : 'en-US',
++      timezoneId: 'Asia/Tokyo',
++    });
++    contexts.add(context);
++    const kept = { ...store };
++    if (record) kept[STORE_KEY] = JSON.stringify(record);
++    await context.addInitScript((values) => {
++      if (sessionStorageSeen()) return;
++      for (const [name, value] of Object.entries(values)) localStorage.setItem(name, value);
++      function sessionStorageSeen() {
++        const seen = globalThis.sessionStorage.getItem('kanji-scoreboard-seeded');
++        globalThis.sessionStorage.setItem('kanji-scoreboard-seeded', '1');
++        return seen;
++      }
++    }, kept);
++    if (init) await context.addInitScript(init);
++    const page = await context.newPage();
++    page.setDefaultTimeout(20_000);
++    const errors = [];
++    page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
++    page.on('console', (message) => {
++      if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 300)}`);
++    });
++    await page.goto(new URL(go, origin).href, { waitUntil: 'load' });
++    await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
++      timeout: 60_000,
++    });
++    const press = (target) =>
++      (typeof target === 'string' ? page.locator(target).first() : target).tap();
++    return { page, context, errors, press };
++  }
++
++  return {
++    origin,
++    /** What a browser row gets beside the source helpers. */
++    for: (id) => ({
++      site,
++      origin,
++      open,
++      shot: async (page, name = '') => {
++        if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
++      },
++    }),
++    async close() {
++      await Promise.allSettled([...contexts].map((context) => context.close()));
++      await browser.close();
++      await host.close?.();
++    },
++  };
++}
++
++/** The words a learner can see in one part of the screen, in reading order. */
++export const seenText = (page, selector) =>
++  page.locator(selector).first().innerText({ timeout: 10_000 });
++
++/** The box of the first match in the window, or null when nothing of it can be seen. */
++export async function boxOf(page, selector) {
++  const target = page.locator(selector).first();
++  return (await target.count()) && (await target.isVisible()) ? target.boundingBox() : null;
++}
++
++/** Whether two boxes share any area. */
++export const overlap = (a, b) =>
++  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+diff --git a/scripts/prototype/kanji-scoreboard.mjs b/scripts/prototype/kanji-scoreboard.mjs
+new file mode 100644
+index 000000000..87b079c77
+--- /dev/null
++++ b/scripts/prototype/kanji-scoreboard.mjs
+@@ -0,0 +1,193 @@
++#!/usr/bin/env node
++/** The kanji scoreboard: one true or false for each row of the year-end kanji build.
++ *
++ * It measures and never gates: it exits 0 while rows are false. A row that is true and pinned is held by
++ * tools/kanji-rungs.test.mjs, which runs the same check inside the required check.
++ *
++ *   node scripts/prototype/kanji-scoreboard.mjs                         builds the site, runs every row that has a check
++ *   node scripts/prototype/kanji-scoreboard.mjs --site <built site>     uses that site (or KAIRO_SITE_DIR)
++ *   ... --repo <checkout>     the checkout whose source is read (default: this one). With --site and --repo a check
++ *                             written here judges a build made somewhere else.
++ *   ... --only D01,V01        only these rows
++ *   ... --window all          also the rows that wait for the owner or for January (default: the 55 of this run)
++ *   ... --json <file>         the results as JSON
++ *   ... --shots <dir>         screenshots of what each browser row saw (outside the checkout)
++ *   ... --no-github           leave out the rows that ask GitHub; they are then said to be not measured
++ *
++ * The rows are in docs/KANJI_STUDY_SUBSYSTEM/year-end-build/scoreboard.seed.json. Each check is one file,
++ * scripts/prototype/kanji-checks/<ID>.mjs, and exports
++ *
++ *   export const check = { id, needs, run };
++ *
++ * `needs` is 'source' (reads or imports files of the checkout), 'browser' (opens the built site), 'github' (asks the
++ * public record of what landed) or 'board' (runs last and reads the other rows' results in `t.results`). `run(t)` returns { ok, saw }: `saw` is one plain line with what was found, for a true
++ * row as well as for a false one. A check that cannot come to an answer throws: the row is then `broken`, which is never
++ * true and is shown apart from false, because a check that did not find its page proves nothing.
++ */
++import { execFileSync } from 'node:child_process';
++import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
++import { homedir } from 'node:os';
++import { dirname, join, resolve } from 'node:path';
++import process from 'node:process';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++export const ROOT = resolve(HERE, '../..');
++export const BUILD = 'docs/KANJI_STUDY_SUBSYSTEM/year-end-build';
++const CHECKS = join(HERE, 'kanji-checks');
++const KINDS = ['source', 'browser', 'github', 'board'];
++const REPOSITORY = 'AmitabhainArunachala/Bunki-app';
++
++/** The rows of the seed, in the order of the climb. */
++export function rowsOf(window = 'run') {
++  const { rows } = JSON.parse(readFileSync(join(ROOT, BUILD, 'scoreboard.seed.json'), 'utf8'));
++  return window === 'all' ? rows : rows.filter((row) => row.window === window);
++}
++
++/** The rows that are pinned: each has a paper row in year-end-build/held/<ID>.json. */
++export function heldRows(root = ROOT) {
++  const folder = join(root, BUILD, 'held');
++  if (!existsSync(folder)) return [];
++  return readdirSync(folder)
++    .filter((name) => name.endsWith('.json'))
++    .map((name) => ({
++      file: `${BUILD}/held/${name}`,
++      ...JSON.parse(readFileSync(join(folder, name), 'utf8')),
++    }));
++}
++
++async function loadCheck(id) {
++  const file = join(CHECKS, `${id}.mjs`);
++  if (!existsSync(file)) return null;
++  const { check } = await import(pathToFileURL(file).href);
++  if (check?.id !== id || !KINDS.includes(check.needs) || typeof check.run !== 'function')
++    throw new Error(`${id}.mjs does not export a check for ${id}`);
++  return check;
++}
++
++/** What GitHub's public record says; the program `gh` carries the session's own access. */
++function gh(path) {
++  const out = execFileSync('gh', ['api', path.replace('{repo}', `repos/${REPOSITORY}`)], {
++    encoding: 'utf8',
++    maxBuffer: 64 * 1024 * 1024,
++  });
++  return JSON.parse(out);
++}
++
++/** A build of the checkout, for a run that was given no site. */
++function buildSite(root) {
++  const out = join(homedir(), '.dharma', 'kanji-scoreboard', 'site');
++  execFileSync('node', ['scripts/build-corridor-site.mjs', '--out', out], {
++    cwd: root,
++    stdio: ['ignore', 'ignore', 'inherit'],
++  });
++  return out;
++}
++
++/** Runs rows and gives one result for each: { id, state: 'true' | 'false' | 'broken' | 'unwritten', saw, ms }. */
++export async function runRows(ids, { root = ROOT, site = '', shots = '', github = true } = {}) {
++  const results = new Map();
++  const todo = { source: [], browser: [], github: [], board: [] };
++  for (const id of ids) {
++    const check = await loadCheck(id);
++    if (!check) results.set(id, { id, state: 'unwritten', saw: 'no check yet', ms: 0 });
++    else if (check.needs === 'github' && !github)
++      results.set(id, { id, state: 'unwritten', saw: 'not measured: it asks GitHub', ms: 0 });
++    else todo[check.needs].push(check);
++  }
++  const base = {
++    root,
++    file: (path) => join(root, path),
++    read: (path) => readFileSync(join(root, path), 'utf8'),
++    json: (path) => JSON.parse(readFileSync(join(root, path), 'utf8')),
++    list: (path) => (existsSync(join(root, path)) ? readdirSync(join(root, path)) : []),
++    load: (path) => import(pathToFileURL(join(root, path)).href),
++    run: (command, args = [], options = {}) =>
++      execFileSync(command, args, {
++        cwd: root,
++        encoding: 'utf8',
++        maxBuffer: 64 * 1024 * 1024,
++        ...options,
++      }),
++    gh,
++  };
++  const judge = async (check, t) => {
++    const began = Date.now();
++    try {
++      const { ok, saw } = await check.run(t);
++      if (typeof ok !== 'boolean' || !saw) throw new Error('the check gave no answer');
++      results.set(check.id, { id: check.id, state: String(ok), saw, ms: Date.now() - began });
++    } catch (error) {
++      const saw = String(error?.message || error)
++        .split('\n')[0]
++        .slice(0, 400);
++      results.set(check.id, { id: check.id, state: 'broken', saw, ms: Date.now() - began });
++    }
++  };
++  for (const check of [...todo.source, ...todo.github]) await judge(check, base);
++  if (todo.browser.length) {
++    const { startRoom } = await import('./kanji-checks/lib.mjs');
++    const room = await startRoom({ site: site || buildSite(root), shots });
++    try {
++      // two pages at a time: more of them drawing at once on four cores makes waits run out though nothing is wrong
++      const queue = [...todo.browser];
++      const worker = async () => {
++        for (let check = queue.shift(); check; check = queue.shift())
++          await judge(check, { ...base, ...room.for(check.id) });
++      };
++      await Promise.all([worker(), worker()]);
++    } finally {
++      await room.close();
++    }
++  }
++  for (const check of todo.board) await judge(check, { ...base, results: new Map(results) });
++  return ids.map((id) => results.get(id));
++}
++
++async function main(argv) {
++  const arg = (name, fallback = '') => {
++    const i = argv.indexOf(name);
++    return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
++  };
++  const only = arg('--only').split(',').filter(Boolean);
++  const rows = rowsOf(only.length ? 'all' : arg('--window', 'run')).filter(
++    ({ id }) => !only.length || only.includes(id),
++  );
++  const unknown = only.filter((id) => !rows.some((row) => row.id === id));
++  if (unknown.length) {
++    console.error(`No such row: ${unknown.join(', ')}`);
++    return 2;
++  }
++  const shots = arg('--shots') && resolve(arg('--shots'));
++  if (shots) mkdirSync(shots, { recursive: true });
++  const root = resolve(arg('--repo', ROOT));
++  const results = await runRows(
++    rows.map(({ id }) => id),
++    {
++      root,
++      site: arg('--site', process.env.KAIRO_SITE_DIR || ''),
++      shots,
++      github: !argv.includes('--no-github'),
++    },
++  );
++  const byId = new Map(rows.map((row) => [row.id, row]));
++  for (const { id, state, saw, ms } of results)
++    console.log(
++      `${state.padEnd(9)} ${id.padEnd(5)} ${byId.get(id).name} · ${saw} (${(ms / 1000).toFixed(1)} s)`,
++    );
++  const count = (state) => results.filter((result) => result.state === state).length;
++  const inRun = results.filter(({ id }) => byId.get(id).window === 'run');
++  console.log(
++    `\n${inRun.filter(({ state }) => state === 'true').length} of ${inRun.length} rows of this run are true; ` +
++      `${count('false')} false, ${count('broken')} broken, ${count('unwritten')} not measured.`,
++  );
++  if (arg('--json'))
++    writeFileSync(
++      resolve(arg('--json')),
++      `${JSON.stringify({ commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), results }, null, 2)}\n`,
++    );
++  return 0;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
++  process.exitCode = await main(process.argv.slice(2));
+diff --git a/tools/kanji-rungs.test.mjs b/tools/kanji-rungs.test.mjs
+new file mode 100644
+index 000000000..b81ea1469
+--- /dev/null
++++ b/tools/kanji-rungs.test.mjs
+@@ -0,0 +1,39 @@
++/* global process */
++// The rungs of the kanji climb that hold. A row of the kanji scoreboard that has become true is pinned by a paper row of
++// its own, docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/<ID>.json, in the change that made it true. From then on its
++// check runs here, in the required check, on the built site: a change that takes the rung away is red.
++// The checks themselves are in scripts/prototype/kanji-checks/, one file for each row; the change that makes a row true
++// does not edit its check.
++import { describe, expect, it } from 'vitest';
++import { heldRows, rowsOf, runRows } from '../scripts/prototype/kanji-scoreboard.mjs';
++
++const held = heldRows();
++const known = new Map(rowsOf('all').map((row) => [row.id, row]));
++/** What a paper row says besides its id: where, on which data, what the learner does, what it writes, which test. */
++const SAID = ['surface', 'data', 'action', 'record', 'test'];
++
++describe('the rows of the kanji scoreboard that hold', () => {
++  it('each paper row names a row of the seed and says where it is, what the learner does and what it writes', () => {
++    for (const row of held) {
++      expect(known.has(row.row), `${row.file} names no row of the seed`).toBe(true);
++      expect(row.file.endsWith(`/${row.row}.json`), `${row.file} is named for another row`).toBe(
++        true,
++      );
++      for (const part of SAID)
++        expect(
++          String(row[part] ?? '').trim().length,
++          `${row.file} says nothing under "${part}"`,
++        ).toBeGreaterThan(7);
++    }
++  });
++
++  it('every one of them is still true', { timeout: 15 * 60_000 }, async () => {
++    const results = await runRows(
++      held.map(({ row }) => row),
++      { site: process.env.KAIRO_SITE_DIR || '', github: false },
++    );
++    expect(
++      results.filter(({ state }) => state !== 'true').map(({ id, state, saw }) => [id, state, saw]),
++    ).toEqual([]);
++  });
++});
+-- 
+2.43.0
+
+
+From 3d1287e45c825ce79f383df3ce5d6c4c01ea61c2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:43:45 +0000
+Subject: [PATCH 2/3] test(kanji): checks for the ground, the unrun scripts,
+ the boundary paper and the Wall's ties
+
+Eleven rows of the kanji scoreboard get a check each: G01 to G04, T01 to T04, P01 and W01 to W03.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/G01.mjs        |  37 ++
+ scripts/prototype/kanji-checks/G02.mjs        |  96 +++++
+ scripts/prototype/kanji-checks/G03.mjs        |  56 +++
+ scripts/prototype/kanji-checks/G04.mjs        | 142 +++++++
+ scripts/prototype/kanji-checks/P01.mjs        |  97 +++++
+ scripts/prototype/kanji-checks/T01.mjs        |  61 +++
+ scripts/prototype/kanji-checks/T02.mjs        |  21 ++
+ scripts/prototype/kanji-checks/T03.mjs        | 110 ++++++
+ scripts/prototype/kanji-checks/T04.mjs        |  41 ++
+ scripts/prototype/kanji-checks/W01.mjs        |  53 +++
+ scripts/prototype/kanji-checks/W02.mjs        |  62 +++
+ scripts/prototype/kanji-checks/W03.mjs        | 108 ++++++
+ scripts/prototype/kanji-checks/contracts.mjs  | 221 +++++++++++
+ scripts/prototype/kanji-checks/landed.mjs     |  42 +++
+ scripts/prototype/kanji-checks/lib.mjs        |   5 +-
+ scripts/prototype/kanji-checks/same-tests.mjs | 135 +++++++
+ scripts/prototype/kanji-checks/source.mjs     | 356 ++++++++++++++++++
+ 17 files changed, 1642 insertions(+), 1 deletion(-)
+ create mode 100644 scripts/prototype/kanji-checks/G01.mjs
+ create mode 100644 scripts/prototype/kanji-checks/G02.mjs
+ create mode 100644 scripts/prototype/kanji-checks/G03.mjs
+ create mode 100644 scripts/prototype/kanji-checks/G04.mjs
+ create mode 100644 scripts/prototype/kanji-checks/P01.mjs
+ create mode 100644 scripts/prototype/kanji-checks/T01.mjs
+ create mode 100644 scripts/prototype/kanji-checks/T02.mjs
+ create mode 100644 scripts/prototype/kanji-checks/T03.mjs
+ create mode 100644 scripts/prototype/kanji-checks/T04.mjs
+ create mode 100644 scripts/prototype/kanji-checks/W01.mjs
+ create mode 100644 scripts/prototype/kanji-checks/W02.mjs
+ create mode 100644 scripts/prototype/kanji-checks/W03.mjs
+ create mode 100644 scripts/prototype/kanji-checks/contracts.mjs
+ create mode 100644 scripts/prototype/kanji-checks/landed.mjs
+ create mode 100644 scripts/prototype/kanji-checks/same-tests.mjs
+ create mode 100644 scripts/prototype/kanji-checks/source.mjs
+
+diff --git a/scripts/prototype/kanji-checks/G01.mjs b/scripts/prototype/kanji-checks/G01.mjs
+new file mode 100644
+index 000000000..40c471f32
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/G01.mjs
+@@ -0,0 +1,37 @@
++/** G01 · ground-required-check-green. The version the kanji work starts from is a sound one: the required check passed on
++ * it, and both size walls hold in the checkout that is judged.
++ *
++ * The ground is 41ec1c123, a merge commit. GitHub runs the required check on the head of a pull request and never on the
++ * merge, so the check run is read on the merged head, d1a8cfa78, and only counts because the two have the same files.
++ * How it could be true for nothing: a check run of another commit, or a merge that changed something. The two trees are
++ * compared, and the name and result of the run are read from GitHub each time. */
++import { checkRuns, REQUIRED, said } from './landed.mjs';
++import { git, GROUND } from './source.mjs';
++
++export const check = {
++  id: 'G01',
++  needs: 'github',
++  async run(t) {
++    const treeAt = (commit) => git(t, 'rev-parse', `${commit}^{tree}`).trim();
++    const [, head] = git(t, 'show', '-s', '--format=%P', GROUND).trim().split(' ');
++    const same = treeAt(GROUND) === treeAt(head);
++    const run = said(checkRuns(t, head).get(REQUIRED));
++    const walls = ['old-file-wall', 'four-walls'].map((name) => {
++      try {
++        t.run('node', [`scripts/ci/${name}.mjs`, 'origin/next'], {
++          stdio: ['ignore', 'pipe', 'pipe'],
++        });
++        return [name, 'holds'];
++      } catch (error) {
++        if (!/^::error title=/mu.test(String(error.stdout))) throw error;
++        return [name, 'does not hold'];
++      }
++    });
++    return {
++      ok: same && run === 'success' && walls.every(([, state]) => state === 'holds'),
++      saw:
++        `"${REQUIRED}" on ${head.slice(0, 9)}: ${run}; its files are ${same ? '' : 'not '}those of the ground ` +
++        `${GROUND.slice(0, 9)}; ${walls.map((one) => one.join(' ')).join(', ')}`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/G02.mjs b/scripts/prototype/kanji-checks/G02.mjs
+new file mode 100644
+index 000000000..9b2b94b3b
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/G02.mjs
+@@ -0,0 +1,96 @@
++/** G02 · scoreboard-runs. One command says for every row of the run whether it is true or false, and ends well while
++ * rows are still false: it measures the climb and holds nobody up.
++ *
++ * The whole board is not run inside the board. The runner is started on a small stand-in for the app in which three rows
++ * are false for a known reason, and has to print one line for each, in order, with the word "false", and end with 0.
++ * How it could be true for nothing: a board that runs and leaves rows out. So every row of the run needs a check file of
++ * its own that the runner can load, and the runner's own list has to be the list of the seed. */
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { dirname, join } from 'node:path';
++import { pathToFileURL } from 'node:url';
++import { HOST, isFile, runScript, some, WALL } from './source.mjs';
++
++const RUNNER = 'scripts/prototype/kanji-scoreboard.mjs';
++const SEED = 'docs/KANJI_STUDY_SUBSYSTEM/year-end-build/scoreboard.seed.json';
++const TRIED = ['P01', 'W01', 'W02'];
++/** Prints the runner's rows, and those whose check is missing or is no check. */
++const ASK = `
++const [runner] = process.argv.slice(-1);
++const { rowsOf } = await import(runner);
++const listed = rowsOf('run').map(({ id }) => id);
++const empty = [];
++for (const id of listed) {
++  const { check } = await import(new URL('kanji-checks/' + id + '.mjs', runner)).catch((error) => {
++    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
++    return {};
++  });
++  if (check?.id !== id || typeof check.run !== 'function') empty.push(id);
++}
++console.log(JSON.stringify({ listed, empty }));
++`;
++
++export const check = {
++  id: 'G02',
++  needs: 'source',
++  async run(t) {
++    if (!isFile(t, RUNNER)) return { ok: false, saw: 'there is no scoreboard to run' };
++    const wanted = t
++      .json(SEED)
++      .rows.filter(({ window }) => window === 'run')
++      .map(({ id }) => id);
++    // asked in a process of its own: this board is still running and cannot be loaded a second time from inside
++    const asked = await runScript(t, [
++      '--input-type=module',
++      '-e',
++      ASK,
++      pathToFileURL(t.file(RUNNER)).href,
++    ]);
++    if (asked.code !== 0) throw new Error(`the runner's list cannot be read: ${asked.err}`);
++    const { listed, empty } = JSON.parse(asked.out);
++    if (listed.join() !== wanted.join())
++      return {
++        ok: false,
++        saw: `the runner lists ${listed.length} rows, the seed ${wanted.length}`,
++      };
++
++    // an app of two files whose Wall still loads the host and reads the sky's global name
++    const stand = mkdtempSync(join(tmpdir(), 'kanji-scoreboard-'));
++    try {
++      const put = (path, text) => {
++        mkdirSync(dirname(join(stand, path)), { recursive: true });
++        writeFileSync(join(stand, path), text);
++      };
++      put(HOST, 'function posterHost() {\n  return { openEntry() {} };\n}\nposterHost();\n');
++      put(
++        `${WALL}/wall.mjs`,
++        "export const mount = () => import('../corridor.js');\nwindow.__SKY__?.setPaused(true);\n",
++      );
++      const { code, out } = await runScript(t, [
++        t.file(RUNNER),
++        '--repo',
++        stand,
++        '--only',
++        TRIED.join(),
++        '--no-github',
++      ]);
++      const lines = out
++        .split('\n')
++        .filter((line) => /^(?:true|false|broken|unwritten)\s/u.test(line));
++      const right =
++        lines.length === TRIED.length &&
++        lines.every((line, index) => new RegExp(`^false\\s+${TRIED[index]}\\s`, 'u').test(line));
++      return {
++        ok: code === 0 && right && !empty.length,
++        saw:
++          `on a stand-in with ${TRIED.length} false rows the runner printed ${lines.length} lines` +
++          `${right ? '' : ' and not the right ones'} and ended with ${code}; ` +
++          (empty.length
++            ? `${empty.length} of ${wanted.length} rows have no check: ${some(empty, 8)}`
++            : `all ${wanted.length} rows of the run have a check`),
++      };
++    } finally {
++      rmSync(stand, { recursive: true, force: true });
++    }
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/G03.mjs b/scripts/prototype/kanji-checks/G03.mjs
+new file mode 100644
+index 000000000..6b193ae54
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/G03.mjs
+@@ -0,0 +1,56 @@
++/** G03 · walls-hold-per-change. No landed kanji change made the old main file longer, and none added a judge of the
++ * learner, a store outside the learner's copy, a word panel or a hand-written colour.
++ *
++ * A landed kanji change is a pull request that was merged into `next` after the ground and whose branch name begins with
++ * `claude/kanji-`. The size of corridor.js is measured here with git, at the merge base and at the landed head. The four
++ * counts are measured by the job "next / core · walls" on the landed head, which compares them with the merge base.
++ * How it could be true for nothing: with no landed change there is nothing to hold, so the row is then false. */
++import { checkRuns, landedKanjiChanges, said } from './landed.mjs';
++import { git, HOST } from './source.mjs';
++
++const WALLS = 'next / core · walls';
++
++function commitHere(t, sha) {
++  try {
++    git(t, 'cat-file', '-e', `${sha}^{commit}`);
++  } catch {
++    git(t, 'fetch', '-q', 'origin', sha);
++  }
++}
++
++/** Judges one pull request: { ok, saw }. */
++export function wallsOf(t, pull) {
++  const head = pull.head.sha;
++  const into = pull.merged_at ? `${pull.merge_commit_sha}^1` : 'origin/next';
++  if (pull.merged_at) commitHere(t, pull.merge_commit_sha);
++  commitHere(t, head);
++  const base = git(t, 'merge-base', into, head).trim();
++  const size = (commit) => {
++    const text = git(t, 'show', `${commit}:${HOST}`);
++    return { lines: text.split('\n').length, bytes: Buffer.byteLength(text) };
++  };
++  const [from, to] = [size(base), size(head)];
++  const [lines, bytes] = [to.lines - from.lines, to.bytes - from.bytes];
++  const walls = said(checkRuns(t, head).get(WALLS));
++  return {
++    ok: lines <= 0 && bytes <= 0 && walls === 'success',
++    saw: `#${pull.number}: corridor.js ${lines} lines, ${bytes} bytes; walls ${walls}`,
++  };
++}
++
++export const check = {
++  id: 'G03',
++  needs: 'github',
++  async run(t) {
++    const landed = landedKanjiChanges(t);
++    if (!landed.length) return { ok: false, saw: 'no kanji change has landed yet' };
++    const judged = landed.map((pull) => wallsOf(t, pull));
++    const broken = judged.filter(({ ok }) => !ok);
++    return {
++      ok: !broken.length,
++      saw: broken.length
++        ? `${broken.length} of ${landed.length} landed changes broke a wall: ${broken.map(({ saw }) => saw).join(' · ')}`
++        : `all ${landed.length} landed changes kept the walls: ${judged.map(({ saw }) => saw).join(' · ')}`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/G04.mjs b/scripts/prototype/kanji-checks/G04.mjs
+new file mode 100644
+index 000000000..9ec3ef210
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/G04.mjs
+@@ -0,0 +1,142 @@
++/** G04 · landing-gate-per-change. Every kanji change that landed had passed the whole gate on the very commit that landed:
++ * the required check, both reading robots, and a line for "New in this build" on every commit that touches the app.
++ *
++ * A landed kanji change is a pull request that was merged into `next` after the ground and whose branch name begins with
++ * `claude/kanji-`. The same judge serves by hand, before a landing:
++ *
++ *   node scripts/prototype/kanji-checks/G04.mjs <number of the pull request>
++ *
++ * It prints what stands in the way and exits 1 while something does. It then also names two things the coordinator reads
++ * and this row does not ask for: the "ready to show" jobs, and findings on the pull request that nobody has answered.
++ * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
++ * count, because the commit it names is compared with the head. */
++import { execFileSync } from 'node:child_process';
++import process from 'node:process';
++import { fileURLToPath } from 'node:url';
++import { checkRuns, landedKanjiChanges, REQUIRED, said } from './landed.mjs';
++
++const CODEX = 'chatgpt-codex-connector[bot]';
++const DEVIN = 'devin-ai-integration[bot]';
++const APP = 'prototypes/corridor/';
++/** What scripts/prototype/whats-new.mjs counts as the app. */
++const touchesApp = (path) =>
++  path.startsWith(APP) &&
++  !path.startsWith(`${APP}tools/`) &&
++  !path.endsWith('.test.mjs') &&
++  !['whats-new.mjs', 'modules/verify-seams.mjs', 'modules/seams-cycle-ratchet.json'].includes(
++    path.slice(APP.length),
++  );
++/** The line that says which row of the list a commit belongs to, or why nobody can see it. */
++const saysWhatsNew = (message) =>
++  [...message.matchAll(/^whats-new:[ \t]*(\S.*)$/gimu)].some(([, line]) => {
++    const none = /^none\b[\s,:.-]*(.*)$/iu.exec(line);
++    return !none || none[1].trim().length >= 8;
++  });
++
++function pages(t, path) {
++  const rows = [];
++  for (let page = 1; ; page += 1) {
++    const some = t.gh(`${path}?per_page=100&page=${page}`);
++    if (!Array.isArray(some)) throw new Error(`GitHub gave no list for ${path}`);
++    rows.push(...some);
++    if (some.length < 100) return rows;
++  }
++}
++
++/** Judges one pull request on its present head: { ok, head, problems, beside }. `problems` are the four things this row
++ * asks for; `beside` is what else the coordinator reads. */
++export function judgeLanding(t, number) {
++  const pull = t.gh(`{repo}/pulls/${number}`);
++  const head = pull.head.sha;
++  const problems = [];
++  const beside = [];
++
++  const runs = checkRuns(t, head);
++  const core = said(runs.get(REQUIRED));
++  if (core !== 'success') problems.push(`"${REQUIRED}" is ${core} on ${head.slice(0, 9)}`);
++  for (const [name, run] of runs)
++    if (/^ready to show/u.test(name) && said(run) !== 'success')
++      beside.push(`"${name}" is ${said(run)}`);
++
++  const states = pages(t, `{repo}/issues/${number}/comments`)
++    .filter((one) => one.user.login === CODEX)
++    .map((one) => /<!-- codex-review-state:v1 (\{.*?\}) -->/u.exec(one.body)?.[1])
++    .filter(Boolean)
++    .map((text) => JSON.parse(text).code_review);
++  const codex = states.at(-1);
++  if (!codex) problems.push('Codex has left no summary');
++  else if (codex.commit_sha !== head)
++    problems.push(`Codex read ${String(codex.commit_sha).slice(0, 9)}, not the head`);
++  else if (codex.status !== 'completed') problems.push(`Codex is ${codex.status}`);
++  else if (codex.has_unresolved_findings !== false) problems.push('Codex has open findings');
++
++  const read = pages(t, `{repo}/pulls/${number}/reviews`)
++    .filter((one) => one.user.login === DEVIN)
++    .map((one) => one.commit_id);
++  if (!read.includes(head))
++    problems.push(
++      read.length ? `Devin read ${read.at(-1).slice(0, 9)}, not the head` : 'Devin has not read it',
++    );
++
++  const commits = pages(t, `{repo}/pulls/${number}/commits`).filter(
++    (one) => one.parents.length < 2,
++  );
++  if (!commits.length) throw new Error(`pull request ${number} has no commit`);
++  if (commits.length >= 250) throw new Error(`pull request ${number} has more commits than listed`);
++  let app = 0;
++  for (const { sha, commit } of commits) {
++    const { files } = t.gh(`{repo}/commits/${sha}`);
++    if (!files.some((one) => touchesApp(one.filename) || touchesApp(one.previous_filename ?? '')))
++      continue;
++    app += 1;
++    if (!saysWhatsNew(commit.message))
++      problems.push(`commit ${sha.slice(0, 9)} touches the app without a Whats-new line`);
++  }
++
++  const comments = pages(t, `{repo}/pulls/${number}/comments`);
++  const answered = new Set(comments.map((one) => one.in_reply_to_id).filter(Boolean));
++  const open = comments.filter(
++    (one) => !one.in_reply_to_id && /\[bot\]$/u.test(one.user.login) && !answered.has(one.id),
++  );
++  if (open.length) beside.push(`${open.length} findings on its lines have no answer`);
++
++  return { ok: !problems.length, number, head, app, problems, beside };
++}
++
++export const check = {
++  id: 'G04',
++  needs: 'github',
++  async run(t) {
++    const landed = landedKanjiChanges(t);
++    if (!landed.length) return { ok: false, saw: 'no kanji change has landed yet' };
++    const judged = landed.map((pull) => judgeLanding(t, pull.number));
++    const short = judged.filter(({ ok }) => !ok);
++    return {
++      ok: !short.length,
++      saw: short.length
++        ? `${short.length} of ${landed.length} landed changes missed the gate: ` +
++          short.map(({ number, problems }) => `#${number}: ${problems.join('; ')}`).join(' · ')
++        : `all ${landed.length} landed changes passed the gate on the landed head: ` +
++          judged.map(({ number, app }) => `#${number} (${app} commits on the app)`).join(', '),
++    };
++  },
++};
++
++if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
++  const number = Number(process.argv[2]);
++  if (!(number > 0)) throw new Error('say which pull request');
++  const gh = (path) =>
++    JSON.parse(
++      execFileSync('gh', ['api', path.replace('{repo}', 'repos/AmitabhainArunachala/Bunki-app')], {
++        encoding: 'utf8',
++        maxBuffer: 64 * 1024 * 1024,
++      }),
++    );
++  const { ok, head, app, problems, beside } = judgeLanding({ gh }, number);
++  for (const problem of problems) console.log(`IN THE WAY  ${problem}`);
++  for (const one of beside) console.log(`ALSO        ${one}`);
++  console.log(
++    `#${number} at ${head.slice(0, 9)}, ${app} commits on the app: ${ok ? 'the gate is passed' : 'not yet'}`,
++  );
++  process.exitCode = ok ? 0 : 1;
++}
+diff --git a/scripts/prototype/kanji-checks/P01.mjs b/scripts/prototype/kanji-checks/P01.mjs
+new file mode 100644
+index 000000000..8d28dba56
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/P01.mjs
+@@ -0,0 +1,97 @@
++/** P01 · boundary-paper-is-true. There is one paper that says which files are the kanji module and through which methods
++ * the app and the module speak to each other, and it is right: nobody has to search 47,000 lines to find out.
++ *
++ * What a change must give this check: two files in docs/KANJI_STUDY_SUBSYSTEM/.
++ *   boundary.json, with four lists of names, every path counted from the top of the repository:
++ *     folders  the folders that belong to the kanji module whole, prototypes/corridor/poster among them
++ *     files    every file of the module: all files in those folders, and the module's files that lie elsewhere
++ *     shared   the files that are not the module's own and that it may import or fetch; never the host, and never a
++ *              file of the ring of modules that import the host (modules/seams-cycle-ratchet.json)
++ *     port     the names of the methods that posterHost() returns, 16 at the ground
++ *   BOUNDARY.md, the same for a reader: it names every file of `files` and every method of `port`.
++ * How it could be true for nothing: a paper that lists little. So every file in the kanji folders has to be on it, the
++ * Wall's folder is always one of them, a script of modules/ that is named for kanji has to stand on one of the two lists,
++ * and the port is compared with the object posterHost() returns in the code. */
++import {
++  APP,
++  boundary,
++  filesUnder,
++  inFolder,
++  isFile,
++  PAPERS,
++  portOf,
++  some,
++  WALL,
++} from './source.mjs';
++
++export const check = {
++  id: 'P01',
++  needs: 'source',
++  async run(t) {
++    const port = portOf(t).map(([name]) => name);
++    const wall = filesUnder(t, WALL);
++    const paper = boundary(t);
++    if (!paper)
++      return {
++        ok: false,
++        saw: `no boundary paper; today the Wall's folder holds ${wall.length} files and posterHost() returns ${port.length} methods`,
++      };
++    const faults = [];
++    const fault = (list, what) => list.length && faults.push(`${what}: ${some(list)}`);
++    const ring = t
++      .json(`${APP}modules/seams-cycle-ratchet.json`)
++      .cycleNodes.map((path) => APP + path);
++
++    if (!paper.folders.includes(WALL)) faults.push(`${WALL} is not among the kanji folders`);
++    fault(
++      paper.folders.filter((folder) => !filesUnder(t, folder).length),
++      'empty or missing folders',
++    );
++    const listed = new Set([...paper.files, ...paper.shared]);
++    fault(
++      [...listed].filter((path) => !isFile(t, path)),
++      'listed and not on disk',
++    );
++    const inside = paper.folders.flatMap((folder) => filesUnder(t, folder));
++    fault(
++      inside.filter((path) => !paper.files.includes(path)),
++      'in the kanji folders and left out',
++    );
++    fault(
++      filesUnder(t, `${APP}modules`).filter(
++        (path) => /\/kanji-[\w-]+\.mjs$/u.test(path) && !listed.has(path),
++      ),
++      'named for kanji and on neither list',
++    );
++    fault(
++      paper.shared.filter((path) => ring.includes(path) || inFolder(paper.folders, path)),
++      'listed as shared and not shareable',
++    );
++    fault(
++      port.filter((name) => !paper.port.includes(name)),
++      'methods the paper leaves out',
++    );
++    fault(
++      paper.port.filter((name, at) => !port.includes(name) || paper.port.indexOf(name) !== at),
++      'methods posterHost() does not return, or named twice',
++    );
++    if (!isFile(t, `${PAPERS}/BOUNDARY.md`)) faults.push('BOUNDARY.md is missing');
++    else {
++      const text = t.read(`${PAPERS}/BOUNDARY.md`);
++      const named = (word) =>
++        new RegExp(`(?<![\\w-])${word.replace(/[.$]/gu, '\\$&')}(?![\\w-])`, 'u').test(text);
++      fault(
++        [...paper.files.map((path) => path.split('/').at(-1)), ...paper.port].filter(
++          (one) => !named(one),
++        ),
++        'not named in BOUNDARY.md',
++      );
++    }
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `the paper lists ${paper.files.length} files, ${paper.shared.length} shared ones and the ${port.length} methods of the port, as the code has them`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/T01.mjs b/scripts/prototype/kanji-checks/T01.mjs
+new file mode 100644
+index 000000000..accdaf451
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/T01.mjs
+@@ -0,0 +1,61 @@
++/** T01 · twelve-passing-scripts-on-the-required-check. Twelve test scripts for kanji pass today, but no machine runs
++ * them. When this is true they run for every change, with every one of their 135 cases, and a skipped case is red.
++ *
++ * What a change must give this check: cases in tools/corridor-verifier-contracts.test.mjs that start each script and
++ * demand its count, as `requireContracts(file, cases)` does. A script that has gained cases may be asked for more.
++ * How it could be true for nothing: a script that is named and may fail, a smaller count, or a case that is skipped.
++ * So each case is played with a bad exit, a missing case and a skipped case, and then run for real. */
++import { onTheCheck, playContracts } from './contracts.mjs';
++import { some } from './source.mjs';
++
++const TOOLS = 'prototypes/corridor/tools/';
++/** The scripts and the cases they had at the ground. */
++export const TWELVE = [
++  ['test-kanji-course.mjs', 33],
++  ['test-kanji-structure.mjs', 14],
++  ['test-kanji-structure-ui.mjs', 13],
++  ['test-kanji-context.mjs', 12],
++  ['test-kanji-rare-readings.mjs', 5],
++  ['test-kanji-reference-facts.mjs', 6],
++  ['kanji-context-host.test.mjs', 14],
++  ['test-radical-visits.mjs', 5],
++  ['test-shape-families.mjs', 11],
++  ['test-shape-labels.mjs', 7],
++  ['test-stroke-speed-control.mjs', 9],
++  ['test-wall-locator.mjs', 6],
++].map(([name, cases]) => [TOOLS + name, cases]);
++
++/** What rows T01 to T04 have in common: the scripts are asked for strictly, and the cases that ask for them pass. */
++export async function heldByTheCheck(t, scripts) {
++  const { ready, missing, weak } = await onTheCheck(t, scripts);
++  if (missing.length || weak.length)
++    return {
++      ok: false,
++      ready,
++      saw:
++        `${ready.length} of ${scripts.length} scripts run in the required check` +
++        (missing.length ? `; no machine runs ${some(missing)}` : '') +
++        (weak.length ? `; ${some(weak)}` : ''),
++    };
++  const run = await playContracts(
++    t,
++    ready.map(({ name }) => name),
++  );
++  const cases = ready.reduce((sum, one) => sum + (one.cases ?? 0), 0);
++  return {
++    ok: run.ok && !run.failed.length && !run.left,
++    ready,
++    saw:
++      `all ${scripts.length} scripts run in the required check${cases ? ` with ${cases} cases` : ''}; ` +
++      (run.failed.length ? `these fail now: ${some(run.failed)}` : 'they pass, none skipped'),
++  };
++}
++
++export const check = {
++  id: 'T01',
++  needs: 'source',
++  async run(t) {
++    const { ok, saw } = await heldByTheCheck(t, TWELVE);
++    return { ok, saw };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/T02.mjs b/scripts/prototype/kanji-checks/T02.mjs
+new file mode 100644
+index 000000000..262c60f72
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/T02.mjs
+@@ -0,0 +1,21 @@
++/** T02 · two-plain-verifiers-on-the-required-check. Two plain programs, one that looks at the shape finder in a browser
++ * and one that reads the kanji facts, pass today and are run by nobody. When this is true a change that breaks what they
++ * guard cannot land.
++ *
++ * What a change must give this check: cases in tools/corridor-verifier-contracts.test.mjs that start both programs and
++ * are red when one ends with an exit other than 0.
++ * How it could be true for nothing: a case that starts the program and does not look at its exit. Each case is played
++ * with a bad exit first, and then run for real. */
++import { heldByTheCheck } from './T01.mjs';
++
++export const check = {
++  id: 'T02',
++  needs: 'source',
++  async run(t) {
++    const { ok, saw } = await heldByTheCheck(t, [
++      ['prototypes/corridor/tools/verify-skip-left-parts.mjs', 0],
++      ['prototypes/corridor/tools/test-kanji-trust.mjs', 0],
++    ]);
++    return { ok, saw };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/T03.mjs b/scripts/prototype/kanji-checks/T03.mjs
+new file mode 100644
+index 000000000..a549be59d
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/T03.mjs
+@@ -0,0 +1,110 @@
++/** T03 · seven-failing-scripts-judged. Seven test scripts for kanji fail today and nobody has said why. When this is true
++ * each of them passes and runs for every change, and one paper says for each fault whether the test or the app was wrong.
++ *
++ * What a change must give this check:
++ *   1. cases in tools/corridor-verifier-contracts.test.mjs that start the seven scripts, as for T01 and T02, with at least
++ *      the cases they had at the ground;
++ *   2. docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json: an object with the path of each script as a name and
++ *      a list of lines under it. A line is { "case", "wrong", "why" }: the name of the case or the step that failed,
++ *      "test" or "app", and a sentence with the reason. For an assertion that was changed the line also has "before" and
++ *      "after": the assertion as it stood at the ground and as it stands now, copied from the two files.
++ * `node scripts/prototype/kanji-checks/T03.mjs` prints every assertion that was changed and has no line yet.
++ * How it could be true for nothing: an assertion made weaker until it passes. So every demand of the ground that is gone
++ * (same-tests.mjs says what a demand is) needs its line, its successor has to stand in the file, an exact comparison may
++ * not become a vague one, and no script may have fewer cases or fewer assertions than before. */
++import { execFileSync } from 'node:child_process';
++import process from 'node:process';
++import { fileURLToPath } from 'node:url';
++import { bare, demandsOf, LOOSE, lostDemands, STRICT } from './same-tests.mjs';
++import { atGround, isFile, some } from './source.mjs';
++import { heldByTheCheck } from './T01.mjs';
++
++const PAPER = 'docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json';
++/** The scripts and the cases they had at the ground; 0 for a plain program without cases. */
++const SEVEN = [
++  ['prototypes/corridor/tools/test-kanji-course-ui.mjs', 35],
++  ['prototypes/corridor/tools/test-kanji-family.mjs', 8],
++  ['prototypes/corridor/tools/test-kanji-family-navigation.mjs', 20],
++  ['prototypes/corridor/tools/test-kanji-library-inventory.mjs', 9],
++  ['prototypes/corridor/tools/verify-skip-symbols.mjs', 0],
++  ['prototypes/corridor/tools/test-kanji-next-reference-ui.mjs', 33],
++  ['tools/test-kanji-course-hooks.mjs', 12],
++];
++
++const kindOf = (assertion) => {
++  const names = [...String(assertion).matchAll(/\.(\w+)\(/gu)].map(([, name]) => name);
++  if (names.some((name) => STRICT.test(name))) return 'exact';
++  return names.some((name) => LOOSE.test(name)) ? 'vague' : 'other';
++};
++
++/** What the paper owes for one script: a list of faults in plain words. */
++export function judged(t, file, lines) {
++  const name = file.split('/').at(-1);
++  if (!Array.isArray(lines) || !lines.length) return [`${name} has no line on the paper`];
++  const faults = [];
++  for (const line of lines)
++    if (
++      !['test', 'app'].includes(line.wrong) ||
++      String(line.case ?? '').trim().length < 4 ||
++      String(line.why ?? '').trim().length < 20
++    )
++      faults.push(`${name}: a line does not say what failed, who was wrong and why`);
++
++  const { lost, old, today } = lostDemands(atGround(t, file), t.read(file));
++  const sum = ({ loose, strict }) => loose + strict;
++  if (today.cases < old.cases) faults.push(`${name}: ${today.cases} cases, ${old.cases} before`);
++  if (sum(today) < sum(old)) faults.push(`${name}: ${sum(today)} assertions, ${sum(old)} before`);
++  for (const what of lost) {
++    const demand = bare(what.replace(/^(?:assertion|entry|case) | \(\d+ times\)$/gu, ''));
++    const line = lines.find(({ before }) => {
++      const said = bare(String(before ?? ''));
++      return said.length > 7 && (said.includes(demand) || demand.includes(said));
++    });
++    if (!line) {
++      faults.push(`${name}: changed without a line: ${what.slice(0, 160)}`);
++      continue;
++    }
++    const after = bare(String(line.after ?? ''));
++    if (after.length < 8 || !today.text.includes(after))
++      faults.push(`${name}: "after" does not stand in the file for ${what.slice(0, 120)}`);
++    else if (kindOf(line.before) === 'exact' && kindOf(line.after) === 'vague')
++      faults.push(`${name}: an exact comparison became a vague one: ${what.slice(0, 120)}`);
++  }
++  return faults;
++}
++
++export const check = {
++  id: 'T03',
++  needs: 'source',
++  async run(t) {
++    const paper = isFile(t, PAPER) ? t.json(PAPER) : {};
++    const faults = SEVEN.flatMap(([file]) => judged(t, file, paper[file]));
++    const { ok, saw } = await heldByTheCheck(t, SEVEN);
++    const lines = SEVEN.reduce((sum, [file]) => sum + (paper[file]?.length ?? 0), 0);
++    return {
++      ok: ok && !faults.length,
++      saw:
++        `${saw}; ` +
++        (isFile(t, PAPER)
++          ? `the paper has ${lines} lines${faults.length ? `, and ${faults.length} faults: ${some(faults, 3)}` : ' and covers every changed assertion'}`
++          : 'no paper judges them'),
++    };
++  },
++};
++
++if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
++  const { readFileSync, existsSync, statSync } = await import('node:fs');
++  const t = {
++    root: process.cwd(),
++    file: (path) => path,
++    read: (path) => readFileSync(path, 'utf8'),
++    run: (command, args, options) =>
++      execFileSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options }),
++  };
++  const paper = existsSync(PAPER) && statSync(PAPER).isFile() ? JSON.parse(t.read(PAPER)) : {};
++  for (const [file] of SEVEN) {
++    const { cases, loose, strict } = demandsOf(t.read(file));
++    console.log(`${file}: ${cases} cases, ${loose + strict} assertions`);
++    for (const fault of judged(t, file, paper[file])) console.log(`  ${fault}`);
++  }
++}
+diff --git a/scripts/prototype/kanji-checks/T04.mjs b/scripts/prototype/kanji-checks/T04.mjs
+new file mode 100644
+index 000000000..5cc4cf769
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/T04.mjs
+@@ -0,0 +1,41 @@
++/** T04 · quest-verifiers-run. The two programs that guard a learner's quests in the kanji course run for every change,
++ * with the built modules they ask for.
++ *
++ * What a change must give this check: cases in tools/corridor-verifier-contracts.test.mjs that start both programs with
++ * `--modules=<folder of a built site>` and are red when one ends with an exit other than 0. Both print how many of their
++ * cases passed and end with 1 when one did not.
++ * `needs` says 'browser' only because that is how a check is given the built site: the run hands its folder to the unit
++ * tests as KAIRO_SITE_DIR, as the required check does.
++ * How it could be true for nothing: a program asked for a single case (`--case=`), or one that lost its failing cases. So
++ * neither may be asked for less than everything, and each must still hold every case it held at the ground. */
++import { heldByTheCheck } from './T01.mjs';
++import { lostDemands } from './same-tests.mjs';
++import { atGround } from './source.mjs';
++
++const TWO = ['verify-m4-quests.mjs', 'verify-m4-quest-adapter.mjs'];
++
++export const check = {
++  id: 'T04',
++  needs: 'browser',
++  async run(t) {
++    const files = TWO.map((name) => `prototypes/corridor/tools/${name}`);
++    const { ok, ready, saw } = await heldByTheCheck(
++      t,
++      files.map((file) => [file, 0]),
++    );
++    const faults = [];
++    for (const { script, args } of ready) {
++      if (!args.some((one) => /^--modules(?:=.|$)/u.test(one)))
++        faults.push(`${script.split('/').at(-1)} gets no --modules`);
++      if (args.some((one) => one.startsWith('--case')))
++        faults.push(`${script.split('/').at(-1)} is asked for one case only`);
++    }
++    for (const file of files) {
++      const gone = lostDemands(atGround(t, file), t.read(file)).lost.filter((one) =>
++        one.startsWith('case '),
++      );
++      if (gone.length) faults.push(`${file.split('/').at(-1)} lost ${gone.length} cases`);
++    }
++    return { ok: ok && !faults.length, saw: [saw, ...faults].join('; ') };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/W01.mjs b/scripts/prototype/kanji-checks/W01.mjs
+new file mode 100644
+index 000000000..f57841d25
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/W01.mjs
+@@ -0,0 +1,53 @@
++/** W01 · wall-does-not-load-the-host. The Wall no longer pulls the whole app in behind its back, so it can stand in a
++ * page of its own; "Quiet Writing Room" on a kanji still opens the writing room, through the port.
++ *
++ * What a change must give this check: a method of posterHost() that opens the writing room (its name is free;
++ * `openWritingRoom` is the name in the papers), and its use in the kanji folders as `host.<name>`.
++ * How it could be true for nothing: the import goes and the writing room with it, or the import moves one file on. So a
++ * method of the port has to reach the stroke page and be used by the Wall, and the way from every kanji file through
++ * everything it imports is followed. */
++import {
++  HOST,
++  importsOf,
++  kanjiScripts,
++  namesBehind,
++  portOf,
++  reached,
++  short,
++  some,
++  usesOfPort,
++} from './source.mjs';
++
++const ROOM = ['openStrokePage', 'renderStrokePage'];
++
++export const check = {
++  id: 'W01',
++  needs: 'source',
++  async run(t) {
++    const files = kanjiScripts(t);
++    const direct = files.flatMap((path) =>
++      importsOf(t, path)
++        .filter((one) => one.target === HOST || one.target === null)
++        .map((one) => `${short(path)}:${one.line} imports ${one.late ? 'late ' : ''}${one.spec}`),
++    );
++    const way = reached(t, files).get(HOST);
++    const doors = portOf(t).filter(([, body, path]) => {
++      const names = namesBehind(t, body, path);
++      return ROOM.some((name) => names.has(name));
++    });
++    const used = doors.flatMap(([name]) =>
++      usesOfPort(t, files, name).map((at) => `${name} at ${at}`),
++    );
++    const faults = [];
++    if (direct.length) faults.push(some(direct));
++    else if (way) faults.push(`the host is still loaded by way of ${way.map(short).join(' > ')}`);
++    if (!doors.length) faults.push('no method of the port opens the writing room');
++    else if (!used.length) faults.push(`the Wall never uses host.${doors[0][0]}`);
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `none of ${files.length} kanji scripts reaches corridor.js; the writing room opens through host.${used[0]}`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/W02.mjs b/scripts/prototype/kanji-checks/W02.mjs
+new file mode 100644
+index 000000000..9e5cb6f78
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/W02.mjs
+@@ -0,0 +1,62 @@
++/** W02 · wall-does-not-reach-into-the-sky. The Wall asks the app for the sky instead of taking a global name, so it also
++ * works where there is no sky; "Open in Sky" still flies to a kanji or a word, and the sky still rests behind the Wall.
++ *
++ * What a change must give this check: methods of posterHost() that reach the sky's three acts, `setPaused`, `openWord`
++ * and `openKanji` (their names are free, and one method may serve for more than one act), and their use in the kanji
++ * folders as `host.<name>`.
++ * How it could be true for nothing: the calls go and the buttons with them, or the global is read under another spelling.
++ * So the word `__SKY__` may stand nowhere in the code of a kanji file, not even in a string, and each of the three acts
++ * has to be behind a method of the port that the Wall uses. */
++import {
++  kanjiScripts,
++  namesBehind,
++  portOf,
++  short,
++  some,
++  treeOf,
++  usesOfPort,
++  walk,
++} from './source.mjs';
++
++const ACTS = ['setPaused', 'openWord', 'openKanji'];
++
++export const check = {
++  id: 'W02',
++  needs: 'source',
++  async run(t) {
++    const files = kanjiScripts(t);
++    const places = files.flatMap((path) => {
++      const lines = new Set();
++      walk(treeOf(t, path), (node) => {
++        const word =
++          node.type === 'Identifier'
++            ? node.name
++            : node.type === 'Literal'
++              ? String(node.value)
++              : node.type === 'TemplateElement'
++                ? node.value.raw
++                : '';
++        if (word.includes('__SKY__')) lines.add(node.loc.start.line);
++      });
++      return [...lines].map((line) => `${short(path)}:${line}`);
++    });
++    const port = portOf(t).map(([name, body, path]) => [name, namesBehind(t, body, path)]);
++    const lost = ACTS.filter(
++      (act) =>
++        !port.some(
++          ([name, names]) =>
++            names.has('__SKY__') && names.has(act) && usesOfPort(t, files, name).length,
++        ),
++    );
++    return {
++      ok: !places.length && !lost.length,
++      saw:
++        (places.length
++          ? `${places.length} lines read window.__SKY__: ${some(places, 7)}`
++          : 'no kanji file reads window.__SKY__') +
++        (lost.length
++          ? `; the Wall uses no method of the port for ${lost.join(', ')}`
++          : '; the port gives the Wall the three acts of the sky'),
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/W03.mjs b/scripts/prototype/kanji-checks/W03.mjs
+new file mode 100644
+index 000000000..53671c0fc
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/W03.mjs
+@@ -0,0 +1,108 @@
++/** W03 · wall-imports-stay-inside-the-boundary. Everything the Wall loads is its own or stands on a short list of shared
++ * files, so the module can be lifted out of the app without surprises.
++ *
++ * Read are all imports, early and late, and all addresses the scripts of the kanji folders build or fetch: `fetch(…)`,
++ * `new URL('…', …)`, and any string that begins with ./ or ../ and names a file. An address may point into the kanji
++ * folders, at a file of `files`, or at a file of `shared` in the boundary paper (its shape is in P01.mjs).
++ * How it could be true for nothing: a paper that lists the host as shared. The host and the modules in the ring with it
++ * can never be shared; an address that is worked out while the app runs is a fault, because nobody can check it. */
++import { dirname, posix } from 'node:path';
++import {
++  APP,
++  boundary,
++  importsOf,
++  inFolder,
++  kanjiFolders,
++  kanjiScripts,
++  short,
++  some,
++  treeOf,
++  walk,
++} from './source.mjs';
++
++/** Every address in a file that is not an import: [path from the top of the repository, or null, line]. */
++function addressesOf(t, path) {
++  const found = [];
++  const known = new Map(); // const wallUrl = new URL('…', HERE).href
++  const program = treeOf(t, path);
++  const isText = (node) => node?.type === 'Literal' && typeof node.value === 'string';
++  const madeOf = (node) => {
++    let address = null;
++    walk(node, (one) => {
++      if (one.type === 'NewExpression' && one.callee.name === 'URL' && isText(one.arguments[0]))
++        address = one.arguments[0].value;
++    });
++    return address;
++  };
++  const add = (address, node) =>
++    found.push([
++      posix.normalize(posix.join(dirname(path), address.replace(/[?#].*$/u, ''))),
++      node.loc.start.line,
++    ]);
++  walk(program, (node) => {
++    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init)
++      known.set(node.id.name, madeOf(node.init) ?? (isText(node.init) ? node.init.value : null));
++  });
++  walk(program, (node) => {
++    if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type)) return !node.source;
++    if (node.type === 'ImportExpression') return false;
++    if (node.type === 'NewExpression' && node.callee.name === 'URL') {
++      const [first] = node.arguments;
++      if (isText(first)) {
++        if (first.value !== '.' && !/^[a-z]+:/iu.test(first.value)) add(first.value, node);
++        return false;
++      }
++      found.push([null, node.loc.start.line]);
++      return false;
++    }
++    if (isText(node) && /^\.{1,2}\/\S+\.\w+$/u.test(node.value)) add(node.value, node);
++    if (
++      node.type === 'CallExpression' &&
++      (node.callee.name ?? node.callee.property?.name) === 'fetch'
++    ) {
++      const [first] = node.arguments;
++      if (isText(first)) {
++        if (!/^\.{1,2}\//u.test(first.value)) add(first.value, node);
++      } else if (madeOf(first) === null && !known.get(first?.name))
++        found.push([null, node.loc.start.line]);
++    }
++    return true;
++  });
++  return found;
++}
++
++export const check = {
++  id: 'W03',
++  needs: 'source',
++  async run(t) {
++    const folders = kanjiFolders(t);
++    const paper = boundary(t);
++    const ring = t
++      .json(`${APP}modules/seams-cycle-ratchet.json`)
++      .cycleNodes.map((path) => APP + path);
++    const may = new Set([...(paper?.files ?? []), ...(paper?.shared ?? [])]);
++    let count = 0;
++    const outside = new Map();
++    for (const path of kanjiScripts(t))
++      for (const [target, line] of [
++        ...importsOf(t, path).map((one) => [one.target, one.line]),
++        ...addressesOf(t, path),
++      ]) {
++        count += 1;
++        const at = `${short(path)}:${line}`;
++        if (target === null) outside.set(`an address nobody can read at ${at}`, true);
++        else if (!inFolder(folders, target) && (!may.has(target) || ring.includes(target)))
++          outside.set(short(target), true);
++      }
++    if (count < 10) throw new Error(`only ${count} imports and addresses found in the Wall`);
++    const list = [...outside.keys()].sort();
++    return {
++      ok: paper !== null && !list.length,
++      saw:
++        `${paper ? '' : 'no boundary paper; '}` +
++        (list.length
++          ? `of ${count} imports and addresses these leave the kanji folders${paper ? ' and are not on the paper' : ''}: ${some(list, 10)}`
++          : `all ${count} imports and addresses stay inside the boundary or point at a shared file`),
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/contracts.mjs b/scripts/prototype/kanji-checks/contracts.mjs
+new file mode 100644
+index 000000000..41a94becd
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/contracts.mjs
+@@ -0,0 +1,221 @@
++/** Which scripts the required check really runs, and how strictly.
++ *
++ * tools/corridor-verifier-contracts.test.mjs starts scripts from inside the unit tests. This file reads what it does by
++ * running its cases with a stand-in for the start of a script: the stand-in writes down which script was asked for and
++ * gives back an answer of our choice. So a case may be written with any helper, in a loop or by hand; what counts is that
++ * it asks for the script, passes on a good answer and fails on a bad one. */
++import assert from 'node:assert/strict';
++import { dirname, join, relative } from 'node:path';
++import { isDeepStrictEqual } from 'node:util';
++import { pathToFileURL } from 'node:url';
++import { isFile, once, onTheRoster, tree, unitTests } from './source.mjs';
++
++export const CONTRACTS = 'tools/corridor-verifier-contracts.test.mjs';
++/** The ways a case may start a script: the first gives back a row with the exit, the second throws on a bad one. */
++const LAUNCHERS = { spawnSync: 'row', execFileSync: 'text' };
++
++/** The few comparisons a contract needs; an unknown one stops the check instead of passing. */
++function expectation(value, message, not = false) {
++  const say = (ok, what) => {
++    if (ok === not) throw new assert.AssertionError({ message: `${message ?? ''} ${what}` });
++  };
++  const checks = {
++    toBe: (want) => say(Object.is(value, want), 'toBe'),
++    toEqual: (want) => say(isDeepStrictEqual(value, want), 'toEqual'),
++    toStrictEqual: (want) => say(isDeepStrictEqual(value, want), 'toStrictEqual'),
++    toMatchObject: (want) =>
++      say(
++        Object.entries(want).every(([key, one]) => isDeepStrictEqual(value?.[key], one)),
++        'toMatchObject',
++      ),
++    toBeUndefined: () => say(value === undefined, 'toBeUndefined'),
++    toBeNull: () => say(value === null, 'toBeNull'),
++    toBeFalsy: () => say(!value, 'toBeFalsy'),
++    toBeTruthy: () => say(Boolean(value), 'toBeTruthy'),
++    toMatch: (want) =>
++      say(want instanceof RegExp ? want.test(value) : value.includes(want), 'toMatch'),
++    toContain: (want) => say(value.includes(want), 'toContain'),
++    toBeGreaterThan: (want) => say(value > want, 'toBeGreaterThan'),
++    toBeGreaterThanOrEqual: (want) => say(value >= want, 'toBeGreaterThanOrEqual'),
++    toHaveLength: (want) => say(value.length === want, 'toHaveLength'),
++  };
++  return new Proxy(checks, {
++    get(all, name) {
++      if (name === 'not') return expectation(value, message, !not);
++      if (all[name]) return all[name];
++      throw new Error(`the contracts use expect().${String(name)}, which this check does not know`);
++    },
++  });
++}
++
++/** The cases of the contracts file, each as { name, play(answer) }: `play` runs the case with that answer for every script
++ * it starts and gives back the starts it made and the error it ended with. */
++async function casesOf(t) {
++  const text = t.read(CONTRACTS);
++  const program = tree(text);
++  let body = text;
++  const given = {};
++  const now = { answer: null, starts: null };
++  const launcher =
++    (kind) =>
++    (command, args = []) => {
++      now.starts.push([command, ...args].map(String));
++      const { status, stdout } = now.answer();
++      if (kind === 'row') return { status, stdout, stderr: '', signal: null, error: undefined };
++      if (status) throw Object.assign(new Error('Command failed'), { status, stdout, stderr: '' });
++      return stdout;
++    };
++  const cases = [];
++  const plain = (name, ...rest) => {
++    const work = rest.find((one) => typeof one === 'function');
++    cases.push({ name: String(name), work });
++  };
++  const each =
++    (rows) =>
++    (name, work, ...rest) =>
++      rows.forEach((row, index) => {
++        const values = Array.isArray(row) ? row : [row];
++        let next = 0;
++        const said = String(name).replace(/%[sdi]/gu, () => String(values[next++] ?? index));
++        plain(said, () => work(...values), ...rest);
++      });
++  const off = () => {};
++  Object.assign(plain, {
++    each,
++    for: (rows) => (name, work) => rows.forEach((row) => plain(name, () => work(row))),
++    skip: Object.assign(off, { each: () => off }),
++    todo: off,
++    sequential: plain,
++    concurrent: plain,
++  });
++  const group = Object.assign((name, work) => (typeof work === 'function' ? work() : undefined), {
++    skip: off,
++    each: (rows) => (name, work) =>
++      rows.forEach((row) => work(...(Array.isArray(row) ? row : [row]))),
++  });
++  const stand = {
++    test: plain,
++    it: plain,
++    describe: group,
++    expect: (value, message) => expectation(value, message),
++    beforeAll: (work) => cases.unshift({ name: '(before all)', work, before: true }),
++    afterAll: off,
++    beforeEach: off,
++    afterEach: off,
++  };
++  for (const statement of program.body.filter((one) => one.type === 'ImportDeclaration').reverse())
++    body =
++      body.slice(0, statement.start) +
++      body.slice(statement.start, statement.end).replace(/[^\n]/gu, ' ') +
++      body.slice(statement.end);
++  for (const statement of program.body.filter((one) => one.type === 'ImportDeclaration')) {
++    const from = statement.source.value;
++    const found =
++      from === 'vitest'
++        ? stand
++        : await import(
++            /^\.{1,2}\//u.test(from)
++              ? pathToFileURL(join(dirname(t.file(CONTRACTS)), from)).href
++              : from
++          );
++    for (const one of statement.specifiers) {
++      const name = one.imported?.name ?? (one.type === 'ImportDefaultSpecifier' ? 'default' : '*');
++      given[one.local.name] =
++        /^(?:node:)?child_process$/u.test(from) && name !== '*'
++          ? LAUNCHERS[name]
++            ? launcher(LAUNCHERS[name])
++            : () => {
++                throw new Error(
++                  `the contracts start a script with ${name}, which this check does not follow`,
++                );
++              }
++          : name === '*'
++            ? found
++            : found[name];
++    }
++  }
++  body = body.replaceAll('import.meta.url', JSON.stringify(pathToFileURL(t.file(CONTRACTS)).href));
++  if (/^\s*(?:export|await)\b/mu.test(body)) throw new Error('the contracts file has a new form');
++  new Function(...Object.keys(given), `'use strict';\n${body}`)(...Object.values(given));
++  return cases
++    .filter((one) => one.work && !one.before)
++    .map(({ name, work }) => ({
++      name,
++      async play(answer) {
++        now.starts = [];
++        now.answer = answer;
++        let error = null;
++        try {
++          await work();
++        } catch (thrown) {
++          error = thrown;
++        }
++        return { starts: now.starts, error };
++      },
++    }));
++}
++
++const tap = ({ tests, pass = tests, skipped = 0, fail = 0, todo = 0 }) =>
++  `# tests ${tests}\n# pass ${pass}\n# fail ${fail}\n# cancelled 0\n# skipped ${skipped}\n# todo ${todo}\n`;
++
++/** How the contracts treat one script: null when no case starts it, else { name, cases, strict, args }. `cases` is the
++ * number of cases it demands (null for a script that only has to end well); `strict` says that a bad exit, a missing case
++ * and a skipped case each turn it red. */
++export async function contractFor(t, script, atLeast = 0) {
++  if (!isFile(t, CONTRACTS) || !onTheRoster(t, CONTRACTS)) return null;
++  const all = await once(t, 'contract cases', () => casesOf(t));
++  const names = (start) =>
++    start.some((one) => one === script || relative(t.root, one) === script) ||
++    start.some((one) => one.endsWith(`/${script}`));
++  for (const one of all) {
++    const first = await one.play(() => ({ status: 0, stdout: tap({ tests: atLeast }) }));
++    const start = first.starts.find(names);
++    if (!start) continue;
++    const bad = await one.play(() => ({ status: 1, stdout: tap({ tests: atLeast }) }));
++    const row = {
++      name: one.name,
++      args: start,
++      cases: null,
++      strict: Boolean(bad.error),
++    };
++    if (!atLeast) return row;
++    for (let tests = 1; tests <= atLeast + 80 && row.cases === null; tests += 1)
++      if (!(await one.play(() => ({ status: 0, stdout: tap({ tests }) }))).error) row.cases = tests;
++    const skipped = await one.play(() => ({
++      status: 0,
++      stdout: tap({ tests: row.cases ?? atLeast, pass: (row.cases ?? atLeast) - 1, skipped: 1 }),
++    }));
++    const more = await one.play(() => ({
++      status: 0,
++      stdout: tap({ tests: (row.cases ?? atLeast) + 1 }),
++    }));
++    row.strict &&= Boolean(skipped.error) && Boolean(more.error);
++    return row;
++  }
++  return null;
++}
++
++/** Runs the named cases of the contracts file for real, as the required check does. */
++export const playContracts = (t, names) =>
++  unitTests(
++    t,
++    CONTRACTS,
++    `^(?:${[...new Set(names)].map((one) => one.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')})$`,
++  );
++
++/** Whether a row of scripts is on the required check: { missing, weak, ready } with a line for each fault. */
++export async function onTheCheck(t, scripts) {
++  const ready = [];
++  const missing = [];
++  const weak = [];
++  for (const [script, cases] of scripts) {
++    const row = await contractFor(t, script, cases);
++    const name = script.split('/').at(-1);
++    if (!row) missing.push(name);
++    else if (!row.strict) weak.push(`${name} may fail or skip and stay green`);
++    else if (cases && (row.cases ?? 0) < cases)
++      weak.push(`${name} is asked for ${row.cases ?? 'no count of'} cases, not ${cases}`);
++    else ready.push({ script, ...row });
++  }
++  return { ready, missing, weak };
++}
+diff --git a/scripts/prototype/kanji-checks/landed.mjs b/scripts/prototype/kanji-checks/landed.mjs
+new file mode 100644
+index 000000000..b7275252f
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/landed.mjs
+@@ -0,0 +1,42 @@
++/** The kanji changes of this run that have landed, read from GitHub: every pull request merged into `next` after the
++ * ground of the run whose branch name begins with `claude/kanji-`. Used by G03 and G04. */
++import { GROUND, git, once } from './source.mjs';
++
++/** The time the ground itself was made: the merge of pull request 385. */
++export const groundTime = (t) =>
++  Date.parse(git(t, 'show', '-s', '--format=%cI', GROUND).trim().split('\n').at(-1));
++
++export const landedKanjiChanges = (t) =>
++  once(t, 'landed kanji changes', () => {
++    const since = groundTime(t);
++    const found = [];
++    for (let page = 1; page <= 10; page += 1) {
++      const rows = t.gh(
++        `{repo}/pulls?state=closed&base=next&sort=updated&direction=desc&per_page=100&page=${page}`,
++      );
++      if (!Array.isArray(rows)) throw new Error('GitHub gave no list of pull requests');
++      found.push(...rows);
++      if (rows.length < 100 || Date.parse(rows.at(-1).updated_at) < since) break;
++    }
++    return found
++      .filter((one) => Date.parse(one.merged_at ?? 0) > since)
++      .filter((one) => one.head.ref.startsWith('claude/kanji-'))
++      .sort((a, b) => a.merged_at.localeCompare(b.merged_at));
++  });
++
++/** The newest run of each check on one commit, by its name. */
++export function checkRuns(t, sha) {
++  const byName = new Map();
++  for (let page = 1; ; page += 1) {
++    const { check_runs: runs } = t.gh(`{repo}/commits/${sha}/check-runs?per_page=100&page=${page}`);
++    for (const run of runs) {
++      const before = byName.get(run.name);
++      if (!before || before.id < run.id) byName.set(run.name, run);
++    }
++    if (runs.length < 100) return byName;
++  }
++}
++
++export const REQUIRED = 'next / core';
++export const said = (run) =>
++  !run ? 'not run' : run.status === 'completed' ? run.conclusion : run.status;
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index fd07e9efb..6b7853da8 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -64,7 +64,10 @@ export async function startRoom({ site, shots = '' }) {
+     page.on('console', (message) => {
+       if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 300)}`);
+     });
+-    await page.goto(new URL(go, origin).href, { waitUntil: 'load' });
++    const address = new URL(go, origin);
++    // the app takes its language from its own choice or from the address, never from the browser's
++    if (lang === 'ja') address.searchParams.set('ui', 'ja');
++    await page.goto(address.href, { waitUntil: 'load' });
+     await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
+       timeout: 60_000,
+     });
+diff --git a/scripts/prototype/kanji-checks/same-tests.mjs b/scripts/prototype/kanji-checks/same-tests.mjs
+new file mode 100644
+index 000000000..a4ec0b9b2
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/same-tests.mjs
+@@ -0,0 +1,135 @@
++/** Whether a test file still demands everything it demanded at the ground.
++ *
++ * A move may point a test at a new file, and a later change may add cases. Neither may take an assertion away or make one
++ * weaker. So each file is cut into its demands, and every demand of the ground has to stand in the file today:
++ *   - the name of each case, with how it is called (`test`, `it`, `test.skip`, …)
++ *   - each assertion (`expect(…).toBe(…)`, `assert.equal(…)`, `if (…) failures.push(…)`), without the entries of the
++ *     lists in it
++ *   - each entry of a list or a table that is expected, so that an added entry is allowed and a removed one is not
++ * The path of a script (`corridor.js`, `modules/worlds.mjs`) counts as "some file", wherever it is written. Comments,
++ * spacing and the order of entries do not count. What only prepares a case (its fakes, its lifts) is not compared: that
++ * is the second reader's work. */
++import { tree, walk } from './source.mjs';
++
++const FILE = /(?:[\w.@-]*\/)*[\w@-][\w.@-]*\.(?:mjs|js)(?![\w])/gu;
++const RUNNERS = /^(?:test|it|describe|suite)$/u;
++export const LOOSE =
++  /^(?:ok|match|doesNotMatch|toMatch|toContain|toBeTruthy|toBeDefined|includes)$/u;
++export const STRICT =
++  /^(?:equal|strictEqual|deepEqual|deepStrictEqual|toBe|toEqual|toStrictEqual|toHaveLength)$/u;
++
++/** One node as text without comments or spacing; lists and tables stand as a bare pair of brackets when `lists` is set. */
++function print(text, node, lists = false) {
++  if (!node) return '';
++  if (lists && node.type === 'ArrayExpression') return '[…]';
++  if (lists && node.type === 'ObjectExpression') return '{…}';
++  if (node.type === 'Literal' && typeof node.value === 'string')
++    return JSON.stringify(node.value.replace(FILE, '<file>'));
++  if (node.type === 'TemplateElement') return node.value.raw.replace(FILE, '<file>');
++  const parts = [];
++  let at = node.start;
++  const below = [];
++  walk(node, (one) => {
++    if (one === node) return true;
++    below.push(one);
++    return false;
++  });
++  for (const one of below.sort((a, b) => a.start - b.start)) {
++    if (one.start < at) continue; // { name } is one word for a key and its value
++    parts.push(squeeze(text.slice(at, one.start)), print(text, one, lists));
++    at = one.end;
++  }
++  parts.push(squeeze(text.slice(at, node.end)));
++  return parts.join('');
++}
++const squeeze = (text) =>
++  text
++    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, ' ')
++    .replace(/\s+/gu, ' ')
++    .replace(/\s*([(){}[\],;:=<>+?&|!])\s*/gu, '$1')
++    .replace(/,([)\]}])/gu, '$1');
++
++/** A demand without spacing and kinds of quotes, to find one that a person has copied by hand. */
++export const bare = (text) =>
++  text
++    .replace(FILE, '<file>')
++    .replace(/\s+|['"`;]/gu, '')
++    .replace(/,(?=[)\]}])/gu, '');
++
++/** The first name of a chain such as expect(x).not.toBe or assert.deepEqual, and its last. */
++function chain(node) {
++  let one = node.callee;
++  let last = '';
++  while (one) {
++    if (one.type === 'MemberExpression') {
++      last ||= one.property.name;
++      one = one.object;
++    } else if (one.type === 'CallExpression') one = one.callee;
++    else break;
++  }
++  return { first: one?.name ?? '', last };
++}
++
++/** Every demand of one test file, counted. */
++export function demandsOf(text) {
++  const counts = new Map();
++  let cases = 0;
++  let loose = 0;
++  let strict = 0;
++  const add = (what) => counts.set(what, (counts.get(what) ?? 0) + 1);
++  const entries = (node) =>
++    walk(node, (one) => {
++      if (/^(?:Arrow)?Function/u.test(one.type)) return false;
++      if (one.type === 'ArrayExpression')
++        for (const entry of one.elements) if (entry) add(`entry ${print(text, entry, true)}`);
++      if (one.type === 'ObjectExpression')
++        for (const entry of one.properties)
++          if (entry.key?.name !== 'timeout') add(`entry ${print(text, entry, true)}`);
++      return true;
++    });
++  const program = tree(text);
++  // the tables a file keeps at its top are what its assertions compare with
++  for (const statement of program.body)
++    if (statement.type === 'VariableDeclaration')
++      for (const { init } of statement.declarations)
++        if (/^(?:Array|Object)Expression$/u.test(init?.type ?? '')) entries(init);
++  walk(program, (node, parent) => {
++    // a plain program keeps a list of what went wrong instead of asserting
++    if (node.type === 'IfStatement' && !/IfStatement|ForStatement/u.test(node.consequent.type)) {
++      const then = print(text, node.consequent, true);
++      if (/\b(?:failures|problems|errors)\.push\(/u.test(then))
++        add(`assertion if ${print(text, node.test)} ${then}`);
++    }
++    if (node.type !== 'CallExpression') return true;
++    const { first, last } = chain(node);
++    const outermost = parent?.type !== 'MemberExpression' && parent?.callee !== node;
++    if (RUNNERS.test(first) && outermost) {
++      cases += /^(?:test|it)$/u.test(first) ? 1 : 0;
++      add(`case ${print(text, node.callee)} ${print(text, node.arguments[0])}`);
++      return true;
++    }
++    if (/^(?:expect|assert|must|ok|equal|deepEqual|strictEqual)$/u.test(first) && outermost) {
++      add(`assertion ${print(text, node, true)}`);
++      entries(node);
++      if (LOOSE.test(last)) loose += 1;
++      if (STRICT.test(last)) strict += 1;
++    }
++    return true;
++  });
++  return { counts, cases, loose, strict, text: bare(print(text, program)) };
++}
++
++/** What the ground demanded and the file of today does not, and how many cases each has. */
++export function lostDemands(before, now) {
++  const old = demandsOf(before);
++  const today = demandsOf(now);
++  const lost = [];
++  for (const [what, times] of old.counts)
++    if ((today.counts.get(what) ?? 0) < times)
++      lost.push(times > 1 ? `${what} (${times} times)` : what);
++  // a case that is there and does not run is a case taken away
++  const off = (text) =>
++    (text.match(/\.(?:skip|todo|only|skipIf|runIf)\b|\bskip\s*:/gu) ?? []).length;
++  if (off(now) > off(before)) lost.push(`${off(now) - off(before)} cases switched off`);
++  return { lost, cases: [old.cases, today.cases], loose: [old.loose, today.loose], old, today };
++}
+diff --git a/scripts/prototype/kanji-checks/source.mjs b/scripts/prototype/kanji-checks/source.mjs
+new file mode 100644
+index 000000000..980ee6c8b
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/source.mjs
+@@ -0,0 +1,356 @@
++/** What the structure rows of the kanji scoreboard share: reading the app's source as a tree, the ground of the run, the
++ * boundary paper, and running the repository's own tests once for all rows that ask for them.
++ *
++ * The boundary paper (rows P01, W01 to W03, E01, E04, M01 to M05) is docs/KANJI_STUDY_SUBSYSTEM/boundary.json. Its shape
++ * is written down in P01.mjs. Every path in it is counted from the top of the repository. */
++import { execFile } from 'node:child_process';
++import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { dirname, join, posix } from 'node:path';
++import process from 'node:process';
++import { promisify } from 'node:util';
++
++const { parse } = createRequire(import.meta.url)('acorn');
++const execute = promisify(execFile);
++
++/** The version of `next` the run started from: the merge of pull request 385. */
++export const GROUND = '41ec1c123d7ae42ad46f730732444d908f84fab1';
++export const APP = 'prototypes/corridor/';
++export const HOST = `${APP}corridor.js`;
++export const WALL = `${APP}poster`;
++export const PAPERS = 'docs/KANJI_STUDY_SUBSYSTEM';
++const BOUNDARY = `${PAPERS}/boundary.json`;
++
++/** Remembers one answer for one key of one checkout, so that rows do not repeat slow work. */
++const kept = new Map();
++export function once(t, key, work) {
++  const name = `${t.root}\n${key}`;
++  if (!kept.has(name)) kept.set(name, work());
++  return kept.get(name);
++}
++
++export const git = (t, ...args) => t.run('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
++
++/** A file as it was at the ground, or null when it was not there. */
++export const atGround = (t, path) =>
++  once(t, `ground ${path}`, () => {
++    try {
++      return git(t, 'show', `${GROUND}:${path}`);
++    } catch (error) {
++      if (/does not exist|exists on disk, but not in/u.test(String(error?.stderr))) return null;
++      throw error;
++    }
++  });
++
++/** Every file under a folder of the checkout, by its path from the top of the repository. */
++export function filesUnder(t, folder) {
++  if (!existsSync(t.file(folder))) return [];
++  return readdirSync(t.file(folder), { withFileTypes: true })
++    .flatMap((entry) => {
++      const path = `${folder}/${entry.name}`;
++      return entry.isDirectory() ? filesUnder(t, path) : [path];
++    })
++    .sort();
++}
++export const isFile = (t, path) => existsSync(t.file(path)) && statSync(t.file(path)).isFile();
++
++export const tree = (text) =>
++  parse(text, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
++export const treeOf = (t, path) => once(t, `tree ${path}`, () => tree(t.read(path)));
++
++/** Visits every node of a tree; `visit` may return false to leave out what is below. */
++export function walk(node, visit, parent = null) {
++  if (!node || typeof node.type !== 'string') return;
++  if (visit(node, parent) === false) return;
++  for (const key of Object.keys(node)) {
++    if (key === 'loc') continue;
++    const value = node[key];
++    if (Array.isArray(value)) for (const one of value) walk(one, visit, node);
++    else if (value && typeof value.type === 'string') walk(value, visit, node);
++  }
++}
++
++const patternNames = (node) => {
++  if (!node) return [];
++  if (node.type === 'Identifier') return [node.name];
++  if (node.type === 'ObjectPattern')
++    return node.properties.flatMap((one) => patternNames(one.value ?? one.argument));
++  if (node.type === 'ArrayPattern') return node.elements.flatMap(patternNames);
++  return patternNames(node.left ?? node.argument);
++};
++
++/** What a file declares at its top: { name, node, from, to } for each name. Comments and strings do not count. */
++export const declarationsOf = (t, path, text = null) =>
++  once(t, `declared ${path} ${text === null ? '' : 'ground'}`, () =>
++    (text === null ? treeOf(t, path) : tree(text)).body.flatMap((statement) => {
++      const node = statement.declaration ?? statement;
++      const names =
++        node.type === 'VariableDeclaration'
++          ? node.declarations.flatMap((one) => patternNames(one.id))
++          : /^(?:Function|Class)Declaration$/u.test(node.type) && node.id
++            ? [node.id.name]
++            : [];
++      const { start, end } = statement.loc;
++      return names.map((name) => ({ name, node, from: start.line, to: end.line }));
++    }),
++  );
++
++const literal = (node) =>
++  node?.type === 'Literal' && typeof node.value === 'string'
++    ? node.value
++    : node?.type === 'TemplateLiteral' && node.quasis.length === 1
++      ? node.quasis[0].value.cooked
++      : null;
++
++/** What a file brings in: { spec, target, late, line }. `target` is the path from the top of the repository, or null for
++ * an address that is worked out while the app runs and cannot be read here. */
++export const importsOf = (t, path) =>
++  once(t, `imports ${path}`, () => {
++    const found = [];
++    const add = (node, spec, late) =>
++      found.push({
++        spec: spec ?? '(worked out while the app runs)',
++        target:
++          spec === null
++            ? null
++            : /^\.{0,2}\//u.test(spec)
++              ? posix.normalize(posix.join(dirname(path), spec.replace(/[?#].*$/u, '')))
++              : spec,
++        late,
++        line: node.loc.start.line,
++      });
++    walk(treeOf(t, path), (node) => {
++      if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type) && node.source)
++        add(node, node.source.value, false);
++      if (node.type === 'ImportExpression') add(node, literal(node.source), true);
++    });
++    return found;
++  });
++
++/** The script files of the app itself: not vendored code, data, tools or tests. */
++export const appScripts = (t) =>
++  once(t, 'app scripts', () =>
++    filesUnder(t, APP.slice(0, -1)).filter(
++      (path) =>
++        /\.m?js$/u.test(path) &&
++        !/^(?:vendor|data|tools|contracts|node_modules)\//u.test(path.slice(APP.length)) &&
++        !/\.test\.|\/verify-/u.test(path),
++    ),
++  );
++
++/** Every file reached from some files by their imports, with the way there. */
++export function reached(t, from, { late = true } = {}) {
++  const way = new Map(from.map((path) => [path, [path]]));
++  for (const path of way.keys())
++    if (/\.m?js$/u.test(path) && isFile(t, path))
++      for (const one of importsOf(t, path))
++        if (one.target && (late || !one.late) && !way.has(one.target))
++          way.set(one.target, [...way.get(path), one.target]);
++  return way;
++}
++
++/** The boundary paper, or null while there is none. */
++export function boundary(t) {
++  if (!isFile(t, BOUNDARY)) return null;
++  const paper = t.json(BOUNDARY);
++  for (const part of ['folders', 'files', 'shared', 'port'])
++    if (!Array.isArray(paper[part]) || paper[part].some((one) => typeof one !== 'string'))
++      throw new Error(`${BOUNDARY} has no list of names under "${part}"`);
++  return paper;
++}
++/** The kanji folders: those of the paper and, in any case, the Wall's. */
++export const kanjiFolders = (t) => [...new Set([WALL, ...(boundary(t)?.folders ?? [])])];
++export const inFolder = (folders, path) => folders.some((folder) => path.startsWith(`${folder}/`));
++/** The scripts in the kanji folders. The Wall's folder is there today, so an empty answer is a fault of the check. */
++export function kanjiScripts(t) {
++  const found = kanjiFolders(t)
++    .flatMap((folder) => filesUnder(t, folder))
++    .filter((path) => /\.m?js$/u.test(path));
++  if (!found.length) throw new Error('no script in the kanji folders');
++  return found;
++}
++
++/** A top-level function or constant by its name, wherever the app declares it: the host first, then what it brings in. */
++export function declaredIn(t, path, name) {
++  const here = declarationsOf(t, path).find((one) => one.name === name);
++  if (here) return { path, ...here };
++  for (const { target, late } of importsOf(t, path))
++    if (target && !late && isFile(t, target)) {
++      const there = declarationsOf(t, target).find((one) => one.name === name);
++      if (there) return { path: target, ...there };
++    }
++  return null;
++}
++
++const keyOf = (property) => property.key?.name ?? property.key?.value;
++
++/** The port: every method of the object that posterHost() returns, as [name, the node that is its body, its file]. */
++export function portOf(t) {
++  const host = declaredIn(t, HOST, 'posterHost');
++  if (!host) throw new Error('corridor.js knows no posterHost');
++  const rows = [];
++  const read = (object, path) => {
++    for (const property of object.properties) {
++      if (property.type !== 'SpreadElement') {
++        rows.push([keyOf(property), property.value, path]);
++        continue;
++      }
++      const from = property.argument.callee?.name ?? property.argument.name;
++      const other = from && declaredIn(t, path, from);
++      if (!other) throw new Error('posterHost() spreads something this check cannot follow');
++      read(returned(other.node, from), other.path);
++    }
++  };
++  read(returned(host.node, 'posterHost'), host.path);
++  return rows;
++}
++function returned(node, name) {
++  if (node.type === 'VariableDeclaration') {
++    let init = node.declarations.find((one) => one.id.name === name)?.init;
++    if (init?.type === 'CallExpression') [init] = init.arguments; // Object.freeze({ … })
++    if (init?.type === 'ObjectExpression') return init;
++    if (init?.body?.type === 'ObjectExpression') return init.body;
++    node = init;
++  }
++  const out = node?.body?.body?.findLast?.((one) => one.type === 'ReturnStatement')?.argument;
++  if (out?.type !== 'ObjectExpression') throw new Error(`${name}() returns no plain object`);
++  return out;
++}
++
++/** The names a piece of the app reaches: its own identifiers, and those of the functions it calls by name, two steps deep. */
++export function namesBehind(t, node, path, depth = 2) {
++  const names = new Set();
++  const look = (piece, file, left) =>
++    walk(piece, (one) => {
++      const name =
++        one.type === 'Identifier' ? one.name : typeof one.value === 'string' ? one.value : null;
++      if (name === null || names.has(name)) return;
++      names.add(name);
++      const next = left > 0 && one.type === 'Identifier' && declaredIn(t, file, name);
++      if (next && next.node.type === 'FunctionDeclaration') look(next.node, next.path, left - 1);
++    });
++  look(node, path, depth);
++  return names;
++}
++
++/** Where some files use a method of the port: `host.name` or `const { name } = host`. */
++export function usesOfPort(t, files, name) {
++  const found = [];
++  for (const path of files)
++    walk(treeOf(t, path), (node) => {
++      const reads =
++        node.type === 'MemberExpression' && !node.computed && node.property.name === name;
++      const takes =
++        node.type === 'VariableDeclarator' &&
++        node.id.type === 'ObjectPattern' &&
++        node.id.properties.some((one) => keyOf(one) === name);
++      const from = (reads ? node.object : takes ? node.init : null)?.name;
++      if (from && /host|port/iu.test(from)) found.push(`${short(path)}:${node.loc.start.line}`);
++    });
++  return found;
++}
++
++export const short = (path) => path.replace(APP, '');
++/** A list in one line, cut after a few. */
++export const some = (list, most = 4) =>
++  list.slice(0, most).join(', ') + (list.length > most ? ` and ${list.length - most} more` : '');
++
++// ---------------------------------------------------------------- the repository's own tests, run once for all rows
++
++const environment = (t) => {
++  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}) };
++  // a run inside a test runner would hand its own switches to the run it starts
++  for (const name of Object.keys(env))
++    if (/^(?:VITEST|NODE_TEST_CONTEXT|TEST$|MODE$)/u.test(name)) delete env[name];
++  return env;
++};
++
++async function output(t, command, args, limit) {
++  try {
++    const { stdout, stderr } = await execute(command, args, {
++      cwd: t.root,
++      env: environment(t),
++      timeout: limit,
++      maxBuffer: 64 * 1024 * 1024,
++    });
++    return { code: 0, out: stdout, err: stderr };
++  } catch (error) {
++    if (typeof error.code !== 'number')
++      throw new Error(
++        `${args.at(-1)} did not end within ${limit / 1000} s or could not be started`,
++        { cause: error },
++      );
++    return { code: error.code, out: error.stdout, err: error.stderr };
++  }
++}
++
++/** Runs a script by itself; the answer is its exit code and what it said. */
++export const runScript = (t, args, limit = 240_000) =>
++  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit));
++
++/** Runs one file of node's own test runner and counts its cases. */
++export const nodeTests = (t, file, args = []) =>
++  once(t, `node test ${file} ${args.join(' ')}`, async () => {
++    const { code, out } = await output(
++      t,
++      process.execPath,
++      ['--test', '--test-reporter=tap', file, ...args],
++      240_000,
++    );
++    const counts = Object.fromEntries(
++      [...out.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gmu)].map((row) => [
++        row[1],
++        Number(row[2]),
++      ]),
++    );
++    return { file, code, ...counts };
++  });
++
++/** Runs one file of the unit tests. `only` picks cases by a pattern on their names; the rest is then left out on purpose. */
++export const unitTests = (t, file, only = '') =>
++  once(t, `unit ${file} ${only}`, async () => {
++    const { out } = await output(
++      t,
++      process.execPath,
++      [
++        join(t.root, 'node_modules/vitest/vitest.mjs'),
++        'run',
++        '--reporter=json',
++        '--maxWorkers=1',
++        ...(only ? ['-t', only] : []),
++        file,
++      ],
++      400_000,
++    );
++    const report = JSON.parse(out.slice(out.indexOf('{"')));
++    const cases = report.testResults.flatMap((one) => one.assertionResults);
++    const wanted = only
++      ? cases.filter((one) => new RegExp(only, 'u').test(one.fullName.trim()))
++      : cases;
++    const count = (status) => wanted.filter((one) => one.status === status).length;
++    return {
++      file,
++      ok: report.testResults.every((one) => one.status === 'passed') && count('passed') > 0,
++      passed: count('passed'),
++      failed: wanted.filter((one) => one.status === 'failed').map((one) => one.fullName.trim()),
++      left: wanted.length - count('passed') - count('failed'),
++    };
++  });
++
++/** Runs jobs two at a time, so that the machine keeps room for the browser. */
++export async function inPairs(jobs) {
++  const results = [];
++  let next = 0;
++  const worker = async () => {
++    while (next < jobs.length) {
++      const index = next++;
++      results[index] = await jobs[index]();
++    }
++  };
++  await Promise.all([worker(), worker()]);
++  return results;
++}
++
++/** Whether a unit-test file stands on the roster of the required check. */
++export const onTheRoster = (t, file) =>
++  readFileSync(t.file('scripts/ci/framework-rosters.json'), 'utf8').includes(JSON.stringify(file));
+-- 
+2.43.0
+
+
+From 2dcc4e87c8ed1ed4b5dcf0071d810d824b6811e6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:49:06 +0000
+Subject: [PATCH 3/3] test(kanji): checks for the Wall as before, the one entry
+ and the one scheduler
+
+Rows W04, E01, E02 and E04 of the kanji scoreboard.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/E01.mjs | 137 +++++++++++++++++++++++++
+ scripts/prototype/kanji-checks/E02.mjs |  47 +++++++++
+ scripts/prototype/kanji-checks/E04.mjs |  72 +++++++++++++
+ scripts/prototype/kanji-checks/W02.mjs |  25 +++--
+ scripts/prototype/kanji-checks/W04.mjs | 103 +++++++++++++++++++
+ 5 files changed, 376 insertions(+), 8 deletions(-)
+ create mode 100644 scripts/prototype/kanji-checks/E01.mjs
+ create mode 100644 scripts/prototype/kanji-checks/E02.mjs
+ create mode 100644 scripts/prototype/kanji-checks/E04.mjs
+ create mode 100644 scripts/prototype/kanji-checks/W04.mjs
+
+diff --git a/scripts/prototype/kanji-checks/E01.mjs b/scripts/prototype/kanji-checks/E01.mjs
+new file mode 100644
+index 000000000..fa51d4409
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/E01.mjs
+@@ -0,0 +1,137 @@
++/** E01 · one-entry. There is one way into the kanji module, `mountKanji({ root, host })`: whoever shows it, Bunki or a
++ * page of its own, says where it goes and which app stands behind it.
++ *
++ * What a change must give this check: one script that exports a function named `mountKanji`, which takes one object with
++ * `root` and `host` and uses both, inside a kanji folder (P01.mjs says which those are); and `bootKanjiPoster` in the
++ * host, which imports that file and calls `mountKanji` with a `root` and the port.
++ * How it could be true for nothing: an entry that nobody uses, or a second door beside it. So every import from outside
++ * the kanji folders into them is read, and each has to point at the entry file. */
++import {
++  appScripts,
++  declarationsOf,
++  declaredIn,
++  HOST,
++  importsOf,
++  inFolder,
++  kanjiFolders,
++  short,
++  some,
++  treeOf,
++  walk,
++} from './source.mjs';
++
++export const ENTRY = 'mountKanji';
++const names = (pattern) => (pattern?.properties ?? []).map((one) => one.key?.name);
++
++/** The files that export the entry. */
++export const entryFiles = (t) =>
++  appScripts(t).filter((path) =>
++    treeOf(t, path).body.some(
++      (one) =>
++        one.type === 'ExportNamedDeclaration' &&
++        (one.declaration
++          ? declarationsOf(t, path).some(
++              ({ name, from }) => name === ENTRY && from === one.loc.start.line,
++            )
++          : !one.source && one.specifiers.some(({ exported }) => exported.name === ENTRY)),
++    ),
++  );
++
++/** Whether a value is put to use: read here for more than handing it on, or handed to a function that reads it. */
++function arrives(t, path, body, name) {
++  let reads = 0;
++  let handed = 0;
++  let taken = 0;
++  walk(body, (one, parent) => {
++    if (one.type === 'Identifier' && one.name === name && parent.type !== 'Property') reads += 1;
++    if (one.type !== 'CallExpression') return;
++    one.arguments.forEach((argument, at) => {
++      if (argument.type !== 'Identifier' || argument.name !== name) return;
++      handed += 1;
++      const next = one.callee.name && declaredIn(t, path, one.callee.name);
++      if (!next) taken += 1; // not a function of the app's own top level: nothing more can be read here
++      const parameter = next?.node.params?.[at];
++      const known = parameter?.left?.name ?? parameter?.name;
++      if (!known) return;
++      let uses = 0;
++      walk(next.node.body, (inner) => {
++        if (inner.type === 'Identifier' && inner.name === known) uses += 1;
++      });
++      if (uses) taken += 1;
++    });
++  });
++  return reads === 0 || reads > handed || taken > 0;
++}
++
++export const check = {
++  id: 'E01',
++  needs: 'source',
++  async run(t) {
++    const folders = kanjiFolders(t);
++    const ways = appScripts(t)
++      .filter((path) => !inFolder(folders, path) && !path.endsWith('/sw.js'))
++      .flatMap((path) =>
++        importsOf(t, path)
++          .filter(({ target }) => target && inFolder(folders, target))
++          .map(({ target, line }) => ({ path, target, line })),
++      );
++    if (!ways.length) throw new Error('nothing in the app starts the kanji module');
++    const today = `the app starts the Wall at ${some(ways.map((one) => `${short(one.path)}:${one.line} with ${short(one.target)}`))}`;
++
++    const entries = entryFiles(t);
++    if (entries.length !== 1)
++      return {
++        ok: false,
++        saw: entries.length
++          ? `${entries.length} files export ${ENTRY}: ${some(entries.map(short))}`
++          : `no file exports ${ENTRY}; ${today}`,
++      };
++    const [entry] = entries;
++    const faults = [];
++    if (!inFolder(folders, entry)) faults.push(`${short(entry)} is outside the kanji folders`);
++
++    const { node } = declarationsOf(t, entry).find(({ name }) => name === ENTRY);
++    const work = node.type === 'FunctionDeclaration' ? node : node.declarations[0].init;
++    const [first] = work?.params ?? [];
++    const taken = first?.type === 'AssignmentPattern' ? first.left : first;
++    const used = new Set();
++    walk(work?.body, (one) => {
++      if (one.type === 'Identifier') used.add(one.name);
++      if (one.type === 'VariableDeclarator' && one.init?.name === taken?.name)
++        for (const name of names(one.id)) used.add(name);
++    });
++    for (const name of ['root', 'host'])
++      if (
++        (taken?.type === 'ObjectPattern' && !names(taken).includes(name)) ||
++        !used.has(name) ||
++        !arrives(t, entry, work.body, name)
++      )
++        faults.push(`${ENTRY} does not take ${name} and use it`);
++    if (work?.params.length !== 1) faults.push(`${ENTRY} does not take one object`);
++
++    const beside = ways.filter(({ target }) => target !== entry);
++    if (beside.length)
++      faults.push(
++        `other ways in: ${some(beside.map((one) => `${short(one.path)}:${one.line} to ${short(one.target)}`))}`,
++      );
++    const boot = declaredIn(t, HOST, 'bootKanjiPoster');
++    let handed = false;
++    let port = false;
++    walk(boot?.node, (one) => {
++      if (one.type !== 'CallExpression') return;
++      if ((one.callee.name ?? one.callee.property?.name) === ENTRY) {
++        const given = names(one.arguments[0]);
++        handed ||= given.includes('root') && given.includes('host');
++      }
++      port ||= one.callee.name === 'posterHost';
++    });
++    if (!handed || !port)
++      faults.push(`bootKanjiPoster does not call ${ENTRY} with a root and the port`);
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `${short(entry)} exports ${ENTRY}({ root, host }), and it is the only file the app starts the Wall with`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/E02.mjs b/scripts/prototype/kanji-checks/E02.mjs
+new file mode 100644
+index 000000000..024680ce7
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/E02.mjs
+@@ -0,0 +1,47 @@
++/** E02 · entry-in-the-offline-lists. A learner who has opened Bunki once can open the Wall without a network: the one file
++ * that starts it, and every script it needs, are on the list the app keeps for offline use.
++ *
++ * What a change must give this check: the entry file of E01, by its path, in the list `EXTRAS` or `SHELL` of
++ * prototypes/corridor/sw.js, where the other files of the Wall stand.
++ * How it could be true for nothing: the path in a comment, or the entry without what it imports. So the list is read as
++ * code, the scripts the entry loads at once have to stand on it too, and tools/sw-shell.test.mjs is run. */
++import { ENTRY, entryFiles } from './E01.mjs';
++import { APP, reached, short, some, treeOf, unitTests, walk } from './source.mjs';
++import { weakened } from './W04.mjs';
++
++const TEST = 'tools/sw-shell.test.mjs';
++
++export const check = {
++  id: 'E02',
++  needs: 'source',
++  async run(t) {
++    const listed = new Set();
++    walk(treeOf(t, `${APP}sw.js`), (node) => {
++      if (node.type === 'ArrayExpression')
++        for (const one of node.elements)
++          if (typeof one?.value === 'string') listed.add(one.value.replace(/^\.\//u, ''));
++    });
++    if (!listed.has('poster/poster.css'))
++      throw new Error('the offline list of sw.js was not found');
++    const [entry, ...more] = entryFiles(t);
++    if (!entry || more.length)
++      return {
++        ok: false,
++        saw: `there is no one entry file: ${more.length ? 'several files export' : 'no file exports'} ${ENTRY}`,
++      };
++    const missing = [...reached(t, [entry], { late: false }).keys()]
++      .map(short)
++      .filter((path) => !listed.has(path));
++    if (missing.length) return { ok: false, saw: `not on the offline list: ${some(missing)}` };
++    const lost = weakened(t, [TEST]);
++    const { ok, passed, failed } = await unitTests(t, TEST);
++    return {
++      ok: ok && !lost.length,
++      saw: lost.length
++        ? lost[0]
++        : ok
++          ? `${short(entry)} and what it loads are on the offline list, and the ${passed} cases of sw-shell pass`
++          : `${short(entry)} is on the offline list, and sw-shell fails: ${some(failed)}`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/E04.mjs b/scripts/prototype/kanji-checks/E04.mjs
+new file mode 100644
+index 000000000..ac87adbad
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/E04.mjs
+@@ -0,0 +1,72 @@
++/** E04 · one-scheduler-untouched. A learner has one memory of each kanji: no kanji file has a scheduler of its own or
++ * works out a due date, and the test that watches over it is the one that watched at the ground.
++ *
++ * It is true from the start and has to stay so for the whole run.
++ * How it could be true for nothing: a test that was opened for one more file. So tools/srs-one-engine.test.mjs is
++ * compared with the ground letter by letter before it is run, and the kanji files are read here once more by the names of
++ * the scheduler's files, also when they reach one by way of another file.
++ * At the ground one line of poster/poster-data.mjs compares a due date with its own clock. It serves only a host without
++ * `getKanjiStanding`, which Bunki's always has, and the test does not see it. The row lets that line be and is false as
++ * soon as there is a second. */
++import {
++  APP,
++  atGround,
++  boundary,
++  git,
++  GROUND,
++  isFile,
++  kanjiScripts,
++  reached,
++  short,
++  some,
++  unitTests,
++} from './source.mjs';
++
++const TEST = 'tools/srs-one-engine.test.mjs';
++const SCHEDULER = /\/(?:srs-days|srs-core|ts-fsrs)\.mjs$/u;
++
++/** Where a file compares a due date with a clock of its own. */
++const ownClock = (path, text) =>
++  text
++    .split('\n')
++    .flatMap((line, at) =>
++      /^(?!\s*(?:\/\/|\*)).*(?:\bdue\w*\)?(?:\.getTime\(\))?\s*<=?\s*(?:now\b|Date\.now\(\))|(?:\bnow|Date\.now\(\))\s*>=?\s*[\w.]*\bdue\w*)/iu.test(
++        line,
++      )
++        ? [`${short(path)}:${at + 1}`]
++        : [],
++    );
++
++export const check = {
++  id: 'E04',
++  needs: 'source',
++  async run(t) {
++    const files = [...new Set([...kanjiScripts(t), ...(boundary(t)?.files ?? [])])].filter(
++      (path) => /\.m?js$/u.test(path) && isFile(t, path),
++    );
++    const faults = [];
++    const same = t.read(TEST) === atGround(t, TEST);
++    if (!same) faults.push(`${TEST} is not the one of the ground`);
++    // the way through the host is W01's: until it is cut, the host itself stands between the Wall and the scheduler
++    const ways = [...reached(t, files, { late: false })].filter(([path]) => SCHEDULER.test(path));
++    if (ways.length)
++      faults.push(
++        `a kanji file reaches the scheduler: ${some(ways.map(([, way]) => way.map(short).join(' > ')))}`,
++      );
++    const own = files.flatMap((path) => ownClock(path, t.read(path)));
++    const before = files.flatMap((path) => ownClock(path, atGround(t, path) ?? ''));
++    if (own.length > before.length)
++      faults.push(`a new place works out by itself what is due: ${some(own)}`);
++    const { ok, passed, failed } = await unitTests(t, TEST);
++    if (!ok) faults.push(`${TEST} fails: ${some(failed)}`);
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `the test is the one of ${git(t, 'rev-parse', '--short=9', GROUND).trim()} and passes (${passed} cases); none of ${files.length} kanji scripts (${short(`${APP}poster`)} and what the paper lists) reaches the scheduler` +
++          (own.length
++            ? `; ${some(own)} keeps a clock of its own for a host that gives no standing, as at the ground`
++            : ''),
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/W02.mjs b/scripts/prototype/kanji-checks/W02.mjs
+index 9e5cb6f78..cc11999f6 100644
+--- a/scripts/prototype/kanji-checks/W02.mjs
++++ b/scripts/prototype/kanji-checks/W02.mjs
+@@ -1,9 +1,9 @@
+ /** W02 · wall-does-not-reach-into-the-sky. The Wall asks the app for the sky instead of taking a global name, so it also
+  * works where there is no sky; "Open in Sky" still flies to a kanji or a word, and the sky still rests behind the Wall.
+  *
+- * What a change must give this check: methods of posterHost() that reach the sky's three acts, `setPaused`, `openWord`
+- * and `openKanji` (their names are free, and one method may serve for more than one act), and their use in the kanji
+- * folders as `host.<name>`.
++ * What a change must give this check: one method of posterHost() or more that reads `window.__SKY__` and carries out, or
++ * hands over, the sky's three acts `setPaused`, `openWord` and `openKanji` (the method's name is free), and its use in
++ * the kanji folders as `host.<name>`.
+  * How it could be true for nothing: the calls go and the buttons with them, or the global is read under another spelling.
+  * So the word `__SKY__` may stand nowhere in the code of a kanji file, not even in a string, and each of the three acts
+  * has to be behind a method of the port that the Wall uses. */
+@@ -20,6 +20,15 @@ import {
+ 
+ const ACTS = ['setPaused', 'openWord', 'openKanji'];
+ 
++/** Every name a file calls something by: `sky.openWord` speaks of openWord. */
++const spokenIn = (t, path) => {
++  const names = new Set();
++  walk(treeOf(t, path), (node) => {
++    if (node.type === 'MemberExpression' && !node.computed) names.add(node.property.name);
++  });
++  return names;
++};
++
+ export const check = {
+   id: 'W02',
+   needs: 'source',
+@@ -40,13 +49,13 @@ export const check = {
+       });
+       return [...lines].map((line) => `${short(path)}:${line}`);
+     });
+-    const port = portOf(t).map(([name, body, path]) => [name, namesBehind(t, body, path)]);
++    const doors = portOf(t)
++      .map(([name, body, path]) => [name, namesBehind(t, body, path)])
++      .filter(([name, names]) => names.has('__SKY__') && usesOfPort(t, files, name).length);
+     const lost = ACTS.filter(
+       (act) =>
+-        !port.some(
+-          ([name, names]) =>
+-            names.has('__SKY__') && names.has(act) && usesOfPort(t, files, name).length,
+-        ),
++        !doors.some(([, names]) => names.has(act)) &&
++        !(doors.length && files.some((path) => spokenIn(t, path).has(act))),
+     );
+     return {
+       ok: !places.length && !lost.length,
+diff --git a/scripts/prototype/kanji-checks/W04.mjs b/scripts/prototype/kanji-checks/W04.mjs
+new file mode 100644
+index 000000000..b603e9105
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/W04.mjs
+@@ -0,0 +1,103 @@
++/** W04 · wall-works-as-before. The Wall lost its ties to the host and nothing a learner does on it changed: every case
++ * that was written for it before still stands and passes, the owner's must that the level slider moves the Wall (M10)
++ * among them.
++ *
++ * It is true only after W01, W02 and W03 are: before that nothing has been cut and "as before" says nothing.
++ * "Unchanged" is read as: every case and every assertion of the ground is still in the file (same-tests.mjs), and cases
++ * may be added. What prepares a case may change, because it has to: tools/poster-visit.test.mjs gives the Wall its sky as
++ * `window.__SKY__` today, and after W02 it has to hand it over through the port.
++ * How it could be true for nothing: tests that no longer ask for the old thing, or that are switched off. So the files are
++ * compared with the ground, and then run: 16 files whole, and of tools/level-window.test.mjs the cases on the app (the
++ * cases with planted faults prove the tool, not the Wall, and take half a minute more). */
++import { lostDemands } from './same-tests.mjs';
++import {
++  atGround,
++  git,
++  GROUND,
++  inPairs,
++  isFile,
++  nodeTests,
++  once,
++  some,
++  unitTests,
++} from './source.mjs';
++import { check as W01 } from './W01.mjs';
++import { check as W02 } from './W02.mjs';
++import { check as W03 } from './W03.mjs';
++
++const RAILS = 'scripts/ci/poster-rails.node.mjs';
++const LEVEL = 'tools/level-window.test.mjs';
++const ON_THE_APP = '^the level is a window (?!planted)';
++
++/** The Wall's test files at the ground: 15 of its own, the owner's musts, the level's window and the rails. */
++const wallTests = (t) =>
++  once(t, 'wall tests', () => {
++    const own = git(t, 'ls-tree', '--name-only', GROUND, 'tools/')
++      .split('\n')
++      .filter((path) => /^tools\/poster-[\w-]+\.test\.mjs$/u.test(path));
++    if (own.length !== 15) throw new Error(`the ground has ${own.length} test files of the Wall`);
++    return ['tools/musts.test.mjs', LEVEL, ...own, RAILS];
++  });
++
++/** Row E01 gives the way into the Wall its new name; a test that names it means the same thing by either. */
++const oneName = (text) => text.replace(/\bmountKanjiPoster\b/gu, 'mountKanji');
++
++/** Which of some test files lost a demand since the ground, in words. */
++export const weakened = (t, files) =>
++  files.flatMap((file) => {
++    if (!isFile(t, file)) return [`${file} is gone`];
++    const [before, now] = [atGround(t, file), t.read(file)].map(oneName);
++    const { lost } = lostDemands(before, now);
++    return lost.length ? [`${file} lost ${lost.length}: ${some(lost, 2)}`] : [];
++  });
++
++/** Runs test files and names what does not pass. */
++export async function runTests(t, files) {
++  const results = await inPairs(
++    files.map((file) => async () => {
++      if (file.endsWith('.node.mjs')) {
++        const run = await nodeTests(t, file);
++        const bad = run.code !== 0 || !run.pass || run.skipped || run.todo;
++        return { passed: run.pass ?? 0, bad: bad ? [file] : [] };
++      }
++      const run = await unitTests(t, file, file === LEVEL ? ON_THE_APP : '');
++      const old = (atGround(t, file).match(/\b(?:test|it)\.todo\(/gu) ?? []).length;
++      if (run.ok && run.left <= old) return { passed: run.passed, bad: [] };
++      return { passed: run.passed, bad: [`${file} (${some(run.failed, 2) || 'cases left out'})`] };
++    }),
++  );
++  return {
++    passed: results.reduce((sum, one) => sum + one.passed, 0),
++    bad: results.flatMap((one) => one.bad),
++  };
++}
++
++export const check = {
++  id: 'W04',
++  needs: 'source',
++  async run(t) {
++    const cut = await Promise.all([W01, W02, W03].map(async (one) => [one.id, await one.run(t)]));
++    const open = cut.filter(([, { ok }]) => !ok).map(([id]) => id);
++    const files = wallTests(t);
++    const lost = weakened(t, files);
++    if (open.length || lost.length)
++      return {
++        ok: false,
++        saw: [
++          open.length && `the ties are not cut yet (${open.join(', ')} false)`,
++          lost.length
++            ? `${lost.length} test files demand less than before: ${some(lost, 2)}`
++            : `the ${files.length} test files of the Wall still demand all they did`,
++        ]
++          .filter(Boolean)
++          .join('; '),
++      };
++    const { passed, bad } = await runTests(t, files);
++    return {
++      ok: !bad.length,
++      saw: bad.length
++        ? `${bad.length} of ${files.length} test files do not pass: ${some(bad, 3)}`
++        : `the ties are cut, and the ${files.length} test files of the Wall pass with every demand they had (${passed} cases)`,
++    };
++  },
++};
+-- 
+2.43.0
+

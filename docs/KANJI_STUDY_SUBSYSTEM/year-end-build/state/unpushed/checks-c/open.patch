@@ -1,0 +1,1476 @@
+diff --git a/scripts/prototype/kanji-checks/A01.mjs b/scripts/prototype/kanji-checks/A01.mjs
+new file mode 100644
+index 000000000..c61c153ae
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/A01.mjs
+@@ -0,0 +1,53 @@
++/** A01 · kanji-address-opens-the-door. A learner can keep the kanji module on the home screen or send it to a friend: the
++ * address `?room=kanji` opens Bunki with the Wall standing, and nothing has to be pressed on the way.
++ *
++ * What a change must give this check: that address, `room` being a name the start of the app already treats as a place;
++ * and a row in prototypes/corridor/whats-new.mjs whose `go` is that address, which arrives with no press
++ * (`arrive: { show: true }`) and lands on the open Wall. The preview gate presses that row in Chromium and in WebKit, so
++ * the row is what proves the address on an iPhone's engine; here it is opened in Chromium.
++ * How it could be true for nothing, and what stands against that: an address that opens the first screen or an empty
++ * Wall. So the Wall has to cover the phone, and a press on it has to open a kanji. */
++/* global URLSearchParams, document */
++import { wallShows } from './lib.mjs';
++import { pressWall } from './wall.mjs';
++
++export const ADDRESS = '?room=kanji';
++
++/** Opens the address for a new learner; says what stands there when it is not the Wall. */
++export async function openAddress(t) {
++  const visit = await t.open({ go: ADDRESS });
++  if (await wallShows(visit.page, 12_000)) return visit;
++  const place = await visit.page.evaluate(() => document.body.dataset.view);
++  return { ...visit, instead: `${ADDRESS} opens no Wall; it leads to "${place}"` };
++}
++
++export const check = {
++  id: 'A01',
++  needs: 'browser',
++  async run(t) {
++    const { page, errors, instead } = await openAddress(t);
++    if (instead) return { ok: false, saw: instead };
++    const kanji = await pressWall(page);
++    if (!kanji)
++      return { ok: false, saw: `${ADDRESS} opens a Wall on which a press opens no kanji` };
++    await t.shot(page);
++    if (errors.length)
++      return { ok: false, saw: `${ADDRESS} opens the Wall with a fault: ${errors[0]}` };
++    const { ROWS } = await t.load('prototypes/corridor/whats-new.mjs');
++    const row = ROWS.find(
++      ({ go, arrive, land }) =>
++        new URLSearchParams(go).get('room') === 'kanji' &&
++        arrive?.show === true &&
++        /#bunki-poster-root/u.test(land?.see ?? ''),
++    );
++    return row
++      ? {
++          ok: true,
++          saw: `${ADDRESS} opens the Wall, ${kanji} opens on it, and "${row.en}" takes it to both engines`,
++        }
++      : {
++          ok: false,
++          saw: `${ADDRESS} opens the Wall, but no row of What's new takes it to WebKit`,
++        };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/A02.mjs b/scripts/prototype/kanji-checks/A02.mjs
+new file mode 100644
+index 000000000..7336b824d
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/A02.mjs
+@@ -0,0 +1,47 @@
++/** A02 · address-keeps-its-place. Whoever reloads the kanji address, or comes back from a kanji page opened there, stands
++ * at the Wall again.
++ *
++ * What a change must give this check: the address of row A01, and the Wall's own button to a kanji's page
++ * (`data-act="open-page"`).
++ * How it could be true for nothing, and what stands against that: a reload that shows the first screen with the Wall's
++ * address, or a Back that leaves the app. So the Wall has to cover the phone after the reload, and the page that opens
++ * has to be the page of the kanji that was pressed. */
++/* global document, history */
++import { ADDRESS, openAddress } from './A01.mjs';
++import { comes, wallShows } from './lib.mjs';
++import { pressWall } from './wall.mjs';
++
++export const check = {
++  id: 'A02',
++  needs: 'browser',
++  async run(t) {
++    const { page, instead } = await openAddress(t);
++    if (instead) return { ok: false, saw: `${instead}, so there is no place to keep` };
++    await page.reload({ waitUntil: 'load' });
++    if (!(await wallShows(page, 20_000)))
++      return { ok: false, saw: `a reload at ${ADDRESS} shows the Wall no more` };
++    const kanji = await pressWall(page);
++    if (!kanji) throw new Error('a press on the Wall opened no kanji');
++    await page.locator('#bunki-poster-root [data-act="open-page"]').tap();
++    const shown = await comes(
++      page,
++      (one) => {
++        const sheet = document.querySelector('#sheet');
++        return !!sheet?.getClientRects().length && sheet.innerText.includes(one);
++      },
++      kanji,
++    );
++    if (!shown) throw new Error(`the page of ${kanji} did not open from the Wall`);
++    await page.evaluate(() => history.back());
++    if (!(await wallShows(page)))
++      return {
++        ok: false,
++        saw: `Back from the page of ${kanji} does not lead to the Wall it was opened from`,
++      };
++    await t.shot(page);
++    return {
++      ok: true,
++      saw: `after a reload the Wall stands at ${ADDRESS} again, and Back from the page of ${kanji} leads to it`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/A03.mjs b/scripts/prototype/kanji-checks/A03.mjs
+new file mode 100644
+index 000000000..9767fbd8f
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/A03.mjs
+@@ -0,0 +1,60 @@
++/** A03 · address-opens-offline. With no network at all, the kanji address still opens the Wall for a learner whose phone
++ * has kept Bunki.
++ *
++ * What a change must give this check: the address of row A01. Everything the Wall needs has to be among the files that
++ * sw.js keeps when it is installed.
++ * How it could be true for nothing, and what stands against that: a page that was visited before has its files in the
++ * browser's own memory, and a machine that is only told to be offline may still reach its server. So the worker is
++ * installed from an empty page, Bunki is opened for the very first time afterwards, and by then the server is gone. */
++/* global document, navigator */
++import { createRequire } from 'node:module';
++import { ADDRESS } from './A01.mjs';
++import { wallShows } from './lib.mjs';
++import { pressWall } from './wall.mjs';
++
++export const check = {
++  id: 'A03',
++  needs: 'browser',
++  async run(t) {
++    const { startStaticHost } = createRequire(import.meta.url)(
++      '../../../prototypes/bunki-desktop/lib/static-host.cjs',
++    );
++    const host = await startStaticHost({ site: t.site, port: 0 });
++    let gone = false;
++    try {
++      const origin = host.origin.replace(/\/?$/u, '/');
++      const { page, context } = await t.bare('installs-the-worker.html', '', origin);
++      await page.evaluate(async () => {
++        await navigator.serviceWorker.register('sw.js');
++        await navigator.serviceWorker.ready;
++      });
++      await page.close();
++      await host.close();
++      gone = true;
++      const first = await context.newPage();
++      first.setDefaultTimeout(20_000);
++      await first.goto(`${origin}${ADDRESS}`, { waitUntil: 'load' });
++      await first.waitForFunction(() => document.body.dataset.ready === '1', null, {
++        timeout: 60_000,
++      });
++      if (!(await wallShows(first, 12_000))) {
++        const place = await first.evaluate(() => document.body.dataset.view);
++        return {
++          ok: false,
++          saw: `without a network ${ADDRESS} opens Bunki at "${place}" and no Wall`,
++        };
++      }
++      const kanji = await pressWall(first);
++      await t.shot(first);
++      await context.close();
++      return kanji
++        ? {
++            ok: true,
++            saw: `with the server gone, ${ADDRESS} opens the Wall, and ${kanji} opens on it`,
++          }
++        : { ok: false, saw: 'without a network the Wall stands, but a press on it opens no kanji' };
++    } finally {
++      if (!gone) await host.close();
++    }
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/E01.mjs b/scripts/prototype/kanji-checks/E01.mjs
+new file mode 100644
+index 000000000..fa51d4409
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/E01.mjs
+@@ -0,0 +1,137 @@
++/** E01 · one-entry. There is one way into the kanji module, `mountKanji({ root, host })`: whoever shows it, Bunki or a
++ * page of its own, says where it goes and which app stands behind it.
++ *
++ * What a change must give this check: one script that exports a function named `mountKanji`, which takes one object with
++ * `root` and `host` and uses both, inside a kanji folder (P01.mjs says which those are); and `bootKanjiPoster` in the
++ * host, which imports that file and calls `mountKanji` with a `root` and the port.
++ * How it could be true for nothing: an entry that nobody uses, or a second door beside it. So every import from outside
++ * the kanji folders into them is read, and each has to point at the entry file. */
++import {
++  appScripts,
++  declarationsOf,
++  declaredIn,
++  HOST,
++  importsOf,
++  inFolder,
++  kanjiFolders,
++  short,
++  some,
++  treeOf,
++  walk,
++} from './source.mjs';
++
++export const ENTRY = 'mountKanji';
++const names = (pattern) => (pattern?.properties ?? []).map((one) => one.key?.name);
++
++/** The files that export the entry. */
++export const entryFiles = (t) =>
++  appScripts(t).filter((path) =>
++    treeOf(t, path).body.some(
++      (one) =>
++        one.type === 'ExportNamedDeclaration' &&
++        (one.declaration
++          ? declarationsOf(t, path).some(
++              ({ name, from }) => name === ENTRY && from === one.loc.start.line,
++            )
++          : !one.source && one.specifiers.some(({ exported }) => exported.name === ENTRY)),
++    ),
++  );
++
++/** Whether a value is put to use: read here for more than handing it on, or handed to a function that reads it. */
++function arrives(t, path, body, name) {
++  let reads = 0;
++  let handed = 0;
++  let taken = 0;
++  walk(body, (one, parent) => {
++    if (one.type === 'Identifier' && one.name === name && parent.type !== 'Property') reads += 1;
++    if (one.type !== 'CallExpression') return;
++    one.arguments.forEach((argument, at) => {
++      if (argument.type !== 'Identifier' || argument.name !== name) return;
++      handed += 1;
++      const next = one.callee.name && declaredIn(t, path, one.callee.name);
++      if (!next) taken += 1; // not a function of the app's own top level: nothing more can be read here
++      const parameter = next?.node.params?.[at];
++      const known = parameter?.left?.name ?? parameter?.name;
++      if (!known) return;
++      let uses = 0;
++      walk(next.node.body, (inner) => {
++        if (inner.type === 'Identifier' && inner.name === known) uses += 1;
++      });
++      if (uses) taken += 1;
++    });
++  });
++  return reads === 0 || reads > handed || taken > 0;
++}
++
++export const check = {
++  id: 'E01',
++  needs: 'source',
++  async run(t) {
++    const folders = kanjiFolders(t);
++    const ways = appScripts(t)
++      .filter((path) => !inFolder(folders, path) && !path.endsWith('/sw.js'))
++      .flatMap((path) =>
++        importsOf(t, path)
++          .filter(({ target }) => target && inFolder(folders, target))
++          .map(({ target, line }) => ({ path, target, line })),
++      );
++    if (!ways.length) throw new Error('nothing in the app starts the kanji module');
++    const today = `the app starts the Wall at ${some(ways.map((one) => `${short(one.path)}:${one.line} with ${short(one.target)}`))}`;
++
++    const entries = entryFiles(t);
++    if (entries.length !== 1)
++      return {
++        ok: false,
++        saw: entries.length
++          ? `${entries.length} files export ${ENTRY}: ${some(entries.map(short))}`
++          : `no file exports ${ENTRY}; ${today}`,
++      };
++    const [entry] = entries;
++    const faults = [];
++    if (!inFolder(folders, entry)) faults.push(`${short(entry)} is outside the kanji folders`);
++
++    const { node } = declarationsOf(t, entry).find(({ name }) => name === ENTRY);
++    const work = node.type === 'FunctionDeclaration' ? node : node.declarations[0].init;
++    const [first] = work?.params ?? [];
++    const taken = first?.type === 'AssignmentPattern' ? first.left : first;
++    const used = new Set();
++    walk(work?.body, (one) => {
++      if (one.type === 'Identifier') used.add(one.name);
++      if (one.type === 'VariableDeclarator' && one.init?.name === taken?.name)
++        for (const name of names(one.id)) used.add(name);
++    });
++    for (const name of ['root', 'host'])
++      if (
++        (taken?.type === 'ObjectPattern' && !names(taken).includes(name)) ||
++        !used.has(name) ||
++        !arrives(t, entry, work.body, name)
++      )
++        faults.push(`${ENTRY} does not take ${name} and use it`);
++    if (work?.params.length !== 1) faults.push(`${ENTRY} does not take one object`);
++
++    const beside = ways.filter(({ target }) => target !== entry);
++    if (beside.length)
++      faults.push(
++        `other ways in: ${some(beside.map((one) => `${short(one.path)}:${one.line} to ${short(one.target)}`))}`,
++      );
++    const boot = declaredIn(t, HOST, 'bootKanjiPoster');
++    let handed = false;
++    let port = false;
++    walk(boot?.node, (one) => {
++      if (one.type !== 'CallExpression') return;
++      if ((one.callee.name ?? one.callee.property?.name) === ENTRY) {
++        const given = names(one.arguments[0]);
++        handed ||= given.includes('root') && given.includes('host');
++      }
++      port ||= one.callee.name === 'posterHost';
++    });
++    if (!handed || !port)
++      faults.push(`bootKanjiPoster does not call ${ENTRY} with a root and the port`);
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `${short(entry)} exports ${ENTRY}({ root, host }), and it is the only file the app starts the Wall with`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/E03.mjs b/scripts/prototype/kanji-checks/E03.mjs
+new file mode 100644
+index 000000000..463a74115
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/E03.mjs
+@@ -0,0 +1,132 @@
++/** E03 · entry-mounts-on-a-stand-in-host. The kanji module needs nothing of Bunki but its port: in a page where Bunki is
++ * not, its entry shows the Wall, and a press on a kanji opens that kanji.
++ *
++ * What a change must give this check: the entry that row E01 asks for, one file that exports `mountKanji({ root, host })`.
++ * What it gives back may be awaited and may have an `open()`; when the Wall does not stand by itself, `open()` is called.
++ * How it could be true for nothing, and what stands against that: an entry that mounts an empty box, or one that quietly
++ * fetches the host. So the page has only an empty element, every file it asks for is looked at, the host is an object
++ * with the port's names and no other, and three kanji are pressed on the Wall, each of which has to open with its own
++ * reading. */
++/* global URL, document, fetch, requestAnimationFrame, window */
++import { portOf, short, some } from './source.mjs';
++import { entryFiles } from './E01.mjs';
++import { comes } from './lib.mjs';
++import { pressWall } from './wall.mjs';
++
++const PAGE = 'kanji-stand-in-page.html';
++
++/** Runs in the page. A host with the port's methods and nothing behind them but the kanji themselves. */
++async function mount({ entry, port, facts }) {
++  const { kanji } = await (await fetch(facts)).json();
++  const nothing = { kept: false, started: false, suspended: false, srs: null, servableDue: false };
++  const answers = {
++    getAllKanji: () => kanji,
++    getRadInfo: () => ({}),
++    getAllWords: () => ({}),
++    getWordCount: () => 0,
++    getWordsForKanji: () => [],
++    getKanjiStanding: () => nothing,
++    findReadingDistractors: () => [],
++    isKept: () => false,
++    lightStarInFsrs: async () => false,
++  };
++  const foreign = (window.__askedBesideThePort = []);
++  const host = new Proxy(
++    Object.fromEntries(port.map((name) => [name, answers[name] ?? (() => null)])),
++    {
++      get(methods, name) {
++        if (typeof name === 'string' && !(name in methods) && !['then', 'toJSON'].includes(name))
++          foreign.push(name);
++        return methods[name];
++      },
++    },
++  );
++  const { mountKanji } = await import(entry);
++  const wall = await mountKanji({ root: document.getElementById('kanji'), host });
++  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
++  const stands = () => {
++    const box = document.querySelector('#kanji canvas, body canvas')?.getBoundingClientRect();
++    return !!box && box.width > 200 && box.height > 200;
++  };
++  if (!stands()) await wall?.open?.();
++}
++
++/** Opens one kanji of the Wall, gives it when its panel tells a meaning and a reading, and lays the panel away. */
++async function openOne(page, across, down) {
++  const kanji = await pressWall(page, across, down);
++  if (!kanji) return null;
++  const told = await comes(page, () => {
++    const says = (part) => document.querySelector(`[data-el="${part}"]`)?.innerText ?? '';
++    return /[\u3041-\u30ff]/u.test(says('d-read')) && /[a-z]/iu.test(says('d-mean'));
++  });
++  if (!told) return null;
++  await page.locator('[data-act="close-detail"]').tap();
++  await page.locator('[data-el="detail"]').waitFor({ state: 'hidden' });
++  return kanji;
++}
++
++export const check = {
++  id: 'E03',
++  needs: 'browser',
++  async run(t) {
++    const entries = entryFiles(t);
++    if (entries.length !== 1)
++      return {
++        ok: false,
++        saw: entries.length
++          ? `${entries.length} files export mountKanji, so there is no one entry to mount`
++          : 'no file exports mountKanji, so the Wall cannot be mounted without Bunki',
++      };
++    const [entry] = entries;
++    const { page, context, errors } = await t.bare(PAGE, '<div id="kanji"></div>');
++    const asked = [];
++    page.on('request', (request) =>
++      asked.push(new URL(request.url()).pathname.replace(/^\//u, '')),
++    );
++    try {
++      await page.evaluate(mount, {
++        entry: `/${short(entry)}`,
++        port: portOf(t).map(([name]) => name),
++        facts: '/data/share_alike/kanji.json',
++      });
++    } catch (error) {
++      return {
++        ok: false,
++        saw: `${short(entry)} does not mount in a page without Bunki: ${String(error.message).split('\n')[0].slice(0, 200)}`,
++      };
++    }
++    const faults = [];
++    if (asked.includes('corridor.js')) faults.push('it fetches corridor.js');
++    const opened = [];
++    if (!(await page.locator('canvas:visible').count())) faults.push('no Wall is drawn');
++    else {
++      // three places in the upper half of the sheet, where kanji stand in every order of the Wall
++      for (const [across, down] of [
++        [0.3, 0.3],
++        [0.5, 0.4],
++        [0.7, 0.5],
++      ]) {
++        const kanji = await openOne(page, across, down);
++        if (!kanji) {
++          faults.push(`a press on the Wall opens no kanji (after ${opened.length})`);
++          break;
++        }
++        opened.push(kanji);
++      }
++      if (new Set(opened).size < opened.length)
++        faults.push(`the same kanji opened twice: ${opened.join(' ')}`);
++      if (!faults.length) await t.shot(page);
++    }
++    const beside = await page.evaluate(() => [...new Set(window.__askedBesideThePort)]);
++    if (beside.length)
++      faults.push(`it asks the host for ${some(beside)}, which the port does not have`);
++    if (errors.length) faults.push(`page errors: ${some(errors)}`);
++    await context.close();
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? faults.join('; ')
++        : `${short(entry)} shows the Wall in a page without Bunki, on ${portOf(t).length} methods of a stand-in host, and ${opened.join(' ')} open`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/L01.mjs b/scripts/prototype/kanji-checks/L01.mjs
+new file mode 100644
+index 000000000..0fda630f5
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/L01.mjs
+@@ -0,0 +1,200 @@
++/* global window */
++/** L01 · one-total-per-named-set. A learner meets totals of kanji on Me, in the finder and on the Wall. Each of them says
++ * which kanji it counts, and the same kanji are counted the same everywhere.
++ *
++ * What a change must give this check: on Me a line about kanji with "so many of so many"; in the finder the list by
++ * Kanken level, with `data-kdx-kk` on each level and `data-kdx-count` on the line that says how many there are; on the
++ * Wall the menu of its sets and the levels in its index. How the parts of the app share the count is left open. What
++ * the seed calls one table is looked at from both ends: equal numbers on the three screens, and no script that has such
++ * a total written into it by hand.
++ * How it could be true for nothing, and what stands against that: totals that are simply gone, or equal numbers that are
++ * both wrong. So each screen has to state them, and the check counts the data files for itself. The exam's own official
++ * totals ("cum. 2,136", from `officialCum`) are another thing than the kanji Bunki holds, and are left alone. */
++import { learner } from './learner.mjs';
++import { APP, appScripts, short, some, treeOf, walk } from './source.mjs';
++import { openWall } from './wall.mjs';
++
++const LEVELS = '10級 9級 8級 7級 6級 5級 4級 3級 準2級 2級 準1級 1級'.split(' ');
++/** The names a set goes by, in the order they are looked for. */
++const SETS = [
++  ['Jōyō', /j[oō]y[oō]|常用/iu],
++  ['Kodansha', /kkld|kodansha|講談社/iu],
++  ['Kanken', /kanken|漢検|kentei/iu],
++  ['all kanji', /\ball\b|全体|すべて/iu],
++];
++const nameIn = (text) => SETS.find(([, words]) => words.test(text))?.[0] ?? null;
++const number = (text) => Number(String(text).replace(/[,，]/gu, ''));
++const said = (n) => n.toLocaleString('en-US');
++
++/** The sets as the data files hold them: the Wall's kanji with their levels, and the Kodansha numbers beside them. */
++function counted(t) {
++  const { wall } = t.json(`${APP}sky/star7/wall.json`);
++  const kkld = Object.keys(t.json(`${APP}data/share_alike/kkld.json`).entries);
++  const chars = [...wall.chars];
++  const known = new Set(chars);
++  const level = (i) => LEVELS[(wall.tiers[i] || LEVELS.length) - 1];
++  const sets = new Map(LEVELS.map((name) => [name, 0]));
++  chars.forEach((_, i) => sets.set(level(i), sets.get(level(i)) + 1));
++  sets.set('Kanken', chars.length);
++  sets.set(
++    'Jōyō',
++    LEVELS.slice(0, 10).reduce((sum, name) => sum + sets.get(name), 0),
++  );
++  sets.set('Kodansha', kkld.length);
++  sets.set('all kanji', chars.length + kkld.filter((c) => !known.has(c)).length);
++  return sets;
++}
++
++/** Me's line about kanji: the set it names and the total it gives. */
++async function onMe(t) {
++  const { page, context } = await t.open({ go: '?room=me', record: learner({ due: '音海' }) });
++  const lines = page.locator('.me-hz').filter({ hasText: /kanji|漢字/iu });
++  await lines.first().waitFor();
++  const found = [];
++  for (const text of await lines.allInnerTexts()) {
++    const total = /\/\s*([\d,]+)/u.exec(text)?.[1];
++    if (total) found.push([text.split('\n')[0].trim(), nameIn(text.split('\n')[0]), number(total)]);
++  }
++  await t.shot(page, 'me');
++  await context.close();
++  return found;
++}
++
++/** The finder's levels, each with the number of kanji it says it has. */
++async function inFinder(t) {
++  const { page, press, context } = await t.open({ go: '?room=search' });
++  await press('#words-kanji');
++  await page.locator('.kdx-lenses').waitFor();
++  await page
++    .locator('.kdx-lens')
++    .filter({ hasText: /by level|漢検/iu })
++    .first()
++    .tap();
++  const chips = page.locator('[data-kdx-kk]');
++  await chips.first().waitFor();
++  const names = await chips.evaluateAll((list) => list.map((chip) => chip.dataset.kdxKk));
++  const found = new Map();
++  for (const name of names.filter((one) => LEVELS.includes(one))) {
++    const chip = page.locator(`[data-kdx-kk="${name}"]`);
++    if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.tap();
++    await page.locator(`[data-kdx-kk="${name}"][aria-pressed="true"]`).waitFor();
++    found.set(
++      name,
++      number(await page.locator('[data-kdx-count]').first().getAttribute('data-kdx-count')),
++    );
++  }
++  await t.shot(page, 'finder');
++  await context.close();
++  return found;
++}
++
++/** The Wall's sets and its levels, each with its number. */
++async function onTheWall(t) {
++  const { page, context } = await openWall(t);
++  const root = page.locator('#bunki-poster-root');
++  // the full set of kanji is fetched after the Wall stands: its number says when it is there
++  await page
++    .waitForFunction(() => window.__BUNKI_POSTER__?.data?.hasFullKanken ?? true, null, {
++      timeout: 15_000,
++    })
++    .catch(() => {});
++  const found = new Map();
++  const unnamed = [];
++  await root.locator('[data-pop="scope"]').tap();
++  const sets = root.locator('[data-el="pop-scope"] .kp-pop-item');
++  await sets.first().waitFor();
++  for (const text of await sets.allInnerTexts()) {
++    const lines = text
++      .split('\n')
++      .map((line) => line.trim())
++      .filter(Boolean);
++    const total = lines.find((line) => /^[\d,]+$/u.test(line));
++    if (!total) continue;
++    const name = nameIn(lines[0]);
++    if (name) found.set(name, number(total));
++    else unnamed.push(lines[0]);
++    // "5,477 Kanken + 140 KKLD-only": a set that is named in passing counts as well
++    const kanken = /([\d,]+)\s*Kanken|漢検\s*([\d,]+)/u.exec(lines.slice(1).join(' '));
++    if (kanken) found.set('Kanken', number(kanken[1] ?? kanken[2]));
++  }
++  await t.shot(page, 'wall');
++  await root.locator('[data-pop="filter"]').tap();
++  await root.locator('[data-ftab="grades"]').tap();
++  const levels = root.locator('[data-el="pop-filter"] .kp-pop-item');
++  await levels.first().waitFor();
++  for (const text of await levels.allInnerTexts()) {
++    const name = /\((準?\d+級)\)/u.exec(text)?.[1];
++    const total =
++      name && /([\d,]+)(?:\s*·|\s*$)/u.exec(text.slice(text.indexOf(name) + name.length + 1))?.[1];
++    if (total) found.set(name, number(total));
++  }
++  await context.close();
++  return { found, unnamed };
++}
++
++/** Scripts of the app with one of these totals in a text of theirs. */
++function writtenByHand(t, totals) {
++  const written = new RegExp(
++    `(?<![\\d,.])(?:${totals.flatMap((n) => [String(n), said(n)]).join('|')})(?![\\d,])`,
++    'u',
++  );
++  const found = [];
++  for (const path of appScripts(t)) {
++    // only texts a person can read count, not the big tables of data that some scripts carry
++    walk(treeOf(t, path), (node, parent) => {
++      const text =
++        node.type === 'Literal'
++          ? node.value
++          : node.type === 'TemplateElement'
++            ? node.value.cooked
++            : null;
++      if (typeof text !== 'string' || text.length > 2_000 || !written.test(text)) return;
++      if (parent?.type === 'Property' && parent.key.name === 'officialCum') return;
++      found.push(`${short(path)}:${node.loc.start.line}`);
++    });
++  }
++  return [...new Set(found)];
++}
++
++export const check = {
++  id: 'L01',
++  needs: 'browser',
++  async run(t) {
++    const truth = counted(t);
++    const faults = [];
++    const compare = (where, name, shown) => {
++      if (shown !== truth.get(name))
++        faults.push(
++          `${where} says ${said(shown)} for ${name}, the data holds ${said(truth.get(name))}`,
++        );
++    };
++    const me = await onMe(t);
++    if (!me.length) faults.push('Me gives no total of kanji');
++    for (const [line, name, total] of me) {
++      if (name) compare(`Me ("${line}")`, name, total);
++      else faults.push(`Me's line "${line}" does not say which kanji it counts`);
++    }
++    const [finder, wall] = [await inFinder(t), await onTheWall(t)];
++    if (finder.size < LEVELS.length)
++      faults.push(`the finder counts ${finder.size} of the 12 Kanken levels`);
++    for (const [name, total] of finder) compare('the finder', name, total);
++    for (const name of [...LEVELS, 'Jōyō', 'Kodansha', 'all kanji']) {
++      if (wall.found.has(name)) compare('the Wall', name, wall.found.get(name));
++      else faults.push(`the Wall gives no number for ${name}`);
++    }
++    if (wall.found.has('Kanken')) compare('the Wall', 'Kanken', wall.found.get('Kanken'));
++    if (wall.unnamed.length)
++      faults.push(`the Wall counts a set without a known name: ${some(wall.unnamed)}`);
++    const big = [
++      ...new Set(['Kanken', 'Jōyō', 'Kodansha', 'all kanji'].map((name) => truth.get(name))),
++    ];
++    const typed = writtenByHand(t, big);
++    if (typed.length) faults.push(`a total is written into the code by hand in ${some(typed)}`);
++    return {
++      ok: !faults.length,
++      saw: faults.length
++        ? some(faults, 3)
++        : `Me, the finder and the Wall give the same totals as the data: ${said(truth.get('Jōyō'))} Jōyō, ${said(truth.get('Kanken'))} Kanken, ${said(truth.get('all kanji'))} in all, and all 12 levels`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/learner.mjs b/scripts/prototype/kanji-checks/learner.mjs
+new file mode 100644
+index 000000000..3bde8dab7
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/learner.mjs
+@@ -0,0 +1,63 @@
++/** Invented learners for the browser rows. Nothing here comes from a real record. The shapes are the ones the app's own
++ * reader accepts: a saved row `{ t, id, label, ts, started }`, and a card in `srs` under `<t>:<id>`. */
++import '../../../tools/one-clock.mjs';
++
++const DAY = 24 * 3600e3;
++
++/** A card answered `ago` days before its due date, which lies `late` days in the past (or, negative, in the future). */
++function reviewCard(now, late, ago = 5) {
++  return {
++    due: new Date(now - late * DAY).toISOString(),
++    stability: ago,
++    difficulty: 5,
++    elapsed_days: 0,
++    scheduled_days: ago,
++    learning_steps: 0,
++    reps: 3,
++    lapses: 0,
++    state: 2,
++    last_review: new Date(now - (late + ago) * DAY).toISOString(),
++  };
++}
++
++const items = (list, t) => [...list].map((one) => (typeof one === 'string' ? { t, id: one } : one));
++
++/** A learner's record.
++ *  due        kanji whose review day has come
++ *  later      kanji with a review day in ten days
++ *  fresh      kanji started and never yet answered (a new card)
++ *  saved      kanji saved and not started: no card, nothing waits
++ *  resting    kanji whose day has come but which the learner let rest
++ *  dueWords, freshWords   the same for words
++ *  more       other roots of the record, laid over it */
++export function learner({
++  due = '',
++  later = '',
++  fresh = '',
++  saved = '',
++  resting = '',
++  dueWords = [],
++  freshWords = [],
++  more = {},
++} = {}) {
++  const now = Date.now();
++  const taken = [];
++  const srs = {};
++  const suspended = {};
++  const add = (row, card, started = true) => {
++    const ts = now - 30 * DAY + taken.length * 1000;
++    taken.push({ ...row, label: row.id, ts, ...(started ? { started: ts } : {}) });
++    if (card) srs[`${row.t}:${row.id}`] = card;
++  };
++  items(due, 'kanji').forEach((row, i) => add(row, reviewCard(now, 2 + i / 100)));
++  items(later, 'kanji').forEach((row) => add(row, reviewCard(now, -10, 20)));
++  items(fresh, 'kanji').forEach((row) => add(row, null));
++  items(saved, 'kanji').forEach((row) => add(row, null, false));
++  items(resting, 'kanji').forEach((row) => {
++    add(row, reviewCard(now, 3));
++    suspended[`kanji:${row.id}`] = now - DAY;
++  });
++  items(dueWords, 'word').forEach((row, i) => add(row, reviewCard(now, 1 + i / 100)));
++  items(freshWords, 'word').forEach((row) => add(row, null));
++  return { v: 1, taken, srs, suspended, revlog: [], obslog: [], stats: {}, lists: {}, ...more };
++}
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index fd07e9efb..bde0abd85 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -2,7 +2,7 @@
+  *
+  * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
+  * away, and a learner is invented for it: nothing here reads or writes a real record. */
+-/* global URL, document, localStorage */
++/* global URL, document, innerHeight, innerWidth, localStorage, window */
+ // The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
+ // loaded before the browser is.
+ import '../../../tools/one-clock.mjs';
+@@ -31,6 +31,15 @@ export async function startRoom({ site, shots = '' }) {
+   const origin = host.origin.replace(/\/?$/, '/');
+   const browser = await chromium.launch();
+   const contexts = new Set();
++  /** Keeps every error the page throws or prints from now on. */
++  const watch = (page) => {
++    const errors = [];
++    page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
++    page.on('console', (message) => {
++      if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 300)}`);
++    });
++    return errors;
++  };
+ 
+   /** Opens the app for one new learner.
+    *  go      the address from its `?` on
+@@ -59,12 +68,11 @@ export async function startRoom({ site, shots = '' }) {
+     if (init) await context.addInitScript(init);
+     const page = await context.newPage();
+     page.setDefaultTimeout(20_000);
+-    const errors = [];
+-    page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
+-    page.on('console', (message) => {
+-      if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 300)}`);
+-    });
+-    await page.goto(new URL(go, origin).href, { waitUntil: 'load' });
++    const errors = watch(page);
++    // the app takes its language from the address or from its own stored choice, never from the browser's
++    const address = new URL(go, origin);
++    if (lang === 'ja') address.searchParams.set('ui', 'ja');
++    await page.goto(address.href, { waitUntil: 'load' });
+     await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
+       timeout: 60_000,
+     });
+@@ -73,6 +81,27 @@ export async function startRoom({ site, shots = '' }) {
+     return { page, context, errors, press };
+   }
+ 
++  /** Opens a page at the site's own address on which Bunki is not: only the given markup, for a new visitor. */
++  async function bare(name, body, at = origin) {
++    const context = await browser.newContext({
++      ...PHONE,
++      locale: 'en-US',
++      timezoneId: 'Asia/Tokyo',
++    });
++    contexts.add(context);
++    await context.route(`${at}${name}`, (route) =>
++      route.fulfill({
++        contentType: 'text/html; charset=utf-8',
++        body: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>A page without Bunki</title><link rel="icon" href="data:,"></head><body>${body}</body></html>`,
++      }),
++    );
++    const page = await context.newPage();
++    page.setDefaultTimeout(20_000);
++    const errors = watch(page);
++    await page.goto(`${at}${name}`, { waitUntil: 'load' });
++    return { page, context, errors };
++  }
++
+   return {
+     origin,
+     /** What a browser row gets beside the source helpers. */
+@@ -80,6 +109,7 @@ export async function startRoom({ site, shots = '' }) {
+       site,
+       origin,
+       open,
++      bare,
+       shot: async (page, name = '') => {
+         if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
+       },
+@@ -105,3 +135,188 @@ export async function boxOf(page, selector) {
+ /** Whether two boxes share any area. */
+ export const overlap = (a, b) =>
+   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
++
++/** Whether something is really there to press: drawn, inside the window's width, and not under another element. */
++export const canBePressed = (locator) =>
++  locator.evaluate((node) => {
++    node.scrollIntoView({ block: 'center', inline: 'nearest' });
++    const box = node.getBoundingClientRect();
++    if (box.width < 1 || box.height < 1) return false;
++    const x = box.x + box.width / 2;
++    const y = box.y + box.height / 2;
++    let top = node.ownerDocument.elementFromPoint(x, y);
++    while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
++      top = top.shadowRoot.elementFromPoint(x, y);
++    return !!top && (node === top || node.contains(top) || top.contains(node));
++  });
++
++/** Waits until something is true in the page; says so instead of throwing when it does not come. */
++export const comes = (page, test, arg = null, timeout = 8_000) =>
++  page.waitForFunction(test, arg, { timeout }).then(
++    () => true,
++    () => false,
++  );
++
++/** The Wall stands open over the page: its root is marked open, covers the phone down to the tabs, and is
++ * what a finger would meet. */
++export const wallShows = (page, timeout = 8_000) =>
++  comes(
++    page,
++    () => {
++      const root = document.querySelector(':root[data-poster-open] #bunki-poster-root');
++      const box = root?.getBoundingClientRect();
++      if (!box || box.width < innerWidth * 0.9 || box.height < innerHeight * 0.8) return false;
++      return [0.05, 0.5, 0.85].every((part) => {
++        const top = document.elementFromPoint(innerWidth / 2, innerHeight * part);
++        return !!top && root.contains(top);
++      });
++    },
++    null,
++    timeout,
++  );
++
++export const wallGone = (page, timeout = 8_000) =>
++  comes(page, () => !document.querySelector(':root[data-poster-open]'), null, timeout);
++
++/** Leaves the Wall by its own way out, as a learner does. */
++export async function leaveWall(page) {
++  await page.locator('#bunki-poster-root [data-act="close"]').first().tap();
++  if (!(await wallGone(page))) throw new Error('the Wall did not close by its own button');
++}
++
++/** Opens the app's menu from the screen that stands: the gate in a room's bar, or the first screen's own. */
++export async function openMenu(page) {
++  const gate = page.locator('.bar-gate:visible, #ginga-symbol:visible').first();
++  await gate.tap();
++  await page.locator('#nav-review').first().waitFor({ state: 'visible', timeout: 10_000 });
++}
++
++/** Lays the menu away again without choosing anything. */
++export async function closeMenu(page) {
++  await page.keyboard.press('Escape');
++  await page.locator('#nav-review').first().waitFor({ state: 'hidden', timeout: 10_000 });
++}
++
++/** For `open({ go: '', init: realFirstScreen })`: the first screen a person gets, the sky, on a machine without a
++ * graphics card. The app keeps an older first screen for a driven browser and for one that draws only in software. This
++ * hides both facts and nothing else: the app then chooses for itself what it shows. */
++export function realFirstScreen() {
++  Object.defineProperty(window.Navigator.prototype, 'webdriver', { get: () => false });
++  const canvas = window.HTMLCanvasElement.prototype;
++  const getContext = canvas.getContext;
++  canvas.getContext = function (kind, options) {
++    return kind === 'webgl2'
++      ? getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
++      : getContext.call(this, kind, options);
++  };
++  const gl = window.WebGL2RenderingContext?.prototype;
++  if (!gl) return;
++  const getParameter = gl.getParameter;
++  gl.getParameter = function (name) {
++    const said = getParameter.call(this, name);
++    // 0x9246 is the graphics card's name
++    return name === 0x9246 || name === this.RENDERER ? 'check' : said;
++  };
++}
++
++/** Waits until the sky stands and gives the name of the engine that draws it. */
++export async function skyEngine(page) {
++  const settled = await comes(
++    page,
++    () => ['mounted', 'gave-back', 'off'].includes(window.__bunkiSkyApp?.state),
++    null,
++    30_000,
++  );
++  const app = await page.evaluate(() => {
++    const { state, engine, reason } = window.__bunkiSkyApp || {};
++    return { state, engine, reason };
++  });
++  if (!settled || app.state !== 'mounted')
++    throw new Error(`the real first screen did not come up: ${JSON.stringify(app)}`);
++  return app.engine;
++}
++
++/** Starts today's review from the Review home. The page has to be open on `?room=tray`. */
++export async function startReview(page) {
++  await page.locator('#review-start').first().tap();
++  await page.locator('#reveal').waitFor({ state: 'visible' });
++}
++
++/** Turns the card that stands and waits until its back is complete: the readings come in a moment later. */
++export async function turnCard(page) {
++  await page.locator('#reveal').tap();
++  await page.locator('.grade.g-good').first().waitFor({ state: 'visible' });
++  await page.waitForFunction(
++    () => !document.querySelector('.review-face [data-kanji-readings="pending"]'),
++    null,
++    { timeout: 20_000 },
++  );
++}
++
++/** Answers the turned card and waits for the front of the next one, or for the end of the sitting. */
++export async function answerCard(page, grade = 'good') {
++  await page.locator(`.grade.g-${grade}`).first().tap();
++  await page.waitForFunction(
++    () =>
++      !document.querySelector('.grade') &&
++      (document.querySelector('#reveal') || !document.querySelector('.review-face')),
++    null,
++    { timeout: 15_000 },
++  );
++}
++
++/** The two lines of readings on a turned kanji card, as they are printed: [{ says, readings }]. */
++export const readingLines = (page) =>
++  page.evaluate(() =>
++    [...document.querySelectorAll('.review-face p, .review-face div')]
++      .filter((node) => node.getClientRects().length && !node.querySelector('p, div'))
++      .map((node) => node.innerText.replace(/\s+/gu, ' ').trim())
++      .map((text) => /^(On readings|Kun readings|音読み|訓読み)\s*[·・:：]?\s*(.*)$/u.exec(text))
++      .filter(Boolean)
++      .map(([, says, rest]) => ({
++        says,
++        readings: rest
++          .split(/[·・、,]/u)
++          .map((one) => one.replace(/[（(][^）)]*[）)]|[*＊]/gu, '').trim())
++          .filter((one) => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(one)),
++      })),
++  );
++
++/** The rows on the screen that speak of waiting kanji, by their words in both languages. */
++export const waitingKanjiRows = (page) =>
++  page
++    .locator('#app')
++    .locator('button:visible, a:visible, [role="button"]:visible')
++    .filter({ hasText: /kanji|漢字/iu })
++    .filter({ hasText: /waiting|待/iu });
++
++/** Goes to the Review home the way the menu leads there. */
++export async function openReviewHome(page) {
++  await openMenu(page);
++  await page.locator('#nav-review').first().tap();
++  if (!(await comes(page, () => document.body.dataset.view === 'tray', null, 15_000)))
++    throw new Error('the Review home did not open');
++  await page.locator('#review-start').first().waitFor({ state: 'visible' });
++}
++
++/** Starts the kanji-only sitting that exists today: Learn, Timed practice, "Kanji only", start. */
++export async function startKanjiSitting(page) {
++  await page
++    .locator('.focus-mode')
++    .filter({ hasText: /kanji|漢字/iu })
++    .first()
++    .tap();
++  await page.locator('.focus-start').first().tap();
++  await page.locator('#reveal').waitFor({ state: 'visible' });
++}
++
++/** Turns and answers up to `count` cards of a sitting and gives what stood on their fronts, in order. */
++export async function answerCards(page, count, gradeOf = () => 'good') {
++  const fronts = [];
++  while (fronts.length < count && (await page.locator('#reveal').count())) {
++    fronts.push((await page.locator('.review-front').first().innerText()).trim());
++    await turnCard(page);
++    await answerCard(page, gradeOf(fronts.length - 1));
++  }
++  return fronts;
++}
+diff --git a/scripts/prototype/kanji-checks/source.mjs b/scripts/prototype/kanji-checks/source.mjs
+new file mode 100644
+index 000000000..980ee6c8b
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/source.mjs
+@@ -0,0 +1,356 @@
++/** What the structure rows of the kanji scoreboard share: reading the app's source as a tree, the ground of the run, the
++ * boundary paper, and running the repository's own tests once for all rows that ask for them.
++ *
++ * The boundary paper (rows P01, W01 to W03, E01, E04, M01 to M05) is docs/KANJI_STUDY_SUBSYSTEM/boundary.json. Its shape
++ * is written down in P01.mjs. Every path in it is counted from the top of the repository. */
++import { execFile } from 'node:child_process';
++import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { dirname, join, posix } from 'node:path';
++import process from 'node:process';
++import { promisify } from 'node:util';
++
++const { parse } = createRequire(import.meta.url)('acorn');
++const execute = promisify(execFile);
++
++/** The version of `next` the run started from: the merge of pull request 385. */
++export const GROUND = '41ec1c123d7ae42ad46f730732444d908f84fab1';
++export const APP = 'prototypes/corridor/';
++export const HOST = `${APP}corridor.js`;
++export const WALL = `${APP}poster`;
++export const PAPERS = 'docs/KANJI_STUDY_SUBSYSTEM';
++const BOUNDARY = `${PAPERS}/boundary.json`;
++
++/** Remembers one answer for one key of one checkout, so that rows do not repeat slow work. */
++const kept = new Map();
++export function once(t, key, work) {
++  const name = `${t.root}\n${key}`;
++  if (!kept.has(name)) kept.set(name, work());
++  return kept.get(name);
++}
++
++export const git = (t, ...args) => t.run('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
++
++/** A file as it was at the ground, or null when it was not there. */
++export const atGround = (t, path) =>
++  once(t, `ground ${path}`, () => {
++    try {
++      return git(t, 'show', `${GROUND}:${path}`);
++    } catch (error) {
++      if (/does not exist|exists on disk, but not in/u.test(String(error?.stderr))) return null;
++      throw error;
++    }
++  });
++
++/** Every file under a folder of the checkout, by its path from the top of the repository. */
++export function filesUnder(t, folder) {
++  if (!existsSync(t.file(folder))) return [];
++  return readdirSync(t.file(folder), { withFileTypes: true })
++    .flatMap((entry) => {
++      const path = `${folder}/${entry.name}`;
++      return entry.isDirectory() ? filesUnder(t, path) : [path];
++    })
++    .sort();
++}
++export const isFile = (t, path) => existsSync(t.file(path)) && statSync(t.file(path)).isFile();
++
++export const tree = (text) =>
++  parse(text, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
++export const treeOf = (t, path) => once(t, `tree ${path}`, () => tree(t.read(path)));
++
++/** Visits every node of a tree; `visit` may return false to leave out what is below. */
++export function walk(node, visit, parent = null) {
++  if (!node || typeof node.type !== 'string') return;
++  if (visit(node, parent) === false) return;
++  for (const key of Object.keys(node)) {
++    if (key === 'loc') continue;
++    const value = node[key];
++    if (Array.isArray(value)) for (const one of value) walk(one, visit, node);
++    else if (value && typeof value.type === 'string') walk(value, visit, node);
++  }
++}
++
++const patternNames = (node) => {
++  if (!node) return [];
++  if (node.type === 'Identifier') return [node.name];
++  if (node.type === 'ObjectPattern')
++    return node.properties.flatMap((one) => patternNames(one.value ?? one.argument));
++  if (node.type === 'ArrayPattern') return node.elements.flatMap(patternNames);
++  return patternNames(node.left ?? node.argument);
++};
++
++/** What a file declares at its top: { name, node, from, to } for each name. Comments and strings do not count. */
++export const declarationsOf = (t, path, text = null) =>
++  once(t, `declared ${path} ${text === null ? '' : 'ground'}`, () =>
++    (text === null ? treeOf(t, path) : tree(text)).body.flatMap((statement) => {
++      const node = statement.declaration ?? statement;
++      const names =
++        node.type === 'VariableDeclaration'
++          ? node.declarations.flatMap((one) => patternNames(one.id))
++          : /^(?:Function|Class)Declaration$/u.test(node.type) && node.id
++            ? [node.id.name]
++            : [];
++      const { start, end } = statement.loc;
++      return names.map((name) => ({ name, node, from: start.line, to: end.line }));
++    }),
++  );
++
++const literal = (node) =>
++  node?.type === 'Literal' && typeof node.value === 'string'
++    ? node.value
++    : node?.type === 'TemplateLiteral' && node.quasis.length === 1
++      ? node.quasis[0].value.cooked
++      : null;
++
++/** What a file brings in: { spec, target, late, line }. `target` is the path from the top of the repository, or null for
++ * an address that is worked out while the app runs and cannot be read here. */
++export const importsOf = (t, path) =>
++  once(t, `imports ${path}`, () => {
++    const found = [];
++    const add = (node, spec, late) =>
++      found.push({
++        spec: spec ?? '(worked out while the app runs)',
++        target:
++          spec === null
++            ? null
++            : /^\.{0,2}\//u.test(spec)
++              ? posix.normalize(posix.join(dirname(path), spec.replace(/[?#].*$/u, '')))
++              : spec,
++        late,
++        line: node.loc.start.line,
++      });
++    walk(treeOf(t, path), (node) => {
++      if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type) && node.source)
++        add(node, node.source.value, false);
++      if (node.type === 'ImportExpression') add(node, literal(node.source), true);
++    });
++    return found;
++  });
++
++/** The script files of the app itself: not vendored code, data, tools or tests. */
++export const appScripts = (t) =>
++  once(t, 'app scripts', () =>
++    filesUnder(t, APP.slice(0, -1)).filter(
++      (path) =>
++        /\.m?js$/u.test(path) &&
++        !/^(?:vendor|data|tools|contracts|node_modules)\//u.test(path.slice(APP.length)) &&
++        !/\.test\.|\/verify-/u.test(path),
++    ),
++  );
++
++/** Every file reached from some files by their imports, with the way there. */
++export function reached(t, from, { late = true } = {}) {
++  const way = new Map(from.map((path) => [path, [path]]));
++  for (const path of way.keys())
++    if (/\.m?js$/u.test(path) && isFile(t, path))
++      for (const one of importsOf(t, path))
++        if (one.target && (late || !one.late) && !way.has(one.target))
++          way.set(one.target, [...way.get(path), one.target]);
++  return way;
++}
++
++/** The boundary paper, or null while there is none. */
++export function boundary(t) {
++  if (!isFile(t, BOUNDARY)) return null;
++  const paper = t.json(BOUNDARY);
++  for (const part of ['folders', 'files', 'shared', 'port'])
++    if (!Array.isArray(paper[part]) || paper[part].some((one) => typeof one !== 'string'))
++      throw new Error(`${BOUNDARY} has no list of names under "${part}"`);
++  return paper;
++}
++/** The kanji folders: those of the paper and, in any case, the Wall's. */
++export const kanjiFolders = (t) => [...new Set([WALL, ...(boundary(t)?.folders ?? [])])];
++export const inFolder = (folders, path) => folders.some((folder) => path.startsWith(`${folder}/`));
++/** The scripts in the kanji folders. The Wall's folder is there today, so an empty answer is a fault of the check. */
++export function kanjiScripts(t) {
++  const found = kanjiFolders(t)
++    .flatMap((folder) => filesUnder(t, folder))
++    .filter((path) => /\.m?js$/u.test(path));
++  if (!found.length) throw new Error('no script in the kanji folders');
++  return found;
++}
++
++/** A top-level function or constant by its name, wherever the app declares it: the host first, then what it brings in. */
++export function declaredIn(t, path, name) {
++  const here = declarationsOf(t, path).find((one) => one.name === name);
++  if (here) return { path, ...here };
++  for (const { target, late } of importsOf(t, path))
++    if (target && !late && isFile(t, target)) {
++      const there = declarationsOf(t, target).find((one) => one.name === name);
++      if (there) return { path: target, ...there };
++    }
++  return null;
++}
++
++const keyOf = (property) => property.key?.name ?? property.key?.value;
++
++/** The port: every method of the object that posterHost() returns, as [name, the node that is its body, its file]. */
++export function portOf(t) {
++  const host = declaredIn(t, HOST, 'posterHost');
++  if (!host) throw new Error('corridor.js knows no posterHost');
++  const rows = [];
++  const read = (object, path) => {
++    for (const property of object.properties) {
++      if (property.type !== 'SpreadElement') {
++        rows.push([keyOf(property), property.value, path]);
++        continue;
++      }
++      const from = property.argument.callee?.name ?? property.argument.name;
++      const other = from && declaredIn(t, path, from);
++      if (!other) throw new Error('posterHost() spreads something this check cannot follow');
++      read(returned(other.node, from), other.path);
++    }
++  };
++  read(returned(host.node, 'posterHost'), host.path);
++  return rows;
++}
++function returned(node, name) {
++  if (node.type === 'VariableDeclaration') {
++    let init = node.declarations.find((one) => one.id.name === name)?.init;
++    if (init?.type === 'CallExpression') [init] = init.arguments; // Object.freeze({ … })
++    if (init?.type === 'ObjectExpression') return init;
++    if (init?.body?.type === 'ObjectExpression') return init.body;
++    node = init;
++  }
++  const out = node?.body?.body?.findLast?.((one) => one.type === 'ReturnStatement')?.argument;
++  if (out?.type !== 'ObjectExpression') throw new Error(`${name}() returns no plain object`);
++  return out;
++}
++
++/** The names a piece of the app reaches: its own identifiers, and those of the functions it calls by name, two steps deep. */
++export function namesBehind(t, node, path, depth = 2) {
++  const names = new Set();
++  const look = (piece, file, left) =>
++    walk(piece, (one) => {
++      const name =
++        one.type === 'Identifier' ? one.name : typeof one.value === 'string' ? one.value : null;
++      if (name === null || names.has(name)) return;
++      names.add(name);
++      const next = left > 0 && one.type === 'Identifier' && declaredIn(t, file, name);
++      if (next && next.node.type === 'FunctionDeclaration') look(next.node, next.path, left - 1);
++    });
++  look(node, path, depth);
++  return names;
++}
++
++/** Where some files use a method of the port: `host.name` or `const { name } = host`. */
++export function usesOfPort(t, files, name) {
++  const found = [];
++  for (const path of files)
++    walk(treeOf(t, path), (node) => {
++      const reads =
++        node.type === 'MemberExpression' && !node.computed && node.property.name === name;
++      const takes =
++        node.type === 'VariableDeclarator' &&
++        node.id.type === 'ObjectPattern' &&
++        node.id.properties.some((one) => keyOf(one) === name);
++      const from = (reads ? node.object : takes ? node.init : null)?.name;
++      if (from && /host|port/iu.test(from)) found.push(`${short(path)}:${node.loc.start.line}`);
++    });
++  return found;
++}
++
++export const short = (path) => path.replace(APP, '');
++/** A list in one line, cut after a few. */
++export const some = (list, most = 4) =>
++  list.slice(0, most).join(', ') + (list.length > most ? ` and ${list.length - most} more` : '');
++
++// ---------------------------------------------------------------- the repository's own tests, run once for all rows
++
++const environment = (t) => {
++  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}) };
++  // a run inside a test runner would hand its own switches to the run it starts
++  for (const name of Object.keys(env))
++    if (/^(?:VITEST|NODE_TEST_CONTEXT|TEST$|MODE$)/u.test(name)) delete env[name];
++  return env;
++};
++
++async function output(t, command, args, limit) {
++  try {
++    const { stdout, stderr } = await execute(command, args, {
++      cwd: t.root,
++      env: environment(t),
++      timeout: limit,
++      maxBuffer: 64 * 1024 * 1024,
++    });
++    return { code: 0, out: stdout, err: stderr };
++  } catch (error) {
++    if (typeof error.code !== 'number')
++      throw new Error(
++        `${args.at(-1)} did not end within ${limit / 1000} s or could not be started`,
++        { cause: error },
++      );
++    return { code: error.code, out: error.stdout, err: error.stderr };
++  }
++}
++
++/** Runs a script by itself; the answer is its exit code and what it said. */
++export const runScript = (t, args, limit = 240_000) =>
++  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit));
++
++/** Runs one file of node's own test runner and counts its cases. */
++export const nodeTests = (t, file, args = []) =>
++  once(t, `node test ${file} ${args.join(' ')}`, async () => {
++    const { code, out } = await output(
++      t,
++      process.execPath,
++      ['--test', '--test-reporter=tap', file, ...args],
++      240_000,
++    );
++    const counts = Object.fromEntries(
++      [...out.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gmu)].map((row) => [
++        row[1],
++        Number(row[2]),
++      ]),
++    );
++    return { file, code, ...counts };
++  });
++
++/** Runs one file of the unit tests. `only` picks cases by a pattern on their names; the rest is then left out on purpose. */
++export const unitTests = (t, file, only = '') =>
++  once(t, `unit ${file} ${only}`, async () => {
++    const { out } = await output(
++      t,
++      process.execPath,
++      [
++        join(t.root, 'node_modules/vitest/vitest.mjs'),
++        'run',
++        '--reporter=json',
++        '--maxWorkers=1',
++        ...(only ? ['-t', only] : []),
++        file,
++      ],
++      400_000,
++    );
++    const report = JSON.parse(out.slice(out.indexOf('{"')));
++    const cases = report.testResults.flatMap((one) => one.assertionResults);
++    const wanted = only
++      ? cases.filter((one) => new RegExp(only, 'u').test(one.fullName.trim()))
++      : cases;
++    const count = (status) => wanted.filter((one) => one.status === status).length;
++    return {
++      file,
++      ok: report.testResults.every((one) => one.status === 'passed') && count('passed') > 0,
++      passed: count('passed'),
++      failed: wanted.filter((one) => one.status === 'failed').map((one) => one.fullName.trim()),
++      left: wanted.length - count('passed') - count('failed'),
++    };
++  });
++
++/** Runs jobs two at a time, so that the machine keeps room for the browser. */
++export async function inPairs(jobs) {
++  const results = [];
++  let next = 0;
++  const worker = async () => {
++    while (next < jobs.length) {
++      const index = next++;
++      results[index] = await jobs[index]();
++    }
++  };
++  await Promise.all([worker(), worker()]);
++  return results;
++}
++
++/** Whether a unit-test file stands on the roster of the required check. */
++export const onTheRoster = (t, file) =>
++  readFileSync(t.file('scripts/ci/framework-rosters.json'), 'utf8').includes(JSON.stringify(file));
+diff --git a/scripts/prototype/kanji-checks/wall.mjs b/scripts/prototype/kanji-checks/wall.mjs
+new file mode 100644
+index 000000000..af48e4ccc
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/wall.mjs
+@@ -0,0 +1,102 @@
++/** The Wall and its Atelier for the browser rows: the way in, and an invented record to stand behind it. */
++import '../../../tools/one-clock.mjs';
++
++const DAY = 24 * 3600e3;
++export const PRACTICE_KEY = 'bunki.poster.practice.v1';
++export const STUDY_KEY = 'kairo-corridor-v1';
++
++/** An invented learner's record. Each group is a string of kanji:
++ *  due       their review day has come
++ *  learning  answered once, back tomorrow
++ *  growing   back in eight days
++ *  strong    back in sixty days
++ *  resting   the learner let them rest
++ *  started   in Review and never answered yet
++ *  saved     saved, not in Review */
++export function wallLearner(groups) {
++  const now = Date.now();
++  const cards = {
++    due: [6, -1],
++    learning: [1, 1],
++    growing: [8, 8],
++    strong: [60, 60],
++    resting: [6, -1],
++  };
++  const record = { v: 1, taken: [], srs: {}, suspended: {}, revlog: [], obslog: [], stats: {} };
++  for (const [group, kanji] of Object.entries(groups))
++    for (const id of kanji) {
++      const ts = now - 90 * DAY + record.taken.length * 1000;
++      record.taken.push({
++        t: 'kanji',
++        id,
++        label: id,
++        ts,
++        ...(group === 'saved' ? {} : { started: ts }),
++      });
++      if (group === 'resting') record.suspended[`kanji:${id}`] = now - DAY;
++      if (!cards[group]) continue;
++      const [days, until] = cards[group];
++      record.srs[`kanji:${id}`] = {
++        due: new Date(now + until * DAY).toISOString(),
++        stability: days,
++        difficulty: 5,
++        elapsed_days: 0,
++        scheduled_days: days,
++        learning_steps: 0,
++        reps: 3,
++        lapses: 0,
++        state: 2,
++        last_review: new Date(now + (until - days) * DAY).toISOString(),
++      };
++    }
++  return record;
++}
++
++/** Opens the app and, over it, the Wall as its doors do. */
++export async function openWall(t, options = {}) {
++  const opened = await t.open(options);
++  const { page } = opened;
++  await page.waitForFunction(() => globalThis.__BUNKI_POSTER__, null, { timeout: 60_000 });
++  await page.evaluate(() => globalThis.__BUNKI_POSTER__.open());
++  await page.locator('#bunki-poster-root [data-el="search"]').waitFor({ state: 'visible' });
++  const english = await page.evaluate(() => globalThis.document.body.classList.contains('ui-bi'));
++  if (english === (options.lang === 'ja'))
++    throw new Error(`the app stands in ${english ? 'English' : 'Japanese'}`);
++  return opened;
++}
++
++/** Opens the Atelier for one kanji, through the Wall's own door for it. */
++export async function openAtelier(page, kanji) {
++  await page.evaluate((ch) => globalThis.__BUNKI_POSTER__.openPractice(ch), kanji);
++  await page.locator('.kp-at-overlay').waitFor({ state: 'visible' });
++  await page.locator('.kp-at-kpick-k', { hasText: kanji }).waitFor({ state: 'visible' });
++}
++
++/** Presses one place of the open Wall as a finger does and gives the kanji whose panel opens, or null. The gap between two
++ * kanji answers nothing, so a press without an answer is made again a little beside. */
++export async function pressWall(page, across = 0.3, down = 0.3) {
++  const box = await page.locator('.kp-canvas:visible').first().boundingBox();
++  for (const [right, low] of [
++    [0, 0],
++    [9, 0],
++    [0, 9],
++    [9, 9],
++  ]) {
++    await page.touchscreen.tap(box.x + box.width * across + right, box.y + box.height * down + low);
++    const kanji = await page
++      .waitForFunction(
++        () => {
++          const panel = globalThis.document.querySelector('[data-el="detail"]:not(.is-hidden)');
++          return panel?.getClientRects().length ? panel.dataset.glyph || null : null;
++        },
++        null,
++        { timeout: 3_000 },
++      )
++      .then(
++        (found) => found.jsonValue(),
++        () => null,
++      );
++    if (kanji) return kanji;
++  }
++  return null;
++}

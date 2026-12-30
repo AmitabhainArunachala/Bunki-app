@@ -1,0 +1,374 @@
+From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:21:42 +0000
+Subject: [PATCH] wip: the runner and the room of the kanji scoreboard
+
+---
+ scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
+ scripts/prototype/kanji-scoreboard.mjs | 193 +++++++++++++++++++++++++
+ tools/kanji-rungs.test.mjs             |  39 +++++
+ 3 files changed, 339 insertions(+)
+ create mode 100644 scripts/prototype/kanji-checks/lib.mjs
+ create mode 100644 scripts/prototype/kanji-scoreboard.mjs
+ create mode 100644 tools/kanji-rungs.test.mjs
+
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+new file mode 100644
+index 000000000..fd07e9efb
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -0,0 +1,107 @@
++/** The room the browser rows of the kanji scoreboard work in: one browser, the built site, and a fresh learner each time.
++ *
++ * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
++ * away, and a learner is invented for it: nothing here reads or writes a real record. */
++/* global URL, document, localStorage */
++// The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
++// loaded before the browser is.
++import '../../../tools/one-clock.mjs';
++import { existsSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { join, resolve } from 'node:path';
++
++const { chromium } = createRequire(import.meta.url)('playwright-core');
++
++export const PHONE = Object.freeze({
++  viewport: { width: 390, height: 844 },
++  deviceScaleFactor: 2,
++  hasTouch: true,
++  isMobile: true,
++});
++/** Where the app keeps the learner's record, and the version it writes. */
++export const STORE_KEY = 'kairo-corridor-v1';
++
++/** Starts the site's own server and one browser for all rows. */
++export async function startRoom({ site, shots = '' }) {
++  if (!existsSync(join(site, 'index.html'))) throw new Error(`no built site in ${site}`);
++  const { startStaticHost } = createRequire(import.meta.url)(
++    '../../../prototypes/bunki-desktop/lib/static-host.cjs',
++  );
++  const host = await startStaticHost({ site: resolve(site), port: 0 });
++  const origin = host.origin.replace(/\/?$/, '/');
++  const browser = await chromium.launch();
++  const contexts = new Set();
++
++  /** Opens the app for one new learner.
++   *  go      the address from its `?` on
++   *  lang    'en' or 'ja': the language the app shows
++   *  record  an invented learner's record, written before the app starts
++   *  store   other storage names to set before the app starts, by name
++   *  init    a function run in the page before the app, for a stand-in */
++  async function open({ go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
++    const context = await browser.newContext({
++      ...PHONE,
++      locale: lang === 'ja' ? 'ja-JP' : 'en-US',
++      timezoneId: 'Asia/Tokyo',
++    });
++    contexts.add(context);
++    const kept = { ...store };
++    if (record) kept[STORE_KEY] = JSON.stringify(record);
++    await context.addInitScript((values) => {
++      if (sessionStorageSeen()) return;
++      for (const [name, value] of Object.entries(values)) localStorage.setItem(name, value);
++      function sessionStorageSeen() {
++        const seen = globalThis.sessionStorage.getItem('kanji-scoreboard-seeded');
++        globalThis.sessionStorage.setItem('kanji-scoreboard-seeded', '1');
++        return seen;
++      }
++    }, kept);
++    if (init) await context.addInitScript(init);
++    const page = await context.newPage();
++    page.setDefaultTimeout(20_000);
++    const errors = [];
++    page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
++    page.on('console', (message) => {
++      if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 300)}`);
++    });
++    await page.goto(new URL(go, origin).href, { waitUntil: 'load' });
++    await page.waitForFunction(() => document.body.dataset.ready === '1', null, {
++      timeout: 60_000,
++    });
++    const press = (target) =>
++      (typeof target === 'string' ? page.locator(target).first() : target).tap();
++    return { page, context, errors, press };
++  }
++
++  return {
++    origin,
++    /** What a browser row gets beside the source helpers. */
++    for: (id) => ({
++      site,
++      origin,
++      open,
++      shot: async (page, name = '') => {
++        if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
++      },
++    }),
++    async close() {
++      await Promise.allSettled([...contexts].map((context) => context.close()));
++      await browser.close();
++      await host.close?.();
++    },
++  };
++}
++
++/** The words a learner can see in one part of the screen, in reading order. */
++export const seenText = (page, selector) =>
++  page.locator(selector).first().innerText({ timeout: 10_000 });
++
++/** The box of the first match in the window, or null when nothing of it can be seen. */
++export async function boxOf(page, selector) {
++  const target = page.locator(selector).first();
++  return (await target.count()) && (await target.isVisible()) ? target.boundingBox() : null;
++}
++
++/** Whether two boxes share any area. */
++export const overlap = (a, b) =>
++  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+diff --git a/scripts/prototype/kanji-scoreboard.mjs b/scripts/prototype/kanji-scoreboard.mjs
+new file mode 100644
+index 000000000..87b079c77
+--- /dev/null
++++ b/scripts/prototype/kanji-scoreboard.mjs
+@@ -0,0 +1,193 @@
++#!/usr/bin/env node
++/** The kanji scoreboard: one true or false for each row of the year-end kanji build.
++ *
++ * It measures and never gates: it exits 0 while rows are false. A row that is true and pinned is held by
++ * tools/kanji-rungs.test.mjs, which runs the same check inside the required check.
++ *
++ *   node scripts/prototype/kanji-scoreboard.mjs                         builds the site, runs every row that has a check
++ *   node scripts/prototype/kanji-scoreboard.mjs --site <built site>     uses that site (or KAIRO_SITE_DIR)
++ *   ... --repo <checkout>     the checkout whose source is read (default: this one). With --site and --repo a check
++ *                             written here judges a build made somewhere else.
++ *   ... --only D01,V01        only these rows
++ *   ... --window all          also the rows that wait for the owner or for January (default: the 55 of this run)
++ *   ... --json <file>         the results as JSON
++ *   ... --shots <dir>         screenshots of what each browser row saw (outside the checkout)
++ *   ... --no-github           leave out the rows that ask GitHub; they are then said to be not measured
++ *
++ * The rows are in docs/KANJI_STUDY_SUBSYSTEM/year-end-build/scoreboard.seed.json. Each check is one file,
++ * scripts/prototype/kanji-checks/<ID>.mjs, and exports
++ *
++ *   export const check = { id, needs, run };
++ *
++ * `needs` is 'source' (reads or imports files of the checkout), 'browser' (opens the built site), 'github' (asks the
++ * public record of what landed) or 'board' (runs last and reads the other rows' results in `t.results`). `run(t)` returns { ok, saw }: `saw` is one plain line with what was found, for a true
++ * row as well as for a false one. A check that cannot come to an answer throws: the row is then `broken`, which is never
++ * true and is shown apart from false, because a check that did not find its page proves nothing.
++ */
++import { execFileSync } from 'node:child_process';
++import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
++import { homedir } from 'node:os';
++import { dirname, join, resolve } from 'node:path';
++import process from 'node:process';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++export const ROOT = resolve(HERE, '../..');
++export const BUILD = 'docs/KANJI_STUDY_SUBSYSTEM/year-end-build';
++const CHECKS = join(HERE, 'kanji-checks');
++const KINDS = ['source', 'browser', 'github', 'board'];
++const REPOSITORY = 'AmitabhainArunachala/Bunki-app';
++
++/** The rows of the seed, in the order of the climb. */
++export function rowsOf(window = 'run') {
++  const { rows } = JSON.parse(readFileSync(join(ROOT, BUILD, 'scoreboard.seed.json'), 'utf8'));
++  return window === 'all' ? rows : rows.filter((row) => row.window === window);
++}
++
++/** The rows that are pinned: each has a paper row in year-end-build/held/<ID>.json. */
++export function heldRows(root = ROOT) {
++  const folder = join(root, BUILD, 'held');
++  if (!existsSync(folder)) return [];
++  return readdirSync(folder)
++    .filter((name) => name.endsWith('.json'))
++    .map((name) => ({
++      file: `${BUILD}/held/${name}`,
++      ...JSON.parse(readFileSync(join(folder, name), 'utf8')),
++    }));
++}
++
++async function loadCheck(id) {
++  const file = join(CHECKS, `${id}.mjs`);
++  if (!existsSync(file)) return null;
++  const { check } = await import(pathToFileURL(file).href);
++  if (check?.id !== id || !KINDS.includes(check.needs) || typeof check.run !== 'function')
++    throw new Error(`${id}.mjs does not export a check for ${id}`);
++  return check;
++}
++
++/** What GitHub's public record says; the program `gh` carries the session's own access. */
++function gh(path) {
++  const out = execFileSync('gh', ['api', path.replace('{repo}', `repos/${REPOSITORY}`)], {
++    encoding: 'utf8',
++    maxBuffer: 64 * 1024 * 1024,
++  });
++  return JSON.parse(out);
++}
++
++/** A build of the checkout, for a run that was given no site. */
++function buildSite(root) {
++  const out = join(homedir(), '.dharma', 'kanji-scoreboard', 'site');
++  execFileSync('node', ['scripts/build-corridor-site.mjs', '--out', out], {
++    cwd: root,
++    stdio: ['ignore', 'ignore', 'inherit'],
++  });
++  return out;
++}
++
++/** Runs rows and gives one result for each: { id, state: 'true' | 'false' | 'broken' | 'unwritten', saw, ms }. */
++export async function runRows(ids, { root = ROOT, site = '', shots = '', github = true } = {}) {
++  const results = new Map();
++  const todo = { source: [], browser: [], github: [], board: [] };
++  for (const id of ids) {
++    const check = await loadCheck(id);
++    if (!check) results.set(id, { id, state: 'unwritten', saw: 'no check yet', ms: 0 });
++    else if (check.needs === 'github' && !github)
++      results.set(id, { id, state: 'unwritten', saw: 'not measured: it asks GitHub', ms: 0 });
++    else todo[check.needs].push(check);
++  }
++  const base = {
++    root,
++    file: (path) => join(root, path),
++    read: (path) => readFileSync(join(root, path), 'utf8'),
++    json: (path) => JSON.parse(readFileSync(join(root, path), 'utf8')),
++    list: (path) => (existsSync(join(root, path)) ? readdirSync(join(root, path)) : []),
++    load: (path) => import(pathToFileURL(join(root, path)).href),
++    run: (command, args = [], options = {}) =>
++      execFileSync(command, args, {
++        cwd: root,
++        encoding: 'utf8',
++        maxBuffer: 64 * 1024 * 1024,
++        ...options,
++      }),
++    gh,
++  };
++  const judge = async (check, t) => {
++    const began = Date.now();
++    try {
++      const { ok, saw } = await check.run(t);
++      if (typeof ok !== 'boolean' || !saw) throw new Error('the check gave no answer');
++      results.set(check.id, { id: check.id, state: String(ok), saw, ms: Date.now() - began });
++    } catch (error) {
++      const saw = String(error?.message || error)
++        .split('\n')[0]
++        .slice(0, 400);
++      results.set(check.id, { id: check.id, state: 'broken', saw, ms: Date.now() - began });
++    }
++  };
++  for (const check of [...todo.source, ...todo.github]) await judge(check, base);
++  if (todo.browser.length) {
++    const { startRoom } = await import('./kanji-checks/lib.mjs');
++    const room = await startRoom({ site: site || buildSite(root), shots });
++    try {
++      // two pages at a time: more of them drawing at once on four cores makes waits run out though nothing is wrong
++      const queue = [...todo.browser];
++      const worker = async () => {
++        for (let check = queue.shift(); check; check = queue.shift())
++          await judge(check, { ...base, ...room.for(check.id) });
++      };
++      await Promise.all([worker(), worker()]);
++    } finally {
++      await room.close();
++    }
++  }
++  for (const check of todo.board) await judge(check, { ...base, results: new Map(results) });
++  return ids.map((id) => results.get(id));
++}
++
++async function main(argv) {
++  const arg = (name, fallback = '') => {
++    const i = argv.indexOf(name);
++    return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
++  };
++  const only = arg('--only').split(',').filter(Boolean);
++  const rows = rowsOf(only.length ? 'all' : arg('--window', 'run')).filter(
++    ({ id }) => !only.length || only.includes(id),
++  );
++  const unknown = only.filter((id) => !rows.some((row) => row.id === id));
++  if (unknown.length) {
++    console.error(`No such row: ${unknown.join(', ')}`);
++    return 2;
++  }
++  const shots = arg('--shots') && resolve(arg('--shots'));
++  if (shots) mkdirSync(shots, { recursive: true });
++  const root = resolve(arg('--repo', ROOT));
++  const results = await runRows(
++    rows.map(({ id }) => id),
++    {
++      root,
++      site: arg('--site', process.env.KAIRO_SITE_DIR || ''),
++      shots,
++      github: !argv.includes('--no-github'),
++    },
++  );
++  const byId = new Map(rows.map((row) => [row.id, row]));
++  for (const { id, state, saw, ms } of results)
++    console.log(
++      `${state.padEnd(9)} ${id.padEnd(5)} ${byId.get(id).name} · ${saw} (${(ms / 1000).toFixed(1)} s)`,
++    );
++  const count = (state) => results.filter((result) => result.state === state).length;
++  const inRun = results.filter(({ id }) => byId.get(id).window === 'run');
++  console.log(
++    `\n${inRun.filter(({ state }) => state === 'true').length} of ${inRun.length} rows of this run are true; ` +
++      `${count('false')} false, ${count('broken')} broken, ${count('unwritten')} not measured.`,
++  );
++  if (arg('--json'))
++    writeFileSync(
++      resolve(arg('--json')),
++      `${JSON.stringify({ commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), results }, null, 2)}\n`,
++    );
++  return 0;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
++  process.exitCode = await main(process.argv.slice(2));
+diff --git a/tools/kanji-rungs.test.mjs b/tools/kanji-rungs.test.mjs
+new file mode 100644
+index 000000000..b81ea1469
+--- /dev/null
++++ b/tools/kanji-rungs.test.mjs
+@@ -0,0 +1,39 @@
++/* global process */
++// The rungs of the kanji climb that hold. A row of the kanji scoreboard that has become true is pinned by a paper row of
++// its own, docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/<ID>.json, in the change that made it true. From then on its
++// check runs here, in the required check, on the built site: a change that takes the rung away is red.
++// The checks themselves are in scripts/prototype/kanji-checks/, one file for each row; the change that makes a row true
++// does not edit its check.
++import { describe, expect, it } from 'vitest';
++import { heldRows, rowsOf, runRows } from '../scripts/prototype/kanji-scoreboard.mjs';
++
++const held = heldRows();
++const known = new Map(rowsOf('all').map((row) => [row.id, row]));
++/** What a paper row says besides its id: where, on which data, what the learner does, what it writes, which test. */
++const SAID = ['surface', 'data', 'action', 'record', 'test'];
++
++describe('the rows of the kanji scoreboard that hold', () => {
++  it('each paper row names a row of the seed and says where it is, what the learner does and what it writes', () => {
++    for (const row of held) {
++      expect(known.has(row.row), `${row.file} names no row of the seed`).toBe(true);
++      expect(row.file.endsWith(`/${row.row}.json`), `${row.file} is named for another row`).toBe(
++        true,
++      );
++      for (const part of SAID)
++        expect(
++          String(row[part] ?? '').trim().length,
++          `${row.file} says nothing under "${part}"`,
++        ).toBeGreaterThan(7);
++    }
++  });
++
++  it('every one of them is still true', { timeout: 15 * 60_000 }, async () => {
++    const results = await runRows(
++      held.map(({ row }) => row),
++      { site: process.env.KAIRO_SITE_DIR || '', github: false },
++    );
++    expect(
++      results.filter(({ state }) => state !== 'true').map(({ id, state, saw }) => [id, state, saw]),
++    ).toEqual([]);
++  });
++});
+-- 
+2.43.0
+

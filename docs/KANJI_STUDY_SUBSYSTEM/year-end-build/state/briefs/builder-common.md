@@ -63,7 +63,7 @@ Kanji parts: the Wall and its Atelier in `C/poster/`, the kanji page in `C/modul
 5. Take a picture before and one after, at 390 by 844 with `deviceScaleFactor: 2`, for each thing a learner sees
    change, in English and, where words changed, in Japanese. Look at them yourself. Save them where your task says.
 6. Prove it: `/home/user/kanji-state/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/state/tools/local-loop.sh <your working
-   copy> --rows <your rows>` runs the build, the walls, lint, format, types, the kanji part of the unit tests, your rows
+copy> --rows <your rows>` runs the build, the walls, lint, format, types, the kanji part of the unit tests, your rows
    and the learner walk (about six minutes). It must be green before you hand back. While you build, `--quick` leaves out
    the types and the walk. `prototypes/` is not formatted by prettier: keep the style of the file. Everything else is.
 7. Other sessions use this machine. Every browser run of your own goes through the lock:

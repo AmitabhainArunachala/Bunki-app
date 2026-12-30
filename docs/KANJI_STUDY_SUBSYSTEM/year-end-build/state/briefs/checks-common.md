@@ -14,6 +14,7 @@ page in `modules/kanji-sheet.mjs` (hosted by `modules/worlds.mjs`), the writing 
 (`startFocus(min, 'kanji')`), the Me page in `modules/learner.mjs`.
 
 The run climbs a scoreboard of 66 rows. Read, in this order:
+
 1. `docs/KANJI_STUDY_SUBSYSTEM/year-end-build/scoreboard.seed.json`: the rows. `asserts` is what your check must decide.
 2. `docs/KANJI_STUDY_SUBSYSTEM/year-end-build/GROUND.md`: what the repository's rules and checks require, and where the
    code is. Its line numbers can be off by a few lines. Read parts 1.3, 2, 3.3, 4 and 7 at least.
