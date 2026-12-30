@@ -113,7 +113,8 @@ function whoEditedTheChecks(t, number) {
     const [last] = t.gh(`{repo}/commits?sha=next&path=${path}&per_page=1`);
     if (!last) return 'by this change itself, which brings it in';
     const pulls = t.gh(`{repo}/commits/${last.sha}/pulls`).map((one) => `#${one.number}`);
-    return `in ${[last.sha.slice(0, 9), ...pulls].join(', ')}`;
+    // the commit is exact; GitHub names every pull request that holds it, also one that has nothing to do with the row
+    return `in ${last.sha.slice(0, 9)}${pulls.length ? ` (held by ${pulls.join(', ')})` : ''}`;
   };
   const edited = files
     .filter((one) =>
