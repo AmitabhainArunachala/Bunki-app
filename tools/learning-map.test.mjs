@@ -13,7 +13,11 @@ import {
   loopRow,
   recordEvents,
 } from '../prototypes/corridor/modules/learning-map.mjs';
-import { otherReadings } from '../prototypes/corridor/data/share_alike/other-readings.mjs';
+import {
+  otherLabels,
+  otherMeanings,
+  otherReadings,
+} from '../prototypes/corridor/data/share_alike/other-readings.mjs';
 import { createLearningRoom, makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
 import { lessonWord, sameSense } from '../prototypes/corridor/modules/word-guide.mjs';
 import { lessonKanji } from '../prototypes/corridor/data/share_alike/kanji-labels.mjs';
@@ -534,7 +538,9 @@ describe('the questions', () => {
 });
 
 describe('exactly one right answer', () => {
-  const known = { word, kanji, words, soundsIn: map.soundsIn, others };
+  const alsoMeans = (id, kind) =>
+    ((kind === 'kanji' ? otherLabels : otherMeanings)[id] || '').split('|').filter(Boolean);
+  const known = { word, kanji, words, soundsIn: map.soundsIn, others, alsoMeans };
   const unknown = { word, kanji, words, soundsIn: map.soundsIn };
   const ask = (node, place, data, times = 60) => {
     const roll = rng(4);
@@ -729,6 +735,70 @@ describe('exactly one right answer', () => {
     const [reading] = map.soundsIn('人').map((s) => s.as);
     for (const q of ask(`kanji:人=${reading}@reading`, '人', known))
       expect(q.options.filter((o) => own.includes(o))).toEqual([q.right]);
+  });
+  it('a reading the word has as well is never a wrong answer, though the short index lacks it', () => {
+    const also = {
+      一文: ['いちもん', 'いちぶん'],
+      一色: ['いっしょく', 'いっしき'],
+      作文: ['さくぶん', 'さくもん'],
+      良い: ['よい', 'いい'],
+      怒る: ['おこる', 'いかる'],
+      忙しい: ['いそがしい', 'せわしい'],
+      叩く: ['たたく', 'はたく'],
+      凹む: ['へこむ', 'くぼむ'],
+      辺り: ['あたり', 'ほとり'],
+      盛る: ['もる', 'さかる'],
+      認める: ['みとめる', 'したためる'],
+      行けない: ['いけない', 'ゆけない'],
+    };
+    for (const [w, said] of Object.entries(also))
+      for (const q of ask(`word:${w}@reading`, 'plain', known, 200))
+        expect(
+          q.options.filter((o) => said.includes(o)),
+          w,
+        ).toHaveLength(1);
+    const parts = [
+      ['文', 'モン', '一文', 'ぶん'],
+      ['色', 'ショク', '一色', 'しき'],
+      ['怒', 'おこ', '怒る', 'いか'],
+    ];
+    for (const [c, sound, w, other] of parts)
+      for (const q of ask(
+        `kanji:${c}=${map.soundsIn(w).find((x) => x.char === c).as}@reading`,
+        w,
+        known,
+        100,
+      ))
+        expect(q.options, `${w} ${sound}`).not.toContain(other);
+  });
+  it('a meaning the word or the kanji has as well is never a wrong answer', () => {
+    // few words to choose from, so the one that must not be offered would be
+    const few = {
+      ...known,
+      words: ['退く', '書く', '聞く', '歩く', '働く', '咲く', '吹く', '置く', '泣く'],
+    };
+    for (const q of ask('word:引く@meaning', 'plain', few, 50))
+      expect(q.options.join()).not.toContain('to retreat');
+    const some = { ...known, words: ['二', '山', '川', '火', '犬', '本', '雨', '魚', '牛', '花'] };
+    for (const q of ask('kanji:両@meaning', 'plain', some, 50))
+      expect(q.options).not.toContain('Two');
+  });
+  it('a kanji is asked only where it means what its label says, and not at all when it means nothing alone', () => {
+    const at = (c) => map.places(`kanji:${c}@meaning`);
+    for (const [c, w] of [
+      ['勉', '勤勉'],
+      ['田', '油田'],
+      ['田', '塩田'],
+      ['璃', '瑠璃'],
+      ['曹', '法曹'],
+    ])
+      expect(at(c), w).not.toContain(w);
+    expect(at('田')).toContain('田んぼ');
+    for (const c of '呂噌董詮挨拶斐稽璃') {
+      expect(makeQuestion(`kanji:${c}@meaning`, 'plain', known, rng(1)), c).toBe(null);
+      expect(map.places(`kanji:${c}@meaning`)).toEqual([]);
+    }
+    expect(map.graph.parts('word:挨拶@meaning')).toEqual([]);
   });
   it('a word where the kanji is read two ways is no place to ask for either', () => {
     expect(map.places('kanji:日=ニチ@reading')).not.toContain('日曜日');

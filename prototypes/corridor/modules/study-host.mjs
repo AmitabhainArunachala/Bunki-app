@@ -1165,6 +1165,7 @@ function cardDepth(node, now = Date.now()) {
  * else, so no review date ever moves by it. */
 let learningRoomHere = null;
 let otherReadingsHere = null;
+let otherMeaningsHere = null;
 /** a word of the quick dictionary is worked out once: a question looks at hundreds of them */
 let lessonWordsHere = { dict: null, kept: new Map() };
 function lessonWordOf(id) {
@@ -1231,7 +1232,8 @@ function learningRoom() {
     fetch: (id) => ensureBankExamples(id, lessonNode(id)),
     online: () => navigator.onLine !== false,
     // a word of the core dictionary that the list does not name has no other reading; '' says the list does not know
-    prepare: () => import('../data/share_alike/other-readings.mjs').then((list) => { otherReadingsHere = list.otherReadings; }),
+    prepare: () => import('../data/share_alike/other-readings.mjs').then((list) => { otherReadingsHere = list.otherReadings; otherMeaningsHere = list; }),
+    alsoMeans: (id, kind) => ((kind === 'kanji' ? otherMeaningsHere?.otherLabels : otherMeaningsHere?.otherMeanings)?.[id] || '').split('|').filter(Boolean),
     others: (id) => (!otherReadingsHere || !Object.hasOwn(D.dict || {}, id) || otherReadingsHere[id] === '' ? null : (otherReadingsHere[id] || '').split(' ').filter(Boolean)),
     dayOf: (at) => {
       if (!Number.isFinite(at)) return at;
