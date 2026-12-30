@@ -1391,26 +1391,23 @@ html[data-live-depth='1'][data-theme='sumi']:not(#\#)[data-room='shelf'] body[da
     var(--print-sky) 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
     var(--print-paper);
 }
-html[data-live-depth='1'][data-theme='rokusho'] #shelf-body .shelf-dateline { --date-shade: 34%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='yoru'] #shelf-body .shelf-dateline { --date-shade: 37%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='nami'] #shelf-body .shelf-dateline { --date-shade: 18%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='hakuu'] #shelf-body .shelf-dateline { color: var(--ink); }
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline { color: var(--ink); }
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline .dateline-sep { color: inherit; }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline {
-  position: relative;
-  isolation: isolate;
-  overflow: visible;
-}
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline::before {
+/* 漆, 金 and 浪 the same: the head of the page is darker from edge to edge and clears below the date. It lies on the
+   ground, under every word, and leaves with the head when the page moves */
+html[data-live-depth='1'][data-theme='rokusho'] { --date-shade: 34%; }
+html[data-live-depth='1'][data-theme='yoru'] { --date-shade: 37%; }
+html[data-live-depth='1'][data-theme='nami'] { --date-shade: 18%; }
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'])[data-room='shelf'] body[data-view='shelf'] #app > main::before {
   content: '';
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inset: -.8em -.75em;
+  inset: 0 0 auto;
+  height: 260px;
   --shade: color-mix(in srgb, var(--zen-stage-deep) var(--date-shade), transparent);
-  background: /* bokashi: ichimonji — shelter the dateline — depth */
-    linear-gradient(transparent, var(--shade) .8em, var(--shade) calc(100% - .8em), transparent);
-  mask-image: linear-gradient(to right, transparent, black .75em, black calc(100% - .75em), transparent);
+  background: /* bokashi: ichimonji — the head of the page, under the title and the date — depth */
+    linear-gradient(var(--shade) 0, var(--shade) 128px, transparent);
 }
 html[data-live-depth='1'][data-theme='rokusho'] #shelf-content .entry-row .row-reading { color: color-mix(in srgb, var(--ink) 4%, var(--red)); }
 /* 柿渋: section headings on Read sit over the persimmon sky's warm ochre edge; full ink clears 4.5:1 (was 4.0:1 with --ink-2) */
