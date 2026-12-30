@@ -171,6 +171,15 @@ if (${JSON.stringify(skyFixtureRows)}.some(row => WALL.some(entry => entry[0] ==
   throw new Error("named glyph fixture no longer matches the absent production corpus");
 WALL.push(...${JSON.stringify(skyFixtureRows)});
 Object.assign(K, ${JSON.stringify(skyFixtureCaptions)});
+// A word's place in the sky follows from its spelling, so a pair can stand more than a screen apart, and the sky then fades
+// the first word at the glass edge and lets it go. The pair stands side by side here, the cover pinned like any walked word.
+window.__fixtureBeside = (cover, target) => {
+  const a = WORDIX[cover], b = WORDIX[target];
+  if (!a || !b) return false;
+  a.wx = b.wx + (b.wx > WR.w / 2 ? -40 : 40); a.wy = b.wy + (b.wy > WR.h / 2 ? -170 : 170); a.walked = true;
+  if (a.node) { a.node.wx = a.wx; a.node.wy = a.wy; }
+  return true;
+};
 ${skyFixtureAnchor}` });
 // G5: --g5-only runs only the G5 walks (hold = seal, the strip, the tray flight, layers); --g5-controls adds its three
 // negative controls (a second hold un-keeps, the strip covers a button, a layer stays open after a tap elsewhere)
@@ -2892,7 +2901,8 @@ try {
         // First let the app bring the exact cover into view. Locking it and a distant target in the same task leaves
         // its old world position edge-faded to zero, even if a later DOM transform puts its rectangle on the glass.
         // This bounded lifecycle wait changes no camera, opacity, display or product hit rule. Every case uses it.
-        const opened = { cover: window.__lockWord('誇り'), target: false };
+        const beside = window.__fixtureBeside('誇り', sourceWord);
+        const opened = { cover: beside && window.__lockWord('誇り'), target: false };
         const sky = document.querySelector('#drift-layer.active #sky');
         const liveCover = () => [...sky.querySelectorAll(':scope > .word.bctr')]
           .find((node) => node.querySelector('.base')?.textContent === '誇り');
@@ -3214,7 +3224,8 @@ try {
         let target = page.locator(`#sheet .example-ja .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         await target.waitFor();
         if (surface === 'page') {
-          await target.locator('xpath=ancestor::p[contains(@class,"example-ja")][1]').locator('.sent-door').tap();
+          // "Word by word ›" stands under the line, not in it
+          await target.locator('xpath=ancestor::div[contains(concat(" ",@class," ")," example ")][1]').locator('.sent-door').tap();
           await page.locator('#sheet .sent-reader').waitFor(); await delay(350);
           target = page.locator(`#sheet .sent-reader .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         }
@@ -3296,11 +3307,16 @@ try {
       const second = await webFacts(page, target);
       check(`${id}.stage`, 'second peripheral activation opens one current stage with a separate recenter action',
         second.stages === 1 && second.word === word && !second.page && second.centre === centre && second.recenter === 1, second);
+      // Hfix-2e (2026-10-20): a right-click on a plate word does what a hold does: its strip opens, never the slip
       await target.click({ button: 'right' }); await delay(350);
-      const held = await webFacts(page, target);
-      check(`${id}.hold-same-stage`, 'holding the staged occurrence refreshes that one stage without diving or re-centring',
-        held.stages === 1 && held.word === word && !held.page && held.centre === centre && held.recenter === 1 && held.reading, held);
-      if (held.page) return; // a named hold failure is never repaired with Back or extra taps
+      const held = { ...await webFacts(page, target), strips: await page.locator('#seal-strip').count() };
+      if (held.strips) { await page.keyboard.press('Escape'); await delay(300); }
+      const put = { ...await webFacts(page, target), strips: await page.locator('#seal-strip').count() };
+      check(`${id}.hold-same-stage`, 'holding the staged occurrence puts one strip in the place of its slip, without diving or re-centring, and Escape puts it away',
+        held.strips === 1 && !held.stages && !held.page && held.centre === centre &&
+        !put.strips && !put.stages && !put.page && put.centre === centre, { held, put });
+      if (held.page || put.page) return; // a named hold failure is never repaired with Back or extra taps
+      await target.tap(); await delay(350); await target.tap(); await delay(500);
       await target.tap(); await delay(600);
       const third = await pageFacts(page);
       check(`${id}.page`, 'third peripheral activation opens its whole-screen entry', coversViewport(third) && third.headword.startsWith(word), third);
