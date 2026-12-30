@@ -37,6 +37,12 @@ could not come to an answer; broken is never counted as true.
 - The change that makes a row true adds the paper row `held/<ID>.json`. From then on `tools/kanji-rungs-1.test.mjs` to
   `-3` run the check inside the required check, `next / core`, and a change that takes the row away again is red there.
 - The same three files refuse a change that takes a paper row away, and a change that wins a row and edits a check at once.
+  Both are read against `next`, so they need the whole history of the repository.
+- No test sees a check that one change weakens and the next change then passes. Whoever lands a change holds that by reading:
+  `node scripts/prototype/kanji-checks/G04.mjs <number>` names each file of the scoreboard that the change edits and, for
+  each row it wins, the change that edited that row's check last.
+- Work outside kanji can meet one held row today, E04, which asks only what a kanji file does itself. Another room may ask
+  the one scheduler and join the lists of `tools/srs-one-engine.test.mjs`, also with a file that the Wall shares.
 - Some checks compare the code with how it stood on 30 December, to prove that a move or a repair left everything else
   alone. They ask that only of the change that wins the row. Once its paper row is on `next`, later work may change that
   code freely; what the row promises is still asked.
