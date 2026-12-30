@@ -93,6 +93,13 @@
   ],
   "prototypes/corridor/tools/verify-skip-symbols.mjs": [
     {
+      "case": "the start: the app is up",
+      "wrong": "test",
+      "why": "The same wait as in verify-skip-left-parts.mjs: the old Today door in the head stood there only for a moment while a page opened, and since 30 December (57446e427, #391, on purpose) it no longer does. The Today tab took its place. Nothing that the script compares has changed by it.",
+      "before": "await page.waitForSelector('#tray', { timeout: 30000 });",
+      "after": "await page.waitForSelector('#tab-today', { timeout: 30000 });"
+    },
+    {
       "case": "the marks of the shape finder are drawn in ink",
       "wrong": "test",
       "why": "The rooms have an ink of their own (#14171d, d23b6e93e, 8 October); the script compared with the ink of the whole document, which no learner sees there. The marks are held to the ink of the page they stand on, and the words and the heading beside them must have that ink too.",
