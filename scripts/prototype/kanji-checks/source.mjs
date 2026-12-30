@@ -33,8 +33,23 @@ export function once(t, key, work) {
 
 export const git = (t, ...args) => t.run('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
+/** A clone that fetched only the newest commits does not hold the ground, and git then says of every file that it was not
+ * there. So the ground itself is asked for first. */
+const groundIsHere = (t) =>
+  once(t, 'the ground is here', () => {
+    try {
+      git(t, 'cat-file', '-e', `${GROUND}^{commit}`);
+      return true;
+    } catch {
+      throw new Error(
+        `this clone does not hold ${GROUND.slice(0, 9)}, where the run began: git fetch --unshallow origin`,
+      );
+    }
+  });
+
 /** A file as it was at the ground, or null when it was not there. */
 export const atGround = (t, path) =>
+  groundIsHere(t) &&
   once(t, `ground ${path}`, () => {
     try {
       return git(t, 'show', `${GROUND}:${path}`);
