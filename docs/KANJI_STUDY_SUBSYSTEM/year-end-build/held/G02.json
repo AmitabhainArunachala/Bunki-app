@@ -1,0 +1,8 @@
+{
+  "row": "G02",
+  "surface": "No screen. The command `node scripts/prototype/kanji-scoreboard.mjs`, for whoever works on kanji.",
+  "data": "The 55 open rows of scoreboard.seed.json and one check file for each, scripts/prototype/kanji-checks/<ID>.mjs.",
+  "action": "Nothing changes for a learner. One command says for every open row whether it is true on a phone-sized screen, and why not.",
+  "record": "Nothing is written to a learner's record: the checks use invented learners in a browser of their own that is thrown away.",
+  "test": "scripts/prototype/kanji-checks/G02.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}
