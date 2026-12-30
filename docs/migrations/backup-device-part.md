@@ -25,6 +25,8 @@ Export writes the part, all that the paragraph above names is still in no backup
 4. Say it in "New in this build", and turn the cases that hold today's state: "is read already and not yet written"
    (`tools/device-copy.test.mjs`), "until Export writes the part" and the sentence beside Import (`tools/record-port.test.mjs`),
    "missing until Export writes it" (`tools/old-file-wall.test.mjs`) and "by the app as it is" (`tools/whole-backup.test.mjs`).
+   The last line of the kanji Wall's writing studio says that the practice marks are kept only on this device. Change it
+   with "no backup holds the marks yet" (`tools/poster-practice.test.mjs`).
    The other walks there already run with writing on.
 
 ## The file

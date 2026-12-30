@@ -2,6 +2,7 @@
  * The real module runs here on a stand-in for its overlay; the words and the marks are invented. */
 /* global process */
 import assert from 'node:assert/strict';
+import { carriedPlace, writesPart } from '../prototypes/corridor/modules/device-copy.mjs';
 import { loadStrokeAtlas } from '../prototypes/corridor/modules/stroke-player.mjs';
 import {
   createPosterPractice,
@@ -245,4 +246,10 @@ test('one plain sentence says where the marks are, in both languages', async () 
   const ja = await studio('海', { english: false });
   assert.ok(ja.html().includes('練習の印は、この端末にだけ残ります。'));
   for (const at of [en, ja]) assert.ok(!at.html().includes('bunki.poster'), 'no storage name');
+});
+
+test('and it is so: no backup holds the marks yet', () => {
+  // the list of what a backup can carry names them, and Export does not write that part yet
+  assert.ok(carriedPlace('bunki.poster.practice.v1', 'one:learner'));
+  assert.ok(!writesPart(), 'the marks are in a backup now: "only on this device" has to change');
 });
