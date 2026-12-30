@@ -926,7 +926,7 @@ const receivedBodies = {
     await c.page.locator(receivedRow(original)).click();
     await c.page.locator('#received-practice-retry').waitFor();
     assert.equal(await c.page.locator('#received-practice-version').getAttribute('aria-busy'), 'false');
-    assert.match(await c.page.locator('#received-practice-version').innerText(), /version is unavailable/iu);
+    assert.match(await c.page.locator('#received-practice-version').innerText(), /can't be shown here\. Your answers are below\./u);
     await delay(250); assert.equal(fetches, 1, 'Settled form failure started a render/fetch loop');
     assert.deepEqual((await receivedNative(c, 'form-failure-after')).rows, beforeFailure.rows);
     responseMode = 'deferred'; await c.page.locator('#received-practice-retry').click(); await waitHeld();
