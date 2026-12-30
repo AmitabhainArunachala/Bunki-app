@@ -989,7 +989,8 @@ async function main() {
     await pressPage.keyboard.press('Escape');
     await pressPage.waitForSelector('#sheet', { state: 'detached' });
     pressed.push(await holdSample(pressPage, 'chip', '#app main .chip:visible'));
-    await pressPage.locator('#chrome-dojo').click();
+    // Learn is a station on a phone; the head's own door stands only where there are no stations
+    await pressPage.locator('#tab-dojo:visible, #tab-learn:visible, #chrome-dojo:visible').first().click();
     pressed.push(await holdSample(pressPage, 'door', '.study-door:visible'));
     const samePress = (sample) => sample.held && sample.held.active && sample.held.opacity === '0.55' && sample.held.transform === 'none'
       && !sample.released.active && sample.released.opacity === '1';

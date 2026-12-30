@@ -226,6 +226,8 @@ ${scopedRules.join('\n')}
   outline-offset: 6px;
   border-radius: var(--radius-card);
 }
+/* a word the keyboard stands on is there to be read, however far it has drifted out */
+#drift-layer .word:focus-visible { opacity: 1 !important; }
 #drift-layer #lvl:focus-visible #lvlLabels,
 #drift-layer #lvl:focus-visible #lvlInfo { opacity: 1; }
 #drift-layer #grain { opacity: calc(var(--grainOp) * 0.45); }
@@ -554,7 +556,8 @@ patch(
 patch(
   '    const opStr=outOp.toFixed(3);\n    if(n._lop!==opStr){n._lop=opStr;n.el.style.opacity=opStr;}',
   '    const opStr=outOp.toFixed(3);\n' +
-    '    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>0?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}\n' +
+    '    // only a word that can be read is a stop for the keyboard (0.3, as for its depth mark below)\n' +
+    '    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>=0.3?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}\n' +
     '    if(n._lop!==opStr){n._lop=opStr;n.el.style.opacity=opStr;}',
   'word Tab eligibility follows actual painted presence',
 );
