@@ -233,6 +233,9 @@ class Element extends Node {
   click() {
     this.dispatch('click');
   }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
   blur() {}
   getClientRects() {
     return [];

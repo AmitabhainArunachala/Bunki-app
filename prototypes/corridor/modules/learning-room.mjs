@@ -176,9 +176,13 @@ const FETCH = 4; // words whose example sentences are fetched at a time, and
 const FETCH_DAY = 12; // at most this many in a day: each may be a file of its own
 
 /** host: tx, el, button(ja, en, onPress), record(), notYet(), save(rows) → true once kept, redraw(), leave(), epoch(), word(id),
- * kanji(), words(), sentences(id) → [{ ja, en, at }] with UTF-16 target offset, fetch(id) → a promise that they are, online(),
- * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn, begun): in a
- * quiet moment, or, once a long job has begun, as soon as the page has had its turn */
+ * kanji(), words(), sentences(id) → [{ ja, en, at, cut }] with the target's UTF-16 offset and the source's own cut into words,
+ * fetch(id) → a promise that they are, online(),
+ * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn, begun): in a quiet
+ * moment, or, once a long job has begun, as soon as the page has had its turn, turn(page): the page on the glass, or null
+ * once the sitting is left,
+ * openWord(node, id, { kind, block, mark }): writes one word or kanji as a single door to its entry, one Tab stop a block, the
+ * character `mark` in red; openSentence(node, sentence): writes a sentence whose words open as their source reads them */
 export function createLearningRoom(host) {
   const { tx, el } = host;
   let engine = null;
@@ -417,8 +421,11 @@ export function createLearningRoom(host) {
     run.shown = found.step.method !== 'try';
     return draw();
   }
+  /** The page of the sitting that is on the glass, or none: a voice ends with the page it belongs to. */
+  const turn = () => host.turn?.(run ? [run.steps, run.phase, run.shown, run.picked].join('|') : null);
   /** Draws the room and puts the keyboard where the learner goes on from. */
   const draw = () => {
+    turn();
     host.redraw();
     if (!active()) return;
     const here = run.phase === 'end' ? 'cause-title' : run.phase === 'teach' ? (run.shown ? 'cause-ask' : 'cause-show') : run.picked && !run.saving ? 'cause-next' : 'cause-prompt';
@@ -446,7 +453,17 @@ export function createLearningRoom(host) {
     if (!active() || run !== mine) return;
     run.saving = false;
     run.kept = kept;
-    draw();
+    settle();
+  }
+  /** The answer is in the record, or could not be put there. Only the way on changes: a word being looked up and a
+   * sentence being heard are left alone. */
+  function settle() {
+    const was = document.getElementById('cause-next');
+    if (!was?.replaceWith) return draw();
+    const waited = document.activeElement?.id === 'cause-prompt'; // where draw() put the keyboard, and nobody moved it since
+    const next = onward();
+    was.replaceWith(next);
+    if (waited) next.focus({ preventScroll: true });
   }
   function goOn() {
     if (run.saving) return;
@@ -456,17 +473,55 @@ export function createLearningRoom(host) {
 
   // ---- the screen
   const line = (cls, text) => el('p', cls, text);
+  /** While a question waits, no word on the page may tell its answer: neither opened (M12) nor heard. */
+  const waiting = () => (run.phase === 'ask' && !run.picked) || (run.phase === 'teach' && !run.shown);
+  const open = () => !!host.openWord && !waiting();
+  /** A dictionary word or a kanji of the lesson. Once nothing is being asked it opens whole, as what it is here: 市場調査
+   * is one word, never いちば and ちょうさ, and a 人 being studied is the kanji, not the word ひと. */
+  function study(node, id, { kind = 'word', block = node, mark = '' } = {}) {
+    if (open()) host.openWord(node, id, { kind, block, mark });
+    else node.textContent = id;
+    return node;
+  }
   /** The studied kanji stands in the one red, inside the word it is met in. */
-  function front(text, mark, reading = '') {
+  function front(face, text, mark, reading = '') {
     const box = el('div', 'review-front cause-front');
-    for (const c of text) {
-      const span = document.createElement('span');
-      span.textContent = c;
-      if (mark && c === mark && text !== mark) span.className = 'cause-mark';
-      box.append(span);
-    }
+    const red = text === mark ? '' : mark;
+    if (open()) study(box, text, { kind: text === mark ? 'kanji' : 'word', block: face, mark: red });
+    else for (const c of text) box.append(el('span', c === red ? 'cause-mark' : '', c));
     if (reading) box.dataset.lessonSay = reading;
     return box;
+  }
+  /** What is said of a word or a kanji: that one opens, the rest is read. */
+  function about(face, cls, kind, id, rest, lead = '') {
+    const text = el('p', cls);
+    if (lead) text.append(el('span', '', lead));
+    text.append(study(el('span'), id, { kind, block: face }), el('span', '', rest));
+    return text;
+  }
+  /** The word asked inside a sentence. Until it is answered, every place that would say the answer aloud is marked for the
+   * sentence's speaker, which pauses there (voice-layer.mjs, lesson-sentence): the word itself, and any other word written
+   * with one of its kanji (子供 asked, 子ども beside it). Kana gives nothing away. Then the sentence opens as its source
+   * cut and read it. */
+  function inSentence(sentence, word) {
+    const text = el('p', 'cause-sentence');
+    text.dataset.lessonWord = word;
+    if (open() && host.openSentence) {
+      host.openSentence(text, sentence);
+      return text;
+    }
+    const { ja, at, cut } = sentence;
+    const kanji = new Set(word.match(/\p{Unified_Ideograph}/gu));
+    let from = 0;
+    for (const piece of cut || [ja.slice(0, at), word, ja.slice(at + word.length)]) {
+      const asked = from === at && piece === word;
+      const tells = waiting() && (asked || cut) && [...piece].some((c) => kanji.has(c));
+      const node = asked || tells ? el(asked ? 'b' : 'span', asked ? 'cause-mark' : '', piece) : piece;
+      if (tells) node.dataset.unsaid = '';
+      text.append(node);
+      from += piece.length;
+    }
+    return text;
   }
   function purpose(step) {
     const root = nameOf(step.path[0]);
@@ -486,28 +541,32 @@ export function createLearningRoom(host) {
     return tx('読みと意味は？', 'Which reading and meaning?');
   }
   /** Everything a thing has to say for itself, shown whole. */
-  function facts(node, place) {
+  function facts(face, node, place) {
     const out = [];
     const id = itemOf(node);
     if (kindOf(node) === 'kanji') {
       const [c, reading] = id.split('=');
       const rec = engine.data.kanji[c];
       if (reading) {
-        out.push(front(place, c, said(place)), el('div', 'review-reading', said(place)));
+        out.push(front(face, place, c, said(place)), el('div', 'review-reading', said(place)));
         const here = engine.map.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || asHiragana(reading);
-        out.push(line('review-sense', tx(`${c} は「${here}」`, `${c} is read ${here}`)));
+        out.push(about(face, 'review-sense', 'kanji', c, tx(` は「${here}」`, ` is read ${here}`)));
         if (host.word(place)?.m?.[0]) out.push(line('review-sense', host.word(place).m[0]));
       } else {
-        out.push(front(c, ''), line('review-sense', rec.m));
-        for (const w of engine.map.places(node).slice(0, 2)) out.push(line('gloss', `${w}（${said(w)}） ${host.word(w)?.m?.[0] || ''}`));
+        out.push(front(face, c, c), line('review-sense', rec.m));
+        for (const w of engine.map.places(node).slice(0, 2)) out.push(about(face, 'gloss', 'word', w, `（${said(w)}） ${host.word(w)?.m?.[0] || ''}`));
       }
       return out;
     }
     const rec = host.word(id);
-    out.push(front(id, '', rec.r));
+    out.push(front(face, id, '', rec.r));
     if (rec.r && rec.r !== id) out.push(el('div', 'review-reading', rec.r));
     const sounds = engine.map.soundsIn(id);
-    if (sounds?.length > 1) out.push(line('gloss', sounds.map((s) => `${s.char} ${s.said}`).join('　')));
+    if (sounds?.length > 1) {
+      const each = el('p', 'gloss');
+      sounds.forEach((s, i) => each.append(el('span', '', i ? '　' : ''), study(el('span'), s.char, { kind: 'kanji', block: face }), el('span', '', ` ${s.said}`)));
+      out.push(each);
+    }
     for (const m of rec.m.slice(0, 3)) out.push(line('review-sense', m));
     return out;
   }
@@ -527,36 +586,32 @@ export function createLearningRoom(host) {
     const { step } = run;
     box.append(line('card-kind', purpose(step)));
     const face = el('div', 'review-face');
+    // nothing selected on the page is read out either, its heading and its question included (voice-layer.mjs)
+    if (waiting()) box.dataset.cardFace = 'question';
     box.append(face);
     if (run.phase === 'teach') {
       if (!run.shown) {
         const q = kindOf(step.node) === 'kanji' && itemOf(step.node).includes('=') ? { face: run.place, mark: itemOf(step.node).split('=')[0] } : { face: itemOf(step.node).split('=')[0], mark: kindOf(step.node) === 'kanji' ? itemOf(step.node) : '' };
-        face.append(front(q.face, q.mark), line('gloss', tx('まず自分で言ってみて。それから答えを見る。', 'Say it to yourself first. Then look.')));
+        face.append(front(face, q.face, q.mark), line('gloss', tx('まず自分で言ってみて。それから答えを見る。', 'Say it to yourself first. Then look.')));
         box.append(host.button('答えを見る', 'Show me', onPage(() => { run.shown = true; draw(); }), 'cause-show'));
         return;
       }
       if (step.method === 'words') {
         const [c, reading] = itemOf(step.node).split('=');
-        face.append(line('review-sense', tx(`${c} を「${asHiragana(reading)}」と読むことば`, `Words where ${c} is read ${asHiragana(reading)}`)));
+        face.append(about(face, 'review-sense', 'kanji', c, tx(` を「${asHiragana(reading)}」と読むことば`, ` is read ${asHiragana(reading)}`), tx('', 'Words where ')));
         for (const w of [...new Set([run.place, ...engine.map.places(step.node)])].slice(0, 3)) {
-          face.append(front(w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
+          face.append(front(face, w, c, said(w)), el('div', 'review-reading', said(w)), line('gloss', host.word(w)?.m?.[0] || ''));
         }
-      } else face.append(...facts(step.node, run.place));
+      } else face.append(...facts(face, step.node, run.place));
       box.append(host.button('聞いてみて', 'Now ask me', onPage(() => { run.phase = 'ask'; draw(); }), 'cause-ask'));
       return;
     }
     const q = run.question;
     const sentence = sentenceOf(step.node, run.place);
     if (sentence) {
-      const { at } = sentence;
-      const text = el('p', 'cause-sentence');
-      const word = document.createElement('b');
-      word.className = 'cause-mark';
-      word.textContent = q.face;
-      text.append(sentence.ja.slice(0, at), word, sentence.ja.slice(at + q.face.length));
-      face.append(text);
+      face.append(inSentence(sentence, q.face));
       if (run.picked && sentence.en) face.append(line('gloss', sentence.en));
-    } else face.append(front(q.face, q.mark, run.picked && kindOf(step.node) !== 'kanji' ? said(q.face) : ''));
+    } else face.append(front(face, q.face, q.mark, run.picked && q.face !== q.mark ? said(q.face) : ''));
     const what = el('h2', 'cause-prompt', prompt(step.node, q));
     what.id = 'cause-prompt';
     what.tabIndex = -1;
@@ -575,12 +630,13 @@ export function createLearningRoom(host) {
       list.append(b);
     }
     box.append(list);
-    if (run.picked) {
-      const retry = !run.saving && !run.kept;
-      const next = host.button(retry ? '保存をやり直す' : 'つぎへ', retry ? 'Retry save' : 'Next', onPage(goOn), 'cause-next');
-      next.disabled = run.saving;
-      box.append(next);
-    }
+    if (run.picked) box.append(onward());
+  }
+  function onward() {
+    const retry = !run.saving && !run.kept;
+    const next = host.button(retry ? '保存をやり直す' : 'つぎへ', retry ? 'Retry save' : 'Next', onPage(goOn), 'cause-next');
+    next.disabled = run.saving;
+    return next;
   }
   function renderEnd(box) {
     const title = el('h1', 'view-title', tx('ここまで', 'That’s it for now'));
@@ -600,15 +656,21 @@ export function createLearningRoom(host) {
     for (const { node, ok, place } of met.values()) {
       const [id, reading] = itemOf(node).split('=');
       const row = el('div', 'lesson-enroll-row');
-      row.append(el('span', `lesson-enroll-mark${ok ? ' right' : ' wrong'}`, ok ? '○' : '×'), el('span', 'lesson-enroll-word', id));
-      const more = reading ? `${asHiragana(reading)} · ${place}` : kindOf(node) === 'kanji' ? engine.data.kanji[id]?.m : [said(id), host.word(id)?.m?.[0]].filter((x) => x && x !== id).join(' · ');
-      row.append(el('span', 'cause-fact', more || ''));
+      row.append(el('span', `lesson-enroll-mark${ok ? ' right' : ' wrong'}`, ok ? '○' : '×'), study(el('span', 'lesson-enroll-word'), id, { kind: kindOf(node) }));
+      const more = reading ? `${asHiragana(reading)} · ` : kindOf(node) === 'kanji' ? engine.data.kanji[id]?.m : [said(id), host.word(id)?.m?.[0]].filter((x) => x && x !== id).join(' · ');
+      const fact = el('span', 'cause-fact', more || '');
+      if (reading) fact.append(study(el('span'), place));
+      row.append(fact);
       list.append(row);
     }
     if (run.results.length) box.append(list);
     if (run.steps >= SITTING && decide()) box.append(host.button('もう少し', 'A few more', onPage(begin), 'cause-more'));
-    box.append(host.button('レッスン一覧へ', 'Back to lessons', onPage(() => { run = null; host.leave(); }), 'cause-done'));
+    box.append(host.button('レッスン一覧へ', 'Back to lessons', onPage(() => { leave(); host.leave(); }), 'cause-done'));
   }
 
-  return Object.freeze({ causes, standing, door, begin, render, active, stop: () => { run = null; } });
+  function leave() {
+    run = null;
+    turn();
+  }
+  return Object.freeze({ causes, standing, door, begin, render, active, stop: leave });
 }

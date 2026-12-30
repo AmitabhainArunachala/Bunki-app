@@ -156,6 +156,7 @@ async function walk(lang) {
   for (const w of [...WORDS, '電']) assert.ok(door.includes(w), door);
 
   let knows = false;
+  const tapped = new Set();
   const steps = [];
   async function sitting(day) {
     for (let i = 0; i < 40; i += 1) {
@@ -171,6 +172,9 @@ async function walk(lang) {
         if ((await act.getAttribute('id')) === 'cause-ask') {
           if (text.includes('でん')) knows = true;
           await shot(`day${day}-teach${steps.length}`);
+          const word = WORDS.find((w) => text.includes(w));
+          if (word && !tapped.has('teach')) await opens(page, word);
+          if (word) tapped.add('teach');
         }
         await act.click();
         continue;
@@ -186,6 +190,7 @@ async function walk(lang) {
       const right = rightOne({ face, mark, options });
       assert.ok(right >= 0, `no right answer among ${options.join(' | ')} for ${face} ${mark}`);
       // 電 is unknown until it has been taught: every question that needs its reading goes wrong until then
+      await closed(page);
       const needs = mark
         ? mark === '電' && options.includes('でん')
         : face.includes('電') && options.some((o) => o.startsWith('でん'));
@@ -200,6 +205,10 @@ async function walk(lang) {
       if (pick !== right) assert.equal(marks[pick], '×', 'the wrong pick is not marked');
       assert.equal(marks.filter((m) => /[○×]/u.test(m)).length, pick === right ? 1 : 2);
       steps.push({ day, face, mark, prompt: text.split('\n')[0], ok: pick === right });
+      if (WORDS.includes(face) && !tapped.has('answered')) {
+        await opens(page, face, { entry: true });
+        tapped.add('answered');
+      }
       if (steps.length === 1) await shot('answered');
       await page.click('#cause-next');
     }
@@ -287,12 +296,98 @@ async function walk(lang) {
     'nothing is taught twice',
   );
 
+  assert.deepEqual([...tapped].sort(), ['answered', 'teach'], 'a taught and an answered word open');
   assert.deepEqual(errors, []);
   assert.ok(readings > 0, 'the list of other readings is loaded');
   await context.close();
 }
-/** A word that rests on nothing smaller (果物 is read くだもの as a whole): it is taught itself, and then asked in a sentence. */
-async function whole() {
+/** While a question waits, nothing on the page opens the dictionary or says the word: all of it counts as a card's front. */
+async function closed(page) {
+  const found = await page.evaluate(() => ({
+    doors: document.querySelectorAll('.cause-room :is(.japanese-lookup-word, .sentence-tok)')
+      .length,
+    side: document.querySelector('.cause-room').dataset.cardFace,
+    said: document.querySelectorAll('.cause-room [data-voice-say="lesson-word"]').length,
+  }));
+  assert.deepEqual(found, { doors: 0, side: 'question', said: 0 });
+}
+/** Once nothing is asked, a word opens whole: its reading, then its meaning, then its entry, as in any text. Nothing under
+ * the word moves meanwhile, and the lesson stands as it was when the entry closes, whether it was looked at in its box or on
+ * its own page. */
+async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
+  assert.equal(await page.$eval('.cause-room', (n) => n.dataset.cardFace), undefined);
+  const lesson = () =>
+    page.$$eval('.cause-room :is(.card-kind, .cause-prompt, .lesson-option, .take)', (all) =>
+      all.map((n) => [n.textContent, Math.round(n.getBoundingClientRect().top + window.scrollY)]),
+    );
+  const before = await lesson();
+  const at = `.cause-room .review-face :is(.japanese-lookup-word[data-lookup-text="${word}"], .sentence-tok[data-prose-label="${word}"])`;
+  assert.equal(await page.locator(at).count(), 1, `${word} is one word on the page`);
+  const readingAt = () =>
+    page.$eval(`${at} rt:not(.hidden-rt)`, (n) => n.getBoundingClientRect().top + window.scrollY);
+  let above = null;
+  for (let tap = 0; tap < 3 && !(await page.$('#mini')); tap += 1) {
+    const was = await page.$eval(at, (n) => n.dataset.ladderRung || '');
+    await page.locator(at).click();
+    await page.waitForFunction(
+      ([where, rung]) =>
+        document.querySelector('#mini') ||
+        (document.querySelector(where)?.dataset.ladderRung || '') !== rung,
+      [at, was],
+    );
+    if ((await page.$eval(at, (n) => n.dataset.ladderRung)) === 'reading') {
+      const shown = await page.$eval(at, (n) =>
+        [...n.querySelectorAll('rt:not(.hidden-rt)')].map((rt) => rt.textContent).join(''),
+      );
+      assert.equal(shown, said, `${word} is read ${said} here`);
+      above = await readingAt();
+      if (shots) await page.screenshot({ path: join(shots, `tapped-${word}.png`) });
+    }
+    assert.deepEqual(await lesson(), before, `the lesson moves when ${word} is tapped`);
+    // the English is read on the card's paper in the card's own ink, by day and by night, and lies over nothing
+    const english = await page.evaluate((where) => {
+      const text = document.querySelector('.cause-room .tok-en-text');
+      if (!text) return null;
+      const face = document.querySelector('.cause-room .review-face');
+      const own = document.querySelector(where).closest('.review-face > *');
+      const box = text.getBoundingClientRect();
+      const under = [...face.children].filter((n) => {
+        const b = n.getBoundingClientRect();
+        return n !== own && b.height && b.top < box.bottom - 1 && b.bottom > box.top + 1;
+      });
+      const root = document.documentElement;
+      const was = root.getAttribute('data-theme');
+      const inks = ['', 'yoru', 'nami'].map((look) => {
+        root.setAttribute('data-theme', look);
+        return getComputedStyle(text).color === getComputedStyle(face).color;
+      });
+      if (was === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', was);
+      return { covers: under.map((n) => n.className), inks };
+    }, at);
+    if (english) {
+      assert.deepEqual(english, { covers: [], inks: [true, true, true] });
+      // the reading stays where it was: a jump puts it on the line above
+      if (above !== null)
+        assert.ok(Math.abs((await readingAt()) - above) < 2, `the reading over ${word} jumps`);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  }
+  await page.waitForSelector('#mini .mini-word');
+  assert.ok((await page.locator('#mini .mini-word').first().textContent()).includes(word));
+  if (entry) {
+    await page.locator('#mini .mini-word').first().click();
+    await page.waitForSelector('#sheet h2.headword');
+    assert.ok((await page.locator('#sheet h2.headword').first().textContent()).includes(word));
+    await page.click('#sheet-back');
+    await page.waitForSelector('#sheet h2.headword', { state: 'detached' });
+  } else await page.keyboard.press('Escape');
+  await page.waitForSelector('#mini', { state: 'detached' });
+  assert.deepEqual(await lesson(), before);
+}
+/** A word is asked in a sentence on a later day. 果物 rests on nothing smaller (it is read くだもの as a whole), so it is taught
+ * itself first. `beside` is another word of the sentence, and how its source reads it. */
+async function whole(word, reading, beside = null) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: 'block',
@@ -319,7 +414,7 @@ async function whole() {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('kairo-corridor-v1', JSON.stringify(seed));
     },
-    { v: 1, taken: [], srs: {}, revlog: [], obslog: [[at, 'dojo', 'word:果物', 1, 'kanji']] },
+    { v: 1, taken: [], srs: {}, revlog: [], obslog: [[at, 'dojo', `word:${word}`, 1, 'kanji']] },
   );
   let taught = false;
   const seen = [];
@@ -350,8 +445,7 @@ async function whole() {
       if (await page.$('#cause-done')) break;
       const act = await page.$('#cause-show, #cause-ask');
       if (act) {
-        if ((await page.$eval('.cause-room', (n) => n.innerText)).includes('くだもの'))
-          taught = true;
+        if ((await page.$eval('.cause-room', (n) => n.innerText)).includes(reading)) taught = true;
         await act.click();
         continue;
       }
@@ -367,14 +461,28 @@ async function whole() {
       const right = rightOne({ face, mark, options });
       assert.ok(right >= 0, `no right answer among ${options.join(' | ')} for ${face} ${mark}`);
       const pick =
-        face === '果物' && options.some((o) => o.startsWith('くだもの')) && !taught
+        face === word && options.some((o) => o.startsWith(reading)) && !taught
           ? (right + 1) % 4
           : right;
       const prompt = await page.$eval('.cause-room .card-kind', (n) => n.textContent);
+      await closed(page);
       if (shots && sentence) await page.screenshot({ path: join(shots, `whole-day${day}.png`) });
       await page.locator('.lesson-option').nth(pick).click();
       await page.waitForSelector('#cause-next:not([disabled])');
       seen.push({ day, prompt, face, sentence, ok: pick === right });
+      if (sentence) {
+        const printed = await page.$eval('.cause-sentence', (n) => {
+          const copy = n.cloneNode(true);
+          for (const mark of copy.querySelectorAll('button, rt')) mark.remove();
+          return copy.textContent;
+        });
+        assert.equal(printed, sentence, 'the sentence reads the same once its words open');
+        await opens(page, face);
+        if (beside && sentence.includes(beside.word)) {
+          await opens(page, beside.word, { said: beside.said });
+          beside.seen = true;
+        }
+      }
       await page.click('#cause-next');
     }
   }
@@ -383,8 +491,9 @@ async function whole() {
     .map((q) => `day ${q.day} ${q.prompt} [${q.sentence || q.face}] ${q.ok ? '○' : '×'}`)
     .join('; ');
   assert.ok(proof && proof.day > 0 && proof.ok, `never asked somewhere new: ${story}`);
-  assert.ok(proof.sentence.includes('果物'), `not in a sentence: ${story}`);
+  assert.ok(proof.sentence.includes(word), `not in a sentence: ${story}`);
   assert.ok(taught, 'it was taught');
+  assert.ok(!beside || beside.seen, `never beside ${beside?.word}: ${story}`);
   await context.close();
 }
 
@@ -513,7 +622,7 @@ it('clears a sitting without redrawing it when the learner switches mid-save', a
   assert.equal(result.active, false);
 });
 
-// three learners in three browsers of their own, side by side
+// four learners in four browsers of their own, side by side
 describe.concurrent('what lies behind the misses, in the built app', () => {
   it(
     'one kanji under three missed words is found, taught once, and the words come back',
@@ -523,7 +632,51 @@ describe.concurrent('what lies behind the misses, in the built app', () => {
   it('the same in Japanese', () => walk('ja'), 180_000);
   it(
     'a word read as a whole is taught itself, and asked in a sentence on a later day',
-    () => whole(),
+    () => whole('果物', 'くだもの'),
     180_000,
   );
+  // cut by itself 月見 is 月 and 見, and the dictionary's 明日 is あした; the sentence's own source says あす
+  it(
+    'a word asked in a sentence opens whole, and the words beside it as their source reads them',
+    () => whole('月見', 'つきみ', { word: '明日', said: 'あす' }),
+    180_000,
+  );
+  // しょくぶつ is wider than 植物: set in the line it would push the sentence from three lines to four
+  it('a reading wider than its word leaves the sentence its lines', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    // missed, and right since: so it is asked today, in its sentence
+    const row = (days, value) => [
+      Date.now() - days * DAY,
+      'lesson',
+      'word:生長',
+      value,
+      'loop|meaning|-|plain',
+    ];
+    await page.addInitScript(
+      (seed) => localStorage.setItem('kairo-corridor-v1', JSON.stringify(seed)),
+      { v: 1, taken: [], srs: {}, revlog: [], obslog: [row(6, 1), row(5, 3)] },
+    );
+    await page.goto(`${origin}/?ui=bi`);
+    await page.waitForSelector('#app main');
+    await page
+      .locator('button:text-is("OK")')
+      .click({ timeout: 1500 })
+      .catch(() => {});
+    await page.click('#tab-learn');
+    await page
+      .locator('main button')
+      .filter({ hasText: /^Lessons/u })
+      .first()
+      .click();
+    await page.click('#cause-start', { timeout: 15000 });
+    await page.locator('.lesson-option').first().click();
+    await page.waitForSelector('#cause-next:not([disabled])');
+    await opens(page, '植物', { said: 'しょくぶつ' });
+    await context.close();
+  }, 60_000);
 });

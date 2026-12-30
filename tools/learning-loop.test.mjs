@@ -12,6 +12,7 @@ import {
   RULES,
 } from '../prototypes/corridor/modules/learning-loop.mjs';
 import { compare, rng, runLearner } from './learning-loop-sim.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
 
 const DAY = 86400000;
 // 電話 and 電車 share 電=デン; a card rests on its reading and its meaning
@@ -1089,11 +1090,87 @@ it('respects hidden assessments and listed alternate answers before inferring a 
 });
 
 it('keeps the verified occurrence when a word also appears inside another word', () => {
-  const tokens = ['公園', 'で', '園', 'の人に会う。'].map((s) => ({ s }));
+  const cut = ['公園', 'で', '園', 'の人に会う。'];
+  const tokens = cut.map((s) => ({ s }));
   const wordExamples = () => [0, 2, -1].map((targetOffset) => ({ tokens, targetOffset }));
-  expect(lessonHost({ wordExamples }).sentences('園')).toEqual([
-    { ja: '公園で園の人に会う。', en: '', at: 3 },
+  const lookup = () => ({ r: 'えん' });
+  expect(lessonHost({ wordExamples, lookup, kataToHira: String }).sentences('園')).toEqual([
+    { ja: '公園で園の人に会う。', en: '', at: 3, cut, ex: { tokens, targetOffset: 2 } },
   ]);
+});
+
+it('a sentence that prints the reading beside its word is not asked about that word', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('拙速') });
+  const wordExamples = () => [
+    line('拙速', '（', 'せっ', 'そく', '）', 'な', '選出', 'だ', '。'),
+    line('それ', 'は', '拙速', 'に', 'すぎる', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'せっそく' }), kataToHira: String });
+  expect(host.sentences('拙速').map((s) => s.ja)).toEqual(['それは拙速にすぎる。']);
+});
+
+it('a short reading in brackets beside its word gives it away too, a short sound elsewhere does not', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('丑') });
+  const wordExamples = () => [
+    line('今年', 'は', '丑', '（', 'うし', '）', '年', 'です', '。'),
+    line('うし', '(', '丑', ')', 'の', '日', '。'),
+    line('丑', '《', 'うし', '》', 'の', '年', 'だ', '。'),
+    line('丑', '年', 'の', 'うしろ', 'の', '子', '年', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'うし' }), kataToHira: String });
+  expect(host.sentences('丑').map((s) => s.ja)).toEqual(['丑年のうしろの子年。']);
+});
+
+it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {
+  const text = readFileSync(
+    new URL('../prototypes/corridor/modules/dictionary.mjs', import.meta.url),
+    'utf8',
+  );
+  const source = text.slice(
+    text.indexOf('function appendJapaneseLookup('),
+    text.indexOf('function inlineGloss(rec)'),
+  );
+  const { doc, el } = fakeDocument();
+  const doors = [];
+  const append = vm.runInNewContext(`${source}\nappendJapaneseLookup`, {
+    el,
+    document: doc,
+    Intl,
+    D: { annotationNameReadings: true, kanji: { 人: {} } },
+    japaneseLookupHelpId: () => 'help',
+    phoneticAnnotationRanges: () => [],
+    phoneticAnnotationCandidates: () => [],
+    japaneseLookupAfter: () => '',
+    installProseWordRoving: () => {},
+    proseWordRovers: { get: () => ({ retire: () => {} }) },
+    wordSaveFacts: (token) => ({ node: { t: 'word', id: token.b } }),
+    wordCaptureState: (node) => `state of ${node.t}`,
+    wireReaderWordMenu: (_, door) => doors.push(door),
+  });
+  append(el('p'), '人', { whole: true, kanjiOnly: true });
+  append(el('p'), '人', { whole: true });
+  expect(doors.map((door) => door.save().node)).toEqual([
+    { t: 'kanji', id: '人' },
+    { t: 'word', id: '人' },
+  ]);
+  expect(doors[0].save()).toMatchObject({ held: false, state: 'state of kanji' });
+});
+
+it('an answered sentence is drawn from its source’s own words, so 年 stays ねん there', () => {
+  const tokens = [
+    { s: '年', r: 'ねん' },
+    { s: '月見', r: 'つきみ' },
+  ];
+  const ex = { tokens, targetOffset: 1, passage: 'p', start: 4 };
+  const drawn = [];
+  const host = lessonHost({ renderSentenceTokens: (...call) => drawn.push(call) });
+  const node = { querySelector: () => null };
+  host.openSentence(node, { ex });
+  const [[to, words, how]] = drawn;
+  expect([to, words]).toEqual([node, tokens]);
+  expect(words[0]).toBe(tokens[0]);
+  expect(how).toMatchObject({ example: ex, targetLive: true, contextId: 'p', start: 4 });
+  expect(tokens.map(how.matches)).toEqual([false, true]);
 });
 
 describe('simulation controls', () => {
