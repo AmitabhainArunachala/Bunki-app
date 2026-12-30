@@ -904,7 +904,8 @@ try {
         await room('page-foot', async () => { await page.evaluate(() => { const s = document.getElementById('sheet'); s.scrollTop = s.scrollHeight; }); await settle(500); });
         await room('page-inside-card', async () => {
           await page.evaluate(() => { const s = document.getElementById('sheet'); s.scrollTop = 0; });
-          const inner = page.locator('#sheet .tok, #sheet .japanese-lookup-word').filter({ hasText: /\p{Script=Han}/u }).nth(1);
+          // a word a reader can see: the teacher's quote is not drawn while its sentence already stands above (data-shown-above)
+          const inner = page.locator('#sheet .tok, #sheet .japanese-lookup-word').filter({ hasText: /\p{Script=Han}/u, visible: true }).nth(1);
           await inner.scrollIntoViewIfNeeded();
           const b = await inner.boundingBox();
           await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await settle(600);
