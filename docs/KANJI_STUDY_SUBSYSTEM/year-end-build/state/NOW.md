@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 14:57 UTC (23:57 Japan time). This page is rewritten every round.
+Written 30 December 2026, 16:06 UTC (01:06 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402 and #403 have landed; #394, #389, #388 and
   #397 are of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -14,7 +14,7 @@ Written 30 December 2026, 14:57 UTC (23:57 Japan time). This page is rewritten e
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
-  | `kanji-wall-door` | c402f20a9 | D01, R16, P02 | everything local, two readers | three points of a reader (log, 14:01); the standstill in Safari's engine is not explained (log, 13:44) |
+  | `kanji-wall-door` | c402f20a9 | D01, R16, P02 | everything local, two readers | three points of a reader (log, 14:01); the standstill in Safari's engine: nothing points to the door (log, 16:06) |
   | `kanji-waiting` | 84fe4842a | V01–V03 | whole loop, a reader, short check on this head | pictures anew |
   | `kanji-landing-check` | 336c43a20 | checks alone: G04, L02 | 24 lists right and wrong, a reader | short check on the last commit |
   | `kanji-studio-true` | d92e3fed3 | R03, R04, L03 | whole loop (its one red is repaired since), a reader | pinned number, today's `next`, short check |
