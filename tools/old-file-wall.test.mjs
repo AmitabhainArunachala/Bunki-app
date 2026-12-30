@@ -444,6 +444,15 @@ describe('the four walls', { timeout: 60_000 }, () => {
       expect(fallen(plant(code)), code).not.toContain('sound');
   });
 
+  it('6 falls at a player in the markup of a page, not at one in a remark, and counts one in a script once', () => {
+    const page = APP_NOW.get(`${APP}index.html`);
+    const more = (text) => change({ 'index.html': page.replace('</body>', `${text}</body>`) });
+    expect(fallen(more('<audio controls src="a.mp3"></audio>'))).toEqual(['sound']);
+    expect(fallen(more('<!-- <audio src="a.mp3"></audio> -->'))).toEqual([]);
+    const said = more('<script>document.body.innerHTML = `<audio src="a.mp3">`;</script>');
+    expect(said.find(({ name }) => name === 'sound').added).toHaveLength(1);
+  });
+
   it("5 and 6 fall in a new file even when it stands on the owner's line", () => {
     const at = 'modules/second-brush.mjs';
     const drawn = `// helps stroke-player.mjs with a kanji
@@ -481,6 +490,20 @@ describe('the four walls', { timeout: 60_000 }, () => {
       ),
     ).toBe(false);
     expect(belongs('c.mjs', joined, parts)).toBe(false);
+    // two helpers that only name each other, a name in a remark, and a helper of a helper
+    const three = [{ ...parts[0], files: ['b.mjs', 'c.mjs'] }];
+    const pair = ['b.mjs', 'c.mjs'];
+    const held = (owner) => {
+      const files = new Map([
+        ['a.mjs', owner],
+        ['b.mjs', "import './c.mjs';"],
+        ['c.mjs', ''],
+      ]);
+      return pair.map((file) => belongs(file, files, three));
+    };
+    expect(held('')).toEqual([false, false]);
+    expect(held('// like b.mjs\n/* and c.mjs */')).toEqual([false, false]);
+    expect(held("import './b.mjs';")).toEqual([true, true]);
     const opened = (more) => [{ job: 'n', main: 'n/app.mjs', use: 'n', files: ['n/'], ...more }];
     expect(belongs('n/app.mjs', new Map(), opened({}))).toBe(false);
     expect(belongs('n/app.mjs', new Map(), opened({ why: 'new' }))).toBe(false);

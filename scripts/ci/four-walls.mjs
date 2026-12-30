@@ -289,6 +289,20 @@ function functionsWhere(files, listed, rule, skip = () => false) {
   return found;
 }
 
+/** A player that stands in the markup of a page itself; what its scripts do is counted with the functions. */
+const playersIn = (files) =>
+  [...files]
+    .filter(([path]) => path.startsWith(APP) && path.endsWith('.html'))
+    .flatMap(([path, html]) => {
+      const blank = (text) => text.replace(/[^\n]/gu, ' ');
+      const markup = html.replace(/<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->/giu, blank);
+      const file = path.slice(APP.length);
+      return [...markup.matchAll(/<audio\b/giu)].map(({ index }) => ({
+        what: `${file} <audio>`,
+        where: `${file}:${markup.slice(0, index).split('\n').length}`,
+      }));
+    });
+
 /*
  * Wall 4. A literal colour in the value of a declaration: hex, rgb(), hsl(), hwb(), lab(), lch(),
  * oklab(), oklch(), color(), also as the fallback inside var(). The one place where the colours of the looks are
@@ -387,13 +401,15 @@ export const WALLS = [
     name: 'sound',
     counts: 'places that make sound by themselves',
     help: `Ask the voice the app has: ${partOf(VOICES).call}, ${VOICES}. ${partOf(VOICES).not}.`,
-    find: (files) =>
-      functionsWhere(
+    find: (files) => [
+      ...functionsWhere(
         files,
         [],
         (fact) => !!fact.sounds,
         (path) => OWN_SOUND.has(path),
       ),
+      ...playersIn(files),
+    ],
   },
   {
     name: 'parts',

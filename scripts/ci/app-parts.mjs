@@ -396,18 +396,36 @@ export function calledRight({ call, like }, files) {
   return [...way, ...inside].filter((one) => !text.includes(one));
 }
 
+const withoutRemarks = (text) => text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');
+
+const known = new WeakMap();
+/**
+ * The helpers that are joined to the owner of a job: from the owner on, over other helpers, or by the place where the
+ * app calls the owner. Two that only name each other belong to nobody.
+ */
+function joinedTo(main, like, helpers, files) {
+  if (!known.has(files)) known.set(files, { text: new Map(), joined: new Map() });
+  const { text, joined: done } = known.get(files);
+  const key = [main, like, ...helpers].join('\n');
+  if (done.has(key)) return done.get(key);
+  const names = (from, to) => {
+    if (!text.has(from)) text.set(from, withoutRemarks(files.get(from) ?? ''));
+    return text.get(from).includes(to.split('/').at(-1));
+  };
+  const joined = new Set([main, ...helpers.filter((one) => names(like, one))]);
+  for (const one of joined)
+    for (const other of helpers) if (names(one, other) || names(other, one)) joined.add(other);
+  done.set(key, joined);
+  return joined;
+}
+
 /** Whether a new file of the app belongs to a job: it helps the owner and is joined to it, or it opens a job and says why. */
 export function belongs(file, files, parts = PARTS) {
-  const last = (path) => path.split('/').at(-1);
-  return parts.some(({ main, files: helpers = [], why = '' }) => {
+  return parts.some(({ main, like = main, files: helpers = [], why = '' }) => {
     if (file === main) return why.trim().length >= 60;
     const folder = helpers.find((one) => one.endsWith('/') && file.startsWith(one));
     if (folder) return main.startsWith(folder) && why.trim().length >= 60;
     if (!helpers.includes(file)) return false;
-    return [main, ...helpers].some(
-      (other) =>
-        other !== file &&
-        (files.get(other)?.includes(last(file)) || files.get(file)?.includes(last(other))),
-    );
+    return joinedTo(main, like, helpers, files).has(file);
   });
 }
