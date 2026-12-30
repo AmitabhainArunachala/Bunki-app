@@ -1,0 +1,8 @@
+{
+  "row": "E04",
+  "surface": "No screen of its own. Every screen that shows when a kanji comes back: the Wall, a kanji's page, Today, the reviews.",
+  "data": "The one study record of Bunki and its one scheduler, prototypes/corridor/modules/srs-days.mjs. True from the start: this change touches neither.",
+  "action": "Nothing changes for a learner. Each kanji keeps one memory, whichever screen it was studied on.",
+  "record": "Nothing is written. The row says who may write: no kanji file has a scheduler of its own or works out a due date.",
+  "test": "tools/srs-one-engine.test.mjs, and the row's own check, scripts/prototype/kanji-checks/E04.mjs"
+}
