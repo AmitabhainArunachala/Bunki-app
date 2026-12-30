@@ -4046,5 +4046,11 @@
   "50427649627/31": {
     "result": "observed",
     "startedAt": "2026-12-30T12:20:14Z"
+  },
+  "52705308614/1": {
+    "result": "rejected",
+    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
+    "startedAt": "2026-12-30T07:43:09Z",
+    "reason": "Producer verification policy differs from trusted default branch"
   }
 }
