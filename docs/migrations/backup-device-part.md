@@ -92,7 +92,9 @@ Only when it is confirmed is the rest put back, place by place:
   under its own name; no room opens it. A record
   written by a later version than the app here waits in the room until the app is updated.
 - **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
-  it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside
+  it. This device's own habit stays. So do
+  its level and whether it is led, when it has a page or a note; a book that was only opened has chosen nothing, and the
+  file's choices stand. A text that is no book is laid aside, on an empty device too, and never takes the live place. Of two that part, the one here stays, the one from the file is laid aside
   under the journal's own name for that, and the learner is told to keep the file.
 - **A collection:** by the deck's own rule, the longer of two histories stands when it goes on from the other. If both
   hold answers the other lacks, or it is another edition, the one here stays, and the learner is told to keep the file.

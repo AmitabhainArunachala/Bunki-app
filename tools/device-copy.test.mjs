@@ -29,6 +29,7 @@ import { mergeEnrichment } from '../prototypes/corridor/decks/personal/enrichmen
 import { DB_NAME } from '../prototypes/corridor/decks/personal/store.mjs';
 import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
 import * as srs from '../prototypes/corridor/modules/srs-days.mjs';
+import { createStandaloneIntentJournal } from '../prototypes/corridor/study-engine-adapter.mjs';
 import * as fsrs from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { DEVICE_PART, LEARNER_PLACES } from '../scripts/ci/learner-places.mjs';
 
@@ -183,6 +184,53 @@ describe('the part of a backup beside the record', () => {
       one.replaceAll('account-1', 'account-9').replaceAll('learner-1', 'learner-9');
     for (const key of [LOOKS, NEXT]) expect(there.getItem(as(key))).toBe(as(full()[key]));
     expect(there.getItem(NEXT)).toBeNull();
+  });
+  it('changes ids where ids stand, and no word of the learner that looks like a mark', async () => {
+    const ids = (n) => ({
+      accountId: `local-account:${n}1111111-2222-4333-8444-555555555555`,
+      learnerId: `local-learner:${n}6666666-7777-4888-9999-aaaaaaaaaaaa`,
+    });
+    const [here, away] = [ids(1), ids(2)];
+    const of = ({ accountId, learnerId }) => `${accountId}:${learnerId}`;
+    const said = '<learner> と <account> と <account>:<learner>';
+    const looks = [{ id: 'cap:1:1', ts: 1, surface: '<learner>', contextSentence: said }];
+    // the engine's own journal writes one of each kind of row, and a draft
+    const from = device({
+      [`bunki.reading-encounters.v1:standalone:${of(here)}`]: JSON.stringify(looks),
+    });
+    const next = (scope) => `bunki.intent-journal.v1:${of(scope)}`;
+    const journal = createStandaloneIntentJournal({
+      storage: from,
+      storageKey: next(here),
+      learner: of(here),
+      installId: `bunki-corridor:${here.accountId}`,
+    });
+    const asked = journal.append('card-request', { surface: '<learner>', contextSentence: said });
+    const draftId = `draft:${asked.cmdId}`;
+    journal.append('queue-pin', { taskKey: 'word:1' });
+    journal.append('undo', { targetCmdId: asked.cmdId });
+    journal.append('draft-confirm', { draftId, disposition: 'save' });
+    journal.updateDraft(draftId, { requestCmdId: asked.cmdId, surface: '<learner>', note: said });
+    await journal.flush();
+    const text = from.getItem(next(here));
+    expect(text.split(said).length).toBe(3);
+
+    const own = { ...ports(from, collections(), here), fits: () => true };
+    const { text: file, left } = await addDevicePart(record, own, true);
+    expect(left).toEqual([]);
+    expect(file).not.toMatch(/1111111-|6666666-/u);
+    for (const scope of [here, away]) {
+      const there = device();
+      const to = ports(there, collections(), scope);
+      expect(await putDevicePart(await readDevicePart(JSON.parse(file).device, to), to)).toEqual(
+        DONE,
+      );
+      const as = (one) =>
+        one.replaceAll(here.accountId, scope.accountId).replaceAll(here.learnerId, scope.learnerId);
+      expect(there.all()).toEqual(
+        Object.fromEntries(Object.entries(from.all()).map(([key, one]) => [as(key), as(one)])),
+      );
+    }
   });
   it('leaves a backup as it was when there is nothing beside the record', async () => {
     expect(await copyOf(device(SECRET))).toEqual({ text: record, left: [], unread: false });
@@ -508,6 +556,32 @@ describe('the part of a backup beside the record', () => {
     // what the journal cannot read it lays aside itself; so does this, in either place
     expect(await after('{torn', longer)).toEqual({ book: longer, aside: '{torn', apart: 0 });
     expect(await after(longer, '{torn')).toEqual({ book: longer, aside: '{torn', apart: 0 });
+    // two books that were only opened: the choices come from the file, as on a device where nothing was opened
+    const opened = book({ led: false, level: 'N5' });
+    const chose = book({ led: true, level: 'N2' });
+    expect(await after(opened, chose)).toEqual({ book: chose, aside: null, apart: 0 });
+    // pages or notes here make the choices here count, whichever book goes on
+    for (const more of [{ pages: [page()] }, { notes: [{ form: 1, n: 1, kind: 'written' }] }]) {
+      const begun = { ...opened, ...more };
+      expect(await after(begun, chose)).toEqual({ book: begun, aside: null, apart: 0 });
+    }
+  });
+  it('never puts a journal it cannot read into the live place, on an empty device either', async () => {
+    const KEY = 'bunki.journal.trial.v1';
+    for (const text of ['not-json', 'null', '[]', '{"v":1}', '{"v":1,"pages":[1]}']) {
+      const there = device();
+      const part = await partOf(device({ [KEY]: text }));
+      for (const time of ['first', 'second']) {
+        const said = await putDevicePart(await readDevicePart(part, ports(there)), ports(there));
+        expect(said, `${text}, ${time}`).toEqual(DONE);
+        expect(there.all(), `${text}, ${time}`).toEqual({ [`${KEY}.unread.1`]: text });
+      }
+      // the next file that can be read finds its place free
+      const good = '{"v":1,"pages":[{"id":"p1","text":"今日は雨"}]}';
+      const next = await partOf(device({ [KEY]: good }));
+      await putDevicePart(await readDevicePart(next, ports(there)), ports(there));
+      expect(there.all()).toEqual({ [KEY]: good, [`${KEY}.unread.1`]: text });
+    }
   });
   it('lays the journal copies of two devices side by side, where the next backup finds both', async () => {
     const copy = (n) => `bunki.journal.trial.v1.unread.${n}`;

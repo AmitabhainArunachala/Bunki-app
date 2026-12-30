@@ -55,6 +55,12 @@ const MARK = { accountId: '<account>', learnerId: '<learner>' };
 const ANYONE = learnerOf(MARK);
 const unnamed = (text, scope) => text.replaceAll(learnerOf(scope), ANYONE).replaceAll(scope.accountId, MARK.accountId).replaceAll(scope.learnerId, MARK.learnerId);
 const named = (text, scope) => text.replaceAll(MARK.accountId, scope.accountId).replaceAll(MARK.learnerId, scope.learnerId);
+/** The same in a text, only in the fields that hold ids: what a learner looked up can read like a mark. */
+const ID_FIELD = /^(?:learner|installId|draftId|\w*cmdId)$/iu;
+function namedText(text, scope) {
+  try { return JSON.stringify(JSON.parse(text, (field, value) => (typeof value === 'string' && ID_FIELD.test(field) ? named(value, scope) : value))); }
+  catch { return named(text, scope); } // no such text: it goes back as it was
+}
 const isLedger = (text, [, family, deck]) => {
   const raw = parsed(text);
   return plain(raw) && raw.format === LEDGERS[family] && raw.deckId === deck && plain(raw.cards);
@@ -190,17 +196,17 @@ function putOne(storage, key, text, { what, how, match }, srs) {
     const all = [...new Map(rows.map((row) => [row.id ?? JSON.stringify(row), row])).values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     return void keep(storage, key, JSON.stringify(all.slice(-LOOKUPS_KEPT)));
   }
-  if (how === 'book' && here !== null) {
-    const mine = bookOf(here), theirs = bookOf(text);
+  if (how === 'book') {
+    const mine = here !== null && bookOf(here), theirs = bookOf(text);
     const layAside = (book) => setAside(storage, `${key}.unread.1`, book, false);
-    if (!theirs) return void layAside(text);
-    if (!mine) { layAside(here); return void keep(storage, key, text); }
+    if (!theirs) return void layAside(text); // on an empty device too: the live place is for a book that can be read
+    if (!mine) { if (here !== null) layAside(here); return void keep(storage, key, text); }
     // of two that part, the one from the file is laid aside
     const on = bookGoesOn(mine, theirs) ? mine : bookGoesOn(theirs, mine) ? theirs : null;
     if (!on) { layAside(text); throw new Error('apart'); }
-    // what this device chose stays chosen; a book that was only opened has chosen nothing
-    const begun = on === mine || mine.pages.length || mine.notes?.length;
-    const next = { ...on, habit: mine.habit ?? theirs.habit, ...(begun ? { led: mine.led ?? on.led, level: mine.level ?? on.level } : {}) };
+    // what this device chose stays chosen; a book that was only opened has chosen nothing, and the file's choices stand
+    const [first, then] = mine.pages.length || mine.notes?.length ? [mine, theirs] : [theirs, mine];
+    const next = { ...on, habit: mine.habit ?? theirs.habit, led: first.led ?? then.led, level: first.level ?? then.level };
     return void (same(next, mine) || keep(storage, key, JSON.stringify(next)));
   }
   if (here === null) keep(storage, key, text);
@@ -219,7 +225,7 @@ export async function putDevicePart(part, { storage, scope, personal, room, srs 
   for (const [key, text] of Object.entries(part?.local || {})) {
     const place = carriedPlace(key, ANYONE);
     try {
-      if (place.match.groups?.learner) putOne(storage, named(key, scope), named(text, scope), place, srs);
+      if (place.match.groups?.learner) putOne(storage, named(key, scope), namedText(text, scope), place, srs);
       else putOne(storage, key, text, place, srs);
     } catch (error) { or(place.how === 'ledger' ? DECK : JOURNAL)(error); }
   }
