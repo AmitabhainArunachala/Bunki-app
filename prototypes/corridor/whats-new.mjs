@@ -202,6 +202,16 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet [data-kanjirow="本"] .row-main' },
   },
   {
+    id: 'studio-true',
+    ja: '漢字の練習室が、その字の級を言います',
+    en: 'Kanji practice names the right level',
+    lineJa: '壁で漢字を選び、「Atelier · Practice」を押してみてください。5級の字なら5級と出て、矢印と一覧もその級の中を進みます。「～本」には「ほん」と答えれば正解です。いちばん下に、練習の印がこの端末にだけ残ることも書きました。',
+    lineEn: 'Tap a kanji on the Wall and choose “Atelier · Practice”. A 5級 kanji now says 5級, and the arrows and the list stay in that level. For ～本 the answer ほん is right. The last line says that your practice marks are kept only on this device.',
+    go: '?skydir=star7&pl=studio-true',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
+  {
     id: 'backup-restore',
     ja: '新しい端末に学習記録を移す',
     en: 'Restore your record on a new device',
@@ -563,15 +573,5 @@ export const ROWS = Object.freeze([
     go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD&pl=added-words',
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
-  },
-  {
-    id: 'studio-true',
-    ja: '漢字の練習室が、その字の級を言います',
-    en: 'Kanji practice names the right level',
-    lineJa: '壁で漢字を選び、「Atelier · Practice」を押してみてください。5級の字なら5級と出て、矢印と一覧もその級の中を進みます。「～本」には「ほん」と答えれば正解です。いちばん下に、練習の印がこの端末にだけ残ることも書きました。',
-    lineEn: 'Tap a kanji on the Wall and choose “Atelier · Practice”. A 5級 kanji now says 5級, and the arrows and the list stay in that level. For ～本 the answer ほん is right. The last line says that your practice marks are kept only on this device.',
-    go: '?skydir=star7&pl=studio-true',
-    arrive: { open: 'wall' },
-    land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
 ]);
