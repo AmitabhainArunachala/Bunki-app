@@ -772,6 +772,7 @@ function renderRadicalPage(sheet, node) {
     if (!list.length) return;
     const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
     head.dataset.sec = id;
+    head.dataset.uiContentValue = [rad.name, rad.base, rad.foot?.form, rad.foot?.name].filter(Boolean).join('|');
     const grid = el('div', 'cat-grid radical-grid');
     for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
     sheet.append(head, grid);
@@ -1106,4 +1107,12 @@ function jinguFilm(id) {
   }
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+/** The kana row an idiom's reading stands in (が is か's), for the heads of a list in reading order. */
+const YOJI_ROWS = [['あ', 'あいうえお'], ['か', 'かきくけこ'], ['さ', 'さしすせそ'], ['た', 'たちつてと'], ['な', 'なにぬねの'], ['は', 'はひふへほ'], ['ま', 'まみむめも'], ['や', 'やゆよ'], ['ら', 'らりるれろ'], ['わ', 'わゐゑをん']];
+function yojiRow(reading) {
+  const base = String(reading || '').charAt(0).normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC');
+  const row = YOJI_ROWS.find(([, set]) => set.includes(base));
+  return row ? row[0] : '';
+}
+
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };

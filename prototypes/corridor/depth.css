@@ -661,6 +661,10 @@ html[data-live-depth='1'] body:not([data-view='drift']) #mini .mini-head {
   background-image: /* bokashi: atenashi — tonal light wash — light */
     radial-gradient(130% 150% at 4% -40%, color-mix(in oklab, var(--dp-night-glow) 62%, transparent), transparent 64%),
     linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-mid) 100%);
+  /* the light falls over 200 px at the least, however low the head is: over a head of two lines (82 px) it fell so fast
+     that it stood in bands */
+  background-size: 100% max(100%, 200px), auto;
+  background-repeat: no-repeat, repeat;
   /* a line of light on its top edge, so the head keeps its edge over a dark picture too */
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-star) 22%, transparent), inset 0 10px 14px -8px color-mix(in oklab, #000 70%, transparent), inset 0 -1px 0 var(--dp-lip);
 }
@@ -955,7 +959,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   border-radius: 0;
   color: var(--dp-star);
   background: /* bokashi: ichimonji — layered paper depth — depth */ linear-gradient(180deg, var(--dp-night) 0, var(--dp-night-mid) 100%);
-  box-shadow: 0 1px 0 var(--dp-catch), 0 22px 28px -22px color-mix(in oklab, var(--dp-shade) 70%, transparent);
+  box-shadow: 0 1px 0 var(--dp-catch), 0 8px 12px -10px color-mix(in oklab, var(--dp-shade) 58%, transparent);
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title {
   letter-spacing: 0.012em;
@@ -1077,7 +1081,7 @@ html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not(
 html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage .learn-card {
   border-radius: 10px;
   /* the card keeps the room's own lit paper (--learn-card) in every look, night looks too */
-  background: /* bokashi: ichimonji — layered paper depth — depth */ linear-gradient(180deg, color-mix(in srgb, var(--learn-card) 55%, var(--ground-0)) 0%, var(--learn-card) 26%, var(--learn-card) 100%);
+  background: /* bokashi: ichimonji — layered paper depth — depth */ linear-gradient(180deg, color-mix(in srgb, var(--learn-card) 97%, var(--ink)) 0, var(--learn-card) 48px, var(--learn-card) 100%);
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, var(--learn-card) 30%, #fff),
     0 3px 0 -1px color-mix(in oklab, var(--learn-card) 84%, var(--dp-deep)),
@@ -1377,18 +1381,27 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
 }
 /* Over the shelf picture, even white misses the lightest flecks. Feather the
    existing deep shade under the date and count, leaving the heading alone. */
-html[data-live-depth='1'][data-theme='sumi'] #shelf-body .shelf-dateline { --date-shade: 20%; }
-html[data-live-depth='1'][data-theme='rokusho'] #shelf-body .shelf-dateline { --date-shade: 27%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='yoru'] #shelf-body .shelf-dateline { --date-shade: 30%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='nami'] #shelf-body .shelf-dateline { --date-shade: 10%; color: var(--ink); }
+/* 墨 prints that shade into the head of the sky itself, darkest at the top and gone below the line, the way a printer
+   wipes a sky: a patch behind the date alone stood on the open wash as a grey bar with two ends. */
+html[data-live-depth='1'][data-theme='sumi']:not(#\#)[data-room='shelf'] body[data-view='shelf']::before {
+  --date-shade: 20%;
+  --shade: color-mix(in srgb, var(--zen-stage-deep) var(--date-shade), transparent);
+  background: /* bokashi: ichimonji — the head of the sky, under the title and the date — depth */
+    linear-gradient(var(--shade) 0, var(--shade) 128px, transparent 260px),
+    var(--print-sky) 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
+    var(--print-paper);
+}
+html[data-live-depth='1'][data-theme='rokusho'] #shelf-body .shelf-dateline { --date-shade: 34%; color: var(--ink); }
+html[data-live-depth='1'][data-theme='yoru'] #shelf-body .shelf-dateline { --date-shade: 37%; color: var(--ink); }
+html[data-live-depth='1'][data-theme='nami'] #shelf-body .shelf-dateline { --date-shade: 18%; color: var(--ink); }
 html[data-live-depth='1'][data-theme='hakuu'] #shelf-body .shelf-dateline { color: var(--ink); }
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline .dateline-sep { color: inherit; }
-html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline {
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline {
   position: relative;
   isolation: isolate;
   overflow: visible;
 }
-html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline::before {
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline::before {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -1469,10 +1482,13 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
 /* John, 2026-11-11 13:34: "the articles are fine as they are!" An article keeps the sky printed from its own picture.
    (It was switched off for two minutes at 13:32 on my reading of his rule about one look; that reading was wrong.) */
 html[data-live-depth='1'][data-cover]:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'])[data-room='reader'] body[data-view='reader']::before {
+  /* the pigment is laid from under the bar and wiped out where the block over it has already gone to bare paper, so the
+     sky has no edge of its own at either end */
+  --plate: calc(max(100vw, 1500px) * 0.34);
   background: /* bokashi: ichimonji — layered paper depth — depth */
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
-    linear-gradient(180deg, var(--cover-a) 0, var(--cover-a) 16%, var(--cover-b) 78%) 50% var(--print-top, 44px) / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
+    linear-gradient(180deg, var(--cover-a) calc(var(--print-top, 44px) + var(--plate) * 0.16), color-mix(in srgb, var(--cover-b) 61%, var(--cover-a)) calc(var(--print-top, 44px) + var(--plate) * 0.54), transparent) 50% 0 / max(100%, 1500px) calc(var(--print-top, 44px) + var(--plate)) no-repeat,
     var(--print-bare);
   background-blend-mode: multiply, screen, normal;
 }
@@ -2060,12 +2076,16 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
 /* 朱: on an article the look's own pigment had vanished (colour 0.08 against a floor of 0.14, tone.json 2026-11-11):
    the article's sky is printed in its picture's pigments with the look's vermilion ground into the upper one */
 html[data-live-depth='1'][data-cover]:not(#\#)[data-theme='shu'][data-room='reader'] body[data-view='reader']::before {
+  --plate: calc(max(100vw, 1500px) * 0.34);
+  --shu-a: color-mix(in srgb, var(--cover-a) 22%, var(--sky-a));
+  --shu-b: color-mix(in srgb, var(--cover-b) 45%, var(--sky-b));
   background: /* bokashi: ichimonji — layered paper depth — depth */
     linear-gradient(var(--print-paper), var(--print-paper)),
     url('print/bokashi-block.webp') 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
-    linear-gradient(180deg, color-mix(in srgb, var(--cover-a) 22%, var(--sky-a)) 0%, color-mix(in srgb, var(--cover-b) 45%, var(--sky-b)) 100%) 50% var(--print-top, 44px) / max(100%, 1500px) calc(max(100vw, 1500px) * 0.34) no-repeat,
+    linear-gradient(180deg, var(--shu-a) var(--print-top, 44px), color-mix(in srgb, var(--shu-a) 56%, transparent) calc(var(--print-top, 44px) + var(--plate) * 0.55), transparent) 50% 0 / max(100%, 1500px) calc(var(--print-top, 44px) + var(--plate)) no-repeat,
+    linear-gradient(180deg, var(--shu-b) calc(var(--print-top, 44px) + var(--plate) * 0.36), transparent) 50% 0 / max(100%, 1500px) calc(var(--print-top, 44px) + var(--plate)) no-repeat,
     var(--print-bare);
-  background-blend-mode: multiply, screen, normal;
+  background-blend-mode: multiply, screen, normal, normal;
 }
 
 /* =====================================================================================
@@ -2198,7 +2218,7 @@ html[data-live-depth='1']:not(#\#) #sheet .hero:has(> .hero-glyph) ~ dl.kv dt { 
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai']) { --head-ink: #14305a; }
 html[data-live-depth='1'][data-theme='sumi'] { --head-ink: color-mix(in srgb, var(--ink) 88%, var(--ai)); }
 html[data-live-depth='1'][data-theme='shu'] { --head-ink: #2f241f; }
-html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1b3355; }
+html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1c3955; }
 html[data-live-depth='1'][data-theme='iwa'] { --head-ink: #3a2415; }
 html[data-live-depth='1'][data-theme='keyblock'] { --head-ink: #1c1b1a; }
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) #sheet:has(> h2.headword):not(:has(:is(.hero, .kj-hero) > .hero-glyph)) > :is(h2.headword, p.reading, p.entry-facts, p.depth-basis)::before {
@@ -2957,7 +2977,7 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
 
 /* =====================================================================================
    15 · 赤: one dark (the checker's finding 10; audit 2, A2-17)
-   赤 printed four darks in its rooms: the navy head of a word's page (--head-ink #1b3355), a muddy brown-to-navy in
+   赤 printed four darks in its rooms: the navy head of a word's page (--head-ink), a muddy brown-to-navy in
    Today's window, the word web and the kanji tiles (its brown ink mixed with its blue, depth.css 92), and a brown
    lacquer on Learn's stage (--color-lacquer #382115). Two of them stood on one page (the word page's head and its
    kanji tiles). The dark windows take the look's one dark, its head ink, as section 2 does in 墨 朱 柿 板; their foot
@@ -2971,9 +2991,15 @@ html[data-live-depth='1'][data-theme='akafuji'] :is(body:not([data-view='drift']
   --dp-night-glow: color-mix(in oklab, var(--zen-accent) 58%, var(--head-ink));
   --dp-night-read: color-mix(in oklab, var(--zen-accent) 50%, var(--zen-text));
   --dp-shade: color-mix(in oklab, var(--ink) 84%, var(--head-ink));
-  --dp-deep: color-mix(in oklab, var(--head-ink) 80%, #000);
-  --dp-deep-2: color-mix(in oklab, var(--head-ink) 64%, #000);
+  /* deepened into the look's own night, not into plain black: every tone of the stage stays between two of its pigments */
+  --dp-deep: color-mix(in srgb, var(--head-ink) 64%, var(--zen-stage-deep));
+  --dp-deep-2: color-mix(in srgb, var(--head-ink) 44%, var(--zen-stage-deep));
 }
+/* 赤 柿: the one lit card and the ruled horizons on Me take the look's own light papers. They had been mixed with a cream
+   and a white that belong to no look */
+html[data-live-depth='1'][data-theme='akafuji']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) { --learn-card: var(--ground-0); }
+html[data-live-depth='1'][data-theme='iwa']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) { --learn-card: color-mix(in srgb, var(--zen-text) 60%, var(--ground-0)); }
+html[data-live-depth='1']:is([data-theme='akafuji'], [data-theme='iwa'])[data-room='me'] body:not([data-view='drift']):not(.zen) .me-n1 .me-hz-rule { --color-edge-strong: color-mix(in srgb, var(--zen-text) 32%, transparent); }
 
 /* =====================================================================================
    16 · the level control on the first screen, every look (the checker's finding 11; F-18)

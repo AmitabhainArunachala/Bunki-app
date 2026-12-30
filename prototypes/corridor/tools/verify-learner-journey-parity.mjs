@@ -576,6 +576,7 @@ const CASES = [
           'keepInFlight',
           'savedItemNeedsStart',
           'promoteSavedItem',
+          'captureAddition',
           'undoAddedCapture',
           'restoreRemovedCapture',
           'ownSentenceExample',
@@ -1124,7 +1125,7 @@ const CASES = [
     async run() {
       const { code } = liftProgram(
         ['captureStorePatch', 'commitCapture', 'toggleTaken', 'toggleWordSave', 'capturePending'],
-        ['savedItemNeedsStart', 'promoteSavedItem', 'undoAddedCapture', 'restoreRemovedCapture'],
+        ['savedItemNeedsStart', 'promoteSavedItem', 'captureAddition', 'undoAddedCapture', 'restoreRemovedCapture'],
       );
       const original = { t: 'word', id: '本', label: '本', ts: 4, started: 8, entrySeq: '123' };
       const srs = { 'word:本': { reps: 3 } };

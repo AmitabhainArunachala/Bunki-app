@@ -33,7 +33,7 @@ import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
 import { lookAgain, saidAgain } from './second-try.mjs';
-import { checkWordArt } from './word-art-check.mjs';
+import { checkWordArt, finishedPage, finishedPages } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback = '') => {
@@ -129,7 +129,8 @@ function listen() {
   const media = HTMLMediaElement.prototype;
   const play = media.play;
   media.play = function () {
-    const src = String(this.currentSrc || this.src || '');
+    // `src` is what is asked for now; right after a change `currentSrc` still names the clip before it (both engines)
+    const src = String(this.src || this.currentSrc || '');
     // the app's own silent clip that opens the player on an iPhone is not a voice
     if (!src.startsWith('data:audio/wav')) window.__sound.push(src.slice(0, 120));
     this.muted = true;
@@ -307,6 +308,7 @@ async function visit(name, seat) {
     return `${identity.gitSha.slice(0, 9)}, ${voice ? 'with' : 'without'} a voice`;
   });
 
+  const finished = await finishedPages(BASE);
   const offered = ROWS.filter((row) => row.needs !== 'voice' || voice);
   await check('whats-new', name, seat, '', async ({ page }) => {
     await openList(page);
@@ -331,7 +333,11 @@ async function visit(name, seat) {
         url.search.includes(row.go.slice(1).split('&')[0].split('=')[0]),
       );
       await up(page);
-      const thing = place(page, row.land);
+      // a whole build opens a word with its finished page where it has one: then that page, with this word, is the place
+      const word = new URL(row.go, BASE).searchParams.get('word');
+      const plain = place(page, row.land);
+      const own = finished.words.has(word) && page.locator(finishedPage(word)).first();
+      const thing = own ? plain.or(own).filter({ visible: true }).first() : plain;
       if (row.land.see === '#bunki-sky')
         await page
           .waitForFunction(
@@ -345,6 +351,16 @@ async function visit(name, seat) {
             must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
       await thing.waitFor({ state: 'visible', timeout: 60000 });
+      let through = '';
+      if (own && (await own.isVisible()) && !(await plain.isVisible())) {
+        // a row about the word's page is met by its finished page. Any other row names a thing of its own (a kanji's
+        // reading, a sentence taken apart, the choice of a place to save): the finished page is not that thing, so it is
+        // looked for where it stands, on the plain page one press behind ("Old page", the entry's last line)
+        if (row.land.see === '#sheet') return `lands on the finished page of ${word}`;
+        await own.locator('#old').click({ timeout: 15000 });
+        await plain.waitFor({ state: 'visible', timeout: 30000 });
+        through = `, behind the finished page of ${word}`;
+      }
       // the thing stands on the page already: Go owes it a place on the glass, not below its edge
       if (row.arrive?.show)
         await page
@@ -364,7 +380,7 @@ async function visit(name, seat) {
         words.replace(/\s/g, '').length > 20,
         `it lands on an empty screen: "${words.slice(0, 60)}"`,
       );
-      return `lands on ${row.land.see}`;
+      return `lands on ${row.land.see}${through}`;
     });
 
   await check('card', name, seat, '?room=study-room', async ({ page }) => {

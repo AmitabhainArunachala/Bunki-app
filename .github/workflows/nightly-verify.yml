@@ -1,4 +1,7 @@
 name: Nightly full verification
+# GitHub starts the schedule from the default branch only, so a scheduled run tests main and says so in its name.
+# The version in work is tested by starting this by hand on next.
+run-name: Full check of ${{ github.ref_name }} at ${{ github.sha }}
 on:
   workflow_dispatch:
   schedule:
@@ -13,3 +16,25 @@ concurrency:
 jobs:
   full-battery:
     uses: ./.github/workflows/ci.yml
+  tested:
+    name: which commit this was
+    needs: full-battery
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Name the commit, and whether it is the version in work
+        env:
+          RESULT: ${{ needs.full-battery.result }}
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          next="$(git ls-remote "$REPOSITORY" refs/heads/next | cut -f1)"
+          test -n "$next"
+          {
+            echo "Tested: $GITHUB_REF_NAME at $GITHUB_SHA. Result: $RESULT."
+            if [ "$next" = "$GITHUB_SHA" ]; then
+              echo "This is the version in work (next)."
+            else
+              echo "This says nothing about the version in work: next stands at $next."
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"

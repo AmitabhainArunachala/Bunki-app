@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { pressedIn } from '../modules/entry-words.mjs';
 import { calendarMember, calendarPress } from '../modules/calendar-display.mjs';
 import { supplementalGates } from '../../../scripts/ci/supplemental.mjs';
 
@@ -527,7 +528,7 @@ async function foldControl(cancel = false, code = fold, detach = false) {
   runInNewContext(code, {
     window: { addEventListener: (t, f) => on('window', t, f), removeEventListener: (t, f) => listeners.get(`window:${t}`)?.delete(f) },
     document: { addEventListener: (t, f) => on('document', t, f), getElementById: id => id === 'vocabulary-list-popover' ? pop : null },
-    setTimeout: fn => timers.push(fn), miniDiveOnAnchor: null, sealPending: null, sealStrip: null, ladderVisit: null,
+    setTimeout: fn => timers.push(fn), pressedIn, miniAnchor: null, miniDiveOnAnchor: null, sealPending: null, sealStrip: null, ladderVisit: null,
     standingSlip: () => null, closeVocabularyListPopover: () => { closes++; pop.isConnected = false; },
     closeSealStrip: () => assert.fail('No seal'), clearWordLadder: () => assert.fail('No ladder'), removeMini: () => assert.fail('No mini'),
     clearReaderReadings: () => assert.fail('No reader background'),
@@ -545,7 +546,7 @@ test('unchanged deferred fold: real Open handler only after click; cancel/detach
   await foldControl(); await foldControl(true); await foldControl(false, fold, true); await foldControl(true, fold, true);
   const mutant = fold.replace("} else if (pop.classList.contains('is-inline')) foldMenuAfterPress(pop);", "} else if (pop.classList.contains('is-inline')) closeVocabularyListPopover();");
   assert.notEqual(mutant, fold); await killed(() => foldControl(false, mutant), /Inline menu must not close on pointerdown/);
-  const early = fold.replace('const target = ev.target;', 'const target = ev.target; target.click();');
+  const early = fold.replace('const target = pressedIn(ev, ladderVisit?.anchor || miniAnchor);', '$& target.click();');
   assert.notEqual(early, fold); await killed(() => foldControl(false, early), /A press before click must not activate Open/);
 });
 
@@ -626,7 +627,7 @@ function moverHarness({ personal = false, gloss = true, code = fold, program = m
     removeEventListener: (t, f) => unregister('window', t, f) });
   Object.assign(c.document, { addEventListener: (t, f, cap) => register('document', t, f, cap),
     getElementById: id => h.nodes.findLast(n => n.isConnected && n.id === id) || null });
-  Object.assign(c, { GESTURE: { MOVE_PX: 9 }, ladderPointers: new Set(), miniDiveOnAnchor: null, miniEntry: null,
+  Object.assign(c, { pressedIn, GESTURE: { MOVE_PX: 9 }, ladderPointers: new Set(), miniDiveOnAnchor: null, miniEntry: null,
     sealPending: null, sealStrip: null, miniAnchor: null, readingSlipSerial: 0, chromeKeepPressed: null,
     swallowClickUntil: 0, sheetTouchOrigin: null,
     standingSlip: () => mini, slipAllowed: () => !c.disallowSlip,

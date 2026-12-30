@@ -126,20 +126,20 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     : await engine.openStore({adapter:storage,scope:{learner,environment,installation},now});
   await engine.refreshCorpus(store,{readPreviousRegistry:readPreviousRegistry&&(()=>readPreviousRegistry(store)),allowQAExpansion:false});
   if (initialize) await initialize({store,engine});
-  let backendRef=null;
+  let backend=null;
   const resolvedIntentStorage=(()=>{if(intentStorage!==undefined)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
   const resolvedSyncIntents=syncIntents??(typeof transport?.syncIntents==='function'?transport.syncIntents:null);
   const defaultIntentKey=`bunki-shared-study:intent-journal:v1:${environment}:${learner}`;
   const activeIntentJournal=intentJournal??createLocalIntentJournal({
     storage:createLearnerScopedStorageProxy(resolvedIntentStorage,defaultIntentKey,learner),
-    storageKey:defaultIntentKey,
+    storageKey:defaultIntentKey, learner, installId:installation, syncIntents:resolvedSyncIntents,
     eventTarget:createScopedStorageEventTarget({storage:resolvedIntentStorage,storageKey:defaultIntentKey,learner}),
-    learner, installId:installation, syncIntents:resolvedSyncIntents,
-    getFsrsProjection:()=>backendRef?.readProjection?.()??null, now,
+    getFsrsProjection:()=>backend?.readProjection?.()??null, now,
   });
   const connected = await connectQuickQueue(engine,{store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()},orderNewCardQueue);
-  const backend = ownDay ? ownDay(connected,()=>transport.reserveNewPermits({store})) : connected; backendRef=backend;
+  const player = ownDay ? ownDay(connected,()=>transport.reserveNewPermits({store})) : connected;
+  backend=Object.freeze({...player, importBackup: backup=>player.importBackup(structuredClone(backup))});
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}
   const platform=Object.freeze({storageKind:'bunki-shared',isOnline:online,startedOffline:offlineAtOpen,activitySince:activityStart,

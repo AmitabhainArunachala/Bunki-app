@@ -40,7 +40,7 @@ export function activeVoiceLayer() {
 }
 const SKIP = new Set(['RT', 'RP', 'BUTTON', 'SCRIPT', 'STYLE', 'SVG', 'INPUT', 'TEXTAREA', 'SELECT']);
 const QUOTES = /[\s「」『』“”"']/gu;
-/** 50 ms of silence: played inside the learner's own tap, so the one audio element may speak after the clip arrives. */
+/** 50 ms of silence: asked for inside the learner's own tap, so the one audio element may speak after the clip arrives. */
 function silenceUrl(view) {
   const samples = 400, bytes = new Uint8Array(44 + samples * 2), data = new DataView(bytes.buffer);
   const put = (at, text) => { for (let i = 0; i < text.length; i += 1) bytes[at + i] = text.charCodeAt(i); };
@@ -885,8 +885,11 @@ export function installVoiceLayer(host) {
     primed = true;
     try {
       audio.src = silenceUrl(doc.defaultView);
-      // her first clip replacing the silence aborts its play, and the element stays allowed; only a refusal undoes it
+      // the pause, or her first clip replacing the silence, aborts its play, and the element stays allowed; only a refusal
+      // undoes it. Asking to play is what allows it: the silence itself must not sound, because WebKit starts the clip
+      // that takes over a sounding element about 200 ms late
       audio.play()?.catch?.((error) => { if (error?.name === 'NotAllowedError') primed = false; });
+      audio.pause();
     } catch { primed = false; }
   }
 
@@ -1815,6 +1818,11 @@ export function installVoiceLayer(host) {
         if (reads.length === 1) reads[0] = wordSaid(reads[0].text, shownText(node));
         return { sentences: reads, voiceKey: voiceKeyOf('word', shownText(node)), single: reads.length === 1 };
       } },
+    // A lesson's word asked inside a sentence. While it is asked the sentence is read with a pause, as on a card's front
+    // (M3), wherever the room has marked a word that would say the answer (learning-room.mjs, inSentence); then it is read whole.
+    { id: 'lesson-sentence', find: '.review-face > .cause-sentence[data-lesson-word]', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => ({ sentences: shownText(node, PASSAGE_SKIP, '[data-unsaid]').split(GAP).flatMap((piece) => japaneseSentences(piece)),
+        voiceKey: voiceKeyOf('word', node.dataset.lessonWord) }) },
     // Every article can be heard: a saved publisher article, a pasted, PDF or picture text, a tutor-written reading.
     { id: 'publisher-body', find: '#publisher-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
     { id: 'source-body', find: '#source-reader-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
@@ -2298,9 +2306,9 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
-  // Keep the bookmark puzzle and the first, unannotated encounter free of spoken clues too.
+  // Keep the bookmark puzzle, a lesson's question and the first, unannotated encounter free of spoken clues too.
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
-    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
+    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], .cause-room[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
   // A recorded-only guest has no arbitrary selection voice: neither its listeners nor its button belong there.
   const selection = isStoredPreview ? null : installReadSelection({
     doc, tx,

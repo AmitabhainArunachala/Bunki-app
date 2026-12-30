@@ -5,13 +5,14 @@
 /* global URL */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLearningLoop,
   parseEvent,
   RULES,
 } from '../prototypes/corridor/modules/learning-loop.mjs';
 import { compare, rng, runLearner } from './learning-loop-sim.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
 
 const DAY = 86400000;
 // 電話 and 電車 share 電=デン; a card rests on its reading and its meaning
@@ -389,6 +390,110 @@ describe('what it may never do', () => {
     expect(open([miss, answer(4, 'word:x@meaning', true, { place: 'far' })])).toBe(false);
   });
 
+  it('does not come back the same day to what was just answered right with help', () => {
+    const loop = make({ graph: { parts: () => [] } });
+    const [first, second] = ['word:電圧@card', 'word:電池@card'];
+    const state = loop.replay([
+      answer(1, second, false),
+      answer(2, first, false),
+      answer(3, first, false),
+    ]);
+    const evening = 3 * DAY + 9e6;
+    for (let i = 0; loop.next(state, evening)?.node === first && i < 2; i += 1) {
+      const step = loop.next(state, evening);
+      if (step.do === 'teach') loop.apply(state, taught(3, first, step.method));
+      loop.apply(state, answer(3, first, true, { help: 'hint', place: step.place || 'here' }));
+    }
+    expect(loop.next(state, evening)?.node).toBe(second);
+    loop.apply(state, answer(3, second, true, { help: 'hint', place: 'here' }));
+    expect(loop.next(state, evening)).toBe(null);
+    expect(loop.isOpen(state, first)).toBe(true);
+    expect(loop.next(state, 4 * DAY).node).toBe(first);
+    // missed again after the helped answer: worth another look the same day
+    loop.apply(state, answer(3, first, false, { place: 'there' }));
+    expect(loop.next(state, evening).node).toBe(first);
+  });
+
+  it('a part that waits for tomorrow does not silence the other causes of the same miss', () => {
+    const loop = make();
+    const whole = 'word:電話@reading';
+    for (const [resting] of EDGES[whole]) {
+      const state = loop.replay([
+        answer(3, resting, true, { help: 'hint', place: 'here' }),
+        answer(3, whole, false),
+      ]);
+      const step = loop.next(state, 3 * DAY + 9e6);
+      expect(step?.path[0]).toBe(whole);
+      expect(step.node).not.toBe(resting);
+    }
+  });
+
+  it('a part that has failed three times today does not hide the cause beside it', () => {
+    const loop = make();
+    const [whole, spent] = ['word:電話@reading', 'kanji:電=デン@reading'];
+    const state = loop.replay([
+      answer(3, whole, false),
+      ...[1, 2, 3].map(() => answer(3, spent, false)),
+    ]);
+    expect(loop.next(state, 3 * DAY + 9e6)).toMatchObject({ node: 'kanji:話=ワ@reading' });
+  });
+
+  it('the whole is not asked again today while its likely cause only rests', () => {
+    const loop = make();
+    const [whole, spent, beside] = [
+      'word:電話@reading',
+      'kanji:電=デン@reading',
+      'kanji:話=ワ@reading',
+    ];
+    const state = loop.replay([
+      answer(3, whole, false),
+      ...[1, 2, 3].map(() => answer(3, spent, false)),
+      answer(3, beside, true, { place: 'here' }),
+    ]);
+    expect(loop.next(state, 3 * DAY + 9e6)).toBe(null);
+    expect(loop.next(state, 4 * DAY)).not.toBe(null);
+  });
+
+  it.each([1, 9, 10, 11, 99, 100])(
+    'a miss right after a helped answer at the same moment is seen, from row %i of the log',
+    (row) => {
+      const loop = make({ graph: { parts: () => [] } });
+      const at = 3 * DAY;
+      const helped = {
+        ...answer(3, 'word:電@card', true, { help: 'hint' }),
+        id: `o${row - 1}`,
+        at,
+      };
+      const missed = { ...answer(3, 'word:電@card', false), id: `o${row}`, at };
+      for (const events of [
+        [helped, missed],
+        [missed, helped],
+      ]) {
+        expect(loop.next(loop.replay(events), at + 1)?.node).toBe('word:電@card');
+        const state = loop.empty();
+        for (const event of events) loop.apply(state, event);
+        expect(loop.next(state, at + 1)?.node).toBe('word:電@card');
+        same(state, loop.replay(events));
+      }
+    },
+  );
+
+  it('an evening of right answers ends, although every reading was shown that day', () => {
+    const loop = make();
+    const cards = ['電話', '電車', '電気'].map((w) => `word:${w}@card`);
+    const state = loop.replay(cards.flatMap((id) => [answer(1, id, false), answer(3, id, false)]));
+    const asked = {};
+    let step;
+    for (let i = 0; i < 40 && (step = loop.next(state, 3 * DAY + 9e6)); i += 1) {
+      if (step.do === 'teach') loop.apply(state, taught(3, step.node, step.method));
+      loop.apply(state, answer(3, step.node, true, { help: 'hint', place: step.place || 'here' }));
+      asked[step.node] = (asked[step.node] || 0) + 1;
+    }
+    expect(step).toBe(null);
+    expect(Math.max(...Object.values(asked))).toBe(1);
+    expect(loop.next(state, 4 * DAY)).not.toBe(null);
+  });
+
   it('refuses an entry that does not say what it is', () => {
     for (const bad of [
       null,
@@ -536,6 +641,122 @@ describe('what a fresh pair of eyes found', () => {
   });
 });
 
+describe('a miss that ordinary reviews have made good', () => {
+  const CARD = 'word:電話@card';
+  const review = (day, ok = true, more = {}) => answer(day, CARD, ok, { place: 'review', ...more });
+  const open = (events, id = CARD) => make().isOpen(make().replay(events), id);
+  it('is closed by three unaided right answers on three later days, though every review is the same place', () => {
+    const missed = [review(0), review(3, false)];
+    expect(open([...missed, review(4), review(7)])).toBe(true);
+    const log = [...missed, review(4), review(7), review(15)];
+    expect(open(log)).toBe(false);
+    const loop = make();
+    const state = loop.replay(log);
+    expect(loop.settledAt(state, CARD)).toBe(log.at(-1).at);
+    expect(loop.next(state, 40 * DAY)).toBeNull();
+    // the next miss opens it again, and the days before it count for nothing
+    loop.apply(state, review(41, false));
+    loop.apply(state, review(42));
+    expect(loop.isOpen(state, CARD)).toBe(true);
+  });
+  it('is not closed by answers of one day, with help, on the day of help, taken back, or only observed by a model', () => {
+    const missed = review(3, false);
+    const two = [missed, review(4), review(7)];
+    const last = review(15);
+    expect(open([...two, last])).toBe(false);
+    for (const [why, more] of Object.entries({
+      'the day of the miss itself': [review(3), review(3)],
+      'a day that has counted already': [review(7), review(7)],
+      'a hint': [review(15, true, { help: 'hint' })],
+      'its reading shown on that day': [review(15, true, { readingShownAt: 15 * DAY })],
+      'taught on that day': [taught(15, 'word:電話@reading'), review(15)],
+      'one of its kanji taught on that day': [taught(15, 'kanji:電=デン@reading'), review(15)],
+      'a model that heard it': [review(15, true, { observedOnly: true })],
+      'an answer taken back': [last, { id: 'gone', at: 16 * DAY, type: 'withdrawn', of: last.id }],
+    }))
+      expect(open([...two, ...more]), why).toBe(true);
+  });
+  it('counts for the reading and the meaning the card asks for, and never for a kanji inside the word', () => {
+    const log = [
+      review(3, false),
+      answer(3, 'word:電話@reading', false),
+      answer(3, 'word:電話@meaning', false),
+      answer(3, 'kanji:電=デン@reading', false),
+      // the word had been met in review before, so no review of it is a new place
+      review(1),
+      review(4),
+      review(7),
+    ];
+    for (const half of ['reading', 'meaning']) expect(open(log, `word:電話@${half}`)).toBe(true);
+    log.push(review(15));
+    for (const half of ['reading', 'meaning']) expect(open(log, `word:電話@${half}`)).toBe(false);
+    expect(open([...log, review(30), review(60)], 'kanji:電=デン@reading')).toBe(true);
+    // a card missed in between says nothing about which half it was: the days are counted anew
+    const broken = [...log.slice(0, -1), review(8, false), review(9), review(15)];
+    expect(open(broken, 'word:電話@meaning')).toBe(true);
+  });
+  it('is closed by reviews only: one lesson question or drill answered again and again is no review', () => {
+    for (const place of ['plain', 'drill:kanji', 'lesson:first']) {
+      const again = (day, ok = true) =>
+        answer(day, 'word:電話@reading', ok, { place, guess: 0.25 });
+      expect(
+        open([again(0, false), again(1), again(2), again(3), again(9)], 'word:電話@reading'),
+      ).toBe(true);
+      // nor do they make up the third day between two reviews; a wrong one there still starts the count anew
+      const mixed = [
+        review(0),
+        review(3, false),
+        review(4),
+        answer(5, CARD, true, { place }),
+        review(7),
+      ];
+      expect(open([answer(1, CARD, true, { place }), ...mixed])).toBe(true);
+      const wrong = [...mixed.slice(0, 3), answer(5, CARD, false, { place }), review(7), review(9)];
+      expect(open(wrong)).toBe(true);
+    }
+  });
+  it('no review of a word closes a miss of a kanji in it, not even the first review of that word or of another', () => {
+    const DEN = 'kanji:電=デン@reading';
+    const missed = answer(3, DEN, false, { place: '電車' });
+    const other = (day) => answer(day, 'word:電気@card', true, { place: 'review' });
+    expect(open([missed, review(4)], DEN)).toBe(true);
+    expect(
+      open([review(1), missed, review(4), review(5), review(9), other(9), other(12)], DEN),
+    ).toBe(true);
+    // asked for itself somewhere new, or needed in a word asked somewhere new, it is still proved
+    expect(open([missed, review(4), answer(5, DEN, true, { place: '電気' })], DEN)).toBe(false);
+    expect(open([missed, answer(5, 'word:電話@reading', true, { place: 'plain' })], DEN)).toBe(
+      false,
+    );
+  });
+  it('comes to the same whatever order the entries arrive in', () => {
+    const loop = make();
+    const roll = rng(4242);
+    const log = [
+      review(1),
+      review(3, false),
+      answer(3, 'word:電話@meaning', false),
+      taught(4, 'word:電話@meaning'),
+      review(4),
+      review(5),
+      review(8, false),
+      review(9),
+      review(12),
+      answer(13, 'word:電話@meaning', true),
+      review(20),
+      review(33),
+    ];
+    log.push({ id: 'undo', at: 34 * DAY, type: 'withdrawn', of: log[8].id });
+    const whole = loop.replay(log);
+    for (let i = 0; i < 80; i += 1) {
+      const state = [...log].sort(() => roll() - 0.5).reduce(loop.apply, loop.empty());
+      same(state, whole);
+      for (const id of [CARD, 'word:電話@meaning'])
+        expect(loop.settledAt(state, id)).toBe(loop.settledAt(whole, id));
+    }
+  });
+});
+
 describe('against simulated learners', () => {
   const run = (world, level, policies) =>
     compare({ world, level, learners: 6, policies, from: 150001 });
@@ -588,6 +809,123 @@ describe('replay after synchronization', () => {
       expect(state[key]).toEqual(replayed[key]);
     },
   );
+
+  describe('a long log', () => {
+    // parts that hardly matter, and a chain longer than the three layers one answer reaches
+    const deep = {
+      ...EDGES,
+      'word:電話@meaning': [['kanji:電@meaning', 0.9]],
+      'kanji:電=デン@reading': [['kanji:田@meaning', 0.3]],
+      'kanji:電@meaning': [['kanji:雨@meaning', 0.9]],
+      'kanji:雨@meaning': [['kanji:水@meaning', 0.9]],
+      'kanji:話=ワ@reading': [['kanji:言@meaning', 0.3]],
+    };
+    const loop = make({
+      graph: { parts: (id) => (deep[id] || []).map(([node, need]) => ({ node, need })) },
+    });
+    const nodes = [
+      ...new Set(Object.entries(deep).flatMap(([id, below]) => [id, ...below.map(([p]) => p)])),
+    ];
+    /** `n` entries, six a day: answers with and without help, look-ups, teaching and things taken back */
+    const logOf = (n, seed) => {
+      const roll = rng(seed);
+      const any = (list) => list[Math.floor(roll() * list.length)];
+      const log = [];
+      for (let i = 0; i < n; i += 1) {
+        const day = 1 + Math.floor(i / 6);
+        const kind = roll();
+        if (kind < 0.15) log.push(taught(day, any(nodes), any(['show', 'try'])));
+        else if (kind < 0.3)
+          log.push({ id: `look${i}`, at: day * DAY + i, type: 'seen', node: any(nodes) });
+        else if (kind < 0.35 && i)
+          log.push({ id: `undo${i}`, at: day * DAY + i, type: 'withdrawn', of: any(log).id });
+        else
+          log.push(
+            answer(day, any(nodes), roll() < 0.6, {
+              place: any(PLACES),
+              help: any(['none', 'none', 'none', 'hint', 'shown']),
+            }),
+          );
+      }
+      return log;
+    };
+    it('gives the same read in parts of any size, at once, or entry by entry', () => {
+      const log = logOf(600, 29);
+      const whole = loop.replay(log);
+      expect(whole.open.size).toBeGreaterThan(3);
+      expect(log.reduce(loop.apply, loop.empty())).toEqual(whole);
+      for (const most of [1, 7, 100, 5000]) {
+        const parts = loop.replaying(log, most);
+        let pauses = 0;
+        let part = parts.next();
+        for (; !part.done; part = parts.next()) {
+          pauses += 1;
+          // an answer in another state between two parts is worked out there and then
+          expect(loop.apply(loop.empty(), answer(1, nodes[0], false)).open.size).toBe(1);
+        }
+        expect(pauses > 0).toBe(most < 5000);
+        expect(part.value).toEqual(whole);
+        expect([...part.value.open]).toEqual([...whole.open]);
+      }
+    });
+    it('puts a log in order a part at a time, and starts again in parts when an answer is disputed', () => {
+      const log = logOf(600, 31).reverse();
+      const pausesOf = (events) => {
+        const { sort } = Array.prototype;
+        let longest = 0;
+        const spy = vi.spyOn(Array.prototype, 'sort').mockImplementation(function (by) {
+          longest = Math.max(longest, this.length);
+          return sort.call(this, by);
+        });
+        const parts = loop.replaying(events, 50);
+        let pauses = 0;
+        let part = parts.next();
+        for (; !part.done; part = parts.next()) pauses += 1;
+        spy.mockRestore();
+        expect(longest).toBeLessThanOrEqual(50);
+        expect(part.value).toEqual(loop.replay(events));
+        return pauses;
+      };
+      const plain = pausesOf(log);
+      const one = log.find((e) => e.type === 'answer');
+      expect(pausesOf([...log, { ...one, ok: !one.ok }])).toBeGreaterThan(plain);
+    });
+    /** without the empty shell of a thing whose only answer was taken back */
+    const filled = (state) => ({
+      ...state,
+      nodes: new Map(
+        [...state.nodes].filter(([, n]) => Object.values(n).some((list) => list?.length)),
+      ),
+    });
+    it('help that arrives late takes back a proof below the layers it is filed on', () => {
+      const missed = answer(1, 'kanji:水@meaning', false);
+      const right = answer(5, 'kanji:雨@meaning', true, { place: 'far' });
+      const state = [missed, right].reduce(loop.apply, loop.empty());
+      expect(loop.isOpen(state, missed.node)).toBe(false);
+      // the word was shown just before the kanji was answered: four layers above what had been missed
+      const shown = { ...taught(5, 'word:電話@card'), at: right.at - 1 };
+      loop.apply(state, shown);
+      expect(loop.isOpen(state, missed.node)).toBe(true);
+      expect(state).toEqual(loop.replay([missed, right, shown]));
+    });
+    it('gives the same in any order of arrival, at every moment on the way', () => {
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const roll = rng(seed);
+        const log = logOf(90, seed)
+          .map((e) => [roll(), e])
+          .sort(([a], [b]) => a - b)
+          .map(([, e]) => e);
+        const state = loop.empty();
+        log.forEach((event, i) => {
+          loop.apply(state, event);
+          const fresh = loop.replay(log.slice(0, i + 1));
+          expect(filled(state)).toEqual(filled(fresh));
+          expect(loop.next(state, 20 * DAY)).toEqual(loop.next(fresh, 20 * DAY));
+          expect(loop.shared(state)).toEqual(loop.shared(fresh));
+        });
+      }
+    });
+  });
 
   it('removes the last rate counter when the only answer is withdrawn', () => {
     const loop = make();
@@ -756,11 +1094,104 @@ it('respects hidden assessments and listed alternate answers before inferring a 
 });
 
 it('keeps the verified occurrence when a word also appears inside another word', () => {
-  const tokens = ['公園', 'で', '園', 'の人に会う。'].map((s) => ({ s }));
+  const cut = ['公園', 'で', '園', 'の人に会う。'];
+  const tokens = cut.map((s) => ({ s }));
   const wordExamples = () => [0, 2, -1].map((targetOffset) => ({ tokens, targetOffset }));
-  expect(lessonHost({ wordExamples }).sentences('園')).toEqual([
-    { ja: '公園で園の人に会う。', en: '', at: 3 },
+  const lookup = () => ({ r: 'えん' });
+  expect(lessonHost({ wordExamples, lookup, kataToHira: String }).sentences('園')).toEqual([
+    { ja: '公園で園の人に会う。', en: '', at: 3, cut, ex: { tokens, targetOffset: 2 } },
   ]);
+});
+
+it('a sentence that prints the reading beside its word is not asked about that word', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('拙速') });
+  const wordExamples = () => [
+    line('拙速', '（', 'せっ', 'そく', '）', 'な', '選出', 'だ', '。'),
+    line('それ', 'は', '拙速', 'に', 'すぎる', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'せっそく' }), kataToHira: String });
+  expect(host.sentences('拙速').map((s) => s.ja)).toEqual(['それは拙速にすぎる。']);
+});
+
+it('a short reading in brackets beside its word gives it away too, a short sound elsewhere does not', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('丑') });
+  const wordExamples = () => [
+    line('今年', 'は', '丑', '（', 'うし', '）', '年', 'です', '。'),
+    line('うし', '(', '丑', ')', 'の', '日', '。'),
+    line('丑', '《', 'うし', '》', 'の', '年', 'だ', '。'),
+    line('丑', '年', 'の', 'うしろ', 'の', '子', '年', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'うし' }), kataToHira: String });
+  expect(host.sentences('丑').map((s) => s.ja)).toEqual(['丑年のうしろの子年。']);
+});
+
+it('a word opens in the reading the lesson taught, also where the quick dictionary leads with another', () => {
+  const doors = [];
+  const host = lessonHost({
+    lookup: (id) => ({ 人: { r: 'じん' }, 電話: { r: 'でんわ' } })[id],
+    kataToHira: String,
+    appendJapaneseLookup: (_, id, context) => doors.push([id, context.reading]),
+  });
+  host.openWord({}, '人', { kind: 'word', reading: 'ひと' });
+  host.openWord({}, '電話', { kind: 'word', reading: 'でんわ' });
+  host.openWord({}, '人', { kind: 'kanji' });
+  expect(doors).toEqual([
+    ['人', 'ひと'],
+    ['電話', undefined],
+    ['人', undefined],
+  ]);
+});
+
+it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {
+  const text = readFileSync(
+    new URL('../prototypes/corridor/modules/dictionary.mjs', import.meta.url),
+    'utf8',
+  );
+  const source = text.slice(
+    text.indexOf('function appendJapaneseLookup('),
+    text.indexOf('function inlineGloss(rec)'),
+  );
+  const { doc, el } = fakeDocument();
+  const doors = [];
+  const append = vm.runInNewContext(`${source}\nappendJapaneseLookup`, {
+    el,
+    document: doc,
+    Intl,
+    D: { annotationNameReadings: true, kanji: { 人: {} } },
+    japaneseLookupHelpId: () => 'help',
+    phoneticAnnotationRanges: () => [],
+    phoneticAnnotationCandidates: () => [],
+    japaneseLookupAfter: () => '',
+    installProseWordRoving: () => {},
+    proseWordRovers: { get: () => ({ retire: () => {} }) },
+    wordSaveFacts: (token) => ({ node: { t: 'word', id: token.b } }),
+    wordCaptureState: (node) => `state of ${node.t}`,
+    wireReaderWordMenu: (_, door) => doors.push(door),
+  });
+  append(el('p'), '人', { whole: true, kanjiOnly: true });
+  append(el('p'), '人', { whole: true });
+  expect(doors.map((door) => door.save().node)).toEqual([
+    { t: 'kanji', id: '人' },
+    { t: 'word', id: '人' },
+  ]);
+  expect(doors[0].save()).toMatchObject({ held: false, state: 'state of kanji' });
+});
+
+it('an answered sentence is drawn from its source’s own words, so 年 stays ねん there', () => {
+  const tokens = [
+    { s: '年', r: 'ねん' },
+    { s: '月見', r: 'つきみ' },
+  ];
+  const ex = { tokens, targetOffset: 1, passage: 'p', start: 4 };
+  const drawn = [];
+  const host = lessonHost({ renderSentenceTokens: (...call) => drawn.push(call) });
+  const node = { querySelector: () => null };
+  host.openSentence(node, { ex });
+  const [[to, words, how]] = drawn;
+  expect([to, words]).toEqual([node, tokens]);
+  expect(words[0]).toBe(tokens[0]);
+  expect(how).toMatchObject({ example: ex, targetLive: true, contextId: 'p', start: 4 });
+  expect(tokens.map(how.matches)).toEqual([false, true]);
 });
 
 describe('simulation controls', () => {

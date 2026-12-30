@@ -11,7 +11,8 @@ const code = path => readFileSync(base + path, 'utf8');
 const load = path => import(pathToFileURL(resolve(base + path)));
 const layer = await load('modules/voice-layer.mjs');
 const speech = await load('modules/nihongo-speech/audio/speech-text.mjs');
-const { voiceKeyOf, unspokenRanges } = await load('modules/voice-seam.mjs');
+const { neverHeard } = await load('modules/day-articles.mjs');
+const { voiceKeyOf, unspokenRanges, spokenText } = await load('modules/voice-seam.mjs');
 const { answerReads } = await load('modules/card-audio.mjs');
 const voice = code('modules/voice-layer.mjs'), modal = code('living-world/lw-modal.mjs');
 function area(source, start, end) {
@@ -116,7 +117,7 @@ function reader(parts,annotate=false) {
   const host={narration:()=>clips};
   const body=area(voice,'function readerTokens(','const readerActive =')+'\n'+
     area(voice,'const readerApi = {','toggle(p) {')+'};\n({plans:articleSentences(p),state:readerApi.state(p)})';
-  const state=runInNewContext(body,{...env,doc,p,host,reader:{pid:null,rate:1},readerActive:()=>false,
+  const state=runInNewContext(body,{...env,neverHeard,spokenText,doc,p,host,reader:{pid:null,rate:1},readerActive:()=>false,
     QUOTES:/[\s「」『』“”"']/gu,seam:{cannot:()=>null},VOICE_SOURCES:{recorded:['録音','recorded'],server:['声','voice']}});
   return {plans:Array.from(state.plans),state:state.state};
 }
@@ -482,7 +483,10 @@ test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and 
   const corridor=code('corridor.js');
   const initBlock=area(corridor,'// THE VOICE LAYER','/** A deck card');
   const hostFn=area(corridor,'function livingWorldHost(','\n}')+'\n}';
-  const harness=initBlock.replace(/import\([^)]*\)/,'loadLayer()')+'\n'+hostFn+'\n({livingWorldHost,readLayer:()=>voiceLayer})';
+  const artImport="import('./modules/art-entry.mjs')";
+  const voiceImport="import(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs')";
+  for (const specifier of [artImport,voiceImport]) assert.equal(initBlock.split(specifier).length,2,specifier);
+  const harness=initBlock.replace(artImport,'Promise.reject(new Error("art module unavailable"))').replace(voiceImport,'loadLayer()')+'\n'+hostFn+'\n({livingWorldHost,readLayer:()=>voiceLayer})';
   for(const mode of ['stored','manual','paired']){
     let resolveLayer, pageLightSynced=0, readerRefreshed=0;
     const removed=[], appended=[];

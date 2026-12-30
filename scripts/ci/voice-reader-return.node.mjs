@@ -10,7 +10,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const root = resolve('prototypes/corridor/modules');
 const moduleAt = (name) => import(pathToFileURL(resolve(root, name + '.mjs')).href);
-const { createVoiceSeam, voiceKeyOf } = await moduleAt('voice-seam');
+const { neverHeard } = await moduleAt('day-articles');
+const { createVoiceSeam, voiceKeyOf, spokenText } = await moduleAt('voice-seam');
 const { createMemoryClipStorage, createClipStore } = await moduleAt('voice-clip-store');
 const { normaliseSpeechText } = await moduleAt('nihongo-speech/audio/speech-text');
 const source = readFileSync(resolve(root, 'voice-layer.mjs'), 'utf8');
@@ -21,6 +22,7 @@ function between(a, b) {
   return source.slice(i, j);
 }
 const controller =
+  between('  const sentencesToRead =', '  function articleSentences(') +
   between(
     '  function yieldEnded(word) {',
     '  /* ------------------------------------------------------------------ the article reader',
@@ -130,6 +132,8 @@ async function make(t, { omit = [], missing = [], makesNew = true } = {}) {
     clips: store,
     normaliseSpeechText,
     readingTitle: (p) => p.id,
+    neverHeard,
+    spokenText,
     articleSentences: (p) => p.sentences,
     voiceKeyOf,
     prime: noop,

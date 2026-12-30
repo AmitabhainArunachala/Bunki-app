@@ -1332,7 +1332,8 @@ export function installPrototypeLayer(options) {
   let spoken = lang();
   new MutationObserver((records) => {
     if (lang() !== spoken) { spoken = lang(); paintWords(); if (sheet.open) render(); }
-    if (practiceOnceOpen() || rail.hidden) keepReachable();
+    // a path drawn again is marked in the moment it is drawn: its places take their widths from data-pl-edge
+    if (practiceOnceOpen() || rail.hidden || records.some(r => [...r.addedNodes].some(n => n.classList?.contains('scale-thread')))) keepReachable();
     else if (records.some(r => r.target === document.body || r.target.id === 'app' ||
         r.attributeName === 'open' || r.target.hasAttribute?.('data-bar'))) scheduleFramePins();
     else schedule();

@@ -2202,3 +2202,35 @@ describe('context travels from the same word through a slip or a sentence', () =
     }
   });
 });
+
+it('a sentence keeps the bracket that closes it, and does not begin with the one before', () => {
+  const tokens = (...cut) => cut.map((s) => ({ s }));
+  const said = tokens(
+    '彼',
+    'は',
+    '「',
+    '行く',
+    'よ',
+    '。',
+    '」',
+    'と',
+    '言っ',
+    'た',
+    '。',
+    '雨',
+    'だ',
+    '。',
+  );
+  const around = (index) => {
+    const { start, end } = wordGuideModule.sentenceAround(said, index);
+    return said
+      .slice(start, end + 1)
+      .map((t) => t.s)
+      .join('');
+  };
+  assert.equal(around(8), 'と言った。');
+  assert.equal(around(3), '彼は「行くよ。」');
+  assert.equal(around(12), '雨だ。');
+  const plain = tokens('（', '笑', '）', '本', 'を', '読む');
+  assert.deepEqual(wordGuideModule.sentenceAround(plain, 4), { start: 0, end: 5 });
+});

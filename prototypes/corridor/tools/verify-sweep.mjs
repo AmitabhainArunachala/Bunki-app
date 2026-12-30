@@ -25,7 +25,7 @@
  *                    the row carries one (two Aozora excerpts), under the title; no row's authoring record (who wrote
  *                    it, John's pending read) is drawn anywhere; the rows the queue lists as originals carry no review
  *                    value and no 検収前. On four days running (the daily turn's four offsets), every card counted in DOM
- *                    order, today's six included: every new reading stands ahead of every inherited card, the shelf
+ *                    order: below the lead and the daily six, the newest group precedes the older one, the shelf
  *                    opens on the newest dated news piece, no two neighbours in the drop share a field or a style (the
  *                    queue rows' fields and style) and the reviewers' pairs stand apart, the drop keeps one order while
  *                    the shelf after it still turns; Today's story is the shelf's lead; each level filter keeps exactly
@@ -160,6 +160,7 @@ window.__SWEEP__ = {
     removeMini(); S.stack = []; S.shelfFilters = { sort: 'today', topic: '', jlpt: level, grade: '', text: '' }; S.view = 'shelf'; render(); window.scrollTo(0, 0);
   },
   shelfCards: () => [...document.querySelectorAll('#shelf-reading-results .shelf-item')].map((n) => ({
+    pickDay: n.closest('[data-shelf-section="today"] #shelf-today')?.dataset.day ?? null,
     id: n.dataset.passage, band: n.dataset.recommendation || '', candidate: !!n.querySelector('.library-candidate-tag'),
     step: n.querySelector('.level-chip')?.dataset.level || '', chip: (n.querySelector('.level-chip')?.textContent || '').trim(),
   })),
@@ -265,7 +266,7 @@ function coveredBy({ before, scope }) {
 
 /* The scan: every class of the inventory, read off the drawn page. Defined in Node and sent as a function, so the
  * negative control and the real run read the page the same way. */
-function scanPage() {
+function scanPage(expectedWord = null) {
   const PROV = /made by ai|ai[- ]?(made|generated|written)|written by ai|questions made by ai|unreviewed|un-reviewed|not yet checked|checked by a person|awaiting (john'?s )?review|machine[- ]checked|human[- ]review|provisional|AI作成|AIが(書|作)|未確認|検収|人の(目|確認)|人による確認|\b\d+ of \d+ not yet/iu;
   // the review captions he named (2026-10-16: ":goes into review is excessive and 無駄"), wherever they stand
   const CAPTION = /goes into review|go(es)? to review|into review|add(ed)? to review|add only what you want to review|saved to:? (daily )?review|saved to review|復習に入|復習に(保存|追加)しました|覚えるの札|保存先/iu;
@@ -290,6 +291,33 @@ function scanPage() {
     return true;
   };
   const shown = painted;
+  // Since 8a7ba9809 a Japanese chooser asks where to put this word. Only the final text node
+  // of its exact heading is a question about the destination. A caption elsewhere still fails.
+  function chooserSuffix(expectedWord) {
+    if (typeof expectedWord !== 'string' || !expectedWord) return null;
+    const mini = document.querySelector('#mini');
+    const pop = mini && mini.querySelector('#vocabulary-list-popover.is-chooser[data-chooser="save"][role="dialog"][aria-labelledby="vocabulary-list-title"]');
+    const title = pop && pop.querySelector('.save-chooser-head > #vocabulary-list-title.save-chooser-title');
+    const group = pop && pop.querySelector('.save-chooser-places[role="group"][aria-labelledby="vocabulary-list-title"]');
+    const review = group && group.querySelector('#mini-review');
+    const fresh = group && group.querySelector('#vocabulary-list-new');
+    if (![mini, pop, title, group, review, fresh].every(shown)) return null;
+    if (mini.dataset.uiContentValue !== expectedWord) return null;
+    if (title.childNodes.length !== 3) return null;
+    const [prefix, word, suffix] = title.childNodes;
+    if (prefix.nodeType !== Node.TEXT_NODE || prefix.textContent !== '「') return null;
+    if (word.nodeType !== Node.ELEMENT_NODE || !shown(word)) return null;
+    if (!word.matches('span.save-chooser-word') || word.childElementCount !== 0 || word.textContent !== expectedWord) return null;
+    if (suffix.nodeType !== Node.TEXT_NODE || suffix.textContent !== '」の保存先') return null;
+    const usable = button => {
+      if (!button.matches('button.save-place') || button.disabled || button.matches(':disabled')) return false;
+      if (button.closest('[aria-disabled="true"], [aria-hidden="true"]')) return false;
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!hit && button.contains(hit);
+    };
+    return review && fresh && usable(review) && usable(fresh) ? suffix : null;
+  }
   const sig = (el) => (el.id ? `#${el.id}` : '') + el.tagName.toLowerCase() + [...el.classList].slice(0, 4).map((c) => `.${c}`).join('');
   const where = (el) => {
     const path = [];
@@ -298,6 +326,8 @@ function scanPage() {
   };
   const name = (el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/gu, ' ').trim();
   const out = { provenance: [], captions: [], keeps: [], formSaves: [], marks: [], view: document.body.dataset.view || '' };
+  const allowed = chooserSuffix(expectedWord);
+  if (expectedWord && !allowed) out.captions.push({ where: '#mini', text: 'Missing or inactive chooser for ' + expectedWord });
   // P and C: visible text, names, tooltips and placeholders
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const seenP = new Set();
@@ -309,7 +339,7 @@ function scanPage() {
     if (!text || !parent || parent.closest('script, style, noscript, template')) continue;
     if (!shown(parent)) continue;
     if (PROV.test(text) && !seenP.has(parent)) { seenP.add(parent); out.provenance.push({ where: where(parent), text: text.slice(0, 160) }); }
-    if (CAPTION.test(text) && !seenC.has(parent)) { seenC.add(parent); out.captions.push({ where: where(parent), text: text.slice(0, 160) }); }
+    if (node !== allowed && CAPTION.test(text) && !seenC.has(parent)) { seenC.add(parent); out.captions.push({ where: where(parent), text: text.slice(0, 160) }); }
   }
   for (const el of document.querySelectorAll('[aria-label], [title], [placeholder], [alt]')) {
     if (!shown(el)) continue;
@@ -393,6 +423,39 @@ function scanPage() {
 }
 
 // Exercise the same scanner sent to real surfaces, including each attribute channel.
+// A choice must work. Open the blank form and leave it without entering or saving anything.
+async function openNewList(page) {
+  const menu = page.locator('#mini #vocabulary-list-popover');
+  const field = menu.locator('#vocabulary-list-name');
+  await menu.locator('#mini-review').click({ trial: true, timeout: 3000 });
+  assert.equal(await field.isVisible(), false, 'the chooser started on its list of places');
+  await menu.locator('#vocabulary-list-new').click({ timeout: 3000 });
+  await field.waitFor({ state: 'visible', timeout: 3000 });
+}
+
+async function verifyChooserCaption(page) {
+  const title = '「<span class="save-chooser-word">総理</span>」の保存先';
+  const form = '<div id="mini" data-ui-content-value="総理">' +
+    '<div id="vocabulary-list-popover" class="is-chooser" data-chooser="save" role="dialog" aria-labelledby="vocabulary-list-title">' +
+    '<div class="save-chooser-head"><p id="vocabulary-list-title" class="save-chooser-title">' + title + '</p></div>' +
+    '<div class="save-chooser-places" role="group" aria-labelledby="vocabulary-list-title">' +
+    '<button class="save-place" id="mini-review">復習</button><button class="save-place" id="vocabulary-list-new">新しいリスト</button>' +
+    '</div></div></div>';
+  const errors = async (html) => {
+    await page.setContent(html);
+    return (await page.evaluate(scanPage, '総理')).captions;
+  };
+  assert.deepEqual(await errors(form), [], 'the open chooser names its word');
+  for (const [label, planted] of [
+    ['caption beside Save', form + '<div><button class="save-one">保存</button><span>保存先</span></div>'],
+    ['other word', form.replace('>総理<', '>官邸<')],
+    ['hidden chooser', form.replace('role="dialog"', 'role="dialog" hidden')],
+    ['disabled choice', form.replace('id="mini-review"', 'id="mini-review" disabled')],
+    ['blocked choice', form.replace('id="vocabulary-list-new"', 'id="vocabulary-list-new" style="pointer-events:none"')],
+    ['confirmation anywhere', form + '<p>復習に保存しました</p>'],
+  ]) assert.ok((await errors(planted)).length > 0, label);
+}
+
 async function verifyProvenanceScanner(page) {
   const labels = ["made by ai", "ai made", "ai-made", "aimade", "ai generated", "ai-generated", "aigenerated", "ai written", "ai-written", "aiwritten", "written by ai", "questions made by ai", "unreviewed", "un-reviewed", "not yet checked", "checked by a person", "awaiting review", "awaiting johns review", "awaiting john's review", "machine checked", "machine-checked", "human review", "human-review", "provisional", "AI作成", "AIが書", "AIが作", "未確認", "検収", "人の目", "人の確認", "人による確認", "2 of 3 not yet"];
   for (const label of labels) {
@@ -490,10 +553,10 @@ async function shelfRowsAndCards(page, engine, lang) {
   const drop = rows.filter((row) => ORIGINALS.includes(row.id)).map((row) => row.id);
   // the shelf as drawn on four days running — the daily turn's four offsets — every card in DOM order, today's six included
   const collection = await shelfOrderCollection(page, SHELF_CONTRACT, SOURCE_SHELF_ROWS, { engine, lang, days: [0, 1, 2, 3].map((n) => plusDays(day, n)),
-    controls: MODE === 'verify' && !NEGATIVE, visit: async (d) => {
-      await page.evaluate((x) => window.__SWEEP__.shelfOn(x), d);
-      return page.evaluate(() => window.__SWEEP__.shelfCards());
-    } });
+    controls: MODE === 'verify' && !NEGATIVE,
+    visit: (d) => page.evaluate((x) => window.__SWEEP__.shelfOn(x), d),
+    readDailyShelf: () => page.evaluate(() => window.__SWEEP__.shelfCards()),
+  });
   const shelves = collection.shelves;
   // every level filter, and the cards it keeps
   const levels = [];
@@ -549,7 +612,7 @@ async function shelfRowsAndCards(page, engine, lang) {
     const adjustedDrop = blocks.flat();
     const firstOther = ids.findIndex((id) => !adjustedDrop.includes(id));
     const lastDrop = Math.max(...adjustedDrop.map((id) => ids.indexOf(id)));
-    check(`${label} ${d}: the drops stand first — the newest whole, then N's whole — and every new reading stands ahead of every inherited card, today's six included`,
+    check(`${label} ${d}: after the lead and the daily six, finish the newest group before N's group, then the inherited list`,
       drop.length > 0 && blocksOk && firstOther > lastDrop,
       JSON.stringify(all.slice(0, drop.length + 2).map((c) => `${c.id}${c.band ? ` [${c.band}]` : ''}`)), `S04/${label}/${shelves.findIndex(row => row.day === d)}`);
     check(`${label} ${d}: the shelf opens on the newest drop's newest dated news piece (${newestNews})`,
@@ -575,7 +638,7 @@ async function shelfRowsAndCards(page, engine, lang) {
     check(`${label} ${d}: Nakaya's portrait of Terada stands within two places of Terada's pieces (Kimi, FIXES-batch-4)`, near <= 2, `${near} places`, `S08/${label}/${shelves.findIndex(row => row.day === d)}`);
   }
   const fourDayOrder = shelfOrderVerdict(collection, blocks.flat().length);
-  check(`${label} the drops keep one order on all four days — the daily turn moves only the shelf after them`, fourDayOrder.order.passed,
+  check(`${label} the lead and both groups keep one order on all four days`, fourDayOrder.order.passed,
     fourDayOrder.order.prefixes.map((o) => o.join(',').slice(0, 60)).join(' | '), `S09/${label}`, fourDayOrder.order);
   for (const mutation of fourDayOrder.controls) {
     controls.push(mutation);
@@ -583,8 +646,9 @@ async function shelfRowsAndCards(page, engine, lang) {
       `S01/${label}/${shelves.findIndex((row) => row.day === mutation.day)}/${mutation.id}`);
   }
   const firstInherited = shelves.map(({ cards: all }) => all.find((c) => !c.band && !ORIGINALS.includes(c.id))?.id);
-  check(`${label} after the drop the shelf still turns daily: its first inherited story changes across four days`,
-    new Set(firstInherited).size >= 2, firstInherited.join(', '), `S10/${label}`);
+  const daily = shelves.map(({ cards: all }) => all.filter(c => c.band === 'today').map(c => c.id).join(','));
+  check(`${label} the six change each day and the inherited list still turns across four days`,
+    new Set(daily).size === 4 && new Set(firstInherited).size >= 2, JSON.stringify({ daily, firstInherited }), `S10/${label}`);
   check(`${label} Today's story is the shelf's lead`, !!pick && pick === shelves[0].cards[0]?.id, `${pick} (shelf lead ${shelves[0].cards[0]?.id})`, `S11/${label}`);
   // N (round 2; Codex A–E) · Today's reading offers the newest drop first, whatever the record holds: five in-memory
   // records, each restored. The expectation is the brief's rule, computed here from the rows' forms and the drawn order
@@ -707,6 +771,7 @@ try {
         const page = await context.newPage();
         page.setDefaultTimeout(25_000);
         await verifyProvenanceScanner(page);
+        if (lang === 'ja') await verifyChooserCaption(page);
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         await page.route('**/corridor.js', async (route) => {
@@ -748,6 +813,7 @@ try {
           if (rung === 'gloss') await doTap();
         };
         let shotN = 0;
+        const word = '総理';
         const room = async (id, act, extra = null) => {
           const label = `${engine} ${lang} · ${id}`;
           try {
@@ -768,11 +834,11 @@ try {
             // the negative control for T: the cards line filled as a key again (the base's look) — red here and only here
             await page.addStyleTag({ content: '#review-start { background: #1f3a5f !important; color: #fff !important; }' });
           }
-          const found = await page.evaluate(scanPage);
+          const chooserWord = lang === 'ja' && id === 'reader-card-menu' ? word : null;
+          const found = await page.evaluate(scanPage, chooserWord);
           const more = extra ? await extra() : null;
           summary.rooms += 1;
           summary.P += found.provenance.length;
-          summary.C += found.captions.length;
           summary.K += found.keeps.length;
           summary.Kone += found.keeps.filter((k) => k.one).length;
           summary.M += found.marks.length;
@@ -782,6 +848,11 @@ try {
             shot = join(out, 'rooms', `${String(shotN).padStart(2, '0')}-${lang}-${id}.png`);
             await page.screenshot({ path: shot });
           }
+          if (chooserWord && !found.captions.length) {
+            try { await openNewList(page); }
+            catch (error) { found.captions.push({ where: '#mini', text: error.message }); }
+          }
+          summary.C += found.captions.length;
           inventory.push({ engine, lang, room: id, view: found.view, ...found, extra: more, shot });
           if (MODE === 'verify') {
             check(`${label} · P no provenance label`, found.provenance.length === 0, JSON.stringify(found.provenance), `S25/${label}`);
@@ -824,7 +895,6 @@ try {
           const keep = document.getElementById('chrome-keep');
           return { barKeep: keep ? { text: keep.textContent.replace(/\s+/gu, ' ').trim(), one: keep.matches('button.save-one[data-save-one]'), shown: !!keep.getClientRects().length } : null };
         }));
-        const word = '総理';
         await room('reader-card', async () => { await climbAt(() => tap(`#reader .tok[data-prose-label="${word}"]`)); await page.locator('#mini').waitFor(); await settle(500); }, () => page.evaluate(() => {
           const keep = document.getElementById('chrome-keep');
           return { barKeep: keep ? { text: keep.textContent.replace(/\s+/gu, ' ').trim(), aria: keep.getAttribute('aria-label') || '', one: keep.matches('button.save-one[data-save-one]'),
@@ -1003,7 +1073,7 @@ try {
           }, '#chrome-keep');
           const wordPage = async () => {
             await story(0);
-            await climbAt(() => tap('#reader .tok[data-prose-label="大臣"]'));
+            await climbAt(() => tap('#reader .tok[data-prose-label="総理大臣"][data-index="12"][data-index-end="13"]'));
             await page.locator('#mini button.mini-word').waitFor();
             await tap('#mini button.mini-word');
             await page.locator('#sheet .sheet-bar').waitFor();

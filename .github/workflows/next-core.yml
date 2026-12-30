@@ -12,7 +12,8 @@
 # at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
 # The walls are a short job of their own: no key in what the change adds (scripts/ci/keys.toml), the
-# old main file only gets shorter, the test inventory and release match the checkout, and the types hold.
+# old main file only gets shorter, four counts don't rise (scripts/ci/four-walls.mjs), the test
+# inventory and release match the checkout, and the types hold.
 # PRs into next run core instead of the full battery. Audit findings warn there only.
 # Manual runs, full CI and both Pages paths still require a successful audit.
 name: next core
@@ -60,7 +61,8 @@ jobs:
     # the format check and the walk had passed (unit step 47 min on a slow runner). The cap is 75, for each part.
     timeout-minutes: 75
     steps:
-      - name: Name the build and report folders outside the checkout
+      - &core-folders
+        name: Name the build and report folders outside the checkout
         run: |
           echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
           echo "CORE_OUT=$RUNNER_TEMP/next-core" >> "$GITHUB_ENV"
@@ -76,7 +78,8 @@ jobs:
       # The unit tests that open the built site in CI ask for the site, an evidence folder and the
       # digest of the verified build, as the battery gives them. The digest is read back from the
       # same verification the battery's build job runs.
-      - name: Build the site with the production builder and verify it
+      - &core-build
+        name: Build the site with the production builder and verify it
         run: |
           node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$CORE_OUT/build.json"
           node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$CORE_OUT/artifact.json"
@@ -138,6 +141,35 @@ jobs:
             ${{ runner.temp }}/next-core/walk
           retention-days: 14
           if-no-files-found: warn
+  # Observe five consecutive green runs before making this a dependency of core.
+  contracts:
+    name: next / core · Node contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - *core-folders
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+          python: 'true'
+          corpus: 'true'
+      - *core-build
+      - name: Run every Node contract
+        run: node scripts/prototype/node-contracts.mjs
+      - name: Keep the build and the Node test receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-core-${{ github.run_id }}-${{ github.run_attempt }}-contracts
+          path: |
+            ${{ runner.temp }}/next-core/build.json
+            ${{ runner.temp }}/next-core/artifact.json
+            ${{ runner.temp }}/next-core/ci-contracts/node-suite.json
+          retention-days: 14
+          if-no-files-found: warn
   walls:
     name: next / core · walls
     runs-on: ubuntu-24.04
@@ -165,6 +197,11 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           browsers: ''
+      - name: 'The four walls: no new judge of the learner, store outside the copy, word page or own colour'
+        if: ${{ !cancelled() }}
+        env:
+          FROM: origin/${{ github.base_ref || 'next' }}
+        run: node scripts/ci/four-walls.mjs "$FROM"
       - name: Check for high and critical npm advisories across workspaces
         id: audit
         if: ${{ !cancelled() }}

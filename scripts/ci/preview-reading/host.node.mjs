@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { neverHeard } from '../../../prototypes/corridor/modules/day-articles.mjs';
+import { spokenText } from '../../../prototypes/corridor/modules/voice-seam.mjs';
 import * as layer from '../../../prototypes/corridor/modules/voice-layer.mjs';
 import { calendarMember } from '../../../prototypes/corridor/modules/calendar-display.mjs';
 import { articleVocabulary } from '../../../prototypes/corridor/modules/article-vocabulary-host.mjs';
@@ -387,11 +389,13 @@ test('H06 the actual reader token hook excludes demonstration, restoration, prog
   }
 });
 function playback(x, manualPassage = null) {
-  const code = excerpt(
-    voice,
-    '  function startReader(p, from = 0, { press = false } = {}) {',
-    '\n  const readerApi =',
-  );
+  const code =
+    excerpt(voice, '  const sentencesToRead =', '  function articleSentences(') +
+    excerpt(
+      voice,
+      '  function startReader(p, from = 0, { press = false } = {}) {',
+      '\n  const readerApi =',
+    );
   const runs = [];
   const start = runInNewContext(
     code + '\nstartReader;',
@@ -409,6 +413,8 @@ function playback(x, manualPassage = null) {
       clearSpeaking: none,
       barChanged: none,
       voiceKeyOf: () => '',
+      neverHeard,
+      spokenText,
       articleSentences: () => [
         { text: 'one', recorded: true },
         { text: 'two', recorded: true },
@@ -443,6 +449,7 @@ test('H07 the actual reader owner callback gates completion before resetting the
       x.observe();
       const begin = playback(x, manual),
         owner = begin(run === 'resume' ? 1 : 0);
+      assert.ok(owner, 'the eligible sentences must start the reader');
       if (run !== 'silent') owner.onSource('recorded');
       owner.onSentence(0);
       if (run !== 'partial') owner.onSentence(1);

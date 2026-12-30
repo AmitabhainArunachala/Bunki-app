@@ -988,6 +988,10 @@ async function runCli(argv) {
         setup(pluginBuild) {
           pluginBuild.onResolve({ filter: /.*/ }, (resolveArgs) => {
             // The kanji page brings the stroke player into this bundle; the writing room's lazy doors open that same one.
+            // Lessons need the dictionary's alternate readings even when opened from a single file.
+            if (resolveArgs.kind === 'dynamic-import' &&
+                resolveArgs.importer === resolve(CORRIDOR, 'modules/study-host.mjs') &&
+                resolveArgs.path === '../data/share_alike/other-readings.mjs') return null;
             if (resolveArgs.kind === 'dynamic-import' && !/\/stroke-player\.mjs$/u.test(resolveArgs.path)) {
               return { path: resolveArgs.path, external: true };
             }
@@ -1035,6 +1039,9 @@ async function runCli(argv) {
   assert.deepEqual(staticAppExternals, [], 'Standalone application must have no unresolved static sibling imports');
   const inlinedAppModules = Object.keys(appBuild.metafile.inputs).sort();
   assert(inlinedAppModules.includes('corridor.js'), 'Standalone application bundle must include corridor.js');
+  const readings = 'data/share_alike/other-readings.mjs';
+  assert(appMetaOutput.inputs[readings]?.bytesInOutput > 0, 'Standalone lessons must carry alternate readings');
+  assert(!appMetaOutput.imports.some(({ path }) => path.endsWith(readings)), 'Standalone lessons must not fetch alternate readings');
   const appScript = appBuild.outputFiles[0].text;
   assert(!/^import\b[^\n]*\bfrom\s*['"]\.{1,2}\//mu.test(appScript), 'Standalone application still imports a sibling module');
   assert(!/<\/script/iu.test(appScript), 'Standalone application contains </script sequence');

@@ -1,5 +1,6 @@
 // Stage beside radical-index.mjs for the pure fixture. Optional argv[2] is
 // prototypes/corridor/data/share_alike for an exhaustive edition contract.
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -80,85 +81,86 @@ const fixture = {
     aliases: { 氵: 'water' },
   },
 };
-const before = JSON.stringify(fixture);
-const index = createRadicalIndex(fixture);
-assert.equal(index.complete, false); // a dishonest count is insufficient
-assert.equal(index.group(32).complete, false);
-assert.equal(index.group(32).total, 7);
-assert.deepEqual(index.group(32).chars, ['土', '地', '型', '報', '場', '塚', '塚']);
-assert.equal(index.forKanji('場').name, 'つちへん');
-assert.equal(index.forKanji('場').position, 'left');
-assert.equal(index.forKanji('場').display, '土');
-assert.equal(index.forKanji('場').base, 'つち');
-assert.equal(index.forKanji('場').glyph, '土');
-for (const ch of ['土', '型', '報']) {
-  assert.equal(index.forKanji(ch).name, 'つち');
-  assert.equal(index.forKanji(ch).position, null);
-}
-assert.equal(index.forKanji('海').display, '氵');
-assert.equal(index.forKanji('海').name, 'さんずい');
-assert.equal(index.forKanji('酒').number, 164);
-assert.equal(index.forKanji('酒').position, null);
-assert.equal(index.forKanji('壷').number, 33);
-assert.equal(index.forKanji('時').number, 72);
-assert.equal(index.forKanji('壴'), null);
-assert.equal(index.forKanji('肝').number, 130);
-assert.equal(index.forKanji('肝').name, 'にくづき');
-assert.equal(index.forKanji('月').number, 74);
-assert.equal(index.forKanji('陸').name, 'こざとへん');
-assert.equal(index.forKanji('陸').position, 'left');
-assert.equal(index.forKanji('都').name, 'おおざと');
-assert.equal(index.forKanji('都').position, 'right');
-assert.deepEqual(index.numbersFor('阝'), [163, 170]);
-assert.deepEqual(index.numbersFor('口'), [30]);
-assert.deepEqual(index.numbersFor('囗'), [31]);
-assert.deepEqual(index.numbersFor('月'), [74]);
-assert.deepEqual(index.numbersFor('⺼'), [130]);
-assert.deepEqual(index.group(30).chars, ['𠮟']);
-assert.deepEqual(index.shape('土').chars, ['地', '型', '時', '壷', '場']);
-assert.deepEqual(index.shape('土').outside, ['圧']);
-assert.deepEqual(index.shape('氵').chars, ['酒']); // no graph alias expansion to 水
-assert.deepEqual(index.shape('水').chars, ['海', '酒']);
-assert.equal(index.shape(''), null);
-assert.equal(index.forKanji('場面'), null);
-assert.equal(index.forKanji('__proto__'), null);
-assert.equal(index.forKanji('\uD800'), null);
-assert.deepEqual(index.numbersFor('toString'), []);
-for (const n of [null, 0, '32', NaN, 215, 1.5]) assert.equal(index.group(n), null);
-assert.equal(index.group(32), index.group(index.forKanji('場').number));
-assert.throws(() => index.group(32).chars.pop(), TypeError);
-assert.throws(() => index.numbersFor('阝').reverse(), TypeError);
-assert.throws(() => {
-  index.forKanji('場').name = '土';
-}, TypeError);
-assert.throws(() => index.shape('土').chars.shift(), TypeError);
-assert.equal(JSON.stringify(fixture), before);
-assert.equal(createRadicalIndex({ kanji: fixture.kanji, radInfo }).forKanji('場'), null);
-for (const [ch, patch] of [
-  ['場', { queryCodes: { skip: ['2-3-9'] } }],
-  ['場', { queryCodes: { skip: ['1-8-4'] } }],
-  ['場', { queryCodes: { skipMisclassification: [{ code: '1-3-9' }] } }],
-  ['報', { queryCodes: { skip: ['1-3-9'] } }],
-]) {
-  const copy = { ...entries, [ch]: { ...entries[ch], ...patch } };
-  const changed = createRadicalIndex({ radInfo, kanjiIndexes: { entries: copy } });
-  assert.equal(changed.forKanji(ch).position, null);
-}
-const bad = createRadicalIndex({
-  radInfo,
-  kanjiIndexes: {
-    entries: {
-      場: { ...entries.場, character_form: '土' },
-      壷: { ...entries.壷, radicals: { classical: '33' } },
-      地: { ...entries.地, radicals: { classical: 32.5 } },
-      土: { ...entries.土, radicals: { nelson_c: 32 } },
+test('radical identities, family membership and position from indexed kanji', () => {
+  const before = JSON.stringify(fixture);
+  const index = createRadicalIndex(fixture);
+  assert.equal(index.complete, false); // a dishonest count is insufficient
+  assert.equal(index.group(32).complete, false);
+  assert.equal(index.group(32).total, 7);
+  assert.deepEqual(index.group(32).chars, ['土', '地', '型', '報', '場', '塚', '塚']);
+  assert.equal(index.forKanji('場').name, 'つちへん');
+  assert.equal(index.forKanji('場').position, 'left');
+  assert.equal(index.forKanji('場').display, '土');
+  assert.equal(index.forKanji('場').base, 'つち');
+  assert.equal(index.forKanji('場').glyph, '土');
+  for (const ch of ['土', '型', '報']) {
+    assert.equal(index.forKanji(ch).name, 'つち');
+    assert.equal(index.forKanji(ch).position, null);
+  }
+  assert.equal(index.forKanji('海').display, '氵');
+  assert.equal(index.forKanji('海').name, 'さんずい');
+  assert.equal(index.forKanji('酒').number, 164);
+  assert.equal(index.forKanji('酒').position, null);
+  assert.equal(index.forKanji('壷').number, 33);
+  assert.equal(index.forKanji('時').number, 72);
+  assert.equal(index.forKanji('壴'), null);
+  assert.equal(index.forKanji('肝').number, 130);
+  assert.equal(index.forKanji('肝').name, 'にくづき');
+  assert.equal(index.forKanji('月').number, 74);
+  assert.equal(index.forKanji('陸').name, 'こざとへん');
+  assert.equal(index.forKanji('陸').position, 'left');
+  assert.equal(index.forKanji('都').name, 'おおざと');
+  assert.equal(index.forKanji('都').position, 'right');
+  assert.deepEqual(index.numbersFor('阝'), [163, 170]);
+  assert.deepEqual(index.numbersFor('口'), [30]);
+  assert.deepEqual(index.numbersFor('囗'), [31]);
+  assert.deepEqual(index.numbersFor('月'), [74]);
+  assert.deepEqual(index.numbersFor('⺼'), [130]);
+  assert.deepEqual(index.group(30).chars, ['𠮟']);
+  assert.deepEqual(index.shape('土').chars, ['地', '型', '時', '壷', '場']);
+  assert.deepEqual(index.shape('土').outside, ['圧']);
+  assert.deepEqual(index.shape('氵').chars, ['酒']); // no graph alias expansion to 水
+  assert.deepEqual(index.shape('水').chars, ['海', '酒']);
+  assert.equal(index.shape(''), null);
+  assert.equal(index.forKanji('場面'), null);
+  assert.equal(index.forKanji('__proto__'), null);
+  assert.equal(index.forKanji('\uD800'), null);
+  assert.deepEqual(index.numbersFor('toString'), []);
+  for (const n of [null, 0, '32', NaN, 215, 1.5]) assert.equal(index.group(n), null);
+  assert.equal(index.group(32), index.group(index.forKanji('場').number));
+  assert.throws(() => index.group(32).chars.pop(), TypeError);
+  assert.throws(() => index.numbersFor('阝').reverse(), TypeError);
+  assert.throws(() => {
+    index.forKanji('場').name = '土';
+  }, TypeError);
+  assert.throws(() => index.shape('土').chars.shift(), TypeError);
+  assert.equal(JSON.stringify(fixture), before);
+  assert.equal(createRadicalIndex({ kanji: fixture.kanji, radInfo }).forKanji('場'), null);
+  for (const [ch, patch] of [
+    ['場', { queryCodes: { skip: ['2-3-9'] } }],
+    ['場', { queryCodes: { skip: ['1-8-4'] } }],
+    ['場', { queryCodes: { skipMisclassification: [{ code: '1-3-9' }] } }],
+    ['報', { queryCodes: { skip: ['1-3-9'] } }],
+  ]) {
+    const copy = { ...entries, [ch]: { ...entries[ch], ...patch } };
+    const changed = createRadicalIndex({ radInfo, kanjiIndexes: { entries: copy } });
+    assert.equal(changed.forKanji(ch).position, null);
+  }
+  const bad = createRadicalIndex({
+    radInfo,
+    kanjiIndexes: {
+      entries: {
+        場: { ...entries.場, character_form: '土' },
+        壷: { ...entries.壷, radicals: { classical: '33' } },
+        地: { ...entries.地, radicals: { classical: 32.5 } },
+        土: { ...entries.土, radicals: { nelson_c: 32 } },
+      },
     },
-  },
+  });
+  assert.equal(bad.coverage.numbered, 0);
+  assert.equal(bad.coverage.invalid, 4);
+  assert.equal(bad.complete, false);
 });
-assert.equal(bad.coverage.numbered, 0);
-assert.equal(bad.coverage.invalid, 4);
-assert.equal(bad.complete, false);
-
 if (process.argv[2]) {
   const load = (stem) => JSON.parse(readFileSync(join(process.argv[2], stem + '.json'), 'utf8'));
   const canonical = load('kanji-indexes'),

@@ -742,6 +742,118 @@ for (const engine of engines) {
       }
     }, 120000);
 
+    /** A word's own page, reached from search, by its spelling. */
+    async function wordPage(page, word) {
+      await page.goto(`${origin}/?room=search&ui=bi`);
+      const box = page.locator('#nav-search-input:visible').first();
+      await box.waitFor({ state: 'visible', timeout: 30000 });
+      await box.fill(word);
+      await page.locator('.nav-search-row', { hasText: word }).first().waitFor({ timeout: 20000 });
+      await box.press('Enter');
+      await page.locator('#sheet .ws-footer-status:visible').first().waitFor({ timeout: 20000 });
+    }
+    const pageAction = (page, id) =>
+      page.locator(`#sheet [data-word-action="${id}"]:visible`).first();
+    const journalTypes = (page) =>
+      page.evaluate(() =>
+        window.__BUNKI_STUDY_BRIDGE__
+          .getBridge()
+          .intentJournal.readEntries()
+          .map((entry) => entry.type),
+      );
+    // 図書館 is in the core dictionary; 博士号 is only in the full one
+    const ADDED = [
+      ['a common word', '図書館', 'としょかん'],
+      ['a word outside the core dictionary', '博士号', 'はくしごう'],
+    ];
+
+    test('Make a card on a word’s own page is that page’s Save: the same started card in Today, for a rare word too', async () => {
+      for (const [, word] of ADDED) {
+        const rows = [];
+        for (const way of ['make', 'save']) {
+          const { context, page } = await learner();
+          try {
+            await wordPage(page, word);
+            const find = (r) => r.taken.find((row) => row.t === 'word' && row.id === word);
+            if (way === 'make') {
+              const make = pageAction(page, 'make-card');
+              await make.scrollIntoViewIfNeeded();
+              const save = await answer(page, () => make.click(), {
+                record: (r) => Number.isFinite(find(r)?.started),
+                description: `Make a card on the page of ${word} started it as a card`,
+              });
+              expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+              rows.push([find(save.record), save.record.deepWords?.[word] ?? null]);
+              // no card to check, no wish on the side: the page says what it says after Save
+              expect(await journalTypes(page)).toEqual([]);
+              await expect
+                .poll(() => page.locator('#sheet-take').first().innerText(), { timeout: 3000 })
+                .toMatch(/Saved in Review/u);
+              await expect.poll(() => pageAction(page, 'make-card').count()).toBe(0);
+            } else {
+              const { record } = await savePageToReview(page, find);
+              rows.push([find(record), record.deepWords?.[word] ?? null]);
+            }
+            await cardsWaiting(page, /1 card waiting/u);
+          } finally {
+            await context.close();
+          }
+        }
+        // the two cards differ in nothing but when they were made
+        const [made, saved] = rows.map(([row, meaning]) => [
+          { ...row, ts: 0, started: 0 },
+          meaning && { ...meaning, selection: null },
+        ]);
+        expect(made).toEqual(saved);
+      }
+    }, 240000);
+
+    for (const [kind, word, reading] of ADDED) {
+      test(`a card to check from before (${kind}): Save, Add to study and Save & study next each bring the word into Today, and Undo takes it out`, async () => {
+        for (const id of ['draft-save', 'draft-add-to-study', 'draft-save-study-next']) {
+          const { context, page } = await learner();
+          try {
+            await wordPage(page, word);
+            // the card to check, as Make a card left it before this change
+            await page.evaluate(
+              async ([surface, kana]) => {
+                const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+                await bridge.dispatchIntentAction({
+                  type: 'card-request',
+                  surface,
+                  reading: kana,
+                });
+                await bridge.whenDraftJobsIdle();
+              },
+              [word, reading],
+            );
+            await wordPage(page, word);
+            const press = pageAction(page, id);
+            await press.scrollIntoViewIfNeeded();
+            const kept = (r) => r.taken.find((row) => row.t === 'word' && row.id === word);
+            const { record } = await answer(page, () => press.click(), {
+              record: (r) => Number.isFinite(kept(r)?.started),
+              description: `${id} kept ${word} as a started card`,
+            });
+            expect(record.srs).toEqual({});
+            await expect.poll(() => journalTypes(page)).toEqual(['card-request', 'draft-confirm']);
+            await cardsWaiting(page, /1 card waiting/u);
+            // the app was opened again since: Undo still knows the card it made
+            await wordPage(page, word);
+            const undo = pageAction(page, 'undo');
+            await undo.scrollIntoViewIfNeeded();
+            await undo.click();
+            await waitForAppRecord(page, (r) => !kept(r), {
+              timeout: 15000,
+              description: `Undo took ${word} back`,
+            });
+          } finally {
+            await context.close();
+          }
+        }
+      }, 240000);
+    }
+
     test('a classical radical’s page has the same Save: the radical is a started part card in Today', async () => {
       const { context, page } = await learner();
       try {

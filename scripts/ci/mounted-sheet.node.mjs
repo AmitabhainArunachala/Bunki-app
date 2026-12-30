@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync('prototypes/corridor/corridor.js', 'utf8');
-function actual(name) {
+const app = readFileSync('prototypes/corridor/corridor.js', 'utf8');
+function actual(name, source = app) {
   const begin = source.indexOf('function ' + name + '('),
     end = source.indexOf('\n}', begin);
   assert.ok(begin >= 0 && end > begin, name);
@@ -20,8 +20,15 @@ function exercise({ footerHeight = 138, side = false, desired = 0, max = 3000 } 
       addEventListener(name, fn, opts = {}) {
         all.push({ name, fn, opts });
       },
+      removeEventListener(name, fn) {
+        const i = all.findIndex((e) => e.name === name && e.fn === fn);
+        if (i >= 0) all.splice(i, 1);
+      },
       fire(name, target) {
         for (const e of all) if (e.name === name && !e.opts.signal?.aborted) e.fn({ target });
+      },
+      pending() {
+        return all.filter((e) => !e.opts.signal?.aborted).map((e) => e.name);
       },
       live() {
         return all.filter((e) => !e.opts.signal?.aborted).length;
@@ -31,6 +38,7 @@ function exercise({ footerHeight = 138, side = false, desired = 0, max = 3000 } 
   const style = new Map(),
     attrs = new Set(),
     observers = [],
+    timers = new Map(),
     raf = new Map(),
     no = () => {};
   let serial = 0,
@@ -100,6 +108,11 @@ function exercise({ footerHeight = 138, side = false, desired = 0, max = 3000 } 
     window,
     S,
     AbortController,
+    setTimeout(callback, delay) {
+      timers.set(++serial, { callback, delay });
+      return serial;
+    },
+    clearTimeout: (id) => timers.delete(id),
     wordGlyphMounts: new WeakMap(),
     ResizeObserver: class {
       constructor(cb) {
@@ -129,7 +142,17 @@ function exercise({ footerHeight = 138, side = false, desired = 0, max = 3000 } 
     adoptSaveMenuOwner: no,
     reconcileSheetActionLines: no,
   };
-  vm.runInNewContext([actual('mountSheetFrame'), actual('mountPageEffects')].join('\n'), ctx);
+  vm.runInNewContext(
+    [
+      actual(
+        'holdRestoredPlace',
+        readFileSync('prototypes/corridor/modules/word-entry.mjs', 'utf8'),
+      ),
+      actual('mountSheetFrame'),
+      actual('mountPageEffects'),
+    ].join('\n'),
+    ctx,
+  );
   const mount = () => ctx.mountPageEffects(sheet, node);
   mount();
   function flush() {
@@ -144,6 +167,7 @@ function exercise({ footerHeight = 138, side = false, desired = 0, max = 3000 } 
     return el;
   };
   return {
+    timers,
     S,
     node,
     bar,
@@ -240,6 +264,14 @@ test('kept page releases only its own visit, including pending focus and clamp w
   const former = x.sheet.sheetFrame;
   former.release();
   assert.equal(x.node.sheetScroll, 120);
+  // Only the separate scroll-anchor hold may survive the frame's abort.
+  assert.deepEqual(x.sheet.pending(), ['wheel', 'pointerdown', 'keydown']);
+  assert.equal(x.window.live() + x.window.visualViewport.live(), 0);
+  assert.equal(x.timers.size, 1);
+  const [hold] = x.timers.values();
+  assert.equal(hold.delay, 1500);
+  hold.callback();
+  assert.equal(x.timers.size, 0);
   assert.equal(x.sheet.live() + x.window.live() + x.window.visualViewport.live(), 0);
   assert.ok(x.observers[0].disconnected);
   x.limit(3000);

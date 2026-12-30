@@ -13,7 +13,7 @@ const hash = (s) => createHash('sha256').update(s).digest('hex');
 const voice = read(base + 'modules/voice-layer.mjs'),
   speak = read(base + 'speak.js');
 const fixture = read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture), '5a9af9b05d2d0c76cef3c2146d98bbbb8c952b36fc516d1c92e10239a8edaa60');
+assert.equal(hash(fixture), 'f2ec07f15c342a11a69ae74b45ad90abd9ea0b2a250366db6a765d282aa1f21e');
 function part(s, a, b) {
   const i = s.indexOf(a),
     j = s.indexOf(b, i + a.length);

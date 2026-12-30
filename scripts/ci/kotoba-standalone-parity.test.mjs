@@ -117,8 +117,10 @@ assert(parity, 'Exercise actual K030 function, not a parallel implementation');
 const helper = ast.body.find(
   (n) => n.type === 'FunctionDeclaration' && n.id.name === 'standaloneMountForParity',
 );
+assert(helper, 'Exercise the current exporter substitution helper');
 const code =
-  (helper ? verifier.slice(helper.start, helper.end) + '\n' : '') +
+  verifier.slice(helper.start, helper.end) +
+  '\n' +
   verifier.slice(parity.start, parity.end) +
   '\nverifyBackParity();';
 const mountPath = resolve(site, 'decks/player/mount.js');
@@ -135,13 +137,6 @@ for (const value of substitutions)
     1,
     'fixture source has each declared representation once',
   );
-function constant(name) {
-  for (const n of ast.body)
-    if (n.type === 'VariableDeclaration')
-      for (const d of n.declarations)
-        if (d.id.name === name && d.init.type === 'Literal') return d.init.value;
-  throw Error(name);
-}
 function run(source = mount, alterPage = null) {
   const checks = [];
   const context = {
@@ -149,8 +144,6 @@ function run(source = mount, alterPage = null) {
     CORRIDOR_DIR: site,
     STUDY_HTML_DIR: studyDir,
     DECK_PATH: resolve(site, 'decks/kotoba-mcd/deck.json'),
-    RULE_TEXT: constant('RULE_TEXT'),
-    UI_RULE_TEXT: constant('UI_RULE_TEXT'),
     resolve,
     readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
     readFileSync: (path, encoding) => {
@@ -161,9 +154,12 @@ function run(source = mount, alterPage = null) {
     check: (id, label, passed, detail) => checks.push({ id, passed, detail }),
   };
   vm.runInNewContext(code, context, { timeout: 15000 });
-  const result = checks.find((x) => x.id === 'K030');
-  assert(result, 'Actual K030 must execute');
-  return result;
+  assert.deepEqual(
+    checks.map((x) => x.id),
+    ['K030', 'K031'],
+  );
+  assert.equal(checks[1].passed, true, checks[1].detail);
+  return checks[0];
 }
 test('K030 accepts exact accepted exporter representation while preserving its CSS/motion/451-font checks', () => {
   const result = run();

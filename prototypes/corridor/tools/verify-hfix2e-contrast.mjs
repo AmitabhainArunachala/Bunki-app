@@ -67,6 +67,7 @@ replaceOnce('/* ----------------------------------------------------------------
 STEPS.words = async (page) => {
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
   await page.evaluate(() => window.openWordWeb('橋', { type: 'word' })); await ready(page);
+  await webAtRest(page);
   await page.locator('.thes-gloss').filter({ hasText: 'to walk' }).first().scrollIntoViewIfNeeded(); await settle(page, 600);
 };
 STEPS.learn = async (page) => {

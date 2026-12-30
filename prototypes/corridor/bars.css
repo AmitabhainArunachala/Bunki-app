@@ -311,8 +311,9 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   html:not([data-pl-ito='on']) body:not(.zen) #sheet:has(> .scale-thread:not([hidden])) > .sheet-bar[data-bar='sheet'] { box-shadow: none !important; }
 
   body:not(.zen) :is(#app, #sheet) > .scale-thread {
+    scroll-padding-inline-start: max(var(--thread-reserve), calc(var(--bars-out) + var(--bars-root) + 4px)) !important; /* the two standing doors, each with its gap, also before threadRest has measured them */
     --bars-out-pad: var(--bars-edge); --bars-out: calc(var(--bars-edge) + 4rem); --bars-root-pad: .625rem; --bars-root: calc(var(--bars-root-pad) + 2.5rem);
-    padding-inline: 0 !important;
+    padding-inline: 0 1px !important; /* a row scrolls by whole pixels: without this one the last stop hangs up to half a pixel over the edge */
     background: var(--bars-ground) !important; background-blend-mode: normal !important;
     border: 0 !important; box-shadow: 0 1px 0 var(--bars-line) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -357,9 +358,13 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
     & > [data-scale-out][data-night-trip] > .seal-caption::before { content: 'Stars' !important; font: 500 var(--bars-step) / 44px var(--bars-font) !important; }
     & > [data-scale-out][data-night-trip] > .seal-caption:not([lang='en'])::before { content: '星空' !important; }
   }
-  /* 宙 as Home's twin: in the row, at no width */
-  body:not(.zen):not([data-view='drift']) #app:has(> .chrome[data-bar='room'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)),
-  body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)) { --bars-out: 0px; --bars-out-pad: 0px; --bars-root-pad: var(--bars-edge); }
+  /* 宙 as Home's twin: in the row, at no width. Where the build carries the sky (data-new-sky on <html>, there before
+     the first paint) the sky turns it into the door to the stars when it can offer a visit, and back when it cannot:
+     there its room stands from the start and the twin waits in it unprinted, so no place of the path ever moves. */
+  html:not([data-new-sky]) body:not(.zen):not([data-view='drift']) #app:has(> .chrome[data-bar='room'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)),
+  html:not([data-new-sky]) body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > .bar-home) > .scale-thread:has(> [data-scale-out]:not([data-night-trip]):not(:focus-visible)) { --bars-out: 0px; --bars-out-pad: 0px; --bars-root-pad: var(--bars-edge); }
+  html[data-new-sky] body:not(.zen):not([data-view='drift']) #app:has(> .chrome[data-bar='room'] > .bar-home) > .scale-thread > [data-scale-out]:not([data-night-trip]):not(:focus-visible),
+  html[data-new-sky] body:not(.zen) #sheet:has(> .sheet-bar[data-bar='sheet'] > .bar-home) > .scale-thread > [data-scale-out]:not([data-night-trip]):not(:focus-visible) { color: transparent !important; pointer-events: none !important; }
 }
 /* a phone: the places of the path share what the two standing doors leave */
 @media (min-width: 320px) and (max-width: 599px) {

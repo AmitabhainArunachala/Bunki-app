@@ -1138,6 +1138,20 @@ export function closeSenses(a, b) {
   return [...x.bases].some((w) => y.bases.has(w)) || x.groups.some((g) => y.groups.includes(g));
 }
 
+/** The sentence this token stands in, its first and its last token. A closing bracket behind the full stop belongs to the
+ * sentence it closes: 「行くよ。」 keeps its 」, and what follows does not begin with it. */
+export function sentenceAround(tokens, index) {
+  const ends = (i) => ['。', '！', '？'].includes(tokens[i].s);
+  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(tokens[i].s);
+  let start = index;
+  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start < index && closes(start)) start += 1;
+  let end = index;
+  while (end < tokens.length - 1 && !ends(end)) end += 1;
+  while (end < tokens.length - 1 && closes(end + 1)) end += 1;
+  return { start, end };
+}
+
 // Paint only after ranking, deduplication and the spelling/reading decision.
 export function resultGloss(hit, dict) {
   if (!hit?.core || hit.t !== 'word' || hit.seq || hit.id !== hit.w) return hit?.g;
@@ -2055,6 +2069,7 @@ export function wordDoor(cls, item, node, ...parts) {
   const door = el('button', cls);
   door.type = 'button';
   door.dataset.guideWord = item.word;
+  door.dataset.uiContentValue = [item.word, item.reading, item.beside].filter(Boolean).join('|');
   door.dataset.japaneseLookup = 'off';
   door.append(...parts);
   door.addEventListener('click', () => go({ t: 'word', id: item.word, ...(item.reading ? { reading: item.reading } : {}), from: node?.from || null }, { invoker: door }));
@@ -2485,7 +2500,7 @@ export function renderWordUse(sheet, guide, drawSentence = null) {
 /** Words a learner takes for this one, each with what sets it apart; a tap opens the word. */
 export function renderWordMixups(sheet, guide, node) {
   const { el } = requireWordGuideHost();
-  const rows = (guide[3] || []).map(([word, reading, how]) => wordDoor('mix-row', { word, reading }, node,
+  const rows = (guide[3] || []).map(([word, reading, how]) => wordDoor('mix-row', { word, reading, beside: node?.id }, node,
     (() => { const side = el('span', 'mix-word'); side.append(el('span', 'mix-form', word), el('span', 'mix-read', reading)); side.lang = 'ja'; return side; })(),
     (() => { const text = el('span', 'mix-how', how); text.lang = 'en'; return text; })(),
     el('span', 'row-go', '›')));
