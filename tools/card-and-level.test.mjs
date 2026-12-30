@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, localStorage, HTMLMediaElement, performance, getComputedStyle, requestAnimationFrame, IDBObjectStore */
+/* global process, console, URL, document, window, localStorage, HTMLMediaElement, performance, getComputedStyle, requestAnimationFrame, IDBObjectStore, setTimeout */
 /** Two of the owner's musts, driven as the learner does them (2026-12-20).
  *
  * M6 · "a tapped word becomes a card in 5 seconds or less". A word tapped in an article and saved, to Review or to a
@@ -22,6 +22,7 @@
  * The app runs as the production builder assembles it (KAIRO_SITE_DIR in CI, else assembled once for this file), at
  * the owner's window size, silent, as a fresh synthetic learner in its own browser context. Chromium by default;
  * KAIRO_BROWSER=webkit or =all runs WebKit as well. */
+import { Buffer } from 'node:buffer';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -29,6 +30,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
+import { fixture as ownTexts } from '../prototypes/corridor/tools/personal-fixture.mjs';
 import { waitForAppRecord } from '../prototypes/corridor/tools/record-test-support.mjs';
 
 const BROWSERS = { chromium, webkit };
@@ -293,6 +295,146 @@ for (const engine of engines) {
         await context.close();
       }
     }, 30000);
+
+    // A card of one's own texts is drawn twice: with its answer, and again when the words of its paragraph have been looked
+    // up. The second drawing used to replace the four answers between press and release, and an answer given with the mouse
+    // or the space bar was lost (Chromium and WebKit, 2026-12-30). Chromium gives a finger's tap to what stands there when
+    // it lifts, so a finger kept its answer there before too; it is walked here so that it stays so.
+    const presses = {
+      mouse: {
+        down: (page, at) => page.mouse.move(at.x, at.y).then(() => page.mouse.down()),
+        up: (page) => page.mouse.up(),
+      },
+      'space bar': {
+        down: (page) =>
+          page
+            .locator('[data-grade="3"]')
+            .focus()
+            .then(() => page.keyboard.down('Space')),
+        up: (page) => page.keyboard.up('Space'),
+      },
+      ...(engine === 'chromium' && {
+        finger: {
+          down: (page, at) => touch(page, 'touchStart', [at]),
+          up: (page) => touch(page, 'touchEnd', []),
+        },
+        'finger, taken over by the phone': {
+          down: (page, at) => touch(page, 'touchStart', [at]),
+          up: (page) => touch(page, 'touchCancel', []),
+          counts: false,
+        },
+      }),
+      'mouse, let go beside it': {
+        down: (page, at) => page.mouse.move(at.x, at.y).then(() => page.mouse.down()),
+        up: (page) => page.mouse.move(195, 120).then(() => page.mouse.up()),
+        counts: false,
+      },
+      // a menu may keep the release to itself: the page never hears that the press is over
+      'right button, never let go': {
+        down: (page, at) =>
+          page.mouse.move(at.x, at.y).then(() => page.mouse.down({ button: 'right' })),
+        up: () => {},
+        counts: false,
+      },
+      'mouse, a menu opened on it': {
+        down: (page, at) => page.mouse.move(at.x, at.y).then(() => page.mouse.down()),
+        up: (page) => page.locator('[data-grade="3"]').dispatchEvent('contextmenu'),
+        counts: false,
+      },
+      // the dictionary opens; the words wait for it to close, and the keyboard is back on the word pressed
+      'mouse, on a word': {
+        down: async (page) => {
+          await page.locator('.pc-answer-tools [data-lookup]').first().hover();
+          await page.mouse.down();
+        },
+        up: async (page) => {
+          const word = await page.locator('.pc-answer-tools [data-lookup]').first().textContent();
+          await page.mouse.up();
+          await page.locator('#sheet').waitFor();
+          await page.locator('#sheet').press('Escape');
+          await page.locator('#sheet').waitFor({ state: 'detached' });
+          await page.locator('.pc-japanese .pc-token').first().waitFor({ timeout: 5000 });
+          await page.waitForFunction(
+            (pressed) =>
+              document.activeElement?.matches('.pc-answer-tools [data-lookup]') &&
+              document.activeElement.textContent === pressed,
+            word,
+            { timeout: 3000 },
+          );
+        },
+        counts: false,
+      },
+    };
+    // one session from press to release: Chromium knows a touch only in the session that began it
+    let fingers;
+    async function touch(page, type, touchPoints) {
+      if (type === 'touchStart') fingers = await page.context().newCDPSession(page);
+      await fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
+    }
+    for (const [how, { down, up, counts = true }] of Object.entries(presses)) {
+      test(`an answer pressed while the words of one’s own paragraph arrive ${counts ? 'counts' : 'does not hold them back'} · ${how}`, async () => {
+        const { context, page } = await learner({ width: 390, height: 844 });
+        try {
+          // the look-up is the app's own; only the moment it arrives is ours
+          await page.addInitScript(() => {
+            window.wordsHeld = new Promise((resolve) => {
+              window.letWordsArrive = resolve;
+            });
+          });
+          await page.route(/\/decks\/personal\/host-bridge\.mjs$/, (route) =>
+            route.fulfill({
+              contentType: TYPES['.mjs'],
+              body: `import { createHostBridge as own } from './host-bridge.mjs?own';
+                export function createHostBridge(host) {
+                  const bridge = own(host);
+                  return { ...bridge, async prepareLesson(...asked) {
+                    const words = await bridge.prepareLesson(...asked);
+                    window.wordsWait = true;
+                    await window.wordsHeld;
+                    return words;
+                  } };
+                }`,
+            }),
+          );
+          const texts = await ownTexts();
+          await page.goto(`${origin}/?entry=shelf&ui=en&deck=personal`);
+          await page.locator('.pc-file').setInputFiles({
+            name: 'own-texts.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(texts)),
+          });
+          await page.locator('[data-action="confirm-import"]').click();
+          await page.locator('.pc-controls [data-action="reveal"]').click();
+          await page.waitForFunction(() => window.wordsWait);
+          expect(await page.locator('.pc-japanese .pc-token').count()).toBe(0);
+          const card = await page.locator('[data-card]').getAttribute('data-card');
+          const good = await page.locator('[data-grade="3"]').boundingBox();
+          await down(page, { x: good.x + good.width / 2, y: good.y + good.height / 2 });
+          await page.evaluate(() => {
+            window.letWordsArrive();
+            return new Promise((resolve) => setTimeout(resolve, 100));
+          });
+          await up(page);
+          if (counts)
+            await page.waitForFunction(
+              (before) => document.querySelector('[data-card]')?.dataset.card !== before,
+              card,
+              { timeout: 5000 },
+            );
+          else await page.locator('.pc-japanese .pc-token').first().waitFor({ timeout: 5000 });
+          const answers = await page.evaluate(`(async () => {
+            const { openStore } = await import('/decks/personal/store.mjs');
+            const store = await openStore();
+            const { progress } = await store.get(${JSON.stringify(texts.id)});
+            store.close();
+            return progress.events.map((event) => event.rating);
+          })()`);
+          expect(answers).toEqual(counts ? [3] : []);
+        } finally {
+          await context.close();
+        }
+      }, 30000);
+    }
 
     /** Open the article and tap content words until one opens its slip; returns the word and when it was tapped. */
     async function tapWord(page) {
