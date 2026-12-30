@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 17:59 UTC (31 December, 02:59 Japan time). This page is rewritten every round.
+Written 30 December 2026, 18:03 UTC (31 December, 03:03 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -9,14 +9,13 @@ Written 30 December 2026, 17:59 UTC (31 December, 02:59 Japan time). This page i
   (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
   on the 31st.
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
-  since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). #405 brings the score to 13.
-- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46).
+  since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 it should be 13; it is being measured.
+- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00).
 - **At the gate:** nothing of this run.
-- **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Its whole gate is green, both robots have read this very commit, both points are
-  answered, and it joins with `next` 1ec224c68 and with #388 without a clash; joined with `next` it passed the short check and
-  the learner walk here, 29 of 29 (17:15). **So push nothing to it: its head is the one that lands.** The coordinator has the word for it and marks and lands it itself (its message of 17:58 UTC).
-- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: it is 7303a85ae now, with #402, #403, #394, #389 and
-  #388, and knows 390 unit test files, so the next change that adds one pins 391.
+- **Asked at 18:03 UTC:** whether the word on repairs, under which #405 landed, also covers `studio-true`, `failing-scripts` and `landing-check`. They stand apart from the Wall's new door. The coordinator puts it before the
+  session that gives the word. Nothing goes up without it. Until then the three take in `next` and run the short check on the lead's machine.
+- **Finished or nearly finished, on their branches without a pull request.** They hold 33 rows. Each of them has to take in `next` once more: it is 246be281b now, with #405 and
+  the repairs of other sessions, and knows 390 unit test files, so the next change that adds one pins 391.
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
@@ -42,7 +41,7 @@ Written 30 December 2026, 17:59 UTC (31 December, 02:59 Japan time). This page i
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - Lane A (each adds a test file): door → waiting → studio → learn-row → page-doors → page-forms → ties → entry → address.
-  - Lane B: #405 → landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
+  - Lane B: landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
 - **What clashes with `next` 1ec224c68** (tried at 17:16, nothing changed): in every branch that holds the door only the two import lines at the top of `corridor.js` (keep the names of both sides) and the pinned number
   (390 now, plus the branch's own file). `landing-check`, `studio-true`, `failing-scripts` and #405 join cleanly; the studio still has to raise the number by its own file.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
