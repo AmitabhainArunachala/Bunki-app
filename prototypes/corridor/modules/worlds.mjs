@@ -904,6 +904,37 @@ function kankenLevels() {
   return [...seen].sort((a, b) => order(b) - order(a));
 }
 
+/* 漢検 — by Kanji Kentei level, the graded ladder the data already carries
+ * (operator, 2026-09-17: "by grade search"). 10級 is the first school year;
+ * 1級 the summit. */
+function renderKdxLevel(main, opening = null) {
+  main.append(withEn(el('p', 'eyebrow', '漢検'), 'by Kanji Kentei level — grade 10 first, grade 1 last', 'en-inline'));
+  // opening: the learner's level's grade, shown until he presses a grade himself (which also keeps this lens)
+  const shown = opening || S.kdx.kk;
+  const row = el('div', 'kdx-row');
+  for (const lv of kankenLevels()) {
+    const on = shown === lv;
+    const b = el('button', on ? 'kdx-chip on-list' : 'kdx-chip', tx(lv, kankenGradeLabel(lv)));
+    b.type = 'button';
+    b.dataset.kdxKk = lv;
+    b.setAttribute('aria-pressed', String(on));
+    b.addEventListener('click', () => {
+      S.kdx.mode = 'level';
+      S.kdx.kk = on ? null : lv;
+      render();
+      window.scrollTo(0, 0);
+    });
+    row.append(b);
+  }
+  main.append(row);
+  if (shown) {
+    const chars = Object.keys(D.kanji)
+      .filter((c) => D.kanji[c].kk === shown)
+      .sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
+    renderKdxGrid(main, chars, 400, `kk:${shown}`, { mark: (b) => { b.dataset.kk = shown; } });
+  }
+}
+
 function kkldNumberGlyphs(ed, number) {
   const table = ed === 'ed1999' ? D.kkld?.byNumber1999 : D.kkld?.byNumber2013;
   return [...(table?.[String(Number(number))] || [])];
@@ -3671,4 +3702,4 @@ function worldName(t) {
   }[t.id]);
 }
 
-export { _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };
+export { renderKdxLevel, _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };
