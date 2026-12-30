@@ -13,7 +13,9 @@
  * A change from another branch that touches the kanji files is named and not judged.
  * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
  * count, because the commit it names is compared with the head; a robot's word below its own finding is no answer; and
- * nothing counts that was written after the landing, or the row would come true by writing the answers afterwards. */
+ * nothing counts that was written after the landing, or the row would come true by writing the answers afterwards.
+ * How it could be false for nothing: a robot may read the same commit once more, and end after the landing. Codex writes
+ * that over the one summary it keeps, so its earlier reading is looked for among the reviews. */
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -76,11 +78,22 @@ export function judgeLanding(t, number) {
     .filter(({ state }) => state)
     .map(({ state, done }) => ({ ...JSON.parse(state).code_review, done }));
   const codex = states.at(-1);
-  if (!codex) problems.push('Codex has left no summary');
+  const reviews = pages(t, `{repo}/pulls/${number}/reviews`).filter((one) =>
+    inTime(one.submitted_at),
+  );
+  /** Codex had read the head when it landed, whatever its summary says of a reading that ended later. */
+  const readBefore =
+    pull.merged_at && reviews.some((one) => one.user.login === CODEX && one.commit_id === head);
+  /** The summary speaks of what was there at the landing. */
+  const itsOwnTime = !codex?.done || inTime(codex.done);
+  if (readBefore) {
+    if (!itsOwnTime)
+      beside.push(`Codex ended a second reading at ${codex.done.slice(0, 16)}, after the landing`);
+  } else if (!codex) problems.push('Codex has left no summary');
   else if (codex.commit_sha !== head)
     problems.push(`Codex read ${String(codex.commit_sha).slice(0, 9)}, not the head`);
   else if (codex.status !== 'completed') problems.push(`Codex is ${codex.status}`);
-  else if (codex.done && !inTime(codex.done))
+  else if (!itsOwnTime)
     problems.push(`Codex read it only after the landing, at ${codex.done.slice(0, 16)}`);
 
   // a finding is answered when a person or a session wrote below it; whether its thread was closed says nothing
@@ -91,23 +104,23 @@ export function judgeLanding(t, number) {
       .filter((one) => !isRobot(one) && inTime(one.created_at))
       .map((one) => one.in_reply_to_id),
   );
-  const findings = comments.filter((one) => isRobot(one) && !one.in_reply_to_id);
+  const told = comments.filter((one) => isRobot(one) && !one.in_reply_to_id);
+  const findings = told.filter((one) => inTime(one.created_at));
+  if (told.length > findings.length)
+    beside.push(`${told.length - findings.length} findings came only after the landing`);
   const open = findings.filter((one) => !answered.has(one.id));
   if (open.length)
     problems.push(
       `${open.length} of ${findings.length} findings have no written answer: ` +
         open.map((one) => `${one.user.login.split('-')[0]} on ${one.path}`).join(', '),
     );
-  if (codex?.has_unresolved_findings) {
+  if (codex?.has_unresolved_findings && itsOwnTime) {
     if (findings.some((one) => one.user.login === CODEX))
       beside.push('Codex counts its findings as open until their threads are closed');
     else problems.push('Codex has open findings that stand on no line');
   }
 
-  const reviews = pages(t, `{repo}/pulls/${number}/reviews`);
-  const read = reviews
-    .filter((one) => one.user.login === DEVIN && inTime(one.submitted_at))
-    .map((one) => one.commit_id);
+  const read = reviews.filter((one) => one.user.login === DEVIN).map((one) => one.commit_id);
   if (!read.includes(head))
     problems.push(
       read.length ? `Devin read ${read.at(-1).slice(0, 9)}, not the head` : 'Devin has not read it',
@@ -118,7 +131,7 @@ export function judgeLanding(t, number) {
     const name = review.user.login === DEVIN ? 'Devin' : 'Codex';
     const onLines = findings.filter((one) => one.pull_request_review_id === review.id).length;
     const text = review.body ?? '';
-    const told =
+    const offLines =
       name === 'Devin'
         ? Number(/found (\d+) potential issue/u.exec(text)?.[1] ?? 0) - onLines
         : [...text.matchAll(/badge\/P\d/gu)].length;
@@ -129,8 +142,8 @@ export function judgeLanding(t, number) {
         Date.parse(one.created_at) > Date.parse(review.submitted_at) &&
         one.body.includes(name),
     );
-    if (told > 0 && !spoken)
-      problems.push(`findings of ${name} on no line and without a written answer: ${told}`);
+    if (offLines > 0 && !spoken)
+      problems.push(`findings of ${name} on no line and without a written answer: ${offLines}`);
     const more = /(\d+) additional finding/u.exec(text)?.[1];
     if (more) beside.push(`Devin keeps ${more} more findings on its own page`);
   }
