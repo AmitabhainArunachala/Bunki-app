@@ -89,6 +89,7 @@ const SHELL = [
   'modules/learning-room.mjs',
   'modules/return.mjs',
   'modules/worlds.mjs',
+  'modules/grammar-notes.mjs',
   'modules/shape-families.mjs',
   'modules/shape-labels.mjs',
   'data/share_alike/shape-tails.mjs',
