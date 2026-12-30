@@ -359,11 +359,12 @@
       .filter(function (n) { return n && !n.disabled && n.tabIndex >= 0 && !n.closest('[inert], [hidden]'); });
     if (!tools.length) return;
     // the keys of the page are the page's own: Escape on one of its three tools is handed to it, and it steps back. The
-    // key handed on passes here again: it is the page's by then (its target), whatever still has the focus
+    // key handed on passes here again: it is the page's by then (its target), whatever still has the focus. The first key
+    // ends here for every listener, or it would also close the word's card the page has just stepped back to
     if (e.key === 'Escape') {
       if (openedByMe || tools.indexOf(e.target) < 0) return;   // the press that closed the look board goes no further (afterEscape)
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       return;
     }

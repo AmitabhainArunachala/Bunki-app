@@ -476,16 +476,6 @@ function headItems() {
   });
 }
 
-/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): everything
- * the chrome names is named in the interface's one language. Since the new bars (bars.css; the owner's yes of
- * 2026-12-27) the head is printed words, not seals with captions: every item of the head (Back, Home, Menu, search,
- * Save, Look, Notes, the report sign, and the root of the path under it) prints its word or carries its drawn sign;
- * each word is English in the English interface and Japanese in the Japanese one; each item is seen, inside the window,
- * 44 by 44 at least, reached by a hand at its middle and over no other item; its spoken name is in the same language.
- * Only the language control names both languages. What is still a seal keeps the seal's rule (corridor.js
- * sealCaption): the first screen's gate, look and notes, the reader's 層, and 宙 on the cord of a wide window. The
- * same thing carries the same name on every screen, and a switch of the language on the bar leaves nothing behind in
- * the other one. */
 describe("Escape closes the page from the page's own three tools too", () => {
   // Tab inside a page leads on to Notes, the report sign and the look seal, which stand outside it
   for (const tool of ['#prototype-open', '#bunki-report-bug', '#bunki-look-seal'])
@@ -501,8 +491,49 @@ describe("Escape closes the page from the page's own three tools too", () => {
         }),
       60000,
     );
+  // …and one step only: a page opened from a word's card in an article steps back to that card
+  for (const tool of ['#sheet-back', '#prototype-open', '#bunki-report-bug'])
+    it(
+      `${tool}: the word's card in the article stands again`,
+      () =>
+        onPage({ kind: 'word', id: '会う', width: 390, height: 844 }, async (page) => {
+          await page.goto(`${origin}/index.html?read=bunki-essay-n1-city`);
+          await page.waitForFunction(() => document.body.dataset.ready === '1');
+          const word = page.locator('#reader .tok.content').nth(2);
+          await word.waitFor();
+          for (let touch = 0; touch < 4 && !(await page.locator('#mini').count()); touch += 1) {
+            const rung = await word.getAttribute('data-ladder-rung');
+            await word.click();
+            await page.waitForFunction(
+              (was) =>
+                document.getElementById('mini') ||
+                document.querySelectorAll('#reader .tok.content')[2].dataset.ladderRung !== was,
+              rung ?? undefined,
+            );
+          }
+          await page.locator('#mini .mini-word').click();
+          await page.locator('#sheet .headword').first().waitFor();
+          await page.locator(tool).focus();
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => !document.querySelector('#sheet'), null, {
+            timeout: 5000,
+          });
+          await page.locator('#mini .mini-word').waitFor({ timeout: 5000 });
+        }),
+      60000,
+    );
 });
 
+/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): everything
+ * the chrome names is named in the interface's one language. Since the new bars (bars.css; the owner's yes of
+ * 2026-12-27) the head is printed words, not seals with captions: every item of the head (Back, Home, Menu, search,
+ * Save, Look, Notes, the report sign, and the root of the path under it) prints its word or carries its drawn sign;
+ * each word is English in the English interface and Japanese in the Japanese one; each item is seen, inside the window,
+ * 44 by 44 at least, reached by a hand at its middle and over no other item; its spoken name is in the same language.
+ * Only the language control names both languages. What is still a seal keeps the seal's rule (corridor.js
+ * sealCaption): the first screen's gate, look and notes, the reader's 層, and 宙 on the cord of a wide window. The
+ * same thing carries the same name on every screen, and a switch of the language on the bar leaves nothing behind in
+ * the other one. */
 describe('every seal says what it is in the interface language (M13, A64)', () => {
   const JA = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
   const LATIN = /[A-Za-z]/;
