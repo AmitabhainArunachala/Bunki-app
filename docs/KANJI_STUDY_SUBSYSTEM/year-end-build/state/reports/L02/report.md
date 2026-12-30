@@ -1,6 +1,6 @@
 # L02: one view of the twelve levels, which counts and does not judge
 
-Branch `claude/kanji-level-view`, commit 87fd769b0. Cut from the finished `claude/kanji-wall-japanese`. Pushed, no pull request.
+Branch `claude/kanji-level-view`, 142606952. Cut from the finished `claude/kanji-wall-japanese`. Pushed, no pull request.
 
 ## What the learner can do now
 
@@ -10,21 +10,33 @@ a row shows that level alone on the Wall. On a wide window "Levels" stands in th
 
 ## How it counts
 
-`levelCounts()` in `poster-data.mjs` goes once over the Wall's kanji and counts them by their level and by the tier that `syncSrs` has
-already given them. It compares nothing and has no threshold. The places that judge the learner stay at 95.
+**No number falls because a day has passed.** `learning`, `growing` and `strong` count every kanji in Review by its step, whether it is due
+or not; the three together are the number in Review. `due` stands beside them and says how many of those wait now. In the first
+version a kanji left "Strong" on the day it fell due.
+
+`syncSrs` in `poster-data.mjs` decides the step in one place, with the Wall's own bounds, keeps it with the kanji (in memory, not in the record) and
+sorts the tier by it as before. `levelCounts()` goes once over the kanji and counts. The colours and the tiers on the sheet are as they
+were, and the places that judge the learner stay at 95.
 
 - Kanji that were saved and not started are in no count but the total.
-- A kanji the learner lets rest counts as in Review and as learning, because the Wall's tiers put it there.
+- A kanji at rest stays in Review with the step it has reached, and is never due. The panel of the kanji still says "Paused in Review".
 
 There is no bar, no percent and no colour for a level, and every row is made alike.
 
 ## The row
 
 - before: false · no control on the Wall opens a view of the levels
-- after: true · 12 levels with 6 numbers each, all as getKanjiStanding has them; the level that is strong throughout looks like the
-  others; 95 places judge the learner, as at the ground
+- after, by the repaired check (`claude/kanji-landing-check` f0ed40dad): true · 12 levels with 6 numbers each, all as getKanjiStanding has
+  them; thirty days later only what is due has changed; the level that is strong throughout looks like the others; 95 places judge
+  the learner, as at the ground
 
 ## The local loop
+
+This whole loop ran on the first version, 87fd769b0. On the head above ran the Wall's node tests (189 passed, 0 failed) and
+whats-new; the strict check of L02 ran on a build of `claude/kanji-level-list` def3c7c38, which holds this branch. Lint, format, the walls and the browser
+files have not been run to their end on this head: the work was paused.
+
+The whole loop of 87fd769b0:
 
     ok build (23 s)
     ok whats-new (0 s)
@@ -50,7 +62,7 @@ There is no bar, no percent and no colour for a level, and every row is made ali
 
 - `poster/poster-data.mjs`: the count. `poster/poster-app.mjs`: the button, the list, the press. `poster/poster.css`: its place; the
   rows are the Wall's own list rows.
-- `whats-new.mjs` (`level-list`), `held/L02.json`, three new cases in `tools/poster-atlas.test.mjs`.
+- `whats-new.mjs` (`level-list`), `held/L02.json`, four new cases in `tools/poster-atlas.test.mjs`.
 
 `corridor.js` is untouched. **The study record: nothing.**
 
