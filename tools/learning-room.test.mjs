@@ -362,6 +362,7 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
       return { covers: under.map((n) => n.className), inks };
     }, at);
     if (english) assert.deepEqual(english, { covers: [], inks: [true, true, true] });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   }
   await page.waitForSelector('#mini .mini-word');
   assert.ok((await page.locator('#mini .mini-word').first().textContent()).includes(word));
@@ -631,4 +632,42 @@ describe.concurrent('what lies behind the misses, in the built app', () => {
     () => whole('月見', 'つきみ', { word: '明日', said: 'あす' }),
     180_000,
   );
+  // しょくぶつ is wider than 植物: set in the line it would push the sentence from three lines to four
+  it('a reading wider than its word leaves the sentence its lines', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    // missed, and right since: so it is asked today, in its sentence
+    const row = (days, value) => [
+      Date.now() - days * DAY,
+      'lesson',
+      'word:生長',
+      value,
+      'loop|meaning|-|plain',
+    ];
+    await page.addInitScript(
+      (seed) => localStorage.setItem('kairo-corridor-v1', JSON.stringify(seed)),
+      { v: 1, taken: [], srs: {}, revlog: [], obslog: [row(6, 1), row(5, 3)] },
+    );
+    await page.goto(`${origin}/?ui=bi`);
+    await page.waitForSelector('#app main');
+    await page
+      .locator('button:text-is("OK")')
+      .click({ timeout: 1500 })
+      .catch(() => {});
+    await page.click('#tab-learn');
+    await page
+      .locator('main button')
+      .filter({ hasText: /^Lessons/u })
+      .first()
+      .click();
+    await page.click('#cause-start', { timeout: 15000 });
+    await page.locator('.lesson-option').first().click();
+    await page.waitForSelector('#cause-next:not([disabled])');
+    await opens(page, '植物', { said: 'しょくぶつ' });
+    await context.close();
+  }, 60_000);
 });

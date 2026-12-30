@@ -512,21 +512,23 @@ html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesso
 /* each line holds the room for a reading above from the start, and the margins give it back to the page. The English
    under a tapped word takes a row of its own, as in the reader, and the card's lower edge gives exactly that much: the lines
    of the card make way, nothing outside it moves */
-.cause-room .review-front { line-height: 2.1; margin-block: -0.45em; }
+.cause-room .review-front { align-self: stretch; line-height: 2.1; margin-block: -0.45em; }
 .cause-room .cause-sentence { margin: -0.2em 0; font-family: var(--serif); font-size: var(--sentence-size); line-height: 2.1; }
 .cause-room .review-face :is(.gloss, .review-sense):has(.japanese-lookup-word) { line-height: 2.2; margin-block: -0.3em; }
 .cause-room .review-face { --word-english: calc(3.98px + 1.3 * var(--type-control)); --sentence-size: clamp(22px, 6vw, 28px); padding-bottom: 34px; }
-.cause-room .review-face:has(.has-en) { padding-bottom: calc(34px - var(--word-english)); }
+.cause-room .review-face:has(.tok-en:not(.tok-en-miss)) { padding-bottom: calc(34px - var(--word-english)); }
 .cause-room .review-face .tok-en { margin-top: 4px; }
 /* a word of a sentence, and a large one, has free room below it, and its English begins there */
 .cause-room .cause-sentence .has-en { line-height: 2.1; }
 .cause-room .cause-sentence .tok-en { margin-top: calc(4px - 0.4em); }
-.cause-room .review-face:has(.cause-sentence .has-en) { padding-bottom: calc(34px - var(--word-english) + 0.4 * var(--sentence-size)); }
+.cause-room .review-face:has(.cause-sentence .tok-en:not(.tok-en-miss)) { padding-bottom: calc(34px - var(--word-english) + 0.4 * var(--sentence-size)); }
 .cause-room .review-front .tok-en { margin-top: calc(4px - 0.45em); }
-.cause-room .review-front:has(.has-en) { margin-bottom: 0; }
+.cause-room .review-front:has(.tok-en:not(.tok-en-miss)) { margin-bottom: 0; }
 /* on the card's paper in every look, never the page's own ink */
-.cause-room .review-face rt { color: var(--red); }
-.cause-room .review-face .tok-en-text { max-width: calc(100vw - 84px); color: var(--ink); }
+/* a reading wider than its word stands over its neighbours and never widens the word: the sentence keeps its lines */
+.cause-room .review-face ruby { position: relative; }
+.cause-room .review-face rt { position: absolute; bottom: calc(100% - 0.55em); left: 50%; transform: translateX(-50%); line-height: 1; white-space: nowrap; color: var(--red); }
+.cause-room .review-face .tok-en-text { max-width: min(34em, calc(100vw - 84px)); color: var(--ink); }
 .cause-room .cause-prompt { margin: var(--space-4) 0 var(--space-2); font: 600 var(--type-reading)/1.4 var(--font-ui); outline: none; }
 .cause-room .view-title { outline: none; }
 .cause-room .lesson-option { font-size: max(18px, var(--type-reading)); }
