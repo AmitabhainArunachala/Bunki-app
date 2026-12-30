@@ -520,7 +520,7 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
     "dialog.addEventListener('click', async",
     "el('s3-input').addEventListener('input'",
   );
-  const plan = segment('function voicePlan(', 'function syncVoiceButtons(');
+  const plan = segment('function clearVoiceStatus()', 'let cur = entry');
   const cur = {
     term: '森',
     beginnerWord: { word: '森林' },
@@ -534,8 +534,11 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
     ['master', 3, 'voice', z + b],
     ['master', 3, 's3-ear', '森'],
   ]) {
-    let handler,
-      seen = [];
+    let handler, finishPlayback;
+    const playback = new Promise((resolve) => {
+      finishPlayback = resolve;
+    });
+    const seen = [];
     const shownCues = new Set(),
       help = [],
       heard = [];
@@ -552,18 +555,35 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
       isJudged: () => true,
       voiceKey: () => cur.term,
       readingPrompt: { text: cur.wordSpec.coldPassage },
-      speakWithNotice: (text, opt) => {
-        seen.push({ text, press: opt?.press, key: opt?.cardKey });
-        heard.push({ text, press: opt?.press, cardKey: opt?.cardKey });
+      alive: true,
+      lessonVisit: 1,
+      voiceStatusReq: 0,
+      voiceStatusTimer: 0,
+      voiceStatus: {},
+      s3Help: [],
+      audio: {
+        paired: true,
+        speak: (text, opt) => {
+          seen.push({ text, press: opt?.press, key: opt?.cardKey });
+          return playback.then((ok) => {
+            if (ok) heard.push({ text, press: opt?.press, cardKey: opt?.cardKey });
+            return ok;
+          });
+        },
       },
     });
     await handler({
       target: { closest: (s) => (s === '[data-act]' ? { dataset: { act } } : null) },
     });
     assert.deepEqual(seen, [{ text: expected, press: true, key: cur.term }], act);
+    assert.deepEqual(heard, []);
+    assert.deepEqual(help, []);
+    assert.equal(shownCues.size, 0);
+    finishPlayback(true);
+    await turn();
     assert.deepEqual(heard, [{ text: expected, press: true, cardKey: cur.term }], act);
     assert.deepEqual(help, step === 3 ? ['audio-reading'] : []);
-    if (step !== 3) assert.ok(shownCues.has(cur.term), act);
+    assert.ok(shownCues.has(cur.term), act);
   }
   const watch = segment('function startWatchItForm(', 'function renderCraft(');
   assert.doesNotMatch(

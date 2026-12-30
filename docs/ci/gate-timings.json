@@ -11,7 +11,8 @@
     "Type-ruby retains one 594-second, 26-row, both-engine historical command only under historicalSamples. The newer current contract is unmeasured. Separate-engine timings are never summed into a combined command.",
     "The two record-depth producer intervals now live under historicalMeasurements because current producer bytes and receipt obligations changed.",
     "Legacy rows without currentContract remain historical CI scheduling observations, not certification that current bytes were measured.",
-    "GitHub batteries 51887804879, 51941963326 and 51994770833 supply samples only for gates that passed there with the producer bytes of 740891eed; gates that never passed stay unmeasured."
+    "GitHub batteries 51887804879, 51941963326 and 51994770833 supply samples only for gates that passed there with the producer bytes of 740891eed; gates that never passed stay unmeasured.",
+    "For four further gates, runs 52241044280 and 52505133792 supply two passing observations each. The higher value sets the scheduling weight even when it breaches the half-timeout check."
   ],
   "sources": [
     {
@@ -3013,8 +3014,73 @@
     },
     {
       "name": "hfix2d-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "6322eef96eb40dd1a10c680f4d83939de8855e57",
+        "producerBytesBasis": "Both hosted runs used the producer bytes at the audit head. Each sample identifies the tested site.",
+        "producer": "prototypes/corridor/tools/verify-hfix2d.mjs",
+        "producerSha256": "8809162b499b2c1295e988df82db6e67383eb310251d95a7bca43c7d0f7f498f",
+        "command": ["node", "prototypes/corridor/tools/verify-hfix2d.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EXPECT_GITSHA": "",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2d-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2d.mjs",
+            "sha256": "8809162b499b2c1295e988df82db6e67383eb310251d95a7bca43c7d0f7f498f"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 52241044280,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52241044280/job/161550347905",
+          "attempt": 1,
+          "head": "e6fd1482acdc5924ef1d10156cef79d01845a7e8",
+          "artifactSha256": "eada4a6c19d3f657c53825bd981898d25bca62620c6d14390e92e694b8c05f74",
+          "producerSha256": "8809162b499b2c1295e988df82db6e67383eb310251d95a7bca43c7d0f7f498f",
+          "startedAt": "2026-12-28T06:41:05.852Z",
+          "completedAt": "2026-12-28T06:52:20.733Z",
+          "seconds": 674.881,
+          "status": "passed",
+          "evidenceReceiptSha256": "9edfd2f4ff52f2f391a748d4c4bcc1d3af75ce2c6ede7622ec0d4624ec46e9de",
+          "diagnosticsArtifactId": 18028636960,
+          "batteryReceiptSha256": "0836aac67210e5fb08670baaf8daba30f30d2bbd434c9900684a33ed6e5d20a1"
+        },
+        {
+          "source": "github-actions",
+          "runId": 52505133792,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52505133792/job/162439679337",
+          "shardId": "balanced-09",
+          "attempt": 1,
+          "head": "b553339e21478c9f130a6da3190023a11601c7d3",
+          "artifactSha256": "957a4e68aa860da5d52cf437bc2e611bc442fcd023538b04453a4584a51708ee",
+          "producerSha256": "8809162b499b2c1295e988df82db6e67383eb310251d95a7bca43c7d0f7f498f",
+          "startedAt": "2026-12-29T11:19:52.251Z",
+          "completedAt": "2026-12-29T11:28:16.989Z",
+          "seconds": 504.738,
+          "status": "passed",
+          "evidenceReceiptSha256": "ac4eaaea5d8c497beaff216fa3ce908df3f79bb2f4fd211c912bcc0992e1af5e",
+          "diagnosticsArtifactId": 18143359761,
+          "shardReceiptSha256": "aa088fb35b743c96c903ba7090a6fe6f2b7ceb32d14d1c59286215f466e2474b"
+        }
+      ],
+      "historicalMeasurements": [],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Each interval covers the complete canonical gate, including admission. The first comes from a single-gate battery receipt and the second from a full CI shard. The gate passed on both sites."
+      ],
+      "currentContractMeasured": true,
+      "minSeconds": 504.738,
+      "maxSeconds": 674.881,
+      "meanSeconds": 589.8095,
+      "medianSeconds": 589.8095,
+      "previousContract": {
         "producerBytesParent": "9aa2c6cf65f06d9c6150c0217434c8d8e926465c",
         "producerBytesBasis": "Accepted Hfix-2d r5 behavioral body with WEAVE receipt-only hardening; exact bytes are pinned below. No wrapper timing is claimed.",
         "producer": "prototypes/corridor/tools/verify-hfix2d.mjs",
@@ -3032,14 +3098,7 @@
             "sha256": "6ed37b2d8d64b9096b67f9773c9477b3a1d8fe55af68c8b8583eedc084243f79"
           }
         ]
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "historicalMeasurements": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures this exact 368-occurrence native-engine gate on the final combined artifact. Expected git SHA is bound from the selected site; the runner supplies the fresh attempt nonce.",
-      "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      }
     },
     {
       "name": "hfix2c",
@@ -4232,8 +4291,74 @@
     },
     {
       "name": "hfix2a-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
+        "sourceHeadAtAudit": "6322eef96eb40dd1a10c680f4d83939de8855e57",
+        "producerBytesBasis": "Both hosted runs used the producer bytes at the audit head. Each sample identifies the tested site.",
+        "producer": "prototypes/corridor/tools/verify-hfix2a.mjs",
+        "producerSha256": "85c5917519a37ae9a4739d13d3d316819a70e1cafcc2901f11ff7f8aa8bd09e0",
+        "command": ["node", "prototypes/corridor/tools/verify-hfix2a.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "HFIX2A_MODE": "branch",
+          "HFIX2A_CASE": "",
+          "KAIRO_EVIDENCE_DIR": "/unused/hfix2a-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-hfix2a.mjs",
+            "sha256": "85c5917519a37ae9a4739d13d3d316819a70e1cafcc2901f11ff7f8aa8bd09e0"
+          }
+        ]
+      },
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 52241044280,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52241044280/job/161550347492",
+          "attempt": 1,
+          "head": "e6fd1482acdc5924ef1d10156cef79d01845a7e8",
+          "artifactSha256": "eada4a6c19d3f657c53825bd981898d25bca62620c6d14390e92e694b8c05f74",
+          "producerSha256": "85c5917519a37ae9a4739d13d3d316819a70e1cafcc2901f11ff7f8aa8bd09e0",
+          "startedAt": "2026-12-28T06:40:42.899Z",
+          "completedAt": "2026-12-28T06:44:50.891Z",
+          "seconds": 247.992,
+          "status": "passed",
+          "evidenceReceiptSha256": "41d5297b17015e8fb4c011b46bfa5ddeee8c0f9164211d4b101e031fbd2620d3",
+          "diagnosticsArtifactId": 18027468175,
+          "batteryReceiptSha256": "a23bc3bad23b631104f3b394fd5a1bc42454fd9e25adb1eec1d6f8adcd25f333"
+        },
+        {
+          "source": "github-actions",
+          "runId": 52505133792,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52505133792/job/162439679294",
+          "shardId": "balanced-11",
+          "attempt": 1,
+          "head": "b553339e21478c9f130a6da3190023a11601c7d3",
+          "artifactSha256": "957a4e68aa860da5d52cf437bc2e611bc442fcd023538b04453a4584a51708ee",
+          "producerSha256": "85c5917519a37ae9a4739d13d3d316819a70e1cafcc2901f11ff7f8aa8bd09e0",
+          "startedAt": "2026-12-29T11:07:00.032Z",
+          "completedAt": "2026-12-29T11:09:35.741Z",
+          "seconds": 155.709,
+          "status": "passed",
+          "evidenceReceiptSha256": "e052282d44a9d74259cca6a00bb485ef2d1cea711513ab7a2af997bbff37d438",
+          "diagnosticsArtifactId": 18139327323,
+          "shardReceiptSha256": "b83445202fb0ac61e180a30a063230094590dc4787901d635ba1b7acb40cc02c"
+        }
+      ],
+      "historicalMeasurements": [],
+      "wrapperWallTimeMeasured": true,
+      "limitations": [
+        "Each interval covers the complete canonical gate, including admission. The first comes from a single-gate battery receipt and the second from a full CI shard. The gate passed on both sites."
+      ],
+      "currentContractMeasured": true,
+      "minSeconds": 155.709,
+      "maxSeconds": 247.992,
+      "meanSeconds": 201.8505,
+      "medianSeconds": 201.8505,
+      "previousContract": {
         "producerBytesParent": "445fc4f37413b4f5960d65f1264af87816806362",
         "producerBytesBasis": "Hfix-2a merged into WEAVE; unchanged producer bytes pinned by SHA-256.",
         "producer": "prototypes/corridor/tools/verify-hfix2a.mjs",
@@ -4252,14 +4377,7 @@
             "sha256": "0b97e37ecf91dd95bffed8651f6e342a269dafe77fc4004d1ef9d4734e26f1f4"
           }
         ]
-      },
-      "sampleCount": 0,
-      "samples": [],
-      "historicalMeasurements": [],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures this complete canonical branch-mode gate on the pinned combined artifact.",
-      "unmeasuredReason": "No completed canonical wrapper measurement is yet retained. Direct local verifier runs are not wrapper measurements.",
-      "limitations": ["No numeric timing is claimed for this unmeasured contract."]
+      }
     },
     {
       "name": "hfix2a-item-a",
@@ -13299,12 +13417,12 @@
     },
     {
       "name": "continuity",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "sourceHeadAtAudit": "6322eef96eb40dd1a10c680f4d83939de8855e57",
+        "producerBytesBasis": "Both hosted runs used the producer bytes at the audit head. Each sample identifies the tested site.",
         "producer": "prototypes/corridor/tools/verify-continuity.mjs",
-        "producerSha256": "69f587fb9edf3af6c8b44f9d7a9cde914217c375871b03aa01df7c8abcceb3f4",
+        "producerSha256": "90f46e4b9209c12563652d96bc6db1decd06f9a3f8670ff6cabcf6f1b6c9c793",
         "command": ["node", "prototypes/corridor/tools/verify-continuity.mjs"],
         "environment": {
           "KAIRO_BROWSER": "all",
@@ -13314,12 +13432,46 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-continuity.mjs",
-            "sha256": "69f587fb9edf3af6c8b44f9d7a9cde914217c375871b03aa01df7c8abcceb3f4"
+            "sha256": "90f46e4b9209c12563652d96bc6db1decd06f9a3f8670ff6cabcf6f1b6c9c793"
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 52241044280,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52241044280/job/161550347904",
+          "attempt": 1,
+          "head": "e6fd1482acdc5924ef1d10156cef79d01845a7e8",
+          "artifactSha256": "eada4a6c19d3f657c53825bd981898d25bca62620c6d14390e92e694b8c05f74",
+          "producerSha256": "90f46e4b9209c12563652d96bc6db1decd06f9a3f8670ff6cabcf6f1b6c9c793",
+          "startedAt": "2026-12-28T06:45:00.745Z",
+          "completedAt": "2026-12-28T06:47:50.660Z",
+          "seconds": 169.915,
+          "status": "passed",
+          "evidenceReceiptSha256": "4f881f6ba4c0f993ace1e095631d5079e27c630e632e83805aa925e91c986b3c",
+          "diagnosticsArtifactId": 18028796874,
+          "batteryReceiptSha256": "d4e2610480ac6f64b85f4a30ac5f520d2dd0839351d2f38af458989b8a47857e"
+        },
+        {
+          "source": "github-actions",
+          "runId": 52505133792,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52505133792/job/162439679396",
+          "shardId": "balanced-16",
+          "attempt": 1,
+          "head": "b553339e21478c9f130a6da3190023a11601c7d3",
+          "artifactSha256": "957a4e68aa860da5d52cf437bc2e611bc442fcd023538b04453a4584a51708ee",
+          "producerSha256": "90f46e4b9209c12563652d96bc6db1decd06f9a3f8670ff6cabcf6f1b6c9c793",
+          "startedAt": "2026-12-29T11:14:15.733Z",
+          "completedAt": "2026-12-29T11:18:13.978Z",
+          "seconds": 238.245,
+          "status": "passed",
+          "evidenceReceiptSha256": "ce320a9a73993cc3e4b003bff69359bfa5526777d68547e2991c21c0583b3f3d",
+          "diagnosticsArtifactId": 18151363681,
+          "shardReceiptSha256": "cdb796e4d20ebd271bd62d9d1ab21cc827f74bb1ce033250fa763134697db5ae"
+        }
+      ],
       "historicalMeasurements": [
         {
           "sampleCount": 2,
@@ -13347,13 +13499,33 @@
           "historicalReason": "INT-VH merge (2026-10-19): local measurements from the INTG3 merge lane (e47b5f2e, the lead's ruling, on 09c9239d) of this gate's producer before VH-1's current contract; kept exactly as observed, never a current-command timing. Both sides added this gate; the merge keeps one entry per gate."
         }
       ],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only.",
+      "wrapperWallTimeMeasured": true,
       "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
-      ]
+        "Each interval covers the complete canonical gate, including admission. The first comes from a single-gate battery receipt and the second from a full CI shard. The gate passed on both sites."
+      ],
+      "currentContractMeasured": true,
+      "minSeconds": 169.915,
+      "maxSeconds": 238.245,
+      "meanSeconds": 204.08,
+      "medianSeconds": 204.08,
+      "previousContract": {
+        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
+        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "producer": "prototypes/corridor/tools/verify-continuity.mjs",
+        "producerSha256": "69f587fb9edf3af6c8b44f9d7a9cde914217c375871b03aa01df7c8abcceb3f4",
+        "command": ["node", "prototypes/corridor/tools/verify-continuity.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "all",
+          "KAIRO_EVIDENCE_DIR": "/unused/continuity"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-continuity.mjs",
+            "sha256": "69f587fb9edf3af6c8b44f9d7a9cde914217c375871b03aa01df7c8abcceb3f4"
+          }
+        ]
+      }
     },
     {
       "name": "sense-truth",
@@ -13559,12 +13731,12 @@
     },
     {
       "name": "sense-truth-webkit",
-      "measurementStatus": "unmeasured",
+      "measurementStatus": "measured",
       "currentContract": {
-        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
-        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "sourceHeadAtAudit": "6322eef96eb40dd1a10c680f4d83939de8855e57",
+        "producerBytesBasis": "Both hosted runs used the producer bytes at the audit head. Each sample identifies the tested site.",
         "producer": "prototypes/corridor/tools/verify-sense-truth.mjs",
-        "producerSha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd",
+        "producerSha256": "4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d",
         "command": ["node", "prototypes/corridor/tools/verify-sense-truth.mjs"],
         "environment": {
           "KAIRO_BROWSER": "webkit",
@@ -13574,12 +13746,46 @@
         "declaredFileInputs": [
           {
             "path": "prototypes/corridor/tools/verify-sense-truth.mjs",
-            "sha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd"
+            "sha256": "4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d"
           }
         ]
       },
-      "sampleCount": 0,
-      "samples": [],
+      "sampleCount": 2,
+      "samples": [
+        {
+          "source": "github-actions",
+          "runId": 52241044280,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52241044280/job/161550347881",
+          "attempt": 1,
+          "head": "e6fd1482acdc5924ef1d10156cef79d01845a7e8",
+          "artifactSha256": "eada4a6c19d3f657c53825bd981898d25bca62620c6d14390e92e694b8c05f74",
+          "producerSha256": "4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d",
+          "startedAt": "2026-12-28T06:47:17.600Z",
+          "completedAt": "2026-12-28T07:43:58.890Z",
+          "seconds": 3401.29,
+          "status": "passed",
+          "evidenceReceiptSha256": "02b6016008344c1af4f1f5583fd37160a09baeaa6584ba537f238b744ffda4cf",
+          "diagnosticsArtifactId": 18030398988,
+          "batteryReceiptSha256": "a3a83873bfc44a3a246cd750d7b6cc9d40ee9f0f563788ca1dd1282123fb2fdd"
+        },
+        {
+          "source": "github-actions",
+          "runId": 52505133792,
+          "url": "https://github.com/AmitabhainArunachala/Bunki-app/actions/runs/52505133792/job/162595001366",
+          "shardId": "balanced-05",
+          "attempt": 2,
+          "head": "b553339e21478c9f130a6da3190023a11601c7d3",
+          "artifactSha256": "957a4e68aa860da5d52cf437bc2e611bc442fcd023538b04453a4584a51708ee",
+          "producerSha256": "4411922f265a1b4f3184cd91b7a02b04613c1d2d17e6be6a73574d3438f6368d",
+          "startedAt": "2026-12-29T15:26:56.796Z",
+          "completedAt": "2026-12-29T16:17:59.399Z",
+          "seconds": 3062.603,
+          "status": "passed",
+          "evidenceReceiptSha256": "edcafeb4950c8462fefd95b8fa4bd455f4855ac40e525047599d86d3f8048240",
+          "diagnosticsArtifactId": 18160663802,
+          "shardReceiptSha256": "d024afa94ecf32a9758da3e4b6e1d21ec686f9012df9c2803dce2668c6f37d90"
+        }
+      ],
       "historicalMeasurements": [
         {
           "sampleCount": 2,
@@ -13607,13 +13813,33 @@
           "historicalReason": "INT-VH merge (2026-10-19): local measurements from the INTG3 merge lane (e47b5f2e, the lead's ruling, on 09c9239d) of this gate's producer before VH-1's current contract; kept exactly as observed, never a current-command timing. Both sides added this gate; the merge keeps one entry per gate."
         }
       ],
-      "wrapperWallTimeMeasured": false,
-      "measurementObligation": "FULL measures the current canonical command, engine and complete controls on the pinned combined artifact.",
-      "unmeasuredReason": "No retained real completed measurement binds this current complete command and producer/admission contract. Earlier observations, where available, are historical only.",
+      "wrapperWallTimeMeasured": true,
       "limitations": [
-        "No numeric sample or summary statistic is supplied for this current unmeasured contract.",
-        "Historical samples and registry source receipts remain intact; no summed engines, estimated or failed-run value is promoted."
-      ]
+        "Each interval covers the complete canonical gate, including admission. The first comes from a single-gate battery receipt and the second from a full CI shard. The gate passed on both sites."
+      ],
+      "currentContractMeasured": true,
+      "minSeconds": 3062.603,
+      "maxSeconds": 3401.29,
+      "meanSeconds": 3231.9465,
+      "medianSeconds": 3231.9465,
+      "previousContract": {
+        "producerBytesParent": "5f6c2055c200513257dce95a45c91a289ce961eb",
+        "producerBytesBasis": "Final VH-1 working tree on the parent; producer bytes pinned by SHA-256, not falsely attributed to the parent commit.",
+        "producer": "prototypes/corridor/tools/verify-sense-truth.mjs",
+        "producerSha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd",
+        "command": ["node", "prototypes/corridor/tools/verify-sense-truth.mjs"],
+        "environment": {
+          "KAIRO_BROWSER": "webkit",
+          "KAIRO_EVIDENCE_DIR": "/unused/sense-truth-webkit"
+        },
+        "pathPlaceholder": "/unused is the evidence-root placeholder used to enumerate the canonical schedule.",
+        "declaredFileInputs": [
+          {
+            "path": "prototypes/corridor/tools/verify-sense-truth.mjs",
+            "sha256": "71e37adfc68e23fd2c799e8baf62614de2be2e072d9f5886fae52fd98199b0cd"
+          }
+        ]
+      }
     },
     {
       "name": "word-grammar",

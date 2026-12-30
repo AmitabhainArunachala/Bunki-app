@@ -27,7 +27,7 @@ const selected = (node) => ({
   commonAncestorContainer: node,
 });
 const fixture = read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture), '5a9af9b05d2d0c76cef3c2146d98bbbb8c952b36fc516d1c92e10239a8edaa60');
+assert.equal(digest(fixture), 'f2ec07f15c342a11a69ae74b45ad90abd9ea0b2a250366db6a765d282aa1f21e');
 function part(s, start, end) {
   const from = s.indexOf(start),
     to = s.indexOf(end, from + start.length);

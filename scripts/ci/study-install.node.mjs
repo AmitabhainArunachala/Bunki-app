@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { posix } from 'node:path';
-import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../../prototypes/corridor/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -19,19 +19,16 @@ const boundaries = [
   client + 'app/browser-audio-pack-host.mjs',
   client + 'app/accepted-audio-host.mjs',
 ];
-const required = new Set(boundaries);
-for (const path of required) {
-  // Voice modules shared with the rest of Bunki are covered by the full
-  // browser graph. Keep this fast check on parent Study code and its vendor.
-  if (path.startsWith('modules/')) continue;
-  const source = new vm.SourceTextModule(read(path), { identifier: path });
-  for (const spec of source.dependencySpecifiers ?? source.moduleRequests.map((r) => r.specifier)) {
-    assert.match(spec, /^\.{1,2}\/[a-zA-Z0-9_./-]+$/u, path);
-    const name = posix.join(posix.dirname(path), spec);
-    assert(!name.startsWith('../'), name);
-    required.add(name);
-  }
-}
+// The shared Node runner has no VM flag. Confine it to the graph parser.
+const parser = fileURLToPath(new URL('./study-install-graph.mjs', import.meta.url));
+const required = new Set(
+  JSON.parse(
+    execFileSync(process.execPath, ['--experimental-vm-modules', parser], {
+      encoding: 'utf8',
+      input: JSON.stringify(boundaries),
+    }),
+  ),
+);
 required.add(pin);
 const entries = (kind) => {
   const section = read('sw.js')

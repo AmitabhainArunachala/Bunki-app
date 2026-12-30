@@ -25,6 +25,9 @@ function fixture() {
       cls,
       text,
       dataset: {},
+      setAttribute(name, value) {
+        this[name] = value;
+      },
       append(...v) {
         this.children = v;
       },
@@ -37,12 +40,16 @@ test('a bare character opens without a lexical choice, even when a homograph exi
   const { door, doors, calls } = fixture();
   for (const c of ['場', '空', '酒', '𠮟']) {
     const el = door(c);
+    assert.equal(el.children[0]['aria-hidden'], 'true');
     assert.equal(el.dataset.livingWorld, c);
     assert.deepEqual({ ...doors.get(el) }, { kind: 'kanji', term: c, epoch: 9 });
     assert.ok(Object.isFrozen(doors.get(el)));
   }
   assert.deepEqual(calls, []);
-  assert.match(source, /word:\s*word\.kind === 'kanji' \? null : word, opener: door/);
+  assert.match(
+    source,
+    /enterLiving\(\{text:\s*word\.term, word:\s*word\.kind === 'kanji' \? null : word, opener:\s*door\}\)/,
+  );
 });
 test('the homographic word keeps its selected record and rejects incomplete requests', () => {
   const { door, doors, calls } = fixture(),

@@ -47,6 +47,10 @@ function host(complete = true) {
     el,
     kanjiFactsState: () => (complete ? 'complete' : 'failed'),
     radicalDestination,
+    radicalInKanji: (c) =>
+      c === '場'
+        ? { number: 32, glyph: '土', form: '土', name: 'つちへん', left: true, visible: true }
+        : null,
     radicalIndexFor: () => ({
       complete: true,
       group: (n) => (n === 32 ? { complete: true, chars: ['土', '場', '㙊'] } : null),
@@ -85,7 +89,10 @@ test('two ways to the same set, with the name fitted to the letter', () => {
     const head = f.renderKanjiClassifications({}, c, { from }, { fact: true });
     assert.equal(head.name, c === '場' ? 'つちへん' : 'つち');
     head.door.click();
-    assert.deepEqual(f.data.current.node, radicalDestination(32, from, c));
+    assert.deepEqual(
+      { ...f.data.current.node },
+      { ...radicalDestination(32, from, c), ...(c === '場' ? { form: '土' } : {}) },
+    );
     assert.equal(f.data.current.options.invoker, head.door);
     const tile = el('button');
     head.open(tile);
@@ -95,7 +102,11 @@ test('two ways to the same set, with the name fitted to the letter', () => {
 });
 test('the real component, full list and offline build have the same doors', () => {
   assert.match(read('modules/kanji-sheet.mjs'), /radicalClass\.open\(tile\)/);
-  assert.match(read('modules/library.mjs'), /presentGroup\(sheet, node/);
+  assert.match(read('modules/radical-room.mjs'), /export function presentGroup\(sheet, node/);
+  assert.match(
+    read('modules/library.mjs'),
+    /if \(by === 'classical-radical'\) \{ renderRadicalPage\(sheet, node\);/,
+  );
   for (const n of ['radical-room', 'radical-index']) {
     assert.ok(read('sw.js').includes("'modules/" + n + ".mjs'"));
     assert.ok(

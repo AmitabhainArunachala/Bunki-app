@@ -34,6 +34,43 @@ describe('the parts of next / core', () => {
     expect(order.find((f) => f.name === 'tools/new-one.test.mjs')).toMatchObject({ known: false });
   });
 
+  it('runs all Node contracts in a separate job against the same verified site', async () => {
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const contracts = jobs.contracts;
+    expect(contracts?.name).toBe('next / core · Node contracts');
+    expect(contracts.needs).toBeUndefined();
+    expect(contracts.if).toBeUndefined();
+    expect(contracts['continue-on-error']).toBeUndefined();
+    const [folders, checkout, setup, build, run, upload] = contracts.steps;
+    expect(folders).toEqual(jobs.part.steps[0]);
+    expect(checkout).toEqual(jobs.part.steps[1]);
+    expect(setup).toEqual({
+      uses: './.github/actions/ci-setup',
+      with: { browsers: 'chromium webkit', python: 'true', corpus: 'true' },
+    });
+    expect(build).toEqual(jobs.part.steps[3]);
+    expect(build.run).toContain('--verify-artifact "$KAIRO_SITE_DIR" --require-clean');
+    expect(run).toEqual({
+      name: 'Run every Node contract',
+      run: 'node scripts/prototype/node-contracts.mjs',
+    });
+    expect(upload.with.path).toContain('/ci-contracts/node-suite.json');
+    const { supplementalGates } = await import('../scripts/ci/supplemental.mjs');
+    const { nodeContractInvocation } = await import('../scripts/prototype/node-contracts.mjs');
+    const gate = supplementalGates('out').find(({ name }) => name === 'ci-contracts');
+    const { command, args } = nodeContractInvocation('out');
+    expect(command).toEqual(gate.command);
+    expect(gate.args[0]).toBe('--test');
+    expect(gate.args.length).toBeGreaterThan(1);
+    expect(args).toEqual([
+      'scripts/ci/run-node-suite.mjs',
+      '--out',
+      'out/ci-contracts/node-suite.json',
+      '--',
+      ...gate.args.slice(1),
+    ]);
+  });
+
   it('is asked for in full by the workflow', () => {
     const workflow = read('.github/workflows/next-core.yml');
     const listed = [...workflow.matchAll(/^ +- part: (\d+)$/gmu)].map((m) => Number(m[1]));

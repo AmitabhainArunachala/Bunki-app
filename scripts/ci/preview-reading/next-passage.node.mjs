@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { wordSenseRef } from '../../../prototypes/corridor/modules/word-guide.mjs';
 // New synthetic Japanese, with invented IDs. The coordinator supplies the modules under test.
 // No boot code, actual article, saved profile, transport, grading or example file is used.
 async function setupPractice({
@@ -280,6 +281,7 @@ function hostFor({ view, places, readToken, find, el, tx, open, pages }) {
       readingVisits: 1,
       document,
       window: {},
+      wordSenseRef,
       TOKEN_CONTEXT: places,
       readingToken: readToken,
       tokenReading: (t) => t.r,

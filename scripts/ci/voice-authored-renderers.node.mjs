@@ -199,6 +199,8 @@ const body = [
   fun(worlds, 'renderSentenceEnding'),
   fun(worlds, 'renderSentenceNode'),
   fun(worlds, 'sentenceDoor'),
+  span(worlds, 'const PAGE_PAIRS =', 'function comparisonDoors('),
+  fun(worlds, 'comparisonDoors'),
   fun(worlds, 'renderGrammarNode'),
   fun(worlds, 'renderParticleNode'),
   span(audio, 'const sheetNode =', 'function makeMark('),
@@ -206,6 +208,8 @@ const body = [
 ].join('\n');
 const model = runInNewContext(body, {
   ...voice,
+  sentenceExpression: (await mod('modules/word-guide.mjs')).sentenceExpression,
+  pageLightDoor: () => null,
   voiceKeyOf,
   shownAttribution,
   calendarExcerpt,

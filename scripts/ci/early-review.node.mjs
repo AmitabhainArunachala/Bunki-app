@@ -495,7 +495,19 @@ test('preserve invitation, shared mapping, opt-in speech default and adapter bud
     host,
     /renderMe\(main, sharedStudyActive\(\) \? isSharedDeck : null\);[\s\S]{0,230}pageLightDoor\(null, 'fresh'\)/,
   );
-  assert.ok(me.includes('Only when a recording is available'));
+  // The setting now controls reveal speech. Test the production preference and its default.
+  const options = cut(host, 'const WORD_VOICE =', ';');
+  const pref = new Script(
+    options + ';\n' + fn(host, 'wordPref') + "\nwordPref('key','wordVoice',WORD_VOICE)",
+  );
+  for (const value of [null, 'other', 'off', 'on']) {
+    assert.equal(
+      pref.runInNewContext({ S: {}, localStorage: { getItem: () => value } }),
+      value === 'on' ? 'on' : 'off',
+    );
+  }
+  assert.match(me, /row\('settings-voice', \.\.\.VOICE_WORDS\.speakOnReveal/u);
+  assert.match(host, /bySelf: \(\) => wordVoice\(\) === 'on'/u);
   assert.ok(me.includes('meReadShared(book, shared)'));
   assert.ok(me.includes('const decks = meDecks(shared);'));
   assert.ok(adapter.trimEnd().split('\n').length <= 225);
