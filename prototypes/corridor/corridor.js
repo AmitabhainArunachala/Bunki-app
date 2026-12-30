@@ -9057,7 +9057,9 @@ function learningSourceBackLabel() {
           ? tx('← 本棚に戻る', '← Back to bookshelf') : tx('← 項目に戻る', '← Back to entry');
 }
 function learningSourceCaller(focusId) {
-  return { epoch: recordEpoch, view: S.view, stack: S.stack.slice(), scroll: window.scrollY,
+  // a long sentence card is read by scrolling the page: the way back is to where its word stood before
+  const long = document.querySelector('#mini[data-flow="document"]')?.dataset.flowScroll;
+  return { epoch: recordEpoch, view: S.view, stack: S.stack.slice(), scroll: Number(long ?? window.scrollY),
     dialogInvoker: S.dialogInvoker, focusId, review: S.review, parent: learningSourceVisit,
     scaleVisit: S.scaleVisit?.recordEpoch === recordEpoch ? S.scaleVisit : null,
     sentencePracticeView: S.sentencePracticeView,
