@@ -511,15 +511,17 @@ function revealFocusedChromeDoor(event) {
  * late, moves the words under the same number, while a word's page covers them or after it has gone. */
 
 /** The article as the reader leaves it: one of its words, and how high that word's line stands on the glass. `scroll` is
- * the number that goes with it: a place given to the reader since then (another number) is never overruled by this line. */
+ * the number that goes with it: a place given to the reader since then (another number) is never overruled by this line.
+ * The word is kept by its place in the text, never as an element: the way back is kept for the whole visit, and an
+ * element would keep its whole old article in memory with it. */
 function readerLine(scroll) {
   const index = scaleReaderIndex(), token = index == null ? null : readerTokenAtIndex(index);
-  return token ? { passageId: S.passageId, scroll, index, token, y: scaleLineTop(token) } : null;
+  return token ? { passageId: S.passageId, scroll, index, y: scaleLineTop(token) } : null;
 }
 /** How far the page has to go for that line to stand where it stood; null when it says nothing about this place. */
 function readerLineAway(line) {
   if (!line || S.view !== 'reader' || S.passageId !== line.passageId || S.readerScroll !== line.scroll) return null;
-  const token = line.token.isConnected ? line.token : readerTokenAtIndex(line.index);
+  const token = readerTokenAtIndex(line.index);
   return token?.getClientRects().length ? scaleLineTop(token) - line.y : null;
 }
 /** Gives the article its line back, and keeps it there until the reader's next touch, key or wheel. */
