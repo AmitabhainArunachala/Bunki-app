@@ -8,7 +8,8 @@
  *   the letters  a word laid over a picture stays inside the picture
  *
  * A whole build gives most of these words a finished page of their own (word-entries/index.json). Such a word is opened
- * once on a phone and once on a desk: its page comes up, its picture has loaded, and the word stands on the first screen.
+ * once on a phone and once on a desk: its page comes up, its picture has been drawn and not only answered, nothing runs
+ * past the side of the panel that would cut it, and the word stands whole on the first screen.
  *
  * Part of preview-gate.mjs, which opens a few of the words; word-art.yml opens all of them. A photograph of every page goes to <shots>/word-art. */
 /* global URL, clearTimeout, document, getComputedStyle, setTimeout, window */
@@ -224,7 +225,7 @@ function faultsOf(row, view, seen, viewport) {
 }
 
 /** what is wrong with the finished page of a word that is open, in words. `pictures`: how each entry's pictures were answered */
-const finishedFaults = async (page, row, viewport, pictures) => {
+export const finishedFaults = async (page, row, viewport, pictures) => {
   const own = page.locator(finishedPage(row.word)).first();
   const came = await own.waitFor({ state: 'visible', timeout: 30000 }).then(
     () => true,
@@ -233,19 +234,102 @@ const finishedFaults = async (page, row, viewport, pictures) => {
   if (!came) return ['its finished page did not open'];
   const slug = await own.getAttribute('data-slug');
   for (let turn = 0; !pictures.has(slug) && turn < 40; turn += 1) await page.waitForTimeout(150);
-  await page.waitForTimeout(1200);
   const wrong = [];
   const answers = pictures.get(slug) || [];
   if (!answers.length) wrong.push('its finished page asked for no picture');
   if (answers.some((status) => status !== 200))
     wrong.push(`a picture of its finished page was answered ${answers.join(', ')}`);
-  const { y: top, height } = await own.boundingBox();
-  if (height < 200 || top >= viewport.height / 2)
-    wrong.push(`its finished page is not on the first screen (from ${top}, ${height} high)`);
-  const wide = await page.evaluate(() => document.scrollingElement.scrollWidth);
-  if (wide > viewport.width + 1) wrong.push(`its finished page is ${wide} px wide`);
-  return wrong;
+  // an answer is not a picture: the page is read as it stands, inside the entry's own root
+  const seen = await own.evaluate(async (host) => {
+    const root = host.shadowRoot;
+    const opening = root?.querySelector('#open');
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const drawn = (img) => img.complete && img.naturalWidth > 0;
+    const first = [...(opening?.querySelectorAll('img') ?? [])];
+    await Promise.race([
+      Promise.all(first.map((img) => img.decode().catch(() => null))),
+      pause(15000),
+    ]);
+    await document.fonts.ready;
+    // where things stand is read once they have stopped moving
+    const box = (node) => {
+      const r = node?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0
+        ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+        : null;
+    };
+    const read = () => ({
+      opening: Boolean(opening),
+      pictures: first.map((img) => ({
+        name: (img.currentSrc || img.src).split('/').at(-1),
+        drawn: drawn(img),
+        box: box(img),
+      })),
+      broken: [...(root?.querySelectorAll('img') ?? [])]
+        .filter(
+          (img) => !first.includes(img) && img.complete && img.currentSrc && !img.naturalWidth,
+        )
+        .map((img) => img.currentSrc.split('/').at(-1)),
+      word: box(root?.querySelector('#word')),
+      panels: ['.hall', '.wall']
+        .map((name) => [name, root?.querySelector(name)])
+        .filter(([, node]) => node)
+        .map(([name, node]) => ({
+          name,
+          box: box(node),
+          over: node.scrollWidth - node.clientWidth,
+        })),
+      wide: document.scrollingElement.scrollWidth,
+      height: host.getBoundingClientRect().height,
+      top: host.getBoundingClientRect().top,
+    });
+    let last = '';
+    for (let turn = 0, still = 0; turn < 40 && still < 4; turn += 1) {
+      await pause(150);
+      const now = JSON.stringify(read());
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+    return JSON.parse(last);
+  });
+  return [...wrong, ...standingFaults(seen, viewport)];
 };
+
+/** what is wrong with a finished page as it stands on the glass. `seen` is what finishedFaults read from it */
+export function standingFaults(seen, viewport) {
+  const wrong = [];
+  const say = (bad, line) => bad && wrong.push(line);
+  say(
+    seen.height < 200 || seen.top >= viewport.height / 2,
+    `its finished page is not on the first screen (from ${seen.top}, ${seen.height} high)`,
+  );
+  say(seen.wide > viewport.width + 1, `its finished page is ${seen.wide} px wide`);
+  for (const panel of seen.panels)
+    say(panel.over > 1, `its finished page runs ${panel.over} px past the side of its own panel`);
+  if (!seen.opening) return [...wrong, 'its finished page has no opening scene'];
+  say(!seen.pictures.length, 'its opening scene has no picture');
+  for (const picture of seen.pictures) {
+    say(!picture.drawn, `the picture ${picture.name} of its finished page was not drawn`);
+    const shown =
+      picture.box &&
+      Math.min(picture.box.bottom, viewport.height) - Math.max(picture.box.top, 0) >= 100 &&
+      Math.min(picture.box.right, viewport.width) - Math.max(picture.box.left, 0) >= 100;
+    say(picture.drawn && !shown, `the picture ${picture.name} is not on the first screen`);
+  }
+  for (const name of seen.broken) wrong.push(`the picture ${name} of its finished page is broken`);
+  const { word } = seen;
+  const panel = seen.panels.at(-1)?.box ?? { left: 0, right: viewport.width };
+  if (!word) wrong.push('its opening scene does not show the word');
+  else
+    say(
+      word.left < Math.max(0, panel.left) - 1 ||
+        word.right > Math.min(viewport.width, panel.right) + 1 ||
+        word.top < 0 ||
+        word.bottom > viewport.height,
+      `the word is not whole on the first screen (${[word.left, word.top, word.right, word.bottom].map(Math.round).join(', ')})`,
+    );
+  return wrong;
+}
 
 export async function checkWordArt({ browser, engine, base, shots, part = '1/1' }) {
   const { numbers } = await finishedPages(base);

@@ -351,7 +351,16 @@ async function visit(name, seat) {
             must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
       await thing.waitFor({ state: 'visible', timeout: 60000 });
-      if (own && (await own.isVisible())) return `lands on the finished page of ${word}`;
+      let through = '';
+      if (own && (await own.isVisible()) && !(await plain.isVisible())) {
+        // a row about the word's page is met by its finished page. Any other row names a thing of its own (a kanji's
+        // reading, a sentence taken apart, the choice of a place to save): the finished page is not that thing, so it is
+        // looked for where it stands, on the plain page one press behind ("Old page", the entry's last line)
+        if (row.land.see === '#sheet') return `lands on the finished page of ${word}`;
+        await own.locator('#old').click({ timeout: 15000 });
+        await plain.waitFor({ state: 'visible', timeout: 30000 });
+        through = `, behind the finished page of ${word}`;
+      }
       // the thing stands on the page already: Go owes it a place on the glass, not below its edge
       if (row.arrive?.show)
         await page
@@ -371,7 +380,7 @@ async function visit(name, seat) {
         words.replace(/\s/g, '').length > 20,
         `it lands on an empty screen: "${words.slice(0, 60)}"`,
       );
-      return `lands on ${row.land.see}`;
+      return `lands on ${row.land.see}${through}`;
     });
 
   await check('card', name, seat, '?room=study-room', async ({ page }) => {

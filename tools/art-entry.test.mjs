@@ -12,6 +12,7 @@ import { pack, parts } from '../design/studio/dictionary/build.mjs';
 import { serve } from '../design/studio/dictionary/check.mjs';
 import { DISC, TONE, indexOf, packing, sample } from '../design/studio/dictionary/sample.mjs';
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { finishedFaults } from '../scripts/prototype/word-art-check.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SHOTS = process.env.ART_ENTRY_SHOTS;
@@ -793,6 +794,62 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     },
     90_000,
   );
+
+  it('is judged by the release check as it stands on the glass, not by what the server answered', async () => {
+    const row = { word: '犬' };
+    const answered = new Map([['inu', [200]]]);
+    for (const size of ['phone', 'mac'])
+      await visit(size, async (page, open) => {
+        const faults = () => finishedFaults(page, row, SIZES[size], answered);
+        await open('犬');
+        expect(await faults()).toEqual([]);
+        // one fault at a time, each put into the open page and taken out again
+        const spoiled = async (css) => {
+          await page.evaluate((css) => {
+            const style = document.createElement('style');
+            style.id = 'spoiled';
+            style.textContent = css;
+            document.querySelector('.art-entry').shadowRoot.append(style);
+          }, css);
+          const found = (await faults()).join('\n');
+          await page.evaluate(() =>
+            document.querySelector('.art-entry').shadowRoot.querySelector('#spoiled').remove(),
+          );
+          return found;
+        };
+        expect(await spoiled('#word { position: relative; top: 3000px !important; }')).toContain(
+          'the word is not whole on the first screen',
+        );
+        expect(await spoiled('#word { display: none !important; }')).toContain(
+          'does not show the word',
+        );
+        expect(
+          await spoiled(
+            ":is(.hall, .wall)::after { content: ''; display: block; width: 4000px; height: 1px; }",
+          ),
+        ).toContain('past the side of its own panel');
+        expect(await spoiled('#open img { display: none !important; }')).toContain(
+          'is not on the first screen',
+        );
+        expect(await faults()).toEqual([]);
+      });
+    // a picture file that answers 200 and is no picture
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        expect((await finishedFaults(page, row, SIZES.phone, answered)).join('\n')).toContain(
+          'was not drawn',
+        );
+      },
+      {
+        route: (r) =>
+          r.request().url().endsWith('/inu/art/open.webp')
+            ? r.fulfill({ status: 200, contentType: 'image/webp', body: 'no picture' })
+            : r.continue(),
+      },
+    );
+  }, 180_000);
 
   it('leads a word to the entry the page names, a bent form to its word, and nothing to a word spelled alike', async () => {
     await visit('mac', async (page, open) => {
