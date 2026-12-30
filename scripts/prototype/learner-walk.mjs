@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-/** The learner walk: 27 checks that the built app does what a learner first asks of it.
+/** The learner walk: 29 checks that the built app does what a learner first asks of it.
  *
  * Walks a built site the way a learner does, in a headless browser at 390x844 (touch) and 1280x800 (mouse):
- * home, an article, a word's lookup, a kanji screen, the study cards, the Rajomon encounter, the tutor, the build
- * identity the app itself shows, the version in Settings and the shared study engine (10 checks at each size);
+ * the first screen a person gets, home, an article, a word's lookup, a kanji screen, the study cards, the Rajomon
+ * encounter, the tutor, the build identity the app itself shows, the version in Settings and the shared study engine
+ * (11 checks at each size);
  * then, at phone width, the backup export, each deck's backup and the import into a new browser (3), and what
  * makes a sound (4). It only looks and presses the app's own controls. No product code is changed, and every run
  * starts from an empty browser profile that is thrown away afterwards. Sound is recorded as "the app asked for
@@ -15,6 +16,7 @@
  *   node scripts/prototype/learner-walk.mjs --base <url>          checks an address that is already served
  *   ... --shots <dir>     where the screenshots and results.json go (outside the checkout)
  *   ... --only phone      one viewport only (phone | desktop)
+ *   ... --only first-screen   the first screen a person gets and nothing else, at phone width
  *   ... --main-only       skip the backup and sound walks
  *
  * Written for the 2026-11-10 preview as PROGRAM/preview/learner-check.mjs; the checks are unchanged here.
@@ -156,7 +158,28 @@ function soundProbe() {
   }
 }
 
-async function fresh(browser, device, url = BASE) {
+// The app hands a driven browser an older first screen, and one that draws without a graphics card too (sky/mount.mjs),
+// so that checks meet the screen they were written for. A person never sees that one. A page that starts with this says
+// that a person sits at it and that it has a card, and nothing else; which first screen comes is the app's own choice.
+function asAPerson() {
+  Object.defineProperty(window.Navigator.prototype, 'webdriver', { get: () => false });
+  const canvas = window.HTMLCanvasElement.prototype;
+  const getContext = canvas.getContext;
+  canvas.getContext = function (kind, options) {
+    return kind === 'webgl2'
+      ? getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
+      : getContext.call(this, kind, options);
+  };
+  const gl = window.WebGL2RenderingContext?.prototype;
+  const getParameter = gl?.getParameter;
+  if (gl)
+    gl.getParameter = function (name) {
+      const said = getParameter.call(this, name);
+      return name === 0x9246 || name === this.RENDERER ? 'a graphics card' : said; // 0x9246 asks for the card's name
+    };
+}
+
+async function fresh(browser, device, url = BASE, init = null) {
   const context = await browser.newContext({
     ...DEVICES[device],
     locale: 'en-US',
@@ -164,6 +187,7 @@ async function fresh(browser, device, url = BASE) {
     acceptDownloads: true,
   });
   await context.addInitScript(soundProbe);
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const log = { errors: [], warnings: [], failed: [], bad: [], external: [], dialogs: [] };
@@ -348,7 +372,71 @@ async function settleReader(page, press) {
   return demo;
 }
 
+// The first screen a person gets: it comes up, and none of its buttons lies under another. It is drawn without a
+// graphics card here, which takes its time, so it is given a minute.
+async function firstScreen(browser, device) {
+  const session = await fresh(browser, device, BASE, asAPerson);
+  await check(
+    session,
+    'first-screen',
+    'the first screen a person gets comes up, and each of its buttons can be pressed',
+    async (row) => {
+      const { page } = session;
+      await page.waitForFunction(
+        () => ['mounted', 'gave-back', 'off'].includes(window.__bunkiSkyApp?.state),
+        null,
+        { timeout: 60_000 },
+      );
+      const { state, engine, reason } = await page.evaluate(() => ({ ...window.__bunkiSkyApp }));
+      if (state !== 'mounted') throw new Error(`the first screen gave up: ${reason || state}`);
+      const seals = page.locator('#bunki-sky .tools button');
+      if (engine.startsWith('star')) await seals.first().waitFor({ timeout: 60_000 });
+      const buttons = await page.evaluate(() => {
+        // the sky keeps its seals in a tree of its own
+        const within = (root) =>
+          [...root.querySelectorAll('*')].flatMap((node) => [
+            ...(node.matches('button, [role="button"], a[href]') ? [node] : []),
+            ...(node.shadowRoot ? within(node.shadowRoot) : []),
+          ]);
+        const top = (x, y) => {
+          let found = document.elementFromPoint(x, y);
+          while (found?.shadowRoot) {
+            const deeper = found.shadowRoot.elementFromPoint(x, y);
+            if (!deeper || deeper === found) break;
+            found = deeper;
+          }
+          return found;
+        };
+        const says = (node) =>
+          (node.getAttribute('aria-label') || node.textContent || node.id)
+            .replace(/\s+/gu, ' ')
+            .trim()
+            .slice(0, 40);
+        const owner = (node) => node?.closest?.('button, [role="button"], a[href]');
+        return within(document)
+          .filter(
+            (node) => !node.closest('.reach') && node.checkVisibility({ visibilityProperty: true }),
+          )
+          .map((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const over = owner(top(x + width / 2, y + height / 2));
+            return { says: says(node), under: over && over !== node ? says(over) : '' };
+          });
+      });
+      row.shots.push(await shot(page, `first-screen-${device}`));
+      const covered = buttons.filter((one) => one.under);
+      if (covered.length)
+        throw new Error(
+          `on the first screen (${engine}) ${covered.map((one) => `"${one.says}" lies under "${one.under}"`).join(', ')}`,
+        );
+      return `${engine} came up; ${buttons.length} buttons, none under another`;
+    },
+  );
+  await session.context.close();
+}
+
 async function mainWalk(browser, device) {
+  await firstScreen(browser, device);
   const session = await fresh(browser, device);
   const { page, press, log } = session;
 
@@ -915,6 +1003,7 @@ try {
       buildId: /"buildId":\s*"([^"]+)"/.exec(t)?.[1],
     }));
   console.log(`Checking ${BASE}  build ${identity.buildId}  commit ${identity.gitSha}\n`);
+  if (ONLY === 'first-screen') await firstScreen(browser, 'phone');
   for (const device of ['phone', 'desktop'])
     if (!ONLY || ONLY === device) await mainWalk(browser, device);
   if (!MAIN_ONLY && (!ONLY || ONLY === 'phone')) {

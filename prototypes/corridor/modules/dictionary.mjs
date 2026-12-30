@@ -2996,8 +2996,20 @@ function exampleHoldsWord(tokens, identity) {
  * that spelling stands by its spelling. */
 function wordStandsAt(node, p, index) {
   const raw = p.tokens[index];
-  if (!D.exampleDesk && !(node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id)) return true;
-  const door = raw.sense?.seq || raw.seq ? null : readingToken(raw);
+  if (!D.exampleDesk && !(node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id)) return !!raw.c;
+  // The word at a place is the word the reader draws there: the token, or the word it joined from pieces, the first of
+  // which may be no content word (日本 語, 副 作用, お 父 さん).
+  const drawn = readerRenderedTokens(p, glossaryCrossRefPlan(p)).find(row => row.index === index)?.token ?? raw;
+  if (!raw.c && !drawn.c) return false;
+  // Where the reader's door names no entry, it opens the quick dictionary's own word. That word, as its card shows and
+  // saves it (wordSaveFacts: no entry, no reading), stands there in whatever form the text has it: 思い出せ is 思い出す,
+  // 中学生 ごろ is ころ, 影 法師 (ぼうし) is 法師. Not where the text reads another word: 通っ (とおっ) is not 通う (かよう).
+  const opens = !drawn.c || drawn.sense?.seq || drawn.seq ? null : readingToken(drawn);
+  const quick = opens && !opens.seq && !opens.unfit && !opens.senseName ? D.dict?.[opens.b] : null;
+  const read = quick && opens.s === opens.b ? opens.r : '', lead = opens?.sense;
+  if (quick && node.id === opens.b && !node.seq && !node.reading && (!read || kataToHira(String(read)) === kataToHira(String(quick.r || ''))) &&
+      (!node.sense?.seq || !lead?.seq || (String(node.sense.seq) === String(lead.seq) && (node.sense.k ?? lead.k) === lead.k))) return true;
+  const door = !raw.c || raw.sense?.seq || raw.seq ? null : readingToken(raw);
   if (door?.seq && node.id === door.b && String(node.seq ?? '') === String(door.seq) &&
       kataToHira(String(node.reading || '')) === kataToHira(String(door.r || tokenReading(door)))) return true;
   const sense = door?.sense;
@@ -3009,8 +3021,8 @@ function wordStandsAt(node, p, index) {
   // A passage coordinate belongs to the word that was actually touched.
   // A related spelling opened from the same sheet must not inherit it.
   let found = placed(raw);
-  if (!exampleTokenIsWord(found, identity) && (identity.selected || found.s !== node.id)) {
-    found = placed(readerRenderedTokens(p, glossaryCrossRefPlan(p)).find(row => row.index === index)?.token);
+  if (!exampleTokenIsWord(found, identity) && (!raw.c || identity.selected || found.s !== node.id)) {
+    found = placed(drawn);
     if (!exampleTokenIsWord(found, identity)) return false;
   }
   const seq = node.seq ?? node.sense?.seq, liveSeq = found.sense?.seq ?? found.seq;
@@ -3024,7 +3036,7 @@ function wordStandsAt(node, p, index) {
 function wordMayKeepSentence(node, from, savedFrom = null) {
   const index = Number(from?.index), p = D.passages?.find((entry) => entry.id === from?.passage);
   if (!p?.tokens) return !!savedFrom && savedFrom.passage === from?.passage && Number(savedFrom.index) === index;
-  return !!node.id && !!p.tokens[index]?.c && wordStandsAt({ ...node, from }, p, index);
+  return !!node.id && !!p.tokens[index] && wordStandsAt({ ...node, from }, p, index);
 }
 
 function bankExamplesFor(id, node = null, { includeSensitive = false } = {}) {

@@ -3376,15 +3376,19 @@ export async function mountKanjiPoster(host) {
   function said(en, ja) {
     return document.body.classList.contains('ui-bi') ? en : ja;
   }
+  // Two readings are compared without regard to kana script, hyphens and dots.
+  const normalizeReading = (v) => String(v ?? '').trim()
+    .normalize('NFKC')
+    .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .replace(/[.．・･\-‐‑‒–—―~〜]/g, '')
+    .trim();
+  // A reading found only after a wrong choice is kept as not passed, whatever the learner chose in the end.
+  const readingOutcome = (retries) => (retries > 0 ? 'retry' : 'correct');
   // Shared safe choice set: keep the attested preferred reading as written, reject every listed on/kun
   // (including real alternatives), and never invent a reading for an unattested glyph.
   function readingChoiceSet(it) {
     const raw = (v) => String(v ?? '').trim();
-    const normalize = (v) => raw(v)
-      .normalize('NFKC')
-      .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
-      .replace(/[.．・･\-‐‑‒–—―~〜]/g, '')
-      .trim();
+    const normalize = normalizeReading;
     const listed = [];
     const add = (v) => { const text = raw(v); if (text) listed.push(text); };
     const addAll = (values) => {
@@ -3462,7 +3466,7 @@ export async function mountKanjiPoster(host) {
             finalAttempt: rd,
             retries,
             helpUsed: retries > 0,
-            outcome: 'correct',
+            outcome: readingOutcome(retries),
           });
           renderPoster({ animate: false, syncRecord: false });
           showDetail(it.char);
@@ -3532,13 +3536,13 @@ export async function mountKanjiPoster(host) {
   function renderDrillSummary(dr) {
     el('drill-hero').classList.add('is-hidden');
     el('drill-opts').classList.add('is-hidden');
-    el('drill-title').textContent = said(`Slice Practice Complete · ${dr.correct}/${dr.queue.length} answered`, `練習が終わりました・${dr.queue.length}問中${dr.correct}問`);
+    el('drill-title').textContent = said(`Slice Practice Complete · ${dr.correct} of ${dr.queue.length} right at once`, `練習が終わりました・${dr.queue.length}問中${dr.correct}問、一度で正解`);
     const saveChecked = Boolean(el('drill-save-srs')?.checked);
     const summaryLine = saveChecked
-      ? said(`Practice complete · ${dr.correct}/${dr.queue.length} right · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`,
-        `正解 ${dr.correct}/${dr.queue.length}・復習に入れた字 ${dr.enrolled}${dr.failedWrites ? `（保存できなかった字 ${dr.failedWrites}）` : ''}`)
-      : said(`Practice complete · ${dr.correct}/${dr.queue.length} right (practice only — 0 enrolled). Choose any kanji below to Start Review:`,
-        `正解 ${dr.correct}/${dr.queue.length}（練習のみ）。復習を始める字を下から選べます。`);
+      ? said(`Practice complete · ${dr.correct}/${dr.queue.length} right at once · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`,
+        `一度で正解 ${dr.correct}/${dr.queue.length}・復習に入れた字 ${dr.enrolled}${dr.failedWrites ? `（保存できなかった字 ${dr.failedWrites}）` : ''}`)
+      : said(`Practice complete · ${dr.correct}/${dr.queue.length} right at once (practice only — 0 enrolled). Choose any kanji below to Start Review:`,
+        `一度で正解 ${dr.correct}/${dr.queue.length}（練習のみ）。復習を始める字を下から選べます。`);
     el('drill-fb').textContent = summaryLine;
 
     const tray = el('drill-done-tray');
@@ -3591,7 +3595,6 @@ export async function mountKanjiPoster(host) {
     el('drill-title').textContent = `Slice Practice Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} right)`;
     el('drill-k').textContent = it.char;
     el('drill-q').textContent = `Meaning: “${it.meaning}”`;
-    el('drill-sub').textContent = `${it.gradeMeta.label} · ${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en} — choose reading`;
     el('drill-fb').textContent = '';
 
     const choiceSet = dr.choices?.[dr.idx];
@@ -3601,6 +3604,10 @@ export async function mountKanjiPoster(host) {
       return;
     }
     const correct = choiceSet.reading;
+    // 力's own part is named ちから: a name that holds the answer is left out of the question
+    const partName = it.radObj.jaName || it.radObj.en || '';
+    const part = normalizeReading(partName).includes(normalizeReading(correct)) ? '' : ` ${partName}`;
+    el('drill-sub').textContent = `${it.gradeMeta.label} · ${it.radObj.displayChar}${part} — choose reading`;
     const opts = [...choiceSet.options].sort(
       (a, b) => ((a.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13) - ((b.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13),
     );
@@ -3622,7 +3629,7 @@ export async function mountKanjiPoster(host) {
         if (rd === correct) {
           solved = true;
           b.classList.add('is-right');
-          dr.correct += 1;
+          if (!retries) dr.correct += 1;
           dr.answered.push({ char: it.char, reading: correct, firstAttempt, retries });
           audio.playKoto(4 + (dr.correct % 4), 0.08);
           data.recordLocalPractice({
@@ -3634,7 +3641,7 @@ export async function mountKanjiPoster(host) {
             finalAttempt: rd,
             retries,
             helpUsed: retries > 0,
-            outcome: 'correct',
+            outcome: readingOutcome(retries),
           });
 
           const saveSrs = Boolean(el('drill-save-srs')?.checked);

@@ -476,6 +476,53 @@ function headItems() {
   });
 }
 
+describe("Escape closes the page from the page's own three tools too", () => {
+  // Tab inside a page leads on to Notes, the report sign and the look seal, which stand outside it
+  for (const tool of ['#prototype-open', '#bunki-report-bug', '#bunki-look-seal'])
+    it(
+      `${tool}: one press, one step back, no error`,
+      () =>
+        onPage({ kind: 'word', id: '会う' }, async (page) => {
+          await page.locator(tool).focus();
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => !document.querySelector('#sheet'), null, {
+            timeout: 5000,
+          });
+        }),
+      60000,
+    );
+  // …and one step only: a page opened from a word's card in an article steps back to that card
+  for (const tool of ['#sheet-back', '#prototype-open', '#bunki-report-bug'])
+    it(
+      `${tool}: the word's card in the article stands again`,
+      () =>
+        onPage({ kind: 'word', id: '会う', width: 390, height: 844 }, async (page) => {
+          await page.goto(`${origin}/index.html?read=bunki-essay-n1-city`);
+          await page.waitForFunction(() => document.body.dataset.ready === '1');
+          const word = page.locator('#reader .tok.content').nth(2);
+          await word.waitFor();
+          for (let touch = 0; touch < 4 && !(await page.locator('#mini').count()); touch += 1) {
+            const rung = await word.getAttribute('data-ladder-rung');
+            await word.click();
+            // the word is at "stage" before its card stands: one more touch then would open the card's page
+            await page.waitForFunction((was) => {
+              const now = document.querySelectorAll('#reader .tok.content')[2].dataset.ladderRung;
+              return document.getElementById('mini') || (now !== was && now !== 'stage');
+            }, rung ?? undefined);
+          }
+          await page.locator('#mini .mini-word').click();
+          await page.locator('#sheet .headword').first().waitFor();
+          await page.locator(tool).focus();
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => !document.querySelector('#sheet'), null, {
+            timeout: 5000,
+          });
+          await page.locator('#mini .mini-word').waitFor({ timeout: 5000 });
+        }),
+      60000,
+    );
+});
+
 /** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): everything
  * the chrome names is named in the interface's one language. Since the new bars (bars.css; the owner's yes of
  * 2026-12-27) the head is printed words, not seals with captions: every item of the head (Back, Home, Menu, search,

@@ -164,12 +164,15 @@ function allowedRtRule(rule) {
   const hidden = '#reader:not(.fg-always) rt.hidden-rt';
   const held = `${hidden}[data-touch-fading]`;
   const reduced = '@media (prefers-reduced-motion: reduce)';
+  const moving = '@media (prefers-reduced-motion: no-preference)';
   const conceal = [
     [hidden, 'opacity', '0', []],
     [hidden, 'transition', 'opacity var(--motion-fast) var(--ease-exit)', []],
     [held, 'display', 'ruby-text', []],
     [hidden, 'transition', 'none', [reduced]],
     [held, 'display', 'none', [reduced]],
+    // WebKit takes no written `ruby-text`: the browser's own box holds the fading reading there (2026-12-30)
+    [held, 'display', 'revert', [moving]],
   ];
   return rule.file === 'editorial.css' && conceal.some(([selector, prop, value, context]) =>
     rule.selector === selector && rule.prop === prop && rule.value === value

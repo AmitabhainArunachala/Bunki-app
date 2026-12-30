@@ -990,7 +990,7 @@ function validateE2(v, p, extra) {
           }
       }
     } else if (r.name.startsWith('G61.press '))
-      exact(d, { count: 599, base: 599, freshDiffer: 0, foldedDiffer: 0, firstDiffer: [] });
+      exact(d, { count: 588, base: 588, freshDiffer: 0, foldedDiffer: 0, firstDiffer: [] });
     else if (r.name.startsWith('NAMI.sweep ')) {
       assert.equal(d.swaps, null);
       assert.equal(d.viewport, 'phone');

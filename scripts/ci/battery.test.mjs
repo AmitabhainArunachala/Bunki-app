@@ -1274,9 +1274,9 @@ test('per-engine VH gates that outrun the battery default carry floors of twice 
       );
       assert(selected.timeoutMs >= 2 * seconds * 1000, gate.name);
     }
-  const raised = batteryGates('/unused', { KAIRO_BATTERY_TIMEOUT_MS: String(4 * 60 * 60 * 1000) });
+  const raised = batteryGates('/unused', { KAIRO_BATTERY_TIMEOUT_MS: String(5 * 60 * 60 * 1000) });
   for (const name of ['reading-truth', 'record-depth-webkit'])
-    assert.equal(raised.find((g) => g.name === name).timeoutMs, 4 * 60 * 60 * 1000);
+    assert.equal(raised.find((g) => g.name === name).timeoutMs, 5 * 60 * 60 * 1000);
 });
 
 const workflow = () =>
@@ -1322,7 +1322,7 @@ test('scheduling budgets bind all 217 actual descriptor ceilings and normalized 
   const long = plan.shards.find((s) => s.gates.includes('reading-truth-webkit'));
   assert(
     long.budget.gateTimeouts.find((g) => g.name === 'reading-truth-webkit').timeoutMs >=
-      3 * 60 * 60 * 1000,
+      2 * 126 * 60 * 1000,
   );
   assert.equal(shardMatrix([long]).include[0].stepTimeoutMinutes, long.budget.stepTimeoutMinutes);
   for (const scope of ['full', 'docs']) {

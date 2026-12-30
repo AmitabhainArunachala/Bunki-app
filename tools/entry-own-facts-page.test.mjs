@@ -72,7 +72,7 @@ const PLACES = [
   meaning,
   says: { kind, level, forms: forms ? forms.split(' ') : [] },
 }));
-const [TO_BE] = PLACES;
+const [TO_BE, NEEDED] = PLACES;
 
 /** The fault as it was: a row of our lists counts for every entry that is spelled like it. */
 const OWN_ROW = 'readings.some((r) => reads(row, r, form)) && rowMeansEntry(item, row)';
@@ -101,8 +101,9 @@ function startSite() {
     'build-identity.json',
     JSON.stringify({ schemaVersion: 1, product: 'KAIRO', files: [] }),
   );
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const path = decodeURIComponent((req.url || '/').split('?')[0]);
+    if (path.endsWith('/dict-v2/index.json')) await slowLine;
     const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
     const file = resolve(CORRIDOR, rel);
     if (!file.startsWith(CORRIDOR + sep) || (!compiled.has(rel) && !existsSync(file))) {
@@ -125,6 +126,8 @@ function startSite() {
 
 let server;
 let origin;
+/** While this is a promise, the list of the full dictionary waits for it (a slow line). */
+let slowLine = null;
 beforeAll(async () => {
   if (BROWSERS) ({ server, origin } = await startSite());
 }, 120_000);
@@ -236,10 +239,13 @@ describe.skipIf(!BROWSERS).each([
     for (let touch = 0; touch < 4 && !(await page.locator('#mini').count()); touch += 1) {
       const rung = await word.getAttribute('data-ladder-rung');
       await word.tap();
+      // the word is at "stage" before its card stands: one more touch then would open the card's page
       await page.waitForFunction(
-        ([index, was]) =>
-          document.getElementById('mini') ||
-          document.querySelector(`#reader .tok[data-index="${index}"]`).dataset.ladderRung !== was,
+        ([index, was]) => {
+          const now = document.querySelector(`#reader .tok[data-index="${index}"]`).dataset
+            .ladderRung;
+          return document.getElementById('mini') || (now !== was && now !== 'stage');
+        },
         [at, rung ?? undefined],
       );
     }
@@ -274,6 +280,25 @@ describe.skipIf(!BROWSERS).each([
       ),
     120_000,
   );
+
+  // Touched in the first seconds, before the dictionary has answered, a word's page waits and then is the page a later
+  // touch opens: the word its sentence uses, never a list to choose from. Every place of every article is compared
+  // without a browser (tools/example-identity.test.mjs).
+  it('becomes the page of its own word when it was opened before the dictionary had answered: いる "to be needed"', async () => {
+    let answers;
+    slowLine = new Promise((done) => (answers = done));
+    try {
+      await lookAt(NEEDED, async (page) => {
+        expect(await page.locator('#reader-choice').getAttribute('data-state')).toBe('pending');
+        answers();
+        await says(page).toEqual(NEEDED.says);
+        expect(await page.locator('#reader-choice').count(), 'a list to choose from').toBe(0);
+      });
+    } finally {
+      answers();
+      slowLine = null;
+    }
+  }, 120_000);
 
   it('says nothing of a kind while the entry is on its way, then its own', async () => {
     let letGo;
