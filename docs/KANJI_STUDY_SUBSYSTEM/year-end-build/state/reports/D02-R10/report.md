@@ -1,3 +1,8 @@
+> **Newest state: `19fe527d9`.** The two faults the reader found are repaired. After a refused save the learner reads "Your record is protected. Reload
+> before retrying." (the words every other Save uses), and a kanji at rest is not counted: "3 kanji are in Review, 1 is resting." / 「3 字は復習に
+> 入っていて、1 字は休み中です。」 (`end-4`, `end-5`). `kanji-learn-row` has a case for each, 12 of 12. The pinned number of test files is 389. The contracts job
+> shows only `battery.test.mjs:767`, which is red on `next` too.
+
 # D02 + R10a + R10b: kanji has its row in Learn, and the course ends in Review
 
 Branch `claude/kanji-learn-row`, commit `4176087790`, cut from `claude/kanji-review-card`. `next` had not moved, so there was nothing to
