@@ -2865,10 +2865,11 @@ try {
         const last = [...t.querySelectorAll('button, a[href], [tabindex]')].at(-1);
         if (last) last.focus(); else { t.tabIndex = -1; t.focus(); }
       });
-      // Since 2026-12-17 the key for the article's English stands over the text and Look up beside the text settings. This
-      // address has no recording and no voice, so there is no Listen button (the ruling: no dead control). Pin the
-      // reader's controls and each paragraph, and their order: a stop more or less is red.
-      const stops = ['reader-english', 'dials-toggle', 'reader-show-word', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
+      // Since 2026-12-17 the key for the article's English stands over the text. This address has no recording and no voice,
+      // so there is no Listen button (the ruling: no dead control), and this walk's learner has seen the word
+      // demonstration, so there is no Look up. Pin the reader's controls and each paragraph, and their order: a stop more
+      // or less is red.
+      const stops = ['reader-english', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
       const visited = [];
       for (const stop of stops) {
         await page.keyboard.press('Tab');
