@@ -46,6 +46,10 @@ data. The first group is worth a slice of its own, because a learner meets it on
   `<title>` inside a drawing, `aria-valuetext`), a wrong number that is only read aloud, and クリア as a word. It also refuses two
   lists that would be right: one with a button named "Clear the filter", and one that writes "1 is" beside "2 are" inside a
   counter. The list on `claude/kanji-level-view` has none of these.
+- **L02 is not to be pinned before this is repaired** (Devin on #415, tried in the running app). In the Japanese look it also takes the
+  English word beside a number. That is needed as long as the Wall has no Japanese names for its steps, as on `next` today. Once
+  the Wall is Japanese (row R14), the Japanese look has to ask for the Japanese names alone. The test for the repair: a list whose
+  words stay English in Japanese comes out as false.
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 
