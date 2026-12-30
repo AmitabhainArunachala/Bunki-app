@@ -32,8 +32,9 @@ export const PARTS = [
     id: 'write-sheet',
     job: 'a sheet to write a kanji on',
     main: 'poster/poster-practice.mjs',
-    call: 'createPosterPractice({ host })',
+    call: 'practice.open(ch)',
     like: 'poster/poster-app.mjs',
+    not: 'outside the Wall: openPractice(ch), on what mountKanjiPoster gives back; createPosterPractice builds a second sheet',
   },
   {
     id: 'kanji-page',
@@ -54,6 +55,7 @@ export const PARTS = [
       'poster/poster-data.mjs',
       'poster/poster-games.mjs',
       `${M}kanji-doors.mjs`,
+      C,
     ],
   },
   {
@@ -76,8 +78,9 @@ export const PARTS = [
     id: 'take-apart',
     job: 'a kanji taken apart and put together by hand',
     main: 'living-world/lw-modal.mjs',
-    call: 'openLivingWorld({ text, word, host: livingWorldHost() })',
+    call: 'enterLiving({ text, word, opener })',
     like: C,
+    not: 'openLivingWorld is the inside of it and does not see that the learner has left the page',
     files: [
       'living-world/lw-data.mjs',
       'living-world/lw-gl.mjs',
@@ -100,14 +103,16 @@ export const PARTS = [
     main: `${M}learner.mjs`,
     call: 'kanjiLevelNumber(char)',
     like: `${M}library.mjs`,
+    not: 'for a word it is wordLevelNumber(word)',
   },
   // words
   {
     id: 'quick-look',
     job: 'the quick look at a touched word',
-    main: C,
-    call: 'showMini(span, token, onEntry, { focusEntry })',
-    like: `${M}word-entry.mjs`,
+    main: `${M}word-entry.mjs`,
+    call: 'openSlip(node, { anchor, from })',
+    like: C,
+    not: "showMini is the inside of it, for the reader alone: it lacks the word's identity, its Save and its sentence",
   },
   {
     id: 'word-page',
@@ -116,7 +121,7 @@ export const PARTS = [
     call: "go({ t: 'word', id })",
     like: C,
     files: [`${M}word-entry.mjs`, `${M}word-guide.mjs`],
-    not: 'renderCanonicalWordSheet draws the page inside go; calling it makes a second page',
+    not: 'the page the learner sees is renderWordNode in corridor.js, which go opens; renderCanonicalWordSheet is called by no screen',
   },
   {
     id: 'grammar-page',
@@ -140,6 +145,7 @@ export const PARTS = [
     call: 'dictionaryRowsForForm(form)',
     like: `${M}library.mjs`,
     files: ['dictionary-worker.js'],
+    not: 'the list is empty while the dictionary still loads: ask dictionaryAnsweredForm(form) first',
   },
   {
     id: 'examples',
@@ -206,6 +212,7 @@ export const PARTS = [
     main: `${M}read-selection.mjs`,
     call: 'installReadSelection({ })',
     like: `${M}voice-layer.mjs`,
+    not: 'the app does this once, for every screen; a new screen does nothing',
   },
   {
     id: 'effects',
@@ -214,6 +221,7 @@ export const PARTS = [
     call: 'loadMoments()',
     like: 'guided-session.mjs',
     files: ['living-world/lw-foley.mjs'],
+    not: 'it gives the small moving scenes with their sound; there is no call for a sound alone',
   },
   {
     id: 'talk',
@@ -235,10 +243,10 @@ export const PARTS = [
     id: 'answer',
     job: 'an answer to a card, and when the card comes back',
     main: C,
-    call: 'commitReviewAction(rv, item, produce)',
+    call: 'admitStandardGrade({ rv, item, key, skey, rating })',
     like: C,
     files: [`${M}srs-days.mjs`],
-    not: "createScheduler alone doesn't know the learner's own settings; the app's one scheduler is exported by corridor.js",
+    not: "commitReviewAction only saves and works out no date; createScheduler doesn't know the learner's own settings, the app's one scheduler is exported by corridor.js",
   },
   {
     id: 'study-day',
@@ -291,6 +299,7 @@ export const PARTS = [
     main: 'assessment-view.mjs',
     call: 'createAssessmentView({ })',
     like: C,
+    not: 'the app does this once; a second call makes a second paper',
   },
   // keeping
   {

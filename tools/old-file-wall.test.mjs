@@ -437,7 +437,21 @@ describe('the four walls', { timeout: 60_000 }, () => {
       'export const say = (box) => { box.innerHTML = `<audio autoplay src="a.mp3">`; };',
     ])
       expect(fallen(plant(code)), code).toContain('sound');
-    expect(fallen(plant('export const say = (seam, id) => seam.play(id);'))).not.toContain('sound');
+    for (const code of [
+      'export const say = (seam, id) => seam.play(id);',
+      "export const heard = (rows) => rows.filter((row) => row.kind === 'audio').length;",
+    ])
+      expect(fallen(plant(code)), code).not.toContain('sound');
+  });
+
+  it("5 and 6 fall in a new file even when it stands on the owner's line", () => {
+    const at = 'modules/second-brush.mjs';
+    const drawn = `// helps stroke-player.mjs with a kanji
+      export const draw = (path) => { path.style.strokeDasharray = path.getTotalLength(); };`;
+    expect(fallen(change({ [at]: drawn }))).toContain('strokes');
+    expect(
+      fallen(change({ [at]: 'export const say = (src) => new Audio(src).play();' })),
+    ).toContain('sound');
   });
 
   it('7 falls at a new file that is on no line of the parts list', () => {

@@ -23,7 +23,7 @@ import {
   treeOf,
   walkFunctions,
 } from './app-source.mjs';
-import { belongs, filesOf, partOf } from './app-parts.mjs';
+import { belongs, partOf } from './app-parts.mjs';
 import { missingFromCopy } from './learner-places.mjs';
 
 const K = ts.SyntaxKind;
@@ -111,7 +111,7 @@ const BUILDS = new Set(['createElement', 'append', 'innerHTML', 'replaceChildren
  * Walls 5 and 6. The app's best brush and its voices are parts anybody can call, and still a new page drew its kanji
  * with a plain line (30 December 2026). A named function counts for wall 5 when it lets a line draw itself (a path's
  * length or its dashes) in a file that speaks of kanji, and for wall 6 when it opens a player, a sound context or
- * the device's voice. The owners of these jobs (app-parts.mjs) don't count, so that they can be made better freely.
+ * the device's voice. The owners of these jobs, named below, don't count, so that they can be made better freely.
  * The walls don't see a second drawing inside a function that counts already, one on a canvas, one made by the
  * stylesheet alone, or a still kanji set as an outline.
  */
@@ -119,13 +119,15 @@ const DRAWS_ITSELF =
   /^(?:pathLength|getTotalLength|strokeDasharray|strokeDashoffset|stroke-dasharray|stroke-dashoffset)$/u;
 const DRAWS_IN_TEXT = /pathLength=|stroke-dash(?:array|offset)/u;
 const SOUNDS = /^(?:Audio|AudioContext|webkitAudioContext|SpeechSynthesisUtterance)$/u;
-const SOUND_ELEMENT = /^audio$|<audio\b/iu;
+const SOUND_ELEMENT = /<audio\b/iu;
 const OF_KANJI = /kanji|漢字|筆順|書き順/iu;
 const STROKES = 'modules/stroke-player.mjs';
 const VOICES = 'modules/voice-layer.mjs';
-const OWN_STROKES = new Set(filesOf(STROKES).map((file) => APP + file));
-const OWN_SOUND = new Set(
-  [VOICES, 'guided-moments.mjs', 'speak.js'].flatMap(filesOf).map((file) => APP + file),
+// By name and not from the list, or a new line there would open a hole here.
+const own = (names) => new Set(names.split(' ').map((file) => APP + file));
+const OWN_STROKES = own(`${STROKES} corridor-ink.js`);
+const OWN_SOUND = own(
+  `${VOICES} modules/voice-seam.mjs modules/voice-client.mjs modules/voice.mjs modules/live-voice-bridge.mjs guided-moments.mjs living-world/lw-foley.mjs speak.js speak-core.mjs`,
 );
 
 /** The signs that weigh, each with the one that says the same with the sides changed. */
@@ -212,6 +214,12 @@ function factsOf(tree) {
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       if (DRAWS_IN_TEXT.test(node.text)) fact.draws = true;
       if (SOUND_ELEMENT.test(node.text)) fact.sounds = true;
+      if (
+        node.text === 'audio' &&
+        ts.isCallExpression(node.parent) &&
+        node.parent.arguments[0] === node
+      )
+        fact.sounds = true;
     }
     if (ts.isPropertyAccessExpression(node)) {
       const field = node.name.text;
@@ -346,7 +354,7 @@ export const WALLS = [
   {
     name: 'word',
     counts: 'pages and panels for one word beside the quick look',
-    help: 'Open the quick look (showMini) or the word page instead.',
+    help: 'Open the quick look (openSlip) or the word page instead.',
     find: (files, start) =>
       functionsWhere(
         files,
