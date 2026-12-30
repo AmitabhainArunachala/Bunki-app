@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 18:13 UTC (31 December, 03:13 Japan time). This page is rewritten every round.
+Written 30 December 2026, 18:20 UTC (31 December, 03:20 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -11,19 +11,17 @@ Written 30 December 2026, 18:13 UTC (31 December, 03:13 Japan time). This page i
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
   since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 it should be 13; it is being measured.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00).
-- **At the gate:** nothing of this run.
-- **Three finished repairs may go on** (the coordinator's word, 18:03 UTC): they are no new building, so the stop does not hit them. `landing-check` and `studio-true` go up as drafts, `failing-scripts` after the studio's round is green.
-  The coordinator marks them ready and lands them only with the word of the session that gives it for repairs, which it has asked. Order: another session's #406, then `landing-check`, `studio-true`, `failing-scripts` last.
-  Their texts are ready on the lead's machine; their last heads must be up by 21:00 UTC.
-- **Finished or nearly finished, on their branches without a pull request.** They hold 33 rows. Each of them has to take in `next` once more: it is 246be281b now, with #405 and
+- **At the gate, both as drafts:** #409 `landing-check` (36785271e, checks alone: G04, L02, L03; lands first) and #408 `studio-true` (e03a5cd75; R03, R04 and L03's sentence). Their rounds began at 18:18 and 18:20 UTC.
+- **Three finished repairs may go on** (the coordinator's word, 18:03 UTC): they are no new building, so the stop does not hit them. The third is `failing-scripts` (T03, 04166ad84): it goes up as a draft when #408's round is green, and lands last.
+  The coordinator marks them ready and lands them only with the word of the session that gives it for repairs, which it has asked. The last heads must be up by 21:00 UTC. #409 and #408 should be ready by 20:00, so that a finding can still be repaired.
+- **L03 is won with #408 and pinned later:** its paper row waits until the repaired check of #409 is in `next`.
+- **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is 246be281b now, with #405 and
   the repairs of other sessions, and knows 390 unit test files, so the next change that adds one pins 391.
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
   | `kanji-wall-door` | c402f20a9 | D01, R16, P02 | everything local, two readers | three points of a reader (log, 14:01); the standstill in Safari's engine: nothing points to the door (log, 16:06) |
   | `kanji-waiting` | 84fe4842a | V01–V03 | whole loop, a reader, short check on this head | pictures anew |
-  | `kanji-landing-check` | 336c43a20 | checks alone: G04, L02 | 24 lists right and wrong, a reader | short check on the last commit |
-  | `kanji-studio-true` | d92e3fed3 | R03, R04, L03 | whole loop (its one red is repaired since), a reader | pinned number, today's `next`, short check |
   | `kanji-learn-row` | 5a9f2938c | D02 | in the whole loop of `kanji-page-doors`, a reader | WebKit |
   | `kanji-page-doors` | 20b1cf09f | D03 | whole loop, a reader twice | WebKit |
   | `kanji-page-forms` | 747ca4184 | R06, R09 | a reader on 9804173c5 | rows and browser tests on this head |
@@ -33,7 +31,7 @@ Written 30 December 2026, 18:13 UTC (31 December, 03:13 Japan time). This page i
   | `kanji-finder-levels` | 08b3de572 | L01, with `kanji-level-list` | 6,554 unit tests, L01 true | eight browser files, walk, a reader, pictures |
   | `kanji-review-card` | 607ec8b4f | R12a–c | whole loop, a reader | WebKit |
   | `kanji-papers` | ecd5e690e | P01, L04 | short list, a reader | today's `next`, short check |
-  | `kanji-failing-scripts` | af5e83a30 | T03 | short list, a reader | today's `next`, short check |
+  | `kanji-failing-scripts` | 04166ad84 | T03 | short list, a reader | short check on today's `next` (running) |
   | `kanji-wall-phone` | adf5ee09d | R13 | whole loop, a reader on an earlier head | the reader on the repairs, WebKit |
   | `kanji-wall-japanese` | 007aa0450 | R14 | short list, a reader on an earlier head | the reader on the repairs, whole loop, WebKit |
   | `kanji-level-view` | 142606952 | L02 | node tests | walls, lint, browser tests |
@@ -41,8 +39,8 @@ Written 30 December 2026, 18:13 UTC (31 December, 03:13 Japan time). This page i
 
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
-  - Lane A (each adds a test file): door → waiting → studio → learn-row → page-doors → page-forms → ties → entry → address.
-  - Lane B: landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
+  - Lane A (each adds a test file): door → waiting → learn-row → page-doors → page-forms → ties → entry → address.
+  - Lane B: [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers.
 - **What clashes with `next` 1ec224c68** (tried at 17:16, nothing changed): in every branch that holds the door only the two import lines at the top of `corridor.js` (keep the names of both sides) and the pinned number
   (390 now, plus the branch's own file). `landing-check`, `studio-true`, `failing-scripts` and #405 join cleanly; the studio still has to raise the number by its own file.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
