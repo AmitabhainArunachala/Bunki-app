@@ -1,7 +1,7 @@
 import { shapeLabelsFor, shapeHeading } from './shape-labels.mjs';
 import { shapeIndexFor } from './shape-families.mjs';
 import { shapeTails } from '../data/share_alike/shape-tails.mjs';
-import { refreshWordSheet, wordKanjiContext } from '../corridor.js';
+import { wordKanjiContext } from '../corridor.js';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 import { owns } from './host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
@@ -3096,7 +3096,7 @@ function renderKanjiNode(sheet, node) {
     renderKanjiCourseDoor,
     // the way to this kanji on the Wall: only where there is a Wall, and for a kanji that stands on it
     seeOnWall: !window.__CORRIDOR_BUNDLE__ && (D.wallChars?.size ? D.wallChars.has(node.id) || kkldOf(node.id) : D.kanji[node.id]?.kk)
-      ? () => openWall({ at: node.id, back: '#kanji-wall-door', redraw: () => refreshWordSheet(node) }) : null,
+      ? () => openWall({ at: node.id, back: '#kanji-wall-door' }) : null,
     renderStudyFold,
     kkldOf,
     kkldLine,
