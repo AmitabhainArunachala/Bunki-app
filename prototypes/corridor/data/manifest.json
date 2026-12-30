@@ -303,8 +303,8 @@
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
       "fileCount": 93,
-      "totalBytes": 70999488,
-      "poolSha256": "26e80cf8823a59b3f6e3365fabf2a179054b71e7bb3a16d443b41a0a3f8a32d0"
+      "totalBytes": 71000918,
+      "poolSha256": "46b06ff2dfd771d917d973c89b8ec22055121df9d0c290223ae036f205889cc0"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -863,8 +863,8 @@
         "sha256": "ccb9e322a7a3fd09bd5356ab045c24bb45bcf9eb620a5824af36d6002b46df7c"
       },
       "kanji-labels.mjs": {
-        "bytes": 24395,
-        "sha256": "4ed1a924f13dfa9904e178cbd2709451688f6c38e7f37a100f9011db8103ce66"
+        "bytes": 25825,
+        "sha256": "999bce18a47b9b997d66b21a81fa34df09171dcc3fb3e052eb5a48844c827ba3"
       },
       "kanji-structure.json": {
         "bytes": 43788,

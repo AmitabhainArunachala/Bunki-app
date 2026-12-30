@@ -3,6 +3,7 @@
  * grade, never a date. The app hands in everything it needs (modules/study-host.mjs learningRoom), so this file imports only the
  * loop and its map. */
 import { createLearningLoop } from './learning-loop.mjs';
+import { closeSenses } from './word-guide.mjs';
 import { abilityOf, createLearner, createLearningMap, itemOf, kindOf, loopRow } from './learning-map.mjs';
 
 const SITTING = 8; // steps before the room stops by itself; going on is a choice
@@ -116,7 +117,8 @@ export function makeQuestion(node, place, data, roll) {
       const mine = new Set([...labels.flatMap((m) => [...wordsOf(m)]), ...besideGloss(data, near, labels)]);
       fill(() => {
         const other = pick([...pick(near)].filter((x) => data.kanji[x]?.m && x !== c));
-        if (other && ![...wordsOf(data.kanji[other].m)].some((w) => mine.has(w))) offer(data.kanji[other].m);
+        const label = other && data.kanji[other].m;
+        if (label && ![...wordsOf(label)].some((w) => mine.has(w)) && !labels.some((m) => closeSenses(m, label))) offer(label);
       });
     }
   } else {
@@ -128,7 +130,8 @@ export function makeQuestion(node, place, data, roll) {
     const shape = (w) => w.replace(/[^ぁ-ゖァ-ヾー]/gu, '字');
     // and its meaning is put the same way: a verb among verbs, a remark in brackets among others, about as long
     const verb = (m) => /^to /u.test(m);
-    const form = (m) => (verb(m) !== verb(rec.m[0]) ? 0 : 2 + (/\(/u.test(m) === /\(/u.test(rec.m[0])) + (Math.abs(m.length - rec.m[0].length) <= 12));
+    const marks = (m) => `${/~/u.test(m)}${/\((?:humble|polite|honorific)/u.test(m)}`;
+    const form = (m) => (verb(m) !== verb(rec.m[0]) || marks(m) !== marks(rec.m[0]) ? 0 : 2 + (/\(/u.test(m) === /\(/u.test(rec.m[0])) + (Math.abs(m.length - rec.m[0].length) <= 12));
     const alike = (sameForm = false) => {
       let best = null;
       for (let i = 0; i < 80 && !(best?.score === 5); i += 1) {
@@ -143,7 +146,8 @@ export function makeQuestion(node, place, data, roll) {
     const wrongMeaning = () => {
       related ??= besideGloss(data, near, meanings);
       const other = alike(true);
-      return other?.m?.[0] && !related.has(plainGloss(other.m[0])) && ![...other.m, ...(other.also || [])].some((m) => [...wordsOf(m)].some((w) => senses.has(w))) ? other.m[0] : '';
+      return other?.m?.[0] && !related.has(plainGloss(other.m[0])) && ![...other.m, ...(other.also || [])].some((m) => [...wordsOf(m)].some((w) => senses.has(w))) &&
+        !rec.m.some((m) => closeSenses(m, other.m[0])) ? other.m[0] : '';
     };
     const said = asHiragana(rec.r);
     const { all, list } = rest(id);
@@ -155,8 +159,9 @@ export function makeQuestion(node, place, data, roll) {
       // the sound of another kanji; or another word of the same length; for a long word that has none, almost right
       const at = sounds && pick(sounds);
       const other = at && (all ? pick(own(at.char)) : pick(data.soundsIn(pick(near)) || [])?.said);
+      const tail = asHiragana(id.match(/[ぁ-ゖァ-ヶー]*$/u)[0]);
       const made = all && i > 120 ? misheard(said, roll) : other && roll() < 0.7 ? said.replace(at.said, other) : asHiragana(alike()?.r);
-      return made && !valid.has(heard(made)) && Math.abs([...made].length - [...said].length) <= 1 ? made : '';
+      return made && /^[ぁ-ゖー～]+$/u.test(made) && made.includes('～') === said.includes('～') && (made.endsWith(tail) || i > 220) && !valid.has(heard(made)) && Math.abs([...made].length - [...said].length) <= 1 ? made : '';
     };
     if (ability === 'reading') {
       right = said;

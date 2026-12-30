@@ -1000,21 +1000,33 @@ export function learnerGlosses(form, record, dict, source = null) {
 }
 
 const LESSON_LEAVES_OUT = new Set(['sl', 'net-sl', 'vulg', 'derog', 'arch', 'obs', 'rare', 'euph', 'joc', 'sens']);
+// Where neither the checked list nor the quick dictionary leads with the word a learner meets: [reading, meanings].
+const LESSON_OWN = new Map(Object.entries({
+  我: ['われ', ['I, oneself (literary)']], 退く: ['しりぞく', ['to retreat, to recede', 'to withdraw']], 一途: ['いちず', ['single-minded, wholehearted']],
+  一目: ['ひとめ', ['a glance, a look']], 生: ['なま', ['raw, fresh', 'live (of a broadcast)']], 数: ['かず', ['number, amount']],
+  一昨年: ['おととし', ['the year before last']], 主: ['おも', ['main, chief']], 素: ['もと', ['base, source', 'ingredient']], 一月: ['いちがつ', ['January']],
+  横切る: ['よこぎる', ['to cross (a road)']], 組む: ['くむ', ['to put together, to team up', 'to cross (legs)']], 広める: ['ひろめる', ['to spread, to make widely known']],
+  未来: ['みらい', ['future']], 書き取り: ['かきとり', ['dictation, kanji-writing practice']], 独立: ['どくりつ', ['independence']],
+  相当: ['そうとう', ['considerable, quite', 'equivalent to']], 妹: ['いもうと', ['(my) younger sister']], 娘: ['むすめ', ['daughter', 'young woman']], 息子: ['むすこ', ['son']],
+  居らっしゃる: ['いらっしゃる', ['to be, to come or to go (honorific)']], 練習: ['れんしゅう', ['practice, training']], 結婚: ['けっこん', ['marriage']],
+}));
 const sensesOf = (glosses) => [...new Set(String(glosses || '').replace(/ \([^()]*(?:\([^()]*\))?[^()]*\)/gu, (note) => (/[ぁ-ヿ一-鿿]/u.test(note) ? '' : note))
   .split(/;\s+(?![^(]*\))/u).map((s) => s.trim()).filter(Boolean))];
 /** A word as the lessons ask and teach it. The checked list (words.json) says how it is read and what it means; the quick
  * dictionary keeps one entry a spelling, often the rarer word (人 じん "-ian"), and speaks only where the list is silent.
- *   m         what may be shown, the everyday sense first      note  hon, hum or pol where the words themselves do not say so
- *   readings  every reading known here                         also  every meaning known here: none of them is a wrong answer */
+ *   m         what may be shown, the everyday sense first      note  hon or hum where the words themselves do not say so
+ *   readings  every reading known here                         also  every meaning known here: none of them is a wrong answer
+ * A row that names several words at once (回る、回す) is not a word, and is not asked. */
 export function lessonWord(id, rec, { dict, words, senseTags } = {}) {
-  if (!rec) return null;
+  if (!rec || /[;；、]/u.test(id)) return null;
   const core = dict && Object.hasOwn(dict, id) ? dict[id] : null;
   const row = words && Object.hasOwn(words, id) ? words[id] : null;
-  const listed = row?.g ? sensesOf(row.g) : [];
-  const sounds = String(row?.r || '').replace(/ \(する\)/gu, '').split('; ').filter(Boolean);
+  const [ownReading, ownSenses] = LESSON_OWN.get(id) || [];
+  const listed = ownSenses || (row?.g ? sensesOf(row.g) : []);
+  const sounds = String(row?.r || '').replace(/ ?\((?:する|な)\)/gu, '').split('; ').filter((x) => x && (!/～/u.test(x) || /～/u.test(id)));
   const raw = rec.m || [];
   // the list's readings of kana words are cut from verbs (さ for する) or put katakana into hiragana: such a word reads itself
-  const r = (listed.length && /\p{Unified_Ideograph}/u.test(id) && !sounds.includes(rec.r) && sounds[0]) || rec.r || '';
+  const r = ownReading || (listed.length && /\p{Unified_Ideograph}/u.test(id) && !sounds.includes(rec.r) && sounds[0]) || String(rec.r || '').replace(/\(な\)$/u, '');
   const tags = (core && core.r === rec.r && senseTags?.[id]) || [];
   const under = (i) => tags.find(([from, count]) => i >= from && i < from + count);
   const own = learnerGlosses(id, rec, dict);
@@ -1024,40 +1036,103 @@ export function lessonWord(id, rec, { dict, words, senseTags } = {}) {
     const fit = raw.filter((_, i) => { const t = under(i); return !t || !(t[4]?.length || t[2].some((x) => LESSON_LEAVES_OUT.has(x))); });
     m = fit.length ? fit : raw;
   }
-  const polite = (t) => ['hon', 'hum', 'pol'].find((x) => t?.[2].includes(x)) || '';
-  const note = !m[0] || /polite|honorific|humble/iu.test(m.join(' ')) || r !== rec.r ? ''
-    : listed.length || own !== raw ? (raw.length && raw.every((_, i) => polite(under(i))) ? polite(under(0)) : '') : polite(under(raw.indexOf(m[0])));
-  return { r, m, note, readings: [...new Set([...sounds, rec.r].filter(Boolean))], also: [...new Set([...m, ...listed, ...raw])] };
+  const manner = (t) => ['hon', 'hum'].find((x) => t?.[2].includes(x)) || '';
+  // the dictionary calls 父 humble; a learner only needs to know whose father it is
+  const note = !m[0] || /polite|honorific|humble|respectful|\((?:my|your|another|someone else)/iu.test(m.join(' ')) || r !== rec.r ? ''
+    : listed.length || own !== raw ? (raw.length && raw.every((_, i) => manner(under(i))) ? manner(under(0)) : '') : manner(under(raw.indexOf(m[0])));
+  return { r, m, note, readings: [...new Set([...sounds, r, rec.r].filter(Boolean))], also: [...new Set([...m, ...(row?.g ? sensesOf(row.g) : []), ...raw])] };
 }
 
 const LIGHT_ENGLISH = new Set(('a an the to of in on at by for from with into onto and or not no be is am are was were been being do does did done have has had it its this that these those ' +
-  'one ones someone something somebody sb sth etc esp usu e.g i.e as so than then there here my your his her our their you he she we they i me him them us what which who counter').split(' '));
-const PAST_ENGLISH = new Map(('go went gone|come came|see saw seen|eat ate eaten|drink drank drunk|buy bought|bring brought|think thought|catch caught|teach taught|sell sold|tell told|say said|make made|take took taken|give gave given|' +
-  'get got gotten|write wrote written|speak spoke spoken|break broke broken|wake woke woken|choose chose chosen|steal stole stolen|freeze froze frozen|know knew known|grow grew grown|throw threw thrown|blow blew blown|fly flew flown|' +
-  'draw drew drawn|show shown|begin began begun|sing sang sung|swim swam swum|ring rang rung|sink sank sunk|run ran|sit sat|stand stood|understand understood|find found|hold held|lose lost|leave left|feel felt|keep kept|sleep slept|' +
-  'meet met|send sent|spend spent|lend lent|build built|bend bent|hear heard|read reads|lie lay lain|lay laid|pay paid|fall fell fallen|rise rose risen|drive drove driven|ride rode ridden|hide hid hidden|bite bit bitten|forget forgot forgotten|' +
-  'wear wore worn|tear tore torn|bear bore borne|win won|hang hung|dig dug|stick stuck|strike struck|shine shone|shoot shot|fight fought|seek sought|become became|become becoming|forgive forgave forgiven|shake shook shaken|' +
-  'child children|person people|man men|woman women|foot feet|tooth teeth|mouse mice|life lives|leaf leaves|wife wives|knife knives|half halves|good better best|bad worse worst|far farther further|mom mother mum|dad father')
-  .split('|').flatMap((row) => { const [base, ...forms] = row.split(' '); return forms.map((form) => [form, base]); }));
-/** An English word without its endings, so that "stopped" is found in "to stop" and "studies" in "study". */
-function rootOf(word) {
-  let root = PAST_ENGLISH.get(word) || word;
-  for (let i = 0; i < 2; i += 1) root = root.replace(/(?:ing|ed|ies|es|s|ly|er|est|e|y)$/u, (end) => (root.length - end.length >= 3 ? '' : end));
-  return root.replace(/([b-df-hj-np-tv-z])\1$/u, '$1');
+  'one ones someone something somebody sb sth etc esp usu eg ie as so than then there here my your his her our their you he she we they i me him them us what which who whose ' +
+  'up out off down over away back about around through all any some very too more most get go come put take make give let set keep become counter').split(' '));
+const FORMS = ('go goes went gone going|come came coming|see saw seen|eat ate eaten|drink drank drunk|buy bought|bring brought|think thought|catch caught|teach taught|sell sold|tell told|say said|make made making|take took taken taking|give gave given giving|' +
+  'get got gotten getting|put putting|write wrote written|speak spoke spoken|break broke broken|wake woke woken|choose chose chosen choice|steal stole stolen|freeze froze frozen|know knew known|grow grew grown|throw threw thrown|blow blew blown|fly flew flown flies|' +
+  'draw drew drawn|show shown|begin began begun|sing sang sung|swim swam swum|ring rang rung|sink sank sunk|run ran|sit sat|stand stood|understand understood|find found|hold held|lose lost|leave left|feel felt|keep kept|sleep slept asleep|' +
+  'meet met|send sent|spend spent|lend lent|build built|bend bent|hear heard|lie lay lain lying|pay paid|fall fell fallen|rise rose risen|drive drove driven|ride rode ridden|hide hid hidden|bite bit bitten|forget forgot forgotten|' +
+  'wear wore worn|tear tore torn|bear bore borne|win won|hang hung|dig dug|stick stuck|strike struck|shine shone|shoot shot|fight fought|seek sought|become became|forgive forgave forgiven|shake shook shaken|sweep swept|lead led|feed fed|bind bound|weave wove woven|' +
+  'child children|person people|man men|woman women|foot feet|tooth teeth|mouse mice|leaf leaves|wife wives|knife knives|half halves|good better best|bad worse worst|far farther further|mom mother mum|dad father|die died dying dies dead death|live life lives alive living|' +
+  'strong strength|long length|high height|deep depth|wide width|two twins|gift given|use used using|tie tied tying|warm warmth|heavy weight|angry anger|hungry hunger|enter entrance entry|know knowledge|speak speech|believe belief|sell sale|lose loss|think thought|see sight|' +
+  'cheap inexpensive|rain rainy|happy happiness|busy busier busiest|easy easier easiest ease|satisfy satisfied satisfaction|complain complaint|explain explanation|receive receipt|succeed success|decide decision|descend descent|apologize apology|continue continuation|repeat repetition|describe description').split('|');
+const BASE_OF = new Map();
+for (const row of FORMS) { const all = row.split(' '); for (const form of all) BASE_OF.set(form, [...(BASE_OF.get(form) || []), all[0]]); }
+// endings that only look like endings
+const WHOLE_ENGLISH = new Set(('news thing king ring spring string wing during morning evening ceiling nothing anything bus gas this glasses summer corner number flower matter letter later other master paper water river winter dinner weather offer order tower ' +
+  'never shower cover center power former latter proper layer silver sister rather either after under never finger hunger anger danger member paper copper pepper butter rubber leather feather monster minister character computer interest forest rest test best nest west guest honest modest harvest request ' +
+  'need seed feed speed bed red hundred indeed station nation ration only family fly supply reply apply july early ugly silly jelly belly bully holy lily station mention motion portion lotion ability city quality quantity animal metal general special social hospital capital total').split(' '));
+const ENDINGS = [[/ies$/u, 'y'], [/ied$/u, 'y'], [/ier$/u, 'y'], [/iest$/u, 'y'], [/ily$/u, 'y'], [/iness$/u, 'y'], [/es$/u, ''], [/s$/u, ''], [/ed$/u, ''], [/ed$/u, 'e'], [/ing$/u, ''], [/ing$/u, 'e'], [/ly$/u, ''], [/er$/u, ''], [/er$/u, 'e'],
+  [/est$/u, ''], [/ness$/u, ''], [/ment$/u, ''], [/ation$/u, 'e'], [/ation$/u, 'ate'], [/ation$/u, ''], [/ion$/u, ''], [/ion$/u, 'e'], [/ful$/u, ''], [/al$/u, ''], [/al$/u, 'e'], [/ity$/u, ''], [/ity$/u, 'e'], [/ance$/u, ''], [/ence$/u, ''], [/ure$/u, 'e']];
+const basesKept = new Map();
+/** The words an English word may be a form of, itself among them: stopped → stop, studies → study, movement → move. */
+function basesOf(word) {
+  let bases = basesKept.get(word);
+  if (bases) return bases;
+  bases = new Set([word]);
+  const grow = (w, left) => {
+    for (const b of BASE_OF.get(w) || []) bases.add(b);
+    if (!left || WHOLE_ENGLISH.has(w) || /(?:ss|us|is)$/u.test(w)) return;
+    for (const [end, instead] of ENDINGS) {
+      if (!end.test(w)) continue;
+      const stem = w.replace(end, instead);
+      if (stem.length < 3) continue;
+      // each doubled consonant once: stopped → stop
+      for (const one of new Set([stem, stem.replace(/([bdgklmnprtvz])\1$/u, '$1')])) if (one.length > 2 && !bases.has(one)) { bases.add(one); grow(one, left - 1); }
+    }
+  };
+  grow(word, 2);
+  basesKept.set(word, bases);
+  return bases;
 }
 const englishOf = (text) => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[’'](?:s|re|ve|ll|d|m)?\b/gu, ' ').split(/[^a-z0-9]+/u).filter(Boolean);
-/** complain and complaint, satisfied and satisfaction */
-const kin = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a))) || (a.length > 6 && b.length > 6 && a.slice(0, 6) === b.slice(0, 6));
-/** Does this sentence's English speak of the sense that is taught? It has to share a word with it: 頭 "head" is no
- * help in a line about brains, and a wrong sense beside a word teaches worse than no sentence. */
+// different words that would meet in one base
+const APART = new Set(['mean meaning', 'meaning mean', 'state station', 'station state', 'import important', 'depart department', 'department depart', 'departure department', 'department departure', 'present presence']);
+const oneWord = (a, b) => a === b || (!APART.has(`${a} ${b}`) && [...basesOf(a)].some((x) => basesOf(b).has(x)));
+const keptEnglish = new Map();
+/** The words of a meaning, sense by sense, with what it only adds in brackets left out. */
+function sensesInEnglish(meaning) {
+  let senses = keptEnglish.get(meaning);
+  if (!senses) {
+    senses = String(meaning || '').replace(/\([^)]*\)/gu, ' ').split(/[;,]/u).map(englishOf).filter((w) => w.length);
+    keptEnglish.set(meaning, senses);
+  }
+  return senses;
+}
+/** Does this English speak of the sense that is taught? It has to share a word with it: 頭 "head" is no help in a line about
+ * brains, and a wrong sense beside a word teaches worse than no sentence. */
 export function sameSense(meaning, english) {
-  const sense = englishOf(String(meaning || '').replace(/\([^)]*\)/gu, ' '));
   const said = englishOf(english);
-  const heavy = sense.filter((w) => !LIGHT_ENGLISH.has(w)).map(rootOf);
-  // I, that, who: such a word has nothing but itself to be known by
-  if (!heavy.length) return sense.some((w) => w !== 'to' && w !== 'the' && w !== 'of' && said.includes(w));
-  const roots = said.filter((w) => !LIGHT_ENGLISH.has(w)).map(rootOf);
-  return heavy.some((w) => roots.some((r) => kin(w, r)));
+  return sensesInEnglish(meaning).some((sense) => {
+    const heavy = sense.filter((w) => !LIGHT_ENGLISH.has(w));
+    if (heavy.length) return heavy.some((w) => said.some((x) => !LIGHT_ENGLISH.has(x) && oneWord(w, x)));
+    // get up, put on, I, that: small words count only all together, one soon after the other
+    const small = sense.length > 1 ? sense.filter((w) => w !== 'to' && w !== 'the' && w !== 'a') : sense;
+    const from = small.length ? small : sense;
+    return said.some((_, at) => { let i = at; return from.every((w, n) => { const k = said.slice(i, n ? i + 3 : i + 1).findIndex((x) => oneWord(w, x)); if (k < 0) return false; i += k + 1; return true; }); });
+  });
+}
+const CLOSE_MEANINGS = ('die death perish|beauty beautiful lovely elegant graceful pretty handsome|begin start first beginning origin commence|end finish settle complete final last|stop halt cease|see look view watch gaze sight stare|store shop house|' +
+  'say talk speak tell story state mention word language speech|make create build construct manufacture produce craft|teach instruct instruction guide education lesson|large big great gigantic huge|small little tiny few slight|consider think thought idea|' +
+  'increase add grow|decrease reduce|need necessary require want desire wish|fear scary afraid dread terrible|sad sorrow grieve lament mourn melancholy|regret repent resent|angry anger indignant rage|hit strike beat attack|cut carve shave slice|' +
+  'fast quick swift rapid early sudden|road way route path street|high tall|wide broad spacious|rich wealth abundant plenty prosperity|poor scarce poverty|hot heat warm|cold cool chilly|old ancient former|bright clear light shine shining|dark dim darkness|' +
+  'house home residence building|child young infant youth|friend companion fellow colleague|choose select pick elect|give grant offer provide present donate|receive get accept obtain gain|hold grasp have possess own|carry transport convey|pull draw drag|push press|' +
+  'exchange change replace convert|separate divide part split|gather collect assemble group|connect join tie link unite|save rescue help assist aid support|praise honor respect revere esteem|win victory conquer|lose defeat|ill disease sick illness|' +
+  'strong firm solid hard sturdy tough|soft gentle tender|correct right just proper|bad evil wicked|good excellent fine superior|skill technique art talent|rule law standard regulation|inspect examine investigate check study|announce proclaim|plan scheme|sea ocean|' +
+  'smell stink scent odor stinky fragrant|kind type sort variety various|try attempt seek|ask question inquire request|write writing|join participate|go leave depart|return back|person man people human|town city village|money cash|work job labor employment|' +
+  'happy glad joy pleased delight pleasure|quiet silent calm peaceful|empty vacant|full fill|near close|far distant|all whole entire every|same equal|throw cast|pour flow|burn fire flame|wind breeze|rest break|sleep doze').split('|').map((row) => new Set(row.split(' ')));
+const closeKept = new Map();
+/** Could two meanings both be right? A shared word is enough, and so is a near synonym. Only ever used to drop a wrong answer. */
+export function closeSenses(a, b) {
+  const words = (m) => {
+    let all = closeKept.get(m);
+    if (!all) {
+      const heavy = [...new Set(sensesInEnglish(m).flat())].filter((w) => !LIGHT_ENGLISH.has(w));
+      const bases = new Set(heavy.flatMap((w) => [...basesOf(w)]));
+      closeKept.set(m, (all = { bases, groups: CLOSE_MEANINGS.flatMap((g, i) => ([...bases].some((w) => g.has(w)) ? [i] : [])) }));
+    }
+    return all;
+  };
+  const [x, y] = [words(a), words(b)];
+  return [...x.bases].some((w) => y.bases.has(w)) || x.groups.some((g) => y.groups.includes(g));
 }
 
 // Paint only after ranking, deduplication and the spelling/reading decision.

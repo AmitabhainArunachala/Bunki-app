@@ -1214,7 +1214,7 @@ function learningRoom() {
     leave: () => { render(); window.scrollTo(0, S.lessonsScroll || 0); }, // the list where the learner left it
     word: lessonWordOf,
     kanji: () => lessonKanji(D.kanji),
-    words: () => Object.entries(D.dict || {}).filter(([, rec]) => rec.k?.length).map(([w, rec]) => [w, Number(rec.jlpt?.slice(1)) || 0])
+    words: () => Object.entries(D.dict || {}).filter(([w, rec]) => rec.k?.length && !/[;；、]/u.test(w)).map(([w, rec]) => [w, Number(rec.jlpt?.slice(1)) || 0])
       .sort((a, b) => b[1] - a[1]).map(([w]) => w),
     // the ones with an English line first, then the shorter: the English stands there only once the answer is given
     // only those that use the word as it is taught (sameSense), and where it stands by itself: ビルディング in ブック・ビルディング is no building

@@ -33,7 +33,7 @@ const senseTags = json('dict').senseTags;
 const word = (id) =>
   Object.hasOwn(dict, id) ? lessonWord(id, dict[id], { dict, words: older, senseTags }) : null;
 const words = Object.entries(dict)
-  .filter(([, r]) => r.k?.length)
+  .filter(([w, r]) => r.k?.length && !/[;；、]/u.test(w)) // as the app hands them over: a row of several words is none
   .map(([w, r]) => [w, Number(r.jlpt?.slice(1)) || 0])
   .sort((a, b) => b[1] - a[1])
   .map(([w]) => w);
@@ -600,12 +600,20 @@ describe('exactly one right answer', () => {
     expect(word('居る').m[0]).toBe('to be, to exist (of people, animals)');
     expect(word('そっち').m[0]).toBe('that way; there (near you)');
     expect(said('勉強')).toEqual(['べんきょう', 'study']);
+    // where the list itself leads with the rarer word, or with a damaged line
+    expect(said('我')).toEqual(['われ', 'I, oneself (literary)']);
+    expect(said('生')).toEqual(['なま', 'raw, fresh']);
+    expect(said('数')).toEqual(['かず', 'number, amount']);
+    expect(said('横切る')).toEqual(['よこぎる', 'to cross (a road)']);
+    // a row that names two words is not a word
+    expect(word('回る、回す')).toBe(null);
     // the rarer reading is still no wrong answer
     expect(word('人').readings).toContain('じん');
     const list = Object.entries(dict).filter(([w, r]) => r.jlpt && older[w]?.g);
     expect(list.length).toBeGreaterThan(4200);
     for (const [w] of list) {
-      expect(word(w).r, w).not.toMatch(/する\)/u);
+      if (!word(w)) continue;
+      expect(word(w).r, w).not.toMatch(w.includes('～') ? /する\)/u : /[～()]/u);
       expect(word(w).m.join(' '), w).not.toMatch(/[ぁ-ヿ一-鿿]/u);
     }
   });
@@ -651,6 +659,20 @@ describe('exactly one right answer', () => {
   it('does not cut a word that is read as a whole', () => {
     for (const w of ['上手', '一人', '二人', '友達']) expect(map.soundsIn(w), w).toBe(null);
   });
+  it('takes no near synonym as a wrong answer, and lets no ending or mark give the right one away', () => {
+    const near = [
+      ['死', /^Die/u],
+      ['始', /^(Origin|First)/u],
+      ['見', /Look|View/u],
+    ];
+    for (const [c, taboo] of near)
+      for (const o of offered(ask(`kanji:${c}@meaning`, 'plain', known, 200)))
+        if (o !== kanji[c].m) expect(o, c).not.toMatch(taboo);
+    for (const o of offered(ask('word:教える@reading', 'plain', known)))
+      expect(o).toMatch(/える$/u);
+    for (const o of offered(ask('word:番号@reading', 'plain', known, 200)))
+      expect(o).not.toMatch(/～/u);
+  });
   it('gives a verb wrong answers that are verbs', () => {
     let alike = 0;
     const rows = ask('word:入る@meaning', 'plain', known);
@@ -665,6 +687,23 @@ describe('exactly one right answer', () => {
     expect(sameSense('complaint', 'Don’t complain.')).toBe(true);
     expect(sameSense('I, me', 'My room is small, but I like it.')).toBe(true);
     expect(sameSense('to do', '')).toBe(false);
+    for (const [sense, line] of [
+      ['strong', 'He has the strength.'],
+      ['to lie down', 'She is lying on the bed.'],
+      ['to get up, to wake up', 'I got up at six.'],
+      ['satisfaction', 'He was satisfied.'],
+    ])
+      expect(sameSense(sense, line), sense).toBe(true);
+    for (const [sense, line] of [
+      ['station', 'His physical state is good.'],
+      ['car', 'Take care!'],
+      ['flower', 'The river flows south.'],
+      ['store', 'It is a long story.'],
+      ['to put on', 'Put it away.'],
+      ['to get up, to wake up', 'He got angry and gave up.'],
+      ['important', 'They import oil.'],
+    ])
+      expect(sameSense(sense, line), sense).toBe(false);
   });
   it('a kanji standing alone is not asked with its own other readings', () => {
     const own = ['ひと', 'にん', 'じん'];
