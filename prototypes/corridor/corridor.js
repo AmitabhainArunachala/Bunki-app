@@ -21501,6 +21501,7 @@ function renderKanjiCourse(main) {
   main.append(button('kanji-course-retake', '最初から試す', 'Try the full unit again', () => start('check')));
   courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy: learningEnrollmentPending.has(visit),
     inReview: (id) => S.taken.some((row) => row.t === 'kanji' && row.id === id && !savedItemNeedsStart(row)),
+    resting: (id) => owns(S.suspended, srsKey('kanji', id)), refused: () => showReaderToast(placeFailureWords()),
     add: (nodes) => commitLearningEnrollment(visit, nodes, current) });
 }
 /** A lesson's word as its page prints it, with what its speaker says (voice-layer.mjs, lesson-word): the readings the lesson

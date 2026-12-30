@@ -70,9 +70,10 @@ export function courseUnitScore(main, { visit, result, el, tx }) {
 }
 
 /** The foot of a finished unit of the kanji course: one press puts its kanji into Review, and a door leads to each
- * kanji's page. `inReview` says whether a kanji is there already; `add` puts all the others there in one write, so that
- * either all of them are in or none. Nothing goes there without the press. */
-export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy, inReview, add }) {
+ * kanji's page. `inReview` says whether a kanji is there already, also one that the learner lets rest (`resting`); `add`
+ * puts all the others there in one write, so that either all of them are in or none, and `refused` tells the learner when
+ * that failed. Nothing goes there without the press. */
+export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy, inReview, resting, add, refused }) {
   const all = unit.targets.length;
   const left = unit.targets.filter((target) => !inReview(target.kanji));
   const n = left.length;
@@ -83,13 +84,18 @@ export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCou
         const added = await add(left.map((target) => ({ t: 'kanji', id: target.kanji, from: null })));
         // the screen was drawn again: a keyboard stands on what is there now
         const now = document.getElementById(added ? 'kanji-course-in-review' : 'kanji-course-review');
-        if (now && !added) host.say('保存できませんでした。もう一度試してください。', 'Could not save. Please try again.');
+        if (now && !added) refused();
         now?.focus({ preventScroll: true });
       }, visit.saved ? 'take' : 'chip');
     offer.disabled ||= busy;
     main.append(offer);
   } else {
-    const line = el('p', 'gloss', tx(`${all} 字とも復習に入っています。`, `All ${all} kanji are in Review.`));
+    const rest = unit.targets.filter((target) => resting(target.kanji)).length;
+    const asked = all - rest;
+    const line = el('p', 'gloss', !rest ? tx(`${all} 字とも復習に入っています。`, `All ${all} kanji are in Review.`)
+      : !asked ? tx(`${all} 字とも休み中です。`, `All ${all} kanji are resting.`)
+        : tx(`${asked} 字は復習に入っていて、${rest} 字は休み中です。`,
+          `${asked} kanji ${asked > 1 ? 'are' : 'is'} in Review, ${rest} ${rest > 1 ? 'are' : 'is'} resting.`));
     line.id = 'kanji-course-in-review';
     line.tabIndex = -1;
     line.setAttribute('role', 'status');
