@@ -148,6 +148,9 @@ html[data-poster-open='1'] body:not([data-view='drift']) #bunki-poster-root {
   z-index: 46;
   bottom: calc(var(--primary-tabs-height, 60px) - 1px);
 }
+/* The page under the Wall stays where the learner left it: no finger, wheel or key moves it, wherever it begins (on the
+ * tabs below the Wall, over the head of the lifted view). The app's dialogs hold the page in the same way. */
+html[data-poster-open='1'] body:not([data-view='drift']) { overflow: hidden; }
 /* From 900 px up a page's head prints the sign of the look, above everything. The Wall covers that head. */
 html[data-poster-open='1'] body:not([data-view='drift']) #bunki-look-seal { display: none !important; }
 /* Where no tabs stand (over a card in a review) it covers the whole phone: nothing of the card can be pressed under it. */
