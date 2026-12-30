@@ -155,6 +155,24 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     assert.deepEqual(read(), english);
   });
 
+  test('the way out to the sky says へ戻る as large as kanji that can be pressed have to be', () => {
+    const out = () => root.querySelector('[data-el="out-name"]');
+    const large = () => out().classList.contains('kp-back-k'); // 18 px in the head, like the mark beside it
+    wall.close();
+    wall.open();
+    assert.deepEqual([out().textContent, large()], ['Sky', false]);
+    wall.close();
+    document.body.classList.remove('ui-bi');
+    wall.open();
+    try {
+      assert.deepEqual([out().textContent, large()], ['へ戻る', true]);
+    } finally {
+      wall.close();
+      document.body.classList.add('ui-bi');
+      wall.open();
+    }
+  });
+
   test('a filter is shown in Japanese and keeps the English name that a practice mark is kept under', () => {
     try {
       speak('ja');

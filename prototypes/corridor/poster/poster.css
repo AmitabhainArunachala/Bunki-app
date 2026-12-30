@@ -509,6 +509,11 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-levels-seat b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .kp-level-name { flex: none; width: 3.2em; font-family: var(--kp-serif); font-size: 18px; font-weight: 600; }
 .kp-level-tiers { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--kp-ink-soft); }
+.kp-level-now { white-space: nowrap; }
+@media (max-width: 340px) {
+  .kp-levels-seat .kp-pop-item { gap: 8px; padding-inline: 8px; }
+  .kp-level-tiers { column-gap: 7px; }
+}
 
 /* === SUB-RIBBON: MULTI-FILTER CHIPS + SLICE PROGRESS + CLICKABLE COLOR LEGEND === */
 .kp-ribbon {

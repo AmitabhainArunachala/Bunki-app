@@ -158,7 +158,10 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     strong: { kept: true, started: true, servableDue: false, srs: card(60, 60) },
     growing: { kept: true, started: true, servableDue: false, srs: card(8, 8) },
     learning: { kept: true, started: true, servableDue: false, srs: card(1, 1) },
+    // the day of these has come: each keeps the step it had, and is counted as due beside it
     due: { kept: true, started: true, servableDue: true, srs: card(60, -1) },
+    dueGrowing: { kept: true, started: true, servableDue: true, srs: card(8, -1) },
+    dueLearning: { kept: true, started: true, servableDue: true, srs: card(1, -1) },
     // in Review and never answered, and resting: both stand among those that are being learned
     fresh: { kept: true, started: true, servableDue: false, srs: null },
     resting: { kept: true, started: true, servableDue: true, suspended: true, srs: card(60, -1) },
@@ -166,7 +169,15 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     saved: { kept: true, started: false, srs: null },
     none: { kept: false, started: false, srs: null },
   };
-  const COUNTED = { fresh: 'learning', resting: 'learning', saved: null, none: null };
+  const COUNTED = {
+    due: 'strong',
+    dueGrowing: 'growing',
+    dueLearning: 'learning',
+    fresh: 'learning',
+    resting: 'learning',
+    saved: null,
+    none: null,
+  };
   const kinds = Object.keys(STANDS);
   const kanji = [...'一七三上下中九二五人休先入八六円出力十千口右名四土夕大天女子字学小山'];
   const standing = new Map(
@@ -203,12 +214,42 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
         if (!tier) continue;
         truth.review += 1;
         truth[tier] += 1;
+        if (kind.startsWith('due')) truth.due += 1;
       }
       assert.deepEqual(counts, truth, id);
-      assert.equal(counts.due + counts.learning + counts.growing + counts.strong, counts.review);
+      assert.equal(counts.learning + counts.growing + counts.strong, counts.review);
       met += counts.review;
     }
     assert.ok(met > 10);
+  });
+
+  test('when days pass without an answer, only the number of those that are due changes', () => {
+    // the app's own answer, given on a later day: a kanji can be served once its day has come
+    let today = Date.now();
+    const later = buildPosterData({
+      getAllKanji: () =>
+        Object.fromEntries(
+          kanji.map((c) => [
+            c,
+            { c, m: 'ink', rad: 1, st: 3, kr: 1, on: ['イチ'], parts: [], kk: '9級' },
+          ]),
+        ),
+      getKanjiStanding: (ch) => {
+        const one = STANDS[standing.get(ch).kind];
+        const due = one.started && !one.suspended && Date.parse(one.srs?.due) <= today;
+        return { ...one, servableDue: due };
+      },
+    });
+    const counted = () => {
+      later.syncSrs();
+      return later.levelCounts().find(({ id }) => id === '9級').counts;
+    };
+    const { due, ...steps } = counted();
+    today += 90 * DAY;
+    const { due: dueLater, ...stepsLater } = counted();
+    assert.deepEqual(stepsLater, steps);
+    assert.ok(steps.strong > 0 && steps.growing > 0);
+    assert.ok(dueLater > due, `${dueLater} after ${due}`);
   });
 
   const list = () => el('levels');

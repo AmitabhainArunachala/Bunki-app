@@ -2276,10 +2276,10 @@ export async function mountKanjiPoster(host) {
       row.innerHTML = `
         <span class="kp-level-name" lang="ja">${id}</span>
         <span class="kp-pop-item-col">
-          <span>${said(`${of('total')} kanji · ${of('review')} in Review`, `${of('total')}字・復習中 ${of('review')}`)}</span>
+          <span>${said(`${of('total')} kanji · <span class="kp-level-now">${of('review')} in Review, ${of('due')} due</span>`, `${of('total')}字・復習中 ${of('review')}・復習の時期 ${of('due')}`)}</span>
           <span class="kp-level-tiers">${said(
-            `<span>Due ${of('due')}</span> <span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
-            `<span>復習の時期 ${of('due')}</span> <span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
+            `<span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
+            `<span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
           )}</span>
         </span>
       `;
@@ -4398,6 +4398,7 @@ export async function mountKanjiPoster(host) {
     el('out-mark')?.classList.toggle('is-hidden', !sky);
     const out = el('out-name');
     if (out) out.textContent = sky ? said('Sky', 'へ戻る') : english ? 'Back' : '戻る';
+    out?.classList.toggle('kp-back-k', !english); // kanji that can be pressed, as large as the mark in its place
     out?.parentElement?.setAttribute('title', sky ? said('Return to Bunki Living Sky (Esc)', '宙へ戻る（Esc）')
       : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
     if (!restoring) {
