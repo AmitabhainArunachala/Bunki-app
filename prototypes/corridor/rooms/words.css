@@ -1263,8 +1263,8 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
 }
 /* the one sheet of washi the page is printed on (depth.css 21) is a sticky layer: in the grid it spans every column and takes no row */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * min(var(--word-gutter), 19px)); } /* the paper is as wide as a kanji page's, so the same printed sky stands beside both (2026-12-16) */
-/* `#sheet[id]:not(br) > … ~`: a word's page, asked without :has() and at the same weight, since :has() that ends in any element restyles the whole app in Chromium (tools/has-rules-stay-small.test.mjs) */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :where(h2.headword, .sheet-bar, .scale-thread), html:not(#\#):not(#\#):not(#\#) #sheet[id]:not(br) > :where(h2.headword) ~ * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
+/* `#sheet[id]:not(br) > … ~`: a word's page, asked without :has() and at the same weight, since :has() that ends in any element restyles the whole app in Chromium (tools/has-rules-stay-small.test.mjs). What can stand before the word is named: the bar, the cord, the listen mark with its note, a library item's line */
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :where(h2.headword, .sheet-bar, .scale-thread, .voice-say, .voice-note, p.eyebrow), html:not(#\#):not(#\#):not(#\#) #sheet[id]:not(br) > :where(h2.headword) ~ * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
 /* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
@@ -1632,6 +1632,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door > * { min-widt
 /* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
    Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
    so the parts join into one sheet and their rows keep the page's own width. Sources stand on the ground below it. */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow, .voice-note),
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet[id]:not(br) > :where(h2.headword) ~ :not(h2.headword, .voice-say, p.reading, p.word-lead, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
   border-inline: var(--space-4) solid var(--tone-raised);
   background-color: var(--tone-raised);
