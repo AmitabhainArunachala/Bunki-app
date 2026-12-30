@@ -149,6 +149,8 @@ export function phoneColumns(vw, cell, gap, padX) {
 }
 
 export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
+  // the one helper of the Wall for its two languages (poster-app.mjs)
+  const said = callbacks.said || ((en) => en);
   const canvas = document.createElement('canvas');
   canvas.className = 'kp-canvas';
   canvas.setAttribute('role', 'application');
@@ -405,13 +407,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       for (const p of it.parts) {
         if (p !== focus && dataRef.byChar.has(p)) {
           const pIt = dataRef.byChar.get(p);
-          relationMap.set(p, { kind: 'part-in', label: `part of ${focus}`, reading: pIt?.reading || '', sub: pIt?.meaning || '', color: vividColor('radical') });
+          relationMap.set(p, { kind: 'part-in', label: `part of ${focus}`, labelJa: `「${focus}」の部品`, reading: pIt?.reading || '', sub: pIt?.meaning || '', color: vividColor('radical') });
         }
       }
       // 2) Kanji visually CONTAINING this kanji as a building block
       for (const hostIt of (it.usedAsPartIn || [])) {
         if (hostIt.char !== focus && !relationMap.has(hostIt.char)) {
-          relationMap.set(hostIt.char, { kind: 'part-out', label: `uses ${focus}`, reading: hostIt.reading || '', sub: hostIt.meaning || '', color: vividColor('part') });
+          relationMap.set(hostIt.char, { kind: 'part-out', label: `uses ${focus}`, labelJa: `「${focus}」を含む`, reading: hostIt.reading || '', sub: hostIt.meaning || '', color: vividColor('part') });
         }
       }
     }
@@ -426,10 +428,16 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     sheetMode = mode;
     scaleBy = scaleMetric || 'freq';
     if (paperStock) paper = paperStock;
+    canvas.setAttribute('aria-label', said('Interactive Japanese Kanji Broadsheet', '漢字の一覧表。漢字を押すと詳細が開きます'));
     sheet.titleJa = titleJa || '常用漢字一覧表';
     sheet.subtitle = subtitle || '';
 
-    const nonEmptyGroups = groups.filter((g) => g.items.length > 0);
+    const nonEmptyGroups = groups.filter((g) => g.items.length > 0).map((g) => ({
+      ...g,
+      title: said(g.title, g.titleJa ?? g.title),
+      sub: said(g.sub, g.subJa ?? g.sub),
+      shortMark: said(g.shortMark, g.shortMarkJa ?? g.shortMark),
+    }));
     const totalItems = nonEmptyGroups.reduce((acc, g) => acc + g.items.length, 0);
     const isWall = mode === 'wall';
     const isScale = mode === 'scale';
@@ -502,34 +510,34 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       if (scaleBy === 'freq') {
         const sorted = [...flatAll].sort((a, b) => a.freqRank - b.freqRank);
         scaleGroups = [
-          { title: 'TIER 1 · TOP 100 MOST ESSENTIAL KANJI (3× SIZE · ~45% OF ALL JAPANESE TEXT)', items: sorted.filter((x) => x.freqRank <= 100) },
-          { title: 'TIER 2 · CORE 101–400 EVERYDAY KANJI (2.1× SIZE)', items: sorted.filter((x) => x.freqRank > 100 && x.freqRank <= 400) },
-          { title: 'TIER 3 · FLUENT 401–1,000 KANJI (1.35× SIZE)', items: sorted.filter((x) => x.freqRank > 400 && x.freqRank <= 1000) },
-          { title: 'TIER 4 · COMPLETE 1,001+ KANJI (0.85× SIZE)', items: sorted.filter((x) => x.freqRank > 1000) },
+          { title: said('TIER 1 · TOP 100 MOST ESSENTIAL KANJI (3× SIZE · ~45% OF ALL JAPANESE TEXT)', '上位100字（3倍）'), items: sorted.filter((x) => x.freqRank <= 100) },
+          { title: said('TIER 2 · CORE 101–400 EVERYDAY KANJI (2.1× SIZE)', '101〜400位（2.1倍）'), items: sorted.filter((x) => x.freqRank > 100 && x.freqRank <= 400) },
+          { title: said('TIER 3 · FLUENT 401–1,000 KANJI (1.35× SIZE)', '401〜1,000位（1.35倍）'), items: sorted.filter((x) => x.freqRank > 400 && x.freqRank <= 1000) },
+          { title: said('TIER 4 · COMPLETE 1,001+ KANJI (0.85× SIZE)', '1,001位から（0.85倍）'), items: sorted.filter((x) => x.freqRank > 1000) },
         ].filter((g) => g.items.length);
         multFn = (it) => (it.freqRank <= 100 ? 2.75 : it.freqRank <= 400 ? 1.95 : it.freqRank <= 1000 ? 1.32 : 0.85);
         badgeFn = (it) => (it.freqRank <= 400 ? `#${it.freqRank}` : '');
       } else if (scaleBy === 'words') {
         const sorted = [...flatAll].sort((a, b) => b.wordCount - a.wordCount || a.freqRank - b.freqRank);
         scaleGroups = [
-          { title: 'POWERHOUSE KANJI · 60+ EVERYDAY COMPOUND WORDS EACH (3× SIZE)', items: sorted.filter((x) => x.wordCount >= 60) },
-          { title: 'HIGH-LEVERAGE KANJI · 25–59 COMPOUND WORDS (2× SIZE)', items: sorted.filter((x) => x.wordCount >= 25 && x.wordCount < 60) },
-          { title: 'EVERYDAY KANJI · 8–24 COMPOUND WORDS (1.3× SIZE)', items: sorted.filter((x) => x.wordCount >= 8 && x.wordCount < 25) },
-          { title: 'SPECIALIZED & RARE KANJI · 0–7 WORDS (0.85× SIZE)', items: sorted.filter((x) => x.wordCount < 8) },
+          { title: said('POWERHOUSE KANJI · 60+ EVERYDAY COMPOUND WORDS EACH (3× SIZE)', '熟語が60語以上の漢字（3倍）'), items: sorted.filter((x) => x.wordCount >= 60) },
+          { title: said('HIGH-LEVERAGE KANJI · 25–59 COMPOUND WORDS (2× SIZE)', '熟語が25〜59語の漢字（2倍）'), items: sorted.filter((x) => x.wordCount >= 25 && x.wordCount < 60) },
+          { title: said('EVERYDAY KANJI · 8–24 COMPOUND WORDS (1.3× SIZE)', '熟語が8〜24語の漢字（1.3倍）'), items: sorted.filter((x) => x.wordCount >= 8 && x.wordCount < 25) },
+          { title: said('SPECIALIZED & RARE KANJI · 0–7 WORDS (0.85× SIZE)', '熟語が7語までの漢字（0.85倍）'), items: sorted.filter((x) => x.wordCount < 8) },
         ].filter((g) => g.items.length);
         multFn = (it) => (it.wordCount >= 90 ? 3.1 : it.wordCount >= 60 ? 2.6 : it.wordCount >= 25 ? 1.95 : it.wordCount >= 8 ? 1.32 : 0.85);
-        badgeFn = (it) => (it.wordCount >= 25 ? `${it.wordCount}w` : '');
+        badgeFn = (it) => (it.wordCount >= 25 ? said(`${it.wordCount}w`, `${it.wordCount}語`) : '');
       } else if (scaleBy === 'srs') {
         const rank = { due: 0, learning: 1, frontier: 2, growing: 3, mastered: 4, unseen: 5 };
         const sorted = [...flatAll].sort((a, b) => (rank[a.srsTier] ?? 9) - (rank[b.srsTier] ?? 9) || a.freqRank - b.freqRank);
         scaleGroups = [
-          { title: 'ACTION NOW · DUE & LEARNING IN YOUR STUDY RECORD (2.8× SIZE)', items: sorted.filter((x) => x.srsTier === 'due' || x.srsTier === 'learning') },
-          { title: 'READY TO UNLOCK · 1-STEP COMPOUNDING FRONTIER (2× SIZE)', items: sorted.filter((x) => x.srsTier === 'frontier') },
-          { title: 'GROWING & STRONG MEMORY (1.4× SIZE)', items: sorted.filter((x) => x.srsTier === 'growing' || x.srsTier === 'mastered') },
-          { title: 'UNEXPLORED HORIZON (0.85× SIZE)', items: sorted.filter((x) => x.srsTier === 'unseen') },
+          { title: said('ACTION NOW · DUE & LEARNING IN YOUR STUDY RECORD (2.8× SIZE)', '復習の時期・学習中（2.8倍）'), items: sorted.filter((x) => x.srsTier === 'due' || x.srsTier === 'learning') },
+          { title: said('READY TO UNLOCK · 1-STEP COMPOUNDING FRONTIER (2× SIZE)', '次のおすすめ（2倍）'), items: sorted.filter((x) => x.srsTier === 'frontier') },
+          { title: said('GROWING & STRONG MEMORY (1.4× SIZE)', '定着中・定着（1.4倍）'), items: sorted.filter((x) => x.srsTier === 'growing' || x.srsTier === 'mastered') },
+          { title: said('UNEXPLORED HORIZON (0.85× SIZE)', 'まだ見ていない漢字（0.85倍）'), items: sorted.filter((x) => x.srsTier === 'unseen') },
         ].filter((g) => g.items.length);
         multFn = (it) => (it.srsTier === 'due' ? 3.0 : it.srsTier === 'learning' ? 2.6 : it.srsTier === 'frontier' ? 2.0 : it.srsTier === 'growing' || it.srsTier === 'mastered' ? 1.4 : 0.85);
-        badgeFn = (it) => (it.srsTier === 'due' ? 'DUE' : it.srsTier === 'frontier' ? 'NEXT' : '');
+        badgeFn = (it) => (it.srsTier === 'due' ? said('DUE', '復習') : it.srsTier === 'frontier' ? said('NEXT', '次') : '');
       } else {
         scaleGroups = nonEmptyGroups.map((g) => ({ title: g.title, shortMark: g.shortMark, items: g.items, filterSpec: g.filterSpec }));
         multFn = (it) => (it.kr === 1 ? 2.8 : it.kr === 2 ? 2.3 : it.kr >= 3 && it.kr <= 6 ? 1.65 : it.isJoyo ? 1.05 : 0.78);
@@ -1549,19 +1557,19 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       c.fillStyle = paper.inkSoft;
       c.font = `500 8.5px ${SANS_STACK}`;
       c.textAlign = 'right';
-      c.fillText('BUNKI KANJI ARCHIVE', hx - 6, hy + 6.8);
+      c.fillText(said('BUNKI KANJI ARCHIVE', 'BUNKI 漢字一覧表'), hx - 6, hy + 6.8);
       c.restore();
     }
 
     if (sheetMode === 'scale') {
       // Self-explaining On-Paper Scale Legend matching the active scale metric (Frequency / Word Power / Grade / Mastery)!
       const scaleDesc = scaleBy === 'freq'
-        ? { head: 'TILE SIZE = REAL-WORLD FREQUENCY', body: '   大 Top 100 Essential (3×)   ·   中 Core 101–400 (2×)   ·   小 Fluent 401–1,000 (1.3×)   ·   細 1,001+ (0.85×)' }
+        ? { head: said('TILE SIZE = REAL-WORLD FREQUENCY', '字の大きさ＝出現頻度'), body: said('   大 Top 100 Essential (3×)   ·   中 Core 101–400 (2×)   ·   小 Fluent 401–1,000 (1.3×)   ·   細 1,001+ (0.85×)', '   大 上位100字（3倍）   ·   中 101〜400位（2倍）   ·   小 401〜1,000位（1.3倍）   ·   細 1,001位から（0.85倍）') }
         : scaleBy === 'words'
-        ? { head: 'TILE SIZE = COMPOUND WORD LEVERAGE', body: '   大 60+ Words Each (3×)   ·   中 25–59 Words (2×)   ·   小 8–24 Words (1.3×)   ·   細 0–7 Words (0.85×)' }
+        ? { head: said('TILE SIZE = COMPOUND WORD LEVERAGE', '字の大きさ＝熟語の数'), body: said('   大 60+ Words Each (3×)   ·   中 25–59 Words (2×)   ·   小 8–24 Words (1.3×)   ·   細 0–7 Words (0.85×)', '   大 60語以上（3倍）   ·   中 25〜59語（2倍）   ·   小 8〜24語（1.3倍）   ·   細 7語まで（0.85倍）') }
         : scaleBy === 'srs'
-        ? { head: 'TILE SIZE = YOUR STUDY FOCUS', body: '   大 Due / Learning Now (3×)   ·   中 Ready to Unlock Next (2×)   ·   小 Growing / Strong (1.4×)   ·   細 Horizon (0.85×)' }
-        : { head: 'TILE SIZE = SCHOOL GRADE PRIORITY', body: '   大 Grade 1–2 (2.6×)   ·   中 Grade 3–6 (1.65×)   ·   小 Secondary Jōyō (1.05×)   ·   細 Pre-1 / 1級 (0.78×)' };
+        ? { head: said('TILE SIZE = YOUR STUDY FOCUS', '字の大きさ＝復習の状況'), body: said('   大 Due / Learning Now (3×)   ·   中 Ready to Unlock Next (2×)   ·   小 Growing / Strong (1.4×)   ·   細 Horizon (0.85×)', '   大 復習の時期・学習中（3倍）   ·   中 次のおすすめ（2倍）   ·   小 定着中・定着（1.4倍）   ·   細 まだ見ていない（0.85倍）') }
+        : { head: said('TILE SIZE = SCHOOL GRADE PRIORITY', '字の大きさ＝学年'), body: said('   大 Grade 1–2 (2.6×)   ·   中 Grade 3–6 (1.65×)   ·   小 Secondary Jōyō (1.05×)   ·   細 Pre-1 / 1級 (0.78×)', '   大 小1・小2（2.6倍）   ·   中 小3〜小6（1.65倍）   ·   小 中学（1.05倍）   ·   細 準1級・1級（0.78倍）') };
       c.save();
       c.textBaseline = 'middle';
       c.textAlign = 'left';
@@ -1589,7 +1597,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.fillStyle = colorBy === 'funky' ? 'rgba(255,255,255,0.75)' : paper.inkMid;
         c.font = `600 13.5px ${SANS_STACK}`;
         c.textAlign = 'right';
-        c.fillText(`${b.count.toLocaleString()} kanji`, sheet.w - sheet.padX, b.y + 11);
+        c.fillText(said(`${b.count.toLocaleString()} kanji`, `${b.count.toLocaleString()}字`), sheet.w - sheet.padX, b.y + 11);
       }
       c.restore();
     }
@@ -1613,7 +1621,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     if (sheetMode === 'grouped') {
       for (const g of sheet.groups) {
         const r = g.headRect;
-        const lblRight = g.knownCount > 0 ? `${g.knownCount}/${g.count} in Review` : `${g.count}`;
+        const lblRight = g.knownCount > 0 ? said(`${g.knownCount}/${g.count} in Review`, `${g.count}字中${g.knownCount}字が復習中`) : `${g.count}`;
         c.font = `500 10px ${SANS_STACK}`;
         const rightW = c.measureText(lblRight).width + 10;
 
@@ -2228,8 +2236,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           c.textAlign = 'left';
           c.font = `600 ${anatPx}px ${MINCHO_STACK}`;
           c.fillStyle = isFunky ? '#73b0ff' : paper.accentAi;
-          const radCleanEn = String(it.radObj.en || it.radObj.jaName || '').split(/[\/,;]/)[0].trim();
-          const radLabel = `${it.radObj.displayChar} ${radCleanEn}`.trim();
+          const radName = said(it.radObj.en, it.radObj.jaName || it.radObj.jaBase) || it.radObj.jaName || '';
+          const radLabel = `${it.radObj.displayChar} ${String(radName).split(/[\/,;]/)[0].trim()}`.trim();
           c.fillText(fitText(radLabel, anatW), rx, gy0 + cw * 0.23);
 
           // Anatomy Line 2: Phonetic Sound Core OR Compact Unclipped Structure
@@ -2239,7 +2247,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           const shortShapeMap = { '1': 'L–R', '2': 'Top–Btm', '3': 'Wrap', '4': 'Solid' };
           const secLine = hasSound
             ? `音 ${it.phoneticCore} (${it.phoneticSound.split('・')[0]})`
-            : `${it.shapeMeta.mark} ${shortShapeMap[it.shapeId] || it.shapeMeta.short}`;
+            : `${it.shapeMeta.mark} ${said(shortShapeMap[it.shapeId] || it.shapeMeta.short, it.shapeMeta.shortJa)}`;
           c.fillText(fitText(secLine, anatW), rx, gy0 + cw * 0.365);
 
           // Compact orthogonal study note (or frequency rank when Study Layer is off)
@@ -2247,13 +2255,13 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
             c.font = `600 ${Math.max(11.0 / z, sz * 0.045)}px ${SANS_STACK}`;
             c.fillStyle = t.enrolled ? (t.isDue ? paper.accentShu : paper.accentGold) : paper.accentAi;
             const note = t.enrolled
-              ? (t.isDue ? '朱点 Due Now' : `蒔絵 ${t.item.srsTierMeta?.short || 'In Review'}`)
-              : `薄藍 in ${t.item.relatedWords?.strongestWord?.word || 'words'}`;
+              ? (t.isDue ? said('朱点 Due Now', '復習の時期') : said(`蒔絵 ${t.item.srsTierMeta?.short || 'In Review'}`, t.item.srsTierMeta?.shortJa || '復習中'))
+              : said(`薄藍 in ${t.item.relatedWords?.strongestWord?.word || 'words'}`, `「${t.item.relatedWords?.strongestWord?.word || 'ことば'}」で見た字`);
             c.fillText(fitText(note, anatW), rx, gy0 + cw * 0.475);
           } else if (it.freqRank <= 2500 && statStr === `${it.strokes}画`) {
             c.font = `500 ${Math.max(11.0 / z, sz * 0.044)}px ${SANS_STACK}`;
             c.fillStyle = inkSecondary;
-            c.fillText(`Freq #${it.freqRank}`, rx, gy0 + cw * 0.475);
+            c.fillText(said(`Freq #${it.freqRank}`, `頻度 ${it.freqRank}位`), rx, gy0 + cw * 0.475);
           }
 
           // Vertical right-edge Kenten triad (読 · 画 · 書) on Specimen Plate when practiced
@@ -2333,6 +2341,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
     for (const [ch, rel] of relationMap.entries()) {
       if (!rel.label) continue;
+      const name = said(rel.label, rel.labelJa ?? rel.label);
       const t = tileByChar.get(ch);
       if (!t || t.a < 0.5) continue;
       const sz = t.size || sheet.cell;
@@ -2342,7 +2351,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const shortSub = rel.sub && rel.sub.length > 18 ? `${rel.sub.slice(0, 17)}…` : (rel.sub || '');
 
       c.font = `700 ${fontPx}px ${MINCHO_STACK}`;
-      const lw = c.measureText(rel.label).width;
+      const lw = c.measureText(name).width;
       let rw = 0;
       if (showReading) {
         c.font = `600 ${rdPx}px ${MINCHO_STACK}`;
@@ -2386,7 +2395,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const midY = py + pillH * 0.52;
       c.font = `700 ${fontPx}px ${MINCHO_STACK}`;
       c.fillStyle = rel.color;
-      c.fillText(rel.label, px + padX, midY);
+      c.fillText(name, px + padX, midY);
 
       if (showReading) {
         c.font = `600 ${rdPx}px ${MINCHO_STACK}`;

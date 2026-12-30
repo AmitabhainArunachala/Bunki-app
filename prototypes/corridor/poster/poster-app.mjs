@@ -614,6 +614,7 @@ export async function mountKanjiPoster(host) {
   const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
     loadKanjiStructure: host.loadKanjiStructure,
     isEnglish: () => document.body.classList.contains('ui-bi'),
+    said,
     liftTop: () => {
       const bar = el('elev-bar');
       return bar.offsetTop + bar.offsetHeight + 5;
@@ -2864,10 +2865,13 @@ export async function mountKanjiPoster(host) {
 
     const groups = data.groupItems(renderList, state.orderBy);
     const titleJa = hasFilter
-      ? `漢字一覧表 · ${state.filters.map((f) => f.label).join(' × ')}`
+      ? `漢字一覧表 · ${state.filters.map(filterName).join(' × ')}`
       : `漢字一覧表（${scopeLabel(scope, pool.length, false)}字）`;
     const modeTag = state.sheetMode === 'scale' ? `SCALE · ${ordMeta.label.toUpperCase()}` : ordMeta.label.toUpperCase();
-    const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
+    const subtitle = said(
+      `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`,
+      `${renderList.length.toLocaleString()}字 · ${state.sheetMode === 'scale' ? '大小 · ' : ''}${ordMeta.labelJa} · ${colMeta.labelJa}`,
+    );
 
     canvasEngine.setLayout({
       data,
@@ -3375,8 +3379,16 @@ export async function mountKanjiPoster(host) {
   }
 
   // === PRACTICE-ONLY QUICK READING CHECK (Zero silent FSRS writes! Explicit "+ Start Review" offered after answer!) ===
+  /** The one helper for the Wall's two languages. */
   function said(en, ja) {
     return document.body.classList.contains('ui-bi') ? en : ja;
+  }
+  /** The name of a row of the Wall's tables (poster-data.mjs): `label` in English, `labelJa` in Japanese. */
+  function named(row, key = 'label') {
+    return said(row[key], row[`${key}Ja`] ?? row[key]);
+  }
+  function filterName(filter) {
+    return said(filter.label, data.filterNameJa?.(filter) ?? filter.label);
   }
   // Two readings are compared without regard to kana script, hyphens and dots.
   const normalizeReading = (v) => String(v ?? '').trim()

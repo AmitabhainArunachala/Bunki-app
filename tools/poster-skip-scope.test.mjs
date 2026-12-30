@@ -24,6 +24,8 @@ const logic = new vm.Script(
     section(app, 'followLevel', 'setFilter'),
     section(app, 'renderPoster', 'showDetail'),
     section(app, 'open', 'close'),
+    // the helper for the Wall's two languages, which the pieces above call
+    section(app, 'said', 'readingChoiceSet'),
     '({renderPoster,buildScopeMenu,buildFilterMenu,open,activePool})',
   ].join('\n'),
 );

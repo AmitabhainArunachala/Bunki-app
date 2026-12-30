@@ -604,4 +604,14 @@ export const ROWS = Object.freeze([
     arrive: { open: 'wall' },
     land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
+  {
+    id: 'wall-japanese',
+    ja: '漢字一覧表が日本語になりました',
+    en: 'In Japanese mode, the Wall is in Japanese',
+    lineJa: '並び順や色のメニュー、絞り込み、漢字の詳細、一覧表の見出しまで、日本語で読めます。漢字の英語の意味は、学ぶための内容なのでそのままです。',
+    lineEn: 'With Bunki in Japanese, the Wall’s menus, its headings and the panel of a kanji are now in Japanese. The English meanings stay, because they are what you study.',
+    go: '?skydir=star7&pl=wall-japanese',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
 ]);

@@ -67,4 +67,49 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
       document.body.classList.add('ui-bi');
     }
   });
+
+  // Names and codes that are written so in Japanese as well.
+  const NAMES = /\b(?:JLPT|N[1-5]|SKIP|KKLD|BUNKI|Esc|Shift)\b/gu;
+  const isEnglish = (text) => /[a-z]{2}/iu.test(String(text).replace(NAMES, ''));
+  const tables = await import('../prototypes/corridor/poster/poster-data.mjs');
+
+  test('every row of the Wall’s tables that names something in English names it in Japanese', () => {
+    let rows = 0;
+    for (const name of [
+      'RADICAL_REALMS',
+      'SCHOOL_GRADES',
+      'KANKEN_LEVELS',
+      'JLPT_LEVELS',
+      'SKIP_SHAPES',
+      'RADICAL_POSITIONS',
+      'SRS_TIERS',
+      'FREQ_BANDS',
+      'STROKE_BANDS',
+      'ORDER_MODES',
+      'COLOR_MODES',
+      'SCALE_METRICS',
+    ])
+      for (const row of tables[name])
+        for (const key of ['name', 'label', 'desc'])
+          if (row[key]) {
+            rows += 1;
+            const ja = row[`${key}Ja`];
+            assert.ok(ja, `${name} ${row.id}: ${key}`);
+            assert.ok(!isEnglish(ja), `${name} ${row.id}: ${ja}`);
+          }
+    assert.ok(rows > 90, `${rows}`);
+  });
+
+  test('in every order each group on the sheet has a Japanese heading beside its English one', () => {
+    const items = wall.data.items.slice(0, 400);
+    for (const { id } of tables.ORDER_MODES) {
+      const groups = wall.data.groupItems(items, id);
+      assert.ok(groups.length, id);
+      for (const group of groups) {
+        for (const text of [group.titleJa, group.subJa, group.shortMarkJa])
+          assert.ok(!isEnglish(text), `${id}: ${text}`);
+        assert.ok(group.titleJa, `${id}: ${group.title}`);
+      }
+    }
+  });
 }
