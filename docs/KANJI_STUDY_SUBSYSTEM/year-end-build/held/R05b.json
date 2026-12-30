@@ -1,0 +1,8 @@
+{
+  "row": "R05b",
+  "surface": "The Wall's reading drill, and the quick check on a kanji's panel: a reading found only after a wrong choice counts as missed, in the marks and in the number of right answers.",
+  "data": "The answers of this practice. No data file is read or changed.",
+  "action": "Choose a wrong reading first and then the right one; read the number of right answers at the end of the drill.",
+  "record": "The practice marks on this device (bunki-poster-practice-v1), as before: a missed reading now gets the mark \"retry\", which the writing studio already uses, where it got \"correct\". Older marks stay as they are. Nothing in the study record or its schedule changes.",
+  "test": "tools/poster-detail-practice.test.mjs and the row's own check, scripts/prototype/kanji-checks/R05b.mjs"
+}
