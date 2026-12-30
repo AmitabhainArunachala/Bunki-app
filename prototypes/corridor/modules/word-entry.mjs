@@ -375,7 +375,7 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
  * a word that was kept before and never started. Returns the card's key and what this press added, for its Undo: a card, or
  * the start of one; nothing where another press was first. */
 async function keepDraftWord(draft, keep, start = null) {
-  const id = String(draft?.surface || draft?.word || '').trim(), reading = String(draft?.reading || '').trim();
+  const id = draftWord(draft), reading = String(draft?.reading || '').trim();
   const refused = (say = '') => Object.assign(new Error('draft-word-not-kept'), { say });
   if (!id) throw refused();
   let node = wordSaveFacts({ s: id, b: id, r: reading, ...(draft.entrySeq ? { seq: draft.entrySeq } : {}) }).node;
@@ -409,25 +409,37 @@ function captureAddition(latest, patch, { t, id }) {
   } : null;
 }
 
-/** The card a checked card's wish kept, as that wish's Undo takes it back, or null: a card that was there before the wish,
- * one the learner has changed or answered since, or one that is gone already is not the wish's to take. Nor is it while
- * another wish for the same draft holds (two windows can each write one): the draft does not say whose card it is.
- * This wish's own Undo may be written already, where it was cut off before it reached the card. */
-function draftKeepToUndo(journal, cmdId) {
-  const entries = journal.readEntries();
-  const undone = (id) => entries.some((entry) => entry.type === 'undo' && entry.data?.targetCmdId === id);
-  const wish = entries.find((entry) => entry.type === 'draft-confirm' && entry.cmdId === cmdId);
-  const draftId = wish?.data?.draftId;
-  if (!draftId || wish.data.disposition === 'discard' || entries.some((entry) => entry !== wish &&
-      entry.type === 'draft-confirm' && entry.data?.draftId === draftId && !undone(entry.cmdId))) return null;
-  const addition = journal.readDrafts().find((draft) => draft?.draftId === draftId)?.addition;
-  const row = addition && S.taken.find((entry) => entry.t === 'word' && entry.id === addition.item.id);
-  const same = (a, b) => canonicalRecordJson(a ?? null) === canonicalRecordJson(b ?? null);
-  return row && same(row, addition.item) && same(S.srs[srsKey('word', row.id)], addition.schedule) ? { draftId, addition } : null;
+/** The word a card to check keeps (keepDraftWord). Several cards to check can name one word, and it has one card. */
+const draftWord = (draft) => String(draft?.surface || draft?.word || '').trim();
+
+/** What a press is at work on: the word, so that a Save on one card and the Undo of another wait for one another. */
+function pressOn(journal, { draftId, targetCmdId }) {
+  const id = draftId || (targetCmdId && journal.readEntries().find((entry) => entry.type === 'draft-confirm' && entry.cmdId === targetCmdId)?.data?.draftId);
+  return (id && draftWord(journal.readDrafts().find((draft) => draft?.draftId === id))) || id || targetCmdId;
 }
 
-/** The draft a wish was for: its Undo and a new press on it wait for one another. */
-const wishDraft = (journal, cmdId) => (cmdId && journal?.readEntries?.().find((entry) => entry.type === 'draft-confirm' && entry.cmdId === cmdId)?.data?.draftId) || null;
+/** The card a checked card's wish kept, as that wish's Undo takes it back, or null: a card that was there before the wish,
+ * one the learner has changed or answered since, or one that is gone already is not the wish's to take. Nor is it while
+ * another wish for the same word holds, from this card to check or another: the last of them takes what the first one kept,
+ * if that one still held when this wish was made. A word it found there from longer ago stays.
+ * This wish's own Undo may be written already, where it was cut off before it reached the card. */
+function draftKeepToUndo(journal, cmdId) {
+  const entries = journal.readEntries(), drafts = journal.readDrafts();
+  const undoneAt = (id) => entries.findIndex((entry) => entry.type === 'undo' && entry.data?.targetCmdId === id);
+  const wishes = entries.filter((entry) => entry.type === 'draft-confirm' && entry.data?.draftId && entry.data.disposition !== 'discard');
+  const wish = wishes.find((entry) => entry.cmdId === cmdId);
+  if (!wish) return null;
+  const draftOf = ({ data }) => drafts.find((draft) => draft?.draftId === data.draftId);
+  const id = draftWord(draftOf(wish));
+  const mates = wishes.filter((entry) => entry.data.draftId === wish.data.draftId || (id && draftWord(draftOf(entry)) === id));
+  if (mates.some((entry) => entry !== wish && undoneAt(entry.cmdId) < 0)) return null;
+  const same = (a, b) => canonicalRecordJson(a ?? null) === canonicalRecordJson(b ?? null);
+  for (const draft of mates.filter((entry) => entry === wish || undoneAt(entry.cmdId) > entries.indexOf(wish) || entry.data.draftId === wish.data.draftId).map(draftOf)) {
+    const addition = draft?.addition, row = addition && S.taken.find((entry) => entry.t === 'word' && entry.id === addition.item.id);
+    if (row && same(row, addition.item) && same(S.srs[srsKey('word', row.id)], addition.schedule)) return { draftId: draft.draftId, addition };
+  }
+  return null;
+}
 
 /** Undo of a checked card's wish. The record is asked first whether the card may go (`take` with true), then the journal
  * takes the wish back, and only then the card goes: a journal that cannot write changes nothing, and an Undo that is cut
@@ -1483,4 +1495,4 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, undoDraftWish, wishDraft, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, undoDraftWish, pressOn, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
