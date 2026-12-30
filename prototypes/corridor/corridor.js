@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { courseUnitFoot, courseUnitScore, hostKanjiDoors, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
+import { courseUnitFoot, courseUnitScore, hostKanjiDoors, kanjiSittingDone, openAtKanjiAddress, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
@@ -4791,6 +4791,7 @@ async function boot() {
     S.view = params.get('room');
     if (S.view === 'search') S.searchFrom = 'shelf';
   }
+  if (params.get('room') === 'kanji') S.view = 'dojo'; // the Wall opens over Learn (openAtKanjiAddress)
   // an opened report setup link waits in Settings for Set up; Back leads to Me
   if (reportRelayOffer) {
     S.view = 'me';
@@ -4997,6 +4998,7 @@ async function boot() {
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   if (!sharedBootDeferredRefs) bootKanjiPoster(pageLoads.signal);
+  openAtKanjiAddress(() => primaryTabs().map((tab) => tab.view));
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
   whenIdle(() => warmWordArt(pageLoads.signal), { after: 600, timeout: 2000 });
 }

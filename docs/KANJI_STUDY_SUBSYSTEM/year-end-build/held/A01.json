@@ -1,0 +1,8 @@
+{
+  "row": "A01",
+  "surface": "The address `?room=kanji`: the Kanji Wall over Learn.",
+  "data": "The Wall's own kanji, as before. No data file changed.",
+  "action": "Open the address, from the home screen or from a friend's message. The Wall stands with no press.",
+  "record": "Nothing is written.",
+  "test": "tools/kanji-address.test.mjs, the learner walk and scripts/prototype/kanji-checks/A01.mjs"
+}

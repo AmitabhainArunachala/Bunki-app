@@ -450,9 +450,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [390, 390],
-    replay: [3, 390],
-    export: [1, 390],
+    vitest: [391, 391],
+    replay: [3, 391],
+    export: [1, 391],
     e2e: [13, 13],
     'corpus-pytest': [16, 20],
     'reading-facets': [1, 1],
@@ -471,6 +471,7 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     'tools/day-articles-shelf.test.mjs',
     'tools/day-articles/day.test.mjs',
     'tools/journey-after-restore.test.mjs',
+    'tools/kanji-address.test.mjs',
     'tools/kanji-learn-row.test.mjs',
     'tools/kanji-page-doors.test.mjs',
     'tools/kanji-review-door.test.mjs',

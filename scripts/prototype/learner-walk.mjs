@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/** The learner walk: 27 checks that the built app does what a learner first asks of it.
+/** The learner walk: 29 checks that the built app does what a learner first asks of it.
  *
  * Walks a built site the way a learner does, in a headless browser at 390x844 (touch) and 1280x800 (mouse):
  * home, an article, a word's lookup, a kanji screen, the study cards, the Rajomon encounter, the tutor, the build
- * identity the app itself shows, the version in Settings and the shared study engine (10 checks at each size);
+ * identity the app itself shows, the version in Settings, the kanji address and the shared study engine (11 checks at each size);
  * then, at phone width, the backup export, each deck's backup and the import into a new browser (3), and what
  * makes a sound (4). It only looks and presses the app's own controls. No product code is changed, and every run
  * starts from an empty browser profile that is thrown away afterwards. Sound is recorded as "the app asked for
@@ -568,6 +568,35 @@ async function mainWalk(browser, device) {
     const voiceLine = (await words(page)).split(' | ').find((x) => /^声/.test(x)) || '';
     notes[`about-${device}`] = { version: text, settingsVoiceLine: voiceLine };
     return `Me → Settings → About this app: "${text}"`;
+  });
+
+  await check(session, 'kanji-address', '?room=kanji opens the Kanji Wall', async (row) => {
+    await page.goto(`${BASE}?room=kanji&ui=en`, { waitUntil: 'load' });
+    await page.waitForFunction(
+      () => {
+        const wall = document.querySelector(':root[data-poster-open] #bunki-poster-root');
+        const middle = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+        return !!wall && !!middle && wall.contains(middle);
+      },
+      null,
+      { timeout: 45000 },
+    );
+    await sleep(page, 1200);
+    row.shots.push(await shot(page, `kanji-address-${device}`));
+    const count = (
+      await page
+        .locator('#bunki-poster-root [data-act="scope-menu"], #bunki-poster-root .kp-head')
+        .first()
+        .innerText()
+    )
+      .replace(/\s+/g, ' ')
+      .slice(0, 120);
+    await press(page.locator('#bunki-poster-root [data-act="close"]').first());
+    await page.waitForFunction(
+      () =>
+        document.body.dataset.view === 'dojo' && !document.querySelector(':root[data-poster-open]'),
+    );
+    return `the Wall stands ("${count}"), and its way out leads to Learn`;
   });
 
   await check(

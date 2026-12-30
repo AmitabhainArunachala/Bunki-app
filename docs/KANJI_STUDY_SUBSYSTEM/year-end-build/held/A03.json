@@ -1,0 +1,8 @@
+{
+  "row": "A03",
+  "surface": "The same address without a network.",
+  "data": "What prototypes/corridor/sw.js already keeps for offline use. Nothing was added to that list for this row.",
+  "action": "Open the address with no network on a phone that has kept Bunki.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/A03.mjs"
+}

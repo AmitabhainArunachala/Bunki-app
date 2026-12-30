@@ -1,4 +1,4 @@
-/* global clearTimeout, document, setTimeout */
+/* global clearTimeout, document, history, location, MutationObserver, setTimeout, URL, window */
 /** The doors that lead from Bunki's own screens into the kanji module, and what a kanji sitting says when it is over.
  *
  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
@@ -28,6 +28,35 @@ export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
   wall.open({ at, onWallExit() { document.querySelector(back)?.focus({ preventScroll: true }); } });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
+}
+
+const LEARN_ROW = '[data-study-door="wall"]';
+/** The address `?room=kanji` opens the Wall over Learn, with no press. From then on the address says where the learner is, so
+ * that a reload shows the same place: the Wall, also while a page opened from it lies over it, or else the tab they went
+ * to. Any other start leaves the address alone. `tabs` gives the screens that have an address of their own. */
+export async function openAtKanjiAddress(tabs) {
+  const room = () => new URL(location.href).searchParams.get('room');
+  if (room() !== 'kanji') return;
+  await openWall({ back: LEARN_ROW });
+  const keep = () => {
+    const wall = document.documentElement.hasAttribute('data-poster-open');
+    if (!wall && document.getElementById('sheet')) return;
+    const { view } = document.body.dataset;
+    // the first screen has no name in the address; a room behind a tab keeps the tab's
+    const now = wall ? 'kanji' : tabs().includes(view) ? view : ['kanji', null].includes(room()) || view === 'drift' ? '' : room();
+    if (now === (room() ?? '')) return;
+    const here = new URL(location.href);
+    if (now) here.searchParams.set('room', now);
+    else here.searchParams.delete('room');
+    if (!wall) here.searchParams.delete('pl'); // the row of What's new that led here is done with
+    try { history.replaceState(history.state, '', here); } catch { /* the address stays as it was */ }
+  };
+  keep();
+  // every drawing of a screen names it on the body, and the Wall says on the page's root whether it stands
+  const watch = new MutationObserver(keep);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-poster-open'] });
+  watch.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  window.addEventListener('popstate', () => setTimeout(keep));
 }
 
 /** The Review home's line for the kanji that wait today, or nothing when none waits. `order` is today's queue, the one a

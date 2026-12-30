@@ -624,4 +624,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#sheet #strokes-door' },
   },
+  {
+    id: 'kanji-address',
+    ja: '漢字一覧表を直接開けるアドレス',
+    en: 'An address that opens the Kanji Wall',
+    lineJa: 'このアドレスをホーム画面に置いたり、人に送ったりできます。開くと、すぐに漢字一覧表が出ます。読み込み直しても、一覧表はそのままです。',
+    lineEn: 'Put this address on your home screen or send it to a friend: it opens straight on the Wall. Reload the page and the Wall is still there.',
+    go: '?room=kanji&pl=kanji-address',
+    arrive: { show: true },
+    land: { see: '#bunki-poster-root [data-act="close"]' },
+  },
 ]);
