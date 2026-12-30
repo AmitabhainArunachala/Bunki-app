@@ -67,7 +67,10 @@ Only when it is confirmed is the rest put back, place by place:
   let go of every row the two share. Where an answer in the file could then be missing here, the ledger here stays, and
   the learner is told to keep the file. The other way round, the file's ledger takes the place of the one here, which is
   set aside. A deck with a log then offers it. The context deck does not, as before: to it, a ledger whose cards were all
-  answered further goes on from this one. The copy stays on the device and in its backups.
+  answered further goes on from this one. The copy stays on the device and in its backups, and the question before the
+  import says so when the file has that deck. A full log also gives a false alarm: a device that takes back an older backup
+  of its own is told to keep the file as soon as one card in it had two answers or more. Nothing is lost by it. For the same
+  reason a deck with a full log can offer an older record of its own under "Put back an earlier record".
 - **The Study Room:** taken whole, and put back by the study engine's own writer. If one record goes on from the other, the
   longer one stands. If both hold answers the other lacks, the one here stays, nothing from the file is added, and the
   learner is told to keep the file. Joining two such records would change the study engine, and is not done here. When a

@@ -253,6 +253,10 @@ describe('the part of a backup beside the record', () => {
     const [more, less] = [cloze({ a: [1, 5, 6, 7] }), cloze({ a: [1, 4] })];
     expect(both(more, less)).toEqual(['no', 'no']);
     expect(both({ cards: more.cards }, { cards: less.cards })).toEqual(['unsure', 'no']);
+    // two devices gave one more answer each to the same card: neither goes on from the other, with a log or without
+    const [here, there] = [cloze({ a: [1, 3] }), cloze({ a: [1, 4] })];
+    expect(both(here, there)).toEqual(['no', 'no']);
+    expect(both({ cards: here.cards }, { cards: there.cards })).toEqual(['no', 'no']);
     // where the card has no date it began at, not even its only answer is known to be the same one
     const bare = (reps, at) => ({ cards: { a: { reps, last_review: at } } });
     expect(goesOnFrom(bare(2, '2030-01-05T09:00:00.000Z'), bare(1, null))).toBe('unsure');
@@ -595,6 +599,13 @@ describe('the part of a backup beside the record', () => {
         'Too large to include: 旅の文.',
     );
     expect(say({ decks: 0, collections: 1, lookups: 0 })).not.toMatch(/Put back|look-ups/u);
+    // the deck without a log does not always offer it, and the question says so when the file has that deck
+    const holding = (key) =>
+      besideNote({ counts: { decks: 1 }, local: { [key]: '{}' }, left: [] }, (_ja, en) => en);
+    expect(holding('bunki-srs-deck:bunki-context-dense-2026')).toMatch(
+      /brings this device’s back\. The context deck may not offer it, but this device’s record is kept/u,
+    );
+    expect(holding('bunki-cloze:n2')).not.toMatch(/context deck/u);
     // the decks' own words for it
     for (const deck of ['player', 'context-dense'])
       expect(

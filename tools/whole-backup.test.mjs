@@ -467,6 +467,7 @@ describe('one backup holds everything a learner does', () => {
       // read before the yes: which record the deck goes on with, and how this device's comes back
       const { asked } = await imported(page, files[1 - i]);
       assert.match(asked, /the deck goes on with the file’s; “Put back an earlier record”/u);
+      assert.match(asked, /The context deck may not offer it/u);
       const inDeck = answersOf(await ledgerOf(devices[i]));
       await page.goto(`${origin}/?deck=n2&ui=en`);
       await page.locator('#kp-to-settings:visible').click();

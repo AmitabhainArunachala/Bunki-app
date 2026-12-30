@@ -260,6 +260,9 @@ export function besideNote(part, tx) {
     decks + collections ? tx('学習カードと自分の教材で、この端末の答えが消えることはありません。', 'In your decks and collections, no answer on this device is deleted.') : '',
     decks ? tx('この端末にない答えがファイルにあるデッキは、ファイルの記録で続きます。そのデッキの「前の記録に戻す」で、この端末の記録に戻せます。',
       'Where the file has deck answers that this device lacks, the deck goes on with the file’s; “Put back an earlier record” in that deck brings this device’s back.') : '',
+    // it keeps no log of its answers (decks/context-dense/engine.js), so it cannot always tell that one is missing
+    decks && Object.keys(part.local || {}).some((key) => carriedPlace(key, ANYONE)?.match[1] === 'bunki-srs-deck')
+      ? tx('文脈札では出ないことがありますが、この端末の記録は消さずに残します。', 'The context deck may not offer it, but this device’s record is kept all the same.') : '',
     lookups ? tx(`調べたことばは、両方を合わせて新しい ${LOOKUPS_KEPT} 件が残ります。`, `The newest ${LOOKUPS_KEPT} look-ups of both are kept.`) : '',
     part?.unread ? tx(`この版で読めない教材が ${part.unread} 点あり、ファイルに残します。`, `${many(part.unread, 'collection')} cannot be read by this version and will stay in the file.`) : '',
     part ? leftNote(part.left, tx, true) : '',
