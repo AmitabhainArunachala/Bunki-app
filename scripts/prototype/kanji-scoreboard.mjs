@@ -129,14 +129,19 @@ export function siteOf(root = ROOT, given = process.env.KAIRO_SITE_DIR || '') {
   return { path: join(own, 'site'), remove: () => rmSync(own, { recursive: true, force: true }) };
 }
 
-/** The commit the source that is read stands on; a folder that is no checkout has none. */
+const UNSAVED = ' with changes that are in no commit';
+
+/** The commit the source that is read stands on, and whether more is read than that commit holds; a folder that is no
+ * checkout has none. */
 function standsOn(root) {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
+  const git = (...args) =>
+    execFileSync('git', args, {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
+  try {
+    return `${git('rev-parse', 'HEAD')}${git('status', '--porcelain') ? UNSAVED : ''}`;
   } catch {
     return 'an unknown commit';
   }
@@ -147,7 +152,7 @@ function builtFrom(site) {
   const identity = join(resolve(site), 'build-identity.json');
   if (!existsSync(identity)) return 'an unknown commit';
   const { gitSha, sourceDirty } = JSON.parse(readFileSync(identity, 'utf8'));
-  return `${gitSha}${sourceDirty ? ' with changes that are in no commit' : ''}`;
+  return `${gitSha}${sourceDirty ? UNSAVED : ''}`;
 }
 
 /** How long one row may take. A wait inside a page has no limit of its own, and one row may not hold up all the others. */
@@ -282,6 +287,7 @@ async function main(args) {
   const built = given.site ? builtFrom(given.site) : commit;
   if (built !== commit)
     console.warn(`The site was built from ${built}, and the source that is read is ${commit}.\n`);
+  else if (commit.endsWith(UNSAVED)) console.warn(`What is measured is ${commit}.\n`);
   const results = await runRows(
     rows.map(({ id }) => id),
     {
