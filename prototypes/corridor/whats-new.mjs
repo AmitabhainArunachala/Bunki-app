@@ -466,6 +466,16 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet button[data-living-world]' },
   },
   {
+    id: 'honest-counts',
+    ja: '一覧の中身と、問題の数',
+    en: 'Lists with something in them, and the right number of questions',
+    lineJa: '「JLPT・漢検の一覧」で「漢字」を押すと、中身のない N3 の一覧はもう出ず、N3 の漢字がないことを一行で伝えます。漢字のページの「部品と練習」でも、練習の問題の数が実際と同じになりました。',
+    lineEn: 'Choose Kanji under JLPT & Kanken lists: the empty N3 list is gone, and a line says why. In Parts and practice on a kanji’s page, the practice now asks as many questions as it says.',
+    go: '?room=dojo&pl=honest-counts',
+    arrive: { press: 'button.study-door[data-study-door="levels"]' },
+    land: { see: '.reference-level' },
+  },
+  {
     id: 'archive-level',
     ja: '古いニュースにも、レベルに近い記事',
     en: 'Older news near your level',
@@ -563,15 +573,5 @@ export const ROWS = Object.freeze([
     go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD&pl=added-words',
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
-  },
-  {
-    id: 'honest-counts',
-    ja: '一覧の中身と、問題の数',
-    en: 'Lists with something in them, and the right number of questions',
-    lineJa: '「JLPT・漢検の一覧」で「漢字」を押すと、中身のない N3 の一覧はもう出ず、N3 の漢字がないことを一行で伝えます。漢字のページの「部品と練習」でも、練習の問題の数が実際と同じになりました。',
-    lineEn: 'Choose Kanji under JLPT & Kanken lists: the empty N3 list is gone, and a line says why. In Parts and practice on a kanji’s page, the practice now asks as many questions as it says.',
-    go: '?room=dojo&pl=honest-counts',
-    arrive: { press: 'button.study-door[data-study-door="levels"]' },
-    land: { see: '.reference-level' },
   },
 ]);
