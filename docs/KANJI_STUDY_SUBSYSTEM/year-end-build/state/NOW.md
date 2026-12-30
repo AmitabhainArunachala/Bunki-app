@@ -15,7 +15,7 @@ Written 30 December 2026, 22:37 UTC (31 December in Japan). This page is rewritt
 - **What comes now:** the coordinator named the last version of `next` for this year at 21:05 UTC, 4c6b93891 (#415, #416, #414), and the complete run has started on it. The scoreboard has been measured on this commit. Now the report at 00:00 UTC and the final report by
   08:00 UTC. No pull request of this run is open.
 - **While the hold stands, what waits is only tested, not built.** Everything that waits has been joined with 4c6b93891 in a copy that is not pushed, and has gone through the whole local loop. Green: build, walls, lint, format, types, 304 unit test files without a browser, the Go of every new row in "New in this build", the layer check in a wide
-  window, the learner's walk. Red: only tests, papers and checks, each with its cause and its repair in `january/order.md`; no fault of the app. The whole board on this copy is being measured, then its rows in Safari's engine.
+  window, the learner's walk. Red: only tests, papers and checks, each with its cause and its repair in `january/order.md`; no fault of the app. **The whole board on this copy: 44 of 55 true, none broken, none lost**; 46 when W04's check is repaired and L03 is pinned. Its rows are being asked in Safari's engine now.
 - **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
   them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is true and is pinned later:** its check has to accept the day when the backup holds the practice marks as well (`january/noticed.md`).
