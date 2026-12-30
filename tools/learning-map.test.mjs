@@ -4,7 +4,8 @@
  * dictionary: the record read as evidence, what rests on what, and questions with exactly one right answer.
  */
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import vm from 'node:vm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createLearningLoop, parseEvent } from '../prototypes/corridor/modules/learning-loop.mjs';
 import {
   createLearner,
@@ -15,7 +16,9 @@ import {
 } from '../prototypes/corridor/modules/learning-map.mjs';
 import { otherReadings } from '../prototypes/corridor/data/share_alike/other-readings.mjs';
 import { createLearningRoom, makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 import { rng } from './learning-loop-sim.mjs';
+import { voicePage } from './support/voice-layer-page.mjs';
 
 const json = (name) =>
   JSON.parse(
@@ -757,15 +760,15 @@ describe('the room', () => {
     expect(record.obslog).toHaveLength(3);
   });
 
-  it('its words open once nothing is asked; until then the face counts as a question', async () => {
+  it('its words open once nothing is asked; until then the whole page counts as a question', async () => {
     const opened = [];
     const { room, host } = open(missed([98, '電話']), {
-      openWords: (node, text) => {
-        opened.push(text);
-        node.textContent = text;
+      openWord: (node, id) => {
+        opened.push(id);
+        node.textContent = id;
       },
     });
-    const face = () => page.all.find((n) => n.className === 'review-face');
+    const face = () => page.all.find((n) => n.className === 'cause-room');
     room.begin();
     while (focused === 'cause-show' || focused === 'cause-ask') await press(focused);
     opened.length = 0;
@@ -1038,6 +1041,156 @@ describe('the room', () => {
     room.causes();
     expect(waiting).toHaveLength(1);
     expect(room.standing('word:電話', 1)).toBe('');
+  });
+});
+
+describe('the room, drawn on the page the app’s own voice layer listens to', () => {
+  const NOW = 100 * DAY + 3600000;
+  /** A word got back and due to be proved somewhere new: the first thing asked is that word in this sentence. */
+  async function asked(id, cut, over = {}) {
+    const page = await voicePage();
+    vi.stubGlobal('document', page.doc);
+    const main = page.html('main');
+    const at = cut.slice(0, cut.indexOf(id)).join('').length;
+    const record = {
+      revlog: [
+        [80 * DAY, `word:${id}`, 1],
+        [90 * DAY, `word:${id}`, 3],
+      ],
+      obslog: [loopRow(80 * DAY - 1, `word:${id}@card`, true)],
+    };
+    const turned = [];
+    const room = createLearningRoom({
+      tx: (_, en) => en,
+      el: page.el,
+      button: (_, en, press, name) => {
+        const node = page.html('button', { id: name }, en);
+        node.addEventListener('click', press);
+        return node;
+      },
+      record: () => record,
+      notYet: () => [],
+      save: async (rows) => (record.obslog.push(...rows), true),
+      redraw: () => {
+        main.replaceChildren();
+        if (room.active()) room.render(main);
+        page.show(main);
+      },
+      turn: (to) => turned.push(to),
+      leave: () => {},
+      epoch: () => 1,
+      word: (w) => word(w) || (w === id ? { r: '', m: ['x'], readings: [] } : null),
+      kanji: () => kanji,
+      words: () => words,
+      others: (w) => others(w) || [],
+      sentences: (w) => (w === id ? [{ ja: cut.join(''), en: 'In English.', at, cut }] : []),
+      fetch: async () => [],
+      online: () => true,
+      dayOf: (t) => Math.floor(t / DAY),
+      now: () => NOW,
+      roll: rng(3),
+      whenIdle: (fn) => fn(),
+      ...over,
+    });
+    room.begin();
+    const says = () => {
+      const mark = page.mark('lesson-sentence');
+      if (!mark) return null;
+      mark.click();
+      const { texts } = page.now();
+      page.finish();
+      return texts;
+    };
+    return { page, main, room, turned, says, $: (at) => main.querySelector(at) };
+  }
+  afterAll(() => vi.unstubAllGlobals());
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  it.each([
+    // the word itself is a pause, and the word written straight before it is not
+    ['学校', ['明日', '学校', 'で', 'ね', '。'], ['明日', 'でね。']],
+    // the same word in another spelling would say the answer: it is a pause too, its kana included
+    ['子供', ['子供', 'を', '子ども', 'と', '書く', '。'], ['を', 'と書く。']],
+    ['雨', ['雨', 'が', '大雨', 'に', 'なった', '。'], ['が', 'になった。']],
+    // kana has no reading to give away
+    ['りんご', ['この', 'りんご', 'は', '甘い', '。'], ['このりんごは甘い。']],
+  ])(
+    'while %s is asked its sentence is heard without the answer, then whole',
+    async (id, cut, heard) => {
+      const { says, $ } = await asked(id, cut);
+      expect($('.cause-sentence').textContent).toContain(cut.join(''));
+      expect(says()).toEqual(heard);
+      $('.lesson-option').click();
+      await settle();
+      expect(says()).toEqual([cut.join('')]);
+    },
+  );
+
+  it('nothing selected on the page is read out while it asks, its heading and its question included', async () => {
+    const { page, $ } = await asked('学校', ['明日', '学校', 'で', 'ね', '。']);
+    const shut = (at) => page.selection().context().onQuestion($(at));
+    const parts = ['.card-kind', '.cause-sentence', '.cause-prompt', '.lesson-option'];
+    expect(parts.map(shut)).toEqual([true, true, true, true]);
+    $('.lesson-option').click();
+    await settle();
+    expect(parts.map(shut)).toEqual([false, false, false, false]);
+  });
+
+  it('keeping the answer changes the way on and nothing else, so a lookup or a voice begun meanwhile goes on', async () => {
+    let kept;
+    const { page, turned, $ } = await asked('学校', ['明日', '学校', 'で', 'ね', '。'], {
+      save: () => new Promise((done) => (kept = done)),
+    });
+    $('.lesson-option').click();
+    const sentence = $('.cause-sentence');
+    expect($('#cause-next').disabled).toBe(true);
+    page.mark('lesson-sentence').click();
+    const read = page.now();
+    const pages = turned.length;
+    kept(true);
+    await settle();
+    expect($('#cause-next').disabled).toBe(false);
+    expect($('.cause-sentence')).toBe(sentence);
+    expect(page.now()).toBe(read);
+    expect(turned).toHaveLength(pages);
+  });
+
+  it('the app is told of every page that turns, and of the sitting being left', async () => {
+    const { room, turned, $ } = await asked('学校', ['明日', '学校', 'で', 'ね', '。']);
+    $('.lesson-option').click();
+    await settle();
+    $('#cause-next').click();
+    room.stop();
+    expect(turned.at(-1)).toBeNull();
+    expect(new Set(turned).size).toBe(turned.length);
+    expect(turned.length).toBeGreaterThan(3);
+  });
+
+  it('a voice ends with the lesson’s page it was started on, and with nothing less', () => {
+    const stops = [];
+    const S = { view: 'lessons', stack: [], strokes: null, review: null, lessonPage: '1|teach' };
+    const turn = vm.runInNewContext(
+      corridorDeclarations('corridor.js', [
+        'cardFaceKey',
+        'reviewVoiceFace',
+        'retireCardAudioOnFaceChange',
+      ]) + ';retireCardAudioOnFaceChange',
+      {
+        S,
+        voiceLayer: { stop: () => stops.push(S.lessonPage) },
+        deviceVoice: { cancel() {} },
+        readAloud: {},
+        stopRecAudio() {},
+      },
+    );
+    turn();
+    turn();
+    expect(stops).toEqual(['1|teach']);
+    S.lessonPage = '1|ask';
+    turn();
+    S.lessonPage = null;
+    turn();
+    expect(stops).toEqual(['1|teach', '1|ask', null]);
   });
 });
 

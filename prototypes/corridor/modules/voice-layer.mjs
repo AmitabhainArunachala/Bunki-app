@@ -1815,13 +1815,11 @@ export function installVoiceLayer(host) {
         if (reads.length === 1) reads[0] = wordSaid(reads[0].text, shownText(node));
         return { sentences: reads, voiceKey: voiceKeyOf('word', shownText(node)), single: reads.length === 1 };
       } },
-    // A lesson's word asked inside a sentence. While it is asked the word is a pause, as on a card's front (M3): a later
-    // question may ask how it is read. A word written in kana has nothing to hide, and its sentence is read whole.
+    // A lesson's word asked inside a sentence. While it is asked the sentence is read with a pause, as on a card's front
+    // (M3), wherever the room has marked a word that would say the answer (learning-room.mjs, inSentence); then it is read whole.
     { id: 'lesson-sentence', find: '.review-face > .cause-sentence[data-lesson-word]', at: 'append', appOnly: true, whole: true, onCard: true,
-      read: (node) => {
-        const word = node.dataset.lessonWord, asked = node.closest('.review-face').dataset.cardFace === 'question' && VOICE_KANJI.test(word);
-        return { sentences: asked ? reviewFrontSentences(node, word) : japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('word', word) };
-      } },
+      read: (node) => ({ sentences: shownText(node, PASSAGE_SKIP, '[data-unsaid]').split(GAP).flatMap((piece) => japaneseSentences(piece)),
+        voiceKey: voiceKeyOf('word', node.dataset.lessonWord) }) },
     // Every article can be heard: a saved publisher article, a pasted, PDF or picture text, a tutor-written reading.
     { id: 'publisher-body', find: '#publisher-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
     { id: 'source-body', find: '#source-reader-body', at: 'before', appOnly: true, whole: true, body: true, read: (node) => readingBody(node) },
@@ -2305,9 +2303,9 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
-  // Keep the bookmark puzzle and the first, unannotated encounter free of spoken clues too.
+  // Keep the bookmark puzzle, a lesson's question and the first, unannotated encounter free of spoken clues too.
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
-    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
+    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], .cause-room[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
   // A recorded-only guest has no arbitrary selection voice: neither its listeners nor its button belong there.
   const selection = isStoredPreview ? null : installReadSelection({
     doc, tx,

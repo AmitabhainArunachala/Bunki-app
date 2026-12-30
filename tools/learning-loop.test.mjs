@@ -752,11 +752,40 @@ it('respects hidden assessments and listed alternate answers before inferring a 
 });
 
 it('keeps the verified occurrence when a word also appears inside another word', () => {
-  const tokens = ['公園', 'で', '園', 'の人に会う。'].map((s) => ({ s }));
+  const cut = ['公園', 'で', '園', 'の人に会う。'];
+  const tokens = cut.map((s) => ({ s }));
   const wordExamples = () => [0, 2, -1].map((targetOffset) => ({ tokens, targetOffset }));
-  expect(lessonHost({ wordExamples }).sentences('園')).toEqual([
-    { ja: '公園で園の人に会う。', en: '', at: 3 },
+  const lookup = () => ({ r: 'えん' });
+  expect(lessonHost({ wordExamples, lookup, kataToHira: String }).sentences('園')).toEqual([
+    { ja: '公園で園の人に会う。', en: '', at: 3, cut, ex: { tokens, targetOffset: 2 } },
   ]);
+});
+
+it('a sentence that prints the reading beside its word is not asked about that word', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('拙速') });
+  const wordExamples = () => [
+    line('拙速', '（', 'せっ', 'そく', '）', 'な', '選出', 'だ', '。'),
+    line('それ', 'は', '拙速', 'に', 'すぎる', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'せっそく' }), kataToHira: String });
+  expect(host.sentences('拙速').map((s) => s.ja)).toEqual(['それは拙速にすぎる。']);
+});
+
+it('an answered sentence is drawn from its source’s own words, so 年 stays ねん there', () => {
+  const tokens = [
+    { s: '年', r: 'ねん' },
+    { s: '月見', r: 'つきみ' },
+  ];
+  const ex = { tokens, targetOffset: 1, passage: 'p', start: 4 };
+  const drawn = [];
+  const host = lessonHost({ renderSentenceTokens: (...call) => drawn.push(call) });
+  const node = { querySelector: () => null };
+  host.openSentence(node, { ex });
+  const [[to, words, how]] = drawn;
+  expect([to, words]).toEqual([node, tokens]);
+  expect(words[0]).toBe(tokens[0]);
+  expect(how).toMatchObject({ example: ex, targetLive: true, contextId: 'p', start: 4 });
+  expect(tokens.map(how.matches)).toEqual([false, true]);
 });
 
 describe('simulation controls', () => {

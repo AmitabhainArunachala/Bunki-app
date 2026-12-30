@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, scheduler, startReview } from '../corridor.js';
+import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { appendJapaneseLookup, lookup, wordExamples } from './dictionary.mjs';
@@ -1162,6 +1162,11 @@ function cardDepth(node, now = Date.now()) {
  * misses, asked and taught in the lessons room, and told to Today's sky and to Speak. It writes lesson rows and nothing
  * else, so no review date ever moves by it. */
 let learningRoomHere = null;
+/** A sentence that prints its word's reading beside it (拙速（せっそく）な) answers its own question. */
+const printsReading = ({ ja, at }, id) => {
+  const said = kataToHira(lookup(id)?.r || '');
+  return [...said].length > 2 && said !== kataToHira(id) && kataToHira(`${ja.slice(0, at)} ${ja.slice(at + id.length)}`).includes(said);
+};
 let otherReadingsHere = null;
 function learningRoom() {
   return learningRoomHere ||= createLearningRoom({
@@ -1183,12 +1188,17 @@ function learningRoom() {
       return { revlog, obslog, assessmentLearning: { ...assessmentLearning, followups } };
     },
     notYet: () => notYetMarks(S),
-    openWords: (node, text, block, mark) => {
-      appendJapaneseLookup(node, text, { block });
+    openWord: (node, id, { kind, block, mark }) => {
+      appendJapaneseLookup(node, id, { block, whole: true, kanjiOnly: kind === 'kanji' });
       if (!mark) return;
       const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), parts = [];
       while (walk.nextNode()) parts.push(walk.currentNode);
       for (const part of parts) part.replaceWith(...part.data.split(mark).flatMap((rest, i) => (i ? [el('span', 'cause-mark', mark), rest] : [rest])).filter(Boolean));
+    },
+    openSentence: (node, { ex }) => {
+      renderSentenceTokens(node, ex.tokens, { example: ex, targetLive: true, matches: (token) => token === ex.tokens[ex.targetOffset],
+        contextId: ex.passage || 'bank', start: ex.start });
+      node.querySelector('.example-hit')?.classList.replace('example-hit', 'cause-mark');
     },
     // A durable write can lose its acknowledgement. Compare the complete
     // immutable lesson row inside the queued producer before retrying it.
@@ -1202,6 +1212,7 @@ function learningRoom() {
     }),
     epoch: () => recordEpoch,
     redraw: () => { if (S.view === 'lessons') render(); },
+    turn: (page) => { S.lessonPage = page; },
     leave: () => { render(); window.scrollTo(0, S.lessonsScroll || 0); }, // the list where the learner left it
     word: (id) => {
       const rec = lookup(id);
@@ -1213,9 +1224,11 @@ function learningRoom() {
     // the ones with an English line first, then the shorter: the English stands there only once the answer is given
     sentences: (id) => wordExamples({ t: 'word', id }, { bankLimit: 12 })
       .filter((ex) => !ex.grim && Array.isArray(ex.tokens) && ex.tokens[ex.targetOffset]?.s === id)
-      .map(({ tokens, en, targetOffset }) => ({ ja: tokens.map((token) => token.s).join(''), en: en || '',
-        at: tokens.slice(0, targetOffset).reduce((n, token) => n + token.s.length, 0) }))
-      .filter((ex) => ex.ja.length <= 80)
+      .map((ex) => {
+        const cut = ex.tokens.map((token) => token.s);
+        return { ex, cut, ja: cut.join(''), en: ex.en || '', at: cut.slice(0, ex.targetOffset).join('').length };
+      })
+      .filter((ex) => ex.ja.length <= 80 && !printsReading(ex, id))
       .sort((a, b) => !!b.en - !!a.en || a.ja.length - b.ja.length),
     fetch: (id) => ensureBankExamples(id),
     online: () => navigator.onLine !== false,

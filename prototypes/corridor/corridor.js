@@ -16094,14 +16094,14 @@ document.addEventListener('play', event => {
   else retireCardSpeech();
 }, true);
 
-/** Called from render(): any change of card face (grade, undo, reveal, leave) retires card audio. */
+/** From render(): a turned card (grade, undo, reveal, leave) or lesson page ends its audio. */
 function retireCardAudioOnFaceChange() {
   const rv = S.review;
   const item = rv?.queue?.[rv.ix];
   const face = JSON.stringify([rv?.ix, !!rv?.revealed, rv?.history?.length, rv?.presented?.key]);
   if (!reviewVoiceFace || reviewVoiceFace.rv !== rv || reviewVoiceFace.item !== item || reviewVoiceFace.key !== face)
     reviewVoiceFace = { rv, item, key: face, attempted: false, status: null };
-  const key = JSON.stringify([S.view, face, S.stack.map(node => [node.t, node.id]), !!S.strokes]);
+  const key = JSON.stringify([S.view, face, S.stack.map(n => [n.t, n.id]), !!S.strokes, S.lessonPage]);
   if (key === cardFaceKey && cardFaceReview === rv && cardFaceItem === item) return;
   cardFaceKey = key;
   cardFaceReview = rv; cardFaceItem = item;
