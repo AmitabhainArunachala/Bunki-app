@@ -339,6 +339,11 @@
   @media (orientation: landscape) and (max-height: 560px) {
     .sky.hand-seals .tools { max-height: var(--rail-free); }
   }
+  /* A phone's browser with its bars showing leaves about 664px of height. Eleven seals of 48px did not fit above the
+     report sign there, and the last one, the way to the Wall, went under the column's edge. So each is 44px high. */
+  @media (max-height: 700px) {
+    .sky.hand-seals .tools button { padding-block: 3px; }
+  }
   /* Leave all names and all direct taps at the edge. A fine line distinguishes
      the Wall pair and the navigation controls from the five orders. */
   .sky.hand-seals .tools {
