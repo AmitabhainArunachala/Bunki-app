@@ -29,7 +29,10 @@ export async function startRoom({ site, shots = '' }) {
   );
   const host = await startStaticHost({ site: resolve(site), port: 0 });
   const origin = host.origin.replace(/\/?$/, '/');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch().catch(async (error) => {
+    await host.close?.(); // the server alone would keep the program running for ever
+    throw error;
+  });
   /** Keeps every error the page throws or prints from now on. */
   const watch = (page) => {
     const errors = [];

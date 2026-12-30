@@ -3,6 +3,6 @@
   "surface": "The same line on the Review home, and the timed kanji-only sitting that it shares with Learn (Timed practice, Kanji only).",
   "data": "The learner's saved kanji, those that wait today first; then the kanji the sitting always went on with, from the app's kanji file in the order of the learner's level. No data file changed.",
   "action": "Press the line. The sitting runs for the length last chosen in Learn, 20 minutes at first; End or the phone's Back leads to the Review home.",
-  "record": "What this sitting always wrote: a waiting card is graded once through the one scheduler; every other answer is noted as practice and moves no date. The press itself writes nothing.",
+  "record": "What this sitting always wrote: each saved kanji that is due or not started yet is graded once through the one scheduler, also beyond the numbers a day that Settings sets for new cards and reviews; every other answer is noted as practice and moves no date. The press itself writes nothing.",
   "test": "tools/kanji-review-door.test.mjs, tools/srs-one-engine.test.mjs and the row's own check, scripts/prototype/kanji-checks/V02.mjs"
 }

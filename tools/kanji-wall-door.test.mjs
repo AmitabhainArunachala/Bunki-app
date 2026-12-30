@@ -43,6 +43,32 @@ async function openWall(page) {
   await wall(page, true);
 }
 
+/** From the Wall to the page of one kanji. */
+async function openPage(page, ch) {
+  await page.evaluate((one) => window.__BUNKI_POSTER__.showDetail(one), ch);
+  await page.locator('#bunki-poster-root [data-act="open-page"]').tap();
+  await page.locator('#sheet').waitFor();
+}
+/** The Wall is closed and does not come by itself: it is given the time in which it used to. */
+async function noWall(page) {
+  await wall(page, false);
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.__BUNKI_POSTER__.isOpen())).toBe(false);
+}
+/** What of the page beneath lies over the Wall, by its id or class: the places a press would not reach the Wall. */
+const overTheWall = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('#bunki-poster-root');
+    const { top, bottom } = root.getBoundingClientRect();
+    const seen = new Set();
+    for (let x = 6; x < window.innerWidth; x += 12)
+      for (let y = top + 6; y < bottom - 1; y += 12) {
+        const node = document.elementFromPoint(x, y);
+        if (node && !root.contains(node)) seen.add(node.id || node.className);
+      }
+    return [...seen];
+  });
+
 describe('the kanji Wall over a screen of Bunki', () => {
   it('stands while the page under it is drawn again, and one Back shows that page as it was', async () => {
     const { page, errors } = await open({ go: '?room=dojo' });
@@ -86,6 +112,72 @@ describe('the kanji Wall over a screen of Bunki', () => {
     await page.context().close();
   }, 60_000);
 
+  it('closing all pages at once leads to the Wall they lie over', async () => {
+    const { page } = await open({ go: '?room=dojo' });
+    await openWall(page);
+    await openPage(page, '海');
+    await page.locator('#sheet .compound').first().tap(); // a word that is written with it
+    await page.locator('#sheet-close').tap();
+    await wall(page, true);
+    await chosen(page, '海');
+    await page.context().close();
+  }, 60_000);
+
+  it('whoever leaves that page by another door goes where the door leads, and the Wall stays away', async () => {
+    const { page } = await open({ go: '?room=dojo', record: learner({ due: '音海' }) });
+    // the menu of the page, to Today
+    await openWall(page);
+    await openPage(page, '海');
+    await page.locator('#sheet-gate').tap();
+    await page.locator('#nav-review').tap();
+    await noWall(page);
+    expect(await place(page)).toMatchObject({ view: 'tray', page: false });
+    // a tab, back to the screen the Wall stood over
+    await page.locator('#tab-learn').tap();
+    await noWall(page);
+    expect(await place(page)).toMatchObject({ view: 'dojo', page: false });
+    // the menu of the page, to the place the Wall stands over
+    await openWall(page);
+    await openPage(page, '海');
+    await page.locator('#sheet-gate').tap();
+    await page.locator('#gate-menu .nav-dojo').tap();
+    await noWall(page);
+    // Home, and from there by the tabs
+    await page.locator('#tab-learn').tap();
+    await openWall(page);
+    await openPage(page, '海');
+    await page.locator('#sheet-home').tap();
+    await noWall(page);
+    for (const [tab, view] of [
+      ['#tab-me', 'me'],
+      ['#tab-learn', 'dojo'],
+    ]) {
+      await page.locator(tab).tap();
+      await noWall(page);
+      expect(await place(page)).toMatchObject({ view, page: false });
+    }
+    await page.context().close();
+  }, 90_000);
+
+  it('after such a detour Back still leads to that page, and from the page to the Wall', async () => {
+    const { page } = await open({ go: '?room=dojo', record: learner({ due: '音海' }) });
+    await openWall(page);
+    await openPage(page, '海');
+    await page.locator('#sheet-gate').tap();
+    await page.locator('#nav-review').tap();
+    await noWall(page);
+    await phoneBack(page);
+    await page.locator('#sheet').waitFor();
+    await noWall(page);
+    await phoneBack(page);
+    await wall(page, true);
+    await chosen(page, '海');
+    await page.locator('#bunki-poster-root [data-act="close"]').tap();
+    await wall(page, false);
+    expect(await place(page)).toMatchObject({ view: 'dojo', page: false });
+    await page.context().close();
+  }, 60_000);
+
   it('the writing room over it closes first', async () => {
     const { page } = await open({ go: '?room=dojo' });
     await openWall(page);
@@ -114,20 +206,39 @@ describe('the kanji Wall over a screen of Bunki', () => {
     const { page } = await open({ go: '?read=wikinews:1403' });
     await page.locator('#layers-mark').waitFor();
     await openWall(page);
-    const above = await page.evaluate(() => {
-      const root = document.querySelector('#bunki-poster-root');
-      const { top, bottom } = root.getBoundingClientRect();
-      const seen = new Set();
-      for (let x = 6; x < window.innerWidth; x += 12)
-        for (let y = top + 6; y < bottom; y += 12) {
-          const node = document.elementFromPoint(x, y);
-          if (node && !root.contains(node)) seen.add(node.id || node.className);
-        }
-      return [...seen];
-    });
-    expect(above).toEqual([]);
+    expect(await overTheWall(page)).toEqual([]);
     await page.context().close();
   }, 60_000);
+
+  it.each(['en', 'ja'])(
+    'looks as it does over the sky, on a phone and in a wide window (%s)',
+    async (lang) => {
+      const { page } = await open({ go: '?room=dojo', lang });
+      await openWall(page);
+      for (const [width, height] of [
+        [390, 844],
+        [1280, 800],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await until(page, () => document.querySelector('#primary-tabs').getClientRects().length);
+        expect(await overTheWall(page)).toEqual([]);
+        const seen = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const [chosen, other] = ['.is-active', ':not(.is-active)'].map((which) =>
+            window
+              .getComputedStyle(document.querySelector(`#bunki-poster-root [data-sheet]${which}`))
+              .getPropertyValue('background-color'),
+          );
+          const gap = box('#primary-tabs').top - box('#bunki-poster-root').bottom;
+          return { line: gap > 0, marked: chosen !== other };
+        });
+        // no line of the page between the Wall and the tabs, and the layout that is chosen can be told from the others
+        expect(seen).toEqual({ line: false, marked: true });
+      }
+      await page.context().close();
+    },
+    60_000,
+  );
 
   it('a press on the tab it stands over leaves it', async () => {
     const { page } = await open({ go: '?room=dojo' });
