@@ -855,9 +855,9 @@ async function g2Walks(walk, browser, forcedControl = null) {
         return line ? { text: line.textContent, depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null } : null; });
     }
     check('G2.4.rooms', '年 read ねん: its slip is at most "met" and unringed, and its page says, at most "met" and unringed, that the kept card is another reading',
-      // a word not met yet carries no dot; its slip names that state ("unmet") or leaves it out, and so does its page
+      // a word not met yet is less than met: its slip names that state ("unmet"), and its page draws no dot and says it in words
       ['met', 'unmet', null].includes(slip.depth) && !slip.kept && slip.reading === 'ねん' && !!basis &&
-      ['met', 'unmet', null].includes(basis.depth) && !basis.kept && /another reading/u.test(basis.text), { slip, basis });
+      (['met', 'unmet'].includes(basis.depth) || (basis.depth === null && /^(?:はじめて|New to you)/u.test(basis.text))) && !basis.kept && /another reading/u.test(basis.text), { slip, basis });
   });
 
   // G2.7 · looking up never schedules
