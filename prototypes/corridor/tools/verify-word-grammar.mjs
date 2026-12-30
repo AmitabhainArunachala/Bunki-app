@@ -261,6 +261,13 @@ async function climbToStage(page, occurrence, activate) {
   }
   assert.fail('no stage stood after the reading and the English');
 }
+/** Bring a thing into view, also when the page draws it anew meanwhile (a dictionary's answer fills the page in). */
+async function intoView(locator) {
+  for (let tries = 1; ; tries += 1) {
+    try { return await locator.scrollIntoViewIfNeeded(); }
+    catch (error) { if (tries === 5 || !/not attached to the DOM/u.test(String(error?.message))) throw error; }
+  }
+}
 async function stage(page, locator) {
   // A revealed ruby changes textContent. Retain the selected occurrence so
   // a text-filtered locator cannot silently move a later tap to a neighboring word.
@@ -954,10 +961,42 @@ const g6OriginFacts = (page,index=G6_ORIGIN.index) => page.locator(`#reader .tok
 });
 const g6Learning = (record) => Object.fromEntries(['taken','srs','revlog','lists'].map(k=>[k,record[k]??null]));
 const g6SameToken = (a,b) => ['index','para','label','word','printed','title'].every(k=>a[k]===b[k]);
+/** A finger's press: on the glass, where the thing stands. Playwright's own tap presses again when its target was still
+ * moving or covered, and before that it scrolls the page by itself (the word to the bottom, then to the middle of the
+ * glass): the reader's place was gone before the app had felt a touch. So the thing is brought into view, and pressed at
+ * its middle as soon as it stands still there with nothing over it. A thing drawn anew meanwhile is looked up again. */
+async function fingerPress(page, locator) {
+  const until = Date.now() + 10000;
+  let at = null, why = '';
+  while (!at) {
+    assert(Date.now() < until, `the pressed thing never stood still and free: ${why}`);
+    try {
+      await locator.scrollIntoViewIfNeeded({ timeout: 5000 });
+      ({ at, why } = await locator.evaluate((node) => new Promise((done) => {
+        const end = performance.now() + 3000;
+        let last = '', still = 0;
+        const look = () => {
+          const box = node.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+          const now = `${x.toFixed(1)},${y.toFixed(1)}`;
+          still = now === last && node.contains(document.elementFromPoint(x, y)) ? still + 1 : 0;
+          last = now;
+          if (still >= 3) done({ at: { x, y } });
+          else if (!node.isConnected || performance.now() > end) done({ at: null, why: node.isConnected ? now : 'drawn anew' });
+          else requestAnimationFrame(look);
+        };
+        look();
+      }), undefined, { timeout: 5000 }));
+    } catch (error) {
+      if (!/not attached to the DOM/u.test(String(error?.message))) throw error;
+      why = 'drawn anew';
+    }
+  }
+  await page.touchscreen.tap(at.x, at.y);
+}
 async function g6Activate(page, locator, modality) {
   assert.equal(await locator.count(),1,'one exact real scale control');
   assert(await locator.isVisible() && await locator.isEnabled(),'scale control is exposed and enabled');
-  if(modality==='touch') return locator.tap();
+  if(modality==='touch') return fingerPress(page, locator);
   await locator.focus();
   assert(await locator.evaluateAll(nodes=>nodes.length===1&&document.activeElement===nodes[0]),'native keyboard focus reaches actual control');
   await page.keyboard.press('Enter');
@@ -1004,7 +1043,7 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   await page.waitForFunction(()=>!document.getElementById('mini'));
   await delay(300);
   const origin=await g6OriginFacts(page,index);
-  assert(origin.scrollY>0 && origin.top>=0 && origin.bottom<=844,'fixture is an actual nonzero visible source line');
+  assert(origin.scrollY>0 && origin.top>=0 && origin.bottom<=844,`fixture is an actual nonzero visible source line: ${JSON.stringify(origin)}`);
   assert(await occurrence.evaluate(node=>node.isConnected),'preparation retains exact selected occurrence');
   const state=await g6ScaleFacts(page);
   assert.equal(state.scale,'article');assert.equal(state.tokenIndex,String(index));
@@ -2483,7 +2522,7 @@ async function g6ArchiveShelf(page,{emit}){
   const index=await page.evaluate(()=>{const n=[...document.querySelectorAll('#reader .tok.content[data-index][data-para]')].find(n=>{const r=n.getBoundingClientRect();return r.top>140&&r.bottom<innerHeight-160&&!n.classList.contains('particle');});return n?Number(n.dataset.index):null;});
   assert(Number.isInteger(index),'an actual visible archive word');
   const word=page.locator(`#reader .tok[data-index="${index}"]`);
-  const openPage=async()=>{await stage(page,word);await page.locator('#mini .mini-word').tap();await pageSettled(page);assert((await page.locator('#sheet').getAttribute('data-node'))?.startsWith('word:'));};
+  const openPage=async()=>{await stage(page,word);await g6Activate(page,page.locator('#mini .mini-word'),'touch');await pageSettled(page);assert((await page.locator('#sheet').getAttribute('data-node'))?.startsWith('word:'));};
   await openPage();await page.locator('#sheet-back').tap();await bare(page);await leaveStage(page);
   const origin=await g6OriginFacts(page,index);
   await page.locator('#back').tap();
@@ -3259,7 +3298,7 @@ try {
           await page.locator('#sheet .sent-reader').waitFor(); await delay(350);
           target = page.locator(`#sheet .sent-reader .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         }
-        await target.scrollIntoViewIfNeeded(); await delay(300);
+        await intoView(target); await delay(300);
         const id = `G3.sentence.${surface}.${name}`;
         const state = async () => ({ ...await ladderFacts(page, target), ...await target.evaluate(node => ({
           surface: node.dataset.proseLabel, outsideReader: !node.closest('.reader'), rung: node.dataset.ladderRung || null,
