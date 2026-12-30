@@ -519,6 +519,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (mend) return step('teach', mend.node, mend.node === id ? here : [...here, mend.node], causes);
     // the causes found are mended, or it looks like a slip: back to the task that failed first
     if (path.length && !mended(state, id, miss) && teachable(id) && !parts(id).some((p) => mended(state, p.node, miss))) return step('teach', id, here, causes);
+    // a likely cause that only rests until tomorrow is still missing: the whole would fail on it again
+    if (causes.some((c) => c.cause === 'part' && c.p >= R.doubt && rests(c.node) && !mended(state, c.node, miss))) return null;
     return step('return', here[0], [here[0]], causes);
   }
 
@@ -538,6 +540,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     };
     /** The step with its exercise and place, or null: nowhere new to prove it is said by silence, never by asking the same again. */
     const placed = (s) => {
+      if (!s) return null;
       const asked = state.nodes.get(s.node);
       if (waits(s.node)) return null;
       if (s.do === 'teach') {

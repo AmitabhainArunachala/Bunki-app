@@ -437,6 +437,22 @@ describe('what it may never do', () => {
     expect(loop.next(state, 3 * DAY + 9e6)).toMatchObject({ node: 'kanji:話=ワ@reading' });
   });
 
+  it('the whole is not asked again today while its likely cause only rests', () => {
+    const loop = make();
+    const [whole, spent, beside] = [
+      'word:電話@reading',
+      'kanji:電=デン@reading',
+      'kanji:話=ワ@reading',
+    ];
+    const state = loop.replay([
+      answer(3, whole, false),
+      ...[1, 2, 3].map(() => answer(3, spent, false)),
+      answer(3, beside, true, { place: 'here' }),
+    ]);
+    expect(loop.next(state, 3 * DAY + 9e6)).toBe(null);
+    expect(loop.next(state, 4 * DAY)).not.toBe(null);
+  });
+
   it.each([1, 9, 10, 11, 99, 100])(
     'a miss right after a helped answer at the same moment is seen, from row %i of the log',
     (row) => {
