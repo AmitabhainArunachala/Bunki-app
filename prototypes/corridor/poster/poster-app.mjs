@@ -4213,18 +4213,6 @@ export async function mountKanjiPoster(host) {
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
-  /** The way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki. */
-  function nameWayOut() {
-    const sky = state.homeView === 'drift';
-    const english = document.body.classList.contains('ui-bi');
-    el('out-mark')?.classList.toggle('is-hidden', !sky);
-    const name = el('out-name');
-    if (!name) return;
-    name.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
-    name.parentElement.title = sky ? 'Return to Bunki Living Sky (Esc)'
-      : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）';
-  }
-
   let onWallExit = null;
   function exitWall() {
     const after = onWallExit;
@@ -4243,7 +4231,14 @@ export async function mountKanjiPoster(host) {
     if (!restoring) {
       onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
       state.homeView = document.body.dataset.view || 'drift';
-      nameWayOut();
+      // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
+      const sky = state.homeView === 'drift';
+      const english = document.body.classList.contains('ui-bi');
+      el('out-mark')?.classList.toggle('is-hidden', !sky);
+      const out = el('out-name');
+      if (out) out.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
+      out?.parentElement?.setAttribute('title', sky ? 'Return to Bunki Living Sky (Esc)'
+        : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
       state.wordFocus = null;
       const wfEl = el('word-focus');
       if (wfEl) { wfEl.innerHTML = ''; wfEl.classList.add('is-hidden'); }
