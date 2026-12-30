@@ -24,7 +24,8 @@ by itself, in a part of it or in a word that contains it, proves nothing. No bel
 3. Ask the question that settles most per second, and first the one that several difficulties share.
 4. If a part fails, treat it the same way, one level down.
 5. Teach only what is missing, then return to the task that failed.
-6. Ask again without help, on a later day, somewhere it has not been met. Only this closes the difficulty.
+6. Ask again without help, on a later day, somewhere it has not been met. That closes the difficulty. So do three later
+   days in a row on which it was right without help, wherever that was: this is how an ordinary review closes a miss.
 
 **About the teaching.** There are three ways to teach: read it through, say it first and then look, or see the same
 reading at work in other words. A way is judged only by the first unaided answer on a later day in a new place, never by
@@ -43,6 +44,8 @@ nothing about which is better until each has been tried eight times.
 - What the Speak tutor reports, and an answer in a practice test whose key no person has checked yet, are reasons to ask.
   They never prove that something came back, and never judge a way of teaching. Nearly all of Bunki's tests are of this kind.
 - An answer given on a day its reading was looked at is no proof of the reading.
+- A review card asks for the reading and the meaning of a word, so three good days with it settle both. They settle no
+  kanji in the word: a word can be right by heart.
 
 ## Where it stands in the app
 
@@ -110,6 +113,10 @@ questions with two right answers (川 offered both river and stream). All of it 
 
 One thing is left as it is: seeing the right answer after a question is not counted as help with the next word that
 shares a kanji.
+
+A word missed once in Review stayed open for good, however often it was right there afterwards, because every review is
+the same place. The two rules above mend that. A way of teaching is still judged only by the first unaided answer
+somewhere new, so a word that Review has settled by itself says nothing for or against the way it was taught.
 
 ## Not known
 

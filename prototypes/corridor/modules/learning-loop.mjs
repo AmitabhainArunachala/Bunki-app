@@ -9,7 +9,7 @@
  *   3  ask what tells the causes apart      ask: the exercise with the most information for its time
  *   4  the cause has causes of its own      the same step again, one level down
  *   5  mend it and come back                teach → return, to the task that failed first, unless more is likely missing
- *   6  prove it                             later, without help, somewhere it has not been met
+ *   6  prove it                             later, without help: once somewhere new, or on three days in a row
  *   7  did the teaching work?               only step 6 counts for or against a way of teaching
  *   8  decide better next time              the next decision reads the same log
  *
@@ -33,6 +33,7 @@ export const RULES = Object.freeze({
   own: 8, // answers after which a learner's own record outweighs the general starting belief
   map: 5, // answers after which what was seen of a kind of link outweighs what the graph says of it
   rest: 3, // failures of one thing in a day before it is left until another day
+  steady: 3, // later days right without help, one after the other, that make a failure good wherever they were
   matter: 0.3, // a shared cause counts when at least this much of the task hangs on it
   holds: 0.5, // a whole hangs this much on a part: it vouches for the part, and showing the one shows the other
   consider: 15, // how many difficulties that something can be done about are weighed at once, the newest first
@@ -115,7 +116,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   const empty = () => ({ entries: new Map(), conflicts: new Set(), nodes: new Map(), open: new Set(), withdrawn: new Set(), tally: {}, base: {}, links: {}, rate: {} });
   const nodeOf = (state, id) => {
     let n = state.nodes.get(id);
-    if (!n) state.nodes.set(id, (n = { own: [], hints: [], taught: [], seen: [], over: [], wholes: [], judged: [], first: null, linked: [] }));
+    if (!n) state.nodes.set(id, (n = { own: [], hints: [], taught: [], seen: [], over: [], wholes: [], same: [], judged: [], first: null, linked: [] }));
     return n;
   };
   const insert = (list, item) => {
@@ -278,6 +279,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         const m = nodeOf(state, part);
         insert(m.hints, hint);
         if (event.ok) insert(m.wholes, hint);
+        if (thingOf(part) === thingOf(event.node)) insert(m.same, hint);
         touch(state, part);
       });
     }
@@ -292,6 +294,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         const m = nodeOf(state, part);
         remove(m.hints, event.id);
         remove(m.wholes, event.id);
+        remove(m.same, event.id);
         touch(state, part);
       });
     } else helped(state, event, (over) => remove(over, event.id));
@@ -396,7 +399,27 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (lastMiss && dayOf(lastMiss.at) >= day) return false;
     return freshPlace(n, e);
   }
-  /** When its last failure was made good, by its own answer or by a whole that cannot do without it: Infinity while it is
+  /** Or it has simply held: right without help on several later days, one after the other, wherever that was. A review card
+   * asks for the reading and the meaning of its word, so it counts for both. It does not count for a kanji in the word: a
+   * word can be right by heart. */
+  function steadyAt(state, n, miss) {
+    let last = dayOf(miss.at);
+    let days = 0;
+    const later = [...n.own, ...n.same].filter((e) => byTime(e, miss) > 0).sort(byTime);
+    for (const { id, at, ok } of later) {
+      const e = state.entries.get(id);
+      const day = dayOf(at);
+      if (!ok) { days = 0; last = day; }
+      if (!ok || day <= last || e.observedOnly || e.help !== 'none') continue;
+      const help = helpWith(state, e.node, at);
+      if (help > -Infinity && dayOf(help) >= day) continue;
+      last = day;
+      days += 1;
+      if (days >= R.steady) return at;
+    }
+    return Infinity;
+  }
+  /** When its last failure was made good, by its own answers or by a whole that cannot do without it: Infinity while it is
    * open, null when it never failed. */
   function settledAt(state, id, n = state.nodes.get(id)) {
     const miss = n?.own.findLast((e) => !e.ok);
@@ -409,7 +432,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const help = helpWith(state, id, e.at);
       return (help === -Infinity || day > dayOf(help)) && proves(state, state.nodes.get(e.of), state.entries.get(e.id));
     });
-    return Math.min(own?.at ?? Infinity, whole?.at ?? Infinity);
+    return Math.min(own?.at ?? Infinity, whole?.at ?? Infinity, steadyAt(state, n, miss));
   }
   const opened = (state, id, n) => settledAt(state, id, n) === Infinity;
 
