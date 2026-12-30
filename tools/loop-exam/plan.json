@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "policies": ["loop", "whole", "random"],
+  "profiles": ["beginner", "middle"],
+  "dependence": [0, 0.5, 1],
+  "days": [30, 90],
+  "learnersPerProfile": 128,
+  "pairsPerLearner": 3,
+  "superiorityPoints": 2,
+  "noninferiorityPoints": -2,
+  "bootstrap": 5000,
+  "testList": ["reviews.mjs", "transfer.mjs"]
+}
