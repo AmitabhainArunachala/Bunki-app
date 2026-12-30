@@ -1138,7 +1138,15 @@ async function specialCases(page) {
   }
   const fixture = UNFIT[0];
   await openArticle(page, fixture.at);
-  const candidate = (await slip(page, tok(page, fixture.index))).settled;
+  // Leave room below the word for the extra reading and reason. When the taller mutant
+  // barely misses the available space, the app glides the page and rewrites its bookmark.
+  const verb = tok(page, fixture.index);
+  await verb.evaluate(node => window.scrollBy({
+    top: node.getBoundingClientRect().top - window.innerHeight / 4, behavior: 'instant',
+  }));
+  const opens = record => record.saveMemory?.opened?.[`word:${fixture.b}`] ?? 0;
+  const beforeOpen = await readAppRecord(page);
+  const candidate = (await slip(page, verb)).settled;
   const token = tokenAt(fixture), entry = meaningEntry(candidate.word, k2h(candidate.reading || candidate.word), candidate.gloss);
   const positive = classEvidence(token.p, entry);
   check('SPECIAL.class-proof.fixture', 'actual かえり card means to return with entry 1221270 v5r/vi proof',
@@ -1151,9 +1159,18 @@ async function specialCases(page) {
     controls.push({ id: mutation, engine, candidate: positive, mutant: judged, restored, passed: caught });
     check(`SPECIAL.control.${mutation}`, 'the actual class adjudicator rejects absent/wrong POS and accepts restored exact evidence', caught, judged);
   }
+  // Opening the card, recording the full entry after the quick dictionary and saving the
+  // reader's final scroll position commit separately. Wait for all three before either control.
+  const encounter = JSON.stringify([1, 'word', fixture.b, 'seq', fixture.seq, fixture.reading]);
+  const opened = await waitForAppRecord(page, async record => opens(record) === opens(beforeOpen) + 1 &&
+    record.met?.entries?.[encounter] && record.readHelp?.articles?.[fixture.at.id]?.helped?.includes(encounter) &&
+    record.readerPos?.[fixture.at.id] === await page.evaluate(() => Math.round(window.scrollY)),
+    { description: 'one opening, the かえる encounter and the bookmark in ごん狐' });
+  for (const key of ['taken', 'srs', 'revlog', 'stats', 'lists'])
+    assert.deepEqual(opened[key], beforeOpen[key], `${key} unchanged when opening かえる`);
   for (const kind of ['name', 'reading']) {
-    await delay(250);
     const recordBefore = await readAppRecord(page);
+    assert.deepEqual(recordBefore, opened, 'the complete record stays unchanged between controls');
     const original = await page.locator('#mini').innerHTML();
     await page.evaluate(({ surface, kind }) => {
       const mini = document.getElementById('mini'), word = mini.querySelector('.mini-word');
