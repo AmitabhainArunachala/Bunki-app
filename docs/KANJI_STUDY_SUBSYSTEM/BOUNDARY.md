@@ -68,6 +68,9 @@ named below.
 | `openEntry`              | Opens the page of a kanji or a word                                                          |
 | `openLivingWorld`        | Opens the Living World on a kanji or a word                                                  |
 
+With `openEntry` goes a duty of the host: the page lies over the Wall, and when the learner steps back out of it, the host
+opens the Wall again as it was, `open({ restoreSnapshot: true })`. The Wall does not watch for the page to go.
+
 ## What crosses the boundary today
 
 - `poster/poster-app.mjs` loads `corridor.js` itself, late, to open the writing room (row W01 of the scoreboard).
