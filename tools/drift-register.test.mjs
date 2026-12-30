@@ -316,6 +316,60 @@ describe.each(engines)('the family lines stand on the words, in %s', (engine) =>
     await context.close();
     throw new Error('no word in the middle of the glass opened a family of three');
   }
+  test('a drag that ends on a star marks no text, and the next one moves the sky', async () => {
+    const context = await browser.newContext({ viewport: SMALLER });
+    try {
+      await context.addInitScript(silence);
+      const page = await context.newPage();
+      await page.goto(`${origin}/sky`);
+      await page.waitForFunction(() => document.querySelectorAll('#sky > .word').length >= 12);
+      await page.waitForTimeout(1000);
+      // a saved word's star, where the drag will end; and a long stretch of open sky to begin on
+      const at = await page.evaluate(() => {
+        const sky = document.getElementById('sky');
+        const open = (x, y) =>
+          [-90, -60, -30, 0, 30, 60, 90].every(
+            (dx) => document.elementFromPoint(x + dx, y) === sky,
+          );
+        let from = null;
+        for (let y = 250; y < 700 && !from; y += 10)
+          for (let x = 300; x < 1100 && !from; x += 20) if (open(x, y)) from = { x, y };
+        const stars = document.createElement('div');
+        stars.className = 'scale-stars';
+        stars.innerHTML =
+          '<button type="button" class="scale-star scale-star-kept"><span class="scale-star-caption">総理</span></button>';
+        sky.append(stars);
+        const star = stars.firstChild;
+        star.style.transform = `translate(${from.x + 60}px, ${from.y - 24}px)`;
+        const box = star.querySelector('span').getBoundingClientRect();
+        return { from, to: { x: box.x + box.width / 2, y: box.y + box.height / 2 } };
+      });
+      const drag = async (from, to) => {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+      };
+      const place = () => page.evaluate(() => window.__DRIFT__.capturePlace().camera.x);
+      await drag(at.from, at.to);
+      expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+      const before = await place();
+      const open = await page.evaluate(() => {
+        const sky = document.getElementById('sky');
+        for (let y = 250; y < 700; y += 10)
+          for (let x = 300; x < 1100; x += 20)
+            if ([-60, -30, 0, 30, 60].every((dx) => document.elementFromPoint(x + dx, y) === sky))
+              return { x, y };
+        return null;
+      });
+      await drag(open, { x: open.x - 60, y: open.y });
+      expect(Math.abs((await place()) - before)).toBeGreaterThan(20);
+    } finally {
+      await context.close();
+    }
+  }, 60000);
+
   const settle = (page) => page.waitForTimeout(2600); // the family eases to its ring in about two seconds
 
   describe('a plain window', () => {

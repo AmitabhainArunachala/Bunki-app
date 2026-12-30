@@ -450,9 +450,9 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     counts[gate] = [roster.files.length, roster.universe.files.length];
   }
   assert.deepEqual(counts, {
-    vitest: [386, 386],
-    replay: [3, 386],
-    export: [1, 386],
+    vitest: [391, 391],
+    replay: [3, 391],
+    export: [1, 391],
     e2e: [13, 13],
     'corpus-pytest': [16, 20],
     'reading-facets': [1, 1],
@@ -470,6 +470,8 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
   for (const added of [
     'tools/day-articles-shelf.test.mjs',
     'tools/day-articles/day.test.mjs',
+    'tools/device-copy.test.mjs',
+    'tools/has-rules-stay-small.test.mjs',
     'tools/journey-after-restore.test.mjs',
     'tools/kanji-rungs-1.test.mjs',
     'tools/kanji-rungs-2.test.mjs',
@@ -477,8 +479,11 @@ test('the reviewed framework rosters are the exact real-tree discovery universes
     'tools/learning-loop.test.mjs',
     'tools/learning-map.test.mjs',
     'tools/learning-room.test.mjs',
+    'tools/left-rooms-let-go.test.mjs',
+    'tools/poster-practice.test.mjs',
     'tools/public-shelf.test.mjs',
     'tools/review-paired-passages.test.mjs',
+    'tools/whole-backup.test.mjs',
   ])
     assert(frameworkGateRoster('vitest').files.includes(added), added);
   assert(corpus.files.includes('corpus/tests/test_day_mint.py'));

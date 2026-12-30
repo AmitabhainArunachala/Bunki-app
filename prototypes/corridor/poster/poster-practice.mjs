@@ -6,6 +6,7 @@
 import { loadStrokeAtlas, getStrokePaths, getStrokeStartPoints, MISSING_KANJIVG_MESSAGE } from '../modules/stroke-player.mjs';
 import { kataToHira } from '../living-world/lw-data.mjs';
 import { romajiToHiragana } from '../modules/romaji-kana.mjs';
+import { KANKEN_LEVELS } from './poster-data.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ITEM_VERSION = 'atelier-10kyu-v1';
@@ -138,8 +139,36 @@ function escHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+// A counter or a word part is written with a dash where the rest of the word goes: ～本, read ～ほん.
+const AFFIX_MARKS = /[～〜~‐－]/g;
+
+/** The readings that are right for a word, as a learner types them: ほん for ～ほん, いく and ゆく for いく; ゆく,
+ * けっこん for けっこん (する). The first one is the one the choices and the hint use.
+ * With the word, a reading has to read all that stands there: おかねもち for お金持ち, where the list has かねもち too, and
+ * both verbs of 回る、回す. Where none fits the kana of the word, all of them stay. */
+export function plainReadings(reading, word = '') {
+  const between = word.includes('、') ? /[;；]/ : /[;；、]/;
+  const all = [...new Set(String(reading || '').replace(/[(（][^)）]*[)）]/g, '').split(between).map(normalizeKanaInput).filter(Boolean))];
+  const kana = new RegExp(`^${[...normalizeKanaInput(word)].map((sign) => (/[ぁ-ゖー]/.test(sign) ? sign : '.+')).join('')}$`);
+  const whole = all.filter((one) => kana.test(one));
+  return whole.length ? whole : all;
+}
+
+/** Where a kanji stands in the Wall's own level table: 0 for 10級, one more for each harder level, -1 for no level. */
+export function levelRank(it) {
+  return KANKEN_LEVELS.findIndex((level) => level.id === it?.kk);
+}
+
+function tx(ja, en) {
+  return document.body.classList.contains('ui-bi') ? en : ja;
+}
+
+function levelName(it) {
+  return levelRank(it) < 0 ? tx('漢検の級なし', 'No Kanken level') : tx(`漢検 ${it.kk}`, `Kanken ${it.kk}`);
+}
+
 function normalizeKanaInput(raw) {
-  const s = String(raw || '').trim().toLowerCase();
+  const s = String(raw || '').trim().toLowerCase().replace(AFFIX_MARKS, '').replace(/[,，､、]/g, ' ');
   if (!s) return '';
   if (/^[a-z'\-\s]+$/.test(s)) {
     const compact = s.replace(/[\s\-]+/g, '');
@@ -153,7 +182,7 @@ function normalizeKanaInput(raw) {
 }
 
 function cleanReading(r) {
-  return kataToHira(String(r || '').replace(/[-・.]/g, '').trim());
+  return kataToHira(String(r || '').replace(/[-・.～〜~‐－]/g, '').trim());
 }
 
 function isKanjiChar(ch) {
@@ -213,31 +242,32 @@ export function createPosterPractice({
   let writeStrokes = []; // Array<Array<{x,y,t,w}>>
   let writePromptIdx = 0;
 
-  let k10ListCache = null;
-  let k10SetCache = null;
-
   function clearTimers() {
     for (const t of animTimers) clearTimeout(t);
     animTimers = [];
   }
 
-  function getKanken10List() {
-    if (k10ListCache) return k10ListCache;
-    k10ListCache = data.items
-      .filter((x) => x.kk === '10級' || x.gradeId === 'g1')
+  // The kanji of one level, in the order the arrows and the picker walk them. The kanji without a level are one list too.
+  function levelList(rank) {
+    return data.items
+      .filter((x) => levelRank(x) === rank)
       .sort((a, b) => a.strokes - b.strokes || a.radNum - b.radNum || a.char.codePointAt(0) - b.char.codePointAt(0));
-    k10SetCache = new Set(k10ListCache.map((x) => x.char));
-    return k10ListCache;
   }
 
-  function getK10Set() {
-    if (!k10SetCache) getKanken10List();
-    return k10SetCache;
+  // Whether a kanji belongs to the level of another one or to an easier level. Beside a kanji without a level, every level is easier.
+  function withinLevel(ch, it) {
+    const rank = levelRank(data.byChar.get(ch));
+    const own = levelRank(it);
+    return rank >= 0 && (own < 0 || rank <= own);
+  }
+
+  function strictNow(it) {
+    return strict10Only && levelRank(it) >= 0;
   }
 
   // Gather all real words from Bunki's wordsMap for a target kanji (including 1-char words & words without English glosses!)
   function collectWordsForKanji(ch) {
-    const k10Set = getK10Set();
+    const it = data.byChar.get(ch);
     const rawMap = data.wordsMap || host.getAllWords?.() || {};
     const out = [];
     const seen = new Set();
@@ -248,7 +278,7 @@ export function createPosterPractice({
       seen.add(w);
       const chars = [...w];
       const kanjiInWord = chars.filter((c) => isKanjiChar(c));
-      const strict10 = kanjiInWord.every((c) => k10Set.has(c));
+      const strict10 = kanjiInWord.every((c) => withinLevel(c, it));
       const rawMean = rec.g || (Array.isArray(rec.m) ? rec.m[0] : (rec.m || ''));
       const meaning = rawMean ? String(rawMean).split(/[;,]/)[0].trim() : '';
       const jlptNum = typeof rec.jlpt === 'number' ? rec.jlpt : Number(String(rec.jlpt || '').replace(/\D/g, '')) || 0;
@@ -261,10 +291,10 @@ export function createPosterPractice({
 
   // Estimate partner kanji ruby gloss cleanly from partner's known readings when present in wordReading
   function buildWordSegments(word, wordReading, targetChar) {
-    const k10Set = getK10Set();
+    const own = data.byChar.get(targetChar);
     const chars = [...word];
     return chars.map((c) => {
-      if (c === targetChar || !isKanjiChar(c) || k10Set.has(c)) return { ch: c };
+      if (c === targetChar || !isKanjiChar(c) || withinLevel(c, own)) return { ch: c };
       const pIt = data.byChar.get(c);
       if (!pIt) return { ch: c, partner: true };
       const cands = [...pIt.on, ...pIt.kun].map(cleanReading).filter(Boolean).sort((a, b) => b.length - a.length);
@@ -277,11 +307,11 @@ export function createPosterPractice({
     const it = data.byChar.get(ch);
     if (!it) return [];
     if (CURATED_READING_ITEMS[ch]) {
-      return (strict10Only ? CURATED_READING_ITEMS[ch].strict : CURATED_READING_ITEMS[ch].showcase).map((x) => ({ ...x }));
+      return (strictNow(it) ? CURATED_READING_ITEMS[ch].strict : CURATED_READING_ITEMS[ch].showcase).map((x) => ({ ...x }));
     }
 
     const words = collectWordsForKanji(ch);
-    const pool = strict10Only
+    const pool = strictNow(it)
       ? words.filter((w) => w.strict10)
       : [...words.filter((w) => w.strict10).slice(0, 2), ...words.filter((w) => !w.strict10).slice(0, 2), ...words.filter((w) => w.strict10).slice(2)];
     const dedup = [];
@@ -304,6 +334,7 @@ export function createPosterPractice({
 
     return dedup.slice(0, 3).map((w) => {
       const segs = buildWordSegments(w.word, w.reading, ch);
+      const readings = plainReadings(w.reading, w.word);
       const hasPartner = segs.some((s) => s.partner);
       const meanText = w.meaning || (w.word === ch ? it.meaning : `${it.meaning} compound`);
       const onMatch = it.on.map(cleanReading).find((r) => r && w.reading.includes(r));
@@ -312,11 +343,12 @@ export function createPosterPractice({
         ? `In 「${w.word}」 (${meanText}), ${ch} uses its On’yomi 「${onMatch}」.`
         : kunMatch
         ? `In 「${w.word}」 (${meanText}), ${ch} uses its Kun’yomi 「${kunMatch}」.`
-        : `「${w.word}」 reads 「${w.reading}」 — meaning “${meanText}”.${hasPartner ? ' Partner kanji above 10級 carry soft ruby glosses.' : ''}`;
+        : `「${w.word}」 reads 「${w.reading}」 — meaning “${meanText}”.${hasPartner ? tx('むずかしい漢字には、ふりがなが付いています。', ' Harder kanji carry a small reading.') : ''}`;
 
       return {
         word: w.word,
-        wordReading: w.reading,
+        wordReading: w.word.includes('、') ? w.reading : readings[0] || w.reading,
+        readings,
         targetReading: onMatch || kunMatch || w.reading,
         meaning: meanText,
         strict10: w.strict10,
@@ -325,22 +357,23 @@ export function createPosterPractice({
           { target: true, segments: segs },
           { text: ` （${meanText}）` },
         ],
-        distractors: buildWordDistractors(w.reading, it),
+        distractors: buildWordDistractors(readings, it),
         shuhitsu,
       };
     });
   }
 
-  function buildWordDistractors(correct, it) {
+  function buildWordDistractors(readings, it) {
+    const [correct = ''] = readings;
     const out = new Set();
     const rawHost = host.findReadingDistractors?.(correct, 6, false) || [];
     for (const d of rawHost) {
       const c = cleanReading(d);
-      if (c && c !== correct && Math.abs(c.length - correct.length) <= 2) out.add(c);
+      if (c && !readings.includes(c) && Math.abs(c.length - correct.length) <= 2) out.add(c);
       if (out.size >= 3) break;
     }
     // Add alternate readings of the same kanji or phonetic neighbors for crisp plausibility
-    const altPool = [...(it?.on || []), ...(it?.kun || [])].map(cleanReading).filter((r) => r && r !== correct);
+    const altPool = [...(it?.on || []), ...(it?.kun || [])].map(cleanReading).filter((r) => r && !readings.includes(r));
     for (const a of altPool) {
       if (out.size >= 3) break;
       if (correct.length <= 2) out.add(a);
@@ -348,7 +381,7 @@ export function createPosterPractice({
     const fallback = ['おと', 'こう', 'せい', 'しん', 'かん', 'たい', 'めい', 'ぶん', 'みち', 'やま'];
     for (const f of fallback) {
       if (out.size >= 3) break;
-      if (f !== correct) out.add(f);
+      if (!readings.includes(f)) out.add(f);
     }
     return [...out].slice(0, 3);
   }
@@ -375,7 +408,7 @@ export function createPosterPractice({
       after: ' を かンじで かく。'.replace('かンじ', 'かんじ'),
       meaning: meaning ? `${it.meaning} · ${meaning}` : it.meaning,
       word: preferred?.word || ch,
-      shuhitsu: `${ch} has ${it.strokes} strokes · radical ${radHint} · ${it.gradeMeta?.label || ''}.`,
+      shuhitsu: `${ch} has ${it.strokes} strokes · radical ${radHint}${levelRank(it) < 0 ? '' : ` · ${it.gradeMeta?.label || ''}`}.`,
     }];
   }
 
@@ -430,26 +463,26 @@ export function createPosterPractice({
   }
 
   function renderHeader(it) {
-    const k10 = getKanken10List();
-    const k10Idx = k10.findIndex((x) => x.char === it.char);
+    const list = levelList(levelRank(it));
+    const at = list.findIndex((x) => x.char === it.char);
     const ev = it.skillEvidence || {};
-    const tierBadge = it.kk ? `Kanken ${it.kk}` : it.gradeMeta.label;
+    const level = levelRank(it) < 0 ? '' : it.kk;
 
     return `
       <header class="kp-at-head">
         <div class="kp-at-head-l">
           <button type="button" class="kp-at-back" data-at="close" title="Return to Wall (Esc)">← Return to Wall</button>
           <div class="kp-at-kanji-nav">
-            <button type="button" class="kp-at-navbtn" data-at="prev-k" title="Previous 10級 kanji">‹</button>
-            <button type="button" class="kp-at-kpick-btn${pickerOpen ? ' is-active' : ''}" data-at="toggle-picker" title="Jump to any of the 80 Kanken 10級 kanji">
+            <button type="button" class="kp-at-navbtn" data-at="prev-k" title="${level ? tx(`前の${level}の漢字`, `Previous ${level} kanji`) : tx('前の漢字', 'Previous kanji')}">‹</button>
+            <button type="button" class="kp-at-kpick-btn${pickerOpen ? ' is-active' : ''}" data-at="toggle-picker" title="${tx(`${levelName(it)}の${list.length}字から選ぶ`, `Choose from the ${list.length} kanji here · ${levelName(it)}`)}">
               <span class="kp-at-kpick-k" lang="ja">${it.char}</span>
               <span class="kp-at-kpick-meta">
-                <span>${tierBadge}${k10Idx >= 0 ? ` · ${k10Idx + 1}/80` : ''}</span>
+                <span>${levelName(it)}${at >= 0 ? ` · ${at + 1}/${list.length}` : ''}</span>
                 <small>${escHtml(it.meaning)}</small>
               </span>
               <span>▾</span>
             </button>
-            <button type="button" class="kp-at-navbtn" data-at="next-k" title="Next 10級 kanji">›</button>
+            <button type="button" class="kp-at-navbtn" data-at="next-k" title="${level ? tx(`次の${level}の漢字`, `Next ${level} kanji`) : tx('次の漢字', 'Next kanji')}">›</button>
           </div>
         </div>
 
@@ -481,15 +514,16 @@ export function createPosterPractice({
 
   function renderPickerDrawer() {
     if (!pickerOpen) return '';
-    const k10 = getKanken10List();
+    const it = data.byChar.get(activeChar);
+    const list = levelList(levelRank(it));
     return `
       <div class="kp-at-picker" data-at-picker>
         <div class="kp-at-picker-head">
-          <span>Kanken 10級 Atelier Playground · All 80 Grade-1 Kanji (click any to practice)</span>
+          <span>${tx(`${levelName(it)}・${list.length}字（選ぶと練習できます）`, `${levelName(it)} · all ${list.length} kanji (tap one to practice it)`)}</span>
           <button type="button" class="kp-at-mini" data-at="toggle-picker">Hide</button>
         </div>
         <div class="kp-at-picker-grid" lang="ja">
-          ${k10.map((k) => {
+          ${list.map((k) => {
             const ev = k.skillEvidence || {};
             const hasAll = ev.reading && ev.strokes && ev.writing;
             const hasAny = ev.reading || ev.strokes || ev.writing;
@@ -512,7 +546,7 @@ export function createPosterPractice({
       if (p.target) {
         const inner = p.segments.map((seg) => {
           if (seg.ruby) {
-            return `<ruby class="kp-at-partner" title="Partner kanji gloss (${escHtml(seg.partnerMean || 'above 10級')})">${escHtml(seg.ch)}<rt>${escHtml(seg.ruby)}</rt></ruby>`;
+            return `<ruby class="kp-at-partner" title="Partner kanji gloss (${escHtml(seg.partnerMean || tx('むずかしい漢字', 'a harder kanji'))})">${escHtml(seg.ch)}<rt>${escHtml(seg.ruby)}</rt></ruby>`;
           }
           return `<span class="kp-at-tgt-ch">${escHtml(seg.ch)}</span>`;
         }).join('');
@@ -547,10 +581,10 @@ export function createPosterPractice({
             <h2 class="kp-at-prompt-title">Read the framed word in context</h2>
           </div>
           <div class="kp-at-read-ctrls">
-            <label class="kp-at-strict" title="Show only compounds whose kanji all belong to Kanken 10級 (Grade 1)">
+            ${levelRank(it) < 0 ? '' : `<label class="kp-at-strict" title="${tx('どの漢字もこの級か、それよりやさしい級のことばだけを出します', 'Show only words whose kanji are all of this level or an easier one')}">
               <input type="checkbox" data-at="strict10" ${strict10Only ? 'checked' : ''} />
-              <span>Strict 10級 only</span>
-            </label>
+              <span>${it.kk === '10級' ? tx('10級の漢字だけ', 'Strict 10級 only') : tx('この級までの漢字だけ', 'Up to this level only')}</span>
+            </label>`}
             <div class="kp-seg" role="group" aria-label="Reading input mode">
               <button type="button" class="kp-seg-btn${!readingUseChoice ? ' is-active' : ''}" data-at-rmode="typed" title="Unaided typed recall earns solid 読 ●">Type Kana (●)</button>
               <button type="button" class="kp-seg-btn${readingUseChoice ? ' is-active' : ''}" data-at-rmode="choice" title="4-choice assistance earns hollow 読 ○">4-Choice (○)</button>
@@ -561,7 +595,7 @@ export function createPosterPractice({
         <div class="kp-at-sentence" lang="ja">${renderSentenceHtml(item.sentence)}</div>
         <div class="kp-at-cue-meta">
           <span>Meaning: <b>${escHtml(item.meaning)}</b></span>
-          ${item.strict10 ? '<span class="kp-at-pill is-strict">Strict 10級 word</span>' : ''}
+          ${item.strict10 && levelRank(it) >= 0 ? `<span class="kp-at-pill is-strict">${it.kk === '10級' ? tx('10級の漢字だけのことば', 'Strict 10級 word') : tx('この級までの漢字だけのことば', 'All kanji up to this level')}</span>` : ''}
           ${hasPartnerRuby ? '<span class="kp-at-pill">Partner-Kanji Gloss shown above higher-grade kanji</span>' : ''}
         </div>
 
@@ -569,7 +603,7 @@ export function createPosterPractice({
           <form class="kp-at-form" data-at-read-form>
             <div class="kp-at-input-row">
               <input type="text" class="kp-at-input" data-at-read-in
-                placeholder="Type hiragana or romaji (e.g. ${escHtml(item.wordReading)} or romaji)…"
+                placeholder="Type hiragana or romaji"
                 autocomplete="off" spellcheck="false" ${readingDone ? 'disabled' : ''} />
               <span class="kp-at-preview" data-at-read-prev lang="ja"></span>
               <button type="submit" class="kp-at-primary" ${readingDone ? 'disabled' : ''}>Check</button>
@@ -1059,7 +1093,7 @@ export function createPosterPractice({
           <div>
             <h2 class="kp-at-prompt-title">${escHtml(it.meaning)} <span class="kp-at-sum-rd" lang="ja">${escHtml([...new Set([it.on[0], it.kun[0]].filter(Boolean))].join('・'))}</span></h2>
             <div class="kp-at-sub-hint">
-              ${it.kk ? `Kanken ${it.kk} · ` : ''}${it.gradeMeta.label} · ${it.strokes} strokes · ${ev.attemptCount || 0} local practice log entr${(ev.attemptCount || 0) === 1 ? 'y' : 'ies'}
+              ${levelName(it)}${levelRank(it) < 0 ? '' : ` · ${it.gradeMeta.label}`} · ${it.strokes} strokes · ${ev.attemptCount || 0} local practice log entr${(ev.attemptCount || 0) === 1 ? 'y' : 'ies'}
             </div>
           </div>
         </div>
@@ -1088,7 +1122,7 @@ export function createPosterPractice({
         <div class="kp-at-shuhitsu is-hidden" data-at-enroll-fb></div>
 
         <div class="kp-at-actions">
-          <button type="button" class="kp-at-primary" data-at="next-k">Practice Next 10級 Kanji →</button>
+          <button type="button" class="kp-at-primary" data-at="next-k">${levelRank(it) < 0 ? tx('次の漢字を練習する →', 'Practice Next Kanji →') : tx(`次の${it.kk}の漢字を練習する →`, `Practice Next ${it.kk} Kanji →`)}</button>
           <button type="button" class="kp-at-ghost" data-at="close">Return to Wall (see live Kenten marks)</button>
         </div>
       </div>
@@ -1114,13 +1148,18 @@ export function createPosterPractice({
           ${stepHtml}
         </main>
         <footer class="kp-at-foot">
-          <span>Bunki original practice aligned to Kanken 10級 skill scope — not an official Kanken test.</span>
-          <span>Local practice history (<code>bunki.poster.practice.v1</code>) · Review enrollment always opt-in</span>
+          <span class="kp-at-kept">${tx('練習の印は、この端末にだけ残ります。復習に入るのは、自分で選んだ漢字だけです。', 'Your practice marks are kept only on this device. A kanji goes into Review only when you choose it.')}</span>
         </footer>
       </div>
     `;
 
     wireEvents(it);
+    if (pickerOpen) {
+      // a level can hold hundreds of kanji: the list opens where this one stands
+      const grid = overlay.querySelector('.kp-at-picker-grid');
+      const cell = grid?.querySelector('.is-cur');
+      if (cell) grid.scrollTop = cell.offsetTop - grid.offsetTop - (grid.clientHeight - cell.offsetHeight) / 2;
+    }
     if (activeStep === 'strokes') {
       const animateTo = strokePhase === 'ordinal' ? 0 : strokeTargetIdx + 1;
       mountStrokeQuestionSvg(it, { animateTo, showNums: strokePhase !== 'ordinal' });
@@ -1134,11 +1173,10 @@ export function createPosterPractice({
   }
 
   function stepToKanji(delta) {
-    const k10 = getKanken10List();
-    if (!k10.length) return;
-    const idx = k10.findIndex((x) => x.char === activeChar);
-    const nextIdx = idx < 0 ? 0 : (idx + delta + k10.length) % k10.length;
-    resetKanjiSession(k10[nextIdx].char);
+    const list = levelList(levelRank(data.byChar.get(activeChar)));
+    if (!list.length) return;
+    const idx = list.findIndex((x) => x.char === activeChar);
+    resetKanjiSession(list[(idx + delta + list.length) % list.length].char);
     render();
   }
 
@@ -1185,13 +1223,13 @@ export function createPosterPractice({
       if (readingFirstAttempt === null) readingFirstAttempt = ans;
       const fb = overlay.querySelector('[data-at-read-fb]');
 
-      if (ans === item.wordReading) {
+      if ((item.readings || [item.wordReading]).includes(ans)) {
         readingDone = true;
         audio?.playKoto?.(4, 0.08);
         const unaided = modeUsed === 'typed' && readingRetries === 0;
         data.recordLocalPractice({
           target: it.char,
-          scope: strict10Only ? 'atelier-10kyu-strict' : 'atelier-10kyu',
+          scope: strictNow(it) ? 'atelier-10kyu-strict' : 'atelier-10kyu',
           itemVersion: ITEM_VERSION,
           family: 'reading',
           mode: unaided ? 'typed-unaided' : 'choice-assisted',
@@ -1214,7 +1252,7 @@ export function createPosterPractice({
         audio?.playWoodblock?.(260, 0.05);
         if (fb) {
           fb.className = 'kp-at-shuhitsu is-warn';
-          fb.innerHTML = `<span class="kp-at-shu-lbl">朱筆</span><span>Not “${escHtml(ans)}”. Hint: “${escHtml(item.meaning)}” (${item.wordReading.length} kana, begins with 「${escHtml(item.wordReading[0])}」). Try again!</span>`;
+          fb.innerHTML = `<span class="kp-at-shu-lbl">朱筆</span><span>Not “${escHtml(ans)}”. Hint: “${escHtml(item.meaning)}” (${normalizeKanaInput(item.wordReading).length} kana, begins with 「${escHtml(item.wordReading[0])}」). Try again!</span>`;
         }
       }
     };
@@ -1244,12 +1282,12 @@ export function createPosterPractice({
       readingDone = true;
       data.recordLocalPractice({
         target: it.char,
-        scope: strict10Only ? 'atelier-10kyu-strict' : 'atelier-10kyu',
+        scope: strictNow(it) ? 'atelier-10kyu-strict' : 'atelier-10kyu',
         itemVersion: ITEM_VERSION,
         family: 'reading',
         mode: 'choice-assisted',
         firstAttempt: readingFirstAttempt || '(revealed)',
-        finalAttempt: item.wordReading,
+        finalAttempt: normalizeKanaInput(item.wordReading),
         retries: readingRetries + 1,
         helpUsed: true,
         outcome: 'revealed',
@@ -1490,7 +1528,7 @@ export function createPosterPractice({
   }
 
   async function open(ch = '音', opts = {}) {
-    const target = data.byChar.has(ch) ? ch : (getKanken10List()[0]?.char || '音');
+    const target = data.byChar.has(ch) ? ch : (levelList(0)[0]?.char || '音');
     if (typeof opts.strict10Only === 'boolean') strict10Only = opts.strict10Only;
     openState = true;
     await loadStrokeAtlas();

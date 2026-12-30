@@ -543,17 +543,11 @@ export function importLedger(storage, key, deck, text) {
 
 /** when a stored card was last answered, in ms; 0 without a date */
 const answeredAt = (stored) => Date.parse(stored.last_review) || 0;
-/** whether this ledger goes on from an earlier one: each card is there, first answered at the same instant and last
- * answered no earlier */
-const goesOnFrom = (state, cards) =>
-  Object.entries(cards).every(([id, was]) => {
-    const stored = state.cards[id];
-    return !!stored && stored.introducedAt === was.introducedAt && answeredAt(stored) >= answeredAt(was);
-  });
 
 /**
  * The ledgers that imports replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
- * that `state`, the ledger in place, goes on from is left out: putting it back would only take answers away.
+ * that `state`, the ledger in place, goes on from is left out: putting it back would only take answers away. This deck
+ * keeps no log, so each card answered further since is taken for that, also where nothing can tell for sure.
  */
 export function replacedLedgers(storage, key, deck, state) {
   const found = [];
@@ -567,9 +561,9 @@ export function replacedLedgers(storage, key, deck, state) {
       } catch {
         /* no ledger to offer */
       }
-      const { cards } = normalizeState(raw, deck);
-      if (goesOnFrom(state, cards)) continue;
-      const records = Object.values(cards);
+      const was = normalizeState(raw, deck);
+      if (srsCore.goesOnFrom(state, was) !== 'no') continue;
+      const records = Object.values(was.cards);
       found.push({ text, cards: records.length, last: Math.max(...records.map(answeredAt)) });
     }
   } catch {

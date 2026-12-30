@@ -158,6 +158,11 @@ describe('a study record written by the released app, opened and saved once by t
     );
     // with the whole record in place again, nothing set aside holds more
     assert.deepEqual(offered(ledger), []);
+    // the same card answered on two devices: the record in place has the later date and not the other's answer
+    const apart = copy(only(first));
+    apart.log = [[first, 3, '2031-01-01T09:00:00.000Z']];
+    apart.cards[first].last_review = apart.log[0][2];
+    assert.ok(offered(apart).includes(JSON.stringify(only(first))));
 
     // two records this player cannot read are two texts, not one
     for (const broken of ['{"broken":1', '{"broken":2']) {

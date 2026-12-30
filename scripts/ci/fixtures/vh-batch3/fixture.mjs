@@ -344,7 +344,7 @@ export function unitFixture(suite, engine) {
         },
       ]),
     ),
-    'G61.press': { count: 599, base: 599, freshDiffer: 0, foldedDiffer: 0, firstDiffer: [] },
+    'G61.press': { count: 588, base: 588, freshDiffer: 0, foldedDiffer: 0, firstDiffer: [] },
     'NAMI.sweep': { exit: 3, swaps: null, viewport: 'phone', browser: 'unit-browser' },
   };
   const rs = names.map((name) => {

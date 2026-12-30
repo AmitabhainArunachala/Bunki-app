@@ -189,19 +189,18 @@ function article({ above = 0, height = 3000, left = { scroll: 377, y: 400 } } = 
   const r = mounted(0);
   const { model, S, win, document } = r;
   const under = left.scroll + left.y;
-  const page = { above };
+  const page = { above, drawn: true };
   const word = {
-    isConnected: true,
     getClientRects: () => [{}],
     top: () => under + page.above - win.scrollY,
   };
   Object.assign(S, { view: 'reader', stack: [], readerScroll: left.scroll });
-  S.readerLine = { passageId: 'sea', scroll: left.scroll, index: 46, token: word, y: left.y };
+  S.readerLine = { passageId: 'sea', scroll: left.scroll, index: 46, y: left.y };
   document.documentElement.scrollHeight = height + above;
   win.scrollY = left.scroll;
   r.actions.length = 0;
   model.scaleLineTop = (token) => token.top();
-  model.readerTokenAtIndex = (index) => (index === 46 ? page.redrawn || null : null);
+  model.readerTokenAtIndex = (index) => (index === 46 && page.drawn ? page.redrawn || word : null);
   // mounted() has put holdPlace into this model already
   const back = () =>
     runInNewContext(
@@ -261,15 +260,28 @@ test('a phone turned on its side lets the line go', () => {
 test('an article drawn again is found by its word', () => {
   const r = article({ above: 126 });
   r.page.redrawn = { ...r.word };
-  r.word.isConnected = false;
+  r.word.top = () => assert.fail('the old word is not asked');
   assert.equal(r.back(), true);
   assert.equal(r.win.scrollY, 503);
+});
+
+test('the line keeps no element: it would keep its whole old article in memory', () => {
+  const r = article();
+  r.win.scrollY = 377;
+  const line = runInNewContext(source('readerLine', module) + '\nreaderLine(377)', {
+    ...r.model,
+    S: r.S,
+    scaleReaderIndex: () => 46,
+    readerTokenAtIndex: () => r.word,
+    scaleLineTop: (token) => token.top(),
+  });
+  assert.deepEqual({ ...line }, { passageId: 'sea', scroll: 377, index: 46, y: 400 });
 });
 
 for (const [name, change] of Object.entries({
   'another article': (r) => (r.S.passageId = 'new'),
   'a place given since': (r) => (r.S.readerScroll = 0),
-  'a word that is gone': (r) => (r.word.isConnected = false),
+  'a word that is gone': (r) => (r.page.drawn = false),
   'no line': (r) => (r.S.readerLine = null),
 })) {
   test('the line says nothing about ' + name, () => {

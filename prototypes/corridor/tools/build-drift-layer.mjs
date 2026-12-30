@@ -226,6 +226,8 @@ ${scopedRules.join('\n')}
   outline-offset: 6px;
   border-radius: var(--radius-card);
 }
+/* a word the keyboard stands on is there to be read, however far it has drifted out */
+#drift-layer .word:focus-visible { opacity: 1 !important; }
 #drift-layer #lvl:focus-visible #lvlLabels,
 #drift-layer #lvl:focus-visible #lvlInfo { opacity: 1; }
 #drift-layer #grain { opacity: calc(var(--grainOp) * 0.45); }
@@ -554,7 +556,8 @@ patch(
 patch(
   '    const opStr=outOp.toFixed(3);\n    if(n._lop!==opStr){n._lop=opStr;n.el.style.opacity=opStr;}',
   '    const opStr=outOp.toFixed(3);\n' +
-    '    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>0?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}\n' +
+    '    // only a word that can be read is a stop for the keyboard (0.3, as for its depth mark below)\n' +
+    '    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>=0.3?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}\n' +
     '    if(n._lop!==opStr){n._lop=opStr;n.el.style.opacity=opStr;}',
   'word Tab eligibility follows actual painted presence',
 );
@@ -1965,6 +1968,9 @@ const cssOut = (css + `
 /* The article and kept words are real targets in the retained sky. */
 /* Inside sky's stacking context, all native ink keeps its hit plane. */
 #drift-layer .scale-stars { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+/* A drag over the sky moves it and marks no text: one that ended on a star once marked its name, and every drag after it
+ * carried the marked text instead of the sky. */
+#drift-layer #sky { user-select: none; -webkit-user-select: none; }
 #drift-layer .word, #drift-layer .glyph, #drift-layer .part { z-index: 1; }
 #drift-layer .scale-star { position: absolute; left: 0; top: 0; max-width: 210px; min-width: 44px; min-height: 44px; padding: 8px 14px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: var(--type-label); line-height: 1.5; text-align: center; cursor: pointer; pointer-events: auto; }
 #drift-layer .scale-star[hidden] { display: none; }

@@ -669,7 +669,7 @@ test('Hfix2b rejects zero sampled nodes, no held crossing and changed recorded r
     assert.throws(() => validateBatch3Native(x.value, x.pins));
   }
 });
-test('E2 requires the trace, motion under load ceiling, full unchanged record, all599 regions and all four Nami targets', () => {
+test('E2 requires the trace, motion under load ceiling, full unchanged record, all 588 regions and all four Nami targets', () => {
   for (const [prefix, mutate] of [
     [
       'G61.fade ',
@@ -692,7 +692,7 @@ test('E2 requires the trace, motion under load ceiling, full unchanged record, a
     [
       'G61.press ',
       (d) => {
-        d.count = 598;
+        d.count = 587;
       },
     ],
     [

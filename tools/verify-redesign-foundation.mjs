@@ -463,6 +463,8 @@ try {
             await page.locator('[data-deck="personal"]').click();
             await page.locator('.pc-file').waitFor({ state: 'attached' });
             assert.equal(new URL(page.url()).searchParams.get('ui'), chosen);
+            // the page's name is stamped a frame or two (6 to 23 ms measured) after its first field stands
+            await page.locator('html[data-room]').waitFor({ state: 'attached', timeout: 1000 });
             assert.equal(await page.locator('html').getAttribute('data-room'), 'personal');
             // r4 skin: your own texts are a deck; the Line marks Learn there, where its ← leads
             assert.equal(await page.locator('#tab-learn').getAttribute('aria-current'), 'page');

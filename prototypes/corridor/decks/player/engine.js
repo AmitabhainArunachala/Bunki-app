@@ -26,6 +26,8 @@ const UNLOCK_AFTER_LAPSES = 3;
  * (CARD_CONTRACT_V2 §4: swap the passage, add a hint, suspend) */
 export const LEECH_LAPSES = 5;
 export const RATINGS = { again: 1, hard: 2, good: 3, easy: 4 };
+/** whether every answer of another record of this deck is in this one */
+export const goesOnFrom = srsCore.goesOnFrom;
 /** the sitting rule and the close, from the app's one schedule owner (srs-core.mjs) */
 export const nextStep = srsCore.nextStep;
 export const servable = srsCore.servable;
@@ -270,7 +272,7 @@ function isCardRecord(stored) {
   return Number.isInteger(stored.state) && stored.state >= 0 && stored.state <= 3;
 }
 
-const LOG_KEEP = 5000;
+const LOG_KEEP = srsCore.LOG_KEPT;
 
 /**
  * What a pasted backup holds, without changing anything.
