@@ -12,6 +12,7 @@
  * Every relation comes from the dictionary, never from a person's or a model's opinion of what is hard. How much a word
  * really fails without a part (NEED) is a guess to start from: the loop corrects it from the learner's own answers. */
 import { kanjiSoundsIn } from './kanji-context.mjs';
+import { sortedInParts } from './learning-loop.mjs';
 
 export const NEED = Object.freeze({ half: 0.9, sound: 0.7, sense: 0.4, piece: 0.25, both: 0.6, little: 0.25, none: 0.1 });
 
@@ -48,12 +49,22 @@ const RESTS = new Set(['using', 'test', 'spelling']);
 // answer there proves a recovery or judges a way of teaching.
 const LEAD = Object.freeze({ observedOnly: true, slip: 0.2, guess: CHOICE });
 
+/** Visits every row, and stops after every `most` of them so that a page can do something else in between. */
+function* visitInParts(rows, most, visit) {
+  for (let i = 0; i < rows.length; i += 1) {
+    if (i > 0 && i % most === 0) yield;
+    visit(rows[i], i);
+  }
+}
+
 /** Today and the loop read the same review indices and per-word drill stacks. */
-export function lessonWithdrawals(revlog, obslog) {
-  const undone = new Set(revlog.filter((r) => Array.isArray(r) && r[2] === 0).map((r) => r[3]));
+export const lessonWithdrawals = (revlog, obslog) => withdrawalsInParts(revlog, obslog).next().value;
+function* withdrawalsInParts(revlog, obslog, most = Infinity) {
+  const undone = new Set();
+  yield* visitInParts(revlog, most, (r) => { if (Array.isArray(r) && r[2] === 0) undone.add(r[3]); });
   const struck = new Set();
   const standing = new Map();
-  obslog.forEach((row, i) => {
+  yield* visitInParts(obslog, most, (row, i) => {
     if (!Array.isArray(row)) return;
     if (row[1] !== 'dojo') return;
     const stack = standing.get(row[2]) || [];
@@ -65,41 +76,61 @@ export function lessonWithdrawals(revlog, obslog) {
 }
 
 // A furigana tap is not an attempt. Keep its time only to qualify later answers that require the reading.
-function readingReveals(rows, times = new Map()) {
-  if (Array.isArray(rows)) for (const row of rows) {
-    if (row?.[1] !== 'tap' || row[3] !== 1 || !Number.isFinite(row[0])) continue;
+const readingReveals = (rows, times) => revealsInParts(rows, times).next().value;
+function* revealsInParts(rows, times = new Map(), most = Infinity) {
+  const mixed = new Set(); // the keys whose times did not come in order
+  yield* visitInParts(Array.isArray(rows) ? rows : [], most, (row) => {
+    if (row?.[1] !== 'tap' || row[3] !== 1 || !Number.isFinite(row[0])) return;
     const key = row[2];
     if (!times.has(key)) times.set(key, []);
     const list = times.get(key);
+    if (list.at(-1) > row[0]) mixed.add(key);
     list.push(row[0]);
-    if (list.at(-2) > row[0]) list.sort((a, b) => a - b);
+  });
+  let part = 0;
+  for (const key of mixed) {
+    const list = times.get(key);
+    if (part + list.length > most) { yield; part = 0; }
+    part += list.length;
+    times.set(key, yield* sortedInParts(list, (a, b) => a - b, most));
   }
   return times;
+}
+/** The last of these times, which are in order, that is not after `at`. */
+function lastUntil(times, at) {
+  let from = 0;
+  for (let to = times.length; from < to;) {
+    const mid = (from + to) >> 1;
+    if (times[mid] <= at) from = mid + 1;
+    else to = mid;
+  }
+  return times[from - 1];
 }
 
 /** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
  *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
  *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
-export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0, reveals = readingReveals(record?.obslog) } = {}) {
+export const recordEvents = (record, extra) => eventsInParts(record, extra).next().value;
+function* eventsInParts(record, { notYet = [], revOffset = 0, obsOffset = 0, reveals = readingReveals(record?.obslog) } = {}, most = Infinity) {
   const out = [];
   const add = (id, at, node, ok, place, more = {}) => {
     if (!Number.isFinite(at)) return;
     const e = { id, at, type: 'answer', node, ok, help: 'none', place, ...more };
     if (node.endsWith('@reading') || node.endsWith('@card')) {
-      const seen = reveals.get(node.slice(0, node.lastIndexOf('@')))?.findLast((time) => time <= at);
+      const seen = lastUntil(reveals.get(node.slice(0, node.lastIndexOf('@'))) || [], at);
       if (seen !== undefined) e.readingShownAt = seen;
     }
     out.push(e);
   };
   const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
   const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
-  const { undone, struck } = lessonWithdrawals(revlog, obslog);
-  revlog.forEach((row, i) => {
+  const { undone, struck } = yield* withdrawalsInParts(revlog, obslog, most);
+  yield* visitInParts(revlog, most, (row, i) => {
     if (!Array.isArray(row) || undone.has(i) || !(row[2] >= 1 && row[2] <= 4) || !itemKey.test(row[1])) return;
     add(`r${revOffset + i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
   });
   const turns = new Map();
-  obslog.forEach((row, i) => {
+  yield* visitInParts(obslog, most, (row, i) => {
     if (!Array.isArray(row)) return;
     if (row[1] === 'sensei' && Object.hasOwn(SENSEI, row[4])) {
       // The miner can send several codes for one skill in one exchange. Conflicting reports settle nothing.
@@ -112,7 +143,7 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
       }
     }
   });
-  obslog.forEach((row, i) => {
+  yield* visitInParts(obslog, most, (row, i) => {
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
     const [at, kind, key, value] = row;
     const id = `o${obsOffset + i}`;
@@ -287,8 +318,11 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
   return Object.freeze({ graph: Object.freeze({ parts, start, alone }), activities, methods, soundsIn, readsIn, places });
 }
 
-/** The state of one learner, kept up with their record. Rows added at the end of a log are added to what is already
- * worked out; a record that changed in any other way (an undo, a merge, another learner) is read again from the start. */
+const FEW = 100; // rows that can be added at once without the page standing still
+
+/** The state of one learner, kept up with their record. A few rows added at the end of a log are added to what is already
+ * worked out; a record that changed in any other way (many rows at once, an undo, a merge, another learner) is read again
+ * from the start. */
 export function createLearner(loop) {
   let last = null;
   // A merged log can have the same ends and different answers in the middle.
@@ -303,19 +337,15 @@ export function createLearner(loop) {
     }
     return true;
   };
-  const remember = (saved, log, width) => {
-    for (let i = saved.length; i < log.length; i += 1) {
-      const row = log[i];
-      if (!Array.isArray(row)) saved.push(null);
-      // A note's free text and a schedule's nested step list are neither answers nor cache keys.
-      else if (row[1] === 'params' || row[1] === 'note') saved.push([row[0], row[1]]);
-      else {
-        const cells = row.slice(0, width);
-        cells.length = width;
-        saved.push(cells);
-      }
-    }
+  const cellsOf = (row, width) => {
+    if (!Array.isArray(row)) return null;
+    // A note's free text and a schedule's nested step list are neither answers nor cache keys.
+    if (row[1] === 'params' || row[1] === 'note') return [row[0], row[1]];
+    const cells = row.slice(0, width);
+    cells.length = width;
+    return cells;
   };
+  const remember = (saved, log, width) => { for (let i = saved.length; i < log.length; i += 1) saved.push(cellsOf(log[i], width)); };
   const logs = (record) => [record?.revlog, record?.obslog].map((log) => (Array.isArray(log) ? log : []));
   const rest = (record, extra) => JSON.stringify([record?.assessmentLearning?.scope,
     recordEvents({ assessmentLearning: record?.assessmentLearning }, extra)]);
@@ -329,6 +359,7 @@ export function createLearner(loop) {
     return turns.size > 0 && last.obslog.some((r) => r?.[1] === 'sensei' && turns.has(r[5]));
   };
   const adds = (revlog, obslog, other) => !!last && last.other === other &&
+    revlog.length + obslog.length - last.revlog.length - last.obslog.length <= FEW &&
     (!last.futureUndo || revlog.length === last.revlog.length) &&
     prefix(last.revlog, revlog) && prefix(last.obslog, obslog) &&
     !revlog.slice(last.revlog.length).some((r) => r?.[2] === 0) &&
@@ -337,6 +368,27 @@ export function createLearner(loop) {
   read.quick = (record, extra = {}) => {
     const [revlog, obslog] = logs(record);
     return revlog.length + obslog.length < 3000 || adds(revlog, obslog, rest(record, extra));
+  };
+  /** The record read from the start, in parts of about `most` rows: a page that waits for a long one stands still. It is
+   * copied first; whatever arrives between two parts is found by the next reading, as every later row is. */
+  read.inParts = function* inParts(record, extra = {}, most = Infinity) {
+    const [revlog, obslog] = logs(record);
+    last = null; // the old state goes first: a phone may not have room for two
+    const other = rest(record, extra);
+    const copy = { revlog: [], obslog: [] };
+    let undoes = -1;
+    yield* visitInParts(revlog, most, (row) => {
+      copy.revlog.push(cellsOf(row, 4));
+      if (row?.[2] === 0 && row[3] > undoes) undoes = row[3];
+    });
+    yield* visitInParts(obslog, most, (row) => copy.obslog.push(cellsOf(row, 6)));
+    // A review undo can arrive before the row at its target index.
+    const futureUndo = undoes >= copy.revlog.length;
+    const reveals = yield* revealsInParts(copy.obslog, new Map(), most);
+    const events = yield* eventsInParts({ ...record, ...copy }, { ...extra, reveals }, most);
+    let through = -Infinity;
+    yield* visitInParts(events, most, (e) => { through = Math.max(through, e.at); });
+    last = { state: yield* loop.replaying(events, most), other, futureUndo, reveals, through, ...copy };
   };
   return read;
   function read(record, extra = {}) {
@@ -351,16 +403,12 @@ export function createLearner(loop) {
         loop.apply(last.state, e);
         last.through = Math.max(last.through, e.at);
       }
+      remember(last.revlog, revlog, 4);
+      remember(last.obslog, obslog, 6);
     } else {
-      // A review undo can arrive before the row at its target index.
-      const futureUndo = revlog.some((r) => r?.[2] === 0 && r[3] >= revlog.length);
-      const reveals = readingReveals(obslog);
-      const events = recordEvents(record, { ...extra, reveals });
-      const through = events.reduce((max, e) => Math.max(max, e.at), -Infinity);
-      last = { state: loop.replay(events), other, futureUndo, reveals, through, revlog: [], obslog: [] };
+      const parts = read.inParts(record, extra);
+      while (!parts.next().done);
     }
-    remember(last.revlog, revlog, 4);
-    remember(last.obslog, obslog, 6);
     return last.state;
   }
 }

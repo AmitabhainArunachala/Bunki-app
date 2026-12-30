@@ -4,7 +4,7 @@
  * dictionary: the record read as evidence, what rests on what, and questions with exactly one right answer.
  */
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createLearningLoop, parseEvent } from '../prototypes/corridor/modules/learning-loop.mjs';
 import {
   createLearner,
@@ -453,6 +453,241 @@ describe('the record as evidence', () => {
       expect([...a.open].sort()).toEqual([...b.open].sort());
       expect(loop.next(a, now + DAY)).toEqual(loop.next(b, now + DAY));
     }
+  });
+  it('a look-up, a grade taken back and a removed test leave a growing record as a fresh reading finds it', () => {
+    // a common kanji stands under all of these words: help with one of them reaches the others
+    const under = words.filter((w) => w.includes('人') || w.includes('大')).slice(0, 25);
+    // five layers of what they rest on, two more than one answer reaches
+    const nodes = new Set(under.map((w) => `word:${w}@card`));
+    for (let layer = 0; layer < 5; layer += 1)
+      for (const node of [...nodes]) for (const part of parts(node)) nodes.add(part);
+    const asked = [...nodes].filter((n) => !n.endsWith('@card'));
+    const roll = rng(31);
+    const any = (list) => list[Math.floor(roll() * list.length)];
+    const checked = (i) => ({
+      ...record.assessmentLearning.followups[0],
+      completedAt: t + i,
+      evidence: [
+        {
+          id: `x${i}`,
+          item: { id: `q${i}` },
+          outcome: 'incorrect',
+          subjects: [`word:${under[i]}`],
+        },
+      ],
+    });
+    const live = {
+      revlog: [],
+      obslog: [],
+      assessmentLearning: { followups: [checked(1), checked(2), checked(3)] },
+    };
+    const read = createLearner(loop);
+    const add = (row) => (live.obslog = [...live.obslog, row]);
+    for (let i = 0; i < 900; i += 1) {
+      // some of it comes late, from another device
+      const now = t + i * 3600000 + i - (roll() < 0.4 ? Math.floor(roll() * 30) * 3600000 : 0);
+      const key = `word:${any(under)}`;
+      const kind = roll();
+      if (kind < 0.1) add([now, 'tap', key, 1, `a${i}`]);
+      else if (kind < 0.2) add([now, 'tap', key, 2, `a${i}`]);
+      else if (kind < 0.55)
+        add(
+          loopRow(now, any(asked), roll() < 0.6, {
+            method: any(['', '', 'show', 'try']),
+            place: any(['plain', 'line1', '人口']),
+          }),
+        );
+      else if (kind < 0.7) add([now, 'dojo', key, any([0, 1, 3, 3]), 'kanji']);
+      else if (kind < 0.74 && live.revlog.length)
+        live.revlog = [...live.revlog, [now, live.revlog.at(-1)[1], 0, live.revlog.length - 1]];
+      else live.revlog = [...live.revlog, [now, key, roll() < 0.4 ? 1 : 3]];
+      if (i === 350 || i === 650)
+        live.assessmentLearning = { followups: live.assessmentLearning.followups.slice(1) };
+      const state = read(live);
+      if (i % 15 !== 14) continue;
+      const fresh = loop.replay(recordEvents(live));
+      expect(state).toEqual(fresh);
+      expect(loop.shared(state)).toEqual(loop.shared(fresh));
+      expect(loop.next(state, now + DAY)).toEqual(loop.next(fresh, now + DAY));
+    }
+  });
+  it('a record read in parts takes in what arrives between two of them', () => {
+    const rows = (from, n) =>
+      Array.from({ length: n }, (_, i) => [
+        t + from + i,
+        'probe',
+        `word:${words[(from + i) % 90]}`,
+        i % 3 ? 3 : 1,
+        0,
+      ]);
+    const live = {
+      ...record,
+      revlog: rows(0, 300).map(([at, , key, g]) => [at, key, g]),
+      obslog: rows(300, 300),
+    };
+    const extra = { notYet: [{ key: 'word:電流', at: t }] };
+    const read = createLearner(loop);
+    const parts = read.inParts(live, extra, 50);
+    let pauses = 0;
+    while (!parts.next().done) {
+      pauses += 1;
+      if (pauses === 4) live.obslog.push(...rows(600, 20));
+    }
+    expect(pauses).toBeGreaterThan(12);
+    expect(read(live, extra)).toEqual(loop.replay(recordEvents(live, extra)));
+  });
+  describe('getting a long record ready', () => {
+    const MOST = 250;
+    /** Reads it in parts → the state, and for each part how many rows it looked at and how much it sorted. */
+    const inSteps = (live) => {
+      let rows = 0;
+      const seen = (list) =>
+        new Proxy(list, {
+          get(from, name) {
+            if (typeof name === 'string' && /^\d+$/u.test(name)) rows += 1;
+            return Reflect.get(from, name);
+          },
+        });
+      const read = createLearner(loop);
+      const steps = [];
+      let sorted = 0;
+      const { sort } = Array.prototype;
+      const spy = vi.spyOn(Array.prototype, 'sort').mockImplementation(function (by) {
+        sorted += this.length;
+        return sort.call(this, by);
+      });
+      try {
+        const parts = read.inParts(
+          { ...live, revlog: seen(live.revlog || []), obslog: seen(live.obslog || []) },
+          {},
+          MOST,
+        );
+        for (let done = false; !done;) {
+          rows = 0;
+          sorted = 0;
+          done = parts.next().done;
+          steps.push({ rows, sorted });
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      return { state: read(live), steps };
+    };
+    const bounded = (steps) => {
+      expect(steps.length).toBeGreaterThan(7000 / MOST);
+      expect(Math.max(...steps.map((s) => s.rows))).toBeLessThanOrEqual(3 * MOST);
+      expect(Math.max(...steps.map((s) => s.sorted))).toBeLessThanOrEqual(3 * MOST);
+    };
+    it('furigana opened 7,000 times, the newest first, is put in order in parts and not again for each', () => {
+      const obslog = Array.from({ length: 7000 }, (_, i) => [t - i * 60000, 'tap', 'word:電話', 1]);
+      const { state, steps } = inSteps({ obslog });
+      expect(state).toEqual(loop.empty());
+      bounded(steps);
+      // each once, however late it comes
+      expect(steps.reduce((n, s) => n + s.sorted, 0)).toBeLessThanOrEqual(7000);
+    });
+    it('an answer still finds the last reveal before it, in whatever order the rows stand', () => {
+      const roll = rng(17);
+      const obslog = Array.from({ length: 7000 }, (_, i) => {
+        const at = t + Math.floor(roll() * 400) * 3600000;
+        const key = `word:${words[Math.floor(roll() * 12)]}`;
+        return i % 2 ? [at, 'tap', key, 1, 'a1'] : [at, 'probe', key, roll() < 0.5 ? 1 : 3, 0];
+      });
+      const plainly = (e) =>
+        Math.max(
+          ...obslog
+            .filter((r) => r[1] === 'tap' && `${r[2]}@reading` === e.node && r[0] <= e.at)
+            .map((r) => r[0]),
+        );
+      const found = recordEvents({ obslog });
+      expect(found).toHaveLength(3500);
+      for (const e of found.slice(0, 300)) expect(e.readingShownAt ?? -Infinity).toBe(plainly(e));
+      const { state, steps } = inSteps({ obslog });
+      bounded(steps);
+      expect(state).toEqual(loop.replay(found));
+    });
+    it('grades taken back and doubled reports are found in parts too', () => {
+      const roll = rng(23);
+      const any = (list) => list[Math.floor(roll() * list.length)];
+      const revlog = [];
+      const obslog = [];
+      for (let i = 0; i < 4000; i += 1) {
+        const key = `word:${words[Math.floor(roll() * 200)]}`;
+        const at = t + i * 60000;
+        revlog.push(
+          i && roll() < 0.1
+            ? [at, key, 0, Math.floor(roll() * i)]
+            : [at, key, roll() < 0.4 ? 1 : 3],
+        );
+        obslog.push(
+          roll() < 0.3
+            ? [at, 'sensei', key, any([1, 3]), any(['form-miss', 'prod-gap']), `turn${i >> 3}`]
+            : [at, 'dojo', key, any([0, 1, 3, 3]), 'kanji'],
+        );
+      }
+      const { state, steps } = inSteps({ revlog, obslog });
+      bounded(steps);
+      expect(state).toEqual(loop.replay(recordEvents({ revlog, obslog })));
+    });
+    it('a few new rows are quick to add, thousands at once are not, and both end the same', () => {
+      const rows = (from, n) =>
+        Array.from({ length: n }, (_, i) => [
+          t + (from + i) * 120000,
+          `word:${words[(from + i) % 300]}`,
+          i % 5 ? 3 : 1,
+        ]);
+      const live = { revlog: rows(0, 4000), obslog: [] };
+      const read = createLearner(loop);
+      const state = read(live);
+      live.revlog.push(...rows(4000, 20));
+      expect(read.quick(live)).toBe(true);
+      expect(read(live)).toBe(state);
+      live.revlog.push(...rows(4020, 3000));
+      live.obslog.push([t + 8000 * 120000, 'tap', 'word:電話', 2, 'a1']);
+      expect(read.quick(live)).toBe(false);
+      expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+      expect(read.quick(live)).toBe(true);
+    });
+  });
+  it('passing over what led nowhere before finds the same steps in the same order', () => {
+    const now = t + DAY + 3600000;
+    const missed = words.slice(0, 120).map((w) => `word:${w}@reading`);
+    const below = (nodes) => [...new Set(nodes.flatMap((n) => [n, ...parts(n)]))];
+    // nothing can be asked about the newest forty; what the forty before them rest on has failed three times today
+    const gone = below(missed.slice(80));
+    const tired = below(missed.slice(40, 80).reverse()).filter((n) => !missed.includes(n));
+    const state = loop.replay(
+      recordEvents({
+        obslog: [
+          ...missed.map((n, i) => [t + i, 'probe', `word:${itemOf(n)}`, 1, 0]),
+          ...tired.flatMap((n, i) => [1, 2, 3].map((k) => loopRow(t + DAY + i * 5 + k, n, false))),
+        ],
+      }),
+    );
+    const walk = (dead) => {
+      const barred = new Set(gone);
+      const left = (list) => (node) => (barred.has(node) ? [] : list(node));
+      const room = createLearningLoop({
+        graph: map.graph,
+        activities: left(map.activities),
+        methods: left(map.methods),
+        dayOf: (at) => Math.floor(at / DAY),
+      });
+      const steps = [];
+      for (let i = 0; i < 60; i += 1) {
+        const step = room.next(state, now, dead && { dead });
+        steps.push(step);
+        if (step) barred.add(step.node);
+        // what only rests today may lose its exercises too: then the words above it have something else to do
+        barred.add(tired[i]);
+      }
+      return steps;
+    };
+    const dead = new Set();
+    const steps = walk(dead);
+    expect(steps.filter(Boolean).length).toBeGreaterThan(40);
+    expect(dead.size).toBeGreaterThan(20);
+    expect(steps).toEqual(walk());
   });
   it.each([
     ['revlog', [t + 1, 'word:電話', 1], [t + 1, 'word:電話', 3]],
@@ -1039,6 +1274,148 @@ describe('the room', () => {
     room.causes();
     expect(waiting).toHaveLength(1);
     expect(room.standing('word:電話', 1)).toBe('');
+  });
+  it('the door names the four newest things that can be asked about, each once', () => {
+    const { room } = open(
+      missed(
+        [90, '果物'],
+        [91, '電話'],
+        [92, '時計'],
+        [93, '学校'],
+        [94, '電話'],
+        [95, 'なにもない'],
+        [96, '料理'],
+      ),
+    );
+    room.causes();
+    expect(room.causes()).toEqual([]);
+    expect(room.door()).toEqual({ words: ['料理', '電話', '学校', '時計'], cause: '' });
+  });
+  describe('a long record', () => {
+    const long = () => ({
+      revlog: [],
+      obslog: Array.from({ length: 4000 }, (_, i) => [
+        50 * DAY + i,
+        'probe',
+        `word:${words[(i * 7) % 400]}`,
+        i % 3 ? 3 : 1,
+        0,
+      ]),
+    });
+    /** a page on which every look at the clock takes three milliseconds, and whose idle jobs are run by hand */
+    const slow = (record, over = {}) => {
+      const jobs = [];
+      let now = NOW;
+      const whenIdle = (fn, begun = false) => jobs.push({ fn, begun });
+      return { ...open(record, { now: () => (now += 3), whenIdle, ...over }), jobs };
+    };
+    const says = (room) => [
+      room.door(),
+      room.causes(),
+      words.slice(0, 400).map((w) => room.standing(`word:${w}`, 50 * DAY)),
+    ];
+    /** runs the idle jobs until none is left → how many there were; `meanwhile` happens after the third */
+    const run = (jobs, meanwhile = () => {}) => {
+      let turns = 0;
+      for (; jobs.length; turns += 1) {
+        const { fn, begun } = jobs.shift();
+        // the first waits for a quiet moment, the others only for the page to have had its turn
+        expect(begun).toBe(turns > 0);
+        fn();
+        if (turns === 2) meanwhile();
+      }
+      return turns;
+    };
+    const plainly = () => {
+      const { room, jobs } = slow(long());
+      room.causes();
+      return run(jobs);
+    };
+    it('is read a little at a time, and the room says the same as after reading it at once', () => {
+      const record = long();
+      const { room, host, jobs } = slow(record);
+      expect(room.door()).toBeNull();
+      // furigana opened and an answer given while it reads: they are added, nothing is read twice
+      const turns = run(jobs, () => {
+        expect(host.redraws).toBe(0);
+        record.obslog.push(
+          [99 * DAY, 'tap', 'word:電話', 1, 'a1'],
+          [99 * DAY + 1, 'dojo', 'word:電話', 1],
+        );
+      });
+      expect(turns).toBeGreaterThan(10);
+      expect(turns).toBeLessThan(plainly() * 1.2);
+      expect(host.redraws).toBe(1);
+      const { room: atOnce } = open(record);
+      atOnce.causes();
+      expect(says(room)).toEqual(says(atOnce));
+      expect(room.door()).not.toBeNull();
+    });
+    it('is read once more, again a little at a time, when a merge changes it meanwhile', () => {
+      const record = long();
+      const { room, jobs } = slow(record);
+      room.causes();
+      const merge = () => record.obslog.splice(10, 1, [50 * DAY + 10, 'probe', 'word:電話', 1, 0]);
+      expect(run(jobs, merge)).toBeGreaterThan(plainly() * 1.5);
+      const { room: atOnce } = open(record);
+      atOnce.causes();
+      expect(says(room)).toEqual(says(atOnce));
+    });
+    it.each(['nothing', 'an undo'])(
+      'thousands of rows added at once are read a little at a time too, with %s in between',
+      (what) => {
+        const { obslog } = long();
+        const record = { revlog: [], obslog };
+        const { room, host, jobs } = slow(record);
+        room.causes();
+        run(jobs);
+        expect(room.door()).not.toBeNull();
+        const at = (i) => 60 * DAY + i * 1000;
+        for (let i = 0; i < 12000; i += 1)
+          obslog.push([at(i), 'dojo', `word:${words[(i * 7) % 400]}`, i % 5 ? 3 : 1, 'kanji']);
+        host.redraws = 0;
+        expect(room.causes()).toEqual([]);
+        expect(jobs).toHaveLength(1);
+        const undo = () =>
+          what === 'an undo' && obslog.push([at(12000), 'dojo', obslog.at(-1)[2], 0]);
+        expect(run(jobs, undo)).toBeGreaterThan(20);
+        expect(host.redraws).toBe(0); // causes() was asked with nothing to draw again
+        const { room: atOnce } = open(record);
+        atOnce.causes();
+        expect(says(room)).toEqual(says(atOnce));
+        // a few more are added there and then
+        obslog.push([at(12001), 'dojo', 'word:電話', 1, 'kanji']);
+        expect(room.door()).not.toBeNull();
+        expect(jobs).toHaveLength(0);
+      },
+    );
+    it('is dropped half read when the learner changes, and a failure leaves the way open to try again', () => {
+      let epoch = 1;
+      let broken = false;
+      const { room, host, jobs } = slow(long(), {
+        epoch: () => epoch,
+        dayOf: (at) => {
+          if (broken) throw new Error('no calendar');
+          return Math.floor(at / DAY);
+        },
+      });
+      room.door();
+      for (let i = 0; i < 4; i += 1) jobs.shift().fn();
+      epoch += 1;
+      jobs.shift().fn();
+      expect(jobs).toHaveLength(0);
+      room.door();
+      jobs.shift().fn();
+      broken = true;
+      expect(() => {
+        while (jobs.length) jobs.shift().fn();
+      }).toThrow('no calendar');
+      broken = false;
+      expect([host.redraws, room.door()]).toEqual([0, null]);
+      while (jobs.length) jobs.shift().fn();
+      expect(host.redraws).toBe(1);
+      expect(room.door()).not.toBeNull();
+    });
   });
 });
 

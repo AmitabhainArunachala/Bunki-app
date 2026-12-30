@@ -170,12 +170,15 @@ export function makeQuestion(node, place, data, roll) {
   return { face, mark, right, asks, options: list };
 }
 
+const TURN = 8; // milliseconds a long record is read for before the page has its turn, and
+const PART = 250; // how many of its rows are read between two looks at the clock
 const FETCH = 4; // words whose example sentences are fetched at a time, and
 const FETCH_DAY = 12; // at most this many in a day: each may be a file of its own
 
 /** host: tx, el, button(ja, en, onPress), record(), notYet(), save(rows) → true once kept, redraw(), leave(), epoch(), word(id),
  * kanji(), words(), sentences(id) → [{ ja, en, at }] with UTF-16 target offset, fetch(id) → a promise that they are, online(),
- * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn) */
+ * prepare() → a promise that others(id) knows the other readings, dayOf(at), now(), roll(), whenIdle(fn, begun): in a
+ * quiet moment, or, once a long job has begun, as soon as the page has had its turn */
 export function createLearningRoom(host) {
   const { tx, el } = host;
   let engine = null;
@@ -258,18 +261,34 @@ export function createLearningRoom(host) {
   /** The state if it takes no time to work out; otherwise it waits for a quiet moment, and whoever asked draws again. */
   function soon(then) {
     checkOwner();
-    if (state && engine?.kanji === host.kanji() && engine.read.quick(host.record(), { notYet: host.notYet() })) return current();
+    const quick = () => engine?.kanji === host.kanji() && engine.read.quick(host.record(), { notYet: host.notYet() });
+    if (state && quick()) return current();
     state = null;
     const first = !askers.size;
     askers.add(then);
     if (first) {
       const epoch = owner;
-      host.whenIdle(() => {
+      let parts = null;
+      // A long record is read a little at a time: between two parts the page answers whoever is using it. If more than
+      // a few new rows has come in by the end, a merge or an undo, it is read again in the same way.
+      const work = () => {
         if (epoch !== host.epoch()) return;
+        const from = host.now();
+        try {
+          while (ready() && (parts || !quick())) {
+            parts ||= engine.read.inParts(host.record(), { notYet: host.notYet() }, PART);
+            if (parts.next().done) parts = null;
+            if (host.now() - from >= TURN) return void host.whenIdle(work, true);
+          }
+        } catch (error) {
+          askers.clear(); // whoever asks next starts again
+          throw error;
+        }
         const all = [...askers];
         askers.clear();
         if (current()) for (const redraw of all) redraw?.();
-      });
+      };
+      host.whenIdle(work);
     }
     return null;
   }
@@ -313,8 +332,10 @@ export function createLearningRoom(host) {
   /** The next step for which a fair question can be made, with its place and its question; null when there is none. */
   function decide() {
     const s = current();
+    const now = host.now();
+    const dead = new Set();
     for (let i = 0; s && i < 60; i += 1) {
-      const step = engine.loop.next(s, host.now());
+      const step = engine.loop.next(s, now, { dead });
       if (!step) return null;
       let place = step.place || 'plain';
       if (step.do === 'teach') {
@@ -369,9 +390,11 @@ export function createLearningRoom(host) {
     if (!decide()) { gather(host.redraw); return null; }
     const [cause] = causes({ most: 1 });
     if (cause) return { words: cause.words.slice(0, 4), cause: cause.kanji };
-    const roots = [...s.open].map((id) => ({ id, at: s.nodes.get(id).own.findLast((e) => !e.ok).at }))
-      .sort((a, b) => b.at - a.at).filter(({ id }) => kindOf(id) !== 'pair' && engine.map.activities(id).length);
-    return { words: named(roots.map((r) => r.id)).slice(0, 4), cause: '' };
+    const roots = [...s.open].map((id) => ({ id, at: s.nodes.get(id).own.findLast((e) => !e.ok).at })).sort((a, b) => b.at - a.at);
+    const words = new Set();
+    // the four newest that can be asked about: thousands may be open
+    for (const { id } of roots) if (words.size < 4 && kindOf(id) !== 'pair' && engine.map.activities(id).length) words.add(nameOf(id));
+    return { words: [...words], cause: '' };
   }
 
   // ---- a sitting

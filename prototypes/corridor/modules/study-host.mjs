@@ -1222,7 +1222,8 @@ function learningRoom() {
     },
     now: () => Date.now(),
     roll: Math.random,
-    whenIdle: (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 400)),
+    // a job that has begun goes on after one turn of the page: idle moments come only about twenty times a second
+    whenIdle: (fn, begun) => (begun ? setTimeout(fn) : window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 400)),
   });
 }
 /** The first row of the lessons when there is something to find out; nothing at all when there is not. */

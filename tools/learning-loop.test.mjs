@@ -5,7 +5,7 @@
 /* global URL */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLearningLoop,
   parseEvent,
@@ -808,6 +808,123 @@ describe('replay after synchronization', () => {
       expect(state[key]).toEqual(replayed[key]);
     },
   );
+
+  describe('a long log', () => {
+    // parts that hardly matter, and a chain longer than the three layers one answer reaches
+    const deep = {
+      ...EDGES,
+      'word:電話@meaning': [['kanji:電@meaning', 0.9]],
+      'kanji:電=デン@reading': [['kanji:田@meaning', 0.3]],
+      'kanji:電@meaning': [['kanji:雨@meaning', 0.9]],
+      'kanji:雨@meaning': [['kanji:水@meaning', 0.9]],
+      'kanji:話=ワ@reading': [['kanji:言@meaning', 0.3]],
+    };
+    const loop = make({
+      graph: { parts: (id) => (deep[id] || []).map(([node, need]) => ({ node, need })) },
+    });
+    const nodes = [
+      ...new Set(Object.entries(deep).flatMap(([id, below]) => [id, ...below.map(([p]) => p)])),
+    ];
+    /** `n` entries, six a day: answers with and without help, look-ups, teaching and things taken back */
+    const logOf = (n, seed) => {
+      const roll = rng(seed);
+      const any = (list) => list[Math.floor(roll() * list.length)];
+      const log = [];
+      for (let i = 0; i < n; i += 1) {
+        const day = 1 + Math.floor(i / 6);
+        const kind = roll();
+        if (kind < 0.15) log.push(taught(day, any(nodes), any(['show', 'try'])));
+        else if (kind < 0.3)
+          log.push({ id: `look${i}`, at: day * DAY + i, type: 'seen', node: any(nodes) });
+        else if (kind < 0.35 && i)
+          log.push({ id: `undo${i}`, at: day * DAY + i, type: 'withdrawn', of: any(log).id });
+        else
+          log.push(
+            answer(day, any(nodes), roll() < 0.6, {
+              place: any(PLACES),
+              help: any(['none', 'none', 'none', 'hint', 'shown']),
+            }),
+          );
+      }
+      return log;
+    };
+    it('gives the same read in parts of any size, at once, or entry by entry', () => {
+      const log = logOf(600, 29);
+      const whole = loop.replay(log);
+      expect(whole.open.size).toBeGreaterThan(3);
+      expect(log.reduce(loop.apply, loop.empty())).toEqual(whole);
+      for (const most of [1, 7, 100, 5000]) {
+        const parts = loop.replaying(log, most);
+        let pauses = 0;
+        let part = parts.next();
+        for (; !part.done; part = parts.next()) {
+          pauses += 1;
+          // an answer in another state between two parts is worked out there and then
+          expect(loop.apply(loop.empty(), answer(1, nodes[0], false)).open.size).toBe(1);
+        }
+        expect(pauses > 0).toBe(most < 5000);
+        expect(part.value).toEqual(whole);
+        expect([...part.value.open]).toEqual([...whole.open]);
+      }
+    });
+    it('puts a log in order a part at a time, and starts again in parts when an answer is disputed', () => {
+      const log = logOf(600, 31).reverse();
+      const pausesOf = (events) => {
+        const { sort } = Array.prototype;
+        let longest = 0;
+        const spy = vi.spyOn(Array.prototype, 'sort').mockImplementation(function (by) {
+          longest = Math.max(longest, this.length);
+          return sort.call(this, by);
+        });
+        const parts = loop.replaying(events, 50);
+        let pauses = 0;
+        let part = parts.next();
+        for (; !part.done; part = parts.next()) pauses += 1;
+        spy.mockRestore();
+        expect(longest).toBeLessThanOrEqual(50);
+        expect(part.value).toEqual(loop.replay(events));
+        return pauses;
+      };
+      const plain = pausesOf(log);
+      const one = log.find((e) => e.type === 'answer');
+      expect(pausesOf([...log, { ...one, ok: !one.ok }])).toBeGreaterThan(plain);
+    });
+    /** without the empty shell of a thing whose only answer was taken back */
+    const filled = (state) => ({
+      ...state,
+      nodes: new Map(
+        [...state.nodes].filter(([, n]) => Object.values(n).some((list) => list?.length)),
+      ),
+    });
+    it('help that arrives late takes back a proof below the layers it is filed on', () => {
+      const missed = answer(1, 'kanji:水@meaning', false);
+      const right = answer(5, 'kanji:雨@meaning', true, { place: 'far' });
+      const state = [missed, right].reduce(loop.apply, loop.empty());
+      expect(loop.isOpen(state, missed.node)).toBe(false);
+      // the word was shown just before the kanji was answered: four layers above what had been missed
+      const shown = { ...taught(5, 'word:電話@card'), at: right.at - 1 };
+      loop.apply(state, shown);
+      expect(loop.isOpen(state, missed.node)).toBe(true);
+      expect(state).toEqual(loop.replay([missed, right, shown]));
+    });
+    it('gives the same in any order of arrival, at every moment on the way', () => {
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const roll = rng(seed);
+        const log = logOf(90, seed)
+          .map((e) => [roll(), e])
+          .sort(([a], [b]) => a - b)
+          .map(([, e]) => e);
+        const state = loop.empty();
+        log.forEach((event, i) => {
+          loop.apply(state, event);
+          const fresh = loop.replay(log.slice(0, i + 1));
+          expect(filled(state)).toEqual(filled(fresh));
+          expect(loop.next(state, 20 * DAY)).toEqual(loop.next(fresh, 20 * DAY));
+          expect(loop.shared(state)).toEqual(loop.shared(fresh));
+        });
+      }
+    });
+  });
 
   it('removes the last rate counter when the only answer is withdrawn', () => {
     const loop = make();
