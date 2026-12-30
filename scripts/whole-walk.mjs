@@ -1083,8 +1083,7 @@ const walks = {
         () => {
           const side = document.querySelector('[data-study="front"]');
           return (side?.querySelector('.study-card') || side)?.innerText
-            .replace(/\s+/g, ' ')
-            .trim()
+            .replace(/\s+/g, '')
             .slice(0, 60);
         },
         null,

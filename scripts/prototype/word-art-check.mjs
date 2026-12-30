@@ -7,6 +7,9 @@
  *   a desk       the picture stands at the left and nothing of the entry, its path or its buttons lies over it
  *   the letters  a word laid over a picture stays inside the picture
  *
+ * A whole build gives most of these words a finished page of their own (word-entries/index.json). Such a word is opened
+ * once on a phone and once on a desk: its page comes up, its picture has loaded, and the word stands on the first screen.
+ *
  * Part of preview-gate.mjs, which opens a few of the words; word-art.yml opens all of them. A photograph of every page goes to <shots>/word-art. */
 /* global URL, clearTimeout, document, getComputedStyle, setTimeout, window */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -17,6 +20,19 @@ const RECORD = fileURLToPath(
   new URL('../../prototypes/corridor/word-art/index.json', import.meta.url),
 );
 const PHONE = { width: 390, height: 844 };
+/** the finished page of a word, open and in the place of the plain one (prototypes/corridor/modules/art-entry.mjs) */
+export const finishedPage = (word) => `#sheet[data-art="on"] > .art-entry[aria-label^="${word} "]`;
+/** the words that have a finished page at this address, by their spelling and by their number; none where it has no such pages */
+export async function finishedPages(base) {
+  const answer = await globalThis.fetch(new URL('word-entries/index.json', base));
+  if (answer.status === 404) return { words: new Set(), numbers: new Set() };
+  if (!answer.ok) throw new Error(`word-entries/index.json answers ${answer.status}`);
+  const { entries } = await answer.json();
+  return {
+    words: new Set(entries.map((entry) => entry.word)),
+    numbers: new Set(entries.map((entry) => String(entry.seq))),
+  };
+}
 const DESKS = [
   { width: 1728, height: 1080 },
   { width: 1280, height: 800 },
@@ -207,12 +223,60 @@ function faultsOf(row, view, seen, viewport) {
   return wrong;
 }
 
+/** what is wrong with the finished page of a word that is open, in words. `pictures`: how each entry's pictures were answered */
+const finishedFaults = async (page, row, viewport, pictures) => {
+  const own = page.locator(finishedPage(row.word)).first();
+  const came = await own.waitFor({ state: 'visible', timeout: 30000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!came) return ['its finished page did not open'];
+  const slug = await own.getAttribute('data-slug');
+  for (let turn = 0; !pictures.has(slug) && turn < 40; turn += 1) await page.waitForTimeout(150);
+  await page.waitForTimeout(1200);
+  const wrong = [];
+  const answers = pictures.get(slug) || [];
+  if (!answers.length) wrong.push('its finished page asked for no picture');
+  if (answers.some((status) => status !== 200))
+    wrong.push(`a picture of its finished page was answered ${answers.join(', ')}`);
+  const { y: top, height } = await own.boundingBox();
+  if (height < 200 || top >= viewport.height / 2)
+    wrong.push(`its finished page is not on the first screen (from ${top}, ${height} high)`);
+  const wide = await page.evaluate(() => document.scrollingElement.scrollWidth);
+  if (wide > viewport.width + 1) wrong.push(`its finished page is ${wide} px wide`);
+  return wrong;
+};
+
 export async function checkWordArt({ browser, engine, base, shots, part = '1/1' }) {
-  const words = wordsOf(JSON.parse(readFileSync(RECORD, 'utf8')).words, part);
+  const { numbers } = await finishedPages(base);
+  const record = JSON.parse(readFileSync(RECORD, 'utf8')).words;
+  const isFinished = (row) => numbers.has(String(row.seq));
+  const words = wordsOf(
+    record.filter((row) => !isFinished(row)),
+    part,
+  );
+  const finished = wordsOf(record.filter(isFinished), part);
   const out = join(shots, 'word-art');
   mkdirSync(out, { recursive: true });
   const began = Date.now();
   const wrong = [];
+  for (const viewport of finished.length ? [PHONE, DESKS[1]] : []) {
+    const look = viewport === PHONE ? 'phone' : 'desk';
+    const { page, context } = await openApp(browser, base, viewport, engine, true, false, true);
+    const pictures = new Map(); // the entry's own folder -> the answers its pictures got
+    page.on('response', (response) => {
+      const slug = /\/word-entries\/([^/]+)\/art\//u.exec(response.url())?.[1];
+      if (slug) pictures.set(slug, [...(pictures.get(slug) || []), response.status()]);
+    });
+    for (const row of finished) {
+      await openWord(page, row);
+      const faults = await finishedFaults(page, row, viewport, pictures);
+      wrong.push(...faults.map((line) => `${row.word} (${look} ${viewport.width}): ${line}`));
+      const file = join(out, `${look}-${viewport.width}-${row.seq}-${row.word}-finished.jpg`);
+      await page.screenshot({ path: file, type: 'jpeg', quality: 72 });
+    }
+    await context.close();
+  }
   const entries = new Map();
   const stands = {};
   const walk = async (view, viewport, withArt, dark = false) => {
@@ -272,12 +336,16 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
       limit * 60000,
     );
   });
-  const walks = Promise.all([
-    walk('phone', PHONE, true),
-    walk('phone', PHONE, false),
-    walk('phone', PHONE, true, true),
-    ...DESKS.map((desk) => walk('desk', desk, true)),
-  ]);
+  const walks = Promise.all(
+    !words.length
+      ? []
+      : [
+          walk('phone', PHONE, true),
+          walk('phone', PHONE, false),
+          walk('phone', PHONE, true, true),
+          ...DESKS.map((desk) => walk('desk', desk, true)),
+        ],
+  );
   walks.catch(() => {});
   await Promise.race([walks, late]).finally(() => clearTimeout(timer));
   // parts of an entry arrive late on a busy machine, so a pair that differs is opened once more with nothing else running
@@ -302,5 +370,8 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
       );
   }
   if (wrong.length) throw new Error(`${wrong.length} fault(s): ${wrong.slice(0, 40).join(' | ')}`);
-  return `${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture (${Math.round((Date.now() - began) / 1000)} s)`;
+  const pages = finished.length
+    ? `${finished.length} words with a finished page, on a phone and a desk; `
+    : '';
+  return `${pages}${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture (${Math.round((Date.now() - began) / 1000)} s)`;
 }
