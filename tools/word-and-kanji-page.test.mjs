@@ -1414,6 +1414,16 @@ describe('the slip that asks where a held word goes, on a phone', () => {
       expect(await page.evaluate(slip)).toMatchObject({ cut: [], scrolls: false });
     });
   }, 90000);
+
+  it('on the smallest phone (320 by 568) it shows all it asks without a scroll of its own', async () => {
+    await onTouch({ width: 320, height: 568 }, async (page) => {
+      const words = page
+        .locator('#reader .tok[data-index]:not(.particle):not(.named)')
+        .filter({ hasText: /[一-鿿]/u });
+      await hold(page, words.nth(12));
+      expect(await page.evaluate(slip)).toMatchObject({ cut: [], scrolls: false });
+    });
+  }, 90000);
 });
 
 describe('the two pages are one place', () => {

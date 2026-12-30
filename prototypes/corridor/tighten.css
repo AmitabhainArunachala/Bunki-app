@@ -843,6 +843,11 @@ html body:not(#\#):not(#\#) .seal-strip .seal-strip-lists > .save-place-act + .s
 html body:not(#\#):not(#\#) .seal-strip .seal-strip-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin: 6px 0 0; padding-top: 2px; }
 html body:not(#\#):not(#\#) .seal-strip .seal-strip-acts > .seal-act { min-height: 44px; padding: 0 10px; color: var(--color-accent); }
 html body:not(#\#):not(#\#) .seal-strip .seal-strip-acts > .seal-act:not([hidden]) ~ .seal-act:not([hidden])::before { content: '·'; content: '·' / ''; margin: 0 10px 0 -6px; color: var(--color-rule); font-weight: 400; }
+/* on the narrowest glass the acts stand closer and keep one line: the strip shows all it asks without a scroll of its own */
+@media (max-width: 344.98px) {
+  html body:not(#\#):not(#\#) .seal-strip .seal-strip-acts > .seal-act { padding: 0 4px; }
+  html body:not(#\#):not(#\#) .seal-strip .seal-strip-acts > .seal-act:not([hidden]) ~ .seal-act:not([hidden])::before { margin: 0 6px 0 -2px; }
+}
 html body:not(#\#):not(#\#) .seal-strip .seal-strip-lists > [data-strip-action='remove'] { color: var(--color-ink-2); }
 
 /* P3-3 · Copy is the word's own act, never a place. In the word's box it stands in the word's band, beside the door to the
