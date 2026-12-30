@@ -989,6 +989,16 @@ describe('the room', () => {
     expect(page.said).not.toContain('Retry save');
   });
 
+  it('the door always names what was missed, also a kanji that is no longer asked by itself', async () => {
+    const { room } = open({
+      revlog: [],
+      obslog: [[98 * DAY, 'lesson', 'kanji:挨', 1, 'loop|meaning|-|plain']],
+    });
+    room.door();
+    await settle();
+    expect(room.door()?.words).toEqual(['挨']);
+  });
+
   it('offers the skipped reading as soon as its other readings are known', async () => {
     let ready = false;
     let finish;

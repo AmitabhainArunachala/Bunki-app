@@ -400,12 +400,13 @@ export function createLearningRoom(host) {
     const s = soon(host.redraw);
     if (!s) return null;
     if (host.online()) prepareReadings(engine);
-    if (!decide()) { gather(host.redraw); return null; }
+    const found = decide();
+    if (!found) { gather(host.redraw); return null; }
     const [cause] = causes({ most: 1 });
     if (cause) return { words: cause.words.slice(0, 4), cause: cause.kanji };
     const roots = [...s.open].map((id) => ({ id, at: s.nodes.get(id).own.findLast((e) => !e.ok).at }))
       .sort((a, b) => b.at - a.at).filter(({ id }) => kindOf(id) !== 'pair' && engine.map.activities(id).length);
-    return { words: named(roots.map((r) => r.id)).slice(0, 4), cause: '' };
+    return { words: named(roots.length ? roots.map((r) => r.id) : [found.step.path[0]]).slice(0, 4), cause: '' };
   }
 
   // ---- a sitting
