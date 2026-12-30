@@ -1286,18 +1286,18 @@ const SWEEP_PRONUNCIATION_PROOFS = [
     sha256: '830d99e8e1c86e273f6ed334de1cc6dbcbf030972c9424465735af42557fff0d',
     bracket: [348, 354], written: '悉曇', reading: 'しったん', tokenReadingIndex: 230,
     basis: 'Authored source phrase and token230.r independently agree exactly with bracket content.' },
-  // re-reviewed at the five-merge integration: R3's 657dd4da changed only the article's month tokens (月 read がつ after a
-  // number); its text, this bracket and its written form are unchanged
+  // Rechecked against a228b65fe^ and a228b65fe. Only reading fields changed on 高, 市, two 間 and 不足.
+  // The spelling and the complete parenthesis at [9, 27) are byte-identical.
   { id: 'cabinet-pronunciation', article: 'jawiki:5294446',
-    sha256: '16b4d1f863d4c32f84994f4d6ed1009bc217abd5203e9473b93faf0f7ea31881',
+    sha256: 'b801c0a47998a2ef6f7d8a69826ad50f0edc37beb9a2562119cf0146f86a54f0',
     bracket: [9, 27], written: '第2次高市改造内閣', reading: 'だいにじたかいちかいぞうないかく',
     basis: 'Reviewed literal source title pronunciation; same complete bracket as accepted Cabinet token11 fixture. Tokenizer readings are imperfect; do not infer equality from token.r concatenation.' },
-  // re-reviewed at the five-merge integration: R3's 657dd4da changed only one month token's fields (月 #155); the text,
-  // this bracket and its written form are unchanged
+  // The same change only touched reading fields on 淳也, 階, 1 and 人. The name, separator and
+  // parentheses at [40, 48) are unchanged. The next し (#61) is still an ordinary verb.
   { id: 'shina-name-pronunciation', article: 'wikinews:45089',
-    sha256: 'a03f12824cc1664490ff95a0979059ef7aabc89657801812969e55f8ff5424b0',
+    sha256: '78aad435a2870361c0b74bb53f10e05789fa5e3972873605cf63e1f4df876ed7',
     bracket: [40, 48], written: '階猛', reading: 'しな・たけし',
-    basis: 'Reviewed literal source name pronunciation 階猛（しな・たけし）氏. Tokenizer 階.r=かい is not the name reading; fixture is explicit, not guessed from that token.' },
+    basis: 'The source spells out 階猛（しな・たけし）氏. Token 24 now also reads 階 as しな. The complete printed pronunciation determines the bracket.' },
 ];
 
 function sweepEligibility(article, file, tokens) {
