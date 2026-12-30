@@ -347,7 +347,7 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
     await page.locator('#mini .mini-word').first().click();
     await page.waitForSelector('#sheet h2.headword');
     assert.ok((await page.locator('#sheet h2.headword').first().textContent()).includes(word));
-    await page.click('#back');
+    await page.click('#sheet-back');
     await page.waitForSelector('#sheet h2.headword', { state: 'detached' });
   } else await page.keyboard.press('Escape');
   await page.waitForSelector('#mini', { state: 'detached' });
