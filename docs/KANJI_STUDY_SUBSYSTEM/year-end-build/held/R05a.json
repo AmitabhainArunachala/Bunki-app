@@ -1,0 +1,8 @@
+{
+  "row": "R05a",
+  "surface": "The Wall's reading drill (narrow the Wall, then \"Drill Slice ▶\"): the line under the kanji names the level and the kanji's part, and leaves the part's name out when it holds the answer.",
+  "data": "The Wall's own kanji, their readings and the names of their parts, as before. No data file changed.",
+  "action": "Start the drill on 10級 and read the question for 力: it no longer says ちから.",
+  "record": "Nothing. A question writes nothing.",
+  "test": "tools/poster-detail-practice.test.mjs and the row's own check, scripts/prototype/kanji-checks/R05a.mjs, which asks every kanji of the Wall in English and in Japanese"
+}

@@ -1,4 +1,4 @@
-/* global document, history, scrollTo, scrollY, setTimeout, window */
+/* global document, getComputedStyle, history, scrollTo, scrollY, setTimeout, window */
 // The kanji Wall over the screens of Bunki. The menu opens it anywhere; it stands over the screen it was opened on, and
 // whatever a learner does there leads back to that screen, step by step. Nothing on the Wall reaches the page under it.
 // Row D01 of the kanji scoreboard says that the row stands in every menu; these are the promises around it.
@@ -338,6 +338,33 @@ describe('the kanji Wall over a screen of Bunki', () => {
     expect((await readAppRecord(page)).srs).toEqual(srs);
     await page.locator('.grade-row .grade').first().focus();
     expect(await under()).toMatch(/grade/u); // in sight again, it can be reached again
+    await page.context().close();
+  }, 60_000);
+
+  it('over the first screen too the keyboard stands on the gate again when it goes', async () => {
+    const { page } = await open({});
+    for (const leave of [
+      () => page.locator('#bunki-poster-root [data-act="close"]').tap(),
+      () => page.keyboard.press('Escape'),
+      () => phoneBack(page),
+    ]) {
+      await page.locator('#ginga-symbol').tap();
+      await page.locator('#nav-wall').tap();
+      await wall(page, true);
+      await leave();
+      await wall(page, false);
+      await until(page, () => document.activeElement?.id === 'ginga-symbol');
+    }
+    await page.context().close();
+  }, 60_000);
+
+  it('its way out says back in Japanese as large as kanji that can be pressed have to be', async () => {
+    const { page } = await open({ go: '?room=dojo', lang: 'ja' });
+    await openWall(page);
+    const word = page.locator('#bunki-poster-root [data-act="close"] [data-el="out-name"]');
+    expect(await word.innerText()).toBe('戻る');
+    const size = await word.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+    expect(size).toBeGreaterThanOrEqual(18);
     await page.context().close();
   }, 60_000);
 

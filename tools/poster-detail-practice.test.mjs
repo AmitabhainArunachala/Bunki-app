@@ -146,3 +146,41 @@ test('an exhausted candidate pool cannot turn a one-button prompt into successfu
   }
   assert.equal(logs.length, 0);
 });
+test('a reading found after a miss is kept as not passed, and one found at once as passed', async () => {
+  for (const k of ['spark', 'drill'])
+    for (const [misses, outcome] of [
+      [0, 'correct'],
+      [1, 'retry'],
+      [2, 'retry'],
+    ]) {
+      const { env, el, logs } = fixture('海', 'うみ', ['カイ'], ['うみ'], ['やま', 'かわ', 'そら']);
+      if (k === 'spark') env.openQuickSpark(env.it);
+      else env.startSliceDrill([env.it]);
+      const { buttons } = el(k + '-opts');
+      for (const wrong of buttons.filter((x) => x.textContent !== 'うみ').slice(0, misses))
+        await wrong.click();
+      await buttons.find((x) => x.textContent === 'うみ').click();
+      assert.deepEqual(
+        logs.map((x) => [x.outcome, x.retries, x.finalAttempt]),
+        [[outcome, misses, 'うみ']],
+        `${k}, ${misses} missed`,
+      );
+      // only what was right at once is counted as right
+      if (k === 'drill') assert.equal(env.state.drill.correct, misses ? 0 : 1);
+    }
+});
+test('the name of a kanji’s part leaves the question when it holds the answer, and stays when it does not', () => {
+  for (const [ch, reading, partName, shown] of [
+    ['力', 'ちから', 'ちから', false],
+    ['木', 'き', 'きへん', false],
+    ['口', 'コウ', 'くち', true],
+    ['海', 'うみ', 'さんずい', true],
+  ]) {
+    const { env, el } = fixture(ch, reading, [], [reading], ['やま', 'かわ', 'そら']);
+    env.it.radObj = { displayChar: ch, jaName: partName };
+    env.startSliceDrill([env.it]);
+    const line = el('drill-sub').textContent;
+    assert.equal(line.includes(partName), shown, line);
+    assert.ok(line.includes(ch) && line.includes('choose reading'), line);
+  }
+});
