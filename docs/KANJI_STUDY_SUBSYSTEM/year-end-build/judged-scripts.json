@@ -95,7 +95,7 @@
     {
       "case": "the marks of the shape finder are drawn in ink",
       "wrong": "test",
-      "why": "The rooms have an ink of their own (#14171d, c2c8f031d, 11 October); the script compared with the ink of the whole document, which no learner sees there. The marks are held to the ink of the page they stand on, and the words and the heading beside them must have that ink too.",
+      "why": "The rooms have an ink of their own (#14171d, d23b6e93e, 8 October); the script compared with the ink of the whole document, which no learner sees there. The marks are held to the ink of the page they stand on, and the words and the heading beside them must have that ink too.",
       "before": "const cs = getComputedStyle(document.documentElement);",
       "after": "const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('[class~=\"skip-ui\"]'));"
     }
