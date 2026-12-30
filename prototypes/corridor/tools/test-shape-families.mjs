@@ -212,7 +212,7 @@ const ui = (kdx, { tails = shapeTails, table = rows, live = false, english = tru
   function render() { root.replaceChildren(); ctx.renderKdxParts(root); }
   const ctx = vm.createContext({
     S, D, document, window: { scrollTo() {} }, render, shapeIndexFor, shapeTails:tails,
-    shapeLabelsFor, shapeHeading, shapeSearch,
+    shapeLabelsFor, shapeHeading, shapeSearch, kdxLevelsUnder: () => {},
     tx: (ja,en) => english ? en : ja,
     withEn: (node, en) => { if (english) node.textContent = en; return node; },
     el: (...args) => new Element(...args), kdxGlyphName: (c,r) => [c,r].filter(Boolean).join(' '),
