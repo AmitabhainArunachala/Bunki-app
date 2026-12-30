@@ -129,6 +129,7 @@ try {
     'modules/shape-labels.mjs',
     'data/share_alike/shape-tails.mjs',
     'data/share_alike/other-readings.mjs',
+    'data/share_alike/kanji-labels.mjs',
     'modules/radical-index.mjs',
     'modules/radical-room.mjs',
     'modules/reader-english.mjs',

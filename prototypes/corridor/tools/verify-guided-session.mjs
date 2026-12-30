@@ -82,6 +82,12 @@ const FAULTS = {
     from: 'storage.setItem(key, JSON.stringify(state));',
     to: 'void key;',
   },
+  // Render markup from the source label instead of displaying it as text.
+  'raw-source-label': {
+    file: 'guided-session.mjs',
+    from: 'esc(shownAttribution(q.source.label))}</p><p class="gs-source-id">',
+    to: 'shownAttribution(q.source.label)}</p><p class="gs-source-id">',
+  },
   // the samurai never plays
   'no-samurai': {
     file: 'guided-moments.mjs',
@@ -1598,11 +1604,11 @@ async function restart(browser, browserName) {
 /* ------------------------------------------------------------------ H (held) */
 const HELD_PAGE = `${origin}/__guided-held.html`;
 /** Mount the real room (guided-session.mjs from the built site) over a stub host whose deck
- * writes wait until the script releases them. `status` rewrites one question's source status. */
-async function mountHeld(page, { seedBytes = null, status = null, cards = [] } = {}) {
+ * writes wait until the script releases them. `source` overrides one question's source fields. */
+async function mountHeld(page, { seedBytes = null, source = null, cards = [] } = {}) {
   await page.goto(HELD_PAGE);
   await page.evaluate(
-    async ({ key, seedBytes, status, cards }) => {
+    async ({ key, seedBytes, source, cards }) => {
       if (seedBytes !== null) localStorage.setItem(key, seedBytes);
       const { createGuidedSession } = await import('/guided-session.mjs');
       const deck = new Map(cards);
@@ -1621,7 +1627,7 @@ async function mountHeld(page, { seedBytes = null, status = null, cards = [] } =
           fetch(new URL(path, document.baseURI))
             .then((response) => response.json())
             .then((json) => {
-              if (status && Array.isArray(json.questions)) json.questions[0].source.status = status;
+              if (source && Array.isArray(json.questions)) Object.assign(json.questions[0].source, source);
               return json;
             }),
         openReport: null,
@@ -1667,7 +1673,7 @@ async function mountHeld(page, { seedBytes = null, status = null, cards = [] } =
       room = createGuidedSession(host);
       host.render();
     },
-    { key: KEY, seedBytes, status, cards },
+    { key: KEY, seedBytes, source, cards },
   );
   await page.waitForSelector('.guided-room .gs-main', { timeout: 20_000 });
 }
@@ -1900,17 +1906,22 @@ async function held(browser, browserName) {
       JSON.stringify({ kept, saved: saved?.slice(0, 40) }),
     );
 
-    // a set field carrying markup is shown as text, never parsed
+    // The credit shows the source and reference only. A label containing markup stays text.
     await page.evaluate(() => localStorage.clear());
-    await mountHeld(page, { status: '<b id="guided-injected">x</b>' });
+    const label = '<b id="guided-injected">source</b>';
+    const status = '<i id="guided-status">internal-status</i>';
+    await mountHeld(page, { source: { label: label + ' · AI authored', status } });
     await act(page, 'setup').click();
     await act(page, 'start').click();
-    await page.locator('.guided-room .gs-aside details summary').click();
-    const source = await page.locator('.guided-room .gs-aside details p').first().innerText();
+    const details = page.locator('.guided-room .gs-aside details');
+    await details.locator('summary').click();
+    const credit = await details.locator('p').allInnerTexts();
     check(
-      'H8 a question\'s source status is escaped like every other set field',
-      (await page.locator('#guided-injected').count()) === 0 && source.includes('<b id="guided-injected">'),
-      source.slice(0, 160),
+      'H8 the source label stays literal and the status stays hidden',
+      (await page.locator('#guided-injected, #guided-status').count()) === 0 &&
+        isDeepStrictEqual(credit, [label, Q[0]]) &&
+        !(await room(page).textContent()).includes('internal-status'),
+      JSON.stringify(credit),
     );
   } catch (error) {
     check('held walk completed without an exception', false, error.message);

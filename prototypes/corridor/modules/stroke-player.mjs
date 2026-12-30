@@ -816,7 +816,11 @@ export function mountStrokePlayer(container, opts = {}) {
     btnNums.type = 'button';
     btnNums.className = 'sp-btn';
     btnNums.dataset.spAct = 'toggle-numbers';
-    btnNums.textContent = '順';
+    // 緩 中 速 and 順 are drawn marks, as Home's 宙: the button's own name says what it does
+    const numsMark = document.createElement('span');
+    numsMark.setAttribute('aria-hidden', 'true');
+    numsMark.textContent = '順';
+    btnNums.append(numsMark);
     btnNums.setAttribute('aria-label', 'Toggle stroke numbers');
 
     counterEl = document.createElement('span');
@@ -915,7 +919,10 @@ export function mountStrokePlayer(container, opts = {}) {
       if (btnPrev) btnPrev.disabled = currentStroke <= 0;
       if (btnNext) btnNext.disabled = currentStroke >= count;
       if (btnSpeed) {
-        btnSpeed.textContent = STROKE_SPEED_LABELS[speedState.preset] || '中';
+        const mark = document.createElement('span');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = STROKE_SPEED_LABELS[speedState.preset] || '中';
+        btnSpeed.replaceChildren(mark);
         btnSpeed.dataset.speedPreset = speedState.preset;
         btnSpeed.disabled = reduced;
       }

@@ -6,6 +6,7 @@
  * and the old lists beside them. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { kanjiLabels, lessonKanji } from '../prototypes/corridor/data/share_alike/kanji-labels.mjs';
 import { correctExtraWords } from './build-reference-data.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -126,5 +127,21 @@ describe('the checked word lines', () => {
       ['金', 'かね', ['money'], 'n4', 'row:2', 'wbig'],
       ['知らない', 'しらない', ['unknown'], 'n4', 'row:3', 'wbig', ['知']],
     ]);
+  });
+
+  test('the lessons name a kanji by what it means in everyday words, and the kanji list itself stays as it is', () => {
+    const { kanji } = json(`${corridor}data/share_alike/kanji.json`);
+    const labels = Object.entries(kanjiLabels);
+    expect(labels.length).toBeGreaterThan(1000);
+    expect(labels.filter(([c, m]) => !kanji[c] || kanji[c].m === m || m.length > 32)).toEqual([]);
+    const taught = lessonKanji(kanji);
+    expect([...'氷奥競校'].map((c) => taught[c].m)).toEqual([
+      'Ice',
+      'Inner Part',
+      'Compete',
+      'School',
+    ]);
+    expect([taught.氷.on, kanji.氷.m]).toEqual([kanji.氷.on, 'Icicle']);
+    expect(lessonKanji(kanji)).toBe(taught);
   });
 });

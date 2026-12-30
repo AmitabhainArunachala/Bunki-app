@@ -70,6 +70,7 @@ describe('M2 · every other surface speaks too: every card side, word page, exam
       'review-front-passage',
       'review-question',
       'lesson-word',
+      'lesson-sentence',
       'context-front',
       'context-back',
       'card-example',

@@ -1612,17 +1612,26 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           const ordered = window.__BUNKI_STUDY_BRIDGE__
             .orderNewCardQueue(bridge.getCatalog(), proj, bridge.getFsrsProjection())
             .ordered.map((x) => x.taskKey);
-          return { badge, catalogKeys, pinnedKeys: proj.pinnedTaskKeys, ordered };
+          const review = window.__KAIRO_SRS__.today().keys;
+          const wishKey = proj.drafts['draft-ready-1']?.taskKey ?? null;
+          return { badge, catalogKeys, pinnedKeys: proj.pinnedTaskKeys, ordered, review, wishKey };
         });
         expect(dispCheck.badge).not.toContain('save-and-study-next');
         expect(dispCheck.badge).not.toContain('add-to-study');
         if (dispCheck.badge.match(/^[A-Za-z]/)) {
           expect(dispCheck.badge).toBe(expectedEnBadge);
         }
+        // each of the three keeps the word first: its card stands started in the record, and Review serves it
+        const keptRow = (record) =>
+          record.taken.find((row) => row.t === 'word' && row.id === '邂逅');
+        expect(Number.isFinite(keptRow(await readAppRecord(page))?.started)).toBe(true);
+        expect(dispCheck.review).toEqual(['word:邂逅']);
+        // the card is the word's own, so a wish that names a card names that one, never the word with its reading
+        expect(dispCheck.catalogKeys).toContain('word:邂逅');
+        expect(dispCheck.wishKey).toBe(disposition === 'save' ? null : 'word:邂逅');
         if (disposition === 'save-and-study-next') {
-          expect(dispCheck.catalogKeys).toContain('word:邂逅|かいこう');
-          expect(dispCheck.pinnedKeys).toContain('word:邂逅|かいこう');
-          expect(dispCheck.ordered[0]).toBe('word:邂逅|かいこう');
+          expect(dispCheck.pinnedKeys).toContain('word:邂逅');
+          expect(dispCheck.ordered[0]).toBe('word:邂逅');
         }
         await page.click('[data-draft-id="draft-ready-1"] [data-draft-undo="true"]');
         await page.waitForFunction(
@@ -1632,17 +1641,20 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
           null,
           { timeout: 5000 },
         );
-        if (disposition === 'save-and-study-next') {
-          const afterUndo = await page.evaluate(() => {
-            const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
-            return {
-              catalogKeys: bridge.getCatalog().map((c) => c.taskKey),
-              pinnedKeys: bridge.intentJournal.readProjection().pinnedTaskKeys,
-            };
-          });
-          expect(afterUndo.catalogKeys).not.toContain('word:邂逅|かいこう');
-          expect(afterUndo.pinnedKeys).not.toContain('word:邂逅|かいこう');
-        }
+        const afterUndo = await page.evaluate(() => {
+          const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
+          return {
+            keys: [
+              ...bridge.getCatalog().map((c) => c.taskKey),
+              ...bridge.intentJournal.readProjection().pinnedTaskKeys,
+            ],
+            review: window.__KAIRO_SRS__.today().keys,
+          };
+        });
+        expect(keptRow(await readAppRecord(page))).toBeUndefined();
+        expect(afterUndo.review).toEqual([]);
+        for (const key of ['word:邂逅', 'word:邂逅|かいこう'])
+          expect(afterUndo.keys).not.toContain(key);
       }
       await page.click('[data-draft-id="draft-ready-discard"] [data-draft-disposition="discard"]');
       await page.waitForFunction(
@@ -1814,31 +1826,39 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
         { id: '載る', reading: 'のる' },
       ]);
 
-      // Epistemic familiarity tap (`unknown`) + Intent action (`make-card`) preserving sentenceHash + guarded Undo(cmdId)
+      // Epistemic familiarity tap (`unknown`), then Make a card: this page's own Save. The word is a started card in the
+      // record and in Review at once, no card to check is asked for, and the news of the Save takes it back
       await page.click('[data-familiarity-tap="unknown"]');
       await page.waitForSelector('[data-familiarity-tap="unknown"][aria-pressed="true"]', {
         timeout: 5000,
       });
-      await page.click('[data-word-action="make-card"]');
-      await page.waitForSelector('[data-word-action="undo"][data-undo-cmd-id]', { timeout: 5000 });
-      const cardReqCheck = await page.evaluate(() => {
-        const bridge = window.__BUNKI_STUDY_BRIDGE__.getBridge();
-        const entries = bridge.intentJournal.readEntries();
-        const req = [...entries].reverse().find((e) => e.type === 'card-request');
-        return {
-          durability: document
-            .querySelector('[data-word-sheet-footer="true"]')
-            ?.getAttribute('data-intent-durability'),
-          hasReq: Boolean(req),
-          hasSentenceHash:
-            typeof req?.data?.sentenceHash === 'string' && req.data.sentenceHash.length > 0,
-        };
+      const madeCard = async () => ({
+        row: (await readAppRecord(page)).taken.find((row) => row.t === 'word' && row.id === '会う'),
+        ...(await page.evaluate(() => ({
+          review: window.__KAIRO_SRS__.today().keys,
+          requests: window.__BUNKI_STUDY_BRIDGE__
+            .getBridge()
+            .intentJournal.readEntries()
+            .filter((entry) => entry.type === 'card-request').length,
+        }))),
       });
-      expect(cardReqCheck.durability).toBe('pending');
-      expect(cardReqCheck.hasReq).toBe(true);
-      expect(cardReqCheck.hasSentenceHash).toBe(true);
-      await page.click('[data-word-action="undo"]');
+      const beforeCard = await madeCard();
+      expect(beforeCard.row).toBeUndefined();
+      await page.click('[data-word-action="make-card"]');
+      await expect
+        .poll(async () => (await madeCard()).review, { timeout: 5000 })
+        .toEqual(['word:会う']);
+      const afterCard = await madeCard();
+      expect(Number.isFinite(afterCard.row?.started)).toBe(true);
+      expect(afterCard.requests).toBe(beforeCard.requests);
+      await expect.poll(() => page.locator('[data-word-action="make-card"]').count()).toBe(0);
+      // the news stands in the bar at the bottom, or in the toast where there is no bar
+      await page
+        .locator('#saved-news-action:visible, #reader-toast button:visible')
+        .first()
+        .click({ timeout: 5000 });
       await page.waitForSelector('[data-word-action="make-card"]', { timeout: 5000 });
+      await expect.poll(madeCard, { timeout: 5000 }).toEqual(beforeCard);
 
       // Voluntary ungraded `Practice once`:
       // seed a NON-EMPTY replica projection & store (tasks, permits, srs, revlog),

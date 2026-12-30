@@ -293,11 +293,45 @@ export function shelfDriftControl(row, natural, prefixLength, evaluate = shelfDr
   const naturalBaseline=awaiting==='S09'&&at===1&&natural.length===4&&JSON.stringify(natural[at].ids)===JSON.stringify(row.baseline);
   return settleShelfControl({...held,judged:{...row.judged,order:s09.mutant.passed},premise:{...row.premise,naturalBaseline},s09});
 }
-export async function shelfOrderCollection(page, contract, rows, { days, visit, engine, lang, controls = true }) {
+/** cf86cca: the daily six have their own section just below the lead, and appear nowhere
+ * else. Check their real positions first. For the fixed-order comparisons keep the lead
+ * and the article list in DOM order, counting the six immediately after the fixed group.
+ * No sorting, deduplication or filtering by the id that the app happened to print. */
+export function shelfReadingOrder(drawn, contract, rows, day) {
+  const picks = drawn.slice(1, 7);
+  const fixed = contract.blocks.flat();
+  const sources = new Map(rows.map(row => [row.id, row]));
+  assert.equal(picks.length, 6, 'six readings after the lead');
+  assert.equal(new Set(picks.map(card => card.id)).size, 6, 'six distinct readings');
+  const bands = new Map();
+  for (const [index, card] of drawn.entries()) {
+    const picked = index >= 1 && index <= 6;
+    assert.equal(card.band, picked ? 'today' : '', 'only the six carry the daily mark');
+    assert.equal(card.pickDay, picked ? day : null, 'the dated section follows the lead');
+    if (!picked) continue;
+    const row = sources.get(card.id);
+    assert(row && row.review === 'approved' && !row.pendingVerification && !card.candidate
+      && !fixed.includes(row.id) && row.id !== drawn[0].id && row.source !== 'isa-yasashii-glossary',
+      `daily pick must be a reviewed, inherited reading: ${card.id}`);
+    if (/wikinews/u.test(row.source)) {
+      assert(Number(row.date?.slice(0, 4)) >= Number(day.slice(0, 4)) - 3, 'daily news within three years');
+    }
+    const band = row.grading?.signals?.jreadability?.band || 'unbanded';
+    bands.set(band, (bands.get(band) || 0) + 1);
+    assert(bands.get(band) <= 3, 'at most three daily picks from one difficulty band');
+  }
+  const boundary = fixed.length + picks.length;
+  return [drawn[0], ...drawn.slice(7, boundary), ...picks, ...drawn.slice(boundary)];
+}
+
+export async function shelfOrderCollection(page, contract, rows, { days, visit, engine, lang, controls = true, readDailyShelf }) {
   const shelves=[],settled=[],held=[];
   for(const [dayIndex,day] of days.entries()) {
-    shelves.push({day,cards:await visit(day)});
-    if(controls) for(const row of await shelfMutationControls(page,contract,rows,{day,dayIndex,engine,lang})) (row.awaiting?held:settled).push(row);
+    const visited = await visit(day);
+    const read = readDailyShelf && (async () => shelfReadingOrder(await readDailyShelf(), contract, rows, day));
+    const cards = read ? await read() : visited;
+    shelves.push({day,cards});
+    if(controls) for(const row of await shelfMutationControls(page,contract,rows,{day,dayIndex,engine,lang,readCards:read})) (row.awaiting?held:settled).push(row);
   }
   return {shelves,settled,held};
 }
@@ -308,8 +342,9 @@ export function shelfOrderVerdict({ shelves, settled, held }, prefixLength, eval
 /** Strict native DOM mutation controls. The same shelfEvidence predicate serves the main sweep and these
  * controls; the day-two drift control waits for the four-day shelfDropOrder collection that S09 judges.
  * A failed candidate or unsafe mutation is not a kill. */
-export async function shelfMutationControls(page, contract, rows, { day, dayIndex, engine, lang }) {
-  const read=()=>page.locator('#shelf-reading-results .shelf-item').evaluateAll(nodes=>nodes.map(node=>node.dataset.passage));
+export async function shelfMutationControls(page, contract, rows, { day, dayIndex, engine, lang, readCards }) {
+  const read = readCards ? async () => (await readCards()).map(card => card.id)
+    : () => page.locator('#shelf-reading-results .shelf-item').evaluateAll(nodes=>nodes.map(node=>node.dataset.passage));
   const baseline=await read(), first=shelfEvidence({...contract,ids:baseline});
   const root=page.locator('#shelf-reading-results'), original=await root.innerHTML();
   const prefix=first.adjustedPrefix;

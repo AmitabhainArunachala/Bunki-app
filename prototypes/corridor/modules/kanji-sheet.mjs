@@ -904,6 +904,7 @@ function renderKanjiBooksFold(doc, ch, node, { dictEntries = [], kkld = null, re
       const b = ksEl(doc, 'button', 'kanji-kkld-step');
       b.type = 'button';
       b.id = id;
+      b.dataset.uiContentValue = at[1];
       b.setAttribute('aria-label', ksTx(deps, `${ja} ${at[0]} ${at[1]}`, `${en} ${at[0]}, ${at[1]}`));
       const arrow = ksEl(doc, 'span', 'kj-kkld-arrow', forward ? '›' : '‹');
       arrow.setAttribute('aria-hidden', 'true');
@@ -1596,6 +1597,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         kanjiRel.sameKunReading ? `同じ訓読み（${kanjiRel.sameKunReading}）` : '同じ訓読み',
         kanjiRel.sameKunReading ? `Same kun reading (${kanjiRel.sameKunReading})` : 'Same kun reading',
       ),
+      taught: kanjiRel.sameKunReading,
       items: kanjiRel.sameReading,
     });
   }
@@ -1619,6 +1621,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         kanjiRel?.sharedLookalikePart ? `形が似ている字（共通「${kanjiRel.sharedLookalikePart}」）` : '形が似ている字',
         kanjiRel?.sharedLookalikePart ? `Look-alikes · shared ${kanjiRel.sharedLookalikePart}` : 'Look-alikes',
       ),
+      taught: kanjiRel?.sharedLookalikePart,
       items: lookalikeItems,
       confusable: true,
     });
@@ -1637,6 +1640,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         sp?.part ? `音の仲間（${sp.part} · ${sp.reading}）` : '音の仲間',
         sp?.part ? `Sound family · ${sp.part} ${sp.reading}` : 'Sound family',
       ),
+      taught: sp?.part ? [sp.part, sp.reading].filter(Boolean).join('|') : '',
       items: soundOnly,
     });
   }
@@ -1647,12 +1651,14 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     const subhead = ksAppendWithKanji(doc, ksEl(doc, 'h3', 'kj-near-subhead'), group.label);
     // a label over its tiles (the tiles are the doors), outside the tap-to-look-up layer
     subhead.dataset.japaneseLookup = 'off';
+    if (group.taught) subhead.dataset.uiContentValue = group.taught;
     sub.append(subhead);
     const grid = ksEl(doc, 'div', 'kj-near-grid');
     for (const item of group.items) {
       const tile = ksEl(doc, 'button', 'kj-near-tile');
       tile.type = 'button';
       tile.dataset.nearKanji = item.text;
+      tile.dataset.uiContentValue = [item.text, item.reading, item.radical].filter(Boolean).join('|');
       if (group.confusable) tile.dataset.confusable = item.text;
       const g = ksEl(doc, 'span', 'kj-tile-glyph', item.text);
       g.lang = 'ja';

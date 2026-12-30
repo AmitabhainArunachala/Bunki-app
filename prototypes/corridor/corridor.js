@@ -26,20 +26,20 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
-import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
+import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, sentenceAround, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { lessonWithdrawals } from './modules/learning-map.mjs';
-import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
+import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, listedLevelNumber, wordLevelNumber, mergeGrammar, portableRecord, placeLines, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { archiveNear, archiveRow, articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDailySix, shelfDateline, shelfStories, shelfTallyText, yojiRow } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizAsk, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, readingAtLevel, readingStart, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -4800,8 +4800,8 @@ async function boot() {
   if (speakAvailable()) askForJournal(drawStudyCounts);
   render();
 
-  // The standalone single-file build embeds the bundles instead of serving
-  // them; everything else about the surface is byte-identical.
+  // The standalone single-file build embeds the bundles instead of
+  // serving them; all else is identical.
   const bundled = window.__CORRIDOR_BUNDLE__;
   const load = async (pool, name) => {
     if (bundled) return bundled[`${pool}/${name}`];
@@ -4840,7 +4840,7 @@ async function boot() {
   D.kanji = kanji.kanji;
   D.radicals = kanji.radicals;
   D.words = words.words;
-  D.dict = dict.words;
+  D.dict = dict.words; D.senseTags = dict.senseTags;
   // The single-file edition visits already bundled text without an example desk.
   D.discoveryArticle = discoveryArticle;
   D.automaticExample = automaticExample;
@@ -11947,17 +11947,7 @@ async function toggleWordSave(node, label) {
     start: !personalHost,
     expectedRemoval: existing,
     // Derive the inverse from the same record revision as the acknowledged Save.
-    onCapture: (latest, patch) => {
-      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
-      if (!item) return;
-      addition = {
-        item,
-        paused: !!patch.suspended,
-        answer: patch.deepWords
-          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
-          : null,
-      };
-    },
+    onCapture: (latest, patch) => { addition = captureAddition(latest, patch, node); },
     onSuppression: (info) => {
       removedSuppressionInfo = info;
     },
@@ -12028,20 +12018,25 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
   return canonicalRecordJson(next) === canonicalRecordJson(patch.suspended || record.suspended || {});
 }
 
-function undoAddedCapture({ item, paused, answer }) {
+/** Takes back what one press added (captureAddition), as long as nothing happened to it since: the row, its pause, its
+ * answer and its schedule are compared in the write itself, so an answer that lands before the write keeps its card.
+ * `ask`: only whether it may go. */
+function undoAddedCapture({ item, paused, rested, answer, was, schedule }, ask = false) {
   const key = srsKey(item.t, item.id);
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
     if (canonicalRecordJson(row ?? null) !== canonicalRecordJson(item) ||
+        canonicalRecordJson(latest.srs[key] ?? null) !== canonicalRecordJson(schedule ?? null) ||
         (paused && latest.suspended[key] !== item.ts) ||
         (answer && canonicalRecordJson(latest.deepWords[item.id] ?? null) !== canonicalRecordJson(answer.after ?? null))) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
-    const patch = { taken: latest.taken.filter((entry) => entry !== row) };
+    if (ask) return {};
+    const patch = { taken: latest.taken.flatMap((entry) => (entry !== row ? entry : was || [])) };
     if (paused) {
       patch.suspended = { ...latest.suspended };
       delete patch.suspended[key];
-    }
+    } else if (rested !== undefined && !owns(latest.suspended, key)) patch.suspended = { ...latest.suspended, [key]: rested };
     if (answer) {
       patch.deepWords = { ...latest.deepWords };
       if (answer.before === undefined) delete patch.deepWords[item.id];
@@ -12084,14 +12079,16 @@ function promoteSavedItem(record, item, now) {
   return { taken: record.taken.map((row) => (row === item ? { ...row, started: now } : row)) };
 }
 
-function startSavedItem(item) {
+function startSavedItem(item, onStart = null) {
   const now = Date.now();
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
     if (!row || row.ts !== item.ts || row.entrySeq !== item.entrySeq || row.cueReading !== item.cueReading) {
       throw Object.assign(new Error('stale-ui-patch'), { code: 'stale-ui-patch' });
     }
-    return promoteSavedItem(latest, row, now);
+    const patch = promoteSavedItem(latest, row, now);
+    onStart?.(captureAddition(latest, patch, row));
+    return patch;
   });
 }
 
@@ -14349,17 +14346,9 @@ async function keepWord(node, label) {
     // the one keep may keep a word no dictionary at hand answers by the reading its door carries (wordCapturePlan)
     doorReading: true,
     onCapture: (latest, patch) => {
-      const item = patch.taken?.find((row) => row.t === node.t && row.id === node.id);
-      if (!item) return;
+      addition = captureAddition(latest, patch, node);
       // a completed row was kept before this keep: it is no addition of this keep's, and Undo is not offered for it
-      if (latest.taken.some((row) => row.t === node.t && row.id === node.id)) return;
-      addition = {
-        item,
-        paused: !!patch.suspended,
-        answer: patch.deepWords
-          ? { before: latest.deepWords[node.id], after: patch.deepWords[node.id] }
-          : null,
-      };
+      if (addition?.was) addition = null;
     },
   }).catch(() => false).finally(() => capturePending.delete(key));
   keepInFlight.set(key, write);
@@ -14367,8 +14356,7 @@ async function keepWord(node, label) {
   try { ok = await write; } finally { keepInFlight.delete(key); }
   if (!allowed()) return { status: 'held', key };
   if (!ok) return { status: 'failed', key, addition: null };
-  // If a concurrent Save won before this transaction committed, `onCapture` did not
-  // record a new addition: report `'already-kept'` so Undo NEVER wipes another writer's card!
+  // no addition: another Save was first, and Undo never takes its card
   if (keptState(node) === 'taken') {
     return { status: addition ? 'created' : 'already-kept', key, addition };
   }
@@ -14400,8 +14388,8 @@ async function saveWord(node, label) {
     return false;
   }
   refreshWordSaveControls(node, label, { refreshSheet: outcome.status === 'created' });
-  // SAVE · offer Undo ONLY when THIS Save actually recorded its own addition (never fall back
-  // to broad `removeKept`, which could wipe a concurrent writer's card or later list memberships).
+  // SAVE · Undo is offered only for this Save's own addition: the broad `removeKept`
+  // could take another writer's card or later list memberships.
   if (outcome.status === 'created' && outcome.addition && !saveNewsQuiet) {
     const epoch = recordEpoch;
     const undo = async () => {
@@ -14426,8 +14414,8 @@ async function saveWord(node, label) {
 }
 /** M6 · Words' "Make a card" on a word the core dictionary has is the reader's own save (saveWord): a started card in
  * Review at once, with no draft to check (the draft would be the same dictionary entry). The word it names, or null:
- * a word the dictionary lacks, or a reading the core entry does not have, still goes the draft way. Paired with shared
- * study, Make a card keeps that engine's way: its Today does not read this record (sharedStudyActive fences it off). */
+ * a word or reading the core lacks still goes the draft way, and shared study keeps its own (its Today does not read
+ * this record). */
 function dictionaryCardNode(action) {
   if (action?.type !== 'card-request' || personalHost || sharedStudyActive()) return null;
   const word = String(action.lemma || action.surface || '').trim();
@@ -14438,12 +14426,11 @@ function dictionaryCardNode(action) {
   } catch { return null; }
 }
 /** M6 · Bunki's side of the SRS Study Room's card hook (its word popover's Make a card, its Unknown): a word the core
- * dictionary has is kept by the one keep, so it is a started card in Today at once. The same fences as Words' Make a
- * card (dictionaryCardNode): any other word is held. A card this keep made comes back with its undo, which takes back
- * only that card, as a Save's toast Undo does. The room's passages carry the dictionary form of every word, and the
- * request brings it (lemma: 読む of 読ん): the word kept is the core headword of that form (dictionaryFormHeadword), and a
- * form the core has none for is held, never guessed. Only a word that comes with none is looked up as a tapped word of
- * printed prose is (japaneseLookupDictionaryForm, read with the sentence it came from); a form none is found for is held. */
+ * dictionary has is kept by the one keep, so it is a started card in Today at once. Any other word is held, as in
+ * dictionaryCardNode. A card this keep made comes back with its undo, which takes back
+ * only that card, as a Save's toast Undo does. The request brings the word's dictionary form (lemma: 読む of 読ん):
+ * the word kept is the core headword of that form, and a form the core lacks is held, never guessed. Only a word that
+ * comes with none is looked up as a tapped word of printed prose is, with its sentence; one not found is held. */
 async function keepStudyRoomWord({ surface = '', lemma = '', reading = '', sentence = '' } = {}) {
   const known = String(lemma).trim();
   let node = null;
@@ -16094,14 +16081,14 @@ document.addEventListener('play', event => {
   else retireCardSpeech();
 }, true);
 
-/** Called from render(): any change of card face (grade, undo, reveal, leave) retires card audio. */
+/** From render(): a turned card (grade, undo, reveal, leave) or lesson page ends its audio. */
 function retireCardAudioOnFaceChange() {
   const rv = S.review;
   const item = rv?.queue?.[rv.ix];
   const face = JSON.stringify([rv?.ix, !!rv?.revealed, rv?.history?.length, rv?.presented?.key]);
   if (!reviewVoiceFace || reviewVoiceFace.rv !== rv || reviewVoiceFace.item !== item || reviewVoiceFace.key !== face)
     reviewVoiceFace = { rv, item, key: face, attempted: false, status: null };
-  const key = JSON.stringify([S.view, face, S.stack.map(node => [node.t, node.id]), !!S.strokes]);
+  const key = JSON.stringify([S.view, face, S.stack.map(n => [n.t, n.id]), !!S.strokes, S.lessonPage]);
   if (key === cardFaceKey && cardFaceReview === rv && cardFaceItem === item) return;
   cardFaceKey = key;
   cardFaceReview = rv; cardFaceItem = item;
@@ -25287,12 +25274,6 @@ function yojiInOrder(idioms, level = learnerLevel()) {
   return level ? nearLevelFirst(read, (i) => wordLevelNumber(i.w), level) : read;
 }
 const YOJI_PAGE = 20;
-const YOJI_ROWS = [['あ', 'あいうえお'], ['か', 'かきくけこ'], ['さ', 'さしすせそ'], ['た', 'たちつてと'], ['な', 'なにぬねの'], ['は', 'はひふへほ'], ['ま', 'まみむめも'], ['や', 'やゆよ'], ['ら', 'らりるれろ'], ['わ', 'わゐゑをん']];
-function yojiRow(reading) {
-  const base = String(reading || '').charAt(0).normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC');
-  const row = YOJI_ROWS.find(([, set]) => set.includes(base));
-  return row ? row[0] : '';
-}
 function renderYojiBody(all, level = null) {
   const body = el('div');
   body.id = 'yoji-body';
@@ -25308,7 +25289,9 @@ function renderYojiBody(all, level = null) {
     const kana = level ? '' : yojiRow(i.r);
     if (kana && kana !== lastRow) {
       lastRow = kana;
-      rows.append(el('h2', 'eyebrow list-section', tx(`${kana}行`, `${kana} row`)));
+      const head = el('h2', 'eyebrow list-section', tx(`${kana}行`, `${kana} row`));
+      head.dataset.uiContentValue = kana;
+      rows.append(head);
     }
     const row = el('button', 'entry-row compound');
     row.type = 'button';
@@ -26761,6 +26744,8 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
   const storageHandle = getBridgeStorageHandle();
   let memCaptures = [];
   let inDispatch = false;
+  // words at work; adds untold
+  const pressed = new Map(), untold = new Map();
 
   if (typeof intentJournal?.subscribe === 'function') {
     intentJournal.subscribe(() => {
@@ -27097,6 +27082,10 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
                 ? host.requestCardDraft.bind(host)
                 : null
           : null;
+      const press = adapter ? null : pressOn(intentJournal, action);
+      while (press && pressed.has(press)) await pressed.get(press);
+      let free;
+      pressed.set(press, new Promise((done) => { free = done; }));
       inDispatch = true;
       try {
         if (['queue-pin', 'queue-unpin', 'new-skip', 'new-unskip'].includes(action.type)) {
@@ -27155,12 +27144,25 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
           if (!draftId || !['save', 'add-to-study', 'save-and-study-next', 'discard'].includes(disposition)) return null;
           const proj = intentJournal.readProjection();
           const projDraft = proj.drafts?.[draftId] || null;
-          if (projDraft?.disposition === 'discard') return null;
+          // one wish a draft, also from an old view
+          if (projDraft && (!adapter || projDraft.disposition === 'discard')) return null;
           const rawDraft = intentJournal.readDrafts().find((d) => d?.draftId === draftId) || null;
           const contentHash = rawDraft?.contentHash || action.contentHash || draftContentHash(rawDraft || action);
-          let taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
-          if (disposition === 'add-to-study' || disposition === 'save-and-study-next') {
-            if (!taskKey && typeof adapter?.backend?.createManualCard === 'function') {
+          let taskKey = null;
+          if (adapter) taskKey = resolveRealDraftTaskKey(rawDraft, projDraft, action);
+          else if (disposition !== 'discard') {
+            // a plain Save names no card, and Discard neither: the order would leave a kept word out of Review for it
+            const { key, addition } = await keepDraftWord(rawDraft || action, keepWord, disposition === 'add-to-study' && !personalHost ? startSavedItem : null);
+            if (addition) {
+              refreshWordSaveControls(addition.item, addition.item.label);
+              untold.set(draftId, addition);
+            }
+            if (untold.has(draftId)) await updateDraftDurable(draftId, { addition: untold.get(draftId) });
+            untold.delete(draftId);
+            if (disposition !== 'save') taskKey = key;
+          }
+          if (adapter && (disposition === 'add-to-study' || disposition === 'save-and-study-next')) {
+            if (!taskKey && typeof adapter.backend?.createManualCard === 'function') {
               const word = String(rawDraft?.word || rawDraft?.surface || action.surface || '').trim();
               const reading = String(rawDraft?.reading || action.reading || word).trim();
               const meaning = String(rawDraft?.meaning || rawDraft?.gloss || action.meaning || word).trim();
@@ -27172,10 +27174,6 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
               }
               taskKey = created.taskKey;
               await updateDraftDurable(draftId, { taskKey, contentHash }).catch(() => {});
-            } else if (!adapter && !taskKey) {
-              const surface = String(rawDraft?.surface || rawDraft?.word || action.surface || '').trim();
-              const reading = String(rawDraft?.reading || action.reading || '').trim();
-              taskKey = canonicalFallbackWordTaskKey(surface, reading);
             }
             if (disposition === 'save-and-study-next' && !taskKey) {
               throw new Error('draft-confirm-task-key-required');
@@ -27187,13 +27185,16 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         }
         if (action.type === 'undo') {
           if (!action.targetCmdId) return null;
-          const entry = await appendIntent('undo', { targetCmdId: action.targetCmdId });
+          const append = () => appendIntent('undo', { targetCmdId: action.targetCmdId });
+          const entry = await (adapter ? append() : undoDraftWish(intentJournal, action.targetCmdId, append, undoAddedCapture, ({ item }) => refreshWordSaveControls(item, item.label)));
           triggerSync();
           return entry;
         }
         return null;
       } finally {
         inDispatch = false;
+        pressed.delete(press);
+        free();
         refreshBridgeUiSurfaces();
       }
     },
@@ -29754,8 +29755,7 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     ...(shouldStart ? { started: now } : {}),
   };
   // The tutor may create cards (operator's word, 2026-08-24). The mark is
-  // provenance for display and triage — it grants no scheduling authority,
-  // and the card swings back out through the same 覚える door as any other.
+  // provenance for display and triage: it grants no scheduling authority.
   if (node.by === 'sensei') item.by = 'sensei';
   if (sourceContext) item.sourceContextRef = sourceContext.id;
   if (node.t === 'kanji' && !D.kanji[node.id]) {
@@ -29780,10 +29780,8 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     if (!validKanjiRecord(snapshot, node.id)) throw new Error('kanji-answer-unavailable');
     item.kanjiRecord = snapshot;
   }
-  // Capture that arrives from inside the reading flow carries the sentence
-  // it was met in (ctxScope rides the node): the top-right door and the mini
-  // take the word AS ENCOUNTERED. The scope stages (語だけ・この文・段落)
-  // stay one tap away to widen or shed it — same ctx record, same validator.
+  // Capture from inside the reading flow carries the sentence it was met in (ctxScope rides the node).
+  // The scope stages (語だけ・この文・段落) stay one tap away to widen or shed it.
   if (node.from?.passage && Number.isInteger(node.from.index) && node.from.index >= 0) {
     // Back can keep its place when the learner changes dictionary entries.
     // A new card may only keep the occurrence of the word actually saved.
@@ -29817,10 +29815,10 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     deepWords = plan.deepWords;
   } else if (existing) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
   const patch = { taken: [...taken, item] };
-  if (!shouldStart) {
-    const key = srsKey(node.t, node.id);
-    if (latest.srs[key] && !owns(latest.suspended, key)) patch.suspended = copyRecordWith(latest.suspended, key, now);
-  }
+  const key = `${node.t}:${node.id}`, rests = latest.suspended?.[key] !== undefined;
+  if (!shouldStart && latest.srs[key] && !rests) patch.suspended = copyRecordWith(latest.suspended, key, now);
+  // rested, removed, now asked for again: the rest went with the old card
+  if (shouldStart && !existing && rests) delete (patch.suspended = { ...latest.suspended })[key];
   if (sourceContext) {
     // Enrollment and its encounter are one acknowledged write. This reference
     // is provenance only; it grants neither processing nor scheduling rights.
@@ -36690,10 +36688,7 @@ function renderCardVariant(container, target) {
   if (source && !source.tokens) ensureArticle(source).then(() => render()).catch(() => {});
   if (source?.tokens) {
     const tokens = source.tokens;
-    let start = target.from.index;
-    let end = target.from.index;
-    while (start > 0 && !['。', '！', '？'].includes(tokens[start - 1].s)) start -= 1;
-    while (end < tokens.length - 1 && !['。', '！', '？'].includes(tokens[end].s)) end += 1;
+    const { start, end } = sentenceAround(tokens, target.from.index);
     sentenceTokens = tokens.slice(start, end + 1);
     sentence = sentenceTokens.map((t) => t.s).join('');
   }
@@ -38612,16 +38607,18 @@ function ownSentenceExample(node) {
   const index = node.from?.index;
   const p = passageId ? D.passages?.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
-  // Keep the navigation origin, but use its sentence only for the exact
-  // occurrence the learner opened. A different reading needs its own examples.
+  // Only the exact occurrence the learner opened lends its sentence.
   const raw = p.tokens[index];
   if (!node.id || !raw?.c) return null;
   if (!wordStandsAt(node, p, index)) return null;
-  const ends = (token) => ['。', '！', '？'].includes(token.s);
-  let start = index;
-  while (start > 0 && !ends(p.tokens[start - 1])) start -= 1;
-  let end = index;
-  while (end < p.tokens.length - 1 && !ends(p.tokens[end])) end += 1;
+  // as sentenceAround (modules/word-guide.mjs)
+  const last = p.tokens.length - 1, ends = (i) => /^[。！？]$/u.test(p.tokens[i].s);
+  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
+  let start = index, end = index;
+  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start < index && closes(start)) start += 1;
+  while (end < last && !ends(end)) end += 1;
+  while (end < last && closes(end + 1)) end += 1;
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true, targetOffset: index - start,
     en: articleEnglish(p, start, end + 1 - start) };
 }
@@ -38948,6 +38945,7 @@ function renderWordNode(sheet, node, owner = sheet) {
       open.classList.add('example-open');
       open.textContent = tx('語ごとに見る ›', 'Word by word ›');
       const sentence = (ex.tokens || []).map((token) => token.s || '').join('');
+      open.dataset.uiContentValue = sentence;
       open.setAttribute('aria-label',
         `${open.getAttribute('aria-label') || tx('この文だけをひらく', 'open this sentence on its own page')} — ${sentence}`);
       line.append(open);
@@ -39234,8 +39232,8 @@ function renderWordNode(sheet, node, owner = sheet) {
           }
         },
         onIntentAction: (action) => {
-          const handleErr = () => {
-            showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+          const handleErr = (error) => {
+            showReaderToast(error?.say || tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
             repaintSheetPreservingScroll();
           };
           const handleResult = (entry) => {
@@ -39245,7 +39243,9 @@ function renderWordNode(sheet, node, owner = sheet) {
             repaintSheetPreservingScroll();
           };
           try {
-            const result = bridge.dispatchIntentAction(action);
+            // M6 · Make a card here is this page's Save, for a rare word too; shared study's bridge keeps its own way
+            const own = action.type === 'card-request' && !personalHost && !sharedStudyActive() && bridge === getCorridorStudyBridge();
+            const result = own ? saveWord(node, nodeTitle(node)) : bridge.dispatchIntentAction(action);
             if (result && typeof result.then === 'function') {
               void result.then(handleResult, handleErr);
             } else {
@@ -42567,7 +42567,10 @@ function dressStage(visit, stage, { word, label, token, kind, nodeFor, reading, 
     sayStageWord(voice, { surface: label, reading }, { automatic: true });
   };
   if (written && !strokeReduced()) {
-    const brush = el('button', 'mini-mark mini-brush', '筆');
+    const brush = el('button', 'mini-mark mini-brush');
+    const mark = el('span', '', '筆'); // a drawn mark, as Home's 宙: the button's own name says what it does
+    mark.setAttribute('aria-hidden', 'true');
+    brush.append(mark);
     brush.type = 'button';
     brush.id = 'mini-brush';
     brush.lang = 'ja';
@@ -46279,28 +46282,11 @@ function mountWordsInboxSection(host, existingSection = null) {
         S.wordsInboxTab = tabId;
         refreshInbox();
       },
-      onIntentAction: (action) => {
-        const handleErr = () => {
-          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-          refreshInbox();
-        };
+      onIntentAction: wordsPress((action) => {
         // M6 · Make a card on a word the dictionary has is the reader's own save (it says its own news and failures)
-        const card = typeof dictionaryCardNode === 'function' ? dictionaryCardNode(action) : null;
-        if (card) {
-          void saveWord(card, nodeTitle(card)).then(() => refreshInbox(), handleErr);
-          return;
-        }
-        try {
-          const result = bridge.dispatchIntentAction(action);
-          if (result && typeof result.then === 'function') {
-            void result.then(() => refreshInbox(), handleErr);
-          } else {
-            refreshInbox();
-          }
-        } catch {
-          handleErr();
-        }
-      },
+        const card = dictionaryCardNode(action);
+        return card ? saveWord(card, nodeTitle(card)) : bridge.dispatchIntentAction(action);
+      }, refreshInbox, showReaderToast),
       onPracticeOnce: (practiceCtx) => {
         launchUngradedPracticeOnce(document.body, practiceCtx, { tx, bi });
       },
@@ -46349,22 +46335,7 @@ function mountWordsInboxSection(host, existingSection = null) {
           handleRetryErr();
         }
       },
-      onHistoricalDismiss: (keys) => {
-        const handleDismissErr = () => {
-          showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
-          refreshInbox();
-        };
-        try {
-          const res = bridge.dismissHistoricalPreview(keys);
-          if (res && typeof res.then === 'function') {
-            void res.then(() => refreshInbox(), handleDismissErr);
-          } else {
-            refreshInbox();
-          }
-        } catch {
-          handleDismissErr();
-        }
-      },
+      onHistoricalDismiss: wordsPress((keys) => bridge.dismissHistoricalPreview(keys), refreshInbox, showReaderToast),
     },
   );
   const nextSec = frag.firstElementChild;

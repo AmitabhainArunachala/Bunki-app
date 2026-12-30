@@ -51,3 +51,18 @@ describe('the design target', () => {
     }
   });
 });
+
+// The master plan is the one place that says where Bunki is going and in which order it is built. The same first files
+// lead to it, so that an agent who comes in new finds the newest plan before anything older.
+describe('the master plan', () => {
+  it.each(['AGENTS.md', 'README.md', 'docs/candidates/agent-handoff.md'])(
+    '%s leads to it',
+    (path) =>
+      expect(read(path)).toMatch(/\]\([./]*(?:docs\/)?master-plan\/(?:README|MASTER-PLAN)\.md\)/u),
+  );
+
+  it('AGENTS.md sends work to next, and CLAUDE.md loads AGENTS.md', () => {
+    expect(read('AGENTS.md')).toContain('Start from current `next` on a task branch');
+    expect(read('CLAUDE.md')).toMatch(/^@AGENTS\.md$/mu);
+  });
+});

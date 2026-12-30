@@ -188,6 +188,20 @@ describe('a press while the sound is on its way', () => {
   });
 });
 
+describe('the silence that frees the audio element for a later clip', () => {
+  it('is asked for inside the press on an article, and is not still sounding when the clip comes', async () => {
+    const page = await voicePage();
+    const { html } = page;
+    page.view = 'reader';
+    const word = html('span', { class: 'tok', 'data-index': '0' }, '雨が降った。');
+    page.show(html('main', { id: 'reader' }, html('p', { class: 'reader-prose' }, word)));
+    page.api.reader.toggle({ id: 'a1', title: '題', tokens: [{ s: '雨が降った。' }], paras: [] });
+    expect(page.now().texts).toEqual(['雨が降った。']);
+    expect(page.audio.asked).toEqual([expect.stringMatching(/^data:audio\/wav;base64,/u)]);
+    expect(page.audio.paused).toBe(true);
+  });
+});
+
 describe('only pause stops what a press started (M7)', () => {
   const chat = (page) =>
     page.html(

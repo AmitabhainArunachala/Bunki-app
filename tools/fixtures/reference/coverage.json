@@ -105,7 +105,7 @@
       "sourceHashes": {
         "dict": {
           "path": "prototypes/corridor/data/share_alike/dict.json",
-          "sha256": "9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d"
+          "sha256": "af5a3ca0e6b708462890785f87d36791e8b4faa0632f2752c4186750d6580da5"
         },
         "words": {
           "path": "prototypes/corridor/data/share_alike/words.json",
@@ -161,7 +161,7 @@
         },
         "wordCorrections": {
           "path": "prototypes/corridor/tools/word-corrections.json",
-          "sha256": "5d35f937a9ed1c47a89c6760a951d1dd3d81cd081e12103d6080cb47e38b9948"
+          "sha256": "33a8c0f1e9eddeb6c5184fd6d9c334b4333cbcb40d84a6d8e2f98e67854d2b37"
         }
       },
       "kanjidicArchive": {

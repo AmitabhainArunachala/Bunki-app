@@ -382,9 +382,9 @@ describe('Read dateline, search reading and word web on painted surfaces', () =>
   test('the date, separator and tally clear the lightest sampled flecks', () => {
     const samples = {
       sumi: '#8e8981',
-      rokusho: '#918c88',
-      yoru: '#989082',
-      nami: '#5c7187',
+      rokusho: '#9b9590',
+      yoru: '#a89b85',
+      nami: '#62778d',
       hakuu: '#665f58',
     };
     const mismatches = [];
@@ -392,7 +392,12 @@ describe('Read dateline, search reading and word web on painted surfaces', () =>
       const t = parseThemeTokens(theme);
       const prefix =
         "html[data-live-depth='1'][data-theme='" + theme + "'] #shelf-body .shelf-dateline";
-      const rule = depthCss.split(prefix + ' {')[1]?.split('}')[0] ?? '';
+      // 墨 prints the shade into the head of its sky; the other looks lay it under the line alone
+      const at =
+        theme === 'sumi'
+          ? "[data-theme='sumi']:not(#\\#)[data-room='shelf'] body[data-view='shelf']::before"
+          : prefix;
+      const rule = depthCss.split(at + ' {')[1]?.split('}')[0] ?? '';
       const shade = Number(rule.match(/--date-shade: (\d+)%/u)?.[1] ?? 0);
       const ink =
         theme === 'sumi'

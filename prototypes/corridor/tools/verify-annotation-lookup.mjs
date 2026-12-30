@@ -29,7 +29,9 @@ const fixture = Buffer.concat([original, Buffer.from(shim)]);
 // Negative control: a build that re-enables the list form before reload must fail the read-only case. SAVE (2026-11-11):
 // the form stands in two surfaces now, the Save's chooser (its name field `field`) and the lists popover a caller opens
 // directly (`name`); each control re-enables the one its case reaches
-const reenable = ['create.disabled = busy || !recordWritable();\n      field.readOnly = busy;', 'create.disabled = busy;\n      field.readOnly = busy;'];
+const chooserGuard = 'for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();';
+// Leave the existing-list buttons guarded. Only the create button loses its protection.
+const reenable = [chooserGuard, chooserGuard + '\n      create.disabled = busy;'];
 assert.equal(original.toString().split(reenable[0]).length, 2, 'The control mutation must target one exact line');
 const reenabled = Buffer.concat([Buffer.from(original.toString().replace(...reenable)), Buffer.from(shim)]);
 const reenablePopover = ['create.disabled = busy || !recordWritable();\n    name.readOnly = busy;', 'create.disabled = busy;\n    name.readOnly = busy;'];

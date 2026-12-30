@@ -2,11 +2,11 @@
 // runs in exactly one part, and the workflow asks for every part there is.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { fileEvidence } from '../scripts/ci/framework-receipt.mjs';
 import { frameworkGateRoster } from '../scripts/ci/framework-rosters.mjs';
-import { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
+import CoreReporter, { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
 import { parts, ranked } from '../scripts/prototype/core-sequencer.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -32,6 +32,43 @@ describe('the parts of next / core', () => {
   it('gives a file it has no time for a place', () => {
     const order = ranked(['tools/new-one.test.mjs', TIMES.quiet[0]]);
     expect(order.find((f) => f.name === 'tools/new-one.test.mjs')).toMatchObject({ known: false });
+  });
+
+  it('runs all Node contracts in a separate job against the same verified site', async () => {
+    const { jobs } = parse(read('.github/workflows/next-core.yml'));
+    const contracts = jobs.contracts;
+    expect(contracts?.name).toBe('next / core · Node contracts');
+    expect(contracts.needs).toBeUndefined();
+    expect(contracts.if).toBeUndefined();
+    expect(contracts['continue-on-error']).toBeUndefined();
+    const [folders, checkout, setup, build, run, upload] = contracts.steps;
+    expect(folders).toEqual(jobs.part.steps[0]);
+    expect(checkout).toEqual(jobs.part.steps[1]);
+    expect(setup).toEqual({
+      uses: './.github/actions/ci-setup',
+      with: { browsers: 'chromium webkit', python: 'true', corpus: 'true' },
+    });
+    expect(build).toEqual(jobs.part.steps[3]);
+    expect(build.run).toContain('--verify-artifact "$KAIRO_SITE_DIR" --require-clean');
+    expect(run).toEqual({
+      name: 'Run every Node contract',
+      run: 'node scripts/prototype/node-contracts.mjs',
+    });
+    expect(upload.with.path).toContain('/ci-contracts/node-suite.json');
+    const { supplementalGates } = await import('../scripts/ci/supplemental.mjs');
+    const { nodeContractInvocation } = await import('../scripts/prototype/node-contracts.mjs');
+    const gate = supplementalGates('out').find(({ name }) => name === 'ci-contracts');
+    const { command, args } = nodeContractInvocation('out');
+    expect(command).toEqual(gate.command);
+    expect(gate.args[0]).toBe('--test');
+    expect(gate.args.length).toBeGreaterThan(1);
+    expect(args).toEqual([
+      'scripts/ci/run-node-suite.mjs',
+      '--out',
+      'out/ci-contracts/node-suite.json',
+      '--',
+      ...gate.args.slice(1),
+    ]);
   });
 
   it('is asked for in full by the workflow', () => {
@@ -106,6 +143,21 @@ describe('the results of each part', () => {
     expect(check({ completed: [result.completed[0], result.completed[0]] })).toThrow(/duplicate/u);
     result.files[0].sha256 = 'changed';
     expect(check({})).toThrow(/file changed/u);
+  });
+
+  it('refuses a run with a planted fault, which skips the walks of the other faults', () => {
+    const filtered = (plant) => {
+      vi.stubEnv('SKY_PLANT', plant);
+      const reporter = new CoreReporter();
+      reporter.onInit({ version: '4', config: { shard: { index: 1, count: 4 } } });
+      return reporter.receipt.filtered;
+    };
+    try {
+      expect(filtered('')).toBe(false);
+      expect(filtered('split')).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('refuses passes that required a retry or expected a failure', () => {

@@ -8,7 +8,7 @@ import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
 import { aiTeachingSubject } from './teacher.mjs';
 import { recordNoteExpected } from './voice.mjs';
-import { wordSaveFacts } from './word-entry.mjs';
+import { wordCaptureState, wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
@@ -1114,8 +1114,9 @@ function phoneticAnnotationIndices(tokens) {
 }
 
 function appendJapaneseLookup(container, text, context = {}) {
-  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
-  const segments = segmenter ? [...segmenter.segment(String(text))].map(part => part.segment)
+  // `whole`: the caller knows the text is one word (市場調査), and one door opens it
+  const segmenter = !context.whole && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+  const segments = context.whole ? [String(text)] : segmenter ? [...segmenter.segment(String(text))].map(part => part.segment)
     : String(text).split(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)/u);
   // Q · one door per segment, as before; the segments of one word (jaGroupSegments) share a no-break span, so a line
   // never ends inside a word (挑|ん|だ, 正|倉|院) or a number (２０２６); a word too long for a short line (over 12
@@ -1193,11 +1194,12 @@ function appendJapaneseLookup(container, text, context = {}) {
           menuOccurrence = occurrence();
           if (context.beforeOpen && !(await context.admit?.())) return false;
           await ensureJapaneseLookupRows(segment, around).catch(() => {});
-          menuRecord = japaneseLookupRecord(segment, around);
+          menuRecord = context.kanjiOnly ? null : japaneseLookupRecord(segment, around);
         },
         resolveAnchor: current,
         get entryAvailable() { return !!entry(); },
-        save: () => wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
+        // a lone kanji's door keeps the kanji, as its slip does
+        save: () => context.kanjiOnly ? { g: null, held: false, node: entry(), state: wordCaptureState(entry()), identityHeld: false } : wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
           ...(menuRecord?.seq ? { seq: menuRecord.seq } : {}) }, { record: menuRecord }),
         quickLook: () => { const anchor = current(); if (anchor) void openJapaneseLookup(anchor, segment, around); },
         openEntry: async mode => {

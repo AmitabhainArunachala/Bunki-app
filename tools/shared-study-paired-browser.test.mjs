@@ -12,7 +12,8 @@
  *
  * The first test needs no browser: the stand-in server and the second device over real HTTP. */
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { SYNC_COMPATIBILITY } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
@@ -154,6 +155,83 @@ const roots = [
 ].filter(Boolean);
 
 const startSource = () => startHarnessSite(roots);
+
+// Exercise the file input in the real frame. A backend-only test reads the file in
+// the host's realm and misses the failure at the boundary between the two pages.
+for (const engine of ['chromium', 'webkit']) {
+  test(
+    `Study Room recognises its own backup and refuses damaged or foreign files in ${engine}`,
+    { timeout: 180_000 },
+    async () => {
+      const site = await startSource();
+      let browser;
+      try {
+        browser = await createRequire(import.meta.url)('playwright-core')[engine].launch();
+        const page = await browser.newPage({
+          viewport: { width: 390, height: 844 },
+          acceptDownloads: true,
+        });
+        await page.route('**/*', (route) =>
+          new URL(route.request().url()).origin === site.origin ? route.continue() : route.abort(),
+        );
+        await page.goto(`${site.origin}/harness.html`);
+        await page.addScriptTag({
+          type: 'module',
+          content: "import {showRoom} from './decks/player/shared-mount.mjs'; await showRoom();",
+        });
+        const frame = await studyFrame(page);
+        const { eventId } = await gradeInFrame(frame);
+        await frame.waitForFunction(async (id) => {
+          const state = await window.bunkiSharedStudy.store.readState();
+          return (
+            !Object.keys(state.local).length &&
+            Object.values(state.canonical).some((row) => row.event.id === id)
+          );
+        }, eventId);
+
+        await frame.locator('[data-session-info]').click();
+        await frame.locator('[data-menu-nav="record"]').click();
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          frame.locator('[data-export]').click(),
+        ]);
+        const file = readFileSync(await download.path());
+        const own = JSON.parse(file);
+        assert.deepEqual(
+          own.payload.projection.reviews.map((row) => row.id),
+          [eventId],
+        );
+        await frame.locator('.room-menu').click();
+        await frame
+          .locator('.room-sheet .room-row')
+          .filter({ hasText: /^Settings$/ })
+          .click();
+        const choose = frame.getByLabel('Choose backup');
+        const refused =
+          'Learner and content integrity could not be verified. Records were not replaced.';
+        const read = () => frame.evaluate(() => window.bunkiSharedStudy.store.readState());
+        const offer = async (name, buffer, expected) => {
+          const notice = frame.locator('.notice').first();
+          await choose.setInputFiles({ name, mimeType: 'application/json', buffer });
+          await notice.filter({ hasText: expected }).waitFor({ state: 'visible', timeout: 15000 });
+          assert.equal((await notice.innerText()).trim(), expected);
+        };
+        const encode = (change) => Buffer.from(JSON.stringify({ ...own, ...change }));
+        await offer('damaged.json', encode({ checksum: '0'.repeat(64) }), refused);
+        assert.deepEqual(await read(), own.payload);
+        await offer(download.suggestedFilename(), file, 'Compatible saved records added.');
+        const after = await read();
+        // Reconciliation can advance the storage revision, but no answer or schedule changes.
+        assert.deepEqual(after, { ...own.payload, storageRevision: after.storageRevision });
+        await offer('foreign.json', encode({ learner: 'another-learner' }), refused);
+        assert.deepEqual(await read(), after);
+      } finally {
+        await browser?.close();
+        await site.close();
+      }
+    },
+  );
+}
 
 test(
   'a browser connects from a link with one click, studies on the paired record, exchanges a grade both ways, restarts, loses its pairing to the server and to the learner',

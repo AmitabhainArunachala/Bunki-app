@@ -362,7 +362,7 @@ export const MEDIA_CASES = Object.freeze({
     'H5f a corrupt receipt is preserved for recovery with the deck untouched',
     'H6 unreadable saved bytes do not claim saving is unavailable',
     'H7 the unreadable bytes are kept aside exactly, and the new session saves beside them',
-    "H8 a question's source status is escaped like every other set field",
+    'H8 the source label stays literal and the status stays hidden',
     'X4 no page errors',
   ],
   'corridor-ai': [

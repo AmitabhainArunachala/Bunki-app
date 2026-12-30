@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import test from 'node:test';
+import { studyClock } from '../../prototypes/corridor/modules/study-day.mjs';
 
 const file = (name) =>
   readFileSync(new URL('../../prototypes/corridor/' + name, import.meta.url), 'utf8');
@@ -65,6 +66,7 @@ function scene() {
   };
   const calls = [];
   const d = {
+    studyClock,
     S,
     context,
     tx: (_, en) => en,

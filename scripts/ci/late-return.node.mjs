@@ -15,9 +15,17 @@ const held = `let letPlaceGo = null;\n${source('holdPlace', module)}\n`;
 
 test('a return can finish after render, only outside a stacked sheet', () => {
   const body = source('returnFromNavigation');
+  // The clamp moved into the helper, which can now also return to a word door.
+  const held = [];
+  const finish = runInNewContext(source('finishClampedReturn', module) + '\nfinishClampedReturn', {
+    window: { scrollY: 100 },
+    holdPlace: (distance) => held.push(distance()),
+  });
+  for (const target of [NaN, 50, 100, 101, 102]) finish(target);
+  assert.deepEqual(held, [2]);
   assert.match(
     body,
-    /render\(\);\s+window.scrollTo\(0, home.scroll\);\s+if \(!home.stack.length\) \{[^}]+\}?[^}]+const aligned = [^;]+;\s+if \(!aligned && home.scroll > window.scrollY \+ 1\) finishClampedReturn\(home.scroll\);/,
+    /render\(\);\s+window.scrollTo\(0, home.scroll\);\s+if \(!home.stack.length\) \{[^}]+\}?[^}]+const aligned = [^;]+;\s+if \(!aligned\) finishClampedReturn\(home\.scroll, home\.focus\);/,
   );
 });
 

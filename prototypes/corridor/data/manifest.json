@@ -169,6 +169,7 @@
       "idioms.json",
       "kanji-family.json",
       "kanji-indexes.json",
+      "kanji-labels.mjs",
       "kanji-structure.json",
       "kanji.json",
       "kkld.json",
@@ -294,16 +295,16 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 93,
-      "totalBytes": 50520850,
-      "poolSha256": "f060199d6a5cb496de9137eedd2e484dbf9f6f3738b018bf8db797ce20311e45"
+      "totalBytes": 50520849,
+      "poolSha256": "c34adaeb6af4d02ecc8db06fcf5748437d20916ec10fb8050fd314e6f54415f3"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
-      "fileCount": 92,
-      "totalBytes": 70975079,
-      "poolSha256": "ea509c2ce0baa511bb148bf307ed818552072df17aa2d2d4277f1047012c527d"
+      "fileCount": 93,
+      "totalBytes": 71100485,
+      "poolSha256": "178250e05de3bb440379e3377ea72f873a580fa3ddc288fe5a5097299a91a328"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -440,8 +441,8 @@
         "sha256": "9318658ca981da835758cd4cc9f6f42288474c59adc29b06dfd9efe261a0f497"
       },
       "examples/s-09.json": {
-        "bytes": 1140049,
-        "sha256": "03339e94dee19451a05d3790faf8c91a991cc5de00eca12eacb8271587868d5f"
+        "bytes": 1140048,
+        "sha256": "1a1f8c18fa270553db29ac571719d609e79e518a9f09870d1fec27d775b4a5a4"
       },
       "examples/s-10.json": {
         "bytes": 1207535,
@@ -778,76 +779,76 @@
         "sha256": "12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f"
       },
       "dict.json": {
-        "bytes": 3183121,
-        "sha256": "9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d"
+        "bytes": 3183135,
+        "sha256": "af5a3ca0e6b708462890785f87d36791e8b4faa0632f2752c4186750d6580da5"
       },
       "example-links/lex-00.json": {
         "bytes": 401602,
-        "sha256": "a0997bd22dec7e3218fe0993f034f5ad5a60dfff15bc3bdacded5b3a86cb6397"
+        "sha256": "88d11fe1c304738f115a6bed4c75583d45a93ce25dd2ad9a2d70ff82e59a6cd8"
       },
       "example-links/lex-01.json": {
         "bytes": 411207,
-        "sha256": "2f01fe62ea940fb0424ba3fcda524b7ad0a0fda4ac567138d49fe5639e6aa84c"
+        "sha256": "8777522846ec472b5dcfbd6fc9699937a2f4f3e1fa89056da3697cb19f8a24e6"
       },
       "example-links/lex-02.json": {
         "bytes": 392849,
-        "sha256": "89f30d9f307fcf9576899620f57403fb612426092ca016d10cffb0d7aedd3e9c"
+        "sha256": "9e026b94e3c3df672ef0d453cd5fb03c595ea108458eb6dbf958bcab946f1018"
       },
       "example-links/lex-03.json": {
         "bytes": 399386,
-        "sha256": "8cf47f01f0b437d3213fb0d5d6f331e208101d8a3e7e90a46cc0bdf284fbec18"
+        "sha256": "33c28ffb5ed32c426cc54b6367020786822512b862bd2f0a941e0e2d8f93575d"
       },
       "example-links/lex-04.json": {
         "bytes": 370699,
-        "sha256": "c93128ac9800841d8fb63a7c50f9a5fceeb90670baa28b377cea4f0e61549c57"
+        "sha256": "03d6d2d18d02a6487a04f7b8cb879d17257861e48cec53e2b56dd554f000adda"
       },
       "example-links/lex-05.json": {
         "bytes": 448297,
-        "sha256": "bb1e3f230794c6e47356922e13237b0045095e8ac8d2d13c459ba9e13b22be3b"
+        "sha256": "cbfadad9160252866c3e29d3dea2c7522e1dd3c19f22bdaf9d952f550f00c846"
       },
       "example-links/lex-06.json": {
         "bytes": 396911,
-        "sha256": "9dc2560dd33252fecb70e8f609e4f11e57678f9a829b1b83a53e1e7aaf53a158"
+        "sha256": "5934005fb8172aaba57ede8dfebfb26cf853befadf68bef16010588e966b0209"
       },
       "example-links/lex-07.json": {
         "bytes": 380522,
-        "sha256": "497708b40f21df58476c25eafee636532f60d7d5857efc9c513bf9377ada14cd"
+        "sha256": "82e82e92d38d3f01b37d61392b50a5eead285cd3c08e51fa4d491f4406b935ce"
       },
       "example-links/lex-08.json": {
         "bytes": 388201,
-        "sha256": "2ef5fab2254554c8d370e7546073c42352647a69a557dfcb3321f4689f60199e"
+        "sha256": "ae6f8acdc0c2f7c39ebdcb35680d806d9df7726cd8e2a113a5d9c8795af18cdd"
       },
       "example-links/lex-09.json": {
         "bytes": 402237,
-        "sha256": "54417a45a3eeccc5cc028c6bcab0b984c74fd4ca585de3e265878f2c19677163"
+        "sha256": "e21a746efd4c6330b1d6cefe3ef871fe8f3c2ad26fff120a3c6baf3e67bba9a5"
       },
       "example-links/lex-10.json": {
         "bytes": 406586,
-        "sha256": "04ccb491902fddf5a30dece3334153885bb476b04a07e37588f3267806960d29"
+        "sha256": "a7629fa334c30f039400f503de9cb4485eef1109331f9c6b0ae6c7a75ce14721"
       },
       "example-links/lex-11.json": {
         "bytes": 385641,
-        "sha256": "71acf825aa5775f24a79513c3b2977fc7bd33dec2c317b5b9ba525b557f9598b"
+        "sha256": "46c18c079c7c08a1030ce73304a6b80e66e0e353abee7ff4dc9896a5e83214f1"
       },
       "example-links/lex-12.json": {
         "bytes": 401278,
-        "sha256": "26978e95b31fa9559730a58b7d38bdf1e32e157af0fbdcd48ce7a91adad754fa"
+        "sha256": "6b4d09cb561b0fcf82eb28afd7b5c17f5740b40c79c69560fdf1157f277418db"
       },
       "example-links/lex-13.json": {
         "bytes": 433201,
-        "sha256": "fe103f884f25cc2e243f98c481b55e5797356ba76b93f2ca17ba03ecc47a71c7"
+        "sha256": "52fad8383eb50865eaae78b151b3164eae81a0a988c6918f31c304376c7a5bb6"
       },
       "example-links/lex-14.json": {
         "bytes": 392484,
-        "sha256": "42cc72503b27de96caf12308741c3b9fe5bc6ea760e3abe8d3f75390a320a88b"
+        "sha256": "a5374d02c280f2425b540569acbaa46962a6c72cb4e153d64174f483d33cf4bb"
       },
       "example-links/lex-15.json": {
         "bytes": 390728,
-        "sha256": "c2c4870d29d1a2c11bf5f2bb6fb079e340ebeabbc0b2f7283d044c9833419ae8"
+        "sha256": "277fe0e5495a0cd50fb1ec462eece1a1a12bf04724c1f894c5defd0357aa38de"
       },
       "example-links/lex-manifest.json": {
         "bytes": 5676,
-        "sha256": "0bf62e6df13ea08174d0f88be61b37f57c33f29c7bff5ad87bf78a786304aa4e"
+        "sha256": "7a740ebc321a4a9e351e38327038142da4741a38a3354b0ad64c9bf8d27abd6f"
       },
       "idioms.json": {
         "bytes": 214689,
@@ -860,6 +861,10 @@
       "kanji-indexes.json": {
         "bytes": 3335542,
         "sha256": "ccb9e322a7a3fd09bd5356ab045c24bb45bcf9eb620a5824af36d6002b46df7c"
+      },
+      "kanji-labels.mjs": {
+        "bytes": 25744,
+        "sha256": "0d56289848ce57e32a07bd45a001859de725bdb4d21ea8e1d0230397fdf37a76"
       },
       "kanji-structure.json": {
         "bytes": 43788,
@@ -878,8 +883,8 @@
         "sha256": "392cfe77c09090c6e7b138e77f84732da9768808a2609e02bda1dfcaf8db135b"
       },
       "other-readings.mjs": {
-        "bytes": 50787,
-        "sha256": "30862b30c47b026582bf1fb8386886a70cdaae7dcc8d7cfdc79845828f04f6d5"
+        "bytes": 150435,
+        "sha256": "33e50832761a5321b67f9672471394e3735d9241ad524716224abe4d7e993f28"
       },
       "parts-graph/README-G5-INPUTS.md": {
         "bytes": 1488,
@@ -923,7 +928,7 @@
       },
       "reference-extra.json": {
         "bytes": 3893044,
-        "sha256": "e180334f611d322b74bc70fbc7f3146104ab495b188086fef412f20c589ab8dc"
+        "sha256": "3b56707c49ab669e7bad5ca417ae489fe146823c5bd950c3adef33c0738c3a11"
       },
       "shape-tails.mjs": {
         "bytes": 10401,

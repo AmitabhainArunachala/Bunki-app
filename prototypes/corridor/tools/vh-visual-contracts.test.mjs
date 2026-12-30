@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exactRoster, selection, scopeResult, DESIGN_CASES, designSelection, READING_CASES, plainBadBreak,
   loadMixedLexemes, classEvidence, specialEvidence, loadSpecialProofs, shelfEvidence, sweepSelection, blockRosterHolds, shelfContract,
-  shelfDropOrder, shelfNeighborViolations, shelfMutationControls, shelfOrderCollection, shelfOrderVerdict, shelfDriftControl } from './vh-visual-contracts.mjs';
+  shelfReadingOrder, shelfDropOrder, shelfNeighborViolations, shelfMutationControls, shelfOrderCollection, shelfOrderVerdict, shelfDriftControl } from './vh-visual-contracts.mjs';
 const site = fileURLToPath(new URL('../', import.meta.url));
 const fixture = JSON.parse(readFileSync(new URL('./vh-reading-special-fixtures.json', import.meta.url)));
 const proofs = loadSpecialProofs(site, fixture);
@@ -269,4 +269,36 @@ test('S04/S06 an old drop emptied by series pulls is a legal empty block; duplic
   assert.equal(blockRosterHolds(['n0'],[]),false);
   assert.equal(blockRosterHolds(['n0','n0'],['n0','n0']),false);
   assert.equal(blockRosterHolds(undefined,[]),false);
+});
+
+test('S04 the six sit immediately below the lead and cannot conceal a damaged group or roster', () => {
+  const day = SHELF_DAYS[0];
+  const picks = Array.from({length: 6}, (_, i) => ({
+    id: `daily-${i}`, review: 'approved', grading: {signals: {jreadability: {band: i % 2}}},
+  }));
+  const rows = [...shelfFixture.rows, ...picks];
+  const contract = {...shelfFixture.contract, expectedIds: rows.map(row => row.id)};
+  const cards = drawnOn(0).map(id => ({id, band: '', pickDay: null}));
+  const six = picks.map(({id}) => ({id, band: 'today', pickDay: day}));
+  const drawn = [cards[0], ...six, ...cards.slice(1)];
+  const ids = list => list.map(card => card.id);
+  const judge = list => shelfEvidence({...contract, ids: ids(list)});
+  const ordered = list => shelfReadingOrder(list, contract, rows, day);
+  assert.equal(judge(drawn).blocks, false);
+  assert.deepEqual(ids(ordered(drawn)), [...DROP, ...OLDER, ...ids(six), ...TAIL]);
+  assert.equal(judge(ordered(drawn)).roster, true);
+  assert.equal(judge(ordered(drawn)).blocks, true);
+  assert.equal(judge(ordered(drawn.with(7, cards[0]))).roster, false);
+  assert.equal(judge(ordered(swapAt(7, 7 + DROP.length)(drawn))).blocks, false);
+  assert.equal(judge(ordered(swapAt(10, 11)(drawn))).series, false);
+  for (const bad of [
+    drawn.slice(1), drawn.with(1, six[1]), swapAt(6, 7)(drawn),
+    drawn.with(1, {...six[0], band: ''}), drawn.with(1, {...six[0], pickDay: SHELF_DAYS[1]}),
+    drawn.with(1, {...six[0], candidate: true}), drawn.with(1, {...six[0], id: DROP[1]}),
+    drawn.with(7, {...cards[1], band: 'today'}),
+  ]) assert.throws(() => ordered(bad));
+  for (const fault of [
+    {review: 'pending'}, {pendingVerification: true}, {source: 'isa-yasashii-glossary'},
+    {source: 'wikinews', date: '2022-01-01'}, {grading: picks[1].grading},
+  ]) assert.throws(() => shelfReadingOrder(drawn, contract, [...rows, {...picks[0], ...fault}], day));
 });
