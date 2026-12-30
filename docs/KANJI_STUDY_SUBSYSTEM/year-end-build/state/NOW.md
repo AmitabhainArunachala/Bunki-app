@@ -43,6 +43,8 @@ Written 30 December 2026, 17:16 UTC (31 December, 02:16 Japan time). This page i
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - Lane A (each adds a test file): door → waiting → studio → learn-row → page-doors → page-forms → ties → entry → address.
   - Lane B: #405 → landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
+- **What clashes with `next` 1ec224c68** (tried at 17:16, nothing changed): in every branch that holds the door only the two import lines at the top of `corridor.js` (keep the names of both sides) and the pinned number
+  (388 plus the branch's own file). `landing-check`, `studio-true`, `failing-scripts` and #405 join cleanly; the studio still has to raise the number by its own file.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
 - **Not this run's:** the rows N01–N07 and S01–S03, on `claude/kanji-levels-20261230`.
 
