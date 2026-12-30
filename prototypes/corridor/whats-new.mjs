@@ -564,4 +564,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
   },
+  {
+    id: 'wall-seal',
+    ja: '星空の「表」が押しやすくなりました',
+    en: 'The way to the Wall is free again in the sky',
+    lineJa: '星空の右端に並ぶ字のいちばん下、「表」に虫のしるしが重なっていました。いまは離れて並んでいるので、「表」を押すと漢字一覧表が開きます。',
+    lineEn: 'At the right edge of the sky, the bug sign used to lie over the last character, 表. They now stand apart, so a press on 表 opens the Kanji Wall.',
+    go: '?skydir=star7&pl=wall-seal',
+    arrive: { show: true },
+    land: { see: '#bunki-report-bug' },
+  },
 ]);
