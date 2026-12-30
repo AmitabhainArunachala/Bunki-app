@@ -532,7 +532,12 @@ export function createLearningRoom(host) {
       word.textContent = q.face;
       text.append(sentence.ja.slice(0, at), word, sentence.ja.slice(at + q.face.length));
       face.append(text);
-      if (run.picked && sentence.en) face.append(line('gloss', sentence.en));
+      // its English has its room from the start, unseen and unread, so that the answers stand still when one is pressed
+      if (sentence.en) {
+        const english = line('gloss', sentence.en);
+        if (!run.picked) { english.style.visibility = 'hidden'; english.setAttribute('aria-hidden', 'true'); }
+        face.append(english);
+      }
     } else face.append(front(q.face, q.mark, run.picked && kindOf(step.node) !== 'kanji' ? said(q.face) : ''));
     const what = el('h2', 'cause-prompt', prompt(step.node, q));
     what.id = 'cause-prompt';

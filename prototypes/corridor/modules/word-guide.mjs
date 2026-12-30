@@ -975,6 +975,24 @@ export function learnerGlosses(form, record, dict, source = null) {
   return record.r === reading && raw[0] === original ? meanings : raw;
 }
 
+/** The sentence this token stands in, its first and its last token. A closing bracket behind the full stop belongs to the
+ * sentence it closes: 「行くよ。」 keeps its 」, and what follows does not begin with it. */
+export function sentenceAround(tokens, index) {
+  const ends = (i) => ['。', '！', '？'].includes(tokens[i].s);
+  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(tokens[i].s);
+  let start = index;
+  while (start > 0) {
+    let before = start - 1;
+    while (before > 0 && closes(before)) before -= 1;
+    if (ends(before)) break;
+    start -= 1;
+  }
+  let end = index;
+  while (end < tokens.length - 1 && !ends(end)) end += 1;
+  while (end < tokens.length - 1 && ends(end) + closes(end) && closes(end + 1)) end += 1;
+  return { start, end };
+}
+
 // Paint only after ranking, deduplication and the spelling/reading decision.
 export function resultGloss(hit, dict) {
   if (!hit?.core || hit.t !== 'word' || hit.seq || hit.id !== hit.w) return hit?.g;

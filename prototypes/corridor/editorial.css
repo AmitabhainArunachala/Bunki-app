@@ -5148,6 +5148,9 @@ body .search-page .nav-search-input { background: var(--tone-sunk); }
 /* A prose word can wrap between glyphs; its positioned inline box can then have zero width. With both horizontal
    insets auto, the dot starts at the text's own inline end, then moves under the final glyph. No line breaks change.
    A pixel of lift keeps the saved ring clear of the next line's glyph box. Reader tokens stay centred. */
+/* the reading on a card's answer: a ring under the last kana reads as a voicing mark (でんりょく as でんりょぐ), and the whole
+   card is this word's anyway */
+.review-face .review-reading .japanese-lookup-word::after { display: none; }
 .japanese-lookup-word:is([data-depth], [data-kept])::after {
   left: auto;
   right: auto;

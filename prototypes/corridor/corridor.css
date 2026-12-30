@@ -7622,7 +7622,9 @@ body.zen .anki-counts .c-due { color: #9fd59c; }
 .anki-undo-slot .review-undo .en-sub {
   display: none;
 }
-body.zen #app .anki-undo-slot .review-undo {
+/* on the dark room's ground, not the card's paper. :not(#\#) outranks the shared slip of tighten.css */
+body.zen #app > main > .review-step { color: var(--zen-text); }
+body.zen #app .anki-undo-slot .review-undo:not(#\#):not(#\#) {
   color: var(--zen-text);
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--zen-text) 30%, transparent);

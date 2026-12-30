@@ -81,6 +81,14 @@ const record = {
     [start + i * 60000 + 9000, 'probe', `word:${w}`, 1, 0],
   ]),
 };
+/** where each answer stands on the page, and how tall it is */
+const answersStand = (page) =>
+  page.$$eval('.lesson-option', (all) =>
+    all.map((b) => {
+      const box = b.getBoundingClientRect();
+      return [Math.round(box.top + window.scrollY), Math.round(box.height)];
+    }),
+  );
 async function walk(lang) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -191,8 +199,10 @@ async function walk(lang) {
         : face.includes('電') && options.some((o) => o.startsWith('でん'));
       const pick = needs && !knows ? (right + 1) % 4 : right;
       if (steps.length < 3 || day > 0) await shot(`day${day}-ask${steps.length}`);
+      const stood = await answersStand(page);
       await page.locator('.lesson-option').nth(pick).click();
       await page.waitForSelector('#cause-next:not([disabled])');
+      assert.deepEqual(await answersStand(page), stood, 'the answers move when one is pressed');
       const marks = await page.$$eval('.lesson-option', (all) =>
         all.map((b) => getComputedStyle(b, '::after').content.replaceAll('"', '')),
       );
@@ -372,8 +382,10 @@ async function whole() {
           : right;
       const prompt = await page.$eval('.cause-room .card-kind', (n) => n.textContent);
       if (shots && sentence) await page.screenshot({ path: join(shots, `whole-day${day}.png`) });
+      const stood = await answersStand(page);
       await page.locator('.lesson-option').nth(pick).click();
       await page.waitForSelector('#cause-next:not([disabled])');
+      assert.deepEqual(await answersStand(page), stood, 'the answers move when one is pressed');
       seen.push({ day, prompt, face, sentence, ok: pick === right });
       await page.click('#cause-next');
     }
