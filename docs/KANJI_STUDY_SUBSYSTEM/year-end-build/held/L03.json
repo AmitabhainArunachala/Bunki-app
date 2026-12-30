@@ -3,6 +3,6 @@
   "surface": "The last line of the writing studio, in all four steps.",
   "data": "The list of learner places, scripts/ci/learner-places.mjs: bunki.poster.practice.v1 is kept on the device and stands outside the copy.",
   "action": "The learner reads, in English or in Japanese, that the practice marks are kept only on this device.",
-  "record": "nothing",
+  "record": "Nothing. No card, date, answer or practice mark changes; only the sentence about the marks does.",
   "test": "tools/poster-practice.test.mjs and scripts/prototype/kanji-checks/L03.mjs, held by tools/kanji-rungs-1.test.mjs to -3"
 }

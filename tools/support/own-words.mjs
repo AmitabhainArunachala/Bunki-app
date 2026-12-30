@@ -33,10 +33,20 @@ export const plainLine = (text) =>
     .replace(/\s+/gu, ' ')
     .trim();
 
+/** A program file taken apart, once: every check here reads the same files one after the other. */
+const trees = new Map();
+function treeOf(name, source) {
+  const kept = trees.get(name);
+  if (kept?.text === source) return kept;
+  const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  trees.set(name, tree);
+  return tree;
+}
+
 /** Every text of one program file, with its line. Joined pieces ('a ' + 'b') are one text. */
 export function textsOf(source, name = 'file.mjs') {
   if (name.endsWith('.html')) return textsOfPage(source);
-  const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const tree = treeOf(name, source);
   const texts = [];
   const valueOf = (node) => {
     if (ts.isParenthesizedExpression(node)) return valueOf(node.expression);
@@ -160,7 +170,7 @@ const DOOR = /^(?:shownAttribution|learnerSourceLabel)$/u;
  * (x.attribution, x['attribution'], source.label), a value taken apart ({ attribution }), and the bare name of the field. `text` is the
  * expression it stands in, so that a place keeps its name when the lines move. */
 export function creditsPastTheDoor(source, name = 'file.mjs') {
-  const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const tree = treeOf(name, source);
   const found = [];
   const takes = (node) =>
     (ts.isPropertyAccessExpression(node) &&
@@ -170,7 +180,12 @@ export function creditsPastTheDoor(source, name = 'file.mjs') {
     (ts.isBindingElement(node) && CREDIT.test((node.propertyName ?? node.name).getText(tree))) ||
     (ts.isShorthandPropertyAssignment(node) && CREDIT.test(node.name.text));
   const visit = (node) => {
-    if (ts.isCallExpression(node) && DOOR.test(node.expression.getText(tree))) return;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      DOOR.test(node.expression.text)
+    )
+      return;
     if (ts.isFunctionDeclaration(node) && DOOR.test(node.name?.text ?? '')) return;
     if (takes(node)) {
       let around = node.parent;
