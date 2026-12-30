@@ -284,6 +284,54 @@ async function exactCollection(page, id, catalog) {
     `exact catalog destination ${id}`,
   );
 }
+// 834b02d and 0ed6b37 put Menu directly after Home. Through 350px a
+// nested entry gives Menu's place to Close. Back exposes the parent entry's
+// Menu (editorial.css, corridor.js dismiss control at depth > 1).
+async function checkMenu({ page, width, key, nodeIs, stable }) {
+  const narrow = width <= 350;
+  await stable();
+  const gate = page.locator('#sheet-gate');
+  if (narrow) {
+    assert.equal(await gate.count(), 1);
+    assert(await gate.isHidden(), 'nested narrow bar makes room for Close');
+    assert(await page.locator('#sheet-close').isVisible());
+    const back = page.locator('#sheet-back');
+    if (key) await back.press(key);
+    else await back.click();
+    await nodeIs('word:学校');
+    await stable();
+    assert(await page.locator('#sheet-close').isHidden());
+  }
+  const ids = ['sheet-back', 'sheet-home', 'sheet-gate', 'sheet-search'];
+  const visible = await gate.evaluate((button) =>
+    [...button.parentElement.children]
+      .filter((node) => node.matches('button') && node.getClientRects().length)
+      .map((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        return { id: node.id, left, right };
+      })
+      .sort((a, b) => a.left - b.left),
+  );
+  assert.deepEqual(
+    visible.slice(0, 4).map((item) => item.id),
+    ids,
+    'Back, Home, Menu, Search',
+  );
+  const [, home, menu, search] = visible;
+  assert(Math.abs(home.right - menu.left) <= 1, 'Menu immediately follows Home');
+  assert(menu.right <= search.left + 0.5, 'Menu clears Search');
+  const hit = await requireHitGrid(page, gate, 'independent Menu');
+  if (key) {
+    await gate.focus();
+    await page.keyboard.press(key);
+  } else await page.mouse.click(hit.x + 22, hit.y + 22);
+  await page.locator('#gate-menu').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#gate-menu').waitFor({ state: 'hidden' });
+  await nodeIs(narrow ? 'word:学校' : 'kanji:学');
+  await page.waitForFunction((id) => document.activeElement?.id === id, ids[2]);
+}
+
 export async function registerSheetControls({
   page,
   context,
@@ -315,18 +363,7 @@ export async function registerSheetControls({
         );
         await page.click('#back');
         await nodeIs('kanji:学');
-        const gate = page.locator('#sheet-gate');
-        const gateHit = await requireHitGrid(page, gate, 'independent centered gate');
-        const gateBox = await gate.boundingBox();
-        assert(
-          Math.abs(gateBox.x + gateBox.width / 2 - width / 2) <= 1,
-          'accepted centered torii remains centered',
-        );
-        await page.mouse.click(gateHit.x + 22, gateHit.y + 22);
-        await page.locator('#gate-menu').waitFor();
-        await page.keyboard.press('Escape');
-        await nodeIs('kanji:学');
-        await page.waitForFunction(() => document.activeElement?.id === 'sheet-gate');
+        await checkMenu({ page, width, nodeIs, stable });
       },
       'sheet-controls',
     );
@@ -362,6 +399,8 @@ export async function registerSheetControls({
         for (const key of ['Enter', 'Space']) {
           await entry();
           await page.click('[data-kanjirow="学"]');
+          await nodeIs('kanji:学');
+          await stable();
           const search = page.locator('#sheet-search');
           await requireHitGrid(page, search, 'keyboard-reachable search');
           await search.focus();
@@ -383,13 +422,7 @@ export async function registerSheetControls({
             await nodeIs('kanji:学');
             assert.equal(await page.evaluate(() => document.activeElement.textContent), label);
           }
-          const gate = page.locator('#sheet-gate');
-          await gate.focus();
-          await page.keyboard.press(key);
-          await page.locator('#gate-menu').waitFor();
-          await page.keyboard.press('Escape');
-          await nodeIs('kanji:学');
-          await page.waitForFunction(() => document.activeElement?.id === 'sheet-gate');
+          await checkMenu({ page, width, key, nodeIs, stable });
         }
       },
       'sheet-controls',
