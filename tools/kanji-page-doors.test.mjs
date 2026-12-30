@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   comes,
   leaveWall,
+  openMenu,
+  realFirstScreen,
+  skyEngine,
   startRoom,
   wallGone,
   wallShows,
@@ -368,4 +371,61 @@ describe('from the page of a kanji to the Wall and back', () => {
     expect(await page.locator(DOOR).count()).toBe(0);
     await page.context().close();
   }, 60_000);
+});
+
+describe('the Wall over the first screen', () => {
+  it.each([
+    ['the sky', { go: '', init: realFirstScreen }],
+    ['the older first screen', { go: '?sky=0' }],
+  ])(
+    'leaves only the tabs in reach, and gives %s back as it was',
+    async (name, how) => {
+      const { page, errors } = await open(how);
+      if (name === 'the sky') await skyEngine(page);
+      const hello = page.locator('.pl-intro-ok:visible');
+      if (await hello.count()) await hello.first().tap();
+      /** What a keyboard could reach outside of the Wall and the tabs; the preview's own buttons are not the app's. */
+      const inReach = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('button, a[href], input, select, summary, [tabindex="0"]')]
+            .filter(
+              (one) =>
+                !one.closest(
+                  '[inert], #bunki-poster-root, #primary-tabs, #bunki-prototype-root, #bunki-reports-root',
+                ) && one.checkVisibility({ visibilityProperty: true }),
+            )
+            .map((one) => one.id || one.className),
+        );
+      const before = [...new Set(await inReach())].sort();
+      expect(before).toContain('ginga-symbol');
+      await openMenu(page);
+      await page.locator('#nav-wall').tap();
+      expect(await wallShows(page)).toBe(true);
+      expect(await inReach()).toEqual([]);
+      await page.locator('#bunki-poster-root [data-act="close"]').focus();
+      const met = [];
+      for (let step = 0; step < 12; step += 1) {
+        await page.keyboard.press('Shift+Tab');
+        met.push(
+          await page.evaluate(() => {
+            const at = document.activeElement;
+            if (at.closest('#primary-tabs')) return 'tab';
+            return at.closest('#app, #drift-layer') ? at.id || at.className : 'other';
+          }),
+        );
+      }
+      expect([...new Set(met)].sort()).toEqual(['other', 'tab']);
+      await leaveWall(page);
+      expect(await comes(page, () => document.activeElement?.id === 'ginga-symbol')).toBe(true);
+      expect([...new Set(await inReach())].sort()).toEqual(before);
+      // the first screen moves on
+      const seen = await page.screenshot();
+      await page.waitForTimeout(700);
+      expect(seen.equals(await page.screenshot())).toBe(false);
+      await openMenu(page); // and the gate can be pressed
+      expect(errors).toEqual([]);
+      await page.context().close();
+    },
+    90_000,
+  );
 });
