@@ -205,3 +205,9 @@ One line for each round: time (UTC) · slice · rows · local result · result a
   the day had overtaken them.
 - 2026-12-30 23:00 · **the door's first open point is tried:** an article read aloud (a silent stand-in for the voice) follows the voice under the open Wall, from 1229 to 2849 in ten sentences, and when the Wall is closed it stands at the sentence being read. It harms nothing and does not hold the door up; the note and the drafted text say so. With
   that, what is left of the reader's three points of 14:01 is the jump of 5 pixels in a wide window with a scroll bar that is always there.
+- 2026-12-30 23:02 · the note for the door is checked in its last point: with the voice paused after the Wall was closed, the bookmark of the article says 1792 and the article stands at 1792.
+- 2026-12-30 23:50 · GitHub: #418 has landed (23:02 UTC, 9acf29d98), and #419 of another session follows: seven tests of the complete run that had stayed behind the app. **One of them is behind a change of this run:** `reference-browser`, `jlpt-kanji:N3`, still opened the empty list of kanji that #398 took away. The app is right; #419 asks that an
+  empty level has no card. The required check does not start that program, and this run had not started it before the landing.
+- 2026-12-30 23:52 · the report for 00:00 UTC is sent to the coordinator: 16 of 55, eight changes, 30 rows that wait, the rehearsal, that red, and the owner's question.
+- 2026-12-30 23:55 · **learned for January: the programs of the complete run that open the same screens run here before a change goes up.** The repository's own runner can start them one by one (`batteryGates` and `runGates` in `scripts/verify-release-gates.mjs`, with a clean checkout and a build made from it). Begun on the joined copy, with #418 and #419 taken
+  in (76f71b346, not pushed): the first eight are green, 26 more are running.
