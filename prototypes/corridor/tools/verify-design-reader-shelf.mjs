@@ -923,6 +923,13 @@ async function open(page, search = '') {
   await g6Wait(page, 'app-ready', () => document.body.dataset.ready === '1');
   await page.waitForTimeout(400);
 }
+/** Safari's engine calls a fetch that a navigation cuts short a page error. A walk that leaves a page lets it finish. */
+async function wireQuiet(page) {
+  for (let still = 0, waited = 0; still < 3 && waited < 100; waited += 1) {
+    still = page.__onTheWire.size ? 0 : still + 1;
+    await page.waitForTimeout(100);
+  }
+}
 async function openArticle(page, id, search = '') {
   await open(page, search);
   await page.evaluate((pid) => document.querySelector(`#shelf-body [data-passage="${pid}"] .shelf-open`).click(), id);
@@ -1427,6 +1434,10 @@ try {
       const traceRequest = (event, request) => {
         if (/\/dict-v2\//u.test(request.url())) networkEvents.push({ event, phase: page.__verifierPhase || 'walk', url: request.url(), failure: request.failure()?.errorText || null });
       };
+      // what this page still has on the wire (wireQuiet)
+      page.__onTheWire = new Set();
+      page.on('request', (request) => page.__onTheWire.add(request));
+      for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => page.__onTheWire.delete(request));
       page.on('request', (request) => traceRequest('request', request));
       page.on('requestfinished', (request) => traceRequest('finished', request));
       page.on('requestfailed', (request) => traceRequest('failed', request));
@@ -1893,15 +1904,18 @@ try {
         await page.waitForTimeout(800);
         assert.deepEqual(learning(await readAppRecord(page)), before, 'the demonstration created learner history or review work');
         await page.keyboard.press('Escape');
+        await wireQuiet(page);
         page.__verifierPhase = 'navigation after demo';
         await openArticle(page, ARTICLE);
         await page.waitForTimeout(1000);
         assert.equal(await page.locator('#mini[data-demo="true"], #reader-tip').count(), 0, 'demonstration/tip replayed after navigation');
+        await wireQuiet(page);
         page.__verifierPhase = 'reload after demo';
         await page.reload();
         await page.waitForFunction(() => document.body.dataset.ready === '1');
         await page.waitForTimeout(1000);
         assert.equal(await page.locator('#mini[data-demo="true"], #reader-tip').count(), 0, 'demonstration/tip replayed after reload');
+        await wireQuiet(page);
         page.__verifierPhase = 'lookup-only setup';
         // A lookup alone is history too: no saved card is needed to suppress the demo.
         await openArticle(page, ARTICLE);
@@ -2851,9 +2865,10 @@ try {
         const last = [...t.querySelectorAll('button, a[href], [tabindex]')].at(-1);
         if (last) last.focus(); else { t.tabIndex = -1; t.focus(); }
       });
-      // The key for the article's English stands over the text since 2026-12-17; the folded play bar has its own
-      // reachable Listen button. Pin all four reader controls and each paragraph, including their order.
-      const stops = ['reader-english', 'listen-open', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
+      // Since 2026-12-17 the key for the article's English stands over the text and Look up beside the text settings. This
+      // address has no recording and no voice, so there is no Listen button (the ruling: no dead control). Pin the
+      // reader's controls and each paragraph, and their order: a stop more or less is red.
+      const stops = ['reader-english', 'dials-toggle', 'reader-show-word', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
       const visited = [];
       for (const stop of stops) {
         await page.keyboard.press('Tab');

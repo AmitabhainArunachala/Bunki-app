@@ -4472,8 +4472,10 @@ async function main() {
     lessonListY >= 400 && lessonRunTop === 0 && Math.abs(lessonRestoredY - lessonListY) <= 4,
     `list at ${lessonListY} → run at ${lessonRunTop} → back at ${lessonRestoredY}`);
 
-  // the tray tells one story: park every card a little later TODAY and use
-  // up the new-card room, so nothing is due at this moment — the closed
+  // the tray tells one story: park every card a little later TODAY, as a card
+  // in its relearning steps (only those wait by the minute; a known card is due
+  // all through its study day since 2026-12-23), and use up the new-card room,
+  // so nothing is due at this moment — the closed
   // door must then say "right now" and the forecast must say WHEN, never a
   // flat 予定なし directly above a bare 今日 N
   await restoreAppFixture(page, await evaluateAppRecord(page, `(() => {
@@ -4483,7 +4485,7 @@ async function main() {
     cap.setHours(23, 58, 0, 0);
     const soon = new Date(now.getTime() + 2 * 3600000);
     const due = (soon < cap ? soon : new Date(now.getTime() + 90000)).toISOString();
-    for (const rec of Object.values(e.srs || {})) rec.due = due;
+    for (const rec of Object.values(e.srs || {})) Object.assign(rec, { due, state: 3, learning_steps: 0 });
     const p2 = (n) => String(n).padStart(2, '0');
     const day = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
     e.stats = e.stats || {};

@@ -3134,33 +3134,34 @@ try {
     });
 
     await walk('G3-current-save', async (page) => {
-      await openStory(page, { story: { id: 'aozora:049966-1', search: '河口慧海' } });
-      const meaning = page.locator('#reader .tok[data-index="540"]');
-      const shina = page.locator('#reader .tok[data-index="547"]');
+      // なア stands for a word the dictionary cannot confirm: シナ, which stood here, has its checked entry since 2026-12-25
+      await openStory(page, { story: { id: 'aozora:000628', search: 'ごん狐' } });
+      const house = page.locator('#reader .tok[data-index="989"]');
+      const unconfirmed = page.locator('#reader .tok[data-index="2424"]');
       // Hfix-1A (one Save on screen; it pinned "the bar names the stage's word" while the stage stood): while a stage stands
       // the bar's Save steps aside (hidden, its room kept, inert) and still names that word; folded, it returns naming it
       const keep = () => page.evaluate(() => { const bar = document.getElementById('chrome-keep'); return bar && { name: bar.getAttribute('aria-label'), text: bar.textContent,
         disabled: bar.disabled, held: bar.classList.contains('reader-capture-held'), rest: bar.hasAttribute('data-save-rest'),
         aside: bar.hasAttribute('data-aside') && bar.inert && getComputedStyle(bar).visibility === 'hidden', shown: !bar.inert && getComputedStyle(bar).visibility === 'visible' }; });
-      await stage(page, meaning);
+      await stage(page, house);
       const first = await keep();
-      check('G3.save.fixture', 'the first stage refers to 意味, and while it stands the bar\'s Save steps aside, naming 意味', (await slipFacts(page)).word === '意味' && first?.aside === true && /意味/u.test(first.name || ''), { first, stage: await slipFacts(page) });
+      check('G3.save.fixture', 'the first stage refers to 家, and while it stands the bar\'s Save steps aside, naming 家', (await slipFacts(page)).word === '家' && first?.aside === true && /家/u.test(first.name || ''), { first, stage: await slipFacts(page) });
       await leaveStage(page);
       const folded = await keep();
-      check('G3.save.folded', 'folded, the bar\'s Save returns and names 意味', folded?.shown === true && !folded.aside && /意味/u.test(folded.name || ''), folded);
-      await stage(page, shina);
+      check('G3.save.folded', 'folded, the bar\'s Save returns and names 家', folded?.shown === true && !folded.aside && /家/u.test(folded.name || ''), folded);
+      await stage(page, unconfirmed);
       await page.waitForFunction(() => document.getElementById('mini')?.getAttribute('aria-busy') !== 'true');
       const state = await page.evaluate(() => { const save = document.querySelector('#mini #mini-take'); return { word: document.querySelector('#mini .mini-word')?.textContent.trim(), held: save?.disabled }; });
       state.bar = await keep();
-      check('G3.save.current', 'unconfirmed シナ holds Save; the bar\'s Save stands aside and never leaves live 意味 in the top bar', state.word === 'シナ' && state.held === true && state.bar?.aside === true && (state.bar.rest || (state.bar.held && /シナ/u.test(`${state.bar.name} ${state.bar.text}`))) && !/意味/u.test(`${state.bar?.name} ${state.bar?.text}`), state);
+      check('G3.save.current', 'unconfirmed なア holds Save; the bar\'s Save stands aside and never leaves live 家 in the top bar', state.word === 'なア' && state.held === true && state.bar?.aside === true && (state.bar.rest || (state.bar.held && /なア/u.test(`${state.bar.name} ${state.bar.text}`))) && !/家/u.test(`${state.bar?.name} ${state.bar?.text}`), state);
       await leaveStage(page);
       state.folded = await keep();
-      check('G3.save.current-folded', 'folded, the bar\'s Save returns and never names live 意味: at rest, or holding シナ', state.folded?.shown === true && (state.folded.rest || (state.folded.held && /シナ/u.test(`${state.folded.name} ${state.folded.text}`))) && !/意味/u.test(`${state.folded.name} ${state.folded.text}`), state.folded);
+      check('G3.save.current-folded', 'folded, the bar\'s Save returns and never names live 家: at rest, or holding なア', state.folded?.shown === true && (state.folded.rest || (state.folded.held && /なア/u.test(`${state.folded.name} ${state.folded.text}`))) && !/家/u.test(`${state.folded.name} ${state.folded.text}`), state.folded);
       const beforeSave = await readAppRecord(page);
       if (state.folded && !state.folded.disabled) await page.locator('#chrome-keep').click();
       await delay(500);
       const record = await readAppRecord(page);
-      check('G3.save.no-phantom', 'changing stage never saves the previous word', JSON.stringify(record.taken) === JSON.stringify(beforeSave.taken) && !record.taken.some((item) => item.t === 'word' && item.id === '意味'), record.taken);
+      check('G3.save.no-phantom', 'changing stage never saves the previous word', JSON.stringify(record.taken) === JSON.stringify(beforeSave.taken) && !record.taken.some((item) => item.t === 'word' && item.id === '家'), record.taken);
     });
 
     await walk('G3-kana', async (page) => {
