@@ -440,8 +440,9 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     { s: '助け', b: '助け', r: 'たすけ', c: true },
     { s: '。', b: '。', r: '' },
   ];
-  const sentence = (passages) =>
+  const sentence = (passages, archive) =>
     reviewCard({
+      archive,
       kind: 'sentence',
       word: 'saved-1',
       passages,
@@ -465,6 +466,20 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     await pause(5);
     expect(card.find('.review-english').textContent).toBe('Help.');
     expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('a sentence saved from the archive has its English too, before the archive was opened again', async () => {
+    let read = 0;
+    const card = await sentence([], async (D) => {
+      read += 1;
+      await pause(1);
+      D.archive = [{ id: 'rain', file: 'archive/rain.json', tokens: rain, english }];
+      D.passages.push(...D.archive);
+    });
+    expect(read).toBe(0);
+    card.turn();
+    await pause(10);
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(read).toBe(1);
   });
   it('a saved sentence shows no English when its article is gone or says something else there now', async () => {
     const moved = [rain[3], rain[4], ...rain.slice(0, 3)];

@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, articleEnglish, bi, cardRecall, deckSummaries, el, enhanceJapaneseProse, ensureArticle, ensureArticleEnglish, fetchData, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
+import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, articleEnglish, bi, cardRecall, deckSummaries, el, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureArticleEnglish, fetchData, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { appendJapaneseLookup, lookup, wordExamples } from './dictionary.mjs';
@@ -646,17 +646,21 @@ function appendReviewNotes(face, item, reading) {
 function appendSavedNotes(face, item, practice) {
   if (item.t === 'sentence') {
     const context = practice?.selectSentencePractice(S.sentencePractice, item.id)?.context;
-    const p = context?.sourceKind === 'bundled-passage' ? D.passages.find((row) => row.id === context.sourceId) : null;
-    if (!p) return;
+    if (context?.sourceKind !== 'bundled-passage') return;
     const place = document.createTextNode(''); // the line's place on the back; without English it takes no room
     face.append(place);
-    void ensureArticle(p).then(() => {
-      const tokens = p.tokens?.slice(context.start, context.end);
+    const load = async () => {
+      const article = () => D.passages.find((row) => row.id === context.sourceId);
+      // an archive article is known only once the archive's list has been read
+      if (!article() && !D.archive && window.__CORRIDOR_STANDALONE__ !== true) await ensureArchiveIndex();
+      const p = await ensureArticle(article());
+      const tokens = p?.tokens?.slice(context.start, context.end);
       if (!place.isConnected || tokens?.map((token) => token.s).join('') !== context.quote) return;
       const back = document.createDocumentFragment();
       appendReviewEnglish(back, { passage: p.id, start: context.start, tokens });
       place.replaceWith(back);
-    }).catch(() => {}); // offline without the article: the back stands as it did
+    };
+    load().catch(() => {}); // offline without the article: the back stands as it did
     return;
   }
   const g = item.t === 'grammar' ? GRAMMARS().find((row) => row.id === item.id) : null;

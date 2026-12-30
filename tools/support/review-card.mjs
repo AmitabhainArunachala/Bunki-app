@@ -79,7 +79,7 @@ const program = new vm.Script(
 /** `reps` odd asks the word inside a sentence; `saved` is the sentence the word was saved with; `focus` is the dojo;
  * `articleFile` answers for an article's English file. `kind` is what the card holds: with 'grammar' `word` is the id of a
  * point in `grammars`; with 'sentence' it is the id of a saved sentence, and `context` says where its article has it.
- * `english` is the language of the screen. */
+ * `english` is the language of the screen. `archive` reads the archive's list: it gets the page's data. */
 export async function reviewCard({
   word,
   reading,
@@ -93,6 +93,7 @@ export async function reviewCard({
   grammars = [],
   context = null,
   english = true,
+  archive = async () => {},
 }) {
   const { doc, el } = fakeDocument();
   const heard = { capture: {}, bubble: {} };
@@ -129,6 +130,7 @@ export async function reviewCard({
     kanjiAnswerAvailable: () => true,
     GRAMMARS: () => grammars,
     ensureArticle: async (p) => p,
+    ensureArchiveIndex: () => archive(D),
     sentencePracticeModule: { selectSentencePractice: () => ({ context }) },
     renderSentenceRecallFace: (face) => face.append(el('p', 'sentence-recall-cue', context.quote)),
     fetch: (path) => articleFile(path),
