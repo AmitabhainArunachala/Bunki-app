@@ -1,0 +1,8 @@
+{
+  "row": "P01",
+  "surface": "No screen. The paper docs/KANJI_STUDY_SUBSYSTEM/BOUNDARY.md and its twin for machines, boundary.json.",
+  "data": "The files of the app and the object that posterHost() returns in corridor.js, as they stand in the same version. No data file of the app is touched.",
+  "action": "Nothing changes for a learner. Whoever works on kanji reads which files are the module and which 16 methods it may ask for.",
+  "record": "Nothing is written: a paper cannot reach the study record. It says that the record belongs to Bunki and that one method of the port starts a card.",
+  "test": "scripts/prototype/kanji-checks/P01.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}
