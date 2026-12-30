@@ -1,4 +1,158 @@
 {
+  "prototypes/corridor/tools/test-kanji-course-ui.mjs": [
+    {
+      "case": "all cases: where the script reads the app",
+      "wrong": "test",
+      "why": "The way back left corridor.js for modules of its own (19efc05ea, 18 December), so the script read only a part of the app. It now reads corridor.js and every module it loads. No assertion changed.",
+      "before": "const source = read('../corridor.js') + '\\n' + read('../modules/worlds.mjs');",
+      "after": "const source = fixtureSource(fileURLToPath(new URL('../', import.meta.url)));"
+    },
+    {
+      "case": "generic finder resume keeps current B provenance; generic finder resume from Atlas; owner change during generic resume; the prior top-frame-only fallback",
+      "wrong": "test",
+      "why": "The case guards that a learner who comes back to the finder keeps the source the character was opened from. The app opens the finder by the level a learner chose (0ce158afe, 21 December) and remembers where in a radical she was (a1d5b44f8, 17 December); the stand-in for the app had neither. No assertion changed.",
+      "before": "'returnScroll', 'invokerKey', 'go', 'enterWord', 'recede'];",
+      "after": "'kdxLevelGrade', 'invokerKey', 'go', 'enterWord', 'recede'];"
+    },
+    {
+      "case": "reader, Atlas and review family word doors preserve the exact caller",
+      "wrong": "test",
+      "why": "The case guards the way back from a word to the page it was opened on. Back also gives the reader her line again (5401a09db, 26 December); the stand-in lacked the state the app starts with, a reader at the top, and stopped with an error no learner can meet. The real functions run in the case now. No assertion changed.",
+      "before": "(nothing: this was missing)",
+      "after": "h.S.readerScroll = 0;"
+    }
+  ],
+  "prototypes/corridor/tools/test-kanji-family.mjs": [
+    {
+      "case": "the sentences of 職・識・織 come from the named files",
+      "wrong": "test",
+      "why": "The files with the example sentences have had later editions since 17 December (f559141c3, 62b7c362f; last b741a6c2f, 26 December). The three sentences, their English, readings and sources are the same in both. Today's edition is named and compared exactly, beside the edition the record was made from.",
+      "before": "assert.equal(sha(bytes), source.sha256, source.path);",
+      "after": "assert.equal(sha(bytes), edition.sha256, source.path);"
+    },
+    {
+      "case": "the sentences of 職・識・織 come from the named files: size",
+      "wrong": "test",
+      "why": "The same later editions as above: the exact size of today's file is compared, not the size of the older one.",
+      "before": "assert.equal(bytes.length, source.bytes, source.path);",
+      "after": "assert.equal(bytes.length, edition.bytes, source.path);"
+    },
+    {
+      "case": "the list of sources behind the example sentences",
+      "wrong": "test",
+      "why": "Two sources were added on 17 December (f559141c3 and 62b7c362f). The three of the record must still stand first and unchanged, and the two later ones are named exactly.",
+      "before": "assert.deepEqual(sourceById.get('example-manifest').definitions, manifest.sources);",
+      "after": "assert.deepEqual([...sourceById.get('example-manifest').definitions, ...sourcesSince], manifest.sources);"
+    },
+    {
+      "case": "how the example sentences are divided into files",
+      "wrong": "test",
+      "why": "One more file of sentences came with those sources, 24 instead of 23. The rest of the division must be the same, and the record must still say 23.",
+      "before": "assert.deepEqual(sourceById.get('example-manifest').sharding, manifest.sharding);",
+      "after": "assert.deepEqual({ ...sourceById.get('example-manifest').sharding, sentenceShards: 24 }, manifest.sharding);"
+    }
+  ],
+  "prototypes/corridor/tools/test-kanji-family-navigation.mjs": [
+    {
+      "case": "F10: a formation note that cannot be confirmed does not open",
+      "wrong": "test",
+      "why": "A learner is told when a note does not open. The line was shortened on purpose on 28 December (ab5541d30). The new line is asked for exactly, in its own place and spoken as a status.",
+      "before": "assert.ok(visibleText(h.sheet).includes('could not be confirmed'));",
+      "after": "assert.ok(visibleText(h.sheet).includes('Couldn’t open this. Try again.'));"
+    },
+    {
+      "case": "F8: the way back through the finder",
+      "wrong": "test",
+      "why": "The app remembers where in a radical a learner was (a1d5b44f8, 17 December); the stand-in for the app had no such memory. It has the real one now. No assertion changed.",
+      "before": "(nothing: this was missing)",
+      "after": "radicalVisits: createRadicalVisits({})"
+    }
+  ],
+  "prototypes/corridor/tools/test-kanji-library-inventory.mjs": [
+    {
+      "case": "the count of senses in the dictionary",
+      "wrong": "test",
+      "why": "The dictionary has grown since the count was written (fa77175fd, 22 October; bda856e7d, 25 December; 5e60bbcf4, 26 December): 91,024 senses, not 89,991. The count stays exact.",
+      "before": "assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 89991);",
+      "after": "assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 91024);"
+    },
+    {
+      "case": "the count of confirmed statements by kind",
+      "wrong": "test",
+      "why": "Three senses were added to the confirmed statements on 27 December (5818c2e85): 976, not 973. The count stays exact.",
+      "before": "assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 973 });",
+      "after": "assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 976 });"
+    },
+    {
+      "case": "two cases that stopped at the edition of the example sentences",
+      "wrong": "test",
+      "why": "The inventory refused every later edition of four files. It now knows the later edition of each by its exact hash and size; any other file is still refused. The change is in inventory-kanji-library.mjs, the program this script tests.",
+      "before": "(no assertion of this script was changed for it)",
+      "after": "ROOT, inventory, serialize, sha256, partitionEntries, tokenOccurrences,"
+    }
+  ],
+  "prototypes/corridor/tools/verify-skip-symbols.mjs": [
+    {
+      "case": "the marks of the shape finder are drawn in ink",
+      "wrong": "test",
+      "why": "The rooms have an ink of their own (#14171d, c2c8f031d, 11 October); the script compared with the ink of the whole document, which no learner sees there. The marks are held to the ink of the page they stand on, and the words and the heading beside them must have that ink too.",
+      "before": "const cs = getComputedStyle(document.documentElement);",
+      "after": "const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('[class~=\"skip-ui\"]'));"
+    }
+  ],
+  "prototypes/corridor/tools/test-kanji-next-reference-ui.mjs": [
+    {
+      "case": "all 33 cases: the script did not load",
+      "wrong": "test",
+      "why": "The merge 84c1595e6 (19 December) kept both parents' ways of reading the app, so every function of two modules stood in the script twice and no case ran. Each file is read once. No assertion changed by this.",
+      "before": "(nothing: this was missing)",
+      "after": "const source"
+    },
+    {
+      "case": "actual classical finder and rendered hit actions use classical facts: the words above the list",
+      "wrong": "test",
+      "why": "The sentence that named a dictionary classification was taken off the page on purpose on 28 December (ab5541d30). The two lines a learner reads there now are asked for exactly.",
+      "before": "assert(result.textContent.includes('Dictionary classification'));",
+      "after": "assert.deepEqual(result.children.slice(0, 2).map(node => node.textContent), ['Full dictionary · 72 kanji ›', '72 in Finder']);"
+    },
+    {
+      "case": "actual classical finder and rendered hit actions use classical facts: kanji under earth",
+      "wrong": "test",
+      "why": "The two parents of that merge asked for opposite counts. The merge kept the finder that shows the whole dictionary group (7b79b4521): 220 kanji. The older count of 60 was left behind.",
+      "before": "assert.equal(hits(earth).length, 60);",
+      "after": "assert.equal(hits(earth).length, 220);"
+    },
+    {
+      "case": "actual classical finder and rendered hit actions use classical facts: the count a learner reads under earth",
+      "wrong": "test",
+      "why": "The same merge: the page says 220, as many as it shows.",
+      "before": "assert(earth.textContent.includes('60 in Finder'));",
+      "after": "assert(earth.textContent.includes('220 in Finder'));"
+    },
+    {
+      "case": "actual classical finder and rendered hit actions use classical facts: kanji under flute",
+      "wrong": "test",
+      "why": "The same merge: four kanji of the dictionary group are shown where the older finder had none. They are asked for by name.",
+      "before": "assert.equal(hits(flute).length, 0);",
+      "after": "assert.deepEqual(hits(flute), [...'龠龡龢龥']);"
+    }
+  ],
+  "tools/test-kanji-course-hooks.mjs": [
+    {
+      "case": "all 12 cases: where the script reads the app",
+      "wrong": "test",
+      "why": "The course's functions moved out of corridor.js into modules (c99586be4, 6 November), so the script found none of them. It now reads corridor.js and every module it loads. No assertion changed.",
+      "before": "const source = read('../prototypes/corridor/corridor.js');",
+      "after": "const source = fixtureSource(fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)));"
+    },
+    {
+      "case": "the cases that draw the course and its teaching card",
+      "wrong": "test",
+      "why": "The course list marks its rows with a class (8868e0cc2, 23 November) and the card names its source through one shared function (d6d78c846, 28 December). The stand-in page could do neither. The real function is handed in. No assertion changed.",
+      "before": "(nothing: this was missing)",
+      "after": "    shownAttribution,"
+    }
+  ],
   "prototypes/corridor/tools/verify-m4-quest-adapter.mjs": [
     {
       "case": "Q6: a refused completion",

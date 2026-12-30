@@ -52,7 +52,7 @@ await page.waitForSelector('#skip-wheel-search-0', { timeout: 30000 });
 await page.waitForTimeout(500);
 const probe = await page.evaluate(`(() => {
   // Since the rooms have an ink of their own (--color-ink), the root's ink is not the one on the page.
-  const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('.skip-ui'));
+  const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('[class~="skip-ui"]'));
   const norm = (c) => c.replace(/\\s/g, '');
   const rgb = (hex) => { hex = hex.trim(); if (!hex.startsWith('#')) return norm(hex); const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1); return 'rgb(' + parseInt(h.slice(0,2),16) + ',' + parseInt(h.slice(2,4),16) + ',' + parseInt(h.slice(4,6),16) + ')'; };
   const ink = rgb(cs.getPropertyValue('--ink'));
@@ -63,7 +63,7 @@ const probe = await page.evaluate(`(() => {
   });
   const col = document.querySelectorAll('.skip-wheel-column')[3];
   const label = col ? (col.querySelector('.skip-wheel-label')?.textContent || '') : '';
-  const heading = document.querySelector('.skip-title h2');
+  const heading = document.querySelector('[class~="skip-title"] h2');
   return { ink, textInk: norm(cs.color), headingInk: heading ? norm(getComputedStyle(heading).color) : null, marks, filterRole: col ? col.dataset.role : null, filterClass: col ? col.className : null, label };
 })()`);
 receipt.probe = probe;
