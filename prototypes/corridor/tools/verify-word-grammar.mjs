@@ -956,24 +956,34 @@ const g6Learning = (record) => Object.fromEntries(['taken','srs','revlog','lists
 const g6SameToken = (a,b) => ['index','para','label','word','printed','title'].every(k=>a[k]===b[k]);
 /** A finger's press: on the glass, where the thing stands. Playwright's own tap presses again when its target was still
  * moving or covered, and before that it scrolls the page by itself (the word to the bottom, then to the middle of the
- * glass): the reader's place was gone before the app had felt a touch. So the thing is brought into view once, and
- * pressed at its middle as soon as it stands still there with nothing over it. */
+ * glass): the reader's place was gone before the app had felt a touch. So the thing is brought into view, and pressed at
+ * its middle as soon as it stands still there with nothing over it. A thing drawn anew meanwhile is looked up again. */
 async function fingerPress(page, locator) {
-  await locator.scrollIntoViewIfNeeded();
-  const at = await locator.evaluate((node) => new Promise((done, fail) => {
-    const until = performance.now() + 10000;
-    let last = '', still = 0;
-    const look = () => {
-      const box = node.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
-      const now = `${x.toFixed(1)},${y.toFixed(1)}`;
-      still = now === last && node.contains(document.elementFromPoint(x, y)) ? still + 1 : 0;
-      last = now;
-      if (still >= 3) done({ x, y });
-      else if (performance.now() > until) fail(new Error(`the pressed thing never stood still and free: ${now}`));
-      else requestAnimationFrame(look);
-    };
-    look();
-  }));
+  const until = Date.now() + 10000;
+  let at = null, why = '';
+  while (!at) {
+    assert(Date.now() < until, `the pressed thing never stood still and free: ${why}`);
+    try {
+      await locator.scrollIntoViewIfNeeded({ timeout: 5000 });
+      ({ at, why } = await locator.evaluate((node) => new Promise((done) => {
+        const end = performance.now() + 3000;
+        let last = '', still = 0;
+        const look = () => {
+          const box = node.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+          const now = `${x.toFixed(1)},${y.toFixed(1)}`;
+          still = now === last && node.contains(document.elementFromPoint(x, y)) ? still + 1 : 0;
+          last = now;
+          if (still >= 3) done({ at: { x, y } });
+          else if (!node.isConnected || performance.now() > end) done({ at: null, why: node.isConnected ? now : 'drawn anew' });
+          else requestAnimationFrame(look);
+        };
+        look();
+      }), undefined, { timeout: 5000 }));
+    } catch (error) {
+      if (!/not attached to the DOM/u.test(String(error?.message))) throw error;
+      why = 'drawn anew';
+    }
+  }
   await page.touchscreen.tap(at.x, at.y);
 }
 async function g6Activate(page, locator, modality) {
