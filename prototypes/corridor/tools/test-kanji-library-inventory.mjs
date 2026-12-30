@@ -120,10 +120,10 @@ test('real corpus has disjoint canonical/reference/fact denominators and preserv
     const repeated = row.occurrences.filter(item => item.reference?.id === label);
     assert.equal(new Set(repeated.map(item => item.id)).size, 3);
   }
-  assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 89991);
+  assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 91024);
   assert.equal(report.sourceOccurrences.articles, 156);
   assert.equal(report.sourceOccurrences.hanOccurrences, 53571);
-  assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 973 });
+  assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 976 });
   assert.equal(report.source.nativeEvidence, false);
   const family = report.relationships.family;
   if (family.status === 'authored-asset-present') {

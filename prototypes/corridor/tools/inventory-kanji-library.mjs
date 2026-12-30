@@ -18,6 +18,20 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const BASE = 'prototypes/corridor';
 const DATA = `${BASE}/data`;
 const DEFAULT_FAMILY = `${DATA}/share_alike/kanji-family.json`;
+/** Files the 職・識・織 family was taken from that have a later edition today. The record keeps the edition it was taken
+ * from, because that fingerprint is part of the name of each of its three sentences, and the course uses the same names.
+ * So the later edition is named here, exactly. When this goes red: test-kanji-family.mjs says whether the three
+ * sentences, their English, their readings and their sources are still the same; only then name the new edition. */
+export const FAMILY_LATER_EDITIONS = {
+  'example-manifest': { from: 'a2142727a3b89b909bf89bc3f83e3a9ebd988a0010eb6428673fbf098aa1c76b',
+    sha256: 'c12c9d2d1854b66c720a5e1dceec58378b88487eaec3d3a6c2c2345415543bfb', bytes: 2010 },
+  'example-shard-6284': { from: 'f33399c869ae19796716f4571ac58da2f180b1836ea9cd4f24c34960fba5cc62',
+    sha256: '00777769290df1927e444e1118627395098489d5dd9d73944d371e57947bf983', bytes: 828077 },
+  'example-shard-1369': { from: '6d053025b8187ecd6b5e1a4474a21e95369a0695b9d11286ece17f003aa419ed',
+    sha256: '59f4ee751fa8ecdc5801c86cf70a6df19c8a6c9a0973124b13559df969b8259e', bytes: 550862 },
+  'example-shard-8906': { from: '8c0ca81c54aeebedc2c1562bf0fdfe0aa7e3416909d515bdeef8c1d95c010e65',
+    sha256: 'c8160e550953520624da46d66705f180c545257ec7af6ecc72f27c40d670b76c', bytes: 880196 },
+};
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const sorted = values => [...values].sort(compare);
@@ -284,9 +298,13 @@ export function inventory(root = ROOT, { familyPath = DEFAULT_FAMILY } = {}) {
     for (const source of family.sourceLedger) {
       if (!['retained-file', 'retained-svg'].includes(source.kind)) continue;
       const bytes = load.read(source.path);
-      assert.equal(sha256(bytes), source.sha256, `family retained source hash: ${source.id}`);
-      assert.equal(bytes.length, source.bytes, `family retained source bytes: ${source.id}`);
+      const later = familyPath === DEFAULT_FAMILY && FAMILY_LATER_EDITIONS[source.id];
+      if (later) assert.equal(source.sha256, later.from, `family source has another first edition: ${source.id}`);
+      const edition = later || source;
+      assert.equal(sha256(bytes), edition.sha256, `family retained source hash: ${source.id}`);
+      assert.equal(bytes.length, edition.bytes, `family retained source bytes: ${source.id}`);
     }
+    if (familyPath === DEFAULT_FAMILY) family.laterEditions = FAMILY_LATER_EDITIONS;
     load.module(`${BASE}/kanji-family.js`).createModel({
       data: familyData, kanji: kanji.kanji, words: words.words, structure: model,
     });

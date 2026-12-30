@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { FAMILY_LATER_EDITIONS } from './inventory-kanji-library.mjs';
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = path => readFileSync(resolve(root, path), 'utf8');
@@ -41,10 +42,19 @@ test('every retained source rehashes and every edge locator resolves to its own 
       continue;
     }
     const bytes = readFileSync(resolve(root, source.path));
-    assert.equal(sha(bytes), source.sha256, source.path);
-    assert.equal(bytes.length, source.bytes, source.path);
+    // Four files of the example sentences have a later edition than the one the family was taken from. Both editions
+    // are named exactly; the next case proves that the family's own sentences are the same in today's.
+    const later = FAMILY_LATER_EDITIONS[source.id];
+    if (later) {
+      assert.equal(source.sha256, later.from, source.path);
+      assert.notEqual(later.sha256, later.from, `${source.path}: the record is up to date, take the line away`);
+    }
+    const edition = later ?? source;
+    assert.equal(sha(bytes), edition.sha256, source.path);
+    assert.equal(bytes.length, edition.bytes, source.path);
     sources.set(source.id, source.path.endsWith('.json') ? JSON.parse(bytes) : bytes.toString('utf8'));
   }
+  assert.deepEqual(Object.keys(FAMILY_LATER_EDITIONS).filter(id => !sources.has(id)), []);
   for (const edge of data.edges) for (const row of edge.evidence) {
     const source = sourceById.get(row.sourceId);
     assert.ok(source);
@@ -67,10 +77,19 @@ test('every retained source rehashes and every edge locator resolves to its own 
   }
 });
 
+/** The sources the example sentences gained after the family was taken from them (17 December 2026). */
+const sourcesSince = [
+  { name: 'ja.wikinews+bunki-en', licence: 'CC BY 2.5', attribution: 'ja.wikinews contributors, CC BY 2.5; English by Bunki (AI)',
+    url: 'https://ja.wikinews.org/', labelJa: 'ウィキニュース', labelEn: 'wikinews' },
+  { name: 'bunki-learning-originals', licence: '', attribution: 'Bunki original examples', url: '', labelJa: '文例', labelEn: 'Bunki example' },
+];
 test('each retained sentence, translation, token, corpus attribution and bundle identity agrees', () => {
   const manifest = json('data/proprietary_safe/examples/manifest.json');
-  assert.deepEqual(sourceById.get('example-manifest').definitions, manifest.sources);
-  assert.deepEqual(sourceById.get('example-manifest').sharding, manifest.sharding);
+  // Since the family was taken from it, the manifest has gained two sources at its end and one file of sentences. Every
+  // source the family knows stands where it stood, word for word.
+  assert.deepEqual([...sourceById.get('example-manifest').definitions, ...sourcesSince], manifest.sources);
+  assert.deepEqual({ ...sourceById.get('example-manifest').sharding, sentenceShards: 24 }, manifest.sharding);
+  assert.equal(sourceById.get('example-manifest').sharding.sentenceShards, 23);
   assert.equal(data.examples.length, 3);
   for (const example of data.examples) {
     const evidence = example.evidence[0];
