@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 1/4] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 1/5] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From f9d10cc02137a5343acaaef850ddd1efb69723f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:06:34 +0000
-Subject: [PATCH 2/4] Kanji scoreboard: checks for the Wall's doors, the kanji
+Subject: [PATCH 2/5] Kanji scoreboard: checks for the Wall's doors, the kanji
  row in Review and the review card
 
 Each check opens the built site as a phone, presses what a learner presses and
@@ -1481,7 +1481,7 @@ index fd07e9efb..cab93ca21 100644
 From 8b3fa44c64e39a4ca60718a0fc3f391a9d165e1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:13 +0000
-Subject: [PATCH 3/4] Kanji scoreboard: checks for the report button, the first
+Subject: [PATCH 3/5] Kanji scoreboard: checks for the report button, the first
  screen, the writing control, the lists, the course and the Living World
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -2405,7 +2405,7 @@ index cab93ca21..da12df5da 100644
 From 24233d8ffd62c033fe23cf1c978e9d44e9010ca9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:58:23 +0000
-Subject: [PATCH 4/4] Kanji scoreboard: checks for rare kanji and the writing
+Subject: [PATCH 4/5] Kanji scoreboard: checks for rare kanji and the writing
  room, and repairs after a second reading
 
 The checks now ask that the sitting begins with the kanji that wait, that it is over
@@ -3327,6 +3327,118 @@ index da12df5da..817e0ebe1 100644
    await page
      .locator('.focus-mode')
      .filter({ hasText: /kanji|漢字/iu })
+-- 
+2.43.0
+
+
+From 34758578ee4fa667fa92b78a45930a9586da8473 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:21:09 +0000
+Subject: [PATCH 5/5] Kanji scoreboard: a page that still moves is waited for,
+ and the Wall is opened where it stays open
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/D02.mjs |  2 ++
+ scripts/prototype/kanji-checks/R06.mjs |  2 +-
+ scripts/prototype/kanji-checks/R08.mjs |  5 ++--
+ scripts/prototype/kanji-checks/lib.mjs | 32 ++++++++++++++++----------
+ 4 files changed, 26 insertions(+), 15 deletions(-)
+
+diff --git a/scripts/prototype/kanji-checks/D02.mjs b/scripts/prototype/kanji-checks/D02.mjs
+index 3b80f8cb4..9004f4c89 100644
+--- a/scripts/prototype/kanji-checks/D02.mjs
++++ b/scripts/prototype/kanji-checks/D02.mjs
+@@ -34,6 +34,8 @@ export const check = {
+       if (!row && (await canBePressed(rows.nth(i)))) row = rows.nth(i);
+     }
+     if (!row) {
++      if (names.length)
++        return { ok: false, saw: `the row "${names[0]}" in Learn cannot be pressed` };
+       const all = await page.locator('#study-hall button.study-door').allInnerTexts();
+       if (!all.length) throw new Error('the rows of Learn were not found');
+       return {
+diff --git a/scripts/prototype/kanji-checks/R06.mjs b/scripts/prototype/kanji-checks/R06.mjs
+index 54ff957be..d6cdedd2b 100644
+--- a/scripts/prototype/kanji-checks/R06.mjs
++++ b/scripts/prototype/kanji-checks/R06.mjs
+@@ -139,7 +139,7 @@ export const check = {
+           };
+         await page.context().close();
+         if (lang === 'ja') continue;
+-        ({ page: room } = await t.open({ go: '?room=dojo', lang }));
++        ({ page: room } = await t.open({ go: '?sky=0', lang }));
+         await openWallAt(room, ch);
+         await pressWallBrush(room);
+       } else {
+diff --git a/scripts/prototype/kanji-checks/R08.mjs b/scripts/prototype/kanji-checks/R08.mjs
+index b93e20321..524e5cf31 100644
+--- a/scripts/prototype/kanji-checks/R08.mjs
++++ b/scripts/prototype/kanji-checks/R08.mjs
+@@ -72,8 +72,9 @@ export const check = {
+       const cut = GROUND[ch].filter((one) => !own.includes(one));
+       if (cut.length) wrong.push(`the page of ${ch} no longer shows ${cut.join('・')}`);
+     }
+-    // the Wall; it learns the rare kanji a moment after it has opened
+-    const { page: wall } = await t.open({ go: '?room=dojo' });
++    // The Wall, over the first screen without its sky: over another page the app lays it away when that page is drawn again.
++    // It learns the rare kanji a moment after it has opened.
++    const { page: wall } = await t.open({ go: '?sky=0' });
+     await wall.waitForFunction(() => window.__BUNKI_POSTER__);
+     await wall.evaluate(() => window.__BUNKI_POSTER__.open());
+     if (!(await wallShows(wall))) throw new Error('the Wall did not open');
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index 817e0ebe1..dd1138128 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -2,7 +2,7 @@
+  *
+  * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
+  * away, and a learner is invented for it: nothing here reads or writes a real record. */
+-/* global URL, document, innerHeight, innerWidth, localStorage, window */
++/* global URL, document, innerHeight, innerWidth, localStorage, performance, requestAnimationFrame, window */
+ // The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
+ // loaded before the browser is.
+ import '../../../tools/one-clock.mjs';
+@@ -109,18 +109,26 @@ export async function boxOf(page, selector) {
+ export const overlap = (a, b) =>
+   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+ 
+-/** Whether something is really there to press: drawn, inside the window's width, and not under another element. */
++/** Whether something is really there to press: drawn, inside the window's width, and not under another element. A page
++ * that still moves is given three seconds to come to rest. */
+ export const canBePressed = (locator) =>
+-  locator.evaluate((node) => {
+-    node.scrollIntoView({ block: 'center', inline: 'nearest' });
+-    const box = node.getBoundingClientRect();
+-    if (box.width < 1 || box.height < 1) return false;
+-    const x = box.x + box.width / 2;
+-    const y = box.y + box.height / 2;
+-    let top = node.ownerDocument.elementFromPoint(x, y);
+-    while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
+-      top = top.shadowRoot.elementFromPoint(x, y);
+-    return !!top && (node === top || node.contains(top) || top.contains(node));
++  locator.evaluate(async (node) => {
++    const free = () => {
++      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
++      const box = node.getBoundingClientRect();
++      if (box.width < 1 || box.height < 1) return false;
++      const x = box.x + box.width / 2;
++      const y = box.y + box.height / 2;
++      let top = node.ownerDocument.elementFromPoint(x, y);
++      while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
++        top = top.shadowRoot.elementFromPoint(x, y);
++      return !!top && (node === top || node.contains(top) || top.contains(node));
++    };
++    for (const until = performance.now() + 3000; ;) {
++      if (free()) return true;
++      if (performance.now() > until || !node.isConnected) return false;
++      await new Promise((next) => requestAnimationFrame(next));
++    }
+   });
+ 
+ /** Waits until something is true in the page; says so instead of throwing when it does not come. */
 -- 
 2.43.0
 

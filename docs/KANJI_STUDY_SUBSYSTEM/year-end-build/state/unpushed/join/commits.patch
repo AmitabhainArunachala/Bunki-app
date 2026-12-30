@@ -1,7 +1,7 @@
 From c5940b8381339870ac6fa10b0105a4323fc611d0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:23:01 +0000
-Subject: [PATCH 1/2] wip: the checks of the three writers, laid together
+Subject: [PATCH 1/3] wip: the checks of the three writers, laid together
 
 ---
  .../year-end-build/README.md                  |  24 ++
@@ -7579,7 +7579,7 @@ index 000000000..6cb9de3e7
 From 37717b4bd63ed8fbe763e3bf58f0b9a710d13ac8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 08:16:24 +0000
-Subject: [PATCH 2/2] wip: the checks laid together, 08:16 UTC
+Subject: [PATCH 2/3] wip: the checks laid together, 08:16 UTC
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
@@ -10859,6 +10859,117 @@ index b6d5d4eb2..3a84e786f 100644
    return 0;
  }
  
+-- 
+2.43.0
+
+
+From 557c024f731b303a484671e772d1f2e56f0b536c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:22:16 +0000
+Subject: [PATCH 3/3] wip: the checks laid together, 08:23 UTC
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/D02.mjs |  2 ++
+ scripts/prototype/kanji-checks/R06.mjs |  2 +-
+ scripts/prototype/kanji-checks/R08.mjs |  5 ++--
+ scripts/prototype/kanji-checks/lib.mjs | 32 ++++++++++++++++----------
+ 4 files changed, 26 insertions(+), 15 deletions(-)
+
+diff --git a/scripts/prototype/kanji-checks/D02.mjs b/scripts/prototype/kanji-checks/D02.mjs
+index 3b80f8cb4..9004f4c89 100644
+--- a/scripts/prototype/kanji-checks/D02.mjs
++++ b/scripts/prototype/kanji-checks/D02.mjs
+@@ -34,6 +34,8 @@ export const check = {
+       if (!row && (await canBePressed(rows.nth(i)))) row = rows.nth(i);
+     }
+     if (!row) {
++      if (names.length)
++        return { ok: false, saw: `the row "${names[0]}" in Learn cannot be pressed` };
+       const all = await page.locator('#study-hall button.study-door').allInnerTexts();
+       if (!all.length) throw new Error('the rows of Learn were not found');
+       return {
+diff --git a/scripts/prototype/kanji-checks/R06.mjs b/scripts/prototype/kanji-checks/R06.mjs
+index 54ff957be..d6cdedd2b 100644
+--- a/scripts/prototype/kanji-checks/R06.mjs
++++ b/scripts/prototype/kanji-checks/R06.mjs
+@@ -139,7 +139,7 @@ export const check = {
+           };
+         await page.context().close();
+         if (lang === 'ja') continue;
+-        ({ page: room } = await t.open({ go: '?room=dojo', lang }));
++        ({ page: room } = await t.open({ go: '?sky=0', lang }));
+         await openWallAt(room, ch);
+         await pressWallBrush(room);
+       } else {
+diff --git a/scripts/prototype/kanji-checks/R08.mjs b/scripts/prototype/kanji-checks/R08.mjs
+index b93e20321..524e5cf31 100644
+--- a/scripts/prototype/kanji-checks/R08.mjs
++++ b/scripts/prototype/kanji-checks/R08.mjs
+@@ -72,8 +72,9 @@ export const check = {
+       const cut = GROUND[ch].filter((one) => !own.includes(one));
+       if (cut.length) wrong.push(`the page of ${ch} no longer shows ${cut.join('・')}`);
+     }
+-    // the Wall; it learns the rare kanji a moment after it has opened
+-    const { page: wall } = await t.open({ go: '?room=dojo' });
++    // The Wall, over the first screen without its sky: over another page the app lays it away when that page is drawn again.
++    // It learns the rare kanji a moment after it has opened.
++    const { page: wall } = await t.open({ go: '?sky=0' });
+     await wall.waitForFunction(() => window.__BUNKI_POSTER__);
+     await wall.evaluate(() => window.__BUNKI_POSTER__.open());
+     if (!(await wallShows(wall))) throw new Error('the Wall did not open');
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index 896939568..c95ed4be6 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -2,7 +2,7 @@
+  *
+  * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
+  * away, and a learner is invented for it: nothing here reads or writes a real record. */
+-/* global URL, document, innerHeight, innerWidth, localStorage, window */
++/* global URL, document, innerHeight, innerWidth, localStorage, performance, requestAnimationFrame, window */
+ // The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
+ // loaded before the browser is.
+ import '../../../tools/one-clock.mjs';
+@@ -136,18 +136,26 @@ export async function boxOf(page, selector) {
+ export const overlap = (a, b) =>
+   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+ 
+-/** Whether something is really there to press: drawn, inside the window's width, and not under another element. */
++/** Whether something is really there to press: drawn, inside the window's width, and not under another element. A page
++ * that still moves is given three seconds to come to rest. */
+ export const canBePressed = (locator) =>
+-  locator.evaluate((node) => {
+-    node.scrollIntoView({ block: 'center', inline: 'nearest' });
+-    const box = node.getBoundingClientRect();
+-    if (box.width < 1 || box.height < 1) return false;
+-    const x = box.x + box.width / 2;
+-    const y = box.y + box.height / 2;
+-    let top = node.ownerDocument.elementFromPoint(x, y);
+-    while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
+-      top = top.shadowRoot.elementFromPoint(x, y);
+-    return !!top && (node === top || node.contains(top) || top.contains(node));
++  locator.evaluate(async (node) => {
++    const free = () => {
++      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
++      const box = node.getBoundingClientRect();
++      if (box.width < 1 || box.height < 1) return false;
++      const x = box.x + box.width / 2;
++      const y = box.y + box.height / 2;
++      let top = node.ownerDocument.elementFromPoint(x, y);
++      while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
++        top = top.shadowRoot.elementFromPoint(x, y);
++      return !!top && (node === top || node.contains(top) || top.contains(node));
++    };
++    for (const until = performance.now() + 3000; ;) {
++      if (free()) return true;
++      if (performance.now() > until || !node.isConnected) return false;
++      await new Promise((next) => requestAnimationFrame(next));
++    }
+   });
+ 
+ /** Waits until something is true in the page; says so instead of throwing when it does not come. */
 -- 
 2.43.0
 

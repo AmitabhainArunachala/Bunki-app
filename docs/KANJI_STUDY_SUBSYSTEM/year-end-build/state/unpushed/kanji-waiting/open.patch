@@ -9410,3 +9410,33 @@ index 000000000..b6d5d4eb2
 +
 +if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
 +  process.exitCode = await main(process.argv.slice(2));
+diff --git a/tools/kanji-rungs-1.test.mjs b/tools/kanji-rungs-1.test.mjs
+new file mode 100644
+index 000000000..a80c39ba8
+--- /dev/null
++++ b/tools/kanji-rungs-1.test.mjs
+@@ -0,0 +1,4 @@
++// Rows of the kanji scoreboard that hold, part 1 of 3: scripts/prototype/kanji-checks/rungs.mjs says how they are held.
++import { holdRungs } from '../scripts/prototype/kanji-checks/rungs.mjs';
++
++holdRungs(1);
+diff --git a/tools/kanji-rungs-2.test.mjs b/tools/kanji-rungs-2.test.mjs
+new file mode 100644
+index 000000000..3c830af6d
+--- /dev/null
++++ b/tools/kanji-rungs-2.test.mjs
+@@ -0,0 +1,4 @@
++// Rows of the kanji scoreboard that hold, part 2 of 3: scripts/prototype/kanji-checks/rungs.mjs says how they are held.
++import { holdRungs } from '../scripts/prototype/kanji-checks/rungs.mjs';
++
++holdRungs(2);
+diff --git a/tools/kanji-rungs-3.test.mjs b/tools/kanji-rungs-3.test.mjs
+new file mode 100644
+index 000000000..6cb9de3e7
+--- /dev/null
++++ b/tools/kanji-rungs-3.test.mjs
+@@ -0,0 +1,4 @@
++// Rows of the kanji scoreboard that hold, part 3 of 3: scripts/prototype/kanji-checks/rungs.mjs says how they are held.
++import { holdRungs } from '../scripts/prototype/kanji-checks/rungs.mjs';
++
++holdRungs(3);

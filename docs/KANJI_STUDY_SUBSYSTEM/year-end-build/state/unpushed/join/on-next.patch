@@ -2644,10 +2644,10 @@ index 000000000..36265f858
 +};
 diff --git a/scripts/prototype/kanji-checks/D02.mjs b/scripts/prototype/kanji-checks/D02.mjs
 new file mode 100644
-index 000000000..3b80f8cb4
+index 000000000..9004f4c89
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/D02.mjs
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,64 @@
 +/** D02 · kanji-row-in-learn. Learn has a row for kanji. It opens the Wall, and Back leads to Learn again.
 + *
 + * What a change must give this check: a row or button on the Learn page whose words begin with "Kanji" or 「漢字」. Not
@@ -2684,6 +2684,8 @@ index 000000000..3b80f8cb4
 +      if (!row && (await canBePressed(rows.nth(i)))) row = rows.nth(i);
 +    }
 +    if (!row) {
++      if (names.length)
++        return { ok: false, saw: `the row "${names[0]}" in Learn cannot be pressed` };
 +      const all = await page.locator('#study-hall button.study-door').allInnerTexts();
 +      if (!all.length) throw new Error('the rows of Learn were not found');
 +      return {
@@ -5197,7 +5199,7 @@ index 000000000..6574794b4
 +};
 diff --git a/scripts/prototype/kanji-checks/R06.mjs b/scripts/prototype/kanji-checks/R06.mjs
 new file mode 100644
-index 000000000..54ff957be
+index 000000000..d6cdedd2b
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/R06.mjs
 @@ -0,0 +1,170 @@
@@ -5342,7 +5344,7 @@ index 000000000..54ff957be
 +          };
 +        await page.context().close();
 +        if (lang === 'ja') continue;
-+        ({ page: room } = await t.open({ go: '?room=dojo', lang }));
++        ({ page: room } = await t.open({ go: '?sky=0', lang }));
 +        await openWallAt(room, ch);
 +        await pressWallBrush(room);
 +      } else {
@@ -5479,10 +5481,10 @@ index 000000000..62bc258e8
 +};
 diff --git a/scripts/prototype/kanji-checks/R08.mjs b/scripts/prototype/kanji-checks/R08.mjs
 new file mode 100644
-index 000000000..b93e20321
+index 000000000..524e5cf31
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/R08.mjs
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,159 @@
 +/** R08 · rare-kanji-one-answer. A kanji outside the core set has the same readings and the same meaning wherever a
 + * learner meets it: in the finder, on its page and on the Wall.
 + *
@@ -5557,8 +5559,9 @@ index 000000000..b93e20321
 +      const cut = GROUND[ch].filter((one) => !own.includes(one));
 +      if (cut.length) wrong.push(`the page of ${ch} no longer shows ${cut.join('・')}`);
 +    }
-+    // the Wall; it learns the rare kanji a moment after it has opened
-+    const { page: wall } = await t.open({ go: '?room=dojo' });
++    // The Wall, over the first screen without its sky: over another page the app lays it away when that page is drawn again.
++    // It learns the rare kanji a moment after it has opened.
++    const { page: wall } = await t.open({ go: '?sky=0' });
 +    await wall.waitForFunction(() => window.__BUNKI_POSTER__);
 +    await wall.evaluate(() => window.__BUNKI_POSTER__.open());
 +    if (!(await wallShows(wall))) throw new Error('the Wall did not open');
@@ -8422,15 +8425,15 @@ index 000000000..3bde8dab7
 +}
 diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
 new file mode 100644
-index 000000000..896939568
+index 000000000..c95ed4be6
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/lib.mjs
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,359 @@
 +/** The room the browser rows of the kanji scoreboard work in: one browser, the built site, and a fresh learner each time.
 + *
 + * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
 + * away, and a learner is invented for it: nothing here reads or writes a real record. */
-+/* global URL, document, innerHeight, innerWidth, localStorage, window */
++/* global URL, document, innerHeight, innerWidth, localStorage, performance, requestAnimationFrame, window */
 +// The pages start on the one day every test starts on, so that a row says the same whatever today is. It has to be
 +// loaded before the browser is.
 +import '../../../tools/one-clock.mjs';
@@ -8564,18 +8567,26 @@ index 000000000..896939568
 +export const overlap = (a, b) =>
 +  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 +
-+/** Whether something is really there to press: drawn, inside the window's width, and not under another element. */
++/** Whether something is really there to press: drawn, inside the window's width, and not under another element. A page
++ * that still moves is given three seconds to come to rest. */
 +export const canBePressed = (locator) =>
-+  locator.evaluate((node) => {
-+    node.scrollIntoView({ block: 'center', inline: 'nearest' });
-+    const box = node.getBoundingClientRect();
-+    if (box.width < 1 || box.height < 1) return false;
-+    const x = box.x + box.width / 2;
-+    const y = box.y + box.height / 2;
-+    let top = node.ownerDocument.elementFromPoint(x, y);
-+    while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
-+      top = top.shadowRoot.elementFromPoint(x, y);
-+    return !!top && (node === top || node.contains(top) || top.contains(node));
++  locator.evaluate(async (node) => {
++    const free = () => {
++      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
++      const box = node.getBoundingClientRect();
++      if (box.width < 1 || box.height < 1) return false;
++      const x = box.x + box.width / 2;
++      const y = box.y + box.height / 2;
++      let top = node.ownerDocument.elementFromPoint(x, y);
++      while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
++        top = top.shadowRoot.elementFromPoint(x, y);
++      return !!top && (node === top || node.contains(top) || top.contains(node));
++    };
++    for (const until = performance.now() + 3000; ;) {
++      if (free()) return true;
++      if (performance.now() > until || !node.isConnected) return false;
++      await new Promise((next) => requestAnimationFrame(next));
++    }
 +  });
 +
 +/** Waits until something is true in the page; says so instead of throwing when it does not come. */
