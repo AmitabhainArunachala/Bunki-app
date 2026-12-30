@@ -188,6 +188,22 @@ describe('the one audio element: a pause from outside is told; the app’s own a
     await tick(5);
     expect(r.told).toEqual(['outside']);
   });
+  it('the silence a press asks for and pauses at once is not from outside: the clip after it plays on', async () => {
+    const r = rig();
+    // voice-layer.mjs, prime; the browser tells that pause before the first clip comes, or after it has begun
+    for (const wait of [5, 0]) {
+      r.audio.src = 'data:audio/wav;base64,';
+      void r.audio.play();
+      r.audio.pause();
+      if (wait) await tick(wait);
+      void r.player.play(r.clip(), 1);
+      await tick(5);
+      expect(r.audio.paused).toBe(false);
+      r.player.stop();
+      await tick(5);
+    }
+    expect(r.told).toEqual([]);
+  });
   it('the app’s own pause, a stop and a clip that reaches its end are not from outside', async () => {
     const r = rig();
     void r.player.play(r.clip(), 1);

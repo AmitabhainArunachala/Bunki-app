@@ -40,7 +40,7 @@ export function activeVoiceLayer() {
 }
 const SKIP = new Set(['RT', 'RP', 'BUTTON', 'SCRIPT', 'STYLE', 'SVG', 'INPUT', 'TEXTAREA', 'SELECT']);
 const QUOTES = /[\s「」『』“”"']/gu;
-/** 50 ms of silence: played inside the learner's own tap, so the one audio element may speak after the clip arrives. */
+/** 50 ms of silence: asked for inside the learner's own tap, so the one audio element may speak after the clip arrives. */
 function silenceUrl(view) {
   const samples = 400, bytes = new Uint8Array(44 + samples * 2), data = new DataView(bytes.buffer);
   const put = (at, text) => { for (let i = 0; i < text.length; i += 1) bytes[at + i] = text.charCodeAt(i); };
@@ -885,8 +885,11 @@ export function installVoiceLayer(host) {
     primed = true;
     try {
       audio.src = silenceUrl(doc.defaultView);
-      // her first clip replacing the silence aborts its play, and the element stays allowed; only a refusal undoes it
+      // the pause, or her first clip replacing the silence, aborts its play, and the element stays allowed; only a refusal
+      // undoes it. Asking to play is what allows it: the silence itself must not sound, because WebKit starts the clip
+      // that takes over a sounding element about 200 ms late
       audio.play()?.catch?.((error) => { if (error?.name === 'NotAllowedError') primed = false; });
+      audio.pause();
     } catch { primed = false; }
   }
 

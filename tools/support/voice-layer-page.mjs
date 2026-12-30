@@ -29,6 +29,20 @@ export async function voicePage(host = {}, { recordings = null, makesNew = true 
   const { doc, html, el } = fakeDocument();
   const timers = [];
   const watchers = [];
+  // the one audio element: what it was asked to play, and whether it is still at it
+  const audio = Object.assign(html('audio', { 'data-speak-audio': '' }), {
+    paused: true,
+    asked: [],
+    play() {
+      this.paused = false;
+      this.asked.push(this.src);
+      return Promise.resolve();
+    },
+    pause() {
+      this.paused = true;
+    },
+  });
+  doc.documentElement.append(audio);
   const view = {
     navigator: { userActivation: { hasBeenActive: true } },
     location: new URL('https://bunki.test/index.html'),
@@ -130,6 +144,7 @@ export async function voicePage(host = {}, { recordings = null, makesNew = true 
     el,
     reads,
     selection: () => selection,
+    audio,
     /** What is being said now, or null. */
     now: () => (live ? reads.find((one) => one.session === live) : null),
     finish: () => end('done'),
