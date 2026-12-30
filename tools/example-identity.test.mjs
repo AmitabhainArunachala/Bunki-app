@@ -6,7 +6,12 @@ import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { test } from 'vitest';
 import { addArticleWordDetails } from '../prototypes/corridor/modules/article-words.mjs';
-import { EXAMPLE_MANIFEST_SHA256 } from '../prototypes/corridor/modules/example-evidence.mjs';
+import {
+  EXAMPLE_MANIFEST_SHA256,
+  exampleIndexShard,
+  readExampleIndex,
+  readExampleManifest,
+} from '../prototypes/corridor/modules/example-evidence.mjs';
 import { shelfArticleMaterial } from '../prototypes/corridor/modules/shelf-evidence.mjs';
 import { entryFacts, rowMeansEntry } from '../prototypes/corridor/modules/word-guide.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
@@ -1481,4 +1486,18 @@ test('every article and every shard a word page takes sentences from is the one 
   packs.forEach((seal, i) =>
     assert.equal(sha(JSON.stringify(bank(`s-${String(i).padStart(2, '0')}`))), seal, `shard ${i}`),
   );
+  // and the app itself accepts every shard: one stale seal and no word has a sentence any more
+  const accepted = readExampleManifest(raw, sha);
+  assert.ok(accepted);
+  for (let i = 0, n = 0; i < 16; n += 1) {
+    const form = String.fromCodePoint(0x4e00 + n);
+    if (exampleIndexShard(form) !== i) continue;
+    const name = `data/share_alike/example-links/lex-${String(i).padStart(2, '0')}.json`;
+    assert.ok(
+      readExampleIndex(readFileSync(new URL(name, CORRIDOR), 'utf8'), accepted, form, sha),
+      name,
+    );
+    i += 1;
+    n = -1;
+  }
 });

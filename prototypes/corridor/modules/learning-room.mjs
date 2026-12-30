@@ -3,6 +3,7 @@
  * grade, never a date. The app hands in everything it needs (modules/study-host.mjs learningRoom), so this file imports only the
  * loop and its map. */
 import { createLearningLoop } from './learning-loop.mjs';
+import { closeSenses } from './word-guide.mjs';
 import { abilityOf, createLearner, createLearningMap, itemOf, kindOf, loopRow } from './learning-map.mjs';
 
 const SITTING = 8; // steps before the room stops by itself; going on is a choice
@@ -13,7 +14,7 @@ function wordsOf(s) {
   const gloss = plainGloss(s);
   const text = gloss.replace(/\([^)]*\)/gu, ' ').replace(/\s+/gu, ' ').trim();
   // Whole senses such as "I", "he" or "one" are answers even when they are too short or common for word overlap.
-  return new Set([gloss, text, ...text.split(/[^a-z]+/u).filter((w) => w.length > 2 && !SMALL.has(w))].filter(Boolean));
+  return new Set([gloss, text, ...text.split(/[;,]/u).map((part) => part.trim()), ...text.split(/[^a-z]+/u).filter((w) => w.length > 2 && !SMALL.has(w))].filter(Boolean));
 }
 // If two labels occur together in a common entry, do not ask the learner to choose between them.
 // One hop only. A shared gloss can rule out a distractor, never establish that two meanings are equal.
@@ -23,7 +24,8 @@ function besideGloss(data, near, labels) {
   if (!index) {
     index = new Map();
     for (const w of near) {
-      const meanings = data.word(w)?.m;
+      const rec = data.word(w);
+      const meanings = rec?.also || rec?.m;
       if (!meanings || meanings.length < 2) continue;
       const group = meanings.map(plainGloss);
       for (const label of group) {
@@ -41,6 +43,8 @@ function besideGloss(data, near, labels) {
 const lessonReadingStem = (r) => asHiragana(String(r || '').split('.')[0]).replace(/[^ぁ-ゖー]/gu, '');
 /** the same sound however it is softened or shortened inside a word: ほん ぼん ぽん, がく がっ */
 const loose = (r) => asHiragana(r).normalize('NFD').replace(/[\u3099\u309a]/gu, '').replace(/っ/gu, 'つ');
+/** what is heard: じゅう and ぢゅう are one answer, こう and こお too */
+const heard = (r) => asHiragana(r).replace(/ぢ/gu, 'じ').replace(/づ/gu, 'ず').replace(/([おこそとのほもよろをごぞどぼぽょ])お/gu, '$1う');
 const VOICED = 'かきくけこさしすせそたちつてとはひふへほ';
 /** A reading heard almost right: one sound voiced or not, a long vowel or a small っ gained or lost. */
 function misheard(reading, roll) {
@@ -57,8 +61,9 @@ function misheard(reading, roll) {
 }
 
 /** One question with four answers, exactly one of them right, or null when four different ones cannot be made.
- *   data: word(id) { r, m, readings }, kanji, words (the commonest first), soundsIn(id),
+ *   data: word(id) { r, m, readings, also }: `also` is every meaning known, `m` what may be asked; kanji, words (the commonest first), soundsIn(id),
  *         others(id) → every other reading the full dictionary has for this word, or null while that is not known
+ *         alsoMeans(id, 'kanji'?) → what else the full dictionary says it means, once that is known
  *   roll() gives 0 up to 1. `asks` is what the answers are: reading, meaning, or both */
 export function makeQuestion(node, place, data, roll) {
   const ability = abilityOf(node);
@@ -71,8 +76,12 @@ export function makeQuestion(node, place, data, roll) {
   let mark = '';
   let asks = ability === 'reading' ? 'reading' : 'meaning';
   const offer = (text, key = plainGloss(text)) => { if (text && key && !options.has(key)) options.set(key, text); };
+  const offerSound = (text) => offer(text, heard(text));
+  const knownFor = (w) => { const rec = data.word(w); return rec ? [...new Set([...(rec.m || []), ...(rec.also || []), ...(data.alsoMeans?.(w) || [])])] : []; };
   const fill = (make) => { for (let i = 0; i < 300 && options.size < 4; i += 1) make(i); };
   const own = (c) => [...(data.kanji[c]?.on || []), ...(data.kanji[c]?.kun || [])].map(lessonReadingStem).filter(Boolean);
+  /** 良い can be said よい and いい: before a kana ending any native reading of the kanji may be a word of its own */
+  const before = (w, c) => (/[ぁ-ゖ]$/u.test(w) ? (data.kanji[c]?.kun || []).map(lessonReadingStem).filter(Boolean) : []);
   /** the other readings of a word as far as anything here knows them, and whether that is all of them */
   const rest = (w) => {
     const all = data.others?.(w);
@@ -88,60 +97,85 @@ export function makeQuestion(node, place, data, roll) {
     if (ability === 'reading') {
       right = data.soundsIn(place)?.find((s) => s.char === c && s.as === reading)?.said || '';
       if (!right) return null;
-      offer(right);
+      offerSound(right);
       // A partial list cannot rule out a second right answer. The app always supplies this resolver.
       const alone = [...place].length === 1;
       const { all, list } = rest(place);
       if (data.others && !all) return null;
-      const wrong = (s) => loose(s) !== loose(right) && !(alone || !all ? own(c) : []).some((o) => loose(o) === loose(s)) && !list.some((r) => loose(r).includes(loose(s)));
+      // 国 in 国歌 is said こっ, and こく is what it says there: neither is the other's wrong answer
+      const whole = own(c).filter((o) => right.endsWith('っ') && o.length === right.length && o.startsWith(right.slice(0, -1))).map(loose);
+      const mayBe = new Set(before(place, c).map(loose));
+      const wrong = (s) => loose(s) !== loose(right) && !whole.includes(loose(s)) && !mayBe.has(loose(s)) && !(alone || !all ? own(c) : []).some((o) => loose(o) === loose(s)) && !list.some((r) => loose(r).includes(loose(s)));
       // this kanji's own other readings first, where they are wrong: that is the mistake people make
-      for (const other of own(c)) if (options.size < 3 && other !== asHiragana(reading) && wrong(other)) offer(other);
+      for (const other of own(c)) if (options.size < 3 && other !== asHiragana(reading) && wrong(other)) offerSound(other);
       // then the same kind of reading, as long, from other kanji: a wrong answer nobody would give tells nothing
       const kun = asHiragana(reading) === reading;
       fill((i) => {
         const other = pick(data.soundsIn(pick(near)) || []);
-        if (other && wrong(other.said) && (i > 200 || ((asHiragana(other.as) === other.as) === kun && [...other.said].length === [...right].length))) offer(other.said);
+        if (other && wrong(other.said) && (i > 200 || ((asHiragana(other.as) === other.as) === kun && [...other.said].length === [...right].length))) offerSound(other.said);
       });
     } else {
+      if (!rec.m) return null;
       right = rec.m;
       offer(right);
-      const labels = [right, ...(data.word(c)?.m || [])];
+      const labels = [right, ...knownFor(c), ...(data.alsoMeans?.(c, 'kanji') || [])];
       const mine = new Set([...labels.flatMap((m) => [...wordsOf(m)]), ...besideGloss(data, near, labels)]);
       fill(() => {
         const other = pick([...pick(near)].filter((x) => data.kanji[x]?.m && x !== c));
-        if (other && ![...wordsOf(data.kanji[other].m)].some((w) => mine.has(w))) offer(data.kanji[other].m);
+        const label = other && data.kanji[other].m;
+        if (label && ![...wordsOf(label)].some((w) => mine.has(w)) && !labels.some((m) => closeSenses(m, label))) offer(label);
       });
     }
   } else {
     const rec = data.word(id);
     if (!rec?.m?.[0]) return null;
-    const senses = new Set(rec.m.flatMap((m) => [...wordsOf(m)]));
+    const meanings = knownFor(id);
+    const senses = new Set(meanings.flatMap((m) => [...wordsOf(m)]));
     // a wrong answer comes from a word written the same way (two kanji for two kanji), so it is not given away by its shape
     const shape = (w) => w.replace(/[^ぁ-ゖァ-ヾー]/gu, '字');
-    const alike = () => { let w = pick(near); for (let i = 0; i < 40 && shape(w) !== shape(id); i += 1) w = pick(near); return data.word(w); };
+    // and its meaning is put the same way: a verb among verbs, a remark in brackets among others, about as long
+    const verb = (m) => /^to /u.test(m);
+    const marks = (m) => `${/~/u.test(m)}${/\((?:humble|polite|honorific)/u.test(m)}`;
+    const form = (m) => (verb(m) !== verb(rec.m[0]) || marks(m) !== marks(rec.m[0]) ? 0 : 2 + (/\(/u.test(m) === /\(/u.test(rec.m[0])) + (Math.abs(m.length - rec.m[0].length) <= 12));
+    const alike = (sameForm = false) => {
+      let best = null;
+      for (let i = 0; i < 80 && !(best?.score === 5); i += 1) {
+        const w = pick(near);
+        const like = shape(w) === shape(id);
+        const score = (like ? 1 : 0) + (sameForm ? form(data.word(w)?.m?.[0] || '') : 4);
+        if (!best || score > best.score) best = { w, score };
+      }
+      return data.word(best.w);
+    };
     let related;
     const wrongMeaning = () => {
-      related ??= besideGloss(data, near, rec.m);
-      const other = alike();
-      return other?.m?.[0] && !related.has(plainGloss(other.m[0])) && !other.m.some((m) => [...wordsOf(m)].some((w) => senses.has(w))) ? other.m[0] : '';
+      related ??= besideGloss(data, near, meanings);
+      const other = alike(true);
+      return other?.m?.[0] && !related.has(plainGloss(other.m[0])) && ![...other.m, ...(other.also || [])].some((m) => [...wordsOf(m)].some((w) => senses.has(w))) &&
+        !rec.m.some((m) => closeSenses(m, other.m[0])) ? other.m[0] : '';
     };
     const said = asHiragana(rec.r);
     const { all, list } = rest(id);
     if (data.others && !all && (ability === 'reading' || (ability === 'card' && rec.r && rec.r !== id))) return null;
-    const valid = new Set([said, ...list, ...([...id].length === 1 ? own(id) : [])]);
     const sounds = data.soundsIn(id);
+    const tail = asHiragana(id.match(/[ぁ-ゖァ-ヶー]*$/u)[0]);
+    const native = [...(sounds || []).flatMap((at) => before(id, at.char).map((sound) => said.replace(at.said, sound))),
+      ...([...id].length === [...tail].length + 1 ? before(id, id[0]).map((sound) => sound + tail) : [])];
+    const valid = new Set([said, ...list, ...native, ...([...id].length === 1 ? own(id) : [])].map(heard));
     const wrongReading = (i) => {
       // the same word with one kanji read the way it is read elsewhere, once it is known that nobody says that; or with
       // the sound of another kanji; or another word of the same length; for a long word that has none, almost right
       const at = sounds && pick(sounds);
       const other = at && (all ? pick(own(at.char)) : pick(data.soundsIn(pick(near)) || [])?.said);
-      const made = all && i > 120 ? misheard(said, roll) : other && roll() < 0.7 ? said.replace(at.said, other) : asHiragana(alike()?.r);
-      return made && !valid.has(made) && Math.abs([...made].length - [...said].length) <= 1 ? made : '';
+      // few words end in ぬ or りる: then the beginning of another word stands before this ending
+      const strange = tail && i > 60 && i % 2 ? asHiragana(alike()?.r).slice(0, Math.max(1, said.length - tail.length)) + tail : '';
+      const made = strange || (all && i > 120 && i <= 220) ? strange || misheard(said, roll) : other && roll() < 0.7 ? said.replace(at.said, other) : asHiragana(alike()?.r);
+      return made && /^[ぁ-ゖー～]+$/u.test(made) && made.includes('～') === said.includes('～') && (made.endsWith(tail) || i > 220) && !valid.has(heard(made)) && Math.abs([...made].length - [...said].length) <= 1 ? made : '';
     };
     if (ability === 'reading') {
       right = said;
-      offer(right);
-      fill((i) => offer(wrongReading(i)));
+      offerSound(right);
+      fill((i) => offerSound(wrongReading(i)));
     } else if (ability === 'meaning' || !rec.r || rec.r === id) {
       right = rec.m[0];
       offer(right);
@@ -241,7 +275,7 @@ export function createLearningRoom(host) {
     // things no fair question can be made about: the loop is told there is no exercise for them, and goes on without
     const barred = new Set();
     const loop = createLearningLoop({ graph: map.graph, activities: (n) => (barred.has(n) ? [] : map.activities(n)), methods: (n) => (barred.has(n) ? [] : map.methods(n)), dayOf: host.dayOf });
-    engine = { kanji, map, loop, barred, sentences, forget: (id) => lines.delete(id), read: createLearner(loop), data: { word: host.word, kanji, words, soundsIn: map.soundsIn, others: host.others || (() => null) } };
+    engine = { kanji, map, loop, barred, sentences, forget: (id) => lines.delete(id), read: createLearner(loop), data: { word: host.word, alsoMeans: host.alsoMeans, kanji, words, soundsIn: map.soundsIn, others: host.others || (() => null) } };
     prepareReadings(engine);
     return engine;
   }
@@ -391,13 +425,16 @@ export function createLearningRoom(host) {
     const s = soon(host.redraw);
     if (!s) return null;
     if (host.online()) prepareReadings(engine);
-    if (!decide()) { gather(host.redraw); return null; }
+    const found = decide();
+    if (!found) { gather(host.redraw); return null; }
     const [cause] = causes({ most: 1 });
     if (cause) return { words: cause.words.slice(0, 4), cause: cause.kanji };
     const roots = [...s.open].map((id) => ({ id, at: s.nodes.get(id).own.findLast((e) => !e.ok).at })).sort((a, b) => b.at - a.at);
     const words = new Set();
     // the four newest that can be asked about: thousands may be open
     for (const { id } of roots) if (words.size < 4 && kindOf(id) !== 'pair' && engine.map.activities(id).length) words.add(nameOf(id));
+    // the only miss may be a kanji that is no longer asked by itself: the row still names it
+    if (!words.size) words.add(nameOf(found.step.path[0]));
     return { words: [...words], cause: '' };
   }
 
@@ -568,6 +605,7 @@ export function createLearningRoom(host) {
       out.push(each);
     }
     for (const m of rec.m.slice(0, 3)) out.push(line('review-sense', m));
+    if (rec.note) out.push(line('gloss', { hon: tx('尊敬語', 'honorific: about what others do'), hum: tx('謙譲語', 'humble: about oneself, before others'), pol: tx('丁寧語', 'polite') }[rec.note]));
     return out;
   }
   function sentenceOf(node, place) {

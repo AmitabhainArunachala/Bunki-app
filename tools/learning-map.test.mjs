@@ -14,9 +14,15 @@ import {
   loopRow,
   recordEvents,
 } from '../prototypes/corridor/modules/learning-map.mjs';
-import { otherReadings } from '../prototypes/corridor/data/share_alike/other-readings.mjs';
+import {
+  otherLabels,
+  otherMeanings,
+  otherReadings,
+} from '../prototypes/corridor/data/share_alike/other-readings.mjs';
 import { createLearningRoom, makeQuestion } from '../prototypes/corridor/modules/learning-room.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { lessonWord, sameSense } from '../prototypes/corridor/modules/word-guide.mjs';
+import { lessonKanji } from '../prototypes/corridor/data/share_alike/kanji-labels.mjs';
 import { rng } from './learning-loop-sim.mjs';
 import { voicePage } from './support/voice-layer-page.mjs';
 
@@ -28,14 +34,13 @@ const json = (name) =>
     ),
   );
 const dict = json('dict').words;
-const { kanji } = json('kanji');
+const kanji = lessonKanji(json('kanji').kanji);
 const older = json('words').words;
+const senseTags = json('dict').senseTags;
 const word = (id) =>
-  Object.hasOwn(dict, id)
-    ? { r: dict[id].r, m: dict[id].m, readings: String(older[id]?.r || '').split('; ') }
-    : null;
+  Object.hasOwn(dict, id) ? lessonWord(id, dict[id], { dict, words: older, senseTags }) : null;
 const words = Object.entries(dict)
-  .filter(([, r]) => r.k?.length)
+  .filter(([w, r]) => r.k?.length && !/[;；、]/u.test(w)) // as the app hands them over: a row of several words is none
   .map(([w, r]) => [w, Number(r.jlpt?.slice(1)) || 0])
   .sort((a, b) => b[1] - a[1])
   .map(([w]) => w);
@@ -771,7 +776,9 @@ describe('the questions', () => {
 });
 
 describe('exactly one right answer', () => {
-  const known = { word, kanji, words, soundsIn: map.soundsIn, others };
+  const alsoMeans = (id, kind) =>
+    ((kind === 'kanji' ? otherLabels : otherMeanings)[id] || '').split('|').filter(Boolean);
+  const known = { word, kanji, words, soundsIn: map.soundsIn, others, alsoMeans };
   const unknown = { word, kanji, words, soundsIn: map.soundsIn };
   const ask = (node, place, data, times = 60) => {
     const roll = rng(4);
@@ -781,7 +788,7 @@ describe('exactly one right answer', () => {
 
   it('does not contrast two labels listed together for another common word', () => {
     const q = makeQuestion('word:パパ@meaning', 'plain', known, rng(153));
-    expect(q.options.filter((m) => word('お父さん').m.includes(m))).toEqual([q.right]);
+    expect(q.options.filter((m) => word('お父さん').also.includes(m))).toEqual([q.right]);
   });
 
   it('excludes standalone senses of a kanji even when its short label uses a synonym', () => {
@@ -826,11 +833,210 @@ describe('exactly one right answer', () => {
       expect(offered(ask('word:人@reading', 'plain', data))).not.toContain('にん');
     }
   });
+  it('asks every word in its everyday reading and meaning', () => {
+    const said = (w) => [word(w).r, word(w).m[0]];
+    expect(said('人')).toEqual(['ひと', 'person, people']);
+    expect(said('文')).toEqual(['ぶん', 'sentence']);
+    expect(said('仏')).toEqual(['ほとけ', 'Buddha']);
+    expect(said('入る')).toEqual(['はいる', 'to enter, to go in']);
+    expect(said('頭')).toEqual(['あたま', 'head']);
+    expect(word('一定').m[0]).not.toMatch(/^to /u);
+    expect(word('居る').m[0]).toBe('to be, to exist (of people, animals)');
+    expect(word('そっち').m[0]).toBe('that way; there (near you)');
+    expect(said('勉強')).toEqual(['べんきょう', 'study']);
+    // where the list itself leads with the rarer word, or with a damaged line
+    expect(said('我')).toEqual(['われ', 'I, oneself (literary)']);
+    expect(said('生')).toEqual(['なま', 'raw, fresh']);
+    expect(said('数')).toEqual(['かず', 'number, amount']);
+    expect(said('横切る')).toEqual(['よこぎる', 'to cross (a road)']);
+    // a row that names two words is not a word
+    expect(word('回る、回す')).toBe(null);
+    // the rarer reading is still no wrong answer
+    expect(word('人').readings).toContain('じん');
+    const list = Object.entries(dict).filter(([w, r]) => r.jlpt && older[w]?.g);
+    expect(list.length).toBeGreaterThan(4200);
+    for (const [w] of list) {
+      if (!word(w)) continue;
+      expect(word(w).r, w).not.toMatch(w.includes('～') ? /する\)/u : /[～()]/u);
+      expect(word(w).m.join(' '), w).not.toMatch(/[ぁ-ヿ一-鿿]/u);
+    }
+  });
+  it('teaches no slang, nothing out of use, and says when a word is honorific or humble', () => {
+    expect(word('野菜').m).toEqual(['vegetable']);
+    expect(word('今日').m).toEqual(['today, this day']);
+    expect(word('お釣り').m).toEqual(['change (for a purchase)']);
+    expect([word('なさる').note, word('いたす').note, word('学校').note]).toEqual([
+      'hon',
+      'hum',
+      '',
+    ]);
+    // what is left out of the lesson is still kept from the wrong answers
+    expect(word('野菜').also).toContain('marijuana');
+  });
+  it('asks what a kanji means only in words where it means that', () => {
+    expect(map.places('kanji:代@meaning')).not.toContain('時代');
+    for (const [c, w] of [
+      ['校', '学校'],
+      ['氷', '氷'],
+      ['来', '来る'],
+      ['道', '道'],
+    ])
+      expect(sameSense(kanji[c].m, word(w).m.join('; ')), c).toBe(true);
+    for (const c of Object.keys(kanji))
+      for (const w of map.places(`kanji:${c}@meaning`))
+        expect(sameSense(kanji[c].m, word(w).m.slice(0, 2).join('; ')), `${c} ${w}`).toBe(true);
+  });
+  it('never offers another meaning or another spelling of the same sound as a wrong answer', () => {
+    expect(offered(ask('word:堪える@meaning', 'plain', known))).not.toContain('to support');
+    const sound = map.soundsIn('国歌')[0].as;
+    const heard = offered(ask(`kanji:国=${sound}@reading`, '国歌', known));
+    expect(heard).toContain('こっ');
+    expect(heard).not.toContain('こく');
+    const roll = rng(12);
+    const same = (s) => s.replace(/ぢ/gu, 'じ').replace(/づ/gu, 'ず');
+    for (let i = 0; i < 1500; i += 1) {
+      const w = words[Math.floor(roll() * 5000)];
+      const q = makeQuestion(`word:${w}@reading`, 'plain', known, roll);
+      if (q) expect(new Set(q.options.map(same)).size, w).toBe(4);
+    }
+  });
+  it('does not cut a word that is read as a whole', () => {
+    for (const w of ['上手', '一人', '二人', '友達']) expect(map.soundsIn(w), w).toBe(null);
+  });
+  it('takes no near synonym as a wrong answer, and lets no ending or mark give the right one away', () => {
+    const near = [
+      ['死', /^Die/u],
+      ['始', /^(Origin|First)/u],
+      ['見', /Look|View/u],
+    ];
+    for (const [c, taboo] of near)
+      for (const o of offered(ask(`kanji:${c}@meaning`, 'plain', known, 200)))
+        if (o !== kanji[c].m) expect(o, c).not.toMatch(taboo);
+    for (const o of offered(ask('word:教える@reading', 'plain', known)))
+      expect(o).toMatch(/える$/u);
+    for (const o of offered(ask('word:番号@reading', 'plain', known, 200)))
+      expect(o).not.toMatch(/～/u);
+    // few words end as these do, and each still gets its four answers
+    for (const w of [
+      '死ぬ',
+      '借りる',
+      '生まれる',
+      '小さな',
+      '過ぎる',
+      '必ず',
+      '亡くなる',
+      '終わり',
+      '捕まえる',
+    ])
+      for (const ability of ['reading', 'card'])
+        for (const q of ask(`word:${w}@${ability}`, 'plain', known, 20)) {
+          expect(q, `${w}@${ability}`).toBeTruthy();
+          expect(q.options, w).toHaveLength(4);
+        }
+  });
+  it('gives a verb wrong answers that are verbs', () => {
+    let alike = 0;
+    const rows = ask('word:入る@meaning', 'plain', known);
+    for (const q of rows) alike += q.options.filter((o) => o.startsWith('to ')).length;
+    expect(alike / (rows.length * 4)).toBeGreaterThan(0.95);
+  });
+  it('a sentence counts only when its English speaks of the sense that is taught', () => {
+    expect(sameSense('head', 'My head hurts.')).toBe(true);
+    expect(sameSense('head', 'She has brains.')).toBe(false);
+    expect(sameSense('to buy', 'I bought a book.')).toBe(true);
+    expect(sameSense('to stop, to quit', 'The car stopped.')).toBe(true);
+    expect(sameSense('complaint', 'Don’t complain.')).toBe(true);
+    expect(sameSense('I, me', 'My room is small, but I like it.')).toBe(true);
+    expect(sameSense('to do', '')).toBe(false);
+    for (const [sense, line] of [
+      ['strong', 'He has the strength.'],
+      ['to lie down', 'She is lying on the bed.'],
+      ['to get up, to wake up', 'I got up at six.'],
+      ['satisfaction', 'He was satisfied.'],
+    ])
+      expect(sameSense(sense, line), sense).toBe(true);
+    for (const [sense, line] of [
+      ['station', 'His physical state is good.'],
+      ['car', 'Take care!'],
+      ['flower', 'The river flows south.'],
+      ['store', 'It is a long story.'],
+      ['to put on', 'Put it away.'],
+      ['to get up, to wake up', 'He got angry and gave up.'],
+      ['important', 'They import oil.'],
+      ['goods', 'It is a good day.'],
+      ['liver', 'I live here.'],
+    ])
+      expect(sameSense(sense, line), sense).toBe(false);
+  });
   it('a kanji standing alone is not asked with its own other readings', () => {
     const own = ['ひと', 'にん', 'じん'];
     const [reading] = map.soundsIn('人').map((s) => s.as);
     for (const q of ask(`kanji:人=${reading}@reading`, '人', known))
       expect(q.options.filter((o) => own.includes(o))).toEqual([q.right]);
+  });
+  it('a reading the word has as well is never a wrong answer, though the short index lacks it', () => {
+    const also = {
+      一文: ['いちもん', 'いちぶん'],
+      一色: ['いっしょく', 'いっしき'],
+      作文: ['さくぶん', 'さくもん'],
+      良い: ['よい', 'いい'],
+      怒る: ['おこる', 'いかる'],
+      忙しい: ['いそがしい', 'せわしい'],
+      叩く: ['たたく', 'はたく'],
+      凹む: ['へこむ', 'くぼむ'],
+      辺り: ['あたり', 'ほとり'],
+      盛る: ['もる', 'さかる'],
+      認める: ['みとめる', 'したためる'],
+      行けない: ['いけない', 'ゆけない'],
+    };
+    for (const [w, said] of Object.entries(also))
+      for (const q of ask(`word:${w}@reading`, 'plain', known, 200))
+        expect(
+          q.options.filter((o) => said.includes(o)),
+          w,
+        ).toHaveLength(1);
+    const parts = [
+      ['文', 'モン', '一文', 'ぶん'],
+      ['色', 'ショク', '一色', 'しき'],
+      ['怒', 'おこ', '怒る', 'いか'],
+    ];
+    for (const [c, sound, w, other] of parts)
+      for (const q of ask(
+        `kanji:${c}=${map.soundsIn(w).find((x) => x.char === c).as}@reading`,
+        w,
+        known,
+        100,
+      ))
+        expect(q.options, `${w} ${sound}`).not.toContain(other);
+  });
+  it('a meaning the word or the kanji has as well is never a wrong answer', () => {
+    // few words to choose from, so the one that must not be offered would be
+    const few = {
+      ...known,
+      words: ['退く', '書く', '聞く', '歩く', '働く', '咲く', '吹く', '置く', '泣く'],
+    };
+    for (const q of ask('word:引く@meaning', 'plain', few, 50))
+      expect(q.options.join()).not.toContain('to retreat');
+    const some = { ...known, words: ['二', '山', '川', '火', '犬', '本', '雨', '魚', '牛', '花'] };
+    for (const q of ask('kanji:両@meaning', 'plain', some, 50))
+      expect(q.options).not.toContain('Two');
+  });
+  it('a kanji is asked only where it means what its label says, and not at all when it means nothing alone', () => {
+    const at = (c) => map.places(`kanji:${c}@meaning`);
+    for (const [c, w] of [
+      ['勉', '勤勉'],
+      ['田', '油田'],
+      ['田', '塩田'],
+      ['璃', '瑠璃'],
+      ['曹', '法曹'],
+    ])
+      expect(at(c), w).not.toContain(w);
+    expect(at('田')).toContain('田んぼ');
+    for (const c of '呂噌董詮挨拶斐稽璃') {
+      expect(makeQuestion(`kanji:${c}@meaning`, 'plain', known, rng(1)), c).toBe(null);
+      expect(map.places(`kanji:${c}@meaning`)).toEqual([]);
+    }
+    expect(map.graph.parts('word:挨拶@meaning')).toEqual([]);
   });
   it('a word where the kanji is read two ways is no place to ask for either', () => {
     expect(map.places('kanji:日=ニチ@reading')).not.toContain('日曜日');
@@ -1041,6 +1247,16 @@ describe('the room', () => {
     expect(writes).toEqual([writes[0], writes[0], writes[0]]);
     expect(page.said).toContain('Next');
     expect(page.said).not.toContain('Retry save');
+  });
+
+  it('the door always names what was missed, also a kanji that is no longer asked by itself', async () => {
+    const { room } = open({
+      revlog: [],
+      obslog: [[98 * DAY, 'lesson', 'kanji:挨', 1, 'loop|meaning|-|plain']],
+    });
+    room.door();
+    await settle();
+    expect(room.door()?.words).toEqual(['挨']);
   });
 
   it('offers the skipped reading as soon as its other readings are known', async () => {

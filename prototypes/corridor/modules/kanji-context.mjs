@@ -178,11 +178,14 @@ function align(word, reading, yomi, rows, kanji) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+// read as a whole, although the pieces would happen to add up: 人 is not り, and 手 is not ず
+const WHOLE = new Set(['上手 じょうず', '一人 ひとり', '二人 ふたり', '二人とも ふたりとも', '友達 ともだち', '乙女 おとめ', '数寄屋 すきや', '凸凹 でこぼこ']);
+
 /** Which reading each kanji of a word takes, from the dictionary's own readings: null unless there is exactly one way to
  * divide the sound. `said` is the sound in this word, `as` the reading it comes from (ごく in 中国語 is こく). */
 export function kanjiSoundsIn(word, reading, kanji) {
   const yomi = contextHira(reading), rows = FORM.test(word || '') ? literalRows(word) : [];
-  if (!yomi || !rows.length || rows.length > 6) return null;
+  if (!yomi || !rows.length || rows.length > 6 || WHOLE.has(`${word} ${yomi}`)) return null;
   const parts = align(word, reading, yomi, rows, kanji);
   return parts && parts.map((part, i) => ({ char: rows[i].char, said: contextHira(part.text), as: part.label }));
 }

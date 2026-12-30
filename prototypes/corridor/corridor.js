@@ -4800,8 +4800,8 @@ async function boot() {
   if (speakAvailable()) askForJournal(drawStudyCounts);
   render();
 
-  // The standalone single-file build embeds the bundles instead of serving
-  // them; everything else about the surface is byte-identical.
+  // The standalone single-file build embeds the bundles instead of
+  // serving them; all else is identical.
   const bundled = window.__CORRIDOR_BUNDLE__;
   const load = async (pool, name) => {
     if (bundled) return bundled[`${pool}/${name}`];
@@ -4840,7 +4840,7 @@ async function boot() {
   D.kanji = kanji.kanji;
   D.radicals = kanji.radicals;
   D.words = words.words;
-  D.dict = dict.words;
+  D.dict = dict.words; D.senseTags = dict.senseTags;
   // The single-file edition visits already bundled text without an example desk.
   D.discoveryArticle = discoveryArticle;
   D.automaticExample = automaticExample;
