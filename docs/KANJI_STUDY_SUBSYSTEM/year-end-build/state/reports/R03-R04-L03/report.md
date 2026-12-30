@@ -42,16 +42,16 @@ After, with the final checks and the repaired runner (66f8ce888):
     ok walk (192 s), 27 passed, 0 failed
 
 - **whats-new** and **unit-plain**: the clone was shallow, and these read old commits. With the whole history fetched, whats-new
-  says 58 rows, 0 problems, and the 7 files that had failed pass (186 tests). One of them, `learning-map`, reads no old commit; it
-  took over 6 seconds in the full run and passed in the smaller one. I did not look further into it.
+  says 58 rows, 0 problems, and the 7 files that had failed pass (186 tests). One of them, `learning-map`, reads no old commit: its
+  test ran past its 5 seconds in the full run, with other steps beside it, and passed in the smaller run.
 - **unit-browser**: 18 files failed. WebKit is not on this machine, which accounts for all of them but one test. That one is real:
   `prototype-button-clear-of-count`, "On phones the kanji and radical controls leave the right edge of every row free", 173.125
   against 172.5. It fails with the same number on untouched `next` here, so it does not come from this change.
 - I did not run the whole loop a second time after fetching the history. No WebKit run has been made of this change.
 
 The `whats-new` row was pressed in Chromium, on a first visit and three days later: both land.
-Heavy test files left to GitHub: by a search for the Wall's folder or whats-new, none of them reads what I changed except possibly
-`verify-canonical-sheets.test.mjs`.
+Heavy test files left to GitHub: by a search for the Wall's folder or whats-new, only `verify-canonical-sheets.test.mjs`
+came up, and it uses the Wall's study host, not the studio.
 
 ## The files
 
