@@ -490,15 +490,15 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   const teachable = (id) => methods(id).length > 0;
 
   /** One difficulty, followed down to its causes. It ends by itself: nothing is visited twice on the way down. */
-  function follow(state, id, reach, path = []) {
+  function follow(state, id, reach, waits, path = []) {
     const n = state.nodes.get(id);
     const here = [...path, id];
     const miss = n.own.findLast((e) => !e.ok);
     const causes = blame(state, id);
-    const below = causes.filter((c) => c.cause === 'part' && !here.includes(c.node) && !mended(state, c.node, miss));
+    const below = causes.filter((c) => c.cause === 'part' && !here.includes(c.node) && !waits(c.node) && !mended(state, c.node, miss));
     // a part that failed when it was asked by itself is a difficulty of its own: the same step, one level down
     const failing = below.find((c) => { const m = state.nodes.get(c.node); return m?.own.length && !m.own.at(-1).ok; });
-    if (failing) return follow(state, failing.node, reach, here);
+    if (failing) return follow(state, failing.node, reach, waits, here);
     const deeper = (node) => parts(node).some((p) => need(state, node, p) * (1 - belief(state, p.node)) >= R.doubt);
     // the reason has been found and mended: back to the task, unless something else is more likely missing than not
     if (found(state, id, miss) && causes.filter((c) => c.node === id || !mended(state, c.node, miss)).reduce((p, c) => p * (1 - c.p), 1) >= R.back) return step('return', here[0], [here[0]], causes);
@@ -524,12 +524,16 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const reach = reachOf(state, roots.filter(({ id }) => !state.nodes.get(id).own.at(-1).ok).slice(0, R.consider).map(({ id }) => id));
     // enough for one day: whatever has failed this often today, the task itself or a part being mended, is left alone
     const resting = (id) => (state.nodes.get(id)?.own || []).filter((e) => !e.ok && dayOf(e.at) === today).length >= R.rest;
+    /** Right with help proves nothing, and asking again today would prove no more: it waits for another day, unless missed since. */
+    const waits = (id) => {
+      const asked = state.nodes.get(id);
+      const missed = asked?.own.findLast((e) => !e.ok);
+      return !!asked?.seen.some((e) => e.type === 'answer' && e.ok && dayOf(e.at) === today && !(missed && byTime(e, missed) < 0));
+    };
     /** The step with its exercise and place, or null: nowhere new to prove it is said by silence, never by asking the same again. */
     const placed = (s) => {
       const asked = state.nodes.get(s.node);
-      // right with help proves nothing, and asking again today would prove no more: it waits for another day, unless missed since
-      const missed = asked?.own.findLast((e) => !e.ok);
-      if (asked?.seen.some((e) => e.type === 'answer' && e.ok && dayOf(e.at) === today && !(missed && byTime(e, missed) < 0))) return null;
+      if (waits(s.node)) return null;
       if (s.do === 'teach') {
         const method = choose(state, s.node, salt);
         return method ? { ...s, method } : null;
@@ -547,7 +551,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const n = state.nodes.get(id);
       if (resting(id)) continue;
       let s = null;
-      if (!n.own.at(-1).ok) s = placed(follow(state, id, reach));
+      if (!n.own.at(-1).ok) s = placed(follow(state, id, reach, waits));
       // mended for now: it is proved on a later day, somewhere new
       else if (dayOf(n.own.at(-1).at) < today && (s = placed(step('prove', id, [id], [])))) {
         const help = helpWith(state, id, now);

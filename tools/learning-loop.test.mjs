@@ -413,6 +413,20 @@ describe('what it may never do', () => {
     expect(loop.next(state, evening).node).toBe(first);
   });
 
+  it('a part that waits for tomorrow does not silence the other causes of the same miss', () => {
+    const loop = make();
+    const whole = 'word:電話@reading';
+    for (const [resting] of EDGES[whole]) {
+      const state = loop.replay([
+        answer(3, resting, true, { help: 'hint', place: 'here' }),
+        answer(3, whole, false),
+      ]);
+      const step = loop.next(state, 3 * DAY + 9e6);
+      expect(step?.path[0]).toBe(whole);
+      expect(step.node).not.toBe(resting);
+    }
+  });
+
   it('an evening of right answers ends, although every reading was shown that day', () => {
     const loop = make();
     const cards = ['電話', '電車', '電気'].map((w) => `word:${w}@card`);
