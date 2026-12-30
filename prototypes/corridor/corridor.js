@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { courseUnitFoot, courseUnitScore, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
+import { courseUnitFoot, courseUnitScore, hostKanjiDoors, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
@@ -20814,8 +20814,8 @@ function renderKanjiCourseDoor(sheet, node) {
   if (personalHost || !unit) return;
   const epoch = recordEpoch;
   const resume = S.kanjiCourse?.unitId === unit.id;
-  const door = biLabel('button', 'chip', resume ? `「${node.id}」の練習を再開` : `「${node.id}」をことばで練習`,
-    resume ? `Resume practice with ${node.id}` : `Practise ${node.id} in words`);
+  const door = biLabel('button', 'chip', `漢字コース · 「${node.id}」${resume ? 'の練習を再開' : 'をことばで練習'}`,
+    `Kanji course: ${resume ? 'resume practice with' : 'practise'} ${node.id}${resume ? '' : ' in words'}`);
   door.type = 'button'; door.id = 'kanji-course-unit-door';
   door.dataset.kanjiCourseUnit = unit.id;
   door.disabled = !recordReady(epoch) || !!S.kanjiCourse?.pending;
@@ -21482,7 +21482,8 @@ function renderKanjiCourse(main) {
       if (!recordReady(visit.epoch) || S.kanjiCourse !== visit || visit.run !== completedRun) return;
       visit.saved = !!saved; redraw();
     }, 'take'));
-  } else main.append(el('p', 'gloss', tx('練習結果を記録しました。復習カードは追加していません。', 'Practice result saved. No review cards were added.')));
+  } else main.append(el('p', 'gloss', visit.asked ? tx('練習結果を記録しました。', 'Practice result saved.')
+    : tx('練習結果を記録しました。復習カードは追加していません。', 'Practice result saved. No review cards were added.')));
   if (visit.noEvidence) main.append(el('p', 'fine', tx('答えていない項目は正解・誤答として記録しません。', 'Unanswered items are not recorded as correct or incorrect.')));
   if (result.missedPromptIds.length) {
     const repair = button('kanji-course-repair', 'まちがえた目標だけ練習', 'Practise only the missed targets', () => {
@@ -21498,7 +21499,9 @@ function renderKanjiCourse(main) {
     main.append(repair);
   }
   main.append(button('kanji-course-retake', '最初から試す', 'Try the full unit again', () => start('check')));
-  courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode });
+  courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy: learningEnrollmentPending.has(visit),
+    inReview: (id) => S.taken.some((row) => row.t === 'kanji' && row.id === id && !savedItemNeedsStart(row)),
+    add: (nodes) => commitLearningEnrollment(visit, nodes, current) });
 }
 /** A lesson's word as its page prints it, with what its speaker says (voice-layer.mjs, lesson-word): the readings the lesson
  * teaches, or a kana word as it stands; with neither, no speaker. */
@@ -25291,8 +25294,8 @@ function renderKanjidex(main) {
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kanjidex)));
   const characterCount = window.BunkiKanjiCourse?.counts().characters || 0;
   const courseDoor = biLabel('button', 'chip',
-    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? '漢字コースを再開' : `ことばで学ぶ ${characterCount} 字`,
-    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? 'Resume the kanji course' : `Learn ${characterCount} characters in words`);
+    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? '漢字コースを再開' : `漢字コース · ことばで学ぶ ${characterCount} 字`,
+    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? 'Resume the kanji course' : `Kanji course: ${characterCount} kanji in words`);
   courseDoor.type = 'button'; courseDoor.id = 'kanjidex-course';
   courseDoor.addEventListener('click', () => {
     keepNavigationReturn('lessons', courseDoor);
@@ -35342,6 +35345,7 @@ function studyHallDoors() {
     lessons: inside('lessons'),
     sentence: inside('sentence-practice'),
     probe: () => { S.focusMode = 'yomi'; render(); window.scrollTo(0, 0); },
+    ...(!window.__CORRIDOR_BUNDLE__ && { wall: () => openWall({ back: '[data-study-door="wall"]' }) }),
     levels: inside('levels', () => { pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); }),
   } });
 }
@@ -35438,7 +35442,7 @@ function renderStudyHall(main, doors) {
   more.dataset.learnSection = 'more';
   more.append(learnHead('04', '資料', 'Reference', ''));
   const list = el('div', 'learn-more-list');
-  list.append(doors.levels);
+  list.append(...[doors.wall, doors.levels].filter(Boolean));
   more.append(list);
 
   hall.append(decks, focus, tests, more);
@@ -40804,6 +40808,9 @@ function stillHome() {
     && window.__bunkiSkyApp?.state === 'gave-back' && !window.__SKY__;
 }
 
+hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
+  place: () => [S.view, S.stack.length, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+
 let stillRequest = 0;
 async function openStillDoor(which) {
   if (!stillHome()) return;
@@ -45213,8 +45220,7 @@ function buildGateMenu(root, over = false) {
       if (!over && stillHome()) return void openStillDoor('wall');
       // the Wall stands over this very screen; only a page closes, as at the menu's other doors
       if (S.stack.length) { leave(); render(); } else closeGateMenu();
-      void openWall({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
-        place: () => [S.view, S.stack.length, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+      void openWall();
     }));
   }
   // Review with today's due count, one tap into Today; at 0 the count steps away, the door stays. Where Review is one of

@@ -594,4 +594,14 @@ export const ROWS = Object.freeze([
     arrive: { press: '#sheet-take:not(:disabled)' },
     land: { see: '#vocabulary-list-popover.is-chooser .save-place.is-review' },
   },
+  {
+    id: 'kanji-learn',
+    ja: '「学ぶ」に、漢字の行ができました',
+    en: 'Kanji has its own row in Learn',
+    lineJa: '「学ぶ」の「資料」に「漢字一覧表」があります。押すと一覧表が開き、閉じると「学ぶ」に戻ります。漢字コースへの入り口には、どれも「漢字コース」と書いてあります。単元を終えると、ボタン一つでその漢字を復習に入れられます。',
+    lineEn: 'Look under Reference: Kanji Wall opens the Wall, and closing it brings you back to Learn. Each door to the kanji course now says so. At the end of a unit, one button puts its kanji into Review.',
+    go: '?room=dojo&pl=kanji-learn',
+    arrive: { show: true },
+    land: { see: '#study-hall [data-study-door="wall"]' },
+  },
 ]);

@@ -103,9 +103,9 @@ let serial = 0;
 function page(m, day, { source = current?.source ?? SOURCE, names = [...BASE, ...QUEST], on = true, lang = 'en' } = {}) {
   let main = new Element('main');
   const toasts = [], returns = [], archive = { fail: false, passages: [] };
-  const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
+  const S = { view: 'lessons', taken: [], stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
   const context = vm.createContext({
-    courseUnitFoot, courseUnitScore, loadForPage, pageLoads: new globalThis.AbortController(),
+    courseUnitFoot, courseUnitScore, learningEnrollmentPending: new Set(), loadForPage, pageLoads: new globalThis.AbortController(),
     console: { ...console, warn() {} },
     crypto: { randomUUID: () => `session-${++serial}` },
     S, recordEpoch: 1, personalHost: null, placesLayout: () => false, srsCore: { refusalWords: () => null }, recordApp: null,

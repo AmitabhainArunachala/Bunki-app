@@ -2,14 +2,20 @@
 /** The doors that lead from Bunki's own screens into the kanji module, and what a kanji sitting says when it is over.
  *
  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
- * phone's Back, shows that screen as it was. This file knows no screen of Bunki. What a door needs is handed in:
+ * phone's Back, shows that screen as it was. This file knows no screen of Bunki. What every door needs is handed in once,
+ * when Bunki starts (`hostKanjiDoors`):
  *
  *   boot   gives the Wall, or nothing when it cannot be had
  *   place  names the screen the learner is on, as a string
  *   say    shows the learner one line, in Japanese or English, and gives back the element it stands in */
+let host = {};
+export function hostKanjiDoors(tools) { host = tools; }
 
-/** Opens the Wall over the screen the learner is on now. A Wall that arrives late does not open over another one. */
-export async function openWall({ boot, place, say }) {
+/** Opens the Wall over the screen the learner is on now. A Wall that arrives late does not open over another one.
+ * `back` finds the door that was pressed, where a keyboard stands again when the Wall is closed: the menu's gate, or a
+ * row of the screen below, which may have been drawn again in the meantime. */
+export async function openWall({ back = '#bar-gate', ...own } = {}) {
+  const { boot, place, say } = { ...host, ...own };
   const from = place();
   // The first opening fetches the Wall, which takes seconds on a slow line: the press is answered meanwhile.
   let line = null;
@@ -19,8 +25,7 @@ export async function openWall({ boot, place, say }) {
   if (line) line.hidden = true;
   if (place() !== from) return;
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
-  // a keyboard stands on the menu's gate again, as when the menu itself is closed
-  wall.open({ onWallExit() { document.getElementById('bar-gate')?.focus({ preventScroll: true }); } });
+  wall.open({ onWallExit() { document.querySelector(back)?.focus({ preventScroll: true }); } });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
 }
 
@@ -64,9 +69,32 @@ export function courseUnitScore(main, { visit, result, el, tx }) {
   }
 }
 
-/** The foot of a finished unit of the kanji course: how its kanji come into Review, and a door to each kanji's page. */
-export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode }) {
-  main.append(el('p', 'fine', tx('カードにする場合は全項目を開き、そこで保存を選びます。', 'To add a review card, open its full entry and choose Save there.')));
+/** The foot of a finished unit of the kanji course: one press puts its kanji into Review, and a door leads to each
+ * kanji's page. `inReview` says whether a kanji is there already; `add` puts all the others there in one write, so that
+ * either all of them are in or none. Nothing goes there without the press. */
+export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy, inReview, add }) {
+  const all = unit.targets.length;
+  const left = unit.targets.filter((target) => !inReview(target.kanji));
+  const n = left.length;
+  if (n) {
+    const offer = button('kanji-course-review', `${n < all ? '残りの' : 'この'} ${n} 字を復習に入れる`,
+      n === all ? `Add these ${n} kanji to Review` : `Add the other ${n > 1 ? `${n} ` : ''}kanji to Review`, async () => {
+        visit.asked = true; // from now on the line about the kept result says nothing about cards
+        const added = await add(left.map((target) => ({ t: 'kanji', id: target.kanji, from: null })));
+        // the screen was drawn again: a keyboard stands on what is there now
+        const now = document.getElementById(added ? 'kanji-course-in-review' : 'kanji-course-review');
+        if (now && !added) host.say('保存できませんでした。もう一度試してください。', 'Could not save. Please try again.');
+        now?.focus({ preventScroll: true });
+      }, visit.saved ? 'take' : 'chip');
+    offer.disabled ||= busy;
+    main.append(offer);
+  } else {
+    const line = el('p', 'gloss', tx(`${all} 字とも復習に入っています。`, `All ${all} kanji are in Review.`));
+    line.id = 'kanji-course-in-review';
+    line.tabIndex = -1;
+    line.setAttribute('role', 'status');
+    main.append(line);
+  }
   for (const target of unit.targets) {
     const row = button(`kanji-course-result-${target.id}`, target.kanji, target.kanji,
       () => go(kanjiCourseEntryNode(visit, target, 'kanji'), { invoker: row }), 'chip');
