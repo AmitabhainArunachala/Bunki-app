@@ -1204,8 +1204,9 @@ describe('the room', () => {
   it('its words open once nothing is asked; until then the whole page counts as a question', async () => {
     const opened = [];
     const { room, host } = open(missed([98, '電話']), {
-      openWord: (node, id) => {
+      openWord: (node, id, { kind, reading }) => {
         opened.push(id);
+        if (kind === 'word') expect(reading).toBe(word(id).r);
         node.textContent = id;
       },
     });

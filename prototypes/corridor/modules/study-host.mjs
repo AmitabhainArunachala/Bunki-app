@@ -1209,8 +1209,10 @@ function learningRoom() {
       return { revlog, obslog, assessmentLearning: { ...assessmentLearning, followups } };
     },
     notYet: () => notYetMarks(S),
-    openWord: (node, id, { kind, block, mark }) => {
-      appendJapaneseLookup(node, id, { block, whole: true, kanjiOnly: kind === 'kanji' });
+    openWord: (node, id, { kind, block, mark, reading }) => {
+      // 人 taught as ひと opens ひと, though the quick dictionary leads with じん
+      const own = reading && kataToHira(reading) !== kataToHira(lookup(id)?.r || '') ? { reading } : {};
+      appendJapaneseLookup(node, id, { block, whole: true, kanjiOnly: kind === 'kanji', ...own });
       if (!mark) return;
       const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), parts = [];
       while (walk.nextNode()) parts.push(walk.currentNode);
