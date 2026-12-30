@@ -1,0 +1,8 @@
+{
+  "row": "R06",
+  "surface": "The page of a kanji: the button under the strokes, \"See the stroke order\" (筆順を見る) with the number of strokes.",
+  "data": "The stroke drawings as before. No data file changed.",
+  "action": "Press the button: the quiet writing room shows how the kanji is written, stroke by stroke. One step leads back.",
+  "record": "Nothing is written.",
+  "test": "The row's own check, scripts/prototype/kanji-checks/R06.mjs"
+}

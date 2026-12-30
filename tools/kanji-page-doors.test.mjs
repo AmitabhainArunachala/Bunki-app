@@ -1,6 +1,7 @@
 /* global document, history, setTimeout, window */
 // A kanji's own page and the Wall. The row D03 of the kanji scoreboard says that "See on the Wall" shows the kanji in the
-// middle and that closing the Wall leads back to the page. These are the promises around it: a kanji that the Wall's filter would leave out, a second kanji opened from the Wall, a hand that
+// middle and that closing the Wall leads back to the page; R09 says that
+// no form is offered that has no page. These are the promises around them: a kanji that the Wall's filter would leave out, a second kanji opened from the Wall, a hand that
 // moves the Wall while its files are still coming, and a kanji that is not on the Wall at all.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -221,6 +222,49 @@ describe('from the page of a kanji to the Wall and back', () => {
     expect(await onPage(page, '丂')).toBe(true);
     await page.waitForLoadState('networkidle');
     expect(await page.locator(DOOR).count()).toBe(0);
+    await page.context().close();
+  }, 60_000);
+});
+
+describe('the other forms of a kanji on its page', () => {
+  it.each([
+    ['歳', '歲', false, 'old form (kyūjitai)'],
+    ['肉', '⺼', false, 'its form as a radical'],
+    ['並', '竝', true, ''],
+  ])(
+    '%s names %s, and it can be pressed only when it has a page: %s',
+    async (ch, form, opens, name) => {
+      const { page } = await open({ go: pageOf(ch) });
+      const part = page.locator('#sheet [data-kanji-variants]').filter({ hasText: form }).first();
+      await part.waitFor();
+      await page.waitForLoadState('networkidle');
+      expect(await part.innerText()).toContain(name);
+      expect(await part.locator(`button[data-variant-target="${form}"]`).count()).toBe(
+        opens ? 1 : 0,
+      );
+      if (!opens) expect(await part.locator('button, a, [tabindex]').count()).toBe(0);
+      await page.context().close();
+    },
+    60_000,
+  );
+
+  it('of 海 names the printed form that nothing else is known of, and it is nothing to press', async () => {
+    const { page } = await open({ go: '?room=dojo' });
+    await page.locator('[data-study-door="levels"]').tap();
+    await page.locator('#reference-tab-kanji').tap();
+    await page.locator('[data-reference-collection="kanken:9級"]').tap();
+    await page.locator('#reference-search').fill('海');
+    await page.locator('.reference-entry[data-entry-id="海"]').tap();
+    const forms = page.locator('#sheet .reference-related');
+    await forms.waitFor();
+    const named = await forms
+      .locator('.entry-row')
+      .evaluateAll((rows) =>
+        rows.map((row) => [row.querySelector('.row-glyph').textContent, row.tagName]),
+      );
+    // U+FA45, the old printed form, beside the 海 of the page
+    expect(named).toEqual([['\ufa45', 'DIV']]);
+    expect(await forms.locator('button, a').count()).toBe(0);
     await page.context().close();
   }, 60_000);
 });

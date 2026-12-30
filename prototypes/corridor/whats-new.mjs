@@ -614,4 +614,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#sheet #kanji-wall-door' },
   },
+  {
+    id: 'kanji-page-forms',
+    ja: '押せるものは、必ず何かを開きます',
+    en: 'Every button on a kanji’s page keeps its word',
+    lineJa: '書き順の下のボタンは「筆順を見る」という名前になりました。押すと、一画ずつ見られます。歳の旧字体「歲」のように、まだページのない字体は、名前だけを示します。',
+    lineEn: 'The button under the strokes is now called “See the stroke order”, and that is what it shows. An old form without a page of its own, such as 歲 for 歳, is still named but no longer looks like a button.',
+    go: '?kanji=%E6%AD%B3&pl=kanji-page-forms',
+    arrive: { show: true },
+    land: { see: '#sheet #strokes-door' },
+  },
 ]);

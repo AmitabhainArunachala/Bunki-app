@@ -434,6 +434,12 @@ function referenceCollectionChip(label, collectionId) {
   return chip;
 }
 
+/** Whether the library has more to show of a kanji than its shape: a reading, a meaning or a number of strokes. */
+const saysSomething = (entry) => !!(entry.canonicalTarget || entry.strokeCount != null ||
+  [entry.displayReadings, entry.readings, entry.completeMeanings, entry.meanings].some((list) => list?.length));
+
+/** The kanji in a word, and the related forms of a kanji. A form that the source gives no character for is not named; a
+ * character that the library knows nothing else about is named, and is nothing to press. */
 function renderReferenceConnections(sheet, entry) {
   const doors = [];
   for (const link of entry.kanjiLinks || []) {
@@ -441,8 +447,9 @@ function renderReferenceConnections(sheet, entry) {
     if (target && target.id !== entry.id) doors.push({ target, label: link.id, sub: tx('この語の漢字', 'kanji in this word') });
   }
   for (const link of entry.relatedForms || []) {
+    if (!link.glyph) continue;
     const target = referenceLibrary?.entry('kanji', link.id);
-    if (target && target.id !== entry.id) doors.push({ target, label: link.glyph || link.sourceId, sub: link.form || tx('関連する字形', 'related form') });
+    if (target && target.id !== entry.id) doors.push({ target, label: link.glyph, sub: link.form || tx('関連する字形', 'related form') });
   }
   if (!doors.length) return;
   if (entry.identityCollision) sheet.append(el('p', 'note', tx('この漢字は複数のグループに入ります。関連する形は下にあります。', 'This kanji belongs to more than one group. Related forms are below.')));
@@ -452,11 +459,15 @@ function renderReferenceConnections(sheet, entry) {
   for (const { target, label, sub } of doors) {
     if (seen.has(target.id)) continue;
     seen.add(target.id);
-    const row = el('button', 'entry-row');
-    row.type = 'button';
-    row.dataset.referenceRelated = target.id;
-    row.append(el('span', 'row-glyph', label), el('span', 'row-main', sub), el('span', 'row-go', '›'));
-    row.addEventListener('click', () => openReferenceEntry(target, row));
+    const opens = saysSomething(target);
+    const row = el(opens ? 'button' : 'div', 'entry-row');
+    row.append(el('span', 'row-glyph', label), el('span', 'row-main', sub));
+    if (opens) {
+      row.type = 'button';
+      row.dataset.referenceRelated = target.id;
+      row.append(el('span', 'row-go', '›'));
+      row.addEventListener('click', () => openReferenceEntry(target, row));
+    }
     rows.append(row);
   }
   sheet.append(rows);

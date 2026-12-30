@@ -1,0 +1,8 @@
+{
+  "row": "R09",
+  "surface": "The other forms of a kanji on its page, and the related forms on the shorter pages of the reference library.",
+  "data": "The forms that prototypes/corridor/modules/kanji-parts.mjs and share_alike/reference-extra.json name. No data file changed. Whether a form has a page is asked of the same records that the page itself is made of.",
+  "action": "Press a form that has a page and read it. A form without a page is named and is nothing to press. A record without a character is not named.",
+  "record": "Nothing is written.",
+  "test": "tools/kanji-page-doors.test.mjs and the row's own check, scripts/prototype/kanji-checks/R09.mjs"
+}
