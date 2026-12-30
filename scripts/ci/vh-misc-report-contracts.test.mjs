@@ -144,7 +144,7 @@ function fixture(name) {
   };
 }
 test('reviewed rosters retain source and browser coverage', () => {
-  assert.equal(MISC_CASES.connections.length, 20);
+  assert.equal(MISC_CASES.connections.length, 33);
   assert.equal(MISC_CASES.integrity.length, 25);
   assert.equal(MISC_CASES.binding.length, 14);
   assert.equal(MISC_CASES.storage.length, 37);
