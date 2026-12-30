@@ -47,6 +47,11 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    What I can say about the reason for the stop: I tried every waiting change of this run against the draft of the list of the app's parts (#404). None of them brings a
    new place that draws the strokes of a kanji or that makes sound. Three small helper files would need their line in that list.
 
+   Added on 30 December, 17:15 UTC: the reading drill has landed since, so 35 rows are left on the branches. And the last times have moved. Your brief says last push at 11:00 and last
+   landing at 13:30 on 31 December, Japan time. The coordinating session has set them to 06:00 and 08:00, because the full check of the working version takes about seven hours and has to
+   leave room for a repair before midnight. With these times only the new first screen (#405, two rows) can still land this year; it is ready. Everything else would wait for January, unless
+   you say otherwise. My assumption: the earlier times hold.
+
 5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
    says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
    took in the newest `next` and pushed again. Devin read every line of the change itself, but not the commit that landed. The coordinator landed it on that ground and says so in the landing. By its own words the row is

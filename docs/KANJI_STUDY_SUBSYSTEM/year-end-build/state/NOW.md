@@ -1,15 +1,19 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 16:48 UTC (31 December, 01:48 Japan time). This page is rewritten every round.
+Written 30 December 2026, 17:07 UTC (31 December, 02:07 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394 and #389 have landed; #388 and
   #397 are still to come, both of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
-  message in the run's conversation ends the hold. The times of the brief stay: last push for this year 02:00 UTC on the 31st, last landing 04:30 UTC, final report by 08:00 UTC.
+  message in the run's conversation ends the hold. 
+- **The last times are earlier than in the brief.** The coordinator set them at 17:05 UTC, because the full check of `next` takes about seven hours and has to leave room for a repair: last push 21:00 UTC today
+  (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
+  on the 31st.
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
   since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). #405 brings the score to 13.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46).
 - **At the gate:** nothing of this run.
-- **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Both robots have read it, both points are answered, and its whole gate is green.
+- **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Its whole gate is green, both robots have read this very commit, both points are
+  answered, and it joins with `next` 1ec224c68 and with #388 without a clash. **So push nothing to it: its head is the one that lands.** The coordinator marks it ready itself when it has the word for it.
 - **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: it is 1ec224c68 now, with #402, #403, #394 and #389, and
   knows 388 unit test files, so the next change that adds one pins 389.
 
