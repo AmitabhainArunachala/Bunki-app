@@ -34,6 +34,7 @@ import {
   isSuspended,
   LEARN_AHEAD_MS,
   learningSoon,
+  goesOnFrom,
   logLookup,
   nextInPass,
   normalizeState,
@@ -327,8 +328,8 @@ function setAside(storage, base, text) {
 const answeredAt = (stored) => Date.parse(stored?.last_review) || 0;
 /**
  * The ledgers that restores replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
- * that `state`, the ledger in place, goes on from (each card is there and was answered no earlier) is left out: putting
- * it back would only take answers away.
+ * that `state`, the ledger in place, goes on from (every answer of it is there) is left out: putting it back would only
+ * take answers away.
  */
 function replacedLedgers(storage, deck, state) {
   const found = [];
@@ -342,9 +343,10 @@ function replacedLedgers(storage, deck, state) {
       } catch {
         /* no ledger to offer */
       }
-      const cards = Object.entries(normalizeState(raw, deck).cards);
-      if (cards.every(([id, was]) => state.cards[id] && answeredAt(state.cards[id]) >= answeredAt(was))) continue;
-      found.push({ text, cards: cards.length, last: Math.max(...cards.map(([, was]) => answeredAt(was))) });
+      const was = normalizeState(raw, deck);
+      if (goesOnFrom(state, was) === 'yes') continue;
+      const cards = Object.values(was.cards);
+      found.push({ text, cards: cards.length, last: Math.max(...cards.map(answeredAt)) });
     }
   } catch {
     /* no storage to read */

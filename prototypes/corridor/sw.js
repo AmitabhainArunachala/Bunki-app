@@ -85,6 +85,7 @@ const SHELL = [
   'modules/study-host.mjs',
   'modules/learning-loop.mjs',
   'modules/learning-map.mjs',
+  'modules/device-copy.mjs',
   'modules/learning-room.mjs',
   'modules/return.mjs',
   'modules/worlds.mjs',

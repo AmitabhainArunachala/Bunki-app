@@ -3,7 +3,7 @@ import {attachSharedStudyAudioPreparation} from './shared-study-audio-preparatio
 import {loadSharedContent} from './shared-study-content.mjs';
 import {createContentHistory} from './shared-study-content-history.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
-import {PREVIEW_SCOPE,givesOwnDay,grantOnOpening,grantPreviewDay,ownInstallation,settleAsSaved} from './shared-study-preview-day.mjs';
+import {PREVIEW_SCOPE,givesOwnDay,grantOnOpening,grantPreviewDay,onRecordReplaced,ownInstallation,settleAsSaved} from './shared-study-preview-day.mjs';
 
 const runtimeByHost=new WeakMap();
 let previewRuntime=null;
@@ -27,6 +27,7 @@ async function openAdapter(options) {
 }
 
 const PREVIEW_LOCK='bunki-shared-study-preview-profile-v1';
+export const onTrialReplaced=(adapter,listener)=>onRecordReplaced(adapter.identity.installation,(notice)=>{ previewRuntime=null; listener(notice); });
 
 /** Only expose the content pins used to build this particular adapter. */
 export function sharedPresentationBinding(adapter) {

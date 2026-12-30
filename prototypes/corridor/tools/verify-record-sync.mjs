@@ -16,6 +16,7 @@ import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const corridor = resolve(repository, 'prototypes/corridor');
 const sourceBytes = readFileSync(resolve(corridor, 'corridor.js'));
+const deviceCopyBytes = readFileSync(resolve(corridor, 'modules/device-copy.mjs'));
 const authored = readAuthoredCorridor(corridor);
 const source = authored.source;
 const bundled = await build({ absWorkingDir: repository,
@@ -201,9 +202,10 @@ function extract(name, async = false) {
   assert(start >= 0, name); const end = source.indexOf('\n}', start);
   assert(end > start, name); return source.slice(start, end + 2);
 }
+const [devicePorts] = /^const devicePorts = .+$/mu.exec(source);
 const functions = [extract('closeRecordSync'), extract('recordSyncStatus'), extract('refreshRecordSyncSnapshot', true), extract('installRecordSync', true),
   extract('runRecordSyncAction', true), extract('updateRecordSyncSurface'), extract('renderRecordSync'),
-  extract('refreshRecordSyncSurface'), extract('renderUnavailableSentenceDrafts'), extract('renderPortRow'),
+  extract('refreshRecordSyncSurface'), extract('renderUnavailableSentenceDrafts'), devicePorts, extract('renderPortRow'),
   extract('queueAssessmentWork'), extract('reconcileAssessmentResults'), extract('performAssessmentReconciliation', true)].join('\n');
 const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Synthetic sync controls</title><body><script>
 const f = window.fixture = {owned:true,calls:[],refreshes:0,publications:0,saves:[],patches:[],downloads:0,mode:'true'};
@@ -222,6 +224,9 @@ const recordExportable=recordWritable;
 const dayKey=()=> '2026-09-10',buildExportRecord=async()=>({text:'{"synthetic":true}'});
 const commitStorePatch=async fn=>{f.patches.push(fn({stats:{}}));return true;};
 const recordFailure=()=>{f.owned=false;closeRecordSync();};
+// the real part of a backup beside the record; nothing stands beside this fixture's record
+let addDevicePart,importGuide,leftNote;const fsrsApi=null,srsCore=null,D={},roomPort={read:async()=>null},personalPort=()=>({list:async()=>[]}),recordSha256=async()=>'synthetic';
+import('/device-copy.mjs').then(m=>{({addDevicePart,importGuide,leftNote}=m);window.deviceCopyReady=true;});
 HTMLAnchorElement.prototype.click=function(){f.downloads++;};
 ${functions}
 window.setupSave=mode=>{f.mode=mode;f.saves=[];f.patches=[];f.downloads=0;f.owned=true;document.body.replaceChildren();
@@ -237,8 +242,9 @@ window.registrationRace=()=>{closeRecordSync();f.calls=[];f.owned=true;recordApp
 </script>`;
 const server = createServer((req, res) => {
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('content-type', req.url === '/record-sync.mjs' ? 'text/javascript' : 'text/html');
-  res.end(req.url === '/record-sync.mjs' ? moduleBytes : html);
+  const module = { '/record-sync.mjs': moduleBytes, '/device-copy.mjs': deviceCopyBytes }[req.url];
+  res.setHeader('content-type', module ? 'text/javascript' : 'text/html');
+  res.end(module || html);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 let browser, browserVersion = null;
@@ -248,6 +254,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.waitForFunction(() => window.deviceCopyReady);
   await check('native save commits timestamp only after strict true', async () => {
     for (const mode of ['true', 'false', 'undefined', 'throw', 'browser']) {
       await page.evaluate((mode) => window.setupSave(mode), mode);
