@@ -57,7 +57,7 @@ At every kanji the studio’s filter and the line at its foot said 10級, and �
 | <img src="pairs/studio-both-en-before.jpg" width="300" alt="まわる、まわす as the answer for 回る、回す, before"> | <img src="pairs/studio-both-en-after.jpg" width="300" alt="まわる、まわす as the answer for 回る、回す, after"> |
 | まわる、まわす as the answer for 回る、回す                                                                       |                                                                                                                 |
 
-## The kanji Wall is in the menu of every screen (built on its own branch, not in the working version; a reader's three points come first)
+## The kanji Wall is in the menu of every screen (built on its own branch, not in the working version; two small points come first)
 
 The Wall of 5,617 kanji had its row in the menu of one first screen only. Now every menu has it, and one step back returns to the screen it was opened on.
 
