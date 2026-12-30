@@ -1033,7 +1033,7 @@ async function main() {
           if (rule instanceof CSSStyleRule && rule.selectorText.includes(':active')) {
             const transform = rule.style.getPropertyValue('transform').trim();
             const moves = [transform !== 'none' && transform, rule.style.getPropertyValue('translate').trim(), rule.style.getPropertyValue('scale').trim()].filter(Boolean);
-            presses.push({ sheet, selector: rule.selectorText.slice(0, 90), moves: moves.join(' '), opacity: rule.style.getPropertyValue('opacity').trim() });
+            presses.push({ sheet, selector: rule.selectorText.slice(0, 90), moves: moves.join(' '), opacity: rule.style.getPropertyValue('opacity').trim(), unpressed: rule.selectorText.includes(':hover:not(:active)') });
           }
           if (rule.cssRules) walk(rule.cssRules, sheet);
         }
@@ -1052,9 +1052,18 @@ async function main() {
       pressRules.length > 0 && movingPresses.length === 0,
       movingPresses.length ? JSON.stringify(movingPresses.slice(0, 4)) : `${pressRules.length} :active rules read, none moves`,
     );
+    // The two bars answer the finger with the stamp, not with the dim (bars.css, 2026-12-30): a held word of a bar
+    // stands on the stamp's ground and a held station in its frame, both at full strength. So bars.css names an
+    // opacity under :active in exactly two rules, and neither dims a held control: one keeps it at 1, the other is the
+    // pointer's lightening (.58), which holds only while nothing is pressed (:hover:not(:active)).
+    const housePresses = dimPresses.filter((rule) => rule.sheet !== 'bars.css');
+    const barPresses = dimPresses.filter((rule) => rule.sheet === 'bars.css');
+    const barsStayFull = barPresses.length === 2
+      && barPresses.filter((rule) => rule.opacity === '1' && !rule.unpressed).length === 1
+      && barPresses.filter((rule) => rule.opacity === '0.58' && rule.unpressed).length === 1;
     check(
       'one press: exactly one :active rule dims, to .55, and it lives in editorial.css',
-      dimPresses.length === 1 && dimPresses[0].opacity === '0.55' && dimPresses[0].sheet === 'editorial.css',
+      housePresses.length === 1 && housePresses[0].opacity === '0.55' && housePresses[0].sheet === 'editorial.css' && barsStayFull,
       JSON.stringify(dimPresses),
     );
     // a real hold on the control: read it while it is held. A pointer press (mouse down) is what
@@ -1087,13 +1096,13 @@ async function main() {
         await page.waitForTimeout(260);
         const held = await target.evaluate((node) => {
           const style = getComputedStyle(node);
-          return { active: node.matches(':active'), opacity: style.opacity, transform: style.transform };
+          return { active: node.matches(':active'), opacity: style.opacity, transform: style.transform, ground: style.backgroundImage };
         });
         // the finger lifts off to the side: the control is released without being clicked
         await page.mouse.move(2, 2);
         await page.mouse.up();
         await page.waitForTimeout(260);
-        const released = await target.evaluate((node) => ({ active: node.matches(':active'), opacity: getComputedStyle(node).opacity }));
+        const released = await target.evaluate((node) => ({ active: node.matches(':active'), opacity: getComputedStyle(node).opacity, ground: getComputedStyle(node).backgroundImage }));
         return { family, selector, candidate: i, held, released };
       }
       return { family, selector, held: null, released: null, reason: 'no reachable control' };
@@ -1110,9 +1119,12 @@ async function main() {
     pressed.push(await holdSample(pressPage, 'door', '.study-door:visible'));
     const samePress = (sample) => sample.held && sample.held.active && sample.held.opacity === '0.55' && sample.held.transform === 'none'
       && !sample.released.active && sample.released.opacity === '1';
+    // the page's Save stands in the sheet's bar, and a bar stamps: full strength on the stamp's ground while held, none after
+    const stamped = (sample) => sample.held && sample.held.active && sample.held.opacity === '1' && sample.held.transform === 'none'
+      && sample.held.ground.startsWith('linear-gradient(') && !sample.released.active && sample.released.opacity === '1' && sample.released.ground === 'none';
     check(
-      'one press: a held primary button, chip and door all dim to .55 without moving, and let go to 1',
-      pressed.length === 3 && pressed.every(samePress),
+      'one press: a held chip and door dim to .55 without moving and let go to 1; the Save in the bar is stamped at full strength instead and lets go to no stamp',
+      pressed.length === 3 && stamped(pressed[0]) && pressed.slice(1).every(samePress),
       JSON.stringify(pressed),
     );
     await pressContext.close();

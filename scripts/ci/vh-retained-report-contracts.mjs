@@ -351,7 +351,7 @@ export const RETAINED_CASES = Object.freeze({
     "reduced-motion keeps the page's exact short opacity-only crossfade — no dimming layer, no view transition — and removes movement",
     'one press: no :active rule in any loaded stylesheet moves its control (transform, translate or scale)',
     'one press: exactly one :active rule dims, to .55, and it lives in editorial.css',
-    'one press: a held primary button, chip and door all dim to .55 without moving, and let go to 1',
+    'one press: a held chip and door dim to .55 without moving and let go to 1; the Save in the bar is stamped at full strength instead and lets go to no stamp',
     'quiet sheet labels meet 4.5:1 in the sumi world',
     'quiet sheet labels meet 4.5:1 in the shu world',
     'quiet sheet labels meet 4.5:1 in the iwa world',

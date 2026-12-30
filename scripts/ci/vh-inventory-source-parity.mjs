@@ -34,8 +34,12 @@ const PRODUCER_PINS = Object.freeze({
   // 2026-12-30: the quiet labels are measured on the ground painted behind them, the walk waits for the redraw its dial
   // causes and takes the station to Learn, and the Tab row also follows the page's three outside tools (renamed for it).
   // Still 66 rows. Re-pin by the builder that made the change: not yet read by a second reviewer.
+  // 2026-12-30: the two bars answer a press with the stamp, not with the dim (bars.css). The press rows read that: the
+  // house's dim is still the only one, bars.css keeps a held control of a bar at full strength, and the held Save, which
+  // stands in the sheet's bar, is stamped; its row is renamed for it. Still 66 rows. Re-pin by the builder that made the
+  // change: not yet read by a second reviewer.
   [`${P}verify-corridor-accessibility.mjs`]:
-    '24e0949e5602a11117a535cacf115f3cf16bad8e181dbf42eaab401de4d3c710',
+    '104f06cf11e4fac065f44b4580dccc6510e4f641e608ef11f3244d4ee491d8e0',
   // 2026-11-06 (G3): the builder folds the eleven corridor seams back into the standalone document; the recordImports
   // map it declares is unchanged (9 rows) — reviewed re-pin of the producer bytes only
   // 2026-11-10 (pull request #146): the builder also folds device-voice.mjs, which corridor.js has imported since
