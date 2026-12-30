@@ -12,6 +12,7 @@ import {
   RULES,
 } from '../prototypes/corridor/modules/learning-loop.mjs';
 import { compare, rng, runLearner } from './learning-loop-sim.mjs';
+import { fakeDocument } from './support/fake-dom.mjs';
 
 const DAY = 86400000;
 // 電話 and 電車 share 電=デン; a card rests on its reading and its meaning
@@ -769,6 +770,53 @@ it('a sentence that prints the reading beside its word is not asked about that w
   ];
   const host = lessonHost({ wordExamples, lookup: () => ({ r: 'せっそく' }), kataToHira: String });
   expect(host.sentences('拙速').map((s) => s.ja)).toEqual(['それは拙速にすぎる。']);
+});
+
+it('a short reading in brackets beside its word gives it away too, a short sound elsewhere does not', () => {
+  const line = (...cut) => ({ tokens: cut.map((s) => ({ s })), targetOffset: cut.indexOf('丑') });
+  const wordExamples = () => [
+    line('今年', 'は', '丑', '（', 'うし', '）', '年', 'です', '。'),
+    line('うし', '(', '丑', ')', 'の', '日', '。'),
+    line('丑', '《', 'うし', '》', 'の', '年', 'だ', '。'),
+    line('丑', '年', 'の', 'うしろ', 'の', '子', '年', '。'),
+  ];
+  const host = lessonHost({ wordExamples, lookup: () => ({ r: 'うし' }), kataToHira: String });
+  expect(host.sentences('丑').map((s) => s.ja)).toEqual(['丑年のうしろの子年。']);
+});
+
+it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {
+  const text = readFileSync(
+    new URL('../prototypes/corridor/modules/dictionary.mjs', import.meta.url),
+    'utf8',
+  );
+  const source = text.slice(
+    text.indexOf('function appendJapaneseLookup('),
+    text.indexOf('function inlineGloss(rec)'),
+  );
+  const { doc, el } = fakeDocument();
+  const doors = [];
+  const append = vm.runInNewContext(`${source}\nappendJapaneseLookup`, {
+    el,
+    document: doc,
+    Intl,
+    D: { annotationNameReadings: true, kanji: { 人: {} } },
+    japaneseLookupHelpId: () => 'help',
+    phoneticAnnotationRanges: () => [],
+    phoneticAnnotationCandidates: () => [],
+    japaneseLookupAfter: () => '',
+    installProseWordRoving: () => {},
+    proseWordRovers: { get: () => ({ retire: () => {} }) },
+    wordSaveFacts: (token) => ({ node: { t: 'word', id: token.b } }),
+    wordCaptureState: (node) => `state of ${node.t}`,
+    wireReaderWordMenu: (_, door) => doors.push(door),
+  });
+  append(el('p'), '人', { whole: true, kanjiOnly: true });
+  append(el('p'), '人', { whole: true });
+  expect(doors.map((door) => door.save().node)).toEqual([
+    { t: 'kanji', id: '人' },
+    { t: 'word', id: '人' },
+  ]);
+  expect(doors[0].save()).toMatchObject({ held: false, state: 'state of kanji' });
 });
 
 it('an answered sentence is drawn from its source’s own words, so 年 stays ねん there', () => {

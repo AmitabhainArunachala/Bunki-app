@@ -1165,7 +1165,11 @@ let learningRoomHere = null;
 /** A sentence that prints its word's reading beside it (拙速（せっそく）な) answers its own question. */
 const printsReading = ({ ja, at }, id) => {
   const said = kataToHira(lookup(id)?.r || '');
-  return [...said].length > 2 && said !== kataToHira(id) && kataToHira(`${ja.slice(0, at)} ${ja.slice(at + id.length)}`).includes(said);
+  if (!said || said === kataToHira(id)) return false;
+  const [before, after] = [ja.slice(0, at), ja.slice(at + id.length)].map(kataToHira);
+  // a short sound is met by chance (うし in うしろ), so it counts only in brackets: 丑（うし）, うし（丑）
+  const [, inside] = /^[（(《〈［【]([^）)》〉］】]*)/u.exec(after) || [];
+  return inside?.trim() === said || (/[（(《〈［【]$/u.test(before) && before.slice(0, -1).endsWith(said)) || ([...said].length > 2 && `${before} ${after}`.includes(said));
 };
 let otherReadingsHere = null;
 function learningRoom() {

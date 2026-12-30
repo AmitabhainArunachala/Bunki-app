@@ -8,7 +8,7 @@ import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
 import { aiTeachingSubject } from './teacher.mjs';
 import { recordNoteExpected } from './voice.mjs';
-import { wordSaveFacts } from './word-entry.mjs';
+import { wordCaptureState, wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
@@ -1198,7 +1198,8 @@ function appendJapaneseLookup(container, text, context = {}) {
         },
         resolveAnchor: current,
         get entryAvailable() { return !!entry(); },
-        save: () => wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
+        // a lone kanji's door keeps the kanji, as its slip does
+        save: () => context.kanjiOnly ? { g: null, held: false, node: entry(), state: wordCaptureState(entry()), identityHeld: false } : wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
           ...(menuRecord?.seq ? { seq: menuRecord.seq } : {}) }, { record: menuRecord }),
         quickLook: () => { const anchor = current(); if (anchor) void openJapaneseLookup(anchor, segment, around); },
         openEntry: async mode => {
