@@ -294,7 +294,7 @@ export function createLearningRoom(host) {
     return rows;
   }
   /** What became of a miss of this word or kanji made at that moment: 'proved' (since then unaided, on a later day: once
-   * somewhere new, or on three of them), 'back' (right since), or ''. */
+   * somewhere new, or in Review on three of them), 'back' (right since), or ''. */
   function standing(key, at) {
     checkOwner();
     if (!state) return '';

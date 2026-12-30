@@ -590,6 +590,40 @@ describe('a miss that ordinary reviews have made good', () => {
     const broken = [...log.slice(0, -1), review(8, false), review(9), review(15)];
     expect(open(broken, 'word:電話@meaning')).toBe(true);
   });
+  it('is closed by reviews only: one lesson question or drill answered again and again is no review', () => {
+    for (const place of ['plain', 'drill:kanji', 'lesson:first']) {
+      const again = (day, ok = true) =>
+        answer(day, 'word:電話@reading', ok, { place, guess: 0.25 });
+      expect(
+        open([again(0, false), again(1), again(2), again(3), again(9)], 'word:電話@reading'),
+      ).toBe(true);
+      // nor do they make up the third day between two reviews; a wrong one there still starts the count anew
+      const mixed = [
+        review(0),
+        review(3, false),
+        review(4),
+        answer(5, CARD, true, { place }),
+        review(7),
+      ];
+      expect(open([answer(1, CARD, true, { place }), ...mixed])).toBe(true);
+      const wrong = [...mixed.slice(0, 3), answer(5, CARD, false, { place }), review(7), review(9)];
+      expect(open(wrong)).toBe(true);
+    }
+  });
+  it('no review of a word closes a miss of a kanji in it, not even the first review of that word or of another', () => {
+    const DEN = 'kanji:電=デン@reading';
+    const missed = answer(3, DEN, false, { place: '電車' });
+    const other = (day) => answer(day, 'word:電気@card', true, { place: 'review' });
+    expect(open([missed, review(4)], DEN)).toBe(true);
+    expect(
+      open([review(1), missed, review(4), review(5), review(9), other(9), other(12)], DEN),
+    ).toBe(true);
+    // asked for itself somewhere new, or needed in a word asked somewhere new, it is still proved
+    expect(open([missed, review(4), answer(5, DEN, true, { place: '電気' })], DEN)).toBe(false);
+    expect(open([missed, answer(5, 'word:電話@reading', true, { place: 'plain' })], DEN)).toBe(
+      false,
+    );
+  });
   it('comes to the same whatever order the entries arrive in', () => {
     const loop = make();
     const roll = rng(4242);

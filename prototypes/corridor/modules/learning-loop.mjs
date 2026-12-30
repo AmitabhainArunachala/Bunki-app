@@ -9,7 +9,7 @@
  *   3  ask what tells the causes apart      ask: the exercise with the most information for its time
  *   4  the cause has causes of its own      the same step again, one level down
  *   5  mend it and come back                teach → return, to the task that failed first, unless more is likely missing
- *   6  prove it                             later, without help: once somewhere new, or on three days in a row
+ *   6  prove it                             later, without help: once somewhere new, or in review on three days in a row
  *   7  did the teaching work?               only step 6 counts for or against a way of teaching
  *   8  decide better next time              the next decision reads the same log
  *
@@ -20,6 +20,8 @@
  * because time has passed. Forgetting belongs to the scheduler; this file is about causes. Its numbers (RULES) are
  * starting values, not findings. */
 
+/** where every ordinary review takes place (learning-map.mjs) */
+const REVIEW = 'review';
 export const RULES = Object.freeze({
   slip: 0.1, // something known is still missed this often
   start: 0.5, // belief in something never tried, unless the graph says otherwise
@@ -33,7 +35,7 @@ export const RULES = Object.freeze({
   own: 8, // answers after which a learner's own record outweighs the general starting belief
   map: 5, // answers after which what was seen of a kind of link outweighs what the graph says of it
   rest: 3, // failures of one thing in a day before it is left until another day
-  steady: 3, // later days right without help, one after the other, that make a failure good wherever they were
+  steady: 3, // later days right in review without help, one after the other, that make a failure good
   matter: 0.3, // a shared cause counts when at least this much of the task hangs on it
   holds: 0.5, // a whole hangs this much on a part: it vouches for the part, and showing the one shows the other
   consider: 15, // how many difficulties that something can be done about are weighed at once, the newest first
@@ -399,9 +401,9 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     if (lastMiss && dayOf(lastMiss.at) >= day) return false;
     return freshPlace(n, e);
   }
-  /** Or it has simply held: right without help on several later days, one after the other, wherever that was. A review card
-   * asks for the reading and the meaning of its word, so it counts for both. It does not count for a kanji in the word: a
-   * word can be right by heart. */
+  /** Or it has simply held: right in review without help on several later days, one after the other. A review card asks for
+   * the reading and the meaning of its word, so it counts for both. It does not count for a kanji in the word: a word can
+   * be right by heart. Nor does a question with answers to choose from, asked again where it was asked before. */
   function steadyAt(state, n, miss) {
     let last = dayOf(miss.at);
     let days = 0;
@@ -410,7 +412,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const e = state.entries.get(id);
       const day = dayOf(at);
       if (!ok) { days = 0; last = day; }
-      if (!ok || day <= last || e.observedOnly || e.help !== 'none') continue;
+      if (!ok || day <= last || e.place !== REVIEW || e.observedOnly || e.help !== 'none') continue;
       const help = helpWith(state, e.node, at);
       if (help > -Infinity && dayOf(help) >= day) continue;
       last = day;
@@ -429,6 +431,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       if (e.need < R.holds) return false;
       const day = dayOf(e.at);
       if (day <= dayOf(miss.at)) return false;
+      // the learner's own word on a review card says the word was right, not that this part of it was
+      if (state.entries.get(e.id).place === REVIEW && thingOf(e.of) !== thingOf(id)) return false;
       const help = helpWith(state, id, e.at);
       return (help === -Infinity || day > dayOf(help)) && proves(state, state.nodes.get(e.of), state.entries.get(e.id));
     });

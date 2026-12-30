@@ -25,7 +25,7 @@ by itself, in a part of it or in a word that contains it, proves nothing. No bel
 4. If a part fails, treat it the same way, one level down.
 5. Teach only what is missing, then return to the task that failed.
 6. Ask again without help, on a later day, somewhere it has not been met. That closes the difficulty. So do three later
-   days in a row on which it was right without help, wherever that was: this is how an ordinary review closes a miss.
+   days in a row on which it was right in Review without help: this is how ordinary reviews close a miss.
 
 **About the teaching.** There are three ways to teach: read it through, say it first and then look, or see the same
 reading at work in other words. A way is judged only by the first unaided answer on a later day in a new place, never by
@@ -44,8 +44,10 @@ nothing about which is better until each has been tried eight times.
 - What the Speak tutor reports, and an answer in a practice test whose key no person has checked yet, are reasons to ask.
   They never prove that something came back, and never judge a way of teaching. Nearly all of Bunki's tests are of this kind.
 - An answer given on a day its reading was looked at is no proof of the reading.
-- A review card asks for the reading and the meaning of a word, so three good days with it settle both. They settle no
-  kanji in the word: a word can be right by heart.
+- A review card asks for the reading and the meaning of a word, so three good days with it settle both. No review of a word,
+  not even its first, settles a miss of a kanji in it: a word can be right by heart. That kanji is asked for itself, or
+  in a question on a word that needs it.
+- A question with answers to choose from, asked again where it was asked before, settles nothing however often it is right.
 
 ## Where it stands in the app
 
