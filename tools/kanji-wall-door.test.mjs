@@ -211,6 +211,71 @@ describe('the kanji Wall over a screen of Bunki', () => {
     await page.context().close();
   }, 60_000);
 
+  it.each([
+    ['on a phone', { width: 390, height: 844 }],
+    ['in a wide window', { width: 1280, height: 800 }],
+  ])(
+    'an article under it stays where the learner reads, wherever a finger, a wheel or a key begins (%s)',
+    async (_, size) => {
+      const { page } = await open({ go: '?read=wikinews:1403' });
+      await page.setViewportSize(size);
+      await page.locator('#layers-mark').waitFor();
+      const top = () => page.evaluate(() => Math.round(scrollY));
+      const kept = async () => (await readAppRecord(page)).readerPos?.['wikinews:1403'];
+      await until(page, () => (scrollTo(0, 1500), scrollY === 1500)); // the article is still growing
+      await expect.poll(kept, { timeout: 5_000 }).toBe(1500);
+      const glass = await page.context().newCDPSession(page);
+      const touch = (type, ...touchPoints) =>
+        glass.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const push = {
+        async finger({ x, y }) {
+          await touch('touchStart', { x, y });
+          for (let up = 20; up <= 300; up += 20)
+            await touch('touchMove', { x, y: Math.max(2, y - up) });
+          await touch('touchEnd');
+        },
+        async wheel({ x, y }) {
+          await page.mouse.move(x, y);
+          for (let step = 0; step < 5; step += 1) await page.mouse.wheel(0, 300);
+        },
+        async key({ selector }) {
+          await page.locator(`${selector} button:visible`).last().focus();
+          for (const key of ['PageDown', 'End', 'ArrowDown']) await page.keyboard.press(key);
+        },
+      };
+      /** Where the article stands after each kind of push that begins on this part of the glass. */
+      const pushed = async (selector) => {
+        const seen = {};
+        for (const kind of Object.keys(push)) {
+          const box = await page.locator(selector).boundingBox();
+          await push[kind]({ selector, x: box.x + box.width / 2, y: box.y + box.height / 2 });
+          await page.waitForTimeout(250); // what a finger has thrown rolls on
+          seen[kind] = await top();
+        }
+        return seen;
+      };
+      const still = { finger: 1500, wheel: 1500, key: 1500 };
+      await openWall(page);
+      expect(await pushed('#primary-tabs')).toEqual(still);
+      expect(await pushed('#bunki-poster-root .kp-head')).toEqual(still);
+      // the kanji of its words, lifted off the Wall: another head, and nothing there that scrolls by itself
+      await page.evaluate(() => window.__BUNKI_POSTER__.showDetail('海'));
+      await page.locator('#bunki-poster-root [data-el="detail"] [data-rel-lens="words"]').click();
+      await page.locator('#bunki-poster-root[data-elevated="1"] [data-el="elev-bar"]').waitFor();
+      expect(await pushed('#bunki-poster-root [data-el="elev-bar"]')).toEqual(still);
+      expect(await pushed('#primary-tabs')).toEqual(still);
+      while (await page.evaluate(() => document.documentElement.hasAttribute('data-poster-open')))
+        await phoneBack(page).then(() => page.waitForTimeout(200));
+      await page.waitForTimeout(1_200); // the reading place is stored a while after the page has moved
+      expect([await top(), await kept()]).toEqual([1500, 1500]);
+      // and it can be read on
+      await push.wheel({ x: size.width / 2, y: size.height / 2 });
+      await expect.poll(top).toBeGreaterThan(1500);
+      await page.context().close();
+    },
+    90_000,
+  );
+
   it.each(['en', 'ja'])(
     'looks as it does over the sky, on a phone and in a wide window (%s)',
     async (lang) => {
