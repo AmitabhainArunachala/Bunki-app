@@ -34,7 +34,7 @@ export const PARTS = [
     main: 'poster/poster-practice.mjs',
     call: 'practice.open(ch)',
     like: 'poster/poster-app.mjs',
-    not: 'outside the Wall: openPractice(ch), on what mountKanjiPoster gives back; createPosterPractice builds a second sheet',
+    not: 'outside the Wall: open() first, then openPractice(ch), both on what mountKanjiPoster gives back; createPosterPractice builds a second sheet',
   },
   {
     id: 'kanji-page',
@@ -204,7 +204,7 @@ export const PARTS = [
       `${M}voice.mjs`,
       `${M}live-voice-bridge.mjs`,
     ],
-    not: 'createVoiceSeam makes a second voice with its own queue and stop. In a module: activeVoiceLayer(). A sentence: sayLine',
+    not: 'createVoiceSeam makes a second voice with its own queue and stop. A module gets sayWord, or sayLine for a sentence, handed in by corridor.js, as speak.js does; activeVoiceLayer() only stops the voice',
   },
   {
     id: 'read-selection',
