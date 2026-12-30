@@ -1283,4 +1283,19 @@ function syncDriftTheme() {
   }
 }
 
-export { todayScene, dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
+/** One row of the gate's menu: its name, a plain line of what is inside (or a value at its end), a chevron for a door. */
+function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = true } = {}) {
+  const station = el('button', 'nav-station');
+  station.type = 'button';
+  if (id) station.id = id;
+  station.append(el('span', 'nav-station-t', tx(ja, en)));
+  if (sub) station.append(el('span', 'nav-station-sub', tx(...sub)));
+  if (count) station.append(el('span', 'nav-count', String(count)));
+  if (end) station.append(end);
+  if (door) station.append(el('i', 'nav-station-go'));
+  if (sub) station.setAttribute('aria-label', `${tx(ja, en)} — ${tx(...sub)}`);
+  station.addEventListener('click', onClick);
+  return station;
+}
+
+export { navStation, todayScene, dayKey, monthKey, monthLabel, luminance, byNewest, newestDropDay, leadingDropDays, byLeadingDrops, dayAge, dateStamp, readerDateStamp, renderDrift, todayHash, todayRng, todayKanji, todayPartStrokes, todayIsRadical, todaySharedPart, todayLargestPart, todayDueKeys, todayHook, todaySecondsPerCard, todayReadPick, todayLearning, todayPhrases, todayDateline, todayCity, todaySkyWord, todayWhen, todaySkyWhy, notYetMarks, todayRedrawSky, todayPlaceSky, renderTodayWord, renderTodayLine, landOnKeptWords, trayLine, kagamiBand, kagamiNote, kagamiEdge, renderKagami, localDayOrdinal, localMonthKey, depthIdentityMatch, depthIndex, depthNodeOf, depthDot, depthBasisParts, helpByMonth, kagamiKeptReading, startOfDay, trailLastPhrase, roughestThisWeek, syncDriftTheme };
