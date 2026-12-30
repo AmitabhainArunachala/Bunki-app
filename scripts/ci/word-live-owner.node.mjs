@@ -56,6 +56,7 @@ function pressFixture() {
     personalHost: null,
     refreshMountedWord: (s) => paint.push(s),
     standingSlip: () => null,
+    ladderReturning: null, // no word is on its way back into the text
     render: () => assert.fail('whole render'),
     renderLayer: () => assert.fail('layer redraw'),
   });
