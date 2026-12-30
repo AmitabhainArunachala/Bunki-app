@@ -28199,7 +28199,8 @@ function wwWatchPassages(section, tries) {
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
     // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
     if (section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
-        (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor))) {
+        (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor)) ||
+        S.stack.some((page) => section.contains(ladderPages.get(page)?.anchor ?? null))) { // Back puts its slip on this plate
       wwWatchPassages(section, tries + 1);
       return;
     }
@@ -38406,8 +38407,9 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   }
   const live = document.getElementById('sheet');
   // A sheet refresh replaces the example token that anchors its popup.
-  // Keep both in place while the learner reads or chooses where to save.
-  if (standingSlip() && live?.contains(miniAnchor)) {
+  // Keep both in place while the learner reads or chooses where to save,
+  // and on the way back to that token, just before its popup stands again.
+  if ((standingSlip() && live?.contains(miniAnchor)) || live?.contains(ladderReturning?.anchor ?? null)) {
     deferredWordSheetRefreshNode = node;
     return;
   }
@@ -43433,7 +43435,7 @@ function recede({ all = false, viaRender = false, instant = false } = {}) {
     }
     if (origin?.anchor.isConnected && !all) {
       ladderCleanupGeneration++;
-      ladderVisit = origin;
+      ladderVisit = ladderReturning = origin; // a kept page's word stands in the document only now
       origin.restoreNext = true;
       origin.rung = origin.anchor.dataset.ladderRung = 'stage';
       origin.openStage({ restore: true, demo: origin.demo });

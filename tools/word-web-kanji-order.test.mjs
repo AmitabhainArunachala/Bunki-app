@@ -54,6 +54,8 @@ test('a late example cannot replace a word under a finger before its hold commit
     D: { exampleDesk: { ready: () => true } },
     sealStrip: null,
     sealPending: null,
+    S: { stack: [] },
+    ladderPages: new WeakMap(),
     wwPassages: () => [{}],
     renderWordWeb: () => ({}),
   });
@@ -71,6 +73,44 @@ test('a late example cannot replace a word under a finger before its hold commit
   expect(section.isConnected).toBe(true);
   touch('pointercancel');
   timers.get(1800)();
+  expect(section.isConnected).toBe(false);
+});
+
+test('a late example waits while the page of a word on the plate stands over it, and comes after Back', () => {
+  const anchor = {},
+    page = { t: 'word', id: '元気' },
+    timers = [];
+  const section = {
+    isConnected: true,
+    classList: { contains: () => false },
+    contains: (node) => node === anchor,
+    dataset: { wwCentre: 'word:元気' },
+    querySelector: () => null,
+    replaceWith: () => {
+      section.isConnected = false;
+    },
+  };
+  const S = { stack: [page] };
+  const host = vm.createContext({
+    window: new EventTarget(),
+    document: { activeElement: null, getElementById: () => null },
+    setTimeout: (callback) => timers.push(callback),
+    wwTrail: () => [{ type: 'word', key: '元気' }],
+    D: { exampleDesk: { ready: () => true } },
+    sealStrip: null,
+    sealPending: null,
+    S,
+    ladderPages: new WeakMap([[page, { anchor }]]),
+    wwPassages: () => [{}],
+    renderWordWeb: () => ({}),
+  });
+  vm.runInContext(corridorDeclarations('modules/return.mjs', ['replaceWordWeb']), host);
+  vm.runInContext(corridorDeclarations('corridor.js', ['wwWatchPassages']), host);
+  host.wwWatchPassages(section, 0);
+  timers.shift()();
+  expect(section.isConnected).toBe(true);
+  S.stack = [];
+  timers.shift()();
   expect(section.isConnected).toBe(false);
 });
 
