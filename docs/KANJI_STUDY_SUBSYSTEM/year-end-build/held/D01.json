@@ -1,0 +1,8 @@
+{
+  "row": "D01",
+  "surface": "Bunki's own menu, on every screen that has it (the SRS Study Room has none): the row 'The Kanji Wall' (漢字一覧表) stands there always, no longer on one first screen only.",
+  "data": "The Wall's own kanji, as before: the app's kanji and word files and sky/star7/wall.json, all loaded only when the row is pressed. No data file changed.",
+  "action": "Open the menu, press the row, look at the Wall; its way out, Escape or the phone's Back leads back to the room the menu was opened in. A word or kanji page that stood open there is closed first, as at the menu's other doors.",
+  "record": "Nothing is written. Everything the page stores (13 entries, the study database included) was read before and after a visit and was the same.",
+  "test": "tools/kanji-wall-door.test.mjs, prototypes/corridor/tools/gate-everywhere.test.mjs and tools/back-one-step.test.mjs"
+}

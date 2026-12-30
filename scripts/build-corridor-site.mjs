@@ -185,6 +185,7 @@ try {
     'modules/word-art.mjs',
     'modules/kanji-in-word.mjs',
     'modules/study-doors.mjs',
+    'modules/kanji-doors.mjs',
     'modules/kanji-example-words.mjs',
     'modules/example-compounds.mjs',
     'reading-controller.mjs',

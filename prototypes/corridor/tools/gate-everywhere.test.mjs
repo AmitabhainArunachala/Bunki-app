@@ -235,7 +235,7 @@ test('the gate opens the same menu over an article, and closing it keeps the pla
   const menu = await page.evaluate(() => ({
     expanded: document.getElementById('bar-gate').getAttribute('aria-expanded'),
     label: document.getElementById('bar-gate').getAttribute('aria-label'),
-    controls: ['#nav-search-door', '#nav-review', '#gate-menu .nav-dojo', '#gate-menu .bubble-sensei', '#nav-look']
+    controls: ['#nav-search-door', '#nav-wall', '#nav-review', '#gate-menu .nav-dojo', '#gate-menu .bubble-sensei', '#nav-look']
       .filter((sel) => document.querySelector(sel)?.getClientRects().length),
     rows: [...document.querySelectorAll('#gate-menu .gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')),
     current: document.querySelector('#gate-menu .nav-station[aria-current="page"]')?.id,
@@ -246,10 +246,10 @@ test('the gate opens the same menu over an article, and closing it keeps the pla
   }));
   assert.equal(menu.expanded, 'true');
   assert.match(menu.label, /close navigation/);
-  assert.deepEqual(menu.controls, ['#nav-search-door', '#nav-review', '#gate-menu .nav-dojo', '#gate-menu .bubble-sensei', '#nav-look']);
-  // one panel: Review, Focus, Tutor and the look; over a room the tabs name the five places and the menu does not
+  assert.deepEqual(menu.controls, ['#nav-search-door', '#nav-wall', '#nav-review', '#gate-menu .nav-dojo', '#gate-menu .bubble-sensei', '#nav-look']);
+  // one panel: the kanji Wall, Review, Focus, Tutor and the look; over a room the tabs name the five places and the menu does not
   // repeat them, nor the language the bar's EN holds (lean pass, 2026-11-22); nothing loose in the corners
-  assert.deepEqual(menu.rows, ['nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look']);
+  assert.deepEqual(menu.rows, ['nav-wall', 'nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look']);
   assert.equal(menu.current, undefined, 'the tabs mark the place you are in');
   assert.equal(menu.loose, 0);
   assert.equal(menu.langs, 1, 'one #lang on the screen');
@@ -312,14 +312,14 @@ test('the menu is one panel: at most 560 px and centred in the window on a wide 
   }
   // the first screen's gate opens the same panel, and the same keys close it.
   // Because the sky hides the footer tabs while the gate menu stands open (N1 / KEEP row 43),
-  // the six named rooms (the SRS Study Room among them since 2026-12-19) stand in the sky panel alongside the four
-  // doors; over-room panels above keep four rows.
+  // the six named rooms (the SRS Study Room among them since 2026-12-19) stand in the sky panel alongside the five
+  // doors; over-room panels above keep five rows.
   const { page } = await open(PHONE, '');
   await page.locator('#ginga-symbol').tap();
   await page.locator('.gate-panel').waitFor();
   const sky = await page.evaluate(() => ({
     rows: [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')),
-    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look']
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-wall', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look']
       .filter((sel) => document.querySelector(sel)?.getClientRects().length),
     loose: document.querySelectorAll('#app .corner-bubble').length,
     shelf: !!document.querySelector('.gate-panel #nav-read.bubble-shelf'),
@@ -327,8 +327,8 @@ test('the menu is one panel: at most 560 px and centred in the window on a wide 
     current: document.querySelector('.gate-panel .nav-station[aria-current="page"]')?.id,
   }));
   assert.deepEqual(sky, {
-    rows: ['nav-today', 'nav-study-room', 'nav-read', 'nav-learn', 'nav-words', 'nav-me', 'nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look'],
-    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look'],
+    rows: ['nav-today', 'nav-study-room', 'nav-read', 'nav-learn', 'nav-words', 'nav-me', 'nav-wall', 'nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look'],
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-wall', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look'],
     loose: 0,
     shelf: true,
     langRow: 0,
@@ -524,7 +524,7 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')));
     // the SRS Study Room is a place of its own after Review (John, 2026-12-19)
     assert.deepEqual(rows, ['nav-review', 'nav-study-room', 'nav-bookshelf', 'nav-dictionary', 'nav-tests', 'nav-progress',
-      'nav-dojo', 'bubble-sensei', 'nav-look'], `${device}: the places, then the doors that are not places`);
+      'nav-wall', 'nav-dojo', 'bubble-sensei', 'nav-look'], `${device}: the places, then the doors that are not places`);
     assert.equal(await page.locator('#app .corner-bubble').count(), 0, `${device}: nothing loose in the corners`);
     await page.keyboard.press('Escape');
     await page.locator('.gate-panel').waitFor({ state: 'detached' });

@@ -239,7 +239,7 @@ export async function mountKanjiPoster(host) {
     drill: null,
     huntSavedState: null,
     returnSnapshot: null,       // Exact Wall snapshot saved before opening word/kanji entry, Living World, or 筆
-    pendingEntryReturn: false,  // Auto-restore Wall when learner returns to drift from an entry opened from the Wall
+    homeView: 'drift',          // The screen of Bunki the Wall stands over: closing the Wall shows that screen again
     wordFocus: null,            // Whole-word focus: { word, reading, meaning, chars[] } (never split into a kanji)
     skyVisit: null,             // The one accepted Sky handoff whose return may restore this Wall
     wallEpoch: 0,               // Invalidates deferred camera/enrich work after a newer open or close
@@ -269,7 +269,7 @@ export async function mountKanjiPoster(host) {
       <div class="kp-bar">
         <div class="kp-wing-l">
           <button type="button" class="kp-back" data-act="close" title="Return to Bunki Living Sky (Esc)">
-            <span>←</span><span class="kp-back-k" lang="ja">宙</span><span>Sky</span>
+            <span>←</span><span class="kp-back-k" lang="ja" data-el="out-mark">宙</span><span data-el="out-name">Sky</span>
           </button>
 
           <div class="kp-brand">
@@ -918,18 +918,12 @@ export async function mountKanjiPoster(host) {
     clearWordFocusDom();
   }
 
-  // Watch Corridor's #sheet lifecycle ONLY while returning from a Wall-opened word/kanji entry (0 idle overhead!)
-  let entryReturnObs = null;
-  function stopEntryReturnWatch() {
-    if (entryReturnObs) { entryReturnObs.disconnect(); entryReturnObs = null; }
-  }
+  /** The page of a kanji or a word lies over the Wall. The host opens the Wall again, as it was, when a learner steps back
+   * out of that page (`open({ restoreSnapshot: true })`); whoever leaves it by another door goes where that door leads. */
   function openEntryWithReturn(kind, id) {
     if (!id) return false;
-    stopEntryReturnWatch();
     const openEntry = host.openEntry;
     if (typeof openEntry !== 'function') {
-      stopEntryReturnWatch();
-      state.pendingEntryReturn = false;
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry is unavailable here. The wall is unchanged.'
         : 'この入口はここでは開けません。壁はそのままです。');
@@ -943,31 +937,13 @@ export async function mountKanjiPoster(host) {
       result = false;
     }
     if (result === false) {
-      stopEntryReturnWatch();
-      state.pendingEntryReturn = false;
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry could not open. The wall is unchanged.'
         : 'この入口を開けませんでした。壁はそのままです。');
       return false;
     }
     state.returnSnapshot = snap;
-    state.pendingEntryReturn = true;
     close({ preserveReturn: true });
-    stopEntryReturnWatch();
-    let sawSheet = Boolean(document.getElementById('sheet'));
-    const checkSheet = () => {
-      if (!state.pendingEntryReturn) { stopEntryReturnWatch(); return; }
-      const hasSheet = Boolean(document.getElementById('sheet'));
-      if (hasSheet) sawSheet = true;
-      else if (sawSheet && document.body.dataset.view === 'drift' && !state.open) {
-        stopEntryReturnWatch();
-        state.pendingEntryReturn = false;
-        open({ restoreSnapshot: true });
-      }
-    };
-    entryReturnObs = new MutationObserver(checkSheet);
-    entryReturnObs.observe(document.body, { childList: true, subtree: true });
-    setTimeout(checkSheet, 60);
     return true;
   }
 
@@ -1092,7 +1068,8 @@ export async function mountKanjiPoster(host) {
   // One capability-aware Sky handoff. Only an explicit `true` may close this Wall.
   function trySkyVisit(kind, payload, reading) {
     const english = document.body.classList.contains('ui-bi');
-    const api = window.__SKY__;
+    // over another screen of Bunki the sky is not in sight, so there is nothing to fly to
+    const api = state.homeView === 'drift' ? window.__SKY__ : null;
     const openFn = kind === 'word' ? api?.openWord : api?.openKanji;
     if (typeof openFn !== 'function') {
       setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。壁はそのままです。');
@@ -2920,7 +2897,7 @@ export async function mountKanjiPoster(host) {
     skyBtn.className = 'kp-wf-btn kp-wf-sky';
     skyBtn.dataset.act = 'open-word-in-sky';
     skyBtn.textContent = english ? 'Open in Sky' : '宙で開く';
-    skyBtn.disabled = typeof window.__SKY__?.openWord !== 'function';
+    skyBtn.disabled = state.homeView !== 'drift' || typeof window.__SKY__?.openWord !== 'function';
     skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
     const pageBtn = document.createElement('button');
     pageBtn.type = 'button';
@@ -3303,7 +3280,7 @@ export async function mountKanjiPoster(host) {
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
-      skyBtn.disabled = !inSky || typeof window.__SKY__?.openKanji !== 'function';
+      skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof window.__SKY__?.openKanji !== 'function';
       skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
       skyBtn.style.opacity = skyBtn.disabled ? '0.45' : '';
       skyBtn.title = skyBtn.disabled ? 'Sky is unavailable for this entry' : 'Fly to this kanji in Bunki Living Sky';
@@ -4108,6 +4085,8 @@ export async function mountKanjiPoster(host) {
   document.addEventListener('click', (e) => {
     // HARD GUARD: zero DOM / canvas overhead when Poster is closed!
     if (!state.open) return;
+    // The tabs stay in sight under the Wall. A press on the one it stands over changes no view, so it is heard here.
+    if (e.target?.closest?.('#primary-tabs')) { close(); return; }
     const path = e.composedPath ? e.composedPath() : [];
     const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
@@ -4197,21 +4176,13 @@ export async function mountKanjiPoster(host) {
     }
   });
 
-  // Sync automatically if user switches theme seal (藍) or navigates between Wall and an opened kanji/word entry!
-  let lastView = document.body.dataset.view || '';
+  // Sync automatically if user switches theme seal (藍); a learner who goes to another screen leaves the Wall.
   const obs = new MutationObserver(() => {
-    const curView = document.body.dataset.view || '';
-    if (state.open && curView !== 'drift') {
-      close({ preserveReturn: state.pendingEntryReturn });
-    } else if (!state.open && state.pendingEntryReturn && lastView && lastView !== 'drift' && curView === 'drift') {
-      state.pendingEntryReturn = false;
-      open({ restoreSnapshot: true });
-    } else if (state.open) {
-      const p = syncPaperDom();
-      canvasEngine.setPaper(p);
-      renderPoster({ animate: false });
-    }
-    lastView = curView;
+    if (!state.open) return;
+    if ((document.body.dataset.view || '') !== state.homeView) return close();
+    const p = syncPaperDom();
+    canvasEngine.setPaper(p);
+    renderPoster({ animate: false });
   });
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
@@ -4228,9 +4199,18 @@ export async function mountKanjiPoster(host) {
     state.wallEpoch = epoch;
     state.skyVisit = null;
     state.open = true;
-    state.pendingEntryReturn = false;
     const restoring = Boolean(opts.restoreSnapshot && state.returnSnapshot);
     const restoreSnap = restoring ? state.returnSnapshot : null;
+    state.homeView = document.body.dataset.view || 'drift';
+    // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
+    const sky = state.homeView === 'drift';
+    const english = document.body.classList.contains('ui-bi');
+    el('out-mark')?.classList.toggle('is-hidden', !sky);
+    const out = el('out-name');
+    if (out) out.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
+    out?.classList.toggle('kp-back-k', !sky && !english); // kanji that can be pressed, as large as the mark in its place
+    out?.parentElement?.setAttribute('title', sky ? 'Return to Bunki Living Sky (Esc)'
+      : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
     if (!restoring) {
       onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
       state.wordFocus = null;
@@ -4276,11 +4256,7 @@ export async function mountKanjiPoster(host) {
     state.skyVisit = null;
     state.wordFocus = null;
     state.open = false;
-    if (!preserveReturn) {
-      onWallExit = null;
-      state.pendingEntryReturn = false;
-      stopEntryReturnWatch();
-    }
+    if (!preserveReturn) onWallExit = null;
     state.drill = null;
     state.gatherOpen = false;
     // Pause canvas & free offscreen cache FIRST so silent resets spawn ZERO rAF loops!
@@ -4323,9 +4299,15 @@ export async function mountKanjiPoster(host) {
   mountedPoster = {
     open,
     close,
+    /** The phone's Back while the Wall is open: one step, the one Escape takes. False when there is nothing here to fold:
+     * the Wall is not open, or the writing room lies over it and has a way out of its own. */
+    back() {
+      if (!state.open || document.getElementById('stroke-page')) return false;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      return true;
+    },
     discardVisit() {
-      if (state.open || state.pendingEntryReturn || state.skyVisit || radicalVisit) close();
-      stopEntryReturnWatch();
+      if (state.open || state.skyVisit || radicalVisit) close();
       state.returnSnapshot = null;
     },
     isOpen: () => state.open,

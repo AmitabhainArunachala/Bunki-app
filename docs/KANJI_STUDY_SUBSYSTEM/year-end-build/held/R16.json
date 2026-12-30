@@ -1,0 +1,8 @@
+{
+  "row": "R16",
+  "surface": "The writing room, a sheet of its own over a kanji page (its stroke-order button) and over the Wall (the brush sign in a kanji's panel).",
+  "data": "None. It is about the way out: the room's own Back, Escape, and the phone's Back.",
+  "action": "One step leaves the writing room and returns to where it was opened from. No empty sheet comes back behind it.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/R16.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}

@@ -60,6 +60,7 @@ function app(view = 'drift') {
   let pressed = true;
   let listener = () => {};
   let dialog = null;
+  let wall = 0; // the steps the kanji Wall still has to fold; 0 when it is not open
   let whileDrawing = null;
   let changed = () => {};
   const watched = [];
@@ -153,10 +154,18 @@ function app(view = 'drift') {
       contains: () => false,
       getElementById: () => null,
       removeEventListener() {},
-      querySelector: () => dialog,
+      querySelector: (what) =>
+        dialog ?? (wall && what.includes('html[data-poster-open]') ? 'the open Wall' : null),
       querySelectorAll: () => (dialog ? [dialog] : []),
     },
     openDialogs: () => (dialog ? [dialog] : []),
+    mountedWall: {
+      back() {
+        if (!wall) return false;
+        ui.wall(wall - 1);
+        return true;
+      },
+    },
     history: {
       get state() {
         return entries[at].state ?? null;
@@ -246,6 +255,17 @@ function app(view = 'drift') {
         changed([{ target: { nodeName: 'DIALOG' }, addedNodes: [], removedNodes: [] }]);
       settle();
     },
+    /** the kanji Wall opens over the screen, or folds a step: the page is told by the mark on its root */
+    wall(steps) {
+      wall = steps;
+      if (
+        watched.some(
+          ([on, what]) => on === 'html' && what.attributeFilter?.includes('data-poster-open'),
+        )
+      )
+        changed([{ target: { nodeName: 'HTML' }, addedNodes: [], removedNodes: [] }]);
+    },
+    wallSteps: () => wall,
     /** the page is so busy that its own step onto the entry is given up, and arrives after all; the last press is fresh */
     late() {
       pressed = true;
@@ -488,6 +508,38 @@ describe('the one history entry', () => {
       }
       expect(ui.back()).toBe('out of the app');
     }
+  });
+});
+
+describe('the kanji Wall over a screen', () => {
+  it('folds a step at each Back and leaves the screen under it alone', () => {
+    for (const [room, depth] of [
+      ['dojo', 0],
+      ['drift', 0],
+      ['drift', 2],
+    ]) {
+      const ui = app();
+      const surfaced = [];
+      ui.window.bunkiDriftSurface = () => surfaced.push('up');
+      if (room !== 'drift') ui.tab(room);
+      ui.press(`S.driftDepth = ${depth}; syncWalkSentinel()`);
+      ui.wall(2); // a chosen kanji lies on the Wall
+      ui.settle();
+      expect([ui.back(), ui.wallSteps()]).toEqual([room, 1]);
+      expect([ui.back(), ui.wallSteps()]).toEqual([room, 0]);
+      expect(surfaced).toEqual([]);
+      if (depth) ui.press('S.driftDepth = 0; syncWalkSentinel()');
+      if (room !== 'drift') expect(ui.back()).toBe('drift');
+      expect(ui.back()).toBe('out of the app');
+    }
+  });
+
+  it('is closed by the first Back on the old front door too, which has no step of its own', () => {
+    const ui = app('entry');
+    ui.wall(1);
+    ui.settle();
+    expect([ui.back(), ui.wallSteps()]).toEqual(['entry', 0]);
+    expect(ui.back()).toBe('out of the app');
   });
 });
 
