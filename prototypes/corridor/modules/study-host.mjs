@@ -10,7 +10,7 @@ import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { lessonWord, sameSense } from './word-guide.mjs';
-import { GRAMMARS } from './worlds.mjs';
+import { GRAMMARS, joyoOnNote } from './worlds.mjs';
 import { lessonKanji } from '../data/share_alike/kanji-labels.mjs';
 
 function sharedStudyActive() {
@@ -497,6 +497,40 @@ function reviewKanjiReadings(item) {
   const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
   const all = [...new Set([...(display?.on || []), ...(display?.kun || [])])];
   return { all, one: display?.readingsState === 'complete' && all.length === 1 && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(all[0]) ? all[0] : '' };
+}
+
+/** The two lines of readings on the back of a kanji card, with what is said about them. */
+function kanjiReadingLines(item) {
+      const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
+      const lesson = D.kanji[item.id] || {};
+      const readings = el('div', 'review-reading');
+      readings.dataset.kanjiReadings = display?.readingsState || 'listed';
+      for (const [kind, label] of [['on', tx('音読み', 'On readings')], ['kun', tx('訓読み', 'Kun readings')]]) {
+        const selected = display?.[kind === 'on' ? 'lessonOn' : 'lessonKun'] || lesson[kind] || [];
+        const line = el('p', 'review-kanji-readings');
+        line.append(el('span', 'sense-pos', label + ' · '));
+        for (const [i, reading] of (display?.[kind] || []).entries()) {
+          if (i) line.append(document.createTextNode(' · '));
+          const value = el('span', 'review-kanji-reading', reading);
+          value.dataset.reading = reading;
+          value.lang = 'ja';
+          if (selected.includes(reading)) {
+            value.dataset.lessonSelection = 'true';
+            value.append(el('small', 'sense-pos', tx('（レッスン）', ' (lesson)')));
+          }
+          if (display?.officialReadings?.includes(reading)) value.append(document.createTextNode('*'));
+          line.append(value);
+        }
+        readings.append(line);
+      }
+      if (readings.querySelector('[data-lesson-selection]')) readings.append(el('p', 'sense-pos review-kanji-note', tx('「レッスン」は、このレッスンで扱う読みです。', '“Lesson” marks the readings selected for this lesson.')));
+      if (display?.officialReadings?.length) readings.append(el('p', 'sense-pos review-kanji-note', tx('＊ 常用漢字表にある読み。', '* Reading supplied by the Jōyō Kanji Table.')));
+      const tableStatus = joyoOnNote(item.id, display?.on, 'p', 'sense-pos review-kanji-note');
+      if (tableStatus) readings.append(tableStatus);
+      if (display?.readingsState !== 'complete') readings.append(el('p', 'sense-pos review-kanji-status', display?.readingsState === 'pending'
+        ? tx('全ての読みを読み込み中…', 'Loading the complete reading set…')
+        : tx('全ての読みは現在表示できません。確認できる読みを表示しています。', 'The complete reading set is unavailable. Showing the available readings.')));
+      return readings;
 }
 
 function reviewCardBack(item, answer = null) {
@@ -1323,4 +1357,4 @@ function renderDeckTable(main, today) {
   }
   main.append(table);
 }
-export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, kanjiReadingLines, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
