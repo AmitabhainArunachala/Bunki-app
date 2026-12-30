@@ -231,6 +231,16 @@ export const ROWS = Object.freeze([
     land: { see: '[data-pref="mode:choice"]' },
   },
   {
+    id: 'drill-honest',
+    ja: '壁の読み練習が、答えを先に見せません',
+    en: 'The Wall’s reading drill no longer gives the answer away',
+    lineJa: '壁を10級などにしぼって「Drill Slice ▶」を押すと、読みの練習が始まります。前は「力」の下に、答えの「ちから」が出ていました。もう出ません。一度まちがえた字は、正解の数に入らなくなりました。',
+    lineEn: 'Narrow the Wall to a level such as 10級 and press “Drill Slice ▶”. The line under 力 used to say ちから, which is the answer. It no longer does, and a kanji you miss first no longer counts as right.',
+    go: '?skydir=star7&pl=drill-honest',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
+  {
     id: 'wall-level',
     ja: 'あなたのレベルで開く漢字の壁',
     en: 'The kanji Wall at your level',
@@ -563,15 +573,5 @@ export const ROWS = Object.freeze([
     go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD&pl=added-words',
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
-  },
-  {
-    id: 'drill-honest',
-    ja: '壁の読み練習が、答えを先に見せません',
-    en: 'The Wall’s reading drill no longer gives the answer away',
-    lineJa: '壁を10級などにしぼって「Drill Slice ▶」を押すと、読みの練習が始まります。前は「力」の下に、答えの「ちから」が出ていました。もう出ません。一度まちがえた字は、正解の数に入らなくなりました。',
-    lineEn: 'Narrow the Wall to a level such as 10級 and press “Drill Slice ▶”. The line under 力 used to say ちから, which is the answer. It no longer does, and a kanji you miss first no longer counts as right.',
-    go: '?skydir=star7&pl=drill-honest',
-    arrive: { open: 'wall' },
-    land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
 ]);
