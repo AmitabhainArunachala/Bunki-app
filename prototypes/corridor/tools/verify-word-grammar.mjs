@@ -2360,6 +2360,7 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
       const back=page.locator('#back');assert.equal(await back.count(),1,'the room chrome Back control');
       await back.click();await page.waitForFunction(()=>document.body.dataset.view==='shelf');
     }
+    let asking=null;
     const cancelled=await sourceFacts(),cancelledFocus=await focusFacts();
     phase='release';release();
     const finishDeadline=Date.now()+10000;while(!finished.length&&Date.now()<finishDeadline)await delay(25);
@@ -2373,6 +2374,12 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
       const otherText=await other.evaluate(n=>n.dataset.lookupText);
       const newest=menus.length===1&&witness.mounted.length===1&&menus[0].includes(otherText)&&!menus[0].includes(before.text);
       emit('menu.newest-only','overlapping preparations mount only the newest request, never the superseded word',newest,{menus,witness,first:before.text,other:otherText,requests,finished});
+      asking=await readAppRecord(page);
+      if(newest){
+        await page.locator('#seal-strip[data-mode="choose"] #seal-strip-review').click();
+        await page.locator('#seal-strip[data-mode="placed"]').waitFor({timeout:5000});
+      }
+      await delay(900);
       await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('seal-strip'));
     }else{
       const sameRoom=kind!=='room'?cancelled.view==='reader'&&cancelled.connected&&!cancelled.inert&&cancelled.scrollY===before.scrollY&&(kind!=='escape'||cancelled.focused):cancelled.view==='shelf';
@@ -2384,14 +2391,16 @@ async function g6PendingMenuCancel(page,{context,emit,kind}){
     }
     const recordAfter=await readAppRecord(page);
     if(kind==='overlap'){
-      // G5 · a completed hold keeps its word (hold = seal): the newest hold's word is kept once, the superseded word never,
-      // and nothing but the keep's own roots (taken, its deepWords snapshot) changes
+      // SAVE (2026-11-11): the strip asks first and nothing is kept meanwhile. Review, picked, keeps the newest hold's word
+      // once, the superseded word never, and nothing but the keep's own roots (taken, its deepWords snapshot) changes
       const otherText=await other.evaluate(n=>n.dataset.lookupText);
       const added=recordAfter.taken.filter(row=>!recordBefore.taken.some(old=>old.t===row.t&&old.id===row.id));
       const changed=[...new Set([...Object.keys(recordBefore),...Object.keys(recordAfter)])].filter(key=>JSON.stringify(recordBefore[key])!==JSON.stringify(recordAfter[key]));
       const keptNewest=added.length===1&&added[0].t==='word'&&(added[0].label===otherText||added[0].id===otherText)&&
         !added.some(row=>row.label===before.text||row.id===before.text)&&changed.every(key=>['taken','deepWords'].includes(key));
-      emit('menu.no-record-work','overlapping holds keep only the newest word, once, and never the superseded one',keptNewest,{before:recordBefore,after:recordAfter,added,changed});
+      const keptWhileAsking=JSON.stringify(asking)!==JSON.stringify(recordBefore);
+      emit('menu.no-record-work','overlapping holds keep nothing while the strip asks, then only the newest word, once, and never the superseded one',
+        keptNewest&&!keptWhileAsking,{added,changed,keptWhileAsking,before:recordBefore,after:recordAfter});
     }else emit('menu.no-record-work','opening and cancelling the pending hold write no record',JSON.stringify(recordBefore)===JSON.stringify(recordAfter),{before:recordBefore,after:recordAfter});
   }finally{
     release();context.off('requestfinished',onFinished);
