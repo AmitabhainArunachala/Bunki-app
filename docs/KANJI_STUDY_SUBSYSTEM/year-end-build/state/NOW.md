@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 18:20 UTC (31 December, 03:20 Japan time). This page is rewritten every round.
+Written 30 December 2026, 18:22 UTC (31 December, 03:22 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -11,9 +11,10 @@ Written 30 December 2026, 18:20 UTC (31 December, 03:20 Japan time). This page i
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
   since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 it should be 13; it is being measured.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00).
-- **At the gate, both as drafts:** #409 `landing-check` (36785271e, checks alone: G04, L02, L03; lands first) and #408 `studio-true` (e03a5cd75; R03, R04 and L03's sentence). Their rounds began at 18:18 and 18:20 UTC.
-- **Three finished repairs may go on** (the coordinator's word, 18:03 UTC): they are no new building, so the stop does not hit them. The third is `failing-scripts` (T03, 04166ad84): it goes up as a draft when #408's round is green, and lands last.
-  The coordinator marks them ready and lands them only with the word of the session that gives it for repairs, which it has asked. The last heads must be up by 21:00 UTC. #409 and #408 should be ready by 20:00, so that a finding can still be repaired.
+- **At the gate, both marked ready by the coordinator at 18:22 UTC:** #409 `landing-check` (36785271e, checks alone: G04, L02, L03; lands first) and #408 `studio-true` (e03a5cd75; R03, R04 and L03's sentence). The word for repairs is
+  there for both (18:20 UTC). What is missing: the checks of both heads, the two readings of Codex and Devin, and a written answer to each finding. A second push only after a word to the coordinator, at the latest at 21:00 UTC.
+- **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
+  them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is won with #408 and pinned later:** its paper row waits until the repaired check of #409 is in `next`.
 - **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is 246be281b now, with #405 and
   the repairs of other sessions, and knows 390 unit test files, so the next change that adds one pins 391.
@@ -31,7 +32,7 @@ Written 30 December 2026, 18:20 UTC (31 December, 03:20 Japan time). This page i
   | `kanji-finder-levels` | 08b3de572 | L01, with `kanji-level-list` | 6,554 unit tests, L01 true | eight browser files, walk, a reader, pictures |
   | `kanji-review-card` | 607ec8b4f | R12a–c | whole loop, a reader | WebKit |
   | `kanji-papers` | ecd5e690e | P01, L04 | short list, a reader | today's `next`, short check |
-  | `kanji-failing-scripts` | 04166ad84 | T03 | short list, a reader | short check on today's `next` (running) |
+  | `kanji-failing-scripts` | 04166ad84 | T03 | short list, a reader | the first change of January; take in `next`, short check |
   | `kanji-wall-phone` | adf5ee09d | R13 | whole loop, a reader on an earlier head | the reader on the repairs, WebKit |
   | `kanji-wall-japanese` | 007aa0450 | R14 | short list, a reader on an earlier head | the reader on the repairs, whole loop, WebKit |
   | `kanji-level-view` | 142606952 | L02 | node tests | walls, lint, browser tests |

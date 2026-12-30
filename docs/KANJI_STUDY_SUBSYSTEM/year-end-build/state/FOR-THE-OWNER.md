@@ -56,6 +56,8 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    for repairs: the writing studio (#408, three rows), three checks of the scoreboard (#409), and seven old test programs (one row). They land only with that word. **29 rows are left on the branches and wait for
    yours.** The question in one sentence: may the other finished kanji changes go up for landing, one after the other, beginning with the way to the Kanji Wall from every page, and nothing else be built?
 
+   At 18:22 UTC the word for repairs came for #408 and #409. The seven old test programs wait and are the first change of January.
+
 5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
    says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
    took in the newest `next` and pushed again. Devin read every line of the change itself, but not the commit that landed. The coordinator landed it on that ground and says so in the landing. By its own words the row is
