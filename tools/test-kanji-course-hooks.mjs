@@ -199,12 +199,10 @@ function harness({ learner = record() } = {}) {
     navigationReturns: [],
     kanjiCourse: null,
     lessonsDone: learner.lessonsDone,
-    taken: learner.taken,
   });
   Object.assign(context, {
     el: (tag, cls, text) => new Element(tag, cls, text),
-    ...{ courseUnitFoot, courseUnitScore, learningEnrollmentPending: new Set() },
-    savedItemNeedsStart: (row) => !Number.isFinite(row.started),
+    ...{ courseUnitFoot, courseUnitScore },
     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
     tx: (_ja, en) => en,
     document: {
