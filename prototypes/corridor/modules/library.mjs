@@ -2,7 +2,7 @@
 import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readerJoinedToken, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
 import { byNewest, dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
@@ -866,17 +866,24 @@ function readerEntryNode(token, index, p) {
   if (D.dict[door.b] && readingAsksIndex(door.b, own) && !door.unfit) return { ...node, reading: own };
   if (D.dict[door.b] && !door.unfit) return node;
   node.readerChoice = { passage: p.id, index, s: token.s, b: token.b, r: token.r || '', state: 'pending',
-    ...(door !== token ? { form: door.b, reading: own } : {}) };
+    ...(token.readerSourceEnd === undefined ? {} : { end: token.readerSourceEnd }), ...(door !== token ? { form: door.b, reading: own } : {}) };
   return node;
 }
 
 const readerChoicePassage = (choice) => D.passages?.find((p) => p.id === choice.passage);
 
-/** The rows a waiting page is matched with. A printed form without any may stand for another word (スーペル|リーガ, 一神|教,
- * 読み取れる → 読み取る): everything the small card asks for there is asked for here too. */
+/** The word a choice was opened from, as the reader draws it: one token, or the pieces it joined (エゾ|マツ, 大学|院). */
+function readerChoiceToken(choice) {
+  const tokens = readerChoicePassage(choice)?.tokens;
+  return !tokens || choice.end === undefined ? tokens?.[choice.index]
+    : readerJoinedToken(tokens.slice(choice.index, choice.end + 1), choice.end);
+}
+
+/** The rows a waiting page is matched with, and everything the small card asks for at that place: a printed form may stand
+ * for another word (スーペル|リーガ, 一神|教, 読み取れる → 読み取る), and the text may name one of several entries (注意がいる: 要る). */
 async function readerChoiceRows(choice) {
   const rows = await ensureDictionaryRowsForForm(choice.form || choice.b || choice.s);
-  const token = rows.length ? null : readerChoicePassage(choice)?.tokens?.[choice.index];
+  const token = readerChoiceToken(choice);
   if (token) {
     await readyTokenReading(token);
     await ensureSense(token, readingTokenEntry(token)).catch(() => {});
@@ -887,8 +894,8 @@ async function readerChoiceRows(choice) {
 /** A page opened before the dictionary had answered becomes the page it would have been a moment later: the word its
  * place names now. False where it names none. */
 function readerChoiceNamed(node) {
-  const p = readerChoicePassage(node.readerChoice), { index } = node.readerChoice;
-  const named = readerEntryNode(p.tokens[index], index, p);
+  const choice = node.readerChoice;
+  const named = readerEntryNode(readerChoiceToken(choice), choice.index, readerChoicePassage(choice));
   if (named.t !== 'word' || !named.seq) return false;
   delete node.readerChoice;
   Object.assign(node, named);
@@ -897,7 +904,7 @@ function readerChoiceNamed(node) {
 
 function readerChoiceTokenHolds(choice) {
   if (S.view !== 'reader' || S.passageId !== choice.passage) return false;
-  const token = readerChoicePassage(choice)?.tokens?.[choice.index];
+  const token = readerChoiceToken(choice);
   return !!token && token.s === choice.s && token.b === choice.b && (token.r || '') === choice.r;
 }
 
@@ -993,7 +1000,7 @@ function renderReaderChoice(sheet, node) {
           from: node.from, ctxScope: 'sent',
           readerChoice: {
             passage: choice.passage, index: choice.index, s: choice.s, b: choice.b, r: choice.r,
-            by: choice.by, key: choice.key, state: 'chosen',
+            by: choice.by, key: choice.key, state: 'chosen', ...(choice.end === undefined ? {} : { end: choice.end }),
           },
         }, { invoker: button });
       });
