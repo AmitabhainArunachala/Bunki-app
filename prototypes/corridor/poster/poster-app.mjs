@@ -4368,6 +4368,7 @@ export async function mountKanjiPoster(host) {
     el('out-mark')?.classList.toggle('is-hidden', !sky);
     const out = el('out-name');
     if (out) out.textContent = sky ? said('Sky', 'へ戻る') : english ? 'Back' : '戻る';
+    out?.classList.toggle('kp-back-k', !english); // kanji that can be pressed, as large as the mark in its place
     out?.parentElement?.setAttribute('title', sky ? said('Return to Bunki Living Sky (Esc)', '宙へ戻る（Esc）')
       : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
     if (!restoring) {
