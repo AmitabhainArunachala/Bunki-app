@@ -326,6 +326,20 @@ function actualKanjiContract(id) {
     kun,
     lessonOn: [...(lesson.on || [])], lessonKun: [...(lesson.kun || [])], officialReadings, readingsState: 'complete' };
 }
+// The card prints a reading once: the form without a hyphen, and the marks of every form of it (row R12a, 2026-12-30).
+function printedCard(record) {
+  const bare = reading => reading.replace(/[-‐－]/gu, '');
+  const once = readings => [...new Set(readings.map(reading => readings.includes(bare(reading)) ? bare(reading)
+    : readings.find(other => bare(other) === bare(reading))))];
+  const lessons = record.lessonOn.concat(record.lessonKun);
+  const marked = (reading, marks, all) => all.some(form => bare(form) === bare(reading) && marks.includes(form));
+  const lines = [record.on, record.kun].map(once);
+  const readings = lines.flatMap((line, i) => line.map(reading => {
+    const all = i ? record.kun : record.on, lesson = marked(reading, lessons, all);
+    return { reading, text: reading + (lesson ? ' (lesson)' : '') + (marked(reading, record.officialReadings, all) ? '*' : ''), lesson };
+  }));
+  return { lines, readings };
+}
 function readKanjiReview() {
   return { lines: [...document.querySelectorAll('.review-kanji-readings')].map(n => ({
     label: n.querySelector('.sense-pos')?.textContent,
@@ -338,12 +352,9 @@ function readKanjiReview() {
     document: { url: location.href, timeOrigin: performance.timeOrigin }, view: document.body.dataset.view };
 }
 function kanjiReviewMatches(observed, record, state) {
-  const expected = record.on.concat(record.kun).map(reading => {
-    const lesson = record.lessonOn.concat(record.lessonKun).includes(reading);
-    return { reading, text: reading + (lesson ? ' (lesson)' : '') + (record.officialReadings.includes(reading) ? '*' : ''), lesson };
-  });
+  const { lines, readings: expected } = printedCard(record);
   return observed.state === state && observed.lines.length === 2 && observed.lines.every((line,i) =>
-    line.label === (i ? 'Kun readings · ' : 'On readings · ') && JSON.stringify(line.readings) === JSON.stringify(record[i ? 'kun' : 'on'])) &&
+    line.label === (i ? 'Kun readings · ' : 'On readings · ') && JSON.stringify(line.readings) === JSON.stringify(lines[i])) &&
     JSON.stringify(observed.readings) === JSON.stringify(expected) && observed.text.includes('On readings') && observed.text.includes('Kun readings') &&
     (state === 'complete' ? !/unavailable|Loading/u.test(observed.text)
       : state === 'pending' ? observed.text.includes('Loading the complete reading set') : observed.text.includes('complete reading set is unavailable')) &&
@@ -442,14 +453,11 @@ async function kanjiRows() {
       const expectedRecord = fixture ? contract[id] : mode === 'base'
         ? { ...actualLesson, lessonOn: actualLesson.on, lessonKun: actualLesson.kun, officialReadings: [] } : actualKanjiContract(id);
       assert(expectedRecord, 'Actual merged kanji has complete canonical data');
-      const expected = expectedRecord.on.concat(expectedRecord.kun).map(reading => {
-        const lesson = expectedRecord.lessonOn.concat(expectedRecord.lessonKun).includes(reading);
-        return { reading, lesson, text: reading + (lesson ? ' (lesson)' : '') + (expectedRecord.officialReadings.includes(reading) ? '*' : '') };
-      });
+      const { lines, readings: expected } = printedCard(expectedRecord);
       const statusHonest = observed.state === state && (state === 'complete' ? !/unavailable|Loading/.test(observed.text) : state === 'pending' ? observed.text.includes('Loading the complete reading set') : observed.text.includes('complete reading set is unavailable'));
-      const linesCorrect = observed.lines.length === 2 && observed.lines.every((line,i) => line.label === (i ? 'Kun readings · ' : 'On readings · ') && JSON.stringify(line.readings) === JSON.stringify(expectedRecord[i ? 'kun' : 'on']));
+      const linesCorrect = observed.lines.length === 2 && observed.lines.every((line,i) => line.label === (i ? 'Kun readings · ' : 'On readings · ') && JSON.stringify(line.readings) === JSON.stringify(lines[i]));
       const pass = linesCorrect && statusHonest && observed.text.includes('On readings') && observed.text.includes('Kun readings') &&
-        JSON.stringify(observed.readings) === JSON.stringify(expected.map(({reading,text,lesson})=>({reading,text,lesson}))) &&
+        JSON.stringify(observed.readings) === JSON.stringify(expected) &&
         (!expectedRecord.officialReadings.length || observed.text.includes('* Reading supplied by the Jōyō Kanji Table.'));
       check('KT1', `${id}/${width}/${state}: ${fixture ? 'canonical-contract fixture' : mode === 'base' ? 'actual base lacks complete set' : 'actual merged canonical readings'}`, pass && unchanged && observed.overflow === 0, { observed, unchanged });
       await page.screenshot({ path: join(OUT, 'shots', `kanji-${id}-${width}-${state}-${fixture ? 'contract-fixture' : 'actual'}.png`) });

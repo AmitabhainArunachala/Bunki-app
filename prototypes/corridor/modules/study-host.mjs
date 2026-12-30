@@ -499,7 +499,20 @@ function reviewKanjiReadings(item) {
   return { all, one: display?.readingsState === 'complete' && all.length === 1 && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(all[0]) ? all[0] : '' };
 }
 
-/** The two lines of readings on the back of a kanji card, with what is said about them. */
+/** The readings of one kind, each with the ways it is written in the lists. な and -な are read the same: the hyphen only
+ * says that a word stands beside them. The form without a hyphen is the one to print. */
+function readingsOnce(readings) {
+  const ways = new Map();
+  for (const reading of readings) {
+    const plain = reading.replace(/[-‐－]/gu, '');
+    const forms = ways.get(plain) || [];
+    ways.set(plain, reading === plain ? [reading, ...forms] : [...forms, reading]);
+  }
+  return [...ways.values()];
+}
+
+/** The lines of readings on the back of a kanji card, with what is said about them. A kind the kanji has no reading of
+ * gets no line. */
 function kanjiReadingLines(item) {
       const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
       const lesson = D.kanji[item.id] || {};
@@ -507,18 +520,21 @@ function kanjiReadingLines(item) {
       readings.dataset.kanjiReadings = display?.readingsState || 'listed';
       for (const [kind, label] of [['on', tx('音読み', 'On readings')], ['kun', tx('訓読み', 'Kun readings')]]) {
         const selected = display?.[kind === 'on' ? 'lessonOn' : 'lessonKun'] || lesson[kind] || [];
+        const ways = readingsOnce(display?.[kind] || []);
+        if (!ways.length) continue;
         const line = el('p', 'review-kanji-readings');
         line.append(el('span', 'sense-pos', label + ' · '));
-        for (const [i, reading] of (display?.[kind] || []).entries()) {
+        for (const [i, forms] of ways.entries()) {
+          const [reading] = forms;
           if (i) line.append(document.createTextNode(' · '));
           const value = el('span', 'review-kanji-reading', reading);
           value.dataset.reading = reading;
           value.lang = 'ja';
-          if (selected.includes(reading)) {
+          if (forms.some((form) => selected.includes(form))) {
             value.dataset.lessonSelection = 'true';
             value.append(el('small', 'sense-pos', tx('（レッスン）', ' (lesson)')));
           }
-          if (display?.officialReadings?.includes(reading)) value.append(document.createTextNode('*'));
+          if (forms.some((form) => display?.officialReadings?.includes(form))) value.append(document.createTextNode('*'));
           line.append(value);
         }
         readings.append(line);
