@@ -40756,7 +40756,8 @@ function posterHost() {
 }
 
 hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
-  redraw: () => refreshWordSheet(S.stack.at(-1)), place: () => [S.view, S.stack.length, S.stack.at(-1)?.id, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+  refresh: () => S.stack.length && refreshWordSaveControls(S.stack.at(-1), ''),
+  place: () => [S.view, S.stack.length, S.stack.at(-1)?.id, S.navOpen, S.navigationDepartures, recordEpoch].join() });
 
 let posterReady = null;
 function bootKanjiPoster(signal) {
