@@ -934,8 +934,9 @@ try {
         await room('today', async () => { await page.evaluate(() => { window.__SWEEP__.closeLayers(); window.__SWEEP__.visit('tray'); }); await settle(1100); },
           todayLine);
         await room('today-star-card', async () => {
+          // Today's sky stands below the fold on a phone: a finger scrolls to the word first
           const star = page.locator('.today-star:not([hidden])').first();
-          await climbAt(async () => { const b = await star.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await settle(450); });
+          await climbAt(async () => { await star.scrollIntoViewIfNeeded(); const b = await star.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await settle(450); });
           await page.locator('#mini[data-from="sky"]').waitFor(); await settle(500);
         });
         await room('universe', async () => { await page.evaluate(() => { window.__SWEEP__.closeLayers(); window.__SWEEP__.visit('drift'); }); await settle(1400); });
@@ -1094,7 +1095,7 @@ try {
             await page.evaluate(() => { window.__SWEEP__.closeLayers(); window.__SWEEP__.visit('tray'); });
             await settle(1100);
             const star = page.locator('.today-star:not([hidden])').first();
-            await climbAt(async () => { const b = await star.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await settle(450); });
+            await climbAt(async () => { await star.scrollIntoViewIfNeeded(); const b = await star.boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await settle(450); });
             await page.locator('#mini[data-from="sky"] #mini-take').waitFor();
             await settle(500);
           }, '#mini[data-from="sky"] #mini-take');
