@@ -43795,9 +43795,9 @@ function roomTransition(change) {
   sampleTransition('room', () => `${leftRoom}→${S.view}`);
   activeRoomTransition?.skipTransition();
   const html = document.documentElement;
-  const departing = document.querySelector('#app > main');
+  let departing = document.querySelector('#app > main');
   // F · a story's picture carries across shelf ↔ reader (its room's text fades through the paper, rooms/motion.css)
-  const hero = document.startViewTransition ? storyHeroDeparting() : null;
+  let hero = document.startViewTransition ? storyHeroDeparting() : null;
   // Capture only the departing room. Captured incoming DOM cannot receive a
   // pointer until the native transition finishes, so the next room stays live.
   departing?.removeAttribute('data-room-arrival');
@@ -43908,7 +43908,12 @@ function roomTransition(change) {
       for (const animation of arrival.animations) animation.startTime = leave.startTime;
     }, () => {});
   }, () => {});
-  transition.finished.catch(() => {}).then(arrivalDone).finally(() => { if (hero) clearHero(); clear(transition); });
+  transition.finished.catch(() => {}).then(arrivalDone).finally(() => {
+    if (hero) clearHero();
+    clear(transition);
+    // WebKit keeps a transition's callbacks for good, and with them both whole rooms, unless they let go
+    change = departing = incoming = arrival = hero = transition = null;
+  });
   return transition;
 }
 /* ------------------------------------------------------ corridor paper worlds
