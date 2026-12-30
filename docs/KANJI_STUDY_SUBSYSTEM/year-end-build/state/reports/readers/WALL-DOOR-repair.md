@@ -40,3 +40,26 @@ is open, so the count is left to the redraw of D03.
 ## Not looked at
 
 - A real phone, and Safari's engine, whose order of touch events may differ from Chromium's. In the SRS Study Room the room covers the menu's gate, so the Wall was not opened there.
+
+# Addendum: five more questions (`a384048bd`, the same code as `2521649a4`)
+
+**A. Never by itself: true.** The Wall opened from the menu in Learn, then: a reload; Back and then Forward; another address and back again; a fresh page in the same browser. The Wall never stood there without a press. No Back was lost: the
+first one after a reload or a return goes from Learn to the sky, and only the next one leaves the app.
+
+**B. Presses at bad moments: true.**
+
+| What | What happened |
+|---|---|
+| two quick presses on the menu's row | one Wall, no kanji pressed, one Back to Learn |
+| the Wall's files held back 3.5 s, then a tab | Words, and no Wall when the files come |
+| … then Back | the sky, and no Wall when the files come |
+| … then the row again | one Wall, one Back to Learn |
+| a word card floating over an article | the Wall with nothing under it in reach; one Back to the article at the same place, the card laid away |
+| a word page open over the article | the menu lays the page away; one Back to the article at the same place, not to the word page |
+
+**C. Without a network: true.** After the service worker had finished (954 files kept), network off, reload: Learn stands, the Wall opens from the menu, one Back leads to Learn. Two requests failed on the way; nothing of the Wall was missing.
+
+**D. `gate-everywhere.test.mjs` alone on the machine:** 12 passed, 0 failed, 287 s. The case that timed out for the other reader passed.
+
+**E. The phone turned (844 by 390): every row can be reached.** The menu scrolls by 21 px, and all seven controls are free at some time, in English and Japanese. **The page below does move:** once the menu is at its end, the next swipe goes to
+the page (150 to 341 px after two swipes, to 1,016 after five), and it stays there when the menu closes. This is older than the new row: with the row taken out, and on an upright phone, a swipe over the menu moves the page just so.

@@ -26,3 +26,21 @@ Read at `41562a196`. The site was built here and driven as a phone, 390 by 844. 
 ## Not looked at
 
 - The page of a kanji other than 海. A word's page has no such door. A real phone.
+
+# Second reading: `4ce4cdaf7`
+
+**D03: true for a learner, and the fault of the first repair is gone.** The site was built here and driven at 390 by 844, with three folds of the page of 海 open and "See on the Wall" in the middle of the window.
+
+| Visit | The page afterwards | Record |
+|---|---|---|
+| nothing done | the same folds, the same place to the pixel, "Save" | unchanged |
+| "+ Start Review" on 海, left by Back, Escape or the button (Japanese) | the same folds and place, "Review" / 「復習」, "Saved in Review · 海" | one row of 海, started |
+| "+ Start Review" on 山 | the same, and 海 still says "Save" | one row of 山 |
+| from the word page 海岸 to its 海, to the Wall, two steps back | 海 says "Review"; the word page stands where it stood | one row of 海 |
+
+The keyboard is on "See on the Wall" each time. A press on the new "Review" opens the choice with Review marked. After a reload the page says the same.
+
+- Small: "Study progress", if it was open before the visit, still says "No history yet"; opened anew it says "Learning, added 2026-12-21".
+- A word page has no door to the Wall of its own. One of its two folds is closed on the way back from a kanji's page; that is so without the Wall as well.
+- `tools/kanji-page-doors.test.mjs`: 12 of 12.
+- Still open, from `WALL-DOOR-repair.md`: with the Wall over a page, that page stays in reach of the keyboard. It belongs to the merge of the two branches.
