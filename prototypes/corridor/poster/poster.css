@@ -141,6 +141,17 @@
   --kp-teal: #50dce2;
 }
 
+/* Over a page of Bunki the Wall also covers what that page keeps at its foot (an article's 層 seal and its listening bar).
+ * The tabs, the menu and the pages that open out of the Wall stand higher still. */
+html[data-poster-open='1'] body:not([data-view='drift']) #bunki-poster-root {
+  z-index: 46;
+}
+/* Where no tabs stand (over a card in a review) it covers the whole phone: nothing of the card can be pressed under it. */
+html[data-poster-open='1'] body:not([data-view='drift'], .has-primary-tabs) #bunki-poster-root {
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Keep native Bunki stamps (試, 藍) floating crisply above Poster chrome */
 html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-seal) {
   z-index: 44 !important;

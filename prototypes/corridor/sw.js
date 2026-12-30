@@ -147,6 +147,7 @@ const SHELL = [
   'modules/cloze-annotation-guard.mjs',
   'modules/kanji-in-word.mjs',
   'modules/study-doors.mjs',
+  'modules/kanji-doors.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
   'modules/article-words.mjs',
