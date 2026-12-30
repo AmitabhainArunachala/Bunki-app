@@ -303,3 +303,17 @@ test('on a phone the lists of colours and of ways to search are not hung on thei
   assert.match(block, /\.kp-search-wrap > \.kp-pop-smode \{ left: auto; right: 0; \}/u);
   assert.match(css, /\.kp-pos-btn > \[lang='ja'\] \{ font-size: 18px; \}/u);
 });
+
+test('the sheet is measured again before it is fitted, because the bar beside a level has just taken room', () => {
+  const app = readFileSync(
+    new URL('../prototypes/corridor/poster/poster-app.mjs', import.meta.url),
+    'utf8',
+  );
+  const render = app.slice(app.indexOf('  function renderPoster('));
+  const at = [
+    'renderRibbon(',
+    'if (autoFit) canvasEngine.resize();',
+    'canvasEngine.setLayout(',
+  ].map((one) => render.indexOf(one));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], at.join(' '));
+});

@@ -2992,6 +2992,8 @@ export async function mountKanjiPoster(host) {
       `${renderList.length.toLocaleString()}字 · ${state.sheetMode === 'scale' ? '大小 · ' : ''}${ordMeta.labelJa} · ${colMeta.labelJa}`,
     );
 
+    // the bars above may just have taken or given back room: the sheet is fitted to the room there is now
+    if (autoFit) canvasEngine.resize();
     canvasEngine.setLayout({
       data,
       groups,
