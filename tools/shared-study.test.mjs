@@ -34,6 +34,7 @@ import {
 } from '../prototypes/corridor/study-engine-adapter.mjs';
 import { attachSharedStudyAudioPreparation } from '../prototypes/corridor/shared-study-audio-preparation.mjs';
 import { createSharedStudyStorage } from '../prototypes/corridor/shared-study-storage.mjs';
+import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import { emptyState, normalizeState } from '../prototypes/corridor/decks/player/engine.js';
 import {
   createStudyEngine,
@@ -1621,5 +1622,81 @@ describe('Bunki canonical shared study consumer', () => {
       expect(after.projection.tasks[key]).toEqual(task);
     expect(after.projection.tasks[task.taskKey].card).toBe(null);
     expect((await reopened.store.status()).pendingUpload).toBe(1);
+  });
+  it('admits a later factory delivery when the content history is lost, blocked, unreadable or ahead of the record', async () => {
+    const grow = (base, n) => {
+      const next = structuredClone(base),
+        noteGuid = `test-factory-note-${n}`,
+        passageId = `test-factory-passage-${n}`,
+        task = {
+          ...next.registry.tasks[0],
+          noteGuid,
+          passageId,
+          lexemeId: `test-factory-lexeme-${n}`,
+          player: {
+            deckId: 'kotoba-generated',
+            wordId: `test-factory-word-${n}`,
+            cardId: passageId,
+          },
+          taskKey: JSON.stringify([noteGuid, 'vocabulary.read.v1', passageId]),
+        };
+      next.registry.tasks.push(task);
+      next.registry.notes.push({ noteGuid, module: 'kotoba' });
+      next.registry.passages.push({ passageId, sourceJaSha256: 'f'.repeat(64) });
+      next.catalog.push({
+        ...next.catalog[0],
+        ...task,
+        module: 'kotoba',
+        contentRevision: 'f'.repeat(64),
+        factoryGenerated: true,
+      });
+      return next;
+    };
+    const one = grow(small, 1),
+      two = grow(one, 2),
+      who = { learner: 'test-shared', environment: 'test-shared', installation: 'test-bunki' },
+      notes = () => {
+        const kept = new Map();
+        return {
+          kept,
+          getItem: (key) => kept.get(key) ?? null,
+          setItem: (key, value) => kept.set(key, value),
+          removeItem: (key) => kept.delete(key),
+        };
+      },
+      open = async (storage, content, note) => {
+        const history = createContentHistory({ content, identity: who, storage: note }),
+          adapter = await createBunkiStudyAdapter({
+            content,
+            storage,
+            identity: { ...who, mode: 'open' },
+            now: () => NOW,
+            readPreviousRegistry: history.readPreviousRegistry,
+          });
+        history.record();
+        return Object.keys((await adapter.store.readState()).projection.tasks).sort();
+      },
+      held = (content) => content.registry.tasks.map((task) => task.taskKey).sort();
+    // lost: the first delivery was noted, then the note was cleared before the second
+    const lost = notes(),
+      a = (await fixture()).storage;
+    expect(await open(a, one, lost)).toEqual(held(one));
+    expect(lost.kept.size).toBe(1);
+    lost.kept.clear();
+    expect(await open(a, two, lost)).toEqual(held(two));
+    // blocked: no storage for notes at all, across two deliveries
+    const b = (await fixture()).storage;
+    expect(await open(b, one, null)).toEqual(held(one));
+    expect(await open(b, two, null)).toEqual(held(two));
+    // unreadable: a note in another format
+    const c = (await fixture()).storage;
+    expect(await open(c, one, null)).toEqual(held(one));
+    expect(
+      await open(c, two, { getItem: () => '{"format":"other"}', setItem() {}, removeItem() {} }),
+    ).toEqual(held(two));
+    // ahead: the note names a card this record does not hold (another record noted it under the same key)
+    const ahead = notes();
+    await open((await fixture()).storage, one, ahead);
+    expect(await open((await fixture()).storage, two, ahead)).toEqual(held(two));
   });
 });
