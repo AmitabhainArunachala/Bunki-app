@@ -1,0 +1,68 @@
+# The part of a backup beside the study record
+
+Until now a backup held the study record, the conversations and the notes. Progress in the decks that keep a ledger of
+their own, the SRS Study Room of a device that is paired with nothing, the learner's own collections, guided sets,
+look-ups, "Study next" choices, the goal, the poster's practice and the writing journal stayed on the device. A learner who lost the phone lost them, though the app had said "Backup saved".
+
+## The file
+
+The file is the same `kairo-backup` (version 1 or 2) with one more part, `device`. The strict record code
+(`record-host.mjs`, `record-binding.mjs`) never sees it. `prototypes/corridor/modules/device-copy.mjs` writes, checks and
+puts back this part:
+
+| Field      | Holds                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `version`  | 1                                                                                                                |
+| `local`    | the text of each place, under its own key                                                                        |
+| `room`     | the record of a Study Room without a pairing, as the study engine wrote it, as text; or null                     |
+| `personal` | each collection of the learner's own, as text                                                                    |
+| `left`     | what is not in the file: titles of collections that were too large, and marks for a store that could not be read |
+| `counts`   | study decks, answers in the Study Room, collections, look-ups, places                                            |
+| `sha256`   | the fingerprint of the first five                                                                                |
+
+The learner of this device is not named. A mark stands where the ids were, and the ids of the device that takes the file
+replace it. Look-ups made in the paired study room keep the name that room gives its learner; they are read again only
+where the same learner is paired.
+
+## Older and newer files
+
+| File                    | App              | What happens                                                                                           |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| without the part        | this version     | Comes in as before. The decks on the device stay as they are, and the question says the file has none. |
+| with the part           | an older version | Refused before anything is asked or written. Update the app there first.                               |
+| part of a later version | this version     | Refused, and the app says to update.                                                                   |
+| changed or cut short    | this version     | Refused whole.                                                                                         |
+
+Nothing stored on a device changes its form. An older version of the app opens the same device as before, so going back
+needs no step of its own. Files made in the meantime can be read again after the next update; without the `device` field
+such a file is an ordinary earlier backup.
+
+## Putting it back
+
+The record goes first, in its own transaction. It replaces the record on the device, as an import always has.
+Only when it is confirmed is the rest put back, place by place:
+
+- **A deck's ledger:** what is here stays when it goes on from the one in the file. Otherwise the file's ledger takes its
+  place, and the one from here is set aside where that deck already offers replaced ledgers.
+- **The Study Room:** taken whole, and put back by the study engine's own writer. If one record goes on from the other, the
+  longer one stands. If both hold answers the other lacks, the one here stays, nothing from the file is added, and the
+  learner is told to keep the file. Joining two such records would change the study engine, and is not done here. A record
+  written by a later version than the app here waits in the room until the app is updated.
+- **The writing journal:** the book that holds every page of the other stands. Of two that part, the one from the file is
+  laid aside under the journal's own name for that, and the learner is told to keep the file.
+- **A collection:** the answers of both are joined by the deck's own rule. Of another edition, the one here
+  stays, and the learner is told to keep the file.
+- **Look-ups:** both lists are joined; the last 500 stay.
+- **Everything else:** filled in only where nothing is.
+
+If the page closes in between, or the device is full, the record is complete and part of the rest is missing. The app says
+so when it can. Choosing the same file again finishes it, and changes nothing that is already there.
+
+## What stays on the device
+
+The tutor's voices kept in Speak (up to 50 MB), exam papers the learner added (their licence), keys and passwords, how the
+device looks, half-written forms, reports about the app, the chosen level (the goal's level counts instead), and a paired
+Study Room: its server keeps the record. **An answer a paired phone has not sent yet is in no backup**; that is ticket 1 · 05.
+
+`scripts/ci/learner-places.mjs` lists every place the app keeps something and says which of them a backup carries. A new
+one that no backup carries makes the second of the four walls fall.

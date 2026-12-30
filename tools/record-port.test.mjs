@@ -7,6 +7,7 @@ const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import * as deviceCopy from '../prototypes/corridor/modules/device-copy.mjs';
 import { setImmediate as turn } from 'node:timers/promises';
 
 const source = corridorDeclarations('corridor.js', [
@@ -15,16 +16,36 @@ const source = corridorDeclarations('corridor.js', [
   'boundedImportValue',
   'recordPortBusy',
   'readRecordFile',
+  'devicePorts',
   'renderPortRow',
 ]);
 
 const own = JSON.stringify({ format: 'kairo-backup', synthetic: '町' });
-function fixture({ ja = false, tray = false, native, reader = 'ok', metadata = true } = {}) {
+function storage(rows) {
+  const all = new Map(Object.entries(rows));
+  return {
+    get length() {
+      return all.size;
+    },
+    key: (i) => [...all.keys()][i] ?? null,
+    getItem: (key) => all.get(key) ?? null,
+    setItem: (key, text) => void all.set(key, text),
+  };
+}
+function fixture({
+  ja = false,
+  tray = false,
+  native,
+  reader = 'ok',
+  metadata = true,
+  beside = {},
+} = {}) {
   const metrics = {
     reads: 0,
     drafts: 0,
     saves: 0,
     downloads: 0,
+    files: [],
     windows: 0,
     revoked: 0,
     reloads: 0,
@@ -32,6 +53,7 @@ function fixture({ ja = false, tray = false, native, reader = 'ok', metadata = t
     confirms: [],
     writes: [],
     plans: 0,
+    failures: [],
   };
   const tx = (jp, en) => (ja ? jp : en);
   const drawer = { open: true };
@@ -123,14 +145,24 @@ function fixture({ ja = false, tray = false, native, reader = 'ok', metadata = t
         }
       : {}),
   };
+  const localStorage = storage(beside);
   const context = vm.createContext({
+    // the real part of a backup beside the record, over this device's own storage
+    ...deviceCopy,
+    personalPort: () => ({ list: async () => [], check: async (row) => row, put: noop }),
+    roomPort: { read: async () => null, put: noop },
+    fsrsApi: null,
+    D: {},
+    localStorage,
+    recordFailure: (...told) => metrics.failures.push(told),
     window,
     Blob,
     FileReader: reader === 'fallback' ? undefined : FakeReader,
     TextDecoder,
     ArrayBuffer,
     URL: {
-      createObjectURL() {
+      createObjectURL(blob) {
+        metrics.files.push(blob);
         metrics.windows++;
         return 'blob:synthetic';
       },
@@ -195,6 +227,10 @@ function fixture({ ja = false, tray = false, native, reader = 'ok', metadata = t
       return {
         recordText: JSON.stringify({ taken: [{}], aiEvidenceIncomplete: !!value.partial }),
         evidence: [],
+        device: await deviceCopy.readDevicePart(value.device, {
+          personal: context.personalPort(),
+          sha256: context.recordSha256,
+        }),
       };
     },
     refreshTeacherDraftSurface: noop,
@@ -241,7 +277,7 @@ function fixture({ ja = false, tray = false, native, reader = 'ok', metadata = t
       },
     };
   }
-  return { ...render(), render, ui, drawer, metrics, context };
+  return { ...render(), render, ui, drawer, metrics, context, localStorage };
 }
 function noImport(f) {
   assert.equal(
@@ -262,7 +298,10 @@ for (const tray of [true, false])
       const f = fixture({ tray, ja });
       assert.equal(f.host.children[0], f.guide);
       assert.equal(f.imp.attrs['aria-describedby'], f.guide.id);
-      assert.match(f.guide.textContent, ja ? /置き換わる.*デッキ/ : /replace.*Separate deck/);
+      assert.match(
+        f.guide.textContent,
+        ja ? /置き換わる.*学習カードの進み/ : /replace.*holds your study decks/,
+      );
       assert.equal(f.note.attrs.role, 'status');
       assert.equal(f.note.attrs['aria-atomic'], 'true');
       await f.exp.click();
@@ -336,6 +375,39 @@ for (const tray of [true, false])
       },
     );
   }
+test('what stands beside the record leaves with it, and is back before the page opens anew', async () => {
+  const deck = 'bunki-cloze:n2';
+  const answers = JSON.stringify({ format: 'bunki-cloze-state', deckId: 'n2', cards: { a: {} } });
+  const saved = [];
+  const g = fixture({ beside: { [deck]: answers }, native: async (file) => saved.push(file) > 0 });
+  await g.exp.click();
+  const f = fixture({ beside: { [deck]: answers, 'kairo-secret': 'PRIVATE' } });
+  await f.exp.click();
+  const text = await f.metrics.files[0].text();
+  assert.equal(saved[0].text, text);
+  assert.doesNotMatch(text, /PRIVATE|kairo-secret/);
+  const { device, ...record } = JSON.parse(text);
+  assert.deepEqual(record, JSON.parse(own));
+  assert.deepEqual(device.local, { [deck]: answers });
+
+  const there = fixture();
+  there.ui.accept = true;
+  await there.select(text);
+  assert.match(there.metrics.confirms[0], /Also: 1 study deck/);
+  assert.equal(there.localStorage.getItem(deck), answers);
+  assert.deepEqual([there.metrics.restores.length, there.metrics.reloads], [1, 1]);
+
+  // a device that is full: the record is in place, and the page says what is not
+  const full = fixture();
+  full.ui.accept = true;
+  full.localStorage.setItem = () => {
+    throw new DOMException('PRIVATE-PATH', 'QuotaExceededError');
+  };
+  await full.select(text);
+  assert.deepEqual([full.metrics.restores.length, full.metrics.reloads], [1, 0]);
+  assert.match(full.note.textContent, /Your record is restored, but some study decks/);
+  assert.equal(full.metrics.failures.length, 1);
+});
 test('non-text data is distinct from unreadable storage, including a single malformed UTF-8 byte in a valid JSON string', async () => {
   const bad = new TextEncoder().encode(own.replace('町', 'X'));
   bad[bad.indexOf('X'.charCodeAt())] = 0xfe;

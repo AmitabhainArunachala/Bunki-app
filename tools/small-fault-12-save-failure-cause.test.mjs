@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import vm from 'node:vm';
 
+import { besideNote, refusalNote } from '../prototypes/corridor/modules/device-copy.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const { test } = await import(
@@ -95,8 +96,10 @@ async function runImport(lang, result, reject = false) {
         return result;
       },
     },
+    besideNote,
     recordBindingModule: {},
     recordInstallation: { policy: {} },
+    refusalNote,
     recordControllerModule: { readDriftState: noOp },
     plainRecord: (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
     owns: Object.hasOwn,

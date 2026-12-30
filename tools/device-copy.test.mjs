@@ -1,0 +1,417 @@
+/**
+ * The part of a backup beside the study record (prototypes/corridor/modules/device-copy.mjs): what travels, what never
+ * does, and that putting it back takes no answer away. Every learner here is invented.
+ */
+/* global structuredClone, URL */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+import {
+  addDevicePart,
+  besideNote,
+  leftNote,
+  refusalNote,
+  unkeptNote,
+  ROOM_LARGE,
+  ROOM_UNREAD,
+  UNREAD,
+  carriedPlace,
+  learnerOf,
+  putDevicePart,
+  readDevicePart,
+} from '../prototypes/corridor/modules/device-copy.mjs';
+import { DB_NAME } from '../prototypes/corridor/decks/personal/store.mjs';
+import { DEVICE_PART, LEARNER_PLACES } from '../scripts/ci/learner-places.mjs';
+
+const scope = { accountId: 'account-1', learnerId: 'learner-1' };
+const me = learnerOf(scope);
+const sha256 = async (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+function device(entries = {}, { room = Infinity } = {}) {
+  const map = new Map(Object.entries(entries));
+  const used = () => [...map.values()].reduce((n, text) => n + text.length, 0);
+  return {
+    map,
+    all: () => Object.fromEntries([...map].sort(([a], [b]) => (a < b ? -1 : 1))),
+    get length() {
+      return map.size;
+    },
+    key: (i) => [...map.keys()][i] ?? null,
+    getItem: (key) => map.get(key) ?? null,
+    setItem(key, text) {
+      if (used() + text.length > room) throw new Error('QuotaExceededError');
+      map.set(key, String(text));
+    },
+  };
+}
+const collections = (rows = []) => ({
+  rows,
+  list: async () => rows,
+  check: async (row) => {
+    if (!row?.id || !row.collection) throw new Error('bad collection');
+    return row;
+  },
+  put: async (row) => void rows.push(row),
+});
+const roomOf = (text = null) => ({
+  text,
+  async read() {
+    return this.text;
+  },
+  async put(one) {
+    this.text = one;
+  },
+});
+const ports = (storage, personal = collections(), who = scope, room = roomOf()) => ({
+  storage,
+  scope: who,
+  personal,
+  room,
+  sha256,
+});
+const TRIAL = 'test-bunki-shared-preview';
+const roomText = (answers, installation = 'test-bunki-one') =>
+  JSON.stringify({
+    format: 'nsrs-replica-store/v1',
+    storageRevision: 3,
+    scope: { environment: TRIAL, learner: TRIAL, installation },
+    canonical: Object.fromEntries([
+      [
+        '1',
+        { bodyHash: 'g', event: { id: '@server:1', install: '@server', type: 'permit-grant' } },
+      ],
+      ...answers.map((hash, i) => [
+        String(i + 2),
+        {
+          bodyHash: hash,
+          event: { id: `${installation}:${i + 1}`, install: installation, type: 'review' },
+        },
+      ]),
+    ]),
+    local: {},
+  });
+const DONE = { failed: 0, apart: [] };
+/** a part with a fingerprint that fits, however wrong it is otherwise */
+const stamped = async (part) => {
+  const { version, local, room, personal, left } = part;
+  return { ...part, sha256: await sha256({ version, local, room, personal, left }) };
+};
+const at = (day) => new Date(Date.UTC(2031, 0, day)).toISOString();
+const ledger = (family, deckId, cards) =>
+  JSON.stringify({
+    format: family === 'bunki-cloze' ? 'bunki-cloze-state' : 'bunki-srs-deck-state',
+    version: 1,
+    deckId,
+    cards: Object.fromEntries(Object.entries(cards).map(([id, d]) => [id, { last_review: at(d) }])),
+  });
+const LOOKS = `bunki.reading-encounters.v1:standalone:${me}`;
+const NEXT = `bunki.intent-journal.v1:${me}`;
+const full = () => ({
+  'bunki-cloze:kotoba': ledger('bunki-cloze', 'kotoba', { a: 4, b: 9 }),
+  'bunki-cloze:kotoba:before-restore': ledger('bunki-cloze', 'kotoba', { a: 2 }),
+  'bunki-cloze:prefs:v3:kotoba': '{"speed":2}',
+  'bunki-srs-deck:dense': ledger('bunki-srs-deck', 'dense', { x: 3 }),
+  'bunki-srs-deck:dense:look': '{"vertical":true}',
+  'kairo-guided-session-v1:first': '{"version":1}',
+  'bunki-goal-v1': '{"v":1,"none":true}',
+  'bunki.poster.practice.v1': '{"v":1,"entries":[]}',
+  'bunki.journal.trial.v1': '{"v":1,"pages":[{"id":"p1","text":"今日は雨"}]}',
+  [LOOKS]: JSON.stringify([{ id: 'c1', ts: 1, surface: '駅' }]),
+  [NEXT]: JSON.stringify({
+    learner: me,
+    entries: [{ cmdId: 'bunki-corridor:account-1:intent:1', learner: me, surface: '駅' }],
+  }),
+});
+const SECRET = {
+  'kairo-ai-provider-v1': '{"credential":"TOP-SECRET"}',
+  'kairo-ai-key': 'TOP-SECRET',
+  'kairo-local-record-binding-v1': 'TOP-SECRET',
+  'bunki.reading-encounters.v1:standalone:a-2:l-2': '[{"surface":"TOP-SECRET"}]',
+  'bunki.intent-journal.v1:a-2:l-2': 'TOP-SECRET',
+  'bunki.intent-journal.v1:local': 'TOP-SECRET',
+  'bunki-cloze:prefs': 'TOP-SECRET',
+  'something-new': 'TOP-SECRET',
+};
+const record = '{"format":"kairo-backup","version":2}';
+const copyOf = async (storage, personal, fits = () => true) =>
+  addDevicePart(record, { ...ports(storage, personal), fits });
+const partOf = async (storage, personal) =>
+  JSON.parse((await copyOf(storage, personal)).text).device;
+
+describe('the part of a backup beside the record', () => {
+  it('comes back on an empty device exactly as it was, and a second time changes nothing', async () => {
+    const own = [{ id: 'mine', collection: { title: '私の文' }, progress: { events: [1] } }];
+    const part = await partOf(device({ ...full(), ...SECRET }), collections(own));
+    expect(JSON.stringify(part)).not.toContain('TOP-SECRET');
+    expect(part.counts).toEqual({ decks: 2, room: 0, collections: 1, lookups: 1, places: 11 });
+    const there = device();
+    const shelf = collections();
+    const checked = await readDevicePart(part, ports(there, shelf));
+    expect(there.length).toBe(0); // checking writes nothing
+    expect(await putDevicePart(checked, ports(there, shelf))).toEqual(DONE);
+    expect(there.map).toEqual(new Map(Object.entries(full()).sort(([a], [b]) => (a < b ? -1 : 1))));
+    expect(shelf.rows).toEqual(own);
+    const once = there.all();
+    await putDevicePart(checked, ports(there, shelf));
+    expect(there.all()).toEqual(once);
+  });
+  it('names no learner, and belongs to whoever the record is put back for', async () => {
+    const text = (await copyOf(device(full()))).text;
+    expect(text).not.toMatch(/account-1|learner-1/u);
+    const who = { accountId: 'account-9', learnerId: 'learner-9' };
+    const there = device();
+    const to = ports(there, collections(), who);
+    expect(await putDevicePart(await readDevicePart(JSON.parse(text).device, to), to)).toEqual(
+      DONE,
+    );
+    const as = (one) =>
+      one.replaceAll('account-1', 'account-9').replaceAll('learner-1', 'learner-9');
+    for (const key of [LOOKS, NEXT]) expect(there.getItem(as(key))).toBe(as(full()[key]));
+    expect(there.getItem(NEXT)).toBeNull();
+  });
+  it('leaves a backup as it was when there is nothing beside the record', async () => {
+    expect(await copyOf(device(SECRET))).toEqual({ text: record, left: [] });
+    expect(await readDevicePart(undefined, ports(device()))).toBeNull();
+  });
+  it('never takes an answer away', async () => {
+    const put = async (here, text, key = 'bunki-cloze:kotoba') => {
+      const storage = device({ [key]: here });
+      const part = await partOf(device({ [key]: text }));
+      expect(
+        await putDevicePart(await readDevicePart(part, ports(storage)), ports(storage)),
+      ).toEqual(DONE);
+      return storage.all();
+    };
+    const older = ledger('bunki-cloze', 'kotoba', { a: 4 });
+    const newer = ledger('bunki-cloze', 'kotoba', { a: 6, b: 7 });
+    const other = ledger('bunki-cloze', 'kotoba', { a: 5, c: 8 });
+    // what is here goes on from the file: it stays
+    expect(await put(newer, older)).toEqual({ 'bunki-cloze:kotoba': newer });
+    // the file goes on from what is here, or the two went different ways: both are kept
+    for (const [here, file] of [
+      [older, newer],
+      [newer, other],
+    ])
+      expect(await put(here, file)).toEqual({
+        'bunki-cloze:kotoba': file,
+        'bunki-cloze:kotoba:before-restore': here,
+      });
+    // a ledger that cannot be read never takes the place of one that can
+    expect(await put(newer, '{broken')).toEqual({
+      'bunki-cloze:kotoba': newer,
+      'bunki-cloze:kotoba:quarantine': '{broken',
+    });
+    const looks = (...ids) => JSON.stringify(ids.map((n) => ({ id: `c${n}`, ts: n })));
+    expect(await put(looks(1, 3), looks(1, 2), LOOKS)).toEqual({ [LOOKS]: looks(1, 2, 3) });
+    expect(await put('here', 'file', 'bunki-goal-v1')).toEqual({ 'bunki-goal-v1': 'here' });
+  });
+  it('sets a third, different text aside under the next free name', async () => {
+    const [one, two, three] = [1, 2, 3].map((d) => ledger('bunki-srs-deck', 'dense', { [d]: d }));
+    const storage = device({
+      'bunki-srs-deck:dense': two,
+      'bunki-srs-deck:dense:before-import': one,
+    });
+    const part = await partOf(device({ 'bunki-srs-deck:dense': three }));
+    await putDevicePart(await readDevicePart(part, ports(storage)), ports(storage));
+    expect(storage.all()).toEqual({
+      'bunki-srs-deck:dense': three,
+      'bunki-srs-deck:dense:before-import': one,
+      'bunki-srs-deck:dense:before-import:2': two,
+    });
+  });
+  it('is refused whole when anything in it does not hold', async () => {
+    const good = await partOf(device(full()));
+    const sealed = async (change) => {
+      const part = structuredClone(good);
+      change(part);
+      return stamped(part);
+    };
+    const counted = (part) => void (part.counts.places += 1);
+    for (const [why, part] of Object.entries({
+      'an answer changed': { ...good, local: { ...good.local, 'bunki-goal-v1': 'N1' } },
+      'a later version': { ...good, version: 2 },
+      'an unknown field': { ...good, more: 1 },
+      'no part at all': null,
+      'a password': await sealed((p) => ((p.local['kairo-ai-key'] = 'x'), counted(p))),
+      'another learner': await sealed((p) => ((p.local[NEXT] = '{}'), counted(p))),
+      'a number': await sealed((p) => void (p.local['bunki-goal-v1'] = 1)),
+      'a wrong count': await sealed(counted),
+    }))
+      await expect(readDevicePart(part, ports(device())), why).rejects.toThrow();
+  });
+  it('gives the record even when the rest does not fit, and names what is missing', async () => {
+    const row = (title, size) => ({ id: title, collection: { title }, progress: 'x'.repeat(size) });
+    const own = collections([row('大きい', 5000), row('小さい', 50)]);
+    const fits = (most) => (text) => text.length <= most;
+    const some = await copyOf(device(full()), own, fits(4500));
+    expect(some.left).toEqual(['大きい']);
+    const part = JSON.parse(some.text).device;
+    expect([part.personal.length, part.left]).toEqual([1, ['大きい']]);
+    expect((await readDevicePart(part, ports(device()))).left).toEqual(['大きい']);
+    const none = await copyOf(device(full()), own, fits(100));
+    expect(none).toEqual({ text: record, left: ['大きい', '小さい', ''] });
+  });
+  it('carries the Study Room of a device that is paired with nothing, whole', async () => {
+    const text = roomText(['a', 'b']);
+    const from = ports(device(), collections(), scope, roomOf(text));
+    const made = await addDevicePart(record, { ...from, fits: () => true });
+    const part = JSON.parse(made.text).device;
+    expect([part.room, part.counts.room]).toEqual([text, 2]);
+    expect(besideNote(part, (_ja, en) => en)).toMatch(/^Also: 2 answers in the SRS Study Room\./u);
+    const to = ports(device());
+    expect(await putDevicePart(await readDevicePart(part, to), to)).toEqual(DONE);
+    expect(to.room.text).toBe(text);
+    // a room that is another learner's, or no such record at all, is refused
+    for (const other of [roomText(['a'], 'nsrs-iphone'), '{}', 'x', text.replaceAll(TRIAL, 'l')])
+      await expect(readDevicePart(await stamped({ ...part, room: other }), to)).rejects.toThrow();
+  });
+  it('says so when the Study Room does not fit, cannot be read, or cannot be joined', async () => {
+    const en = (_ja, text) => text;
+    const some = { ...ports(device(full())), room: roomOf(roomText(['a'.repeat(4000)])) };
+    const large = await addDevicePart(record, { ...some, fits: (text) => text.length < 4000 });
+    expect(large.left).toEqual([ROOM_LARGE]);
+    expect(JSON.parse(large.text).device.room).toBe(null);
+    // the room has no export of its own to send anybody to; a collection has
+    expect(leftNote(large.left, en)).toBe('Too large to include: SRS Study Room.');
+    expect(leftNote(['旅の文'], en)).toMatch(/Export each from its own screen\.$/u);
+    expect(leftNote([''], en)).toMatch(/SRS Study Room.*could not be included/u);
+    some.room.read = async () => Promise.reject(new Error('store-blocked'));
+    const unread = await addDevicePart(record, { ...some, fits: () => true });
+    expect(unread.left).toEqual([ROOM_UNREAD]);
+    expect(leftNote(unread.left, en)).toMatch(/Study Room could not be read/u);
+    const part = JSON.parse(
+      (await addDevicePart(record, { ...some, room: roomOf(roomText(['a'])), fits: () => true }))
+        .text,
+    ).device;
+    const to = ports(device());
+    to.room.put = async () => Promise.reject(new Error('apart'));
+    const outcome = await putDevicePart(await readDevicePart(part, to), to);
+    expect(outcome).toEqual({ failed: 0, apart: [ROOM_LARGE] });
+    expect(unkeptNote(outcome, en)).toMatch(/^SRS Study Room: this device has work of its own/u);
+    expect(unkeptNote(DONE, en)).toBe('');
+  });
+  it('never writes over a journal that has pages of its own', async () => {
+    const KEY = 'bunki.journal.trial.v1';
+    const book = (...pages) =>
+      JSON.stringify({ v: 1, pages: pages.map(([id, text]) => ({ id, text })) });
+    const after = async (here, file) => {
+      const there = device(here ? { [KEY]: here } : {});
+      const part = await partOf(device({ [KEY]: file }));
+      let outcome;
+      for (let twice = 0; twice < 2; twice += 1)
+        outcome = await putDevicePart(await readDevicePart(part, ports(there)), ports(there));
+      const told = unkeptNote(outcome, (_ja, en) => en);
+      expect(told).toMatch(there.map.size > 1 ? /^Journal: this device has work/u : /^$/u);
+      return there.all();
+    };
+    const short = book(['a', '雨']);
+    const long = book(['a', '雨が降った'], ['b', '晴れ']);
+    const other = book(['c', '雪']);
+    expect(await after(null, long)).toEqual({ [KEY]: long });
+    expect(await after(book(), long)).toEqual({ [KEY]: long });
+    expect(await after(short, long)).toEqual({ [KEY]: long });
+    expect(await after(long, short)).toEqual({ [KEY]: long });
+    expect(await after(long, other)).toEqual({ [KEY]: long, [`${KEY}.unread.1`]: other });
+    // a page written anew here is not the older one, however much longer that was
+    const anew = book(['a', '晴れ']);
+    expect(await after(anew, long)).toEqual({ [KEY]: anew, [`${KEY}.unread.1`]: long });
+  });
+  it('gives the record when a store beside it cannot be read, and says so', async () => {
+    const broken = { list: async () => Promise.reject(new Error('personal-store-blocked')) };
+    const some = await copyOf(device(full()), broken);
+    expect(some.left).toEqual([UNREAD]);
+    expect(JSON.parse(some.text).device.counts.decks).toBe(2);
+    expect(leftNote(some.left, (_ja, en) => en)).toMatch(/collections could not be read/u);
+    const locked = {
+      ...device(full()),
+      length: 3,
+      key: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    const none = await copyOf(locked);
+    expect(none).toEqual({ text: record, left: [''] });
+    expect(leftNote(none.left, (_ja, en) => en)).toMatch(/could not be included/u);
+    // even with nothing else there, a file with something missing says so when it is read
+    const bare = JSON.parse((await copyOf(device(), broken)).text).device;
+    expect((await readDevicePart(bare, ports(device()))).left).toEqual([UNREAD]);
+  });
+  it('leaves out a collection this version cannot read, and takes the rest', async () => {
+    const own = collections([{ id: 'good', collection: { title: 'a' } }, { id: 'odd' }]);
+    const checked = await readDevicePart(await partOf(device(full()), own), ports(device()));
+    expect([checked.rows.map((row) => row.id), checked.unread]).toEqual([['good'], 1]);
+    expect(besideNote(checked, (_ja, en) => en)).toMatch(
+      /1 collection cannot be read by this version/u,
+    );
+  });
+  it('tells a file from a newer version from a damaged one', async () => {
+    const good = await partOf(device(full()));
+    const why = async (part) => {
+      const error = await readDevicePart(part, ports(device())).catch((e) => e);
+      return refusalNote(error, (_ja, en) => en);
+    };
+    expect(await why({ ...good, version: 2 })).toMatch(/newer version/u);
+    expect(await why({ ...good, sha256: 'x' })).toBe('');
+    expect(refusalNote(new Error('invalid-json'), (_ja, en) => en)).toBe('');
+  });
+  it('says before the learner agrees what the file holds beside the record', () => {
+    const say = (counts, left = []) => besideNote({ counts, left }, (_ja, en) => en);
+    expect(besideNote(null, (_ja, en) => en)).toBe('Separate deck progress is not included.');
+    expect(say({ decks: 0, collections: 0, lookups: 1 })).toBe(
+      'Separate deck progress is not included. Also: 1 look-up. Deck answers and look-ups that are only on this device are kept.',
+    );
+    expect(say({ decks: 2, collections: 1, lookups: 0 }, ['旅の文'])).toBe(
+      'Also: 2 study decks, 1 collection of your own. Deck answers and look-ups that are only on this device are kept. ' +
+        'Too large to include: 旅の文.',
+    );
+  });
+  it('says how much could not be kept, keeps what was there, and can be tried again', async () => {
+    const here = { 'bunki-cloze:kotoba': ledger('bunki-cloze', 'kotoba', { z: 1 }) };
+    const part = await partOf(device(full()));
+    const tight = device(here, { room: here['bunki-cloze:kotoba'].length + 40 });
+    expect(
+      (await putDevicePart(await readDevicePart(part, ports(tight)), ports(tight))).failed,
+    ).toBeGreaterThan(0);
+    expect(tight.getItem('bunki-cloze:kotoba')).toBe(here['bunki-cloze:kotoba']);
+    const roomy = device(tight.all());
+    expect(await putDevicePart(await readDevicePart(part, ports(roomy)), ports(roomy))).toEqual(
+      DONE,
+    );
+    for (const [key, text] of Object.entries(full()))
+      if (!key.includes('before')) expect(roomy.getItem(key)).toBe(text);
+    expect([...roomy.map.values()]).toContain(here['bunki-cloze:kotoba']);
+  });
+});
+
+/* scripts/ci/learner-places.mjs lists every place the app keeps something, and the second of the four walls falls at a new
+ * one that no backup carries. Here: what that list says of the backup is what the backup does. */
+describe('the list of every place the app keeps something', () => {
+  const kept = (kind) => LEARNER_PLACES.filter((place) => place.kind === kind);
+  it('says of each whether a backup carries it, as it is', () => {
+    const carried = (key) =>
+      [me, `standalone:${me}`, 'x', '1'].some((part) => carriedPlace(key.replace('*', part), me));
+    for (const { name, keys, copy } of kept('local'))
+      expect(keys.every(carried), name).toBe(copy === DEVICE_PART);
+    expect(kept('local').filter(({ copy }) => copy === DEVICE_PART)).toHaveLength(8);
+    const stores = kept('database').filter(({ copy }) => copy === DEVICE_PART);
+    expect(stores.flatMap(({ keys }) => keys)).toEqual([DB_NAME, 'bunki-shared-study-preview-v1']);
+    for (const key of Object.keys(SECRET)) expect(carriedPlace(key, me), key).toBeNull();
+  });
+  it('knows the Study Room and the journal by the names their owners give them', () => {
+    const text = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    const own = text('prototypes/corridor/modules/device-copy.mjs');
+    const day = text('prototypes/corridor/shared-study-preview-day.mjs');
+    const run = text('prototypes/corridor/shared-study-runtime.mjs');
+    const names = [
+      /PREVIEW_SCOPE='([^']+)'/u.exec(day)[1],
+      /NAMED='([^']+)'/u.exec(day)[1],
+      /databaseName='([^']+)'/u.exec(run)[1],
+      /PREVIEW_LOCK='([^']+)'/u.exec(run)[1],
+    ];
+    for (const name of names) expect(own).toContain(`'${name}'`);
+    const trial = `bunki-shared-study:intent-journal:v1:${names[0]}:${names[0]}`;
+    const journal = /KEY = '([^']+)'/u.exec(text('packages/journal/src/store.ts'))[1];
+    for (const key of [trial, journal, `${journal}.unread.1797822009450`])
+      expect(carriedPlace(key, me), key).not.toBe(null);
+  });
+});

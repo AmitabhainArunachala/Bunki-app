@@ -4,13 +4,23 @@
 import ts from 'typescript';
 import { APP, functionName, functionsNamed, lineOf, treeOf } from './app-source.mjs';
 
-// The copy is Settings' "Export a backup". It holds one thing: the learner's record with its log of
-// conversations and its operation history. The import puts back the same.
+// The copy is Settings' "Export a backup". It holds the learner's record with its log of conversations
+// and its operation history, and beside it what the learner does outside the record (DEVICE_PART). The
+// import puts back the same.
 const BACKUP = [
   {
     file: 'record-host.mjs',
     inside: 'exportBackup',
     code: 'const backup = this.#backup(state.record, state.archive, journal);',
+  },
+];
+// What stands beside the record. Which keys that part takes is said once, in CARRIED there, and
+// tools/device-copy.test.mjs holds it against this list.
+export const DEVICE_PART = [
+  {
+    file: 'modules/device-copy.mjs',
+    inside: 'gather',
+    code: 'return { local, rows: await personal.list().catch(or(UNREAD, [])), record: await room.read().catch(or(ROOM_UNREAD, null)), left };',
   },
 ];
 // Drafts are first written into the record; the export waits for that and refuses without it.
@@ -111,7 +121,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki-cloze:*'],
     kind: 'local',
     file: 'decks/player/mount.js',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -119,7 +129,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki-srs-deck:*'],
     kind: 'local',
     file: 'decks/context-dense/mount.js',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -127,7 +137,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki-personal-collections-v1'],
     kind: 'database',
     file: 'decks/personal/store.mjs',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -135,7 +145,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki-shared-study-preview-v1'],
     kind: 'database',
     file: 'shared-study-runtime.mjs',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -151,11 +161,11 @@ export const LEARNER_PLACES = [
     keys: ['bunki.intent-journal.v1:*'],
     kind: 'local',
     file: 'corridor.js',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
-    name: 'the same choices in the study room',
+    name: 'the same choices in the study room (the copy has those of a room paired with nothing)',
     keys: ['bunki-shared-study:intent-journal:v1:*'],
     kind: 'local',
     file: 'study-engine-adapter.mjs',
@@ -167,7 +177,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki.reading-encounters.v1:*'],
     kind: 'local',
     file: 'corridor.js',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -175,7 +185,7 @@ export const LEARNER_PLACES = [
     keys: ['kairo-guided-session-v1:*'],
     kind: 'local',
     file: 'guided-session.mjs',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -183,7 +193,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki.poster.practice.v1'],
     kind: 'local',
     file: 'poster/poster-data.mjs',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -191,7 +201,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki.poster.games.best.v1'],
     kind: 'local',
     file: 'poster/poster-games.mjs',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -207,7 +217,7 @@ export const LEARNER_PLACES = [
     keys: ['bunki.journal.trial.v1', 'bunki.journal.trial.v1.unread.*'],
     kind: 'local',
     file: '/packages/journal/src/store.ts',
-    copy: false,
+    copy: DEVICE_PART,
     loses: true,
   },
   {
@@ -549,6 +559,8 @@ export const HAND_READ = {
   'corridor.js write': 'the two marks of the kanji course (journey-lifecycle.mjs)',
   'decks/context-dense/engine.js setAside': 'a deck ledger set aside, under the name of the deck',
   'modules/art-entry.mjs set': 'the width and sentence level of an entry page, named by that page',
+  'modules/device-copy.mjs keep':
+    'puts back what a backup brings, under keys of its own list (CARRIED) and one name of the study room',
   'modules/host.mjs setItem': 'passes on to localStorage what a caller names',
   'study-engine-adapter.mjs setItem': 'passes on the study choices of one learner',
   'sw.js pruneGeneration': 'an older download of the app',
@@ -963,7 +975,9 @@ export function missingFromCopy(sources) {
   const missing = LEARNER_PLACES.filter(({ leaves }) => leaves && holds(sources, leaves.by)).map(
     ({ file, leaves }) => ({ what: leaves.name, where: shown(file) }),
   );
-  const inCopy = new Map([BACKUP, VIA_DRAFTS].map((one) => [one, holds(sources, one)]));
+  const inCopy = new Map(
+    [BACKUP, DEVICE_PART, VIA_DRAFTS].map((one) => [one, holds(sources, one)]),
+  );
   for (const place of LEARNER_PLACES)
     if (place.loses && !inCopy.get(place.copy))
       for (const key of place.keys)

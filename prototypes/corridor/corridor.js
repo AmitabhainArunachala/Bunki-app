@@ -33,6 +33,7 @@ import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, word
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, sentenceAround, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { lessonWithdrawals } from './modules/learning-map.mjs';
+import { addDevicePart, besideNote, leftNote, personalCollectionsEmptyForAdoption, personalPort, putDevicePart, readDevicePart, refusalNote, roomPort, unkeptNote } from './modules/device-copy.mjs';
 import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
@@ -19655,7 +19656,7 @@ async function buildImportPlan(value, trustedPolicy) {
   const legacy = legacyEvidenceRows(record);
   let evidence = legacy;
   if (full) {
-    if (Object.keys(value).some((key) => !['format', 'version', 'completeness', 'record', 'archive', 'counts', 'sha256', ...(journal ? ['journal'] : [])].includes(key)) ||
+    if (Object.keys(value).some((key) => !['format', 'version', 'completeness', 'record', 'archive', 'counts', 'sha256', 'device', ...(journal ? ['journal'] : [])].includes(key)) ||
       ![1, 2].includes(value.version) || !['complete', 'incomplete'].includes(value.completeness) ||
       value.completeness !== (record.aiEvidenceIncomplete ? 'incomplete' : 'complete') ||
       !plainRecord(value.archive) || Object.keys(value.archive).some((key) => !['version', 'turns'].includes(key)) ||
@@ -19682,41 +19683,12 @@ async function buildImportPlan(value, trustedPolicy) {
   const portable = portableRecord(record);
   const recordText = JSON.stringify(portable);
   if (!validStoreEnvelope(JSON.parse(recordText))) throw new Error('invalid serialized record');
+  const device = full && owns(value, 'device') ? await readDevicePart(value.device, devicePorts()) : null;
   return Object.freeze({ recordText, evidence: Object.freeze(evidence.map((row) => Object.freeze({ ...row }))),
-    ...(journal ? { journal } : {}) });
+    ...(journal ? { journal } : {}), device });
 }
-
-/** Read all existing personal-store rows without creating a database in a fresh browser.
- * An aborted initial version transaction leaves no database behind, including on Cancel.
- * Unknown stores and unreadable/blocked storage cannot establish an empty installation. */
-async function personalCollectionsEmptyForAdoption() {
-  const { DB_NAME } = await import('./decks/personal/store.mjs');
-  return new Promise((resolve, reject) => {
-    let absent = false, settled = false;
-    const finish = (empty, error) => { if (settled) return; settled = true; void (error ? reject(error) : resolve(empty)); };
-    const request = indexedDB.open(DB_NAME);
-    request.onupgradeneeded = () => { absent = true; request.transaction.abort(); };
-    request.onerror = (event) => { event.preventDefault(); void (absent ? finish(true) : finish(false, request.error)); };
-    request.onblocked = () => finish(false, new Error('personal-store-blocked'));
-    request.onsuccess = () => {
-      const db = request.result;
-      if (settled) { db.close(); return; }
-      db.onversionchange = () => db.close();
-      try {
-        const names = [...db.objectStoreNames];
-        if (db.version !== 1 || names.length !== 1 || names[0] !== 'collections') { db.close(); finish(false); return; }
-        const tx = db.transaction(names, 'readonly');
-        let count = 0;
-        for (const name of names) {
-          const query = tx.objectStore(name).count();
-          query.onsuccess = () => { count += query.result; };
-        }
-        tx.oncomplete = () => { db.close(); finish(count === 0); };
-        tx.onabort = tx.onerror = () => { db.close(); finish(false, tx.error || new Error('personal-store-unreadable')); };
-      } catch (error) { db.close(); finish(false, error); }
-    };
-  });
-}
+/** What the part of a backup outside the record works with (modules/device-copy.mjs): this device's stores, for this learner. */
+const devicePorts = (scope) => ({ storage: localStorage, scope, personal: personalPort(fsrsApi, D.pin), room: roomPort, sha256: recordSha256 });
 
 /** Adoption is allowed only while nothing was studied here.
  * Only the verified automatic first journey may accompany the two default
@@ -19742,7 +19714,7 @@ async function emptyRecordForAdoption(snapshot, migrationId) {
     try {
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw !== null && !same(JSON.parse(raw), {})) return false;
-      // Device-local deck and guided-session stores are outside backups and must never be rebound.
+      // Deck ledgers and guided sets name no learner: work done here must never pass to the backup's learner.
       // Recovery slots also hold learner input outside the portable record.
       for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
@@ -19817,13 +19789,15 @@ function renderPortRow(main, { importNote = true } = {}) {
           : tx('この窓では完全なバックアップを作れない。ほかの窓を閉じて再読み込みし、保存の警告を確認する。', 'A complete backup could not be made here. Close other app windows, reload, and check the storage warning.');
         return;
       }
+      const whole = await addDevicePart(rec.text, { ...devicePorts(recordInstallation.policy.binding),
+        fits: (text) => new Blob([text]).size <= IMPORT_MAX_BYTES && boundedImportValue(JSON.parse(text)) });
       // Only the current room may hand a file to the browser or native host.
       if (!exp.isConnected || (drawer && !drawer.open) || app !== recordApp || !recordExportable(epoch)) return;
       const nativeSave = typeof window.kairoFiles?.save === 'function';
       const filename = `kairo-${dayKey()}.json`;
       const requested = Date.now();
       if (nativeSave) {
-        const saved = await window.kairoFiles.save({ filename, mimeType: 'application/json', text: rec.text });
+        const saved = await window.kairoFiles.save({ filename, mimeType: 'application/json', text: whole.text });
         if (epoch !== recordEpoch || app !== recordApp) return;
         if (saved !== true) {
           portNote.textContent = saved === false
@@ -19833,7 +19807,7 @@ function renderPortRow(main, { importNote = true } = {}) {
         }
       } else {
         const a = document.createElement('a');
-        const url = URL.createObjectURL(new Blob([rec.text], { type: 'application/json' }));
+        const url = URL.createObjectURL(new Blob([whole.text], { type: 'application/json' }));
         try { a.href = url; a.download = filename; a.click(); }
         finally { setTimeout(() => URL.revokeObjectURL(url), 4000); }
       }
@@ -19847,6 +19821,7 @@ function renderPortRow(main, { importNote = true } = {}) {
       if (rec.warning === 'historical-evidence-incomplete') result.push(tx(
         '会話履歴が一部欠けている可能性があります。以前の控えを残してください。',
         'Conversation history may be incomplete. Keep your previous backup.'));
+      if (whole.left.length) result.push(leftNote(whole.left, tx));
       portNote.textContent = result.join(' ');
       // lastExportTs dates the full export request. A browser cannot confirm a download.
       // Partial recovery files and native cancellations must leave the reminder due.
@@ -19901,6 +19876,13 @@ function renderPortRow(main, { importNote = true } = {}) {
       : saved
         ? tx('保存した記録を確認するまで、バックアップを残しておく。', 'Keep your backup until you’ve checked the saved record.')
         : tx('読み込みを完了できなかった。バックアップを残しておく。', 'Import could not finish. Keep your backup file.');
+  }
+  /** The record is in place: now what the file holds beside it, then the page is opened anew. */
+  async function putBeside(device, scope) {
+    const message = device ? unkeptNote(await putDevicePart(device, devicePorts(scope)), tx) : '';
+    if (!message) return void location.reload();
+    recordFailure('device-part-unconfirmed', true, message);
+    portNote.textContent = message;
   }
   let picker = null;
   imp.addEventListener('click', () => {
@@ -20026,8 +20008,8 @@ function renderPortRow(main, { importNote = true } = {}) {
       assertSelection();
       if (!recordDraftsSettled(preview.snapshot.record)) throw new Error('drafts-unsettled');
       const confirmation = tx(
-        `バックアップから保存した語、リスト、ノート、学習記録と会話履歴 ${archive.turns.length} 件を復元します。${adoption ? 'この空のブラウザはバックアップの学習者を引き継ぎます。' : 'このブラウザの現在の記録を置き換えます。'} デッキ独自の進捗は含まれません。復元しますか？`,
-        `Restore saved words, lists, notes, learning records and ${archive.turns.length} conversation turns from this backup? ${adoption ? 'This empty browser will adopt the backup’s learner.' : 'This replaces the current record in this browser.'} Separate deck progress is not included.`);
+        `バックアップから保存した語、リスト、ノート、学習記録と会話履歴 ${archive.turns.length} 件を復元します。${adoption ? 'この空のブラウザはバックアップの学習者を引き継ぎます。' : 'このブラウザの現在の記録を置き換えます。'}復元しますか？`,
+        `Restore saved words, lists, notes, learning records and ${archive.turns.length} conversation turns from this backup? ${adoption ? 'This empty browser will adopt the backup’s learner.' : 'This replaces the current record in this browser.'}`);
       // Compare the two validated sources, never a predicted post-merge total.
       const here = preview.snapshot.record.taken;
       const counts = Array.isArray(here) && Array.isArray(record.taken)
@@ -20038,7 +20020,7 @@ function renderPortRow(main, { importNote = true } = {}) {
         ? tx('会話履歴が一部欠けている可能性があります。以前の控えを残してください。',
           'Conversation history may be incomplete. Keep your previous backup.')
         : '';
-      if (!window.confirm([confirmation, counts, warning].filter(Boolean).join('\n'))) return;
+      if (!window.confirm([confirmation, counts, besideNote(plan.device, tx), warning].filter(Boolean).join('\n'))) return;
       assertSelection();
       if (!recordDraftsSettled(preview.snapshot.record)) throw new Error('drafts-unsettled');
       storeSealed = true; sealed = true;
@@ -20066,7 +20048,7 @@ function renderPortRow(main, { importNote = true } = {}) {
           },
         });
         clearPendingReview();
-        assessmentRoom?.dispose(); location.reload(); return;
+        assessmentRoom?.dispose(); await putBeside(plan.device, s.journal.scope); return;
       }
       const outcome = await recordApp.restore(backup, { expectedRevision: preview.snapshot.revision });
       if (outcome.status !== 'active') {
@@ -20079,7 +20061,7 @@ function renderPortRow(main, { importNote = true } = {}) {
       discardRadicalVisits();
       clearPendingReview();
       assessmentRoom?.dispose();
-      location.reload();
+      await putBeside(plan.device, recordInstallation.policy.binding);
     } catch (error) {
       if (sealed) {
         // A thrown error after confirmation gives no reliable write result.
@@ -20103,7 +20085,7 @@ function renderPortRow(main, { importNote = true } = {}) {
         : error?.code === 'ownership-mismatch'
           ? tx('このバックアップは別の学習者の記録。現在の学習者のバックアップを選ぶ。',
             'This backup belongs to a different learner. Choose a backup for the current learner.')
-          : tx('読み込みを完了できなかった。書き出したままの JSON を選んでください。',
+          : refusalNote(error, tx) || tx('読み込みを完了できなかった。書き出したままの JSON を選んでください。',
             'Import could not finish. Choose an unchanged JSON file exported by Bunki.');
     } finally {
       if (sealed && !closedForAdoption && recordEpoch === epoch) {
@@ -20117,8 +20099,8 @@ function renderPortRow(main, { importNote = true } = {}) {
   });
   // Explain the replacement before a learner opens either room’s file picker.
   const guide = el('p', importNote ? 'teacher-note' : 'settings-row-note', tx(
-    '今の記録が置き換わることがあります。下書きを保存し、自分の控えを書き出して確認してください。デッキ独自の進捗は含まれません。',
-    'Import may replace this record. Save drafts, export your own backup and check the file first. Separate deck progress is excluded.'));
+    '今の記録が置き換わることがあります。下書きを保存し、自分の控えを書き出して確認してください。控えには学習カードの進み、SRS学習室、自分の教材も入ります。「話す」で残した声、読み込んだ試験問題、ペアリングした学習室の記録は入りません。',
+    'Import may replace this record. Save drafts, export your own backup and check the file first. A backup also holds your study decks, the SRS Study Room and your own collections. Voices kept in Speak, exam papers you added and a paired Study Room are not in it.'));
   guide.id = 'settings-import-guide';
   imp.setAttribute('aria-describedby', guide.id);
   if (!importNote) exp.setAttribute('aria-describedby', 'settings-record-scope record-kept');
