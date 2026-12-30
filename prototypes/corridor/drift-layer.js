@@ -3693,7 +3693,8 @@ function frame(t){
     // a faint node steps out from under a word that can be read (farPass)
     outOp=farFade(n,outOp);
     const opStr=outOp.toFixed(3);
-    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>0?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}
+    // only a word that can be read is a stop for the keyboard (0.3, as for its depth mark below)
+    if(n.kind==="word"){const tab=DRIFT_ON&&!n.gone&&!n.removed&&n.el.isConnected&&Number(opStr)>=0.3?0:-1;if(n.el.tabIndex!==tab)n.el.tabIndex=tab;}
     if(n._lop!==opStr){n._lop=opStr;n.el.style.setProperty("transition","none","important");if(Number(opStr)<0.3)n.el.removeAttribute("data-depth");n.el.style.opacity=opStr;}
   }
   // every node is drawn: gather this frame's figures and step the faint ones

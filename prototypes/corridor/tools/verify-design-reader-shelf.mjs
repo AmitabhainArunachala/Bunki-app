@@ -923,6 +923,13 @@ async function open(page, search = '') {
   await g6Wait(page, 'app-ready', () => document.body.dataset.ready === '1');
   await page.waitForTimeout(400);
 }
+/** Safari's engine calls a fetch that a navigation cuts short a page error. A walk that leaves a page lets it finish. */
+async function wireQuiet(page) {
+  for (let still = 0, waited = 0; still < 3 && waited < 100; waited += 1) {
+    still = page.__onTheWire.size ? 0 : still + 1;
+    await page.waitForTimeout(100);
+  }
+}
 async function openArticle(page, id, search = '') {
   await open(page, search);
   await page.evaluate((pid) => document.querySelector(`#shelf-body [data-passage="${pid}"] .shelf-open`).click(), id);
@@ -1358,7 +1365,17 @@ async function openingLine(page) {
   const bounds = await page.locator('#mini-sentence-back').evaluate(buttonMetrics);
   return page.locator('#mini').evaluate((mini, { readingTop, readingBottom }) => {
     const line = mini.querySelector('.mini-sentence-full'), title = mini.querySelector('.mini-word');
-    const word = title.getBoundingClientRect();
+    // the headword as it is printed; the press area round it reaches a few px further, under the bar's edge
+    const letters = [];
+    const inTitle = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    while (inTitle.nextNode()) {
+      const range = new Range();
+      range.selectNodeContents(inTitle.currentNode);
+      if (inTitle.currentNode.data.trim()) letters.push(...[...range.getClientRects()].filter(r => r.width && r.height));
+    }
+    const edge = (side, pick) => (letters.length ? pick(...letters.map(r => r[side])) : 0);
+    const word = { left: edge('left', Math.min), right: edge('right', Math.max), top: edge('top', Math.min), bottom: edge('bottom', Math.max) };
+    word.width = word.right - word.left; word.height = word.bottom - word.top;
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     const fragments = [];
     while (walker.nextNode()) {
@@ -1417,6 +1434,10 @@ try {
       const traceRequest = (event, request) => {
         if (/\/dict-v2\//u.test(request.url())) networkEvents.push({ event, phase: page.__verifierPhase || 'walk', url: request.url(), failure: request.failure()?.errorText || null });
       };
+      // what this page still has on the wire (wireQuiet)
+      page.__onTheWire = new Set();
+      page.on('request', (request) => page.__onTheWire.add(request));
+      for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => page.__onTheWire.delete(request));
       page.on('request', (request) => traceRequest('request', request));
       page.on('requestfinished', (request) => traceRequest('finished', request));
       page.on('requestfailed', (request) => traceRequest('failed', request));
@@ -1724,7 +1745,8 @@ try {
         assert.deepEqual(served.toggle, { shown: true, expanded: 'false', controls: 'shelf-tools-panel',
           text: 'Tools', count: 1, atFoot: true }, 'One closed Tools row follows the shelf');
         assert.equal(served.visibleDoors.length, 0, `tool doors visible before the button is pressed: ${served.visibleDoors.join(', ')}`);
-        assert.deepEqual(served.between, ['beginner-start'], 'Only the beginner guide precedes the lead story');
+        // the beginner guide, and since 2026-12-17 the line from another story; nothing else
+        assert.deepEqual(served.between, ['beginner-start', 'page-light-fresh'], 'Only the beginner guide and the line from another story precede the lead story');
         assert.equal(await page.locator('#beginner-start').getAttribute('aria-expanded'), 'false');
         await page.locator('#shelf-tools-toggle').click();
         const opened = await page.evaluate((ids) => {
@@ -1882,15 +1904,18 @@ try {
         await page.waitForTimeout(800);
         assert.deepEqual(learning(await readAppRecord(page)), before, 'the demonstration created learner history or review work');
         await page.keyboard.press('Escape');
+        await wireQuiet(page);
         page.__verifierPhase = 'navigation after demo';
         await openArticle(page, ARTICLE);
         await page.waitForTimeout(1000);
         assert.equal(await page.locator('#mini[data-demo="true"], #reader-tip').count(), 0, 'demonstration/tip replayed after navigation');
+        await wireQuiet(page);
         page.__verifierPhase = 'reload after demo';
         await page.reload();
         await page.waitForFunction(() => document.body.dataset.ready === '1');
         await page.waitForTimeout(1000);
         assert.equal(await page.locator('#mini[data-demo="true"], #reader-tip').count(), 0, 'demonstration/tip replayed after reload');
+        await wireQuiet(page);
         page.__verifierPhase = 'lookup-only setup';
         // A lookup alone is history too: no saved card is needed to suppress the demo.
         await openArticle(page, ARTICLE);
@@ -2430,14 +2455,16 @@ try {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(500);
       // the public fixture seats token 816 at the viewport top it had at article scroll 4716 before the ladder
-      // (332 px down a 390×844 screen, its card below it); the page has grown, so the scroll is derived from the token
+      // (332 px down a 390×844 screen, its card below it); the page has grown, so the scroll is derived from the token.
+      // 316 since 2026-12-30: the strip 層 stands on the redesigned bar, its top 3 px over the card's old foot, and the app
+      // rightly moved the page those 3 px to keep the card clear. This fixture wants a card that has its room
       const fixture = await page.evaluate(() => {
         const t = document.querySelector('#reader .tok[data-index="816"]').getBoundingClientRect();
-        const y = Math.round(t.top + scrollY - 332);
+        const y = Math.round(t.top + scrollY - 316);
         window.scrollTo(0, y);
         return { y, top: document.querySelector('#reader .tok[data-index="816"]').getBoundingClientRect().top };
       });
-      assert(Math.abs(fixture.top - 332) <= 1.5 && fixture.y > 0, `the fixture seats the word at 332 px: ${JSON.stringify(fixture)}`);
+      assert(Math.abs(fixture.top - 316) <= 1.5 && fixture.y > 0, `the fixture seats the word at 316 px: ${JSON.stringify(fixture)}`);
       await tapToken(page, 816, { scroll: false }); // G3 · a tap on the word the fixture seats, where it stands
       await page.waitForSelector('#mini #mini-sentence-open');
       await page.waitForTimeout(400);
@@ -2792,7 +2819,9 @@ try {
         const title = await page.evaluate(measureJapaneseBreaks, '.reader-card h1.view-title');
         const article = await page.evaluate(measureJapaneseBreaks, '#reader');
         assert.equal(title.text, fixtureArticle.title, 'Lookup preserves the exact Japanese title');
-        assert.equal(article.text, fixtureArticle.tokens.map((token) => token.s).join(''), 'Kinsoku preserves the exact article text');
+        // the article's own text without its line ends: the cut tokens lack the spaces between Latin words, the reader
+        // has printed them since 2026-12-27
+        assert.equal(article.text, fixtureArticle.text.replace(/\n+/gu, ''), 'Kinsoku preserves the exact article text');
         assert(title.openings > 0 && title.closings > 0 && article.openings > 0 && article.closings > 0, 'The fixture must exercise opening brackets and closing punctuation in both title and article');
         assert.deepEqual(title.violations, [], 'Title punctuation must stay on the painted line of its neighboring word');
         assert.deepEqual(article.violations, [], 'Article punctuation must stay on the painted line of its neighboring word');
@@ -2836,9 +2865,11 @@ try {
         const last = [...t.querySelectorAll('button, a[href], [tabindex]')].at(-1);
         if (last) last.focus(); else { t.tabIndex = -1; t.focus(); }
       });
-      // The folded play bar has its own reachable Listen button. Pin all
-      // three reader controls and each paragraph, including their order.
-      const stops = ['listen-open', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
+      // Since 2026-12-17 the key for the article's English stands over the text. This address has no recording and no voice,
+      // so there is no Listen button (the ruling: no dead control), and this walk's learner has seen the word
+      // demonstration, so there is no Look up. Pin the reader's controls and each paragraph, and their order: a stop more
+      // or less is red.
+      const stops = ['reader-english', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
       const visited = [];
       for (const stop of stops) {
         await page.keyboard.press('Tab');

@@ -251,6 +251,14 @@ describe('the four walls', { timeout: 60_000 }, () => {
     expect(left(four.measure(planted({ 'record-host.mjs': kept })))).toEqual([]);
   });
 
+  it('2 counts what stands beside the record as missing until Export writes it', () => {
+    const files = planted({
+      'modules/device-copy.mjs': (text) =>
+        text.replace('writesPart() { return false; }', 'writesPart() { return true; }'),
+    });
+    expect(before.copy.length - four.measure(files).copy.length).toBe(10);
+  });
+
   it('2 counts what the copy leaves out the same when that code is renamed and both are listed', () => {
     const { leaves } = LEARNER_PLACES.find((place) => place.leaves);
     const [old] = leaves.by;

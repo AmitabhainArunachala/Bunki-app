@@ -150,7 +150,7 @@ npm ci
 # and it refuses a node_modules that is a symlink.
 node scripts/build-corridor-site.mjs --out ~/.dharma/bunki-candidates/C/site
 
-# The 27-step learner walk, at 1280 × 800 and on a phone.
+# The 29-step learner walk, at 1280 × 800 and on a phone.
 node scripts/prototype/learner-walk.mjs --site ~/.dharma/bunki-candidates/C/site \
   --shots ~/.dharma/bunki-candidates/C/walk
 

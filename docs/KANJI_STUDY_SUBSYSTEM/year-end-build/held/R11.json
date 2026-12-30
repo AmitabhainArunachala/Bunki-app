@@ -1,0 +1,8 @@
+{
+  "row": "R11",
+  "surface": "The Living World of a kanji (on its page, Parts and practice): the button that starts the practice and the line beside it that says how many questions come.",
+  "data": "The kanji's own entry: whether it has a built scene of its parts, and whether it has a reading that can be judged.",
+  "action": "The line announces one question or two, and the practice asks as many. The sentence in the middle asks nothing and is no longer counted.",
+  "record": "Nothing new. A word added to Review from here is added as before.",
+  "test": "scripts/prototype/kanji-checks/R11.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}

@@ -624,12 +624,12 @@ html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [dat
 html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.take:not(.taken, .quiet, .focus-start), .btn-primary:not(.save-one), .chat-send):where(:not(:disabled, [class*='ww-'], #sheet > button.take)) {
   box-shadow: var(--dp-a-face), var(--dp-shadow-slip);
 }
-/* both lift 1 px under the pointer and settle when pressed */
+/* both lift 1 px under the pointer, and stay so while pressed: nothing moves under the finger */
 html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])) {
   transition: transform var(--motion-ma) var(--ease-standard), box-shadow var(--motion-ma) var(--ease-standard);
 }
 @media (hover: hover) {
-  html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])):hover:not(:active) { transform: translateY(-1px); }
+  html[data-live-depth='1']:not(#\#):not(#\#) :is(html:is([data-room='tray'], [data-room='list'], [data-room='learn'], [data-room='me'], [data-room='shelf'], [data-room='search']) body:not(.zen) #app > main, #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader))) :where(.chip, .btn-secondary, .take, .btn-primary, .chat-send, .shelf-tools-toggle, .focus-mode):where(:not(:disabled, [aria-disabled='true'], .pool-tag, .cat-chip, .save-one, [class*='ww-'])):hover { transform: translateY(-1px); }
 }
 
 /* =====================================================================================
@@ -703,7 +703,7 @@ html[data-live-depth='1'] body .sheet .row-self { opacity: 1; color: var(--dp-di
    word's box. Its keep (Save, Practise) stands on that sheet; the way on to its article is a slip on the ground.
    The sheet is drawn behind the page's own blocks, which stay where they were.
    ===================================================================================== */
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader), p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep) { position: relative; }
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep) { position: relative; }
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep)::before {
   content: '';
   position: absolute;
@@ -721,22 +721,6 @@ html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.
 }
 /* a translation stands 12 px under its sentence, not 16 */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader-en::before { --dp-seam: 24.5px; }
-/* the head (drawn on ::after: an eyebrow's ::before is the app's own rule mark). Since the build of 23:38 a listen
-   mark may stand between the head and the sentence */
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader) { border-top-color: transparent; color: var(--dp-star); }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader) * { color: inherit; }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader)::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -8px -12px -24px;
-  border-radius: 12px 12px 0 0;
-  background: /* bokashi: atenashi — tonal light wash — light */
-    radial-gradient(70% 260% at 6% -60%, color-mix(in oklab, var(--dp-night-glow) 62%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-mid) 100%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-star) 22%, transparent), var(--dp-shadow-sheet);
-  pointer-events: none;
-}
 /* Draw the paper inside its own border box. Its twelve-pixel overhang
    otherwise inflates the measured text column on both mobile engines. */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader {
@@ -826,7 +810,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card > .view-title-en { border-left-color: color-mix(in srgb, var(--dp-star) 34%, transparent); color: color-mix(in oklab, var(--dp-star) 80%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card > .reader-head { border-top-color: color-mix(in oklab, var(--dp-star) 18%, transparent); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta,
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main.has-dials > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .level-chip { border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials { background: var(--dp-sheet); box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card); }
@@ -968,7 +952,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   text-wrap: pretty;
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit) { color: inherit; }
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title rt { color: var(--dp-night-read); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(.has-dials) > .reader-hero + .reader-card > h1.view-title rt { color: var(--dp-night-read); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > .view-title-en {
   margin-top: 2px;
   padding-left: 0;
@@ -977,7 +961,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > .reader-head { border-top-color: color-mix(in oklab, var(--dp-star) 18%, transparent); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta,
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(.has-dials) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
@@ -1391,26 +1375,23 @@ html[data-live-depth='1'][data-theme='sumi']:not(#\#)[data-room='shelf'] body[da
     var(--print-sky) 50% var(--print-top, 44px) / max(100%, 1500px) auto no-repeat,
     var(--print-paper);
 }
-html[data-live-depth='1'][data-theme='rokusho'] #shelf-body .shelf-dateline { --date-shade: 34%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='yoru'] #shelf-body .shelf-dateline { --date-shade: 37%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='nami'] #shelf-body .shelf-dateline { --date-shade: 18%; color: var(--ink); }
-html[data-live-depth='1'][data-theme='hakuu'] #shelf-body .shelf-dateline { color: var(--ink); }
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline { color: var(--ink); }
 html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu']) #shelf-body .shelf-dateline .dateline-sep { color: inherit; }
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline {
-  position: relative;
-  isolation: isolate;
-  overflow: visible;
-}
-html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami']) #shelf-body .shelf-dateline::before {
+/* 漆, 金 and 浪 the same: the head of the page is darker from edge to edge and clears below the date. It lies on the
+   ground, under every word, and leaves with the head when the page moves */
+html[data-live-depth='1'][data-theme='rokusho'] { --date-shade: 34%; }
+html[data-live-depth='1'][data-theme='yoru'] { --date-shade: 37%; }
+html[data-live-depth='1'][data-theme='nami'] { --date-shade: 18%; }
+html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'])[data-room='shelf'] body[data-view='shelf'] #app > main::before {
   content: '';
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inset: -.8em -.75em;
+  inset: 0 0 auto;
+  height: 260px;
   --shade: color-mix(in srgb, var(--zen-stage-deep) var(--date-shade), transparent);
-  background: /* bokashi: ichimonji — shelter the dateline — depth */
-    linear-gradient(transparent, var(--shade) .8em, var(--shade) calc(100% - .8em), transparent);
-  mask-image: linear-gradient(to right, transparent, black .75em, black calc(100% - .75em), transparent);
+  background: /* bokashi: ichimonji — the head of the page, under the title and the date — depth */
+    linear-gradient(var(--shade) 0, var(--shade) 128px, transparent);
 }
 html[data-live-depth='1'][data-theme='rokusho'] #shelf-content .entry-row .row-reading { color: color-mix(in srgb, var(--ink) 4%, var(--red)); }
 /* 柿渋: section headings on Read sit over the persimmon sky's warm ochre edge; full ink clears 4.5:1 (was 4.0:1 with --ink-2) */
@@ -2025,7 +2006,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     border-radius: 50%;
     background: var(--red);
   }
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > * {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > :where(.scale-out, .scale-home, .scale-bead, .scale-current, .scale-in) {
     writing-mode: vertical-rl;
     text-orientation: mixed;
     max-width: none;
@@ -2899,13 +2880,13 @@ html[data-live-depth='1'][data-theme='keyblock'] {
   --kx-n5-lit: #93c88c; --kx-n4-lit: #62c8de; --kx-n3-lit: #95b7f7; --kx-n2-lit: #d5a2dd; --kx-n1-lit: #ef9da7;
 }
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai']) {
-  --kx-red: #8d322b; --kx-amber: #855801; --kx-green: #167237; --kx-blue: #2a63a7;
+  --kx-red: #8d322b; --kx-amber: #845700; --kx-green: #126f35; --kx-blue: #2861a5;
   --kx-red-lit: #f09f94; --kx-amber-lit: #e3b473; --kx-green-lit: #88c995; --kx-blue-lit: #8cbaf6;
   --kx-n5: #327027; --kx-n4: #006c7e; --kx-n3: #2863a7; --kx-n2: #864a8f; --kx-n1: #9d425e;
   --kx-n5-lit: #93c88c; --kx-n4-lit: #62c8de; --kx-n3-lit: #95b7f7; --kx-n2-lit: #d5a2dd; --kx-n1-lit: #ef9da7;
 }
 html[data-live-depth='1'][data-theme='akafuji'] {
-  --kx-red: #82312d; --kx-amber: #825601; --kx-green: #1d6b36; --kx-blue: #2f619e;
+  --kx-red: #82312d; --kx-amber: #815500; --kx-green: #1d6b36; --kx-blue: #2d5f9c;
   --kx-red-lit: #f2a095; --kx-amber-lit: #e2b371; --kx-green-lit: #8acb97; --kx-blue-lit: #8dbcf8;
   --kx-n5: #356c2c; --kx-n4: #026978; --kx-n3: #31609f; --kx-n2: #7d4886; --kx-n1: #934157;
   --kx-n5-lit: #94ca8e; --kx-n4-lit: #64c9e1; --kx-n3-lit: #96b9fa; --kx-n2-lit: #d7a4e0; --kx-n1-lit: #f19ea9;

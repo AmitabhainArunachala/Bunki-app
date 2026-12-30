@@ -104,15 +104,18 @@ ${heldSelector} { display: ruby-text; }
 @media (prefers-reduced-motion: reduce) {
   ${hiddenSelector} { transition: none; }
   ${heldSelector} { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ${heldSelector} { display: revert; }
 }`;
 const editorialCss = readFileSync(new URL('../editorial.css', import.meta.url), 'utf8');
-test('RT1 actual final editorial collector and L2 accept exactly five approved conceal declarations', () => {
+test('RT1 actual final editorial collector and L2 accept exactly six approved conceal declarations', () => {
   const actual = collect(editorialCss), expected = collect(exactConcealCss);
-  assert.equal(actual.length, 5);
+  assert.equal(actual.length, 6);
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected)));
   assert(actual.every(rule => rtApi.allowedRtRule(rule)));
   assert.equal(l2(actual).passed, true);
-  assert.equal(actual.filter(rule => rule.prop === 'display').length, 2);
+  assert.equal(actual.filter(rule => rule.prop === 'display').length, 3);
   assert.equal(actual.filter(rule => rule.chain[0] === '@media (prefers-reduced-motion: reduce)').length, 2);
 });
 test('RT1 collector and L2 reject global/unscoped holds, extra selector, wrong property/value/file or media', () => {
@@ -126,6 +129,10 @@ test('RT1 collector and L2 reject global/unscoped holds, extra selector, wrong p
     ['normal collapse', `${heldSelector} { display: none; }`],
     ['reduced hold', `@media (prefers-reduced-motion: reduce) { ${heldSelector} { display: ruby-text; } }`],
     ['wrong media', `@media (prefers-reduced-motion: no-preference) { ${heldSelector} { display: none; } }`],
+    ['own box outside its media', `${heldSelector} { display: revert; }`],
+    ['own box under reduced motion', `@media (prefers-reduced-motion: reduce) { ${heldSelector} { display: revert; } }`],
+    ['own box for every hidden reading', `@media (prefers-reduced-motion: no-preference) { ${hiddenSelector} { display: revert; } }`],
+    ['another keyword for the own box', `@media (prefers-reduced-motion: no-preference) { ${heldSelector} { display: revert-layer; } }`],
     ['extra nesting', `@supports (display: ruby-text) { @media (prefers-reduced-motion: reduce) { ${heldSelector} { display: none; } } }`],
     ['unapproved reduced rule', `@media (prefers-reduced-motion: reduce) { rt { width: 40px; } }`],
     ['wrong opacity', `${hiddenSelector} { opacity: 1; }`],
