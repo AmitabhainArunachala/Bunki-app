@@ -1,0 +1,8 @@
+{
+  "row": "R12b",
+  "surface": "The back of a kanji card in every review: a kanji with readings of one kind only shows one line and no empty second one.",
+  "data": "The app's own full list of readings, data/share_alike/reference-extra.json, as before; no data file changed. 429 of its kanji have readings of one kind only.",
+  "action": "Turn the card of 駅 or 央, which have no kun reading, or of 畑 or 込, which have no on reading.",
+  "record": "Nothing. The card knows the same readings as before; only what is printed changed.",
+  "test": "tools/kanji-sounds.test.mjs, which turns the card of every kanji in the list, and the row's own check, scripts/prototype/kanji-checks/R12b.mjs"
+}

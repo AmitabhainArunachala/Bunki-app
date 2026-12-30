@@ -1,0 +1,8 @@
+{
+  "row": "R12a",
+  "surface": "The back of a kanji card in every review: its two lines of readings, On (音読み) and Kun (訓読み).",
+  "data": "The app's own full list of readings, data/share_alike/reference-extra.json, as before; no data file changed. な and な- are one reading: the hyphen only says that a word stands beside it. 85 of the lists have such a pair.",
+  "action": "Turn the card of 上, 日, 人, 方 or 生 and read its readings.",
+  "record": "Nothing. The card knows the same readings as before; only what is printed changed.",
+  "test": "tools/kanji-sounds.test.mjs, which turns the card of every kanji in the list, and the row's own check, scripts/prototype/kanji-checks/R12a.mjs"
+}
