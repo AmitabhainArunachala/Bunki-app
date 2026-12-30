@@ -1,6 +1,6 @@
 /** G04 · landing-gate-per-change. Every kanji change that landed had passed the whole gate on the very commit that landed:
- * the required check, both reading robots with a written answer to each of their findings, and a line for "New in this
- * build" on every commit that touches the app.
+ * the required check, the two "ready to show" jobs where they ran, both reading robots with a written answer to each of
+ * their findings, and a line for "New in this build" on every commit that touches the app.
  *
  * A landed kanji change is a pull request that was merged into `next` after the ground and whose branch name begins with
  * `claude/kanji-`. The same judge serves by hand, before a landing:
@@ -8,11 +8,12 @@
  *   node scripts/prototype/kanji-checks/G04.mjs <number of the pull request>
  *
  * It prints what stands in the way and exits 1 while something does. It then also names what the coordinator reads and this
- * row does not ask for: the "ready to show" jobs, what the job "Node contracts" says besides its known fault, and who edited
- * the checks. The last because no test sees a check that one change weakens and the next one then passes.
+ * row does not ask for: what the job "Node contracts" says besides its known fault, and who edited the checks. The last
+ * because no test sees a check that one change weakens and the next one then passes.
  * A change from another branch that touches the kanji files is named and not judged.
  * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
- * count, because the commit it names is compared with the head; and a robot's word below its own finding is no answer. */
+ * count, because the commit it names is compared with the head; a robot's word below its own finding is no answer; and
+ * nothing counts that was written after the landing, or the row would come true by writing the answers afterwards. */
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -53,30 +54,40 @@ export function judgeLanding(t, number) {
   const head = pull.head.sha;
   const problems = [];
   const beside = [];
+  /** What was there when the change landed; on a change that has not landed, all there is. */
+  const inTime = (when) => !pull.merged_at || Date.parse(when) <= Date.parse(pull.merged_at);
 
   const runs = checkRuns(t, head);
   const core = said(runs.get(REQUIRED));
   if (core !== 'success') problems.push(`"${REQUIRED}" is ${core} on ${head.slice(0, 9)}`);
   for (const [name, run] of runs)
     if (/^ready to show/u.test(name) && said(run) !== 'success')
-      beside.push(`"${name}" is ${said(run)}`);
+      problems.push(`"${name}" is ${said(run)}`);
 
-  const states = pages(t, `{repo}/issues/${number}/comments`)
+  const talk = pages(t, `{repo}/issues/${number}/comments`);
+  const states = talk
     .filter((one) => one.user.login === CODEX)
-    .map((one) => /<!-- codex-review-state:v1 (\{.*?\}) -->/u.exec(one.body)?.[1])
-    .filter(Boolean)
-    .map((text) => JSON.parse(text).code_review);
+    .map((one) => ({
+      state: /<!-- codex-review-state:v1 (\{.*?\}) -->/u.exec(one.body)?.[1],
+      done: /<relative-time datetime="([^"]+)"/u.exec(one.body)?.[1],
+    }))
+    .filter(({ state }) => state)
+    .map(({ state, done }) => ({ ...JSON.parse(state).code_review, done }));
   const codex = states.at(-1);
   if (!codex) problems.push('Codex has left no summary');
   else if (codex.commit_sha !== head)
     problems.push(`Codex read ${String(codex.commit_sha).slice(0, 9)}, not the head`);
   else if (codex.status !== 'completed') problems.push(`Codex is ${codex.status}`);
+  else if (codex.done && !inTime(codex.done))
+    problems.push(`Codex read it only after the landing, at ${codex.done.slice(0, 16)}`);
 
   // a finding is answered when a person or a session wrote below it; whether its thread was closed says nothing
   const comments = pages(t, `{repo}/pulls/${number}/comments`);
   const isRobot = (one) => /\[bot\]$/u.test(one.user.login);
   const answered = new Set(
-    comments.filter((one) => !isRobot(one)).map((one) => one.in_reply_to_id),
+    comments
+      .filter((one) => !isRobot(one) && inTime(one.created_at))
+      .map((one) => one.in_reply_to_id),
   );
   const findings = comments.filter((one) => isRobot(one) && !one.in_reply_to_id);
   const open = findings.filter((one) => !answered.has(one.id));
@@ -91,13 +102,36 @@ export function judgeLanding(t, number) {
     else problems.push('Codex has open findings that stand on no line');
   }
 
-  const read = pages(t, `{repo}/pulls/${number}/reviews`)
-    .filter((one) => one.user.login === DEVIN)
+  const reviews = pages(t, `{repo}/pulls/${number}/reviews`);
+  const read = reviews
+    .filter((one) => one.user.login === DEVIN && inTime(one.submitted_at))
     .map((one) => one.commit_id);
   if (!read.includes(head))
     problems.push(
       read.length ? `Devin read ${read.at(-1).slice(0, 9)}, not the head` : 'Devin has not read it',
     );
+
+  // a finding that stands in the text of a review and on no line has no thread; its answer stands in the conversation
+  for (const review of reviews.filter((one) => [CODEX, DEVIN].includes(one.user.login))) {
+    const name = review.user.login === DEVIN ? 'Devin' : 'Codex';
+    const onLines = findings.filter((one) => one.pull_request_review_id === review.id).length;
+    const text = review.body ?? '';
+    const told =
+      name === 'Devin'
+        ? Number(/found (\d+) potential issue/u.exec(text)?.[1] ?? 0) - onLines
+        : [...text.matchAll(/badge\/P\d/gu)].length;
+    const spoken = talk.some(
+      (one) =>
+        !isRobot(one) &&
+        inTime(one.created_at) &&
+        Date.parse(one.created_at) > Date.parse(review.submitted_at) &&
+        one.body.includes(name),
+    );
+    if (told > 0 && !spoken)
+      problems.push(`findings of ${name} on no line and without a written answer: ${told}`);
+    const more = /(\d+) additional finding/u.exec(text)?.[1];
+    if (more) beside.push(`Devin keeps ${more} more findings on its own page`);
+  }
 
   const commits = pages(t, `{repo}/pulls/${number}/commits`).filter(
     (one) => one.parents.length < 2,
