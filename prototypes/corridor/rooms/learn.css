@@ -1117,13 +1117,15 @@ html[data-room='tutor'] body:not([data-view='drift']) main .chat-row .chat-send 
   font: 700 var(--type-control)/1 var(--font-ui);
   box-shadow: none;
 }
-/* At rest (nothing to send yet) the button keeps the shared resting fill, and its word is set in the second ink: the
+/* At rest (nothing to send yet) the button is an outline with a breath of the shared resting fill (the full fill stood
+   between ink and paper in 墨 and 朱), and its word is set in the second ink: the
    button now stands on the sheet's raised paper, which is lighter than the page in the night looks, and the shared muted
    grey read 4.3 to 1 there (verify-contrast-sweep C1, nami). The second ink reads 5.5 to 1. The prefix is what it takes
    to stand above the depth layer's own resting rule. */
 html[data-room='tutor']:not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) main .chat-row .chat-send:disabled {
+  background: color-mix(in srgb, var(--color-fill-strong) 28%, transparent);
   color: var(--color-ink-2);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
 }
 /* one status line is enough: a saved-draft line stands in for the connection line */
 html[data-room='tutor'] body:not([data-view='drift']) main :is(#teacher-draft-status, #chat-status) {
@@ -1229,7 +1231,7 @@ html[data-room='tutor'] body:not([data-view='drift']) main :is(details, div).tut
   min-height: 48px;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-fill);
+  background: color-mix(in srgb, var(--color-fill) 50%, transparent);
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
   color: var(--color-ink);
 }
