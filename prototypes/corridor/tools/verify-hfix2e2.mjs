@@ -309,6 +309,18 @@ async function x13Walk(width, height) {
         dock: getComputedStyle(document.getElementById('app'), '::after').display }));
       await page.locator('#layers-mark').tap();
       await delay(500);
+      // where 層 comes to rest, not how soon (X13.fade times the beat): on a slow machine it was read while still under way
+      await page.evaluate(() => new Promise((done) => {
+        const until = performance.now() + 5000;
+        let last = '', still = 0;
+        const look = () => {
+          const r = document.getElementById('layers-mark').getBoundingClientRect(), now = [r.left, r.top].join();
+          still = now === last && !document.getElementById('reader-layers') && !document.getElementById('layers-mark').getAnimations().length ? still + 1 : 0;
+          last = now;
+          if (still >= 10 || performance.now() > until) done(); else requestAnimationFrame(look);
+        };
+        look();
+      }));
       const back = await page.evaluate(() => { const m = document.getElementById('layers-mark'), r = m.getBoundingClientRect();
         return { block: !!document.getElementById('reader-layers'), pressed: m.getAttribute('aria-pressed'), docked: !!m.dataset.docked, box: [r.left, r.top, r.width, r.height],
           dock: getComputedStyle(document.getElementById('app'), '::after').display }; });
