@@ -8,7 +8,8 @@ for builders who share the lead's machine. Everything in it holds, except the pl
 Your checkout is the repository `AmitabhainArunachala/Bunki-app`. Call its folder `$REPO` (its root).
 
 1. `cd $REPO && git fetch origin next claude/kanji-state && git checkout -B <your branch> origin/next` (your task names the branch, and
-   another starting point where there is one). `npm ci`.
+   another starting point where there is one). `npm ci`. Your clone may hold only the newest commits, and several tests and tools
+   read older ones: `git rev-parse --is-shallow-repository` says so, and then `git fetch --unshallow origin` brings the rest.
 2. The papers and the tools of this run lie on the branch `claude/kanji-state`. Put them beside your checkout:
    `git worktree add --detach ../kanji-state origin/claude/kanji-state`. Then `$STATE` is
    `../kanji-state/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/state` (briefs, tools, `unpushed/`).
@@ -23,6 +24,9 @@ Your checkout is the repository `AmitabhainArunachala/Bunki-app`. Call its folde
 
 - Where the common brief says `/root/.dharma/kanji/site-next`, read `~/.dharma/kanji/site-next`; where it says
   `/home/user/kanji-state/.../state/tools/`, read `$STATE/tools/`.
+- WebKit (Safari's engine) is on none of our machines and cannot be installed. A test case that fails only because WebKit is missing
+  is left to GitHub: say which file, and go on. `prototype-button-clear-of-count` is half a pixel off on untouched `next` too when the
+  machine lacks the fonts, and `learning-map` runs past its 5 seconds when other work runs beside it: run it once more alone.
 - You are alone on this machine, so you need no lock. Still run one browser at a time: `mkdir -p /tmp/claude-0` once, and use
   `KANJI_LOCK=/tmp/claude-0/kanji-browser.lock`.
 - The machine is lost some time after your work ends. What is not pushed is gone.

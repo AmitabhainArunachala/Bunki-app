@@ -6,7 +6,7 @@
 #   build · the walls (old file, four counts, roster, release, whats-new) · lint · format · types
 #   · the unit tests that need no browser and are short (about 320 files) · those that open a browser and know something the
 #   change touches (pick-units.mjs <checkout> touching <base> --why; with --every-page all 54 short ones, which take over half an hour)
-#   · the tests that hold the pinned rows, and the named rows of the scoreboard · the learner walk
+#   · the tests that hold the pinned rows, and the named rows of the scoreboard · the Go of each new What's-new row · the learner walk
 # Left to GitHub: the 28 heavy test files (pick-units.mjs <checkout> heavy), WebKit, the keys wall.
 #
 # --quick leaves out the types and the walk (for a change of tests or papers, or while building).
@@ -45,6 +45,9 @@ wait
 HELD=$(ls docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/*.json 2>/dev/null | xargs -rn1 basename -s .json)
 ROWS=$(printf '%s\n' ${ROWS//,/ } | grep -vxF "${HELD:-none}" | sort -u | paste -sd,)
 [ -z "$ROWS" ] || step rows bash -c "flock -w 3600 '$LOCK' node scripts/prototype/kanji-scoreboard.mjs --site '$SITE' --only $ROWS --no-github --shots '$OUT/rows'"
+# the Go of every What's-new row this change adds, pressed as the preview gate presses it
+GOES=$(node "$TOOLS/new-rows.mjs" "$REPO" "$BASE")
+[ -z "$GOES" ] || step go bash -c "flock -w 3600 '$LOCK' node scripts/prototype/preview-gate.mjs --site '$SITE' --engine chromium --shots '$OUT/gate' --only $GOES; ! grep -q '\"pass\": false' '$OUT/gate/results.json' && grep -q '\"pass\": true' '$OUT/gate/results.json'"
 [ $QUICK = 1 ] || step walk flock -w 3600 "$LOCK" node scripts/prototype/learner-walk.mjs --site "$SITE" --shots "$CORE_OUT/walk"
 cat "$SUM"
 [ -z "$ROWS" ] || grep -E '^(true|false|broken|unwritten)' "$OUT/logs/rows.log"
