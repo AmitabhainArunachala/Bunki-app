@@ -50,7 +50,7 @@ async function run(width, height, hasTouch) {
   const page = await context.newPage();
   const tag = `${width}`;
   await page.goto(`${base}/?entry=shelf`);
-  await page.waitForSelector('#tray', { timeout: 30000 });
+  await page.waitForSelector('#tab-today', { timeout: 30000 });
   await page.click('#chrome-search');
   await page.waitForSelector('#nav-search-input', { timeout: 30000 });
   await page.fill('#nav-search-input', '1-3-8');
