@@ -6123,7 +6123,7 @@ try {
         { id: 'strip-covers-a-button', run: 'G5-place', probe: g5PlaceProbe, kill: 'G5.strip.place',
           witness: (row) => row.observed?.covered?.length > 0,
           edits: [{ file: 'modules/library.mjs', key: 'strip-over-the-foot',
-            from: '  let seat = seatsNow();',
+            from: '  let seat = open.room ? null : seatsNow();',
             to: "  let seat = { top: (document.getElementById('dials-toggle')?.getBoundingClientRect().top ?? ceiling) - 8, tall: h, side: 'below' }; // G5 negative: laid over a button" }] },
         { id: 'layer-stays-open', run: 'G5-layer-fold', probe: g5LayerProbe, kill: 'G5.layers.fold-paper',
           witness: (row) => row.observed.layers > 0 || row.observed.layerBlock > 0,
