@@ -1,9 +1,9 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 17:16 UTC (31 December, 02:16 Japan time). This page is rewritten every round.
+Written 30 December 2026, 17:59 UTC (31 December, 02:59 Japan time). This page is rewritten every round.
 
-- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394 and #389 have landed; #388 and
-  #397 are still to come, both of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
+- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
+  of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
   message in the run's conversation ends the hold. 
 - **The last times are earlier than in the brief.** The coordinator set them at 17:05 UTC, because the full check of `next` takes about seven hours and has to leave room for a repair: last push 21:00 UTC today
   (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
@@ -14,9 +14,9 @@ Written 30 December 2026, 17:16 UTC (31 December, 02:16 Japan time). This page i
 - **At the gate:** nothing of this run.
 - **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Its whole gate is green, both robots have read this very commit, both points are
   answered, and it joins with `next` 1ec224c68 and with #388 without a clash; joined with `next` it passed the short check and
-  the learner walk here, 29 of 29 (17:15). **So push nothing to it: its head is the one that lands.** The coordinator marks it ready itself when it has the word for it.
-- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: it is 1ec224c68 now, with #402, #403, #394 and #389, and
-  knows 388 unit test files, so the next change that adds one pins 389.
+  the learner walk here, 29 of 29 (17:15). **So push nothing to it: its head is the one that lands.** The coordinator has the word for it and marks and lands it itself (its message of 17:58 UTC).
+- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: it is 7303a85ae now, with #402, #403, #394, #389 and
+  #388, and knows 390 unit test files, so the next change that adds one pins 391.
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Written 30 December 2026, 17:16 UTC (31 December, 02:16 Japan time). This page i
   - Lane A (each adds a test file): door → waiting → studio → learn-row → page-doors → page-forms → ties → entry → address.
   - Lane B: #405 → landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
 - **What clashes with `next` 1ec224c68** (tried at 17:16, nothing changed): in every branch that holds the door only the two import lines at the top of `corridor.js` (keep the names of both sides) and the pinned number
-  (388 plus the branch's own file). `landing-check`, `studio-true`, `failing-scripts` and #405 join cleanly; the studio still has to raise the number by its own file.
+  (390 now, plus the branch's own file). `landing-check`, `studio-true`, `failing-scripts` and #405 join cleanly; the studio still has to raise the number by its own file.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
 - **Not this run's:** the rows N01–N07 and S01–S03, on `claude/kanji-levels-20261230`.
 
