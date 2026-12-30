@@ -66,5 +66,32 @@ test('missing recordings have no inert play icon or auto word request, and an ar
   assert(marks.indexOf('!hasRecording(now?.voiceKey, now?.sentences)', mount) > mount);
   assert.match(marks, /tx\('録音はありません', 'No recording'\)/u);
   assert.match(layer, /previewMissing/u);
-  assert.match(corridorDeclarations('corridor.js', ['buildListenRow']), /previewMissing/u);
+  const bar = corridorDeclarations('corridor.js', ['buildListenRow']);
+  assert.match(bar, /previewMissing/u);
+  for (const [language, expected] of [
+    ['ja', '録音はありません'],
+    ['en', 'No recording'],
+  ]) {
+    const build = vm.runInNewContext(bar + ';buildListenRow', {
+      voiceLayer: { reader: { state: () => ({ previewMissing: true, active: false }) } },
+      narrationClips: () => [],
+      tx: (ja, en) => (language === 'ja' ? ja : en),
+      el: (tag, className, textContent) => ({
+        tag,
+        className,
+        textContent,
+        dataset: {},
+        children: [],
+        append(...nodes) {
+          this.children.push(...nodes);
+        },
+      }),
+    });
+    const row = build({ id: key });
+    assert.equal(row.children.length, 1);
+    const [note] = row.children;
+    assert.equal(note.tag, 'span');
+    assert.equal(note.textContent, expected);
+    assert.equal(note.dataset.japaneseLookup, 'off');
+  }
 });
