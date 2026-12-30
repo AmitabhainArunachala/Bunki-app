@@ -40790,6 +40790,9 @@ function posterHost() {
   };
 }
 
+hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
+  place: () => [S.view, S.stack.length, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+
 let posterReady = null;
 function bootKanjiPoster(signal) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
@@ -40807,9 +40810,6 @@ function stillHome() {
   return S.ready && S.view === 'drift' && !S.stack.length && !window.__CORRIDOR_BUNDLE__
     && window.__bunkiSkyApp?.state === 'gave-back' && !window.__SKY__;
 }
-
-hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
-  place: () => [S.view, S.stack.length, S.navOpen, S.navigationDepartures, recordEpoch].join() });
 
 let stillRequest = 0;
 async function openStillDoor(which) {
