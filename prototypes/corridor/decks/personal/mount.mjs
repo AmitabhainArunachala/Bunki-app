@@ -260,6 +260,23 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
       return `<button type="button" class="pc-token" data-ui-content="learning" data-lookup="${index}">${content}</button>`;
     }).join('');
   }
+  // A press that has begun is let out before the page is drawn again: a button replaced between press and release never
+  // gets its click, and an answer pressed just then was lost. The page is drawn after the click, a moment after a release
+  // that brings none (a finger that slid away, a press taken over), after the window is left, and after a menu has opened,
+  // which may keep the release to itself.
+  const RELEASES = ['pointerup','pointercancel','keyup','blur','contextmenu'], drawings = [];
+  let pressing = false, pressTimer, wordsCame = false; // wordsCame: while the dictionary was open
+  const afterPress = draw => { if (pressing) drawings.push(draw); else draw(); };
+  const pressOver = () => {
+    clearTimeout(pressTimer); pressing = false;
+    RELEASES.forEach(type => window.removeEventListener(type,released));
+    drawings.splice(0).forEach(draw => draw());
+  };
+  function released() { clearTimeout(pressTimer); pressTimer = setTimeout(pressOver,400); }
+  function pressBegins() {
+    clearTimeout(pressTimer); pressing = true;
+    RELEASES.forEach(type => window.addEventListener(type,released));
+  }
   function prepare(l) {
     if (!bridge?.prepareLesson || !canExplore(l.id)) return;
     const key = preparedKey(l);
@@ -268,14 +285,16 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
     Promise.resolve(bridge.prepareLesson({...l,segments:enrichmentFor(l)?.segments},{canInteract:() => canExplore(l.id)})).then(data => {
       if (disposed) return;
       prepared.set(key,data || {});
-      if (canExplore(l.id) && !exploring) {
+      afterPress(() => {
+        if (!canExplore(l.id)) return;
+        if (exploring) { wordsCame = true; return; }
         const active = document.activeElement, action = root.contains(active) ? active?.dataset?.action : null;
         paint();
         if (action) body.querySelector(`[data-action="${action}"]`)?.focus({preventScroll:true});
-      }
+      });
     }).catch(() => {
       prepared.set(key,{notice:tx("The dictionary can’t open right now.")});
-      if (canExplore(l.id)) paint();
+      afterPress(() => { if (canExplore(l.id)) paint(); });
     }).finally(() => preparing.delete(key));
   }
   function englishSupport(l, kind) {
@@ -441,6 +460,8 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
       body.querySelector('[data-action="reveal"]')?.focus({preventScroll:true});
     }
   }
+  root.addEventListener('pointerdown',event => { if (event.button === 0) pressBegins(); });
+  root.addEventListener('click',() => { if (pressing) { clearTimeout(pressTimer); pressTimer = setTimeout(pressOver); } });
   root.addEventListener('click',async event => {
     const b = event.target.closest('button'); if (!b || !root.contains(b) || busy) return;
     try {
@@ -454,7 +475,12 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
         try { await bridge.lookup(selected.node,{english,canInteract:() => canExplore(selected.lessonId),invoker:b}); }
         finally {
           exploring = false;
-          if (canExplore(selected.lessonId)) {
+          const draw = wordsCame; wordsCame = false;
+          if (draw && canExplore(selected.lessonId)) {
+            paint();
+            const same = lookupNodes.findIndex(({node}) => JSON.stringify(node) === JSON.stringify(selected.node));
+            body.querySelector(`[data-lookup="${same}"]`)?.focus({preventScroll:true});
+          } else if (canExplore(selected.lessonId)) {
             body.querySelectorAll('[data-grade]').forEach(el => { el.disabled = false; });
             if (label?.isConnected) label.textContent = tx("Grade only the target you recalled.");
             if (b.isConnected) b.focus({preventScroll:true});
@@ -503,6 +529,7 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
     const settings = {newLimit:Number(form.elements.limit.value),kinds:[...form.querySelectorAll('[name="kind"]:checked')].map(x=>x.value),worlds:[...form.querySelectorAll('[name="world"]:checked')].map(x=>x.value)};
     if (await transact(old => ({...old,settings}))) { resetCard(); notice(tx("Study settings saved.")); }
   });
+  root.addEventListener('keydown',event => { if (event.code === 'Space' && event.target.closest('button')) pressBegins(); });
   root.addEventListener('keydown',event => {
     if (busy || exploring || screen !== 'study' || event.defaultPrevented || event.isComposing) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.repeat) return;
