@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 21:56 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 22:37 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -14,8 +14,8 @@ Written 30 December 2026, 21:56 UTC (31 December in Japan). This page is rewritt
 - **Nothing of this run is at the gate.** The last push that may land tonight is at 21:00 UTC, and the hold still stands, so nothing more goes up unless the owner writes.
 - **What comes now:** the coordinator named the last version of `next` for this year at 21:05 UTC, 4c6b93891 (#415, #416, #414), and the complete run has started on it. The scoreboard has been measured on this commit. Now the report at 00:00 UTC and the final report by
   08:00 UTC. No pull request of this run is open.
-- **While the hold stands, what waits is only tested, not built.** The first line of it has been judged on `kanji-address` with the checks of `next`: 35 of 55 rows true in Chromium, 17 of 20 in Safari's engine; what is false there has a known reason that is not the app's (log, 21:17 and 21:29). A rehearsal is running: everything that waits, joined
-  with 4c6b93891 in a copy that is not pushed, goes through the whole local loop.
+- **While the hold stands, what waits is only tested, not built.** Everything that waits has been joined with 4c6b93891 in a copy that is not pushed, and has gone through the whole local loop. Green: build, walls, lint, format, types, 304 unit test files without a browser, the Go of every new row in "New in this build", the layer check in a wide
+  window, the learner's walk. Red: only tests, papers and checks, each with its cause and its repair in `january/order.md`; no fault of the app. The whole board on this copy is being measured, then its rows in Safari's engine.
 - **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
   them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is true and is pinned later:** its check has to accept the day when the backup holds the practice marks as well (`january/noticed.md`).
@@ -48,7 +48,7 @@ Written 30 December 2026, 21:56 UTC (31 December in Japan). This page is rewritt
 - **Order, when it goes on** (`january/order.md`, with what has to be settled on the way). Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - First the door; everything stands on it.
   - Then two lines side by side: waiting → learn-row → page-doors → page-forms, and wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card (after waiting) and papers.
-  - Last ties → one-entry → address. The ties already hold older states of the whole second line, so they come after it and not beside it. The check of W04 needs a repair of its own before them.
+  - Last ties → one-entry → address. The ties already hold older states of the whole second line, so they come after it and not beside it. One small change that repairs four checks (D03, L01, E03, W04; `january/check-repairs.patch`) goes up before page-doors.
 - **What clashes with `next`** (tried at 19:12 on 00a478794 with #411 and #412 in it; #410 and #415 touch none of these files; #416 and #414 of other sessions come tonight, so try again before going on): every branch that holds the door clashes in the same four files, and in each of them both sides stay.
   `corridor.js`: the two import lines at the top, keep the names of both. `whats-new.mjs`: keep both rows, `whole-backup` and the branch's own. `scripts/ci/framework-receipt.test.mjs`: 391 plus the branch's own
   file. `tools/saved-answer-source.test.mjs`: 64 becomes 65, with the lines of both. `kanji-address` and `kanji-course-end` clash in `scripts/prototype/learner-walk.mjs` as well. `kanji-failing-scripts` joins cleanly.

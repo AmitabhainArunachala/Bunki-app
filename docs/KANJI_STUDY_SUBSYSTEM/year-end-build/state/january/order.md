@@ -13,35 +13,27 @@ Found on 30 December 2026 by running the scoreboard of `next` on `claude/kanji-a
 3. ties → one-entry → address.
 4. In the gaps: review-card (after waiting) and papers (after the door).
 
-## The check of W04 needs a repair before the ties go up
+## Four checks to put right first, in one change of its own
 
-W04 compares the Wall's older tests with the start of the run and says no as soon as one of their demands is gone. On the joined branch it names two, and neither is a demand that somebody took away:
+`january/check-repairs.patch` holds the repair of all four, about 60 lines in seven files, made on 4c6b93891. It is a change of the checks alone, so it goes up by itself, before the first change that needs it, and a fresh reader reads it. All four came out of the rehearsal; in none of them is the app at fault.
 
-- **`tools/level-window.test.mjs`, the entry `mountKanjiPoster > host` in the list `CARRIED`.** The list names the places where the learner's level is handed on and where a person has read the code. It is a list of permissions, and the test compares it both ways: a place that is new is red, and a line
-  whose place is gone is red as well. The ties hand the port over as a plain argument, so that place is gone and its line had to go (7c27041ce). The one entry then hands the port on from `bootKanjiPoster`, and that line stands there instead (c77117146). One permission fewer is stricter, not weaker.
-- **`tools/poster-skip-scope.test.mjs`, the assertion on the note about the Kodansha numbers.** It looked for the numbers in the source between two pieces of code. Since the numbers are counted and no longer typed in (row L01), it asks the function that writes the note, in both languages, and one
-  case more was added. The assertion is another one and asks for more. A reader has to confirm it.
-
-The repair, in a change of its own and by another hand than the ties: let the comparison (`scripts/prototype/kanji-checks/same-tests.mjs`) leave out the four lists of permissions of `level-window.test.mjs` (`ASKS`, `CARRIED`, `OPEN`, `MADE_WITH`), and demand in exchange that the test still compares them
-both ways. For the second one, name the old and the new assertion in the check with the reason. **M02 and M03 use the same comparison with the start of the run,** so without the repair they could never come true once the one entry has landed.
+- **D03** reads the kanji's page before the drawing of its strokes is there, and compares the first 60 characters after the Wall has closed. In Safari's engine that made a right answer false. It waits now until the words of the page have stayed the same for a second.
+- **L01** reads Me's line about kanji while it still says "counting your kanji…" and finds no total. It waits now until Me has counted.
+- **E03** is true in the scoreboard's own runner and false inside the unit test runner, where a held row is checked: that runner puts a function of its own in the place of every `import()`, also of one that is meant for the page. The page now gets the address in words (`loadedIn` in `lib.mjs`). M01 would have met the same.
+- **W04** compares the Wall's older tests with the start of the run. Since then other changes have worked on these files for good reasons, and each of them counts as a loss: two musts that were only named have been built (#416), and the note about the Kodansha numbers is asked for in both languages and no longer looked for in the source (row
+  L01). It compares now with the file as it stood where the change began. And one kind of line may go: the lists `ASKS`, `MADE_WITH`, `CARRIED` and `OPEN` in `tools/level-window.test.mjs` hold permissions, places where a person has read that the learner's level is handed on. The ties hand the port over as a plain argument, so one of these places is
+  gone, and the test itself wants its line gone. M02, M03, M04 and E02 use the same comparison.
 
 ## A test that has to know the one list of levels
 
 On the joined copy two cases of `scripts/ci/early-review.node.mjs` (lines 374 and 440) are red: "kankenList is not defined". The program lifts the function that makes Me's goals out of `modules/learner.mjs` and runs it with stand-ins, and that function now asks the one list of levels. With the real list handed in, all
 11 cases pass; `january/early-review-stand-in.patch` holds the three lines. No case and no assertion changes. It belongs into `claude/kanji-level-list`. The program runs in the job "Node contracts", which is not part of the required check, so nothing but a look into its log would have shown it.
 
-## Two papers to fill in on the way
+## Three papers to fill in on the way
 
 - `held/W01.json` on `claude/kanji-wall-ties` names the test for the way out of the writing room as `R16.mjs`, without its folder. P02 looks for the file and does not find it. It has to say `scripts/prototype/kanji-checks/R16.mjs`.
+- `held/W04.json` on the same branch says "the 15 files tools/poster-*.test.mjs". The required check looks for a file of that name and is red. It has to name files that exist, `tools/poster-atlas.test.mjs` for one, or say it without a star.
 - `modules/kanji-levels.mjs` comes with the list of levels and stands on neither list of the boundary paper (`docs/KANJI_STUDY_SUBSYSTEM/boundary.json` and `BOUNDARY.md`, on `claude/kanji-papers`). Whichever of the two lands second adds the line, or P01 turns false.
-
-## Two checks that look too soon
-
-D03 and L01 were false in Safari's engine on 30 December, and the app was right both times. With a wait until the page is at rest both are true in both engines, for all the kanji and lists they ask about. The repair belongs in a change of its own before the two rows are pinned, because the required check would
-otherwise turn red by chance on a slow machine:
-
-- **D03** reads the kanji's page before the drawing of its strokes is there, and compares the first 60 characters after the Wall has closed. It has to wait until the words of the page have stayed the same for a second or so. (The number of the stroke runs while a kanji is drawn; it stands among those characters.)
-- **L01** reads Me's line about kanji while it still says "Counting your kanji…" and finds no total. It has to wait until no line of Me says that any more.
 
 ## Joining with `next`
 

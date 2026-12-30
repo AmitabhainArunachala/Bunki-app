@@ -1,0 +1,253 @@
+diff --git a/scripts/prototype/kanji-checks/D03.mjs b/scripts/prototype/kanji-checks/D03.mjs
+index bcd553802..2cb85e8e0 100644
+--- a/scripts/prototype/kanji-checks/D03.mjs
++++ b/scripts/prototype/kanji-checks/D03.mjs
+@@ -11,6 +11,19 @@ import { canBePressed, comes, leaveWall, wallShows } from './lib.mjs';
+ 
+ const KANJI = ['海', '一', '鬱'];
+ 
++/** Until the words of the page have stayed the same for a second. The drawing of the strokes arrives after the rest of the
++ * page, and its number runs while a kanji is drawn: read too early, the page looks like another one afterwards. */
++const atRest = (page) =>
++  page.waitForFunction(
++    () => {
++      const words = document.querySelector('#sheet:not([hidden])')?.innerText ?? '';
++      if (window.__words !== words) [window.__words, window.__since] = [words, performance.now()];
++      return performance.now() - window.__since > 1000;
++    },
++    null,
++    { polling: 100, timeout: 60_000 },
++  );
++
+ export const check = {
+   id: 'D03',
+   needs: 'browser',
+@@ -39,6 +52,7 @@ export const check = {
+         return { ok: false, saw: `the page of ${ch} has no control "See on the Wall"` };
+       if (!(await canBePressed(door)))
+         return { ok: false, saw: `"See on the Wall" on the page of ${ch} cannot be pressed` };
++      await atRest(page);
+       const page1 = await page.locator('#sheet').innerText();
+       await door.tap();
+       if (!(await wallShows(page)))
+diff --git a/scripts/prototype/kanji-checks/E03.mjs b/scripts/prototype/kanji-checks/E03.mjs
+index ce62bd8c2..085b890b1 100644
+--- a/scripts/prototype/kanji-checks/E03.mjs
++++ b/scripts/prototype/kanji-checks/E03.mjs
+@@ -11,12 +11,13 @@
+ /* global URL, document, fetch, requestAnimationFrame, window */
+ import { portOf, short, some } from './source.mjs';
+ import { entryFiles } from './E01.mjs';
+-import { comes } from './lib.mjs';
++import { comes, loadedIn } from './lib.mjs';
+ import { pressWall } from './wall.mjs';
+ 
+ const PAGE = 'kanji-stand-in-page.html';
+ 
+-/** Runs in the page. A host with the port's methods and nothing behind them but the kanji themselves. */
++/** Runs in the page, with the entry that was loaded there. A host with the port's methods and nothing behind them but the
++ * kanji themselves. */
+ async function mount({ entry, port, facts }) {
+   const { kanji } = await (await fetch(facts)).json();
+   const nothing = { kept: false, started: false, suspended: false, srs: null, servableDue: false };
+@@ -42,8 +43,7 @@ async function mount({ entry, port, facts }) {
+       },
+     },
+   );
+-  const { mountKanji } = await import(entry);
+-  const wall = await mountKanji({ root: document.getElementById('kanji'), host });
++  const wall = await entry.mountKanji({ root: document.getElementById('kanji'), host });
+   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+   const stands = () => {
+     const box = document.querySelector('#kanji canvas')?.getBoundingClientRect();
+@@ -86,7 +86,7 @@ export const check = {
+     );
+     try {
+       await page.evaluate(mount, {
+-        entry: `/${short(entry)}`,
++        entry: await loadedIn(page, `/${short(entry)}`),
+         port: portOf(t).map(([name]) => name),
+         facts: '/data/share_alike/kanji.json',
+       });
+diff --git a/scripts/prototype/kanji-checks/L01.mjs b/scripts/prototype/kanji-checks/L01.mjs
+index bb6131434..aa8518845 100644
+--- a/scripts/prototype/kanji-checks/L01.mjs
++++ b/scripts/prototype/kanji-checks/L01.mjs
+@@ -1,4 +1,4 @@
+-/* global window */
++/* global document, window */
+ /** L01 · one-total-per-named-set. A learner meets totals of kanji on Me, in the finder and on the Wall. Each of them says
+  * which kanji it counts, and the same kanji are counted the same everywhere.
+  *
+@@ -61,6 +61,15 @@ async function onMe(t) {
+   const { page, context } = await t.open({ go: '?room=me', record: learner({ due: '音海' }) });
+   const lines = page.locator('.me-hz').filter({ hasText: /kanji|漢字/iu });
+   await lines.first().waitFor();
++  // Me says "Counting your kanji…" until the list of levels has arrived, and only then the total
++  await page.waitForFunction(
++    () =>
++      ![...document.querySelectorAll('.me-hz')].some(({ innerText }) =>
++        /kanji[\s\S]*counting/iu.test(innerText),
++      ),
++    null,
++    { timeout: 20_000 },
++  );
+   const found = [];
+   for (const text of await lines.allInnerTexts()) {
+     const total = /\/\s*([\d,]+)/u.exec(text)?.[1];
+diff --git a/scripts/prototype/kanji-checks/W04.mjs b/scripts/prototype/kanji-checks/W04.mjs
+index 1a0f9a80a..7244d3e07 100644
+--- a/scripts/prototype/kanji-checks/W04.mjs
++++ b/scripts/prototype/kanji-checks/W04.mjs
+@@ -3,13 +3,15 @@
+  * among them.
+  *
+  * It is true only after W01, W02 and W03 are: before that nothing has been cut and "as before" says nothing.
+- * "Unchanged" is read as: every case and every assertion of the ground is still in the file (same-tests.mjs), and cases
+- * may be added. What prepares a case may change, because it has to: tools/poster-visit.test.mjs gives the Wall its sky as
+- * `window.__SKY__` today, and after W02 it has to hand it over through the port.
++ * "Unchanged" is read as: every case and every assertion that stood there where the change began is still in the file
++ * (same-tests.mjs), and cases may be added. It is not compared with the start of the run: what other changes did to these
++ * files in the meantime was judged when they landed. What prepares a case may change, because it has to:
++ * tools/poster-visit.test.mjs gives the Wall its sky as `window.__SKY__` today, and after W02 it has to hand it over through
++ * the port.
+  * How it could be true for nothing: tests that no longer ask for the old thing, or that are switched off. So the files are
+  * compared with the ground, and then run: 16 files whole, and of tools/level-window.test.mjs the cases on the app (the
+  * cases with planted faults prove the tool, not the Wall, and take half a minute more). */
+-import { lostDemands } from './same-tests.mjs';
++import { demandsOf, lostDemands } from './same-tests.mjs';
+ import {
+   atGround,
+   git,
+@@ -19,6 +21,7 @@ import {
+   nodeTests,
+   once,
+   some,
++  tree,
+   unitTests,
+ } from './source.mjs';
+ import { check as W01 } from './W01.mjs';
+@@ -42,15 +45,29 @@ const wallTests = (t) =>
+ /** Row E01 gives the way into the Wall its new name; a test that names it means the same thing by either. */
+ const oneName = (text) => text.replace(/\bmountKanjiPoster\b/gu, 'mountKanji');
+ 
+-/** Which of some test files lost a demand since the ground, in words, for a row. That comparison proves the change that
+- * cuts the ties or moves a screen. Once the row is settled the files only have to be there and pass: somebody else may
+- * have good reason to rename a case, or to build a must that stands in them as a todo. */
++/** The lists of the level's window that hold permissions: where a person has read that the learner's level is asked for,
++ * handed on or carried. The test compares them from both sides, so a line has to go when its place is gone. One permission
++ * fewer is no demand fewer. */
++const ALLOWED = /^(?:ASKS|MADE_WITH|CARRIED|OPEN)$/u;
++const permissions = (text) =>
++  new Set(
++    tree(text)
++      .body.filter((one) => ALLOWED.test(one.declarations?.[0].id.name ?? ''))
++      .flatMap(({ start, end }) => [...demandsOf(text.slice(start, end)).counts.keys()]),
++  );
++
++/** Which of some test files lost a demand since the change began, in words, for a row. That comparison proves the change
++ * that cuts the ties or moves a screen. Once the row is settled the files only have to be there and pass: somebody else
++ * may have good reason to rename a case, or to build a must that stands in them as a todo. */
+ export const weakened = (t, id, files) =>
+   files.flatMap((file) => {
+     if (!isFile(t, file)) return [`${file} is gone`];
+     if (t.settled(id)) return [];
+-    const [before, now] = [atGround(t, file), t.read(file)].map(oneName);
+-    const { lost } = lostDemands(before, now);
++    const [before, now] = [t.atStart(file) ?? atGround(t, file), t.read(file)].map(oneName);
++    const allowed = file === LEVEL ? permissions(before) : new Set();
++    const lost = lostDemands(before, now).lost.filter(
++      (one) => !allowed.has(one.replace(/ \(\d+ times\)$/u, '')),
++    );
+     return lost.length ? [`${file} lost ${lost.length}: ${some(lost, 2)}`] : [];
+   });
+ 
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index 748fe4144..eeb584695 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -128,6 +128,11 @@ export async function startRoom({ site, shots = '' }) {
+   };
+ }
+ 
++/** A module as the page loads it. The unit test runner puts a function of its own in the place of every import() in a
++ * script, also of one that is meant for the page, where that function is not. In words it is left alone. */
++export const loadedIn = (page, address) =>
++  page.evaluateHandle(`import(new URL(${JSON.stringify(address)}, document.baseURI).href)`);
++
+ /** The words a learner can see in one part of the screen, in reading order. */
+ export const seenText = (page, selector) =>
+   page.locator(selector).first().innerText({ timeout: 10_000 });
+diff --git a/scripts/prototype/kanji-checks/writing-room.mjs b/scripts/prototype/kanji-checks/writing-room.mjs
+index fde56d2fe..107a05945 100644
+--- a/scripts/prototype/kanji-checks/writing-room.mjs
++++ b/scripts/prototype/kanji-checks/writing-room.mjs
+@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
+ import { readFileSync, writeFileSync } from 'node:fs';
+ import process from 'node:process';
+ import { fileURLToPath, URL } from 'node:url';
++import { loadedIn } from './lib.mjs';
+ 
+ const RECORD = new URL('./writing-room.ground.json', import.meta.url);
+ /** The kanji, the language and the mode of each view. */
+@@ -22,9 +23,8 @@ const VIEWS = [
+ 
+ /** Runs in the page: opens the room and reads it as lists of lines, one for each state. All in one breath, because the ink
+  * engine takes parts of the drawing away again as soon as it is awake. */
+-async function readRoom({ kanji, quiet }) {
+-  const { openStrokePage } = await import(new URL('corridor.js', document.baseURI).href);
+-  openStrokePage(kanji);
++async function readRoom({ kanji, quiet, app }) {
++  app.openStrokePage(kanji);
+   const page = document.getElementById('stroke-page');
+   if (!quiet) return { 'the fuller page': outline() };
+   const asleep = outline();
+@@ -78,7 +78,8 @@ export async function readRooms(open) {
+       });
+       // the kanji page stands with its strokes: from here on the room has everything it shows
+       await page.locator('#sheet .kj-stroke-player-mount').first().waitFor({ state: 'attached' });
+-      const views = await page.evaluate(readRoom, { kanji, quiet });
++      const app = await loadedIn(page, 'corridor.js');
++      const views = await page.evaluate(readRoom, { kanji, quiet, app });
+       for (const [state, lines] of Object.entries(views))
+         rooms[`${kanji} ${lang}, ${state}`] = lines;
+       await context.close();
+diff --git a/scripts/prototype/kanji-scoreboard.mjs b/scripts/prototype/kanji-scoreboard.mjs
+index 122b571ce..b466c544b 100644
+--- a/scripts/prototype/kanji-scoreboard.mjs
++++ b/scripts/prototype/kanji-scoreboard.mjs
+@@ -85,6 +85,7 @@ export function before(root = ROOT) {
+       'tools/kanji-rungs-*.test.mjs',
+     ];
+     return {
++      base,
+       held: git('ls-tree', '--name-only', base, `${BUILD}/held/`),
+       // the change that brings the checks in has none before it that it could touch
+       touched: git('ls-tree', '--name-only', base, checks[0]).length
+@@ -162,9 +163,9 @@ const LIMIT = 10 * 60_000;
+  * 'unwritten' (there is no check) or 'unmeasured' (it asks GitHub, and `github` is off).
+  * `held` is for the run inside the required check: one page at a time, because other tests draw on the same machine, and
+  * a check that would run a unit test file leaves it to the required check, which runs every file on the roster.
+- * A check can ask `t.settled('M02')`: whether that row was pinned before this change. A comparison with the start of the
+- * run proves the change that makes a row true. Afterwards only the state that was reached is asked for, so that nobody's
+- * honest later work is stopped. */
++ * A check can ask `t.settled('M02')`: whether that row was pinned before this change. A comparison with what was before
++ * proves the change that makes a row true. Afterwards only the state that was reached is asked for, so that nobody's
++ * honest later work is stopped. `t.atStart(path)` gives a file as it stood where this change began, or null. */
+ export async function runRows(
+   ids,
+   { root = ROOT, site = '', shots = '', github = true, held = false } = {},
+@@ -183,6 +184,13 @@ export async function runRows(
+     root,
+     held,
+     settled: (id) => then?.held.includes(`${BUILD}/held/${id}.json`) ?? false,
++    atStart: (path) => {
++      if (!then) return null;
++      const there = ['ls-tree', '--name-only', then.base, '--', path];
++      const git = (args) =>
++        execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
++      return git(there).trim() ? git(['show', `${then.base}:${path}`]) : null;
++    },
+     kept: new Map(), // answers that rows share, for this run alone: a second run asks anew
+     file: (path) => join(root, path),
+     read: (path) => readFileSync(join(root, path), 'utf8'),
