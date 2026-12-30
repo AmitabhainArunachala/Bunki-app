@@ -32,7 +32,7 @@ function shuffle(arr) {
   return out;
 }
 
-export function createPosterGames({ root, stageEl, data, audio, host, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
+export function createPosterGames(host, { joyoCount, root, stageEl, data, audio, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
   // Full modal overlay (used for Launcher, Radical Forge, Compound Chain, Sound Detective, Summary)
   const modal = document.createElement('div');
   modal.className = 'kp-game-modal is-hidden';
@@ -107,7 +107,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
             <div class="kp-gm-badge" lang="ja">辞書早引き</div>
             <div class="kp-gm-visual" lang="ja"><span class="kp-gm-v-rad">情</span><span class="kp-gm-v-meta">忄#61 · 11画</span></div>
             <div class="kp-gm-cname">Wall Speed-Hunt</div>
-            <div class="kp-gm-cdesc">Live on the 2,136-kanji broadsheet! Given dictionary clues (Radical #, strokes, SKIP/KKLD #), race the stopwatch to find & tap the exact kanji on the wall!</div>
+            <div class="kp-gm-cdesc">Live on the ${joyoCount().toLocaleString('en-US')}-kanji broadsheet! Given dictionary clues (Radical #, strokes, SKIP/KKLD #), race the stopwatch to find & tap the exact kanji on the wall!</div>
             <div class="kp-gm-foot"><span>5-Kanji Race · Live Wall</span><span>Best: ${best.hunt ? `${best.hunt} pts` : '0'}</span></div>
           </button>
 

@@ -171,6 +171,7 @@ function app({ supplement = extra, pending = false, error = null, state = {}, co
     D, S, document, radicalIndexFor, radicalDestination, window: { BunkiReferenceCore: core },
     // Typography/layout and transport are outside this pure adapter contract.
     jaFlow: () => false, placesLayout: () => false,
+    kdxLevelsUnder: () => {}, // the levels under the kanji are the Wall's list, which is not here
     go: node => { context.lastOpened = plain(node); },
     AbortController,
     setTimeout: (callback, milliseconds) => { timers.set(++nextTimer, { callback, milliseconds }); return nextTimer; },

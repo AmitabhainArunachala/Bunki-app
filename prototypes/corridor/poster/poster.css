@@ -499,6 +499,27 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-pop-rad-k { font: 600 18px/1 var(--kp-serif); min-width: 24px; text-align: center; flex: none; }
 .kp-pop-cnt { font: 500 10.5px/1 inherit; opacity: 0.62; font-variant-numeric: tabular-nums; flex: none; }
 
+/* The list of the twelve levels: the Wall's own list, over the sheet and beside no button of its own */
+.kp-levels-seat { position: static; }
+.kp-levels-seat > .kp-pop {
+  top: 8px; left: 0; right: 0; margin-inline: auto;
+  box-sizing: border-box; min-width: 0; width: min(460px, calc(100% - 20px));
+  max-width: none; max-height: calc(100% - 16px);
+}
+.kp-levels-seat .kp-pop-scroll { max-height: none; min-height: 0; }
+.kp-levels-seat .kp-pop-item {
+  flex: none; min-height: 52px;
+  font-family: inherit; font-size: 15px; line-height: 1.4;
+}
+.kp-levels-seat b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.kp-level-name { flex: none; width: 3.2em; font-family: var(--kp-serif); font-size: 18px; font-weight: 600; }
+.kp-level-tiers { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--kp-ink-soft); }
+.kp-level-now { white-space: nowrap; }
+@media (max-width: 340px) {
+  .kp-levels-seat .kp-pop-item { gap: 8px; padding-inline: 8px; }
+  .kp-level-tiers { column-gap: 7px; }
+}
+
 /* === SUB-RIBBON: MULTI-FILTER CHIPS + SLICE PROGRESS + CLICKABLE COLOR LEGEND === */
 .kp-ribbon {
   display: flex;
@@ -518,31 +539,35 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 }
 .kp-chip {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 25px; padding: 0 7px 0 9px; border-radius: 999px;
+  min-height: 44px; padding: 0 0 0 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--kp-shu) 13%, transparent);
   border: 1px solid color-mix(in srgb, var(--kp-shu) 42%, transparent);
   color: var(--kp-shu); font: 600 11px/1 inherit; white-space: nowrap;
 }
 .kp-chip button {
-  border: 0; background: transparent; color: inherit; font-size: 13px; cursor: pointer; padding: 0 2px;
+  min-width: 44px; min-height: 44px;
+  border: 0; background: transparent; color: inherit; font-size: 18px; cursor: pointer; padding: 0;
 }
 .kp-chip-clr {
-  border: 0; background: transparent; color: var(--kp-ink-soft); font: 500 11px/1 inherit;
-  cursor: pointer; padding: 3px 5px; text-decoration: underline;
+  min-height: 44px;
+  border: 0; background: transparent; color: var(--kp-ink-soft); font-family: inherit; font-size: 13px;
+  cursor: pointer; padding: 3px 8px; text-decoration: underline;
 }
 .kp-chip-clr:hover { color: var(--kp-ink); }
 
 .kp-slice-bar {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 2px 8px; border-radius: 4px;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 7px;
+  max-width: 100%; box-sizing: border-box;
+  padding: 4px 8px; border-radius: 4px;
   background: var(--kp-paper-2); border: 1px solid var(--kp-line);
-  font: 500 11px/1 inherit; color: var(--kp-ink);
+  font-size: 14px; line-height: 1.3; color: var(--kp-ink);
 }
 .kp-slice-meter { width: 52px; height: 5px; border-radius: 99px; background: var(--kp-line); overflow: hidden; }
 .kp-slice-fill { height: 100%; background: var(--kp-gold); border-radius: 99px; transition: width 260ms ease; }
 .kp-drill-btn {
-  height: 23px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--kp-shu);
-  background: var(--kp-shu); color: #fbf7ee; font: 600 10.5px/1 inherit; cursor: pointer;
+  min-height: 44px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--kp-shu);
+  background: var(--kp-shu); color: #fbf7ee; cursor: pointer; white-space: nowrap;
+  font-family: inherit; font-size: 13px; font-weight: 600;
 }
 .kp-drill-btn:hover { filter: brightness(1.08); }
 
@@ -761,6 +786,13 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   display: flex; flex-direction: column; gap: 10px;
 }
 .kp-drill-card.is-hidden { display: none; }
+/* The practice stays inside the sheet's own room, its first line with the way out always in sight. */
+.kp-drill-card { box-sizing: border-box; max-height: calc(100% - 26px); overflow-y: auto; }
+.kp-drill-card > .kp-drill-top { position: sticky; top: -14px; z-index: 1; margin-top: -14px; padding-top: 14px; background: var(--kp-card); }
+/* On a small phone the bar beside the level gives its room to the practice that was started from it, and comes back after it. */
+@media (max-width: 820px) and (max-height: 740px) {
+  #bunki-poster-root:has(.kp-drill-card:not(.is-hidden)) .kp-ribbon { display: none; }
+}
 .kp-drill-top { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--kp-ink-soft); }
 .kp-drill-hero { display: flex; align-items: center; gap: 14px; }
 .kp-drill-k { font: 700 46px/1 var(--kp-serif); width: 62px; text-align: center; }
@@ -1110,6 +1142,9 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-pos-btn:hover { border-color: var(--kp-line-strong); background: var(--kp-paper-2); }
 .kp-pos-btn.is-active { background: var(--kp-ink); color: var(--kp-paper); border-color: var(--kp-ink); }
 .kp-pos-ico { width: 13px; height: 13px; flex: none; }
+/* a kanji that can be pressed is 18px; beside it the longer names go to a second line */
+.kp-pos-btn { flex-wrap: wrap; }
+.kp-pos-btn > [lang='ja'] { font-size: 18px; }
 .kp-pos-note {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 8px; border-radius: 5px; background: var(--kp-paper); border: 1px solid var(--kp-line);
@@ -1368,10 +1403,11 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-pop-more:hover { border-color: var(--kp-shu); color: var(--kp-shu); }
 
 .kp-atelier-pill {
-  height: 23px; padding: 0 9px; border-radius: 4px;
+  min-height: 44px; padding: 0 9px; border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--kp-ink) 45%, transparent);
   background: var(--kp-ink); color: var(--kp-paper);
-  font: 600 10.5px/1 inherit; cursor: pointer; white-space: nowrap;
+  cursor: pointer; white-space: nowrap;
+  font-family: inherit; font-size: 13px; font-weight: 600;
 }
 .kp-atelier-pill:hover { background: var(--kp-shu); border-color: var(--kp-shu); color: #fbf7ee; }
 
@@ -1737,6 +1773,8 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   font: 500 10.5px/1.3 inherit; color: var(--kp-ink-soft);
 }
 
+.kp-at-kept { font-size: 12px; line-height: 1.4; }
+
 @media (max-width: 820px) {
   .kp-at-overlay { padding: 54px 8px 10px 8px; align-items: stretch; }
   .kp-at-shell { max-height: calc(100vh - 64px); }
@@ -1830,11 +1868,17 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
     width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px);
   }
   .kp-rk-body { max-height: min(60dvh, 380px); }
+  /* the count and its line first, the two buttons side by side below them */
+  .kp-slice-bar > :first-child { flex: 1 1 calc(100% - 60px); }
   .kp-hoverbar { display: none; }
   .kp-minimap-wrap { display: none; }
   .kp-mini-seat { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
   .kp-pop { right: auto; left: 0; max-width: calc(100vw - 24px); }
   .kp-pop-wide { width: calc(100vw - 24px); }
+  /* the lists of colours and of ways to search begin at the left edge of the window: from their own buttons they ran out of it */
+  .kp-menu-wrap:has(> [data-el='pop-color']) { position: static; }
+  .kp-menu-wrap > [data-el='pop-color'] { left: 10px; }
+  .kp-search-wrap > .kp-pop-smode { left: auto; right: 0; }
   .kp-detail {
     position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 66vh;
     border-left: 0; border-top: 1px solid var(--kp-line-strong);
@@ -1897,6 +1941,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 /* The initial 320px wall otherwise spends an extra row on Fullscreen
    alone. Reclaim the interior padding and keep wrapping at large type. */
 @media (min-width: 320px) and (max-width: 360px) {
+  .kp-slice-bar { padding-inline: 5px; }
   #bunki-poster-root:not([data-fullscreen='1']) .kp-bar { row-gap: 5px; }
   #bunki-poster-root:not([data-fullscreen='1']) .kp-wing-r { column-gap: 3px; }
   .kp-head .kp-wing-r .kp-seg-btn { min-width: 44px; padding-inline: 2px; }
@@ -2531,6 +2576,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
   gap: 4px;
 }
+.kp-workbench .kp-levels-open { width: 100%; margin-top: 4px; }
 .kp-workbench .kp-tray {
   display: none;
   position: absolute;
@@ -2611,6 +2657,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   }
   .kp-workbench .kp-alt-pills { display: flex; gap: 2px; }
   .kp-workbench .kp-alt-btn { padding-inline: 10px; }
+  .kp-workbench .kp-levels-open { width: auto; margin: 0 0 0 2px; padding-inline: 10px; }
 }
 @container kp-margin (min-width: 70rem) {
   .kp-workbench .kp-materials .kp-open { display: none; }

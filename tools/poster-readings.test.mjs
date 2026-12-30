@@ -128,3 +128,79 @@ test('frontier only cites a shared reading, without promoting anyone into review
     /音符|verified|keisei/i,
   );
 });
+
+// Row L01: one list says which kanji belongs to which Kanken level, the Wall's (sky/star7/wall.json).
+const read = (path) =>
+  JSON.parse(readFileSync(new URL(`../prototypes/corridor/${path}`, import.meta.url), 'utf8'));
+
+test('the Wall’s list gives the level of a kanji, the kanji of a level and their numbers', async () => {
+  const { kankenList } = await import('../prototypes/corridor/modules/kanji-levels.mjs');
+  const wall = read('sky/star7/wall.json');
+  const list = kankenList(wall);
+  assert.equal(kankenList(wall), list, 'one list is read once');
+  assert.deepEqual(list.levels, wall.wall.levels);
+  assert.equal(list.total, [...wall.wall.chars].length);
+  let sum = 0;
+  for (const level of list.levels) {
+    const kanji = list.kanjiOf(level);
+    assert.ok(kanji.length, level);
+    assert.ok(
+      kanji.every((c) => list.levelOf(c) === level),
+      level,
+    );
+    sum += kanji.length;
+  }
+  assert.equal(sum, list.total);
+  assert.equal(list.levelOf('一'), '10級');
+  assert.equal(list.levelOf('芸'), '7級');
+  assert.equal(list.levelOf('剝'), '2級');
+  // a form the list does not have is in no level
+  assert.equal(list.levelOf('剥'), null);
+  assert.equal(list.has('剥'), false);
+  assert.deepEqual(list.kanjiOf('配当外'), []);
+  // before the list is there nothing is said, and nothing is guessed
+  for (const none of [undefined, null, {}, { wall: {} }, { wall: { chars: '' } }])
+    assert.equal(kankenList(none), null);
+});
+
+/** Me's rows, by the real function over an invented record, with and without the Wall's list. */
+async function meRows(wall, taken) {
+  const { corridorDeclarations } = await import('./corridor-declarations.mjs');
+  const { kankenList } = await import('../prototypes/corridor/modules/kanji-levels.mjs');
+  const S = { taken, srs: {}, suspended: {} };
+  for (const { t, id } of taken) S.srs[`${t}:${id}`] = { state: 2 };
+  return vm
+    .runInNewContext(
+      `${corridorDeclarations('modules/learner.mjs', ['meListMissing', 'meHorizons'])}\nmeHorizons([])`,
+      {
+        S,
+        D: { wall, kanken: { 一: { kk: '10級' } } },
+        kankenList,
+        ME_DECKS: [],
+        ME_FIELDS: [],
+        tx: (ja, en) => en,
+        meNum: (n) => n.toLocaleString('en-US'),
+        srsKey: (t, id) => `${t}:${id}`,
+        owns: (o, k) => Object.prototype.hasOwnProperty.call(o, k),
+      },
+    )
+    .find(({ id }) => id === 'kanken');
+}
+
+test('Me counts the kanji of the Kanken levels by the Wall’s list, and says nothing before it is there', async () => {
+  const wall = read('sky/star7/wall.json');
+  const taken = [
+    { t: 'kanji', id: '芸' },
+    { t: 'word', id: '一人', label: '一人' },
+    { t: 'kanji', id: '剥' },
+  ];
+  const row = await meRows(wall, taken);
+  assert.equal(row.of, [...wall.wall.chars].length);
+  assert.equal(row.n, 3, '芸, 一 and 人; 剥 is in no level');
+  assert.equal(row.met, 3);
+  assert.equal(row.counting, false);
+  const waiting = await meRows(undefined, taken);
+  assert.equal(waiting.counting, true);
+  assert.equal(waiting.of, null);
+  assert.equal(waiting.n, 0);
+});

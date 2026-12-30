@@ -1,0 +1,8 @@
+{
+  "row": "T01",
+  "surface": "No screen of its own: twelve test scripts for the kanji course, the structure and family panels, the readings, the shape finder and the stroke player, which no machine ran before.",
+  "data": "The scripts read the app's own source and data files of the checkout they run in; 135 cases on 30 December 2026.",
+  "action": "Nothing new to do. A change that breaks one of the 135 cases, drops one or skips one can no longer land.",
+  "record": "Nothing is written into a study record; the scripts use invented learners only.",
+  "test": "tools/corridor-verifier-contracts.test.mjs"
+}
