@@ -526,11 +526,14 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const resting = (id) => (state.nodes.get(id)?.own || []).filter((e) => !e.ok && dayOf(e.at) === today).length >= R.rest;
     /** The step with its exercise and place, or null: nowhere new to prove it is said by silence, never by asking the same again. */
     const placed = (s) => {
+      const asked = state.nodes.get(s.node);
+      // right with help proves nothing, and asking again today would prove no more: it waits for another day, unless missed since
+      const missed = asked?.own.findLast((e) => !e.ok);
+      if (asked?.seen.some((e) => e.type === 'answer' && e.ok && dayOf(e.at) === today && !(missed && byTime(e, missed) < 0))) return null;
       if (s.do === 'teach') {
         const method = choose(state, s.node, salt);
         return method ? { ...s, method } : null;
       }
-      const asked = state.nodes.get(s.node);
       const met = new Set(asked ? [...asked.own, ...asked.seen].map((e) => e.place) : []);
       const fresh = (a) => (a.places || []).find((place) => !met.has(place));
       const options = s.activity ? [s.activity] : activities(s.node);

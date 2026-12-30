@@ -389,6 +389,46 @@ describe('what it may never do', () => {
     expect(open([miss, answer(4, 'word:x@meaning', true, { place: 'far' })])).toBe(false);
   });
 
+  it('does not come back the same day to what was just answered right with help', () => {
+    const loop = make({ graph: { parts: () => [] } });
+    const [first, second] = ['word:電圧@card', 'word:電池@card'];
+    const state = loop.replay([
+      answer(1, second, false),
+      answer(2, first, false),
+      answer(3, first, false),
+    ]);
+    const evening = 3 * DAY + 9e6;
+    for (let i = 0; loop.next(state, evening)?.node === first && i < 2; i += 1) {
+      const step = loop.next(state, evening);
+      if (step.do === 'teach') loop.apply(state, taught(3, first, step.method));
+      loop.apply(state, answer(3, first, true, { help: 'hint', place: step.place || 'here' }));
+    }
+    expect(loop.next(state, evening)?.node).toBe(second);
+    loop.apply(state, answer(3, second, true, { help: 'hint', place: 'here' }));
+    expect(loop.next(state, evening)).toBe(null);
+    expect(loop.isOpen(state, first)).toBe(true);
+    expect(loop.next(state, 4 * DAY).node).toBe(first);
+    // missed again after the helped answer: worth another look the same day
+    loop.apply(state, answer(3, first, false, { place: 'there' }));
+    expect(loop.next(state, evening).node).toBe(first);
+  });
+
+  it('an evening of right answers ends, although every reading was shown that day', () => {
+    const loop = make();
+    const cards = ['電話', '電車', '電気'].map((w) => `word:${w}@card`);
+    const state = loop.replay(cards.flatMap((id) => [answer(1, id, false), answer(3, id, false)]));
+    const asked = {};
+    let step;
+    for (let i = 0; i < 40 && (step = loop.next(state, 3 * DAY + 9e6)); i += 1) {
+      if (step.do === 'teach') loop.apply(state, taught(3, step.node, step.method));
+      loop.apply(state, answer(3, step.node, true, { help: 'hint', place: step.place || 'here' }));
+      asked[step.node] = (asked[step.node] || 0) + 1;
+    }
+    expect(step).toBe(null);
+    expect(Math.max(...Object.values(asked))).toBe(1);
+    expect(loop.next(state, 4 * DAY)).not.toBe(null);
+  });
+
   it('refuses an entry that does not say what it is', () => {
     for (const bad of [
       null,
