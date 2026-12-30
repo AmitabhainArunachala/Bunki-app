@@ -450,6 +450,17 @@ body:not(.zen) #primary-tabs {
   }
   & > .primary-tab > .station-kept { inset: -3px calc(50% + 15px) auto auto !important; }
 }
+/* a phone's article: the strip 層 rests on (editorial.css, the reader's dock) is this same bar, one deeper bar with its one
+   hairline on top and none between the two; as the strip fades, the hairline is the tabs' again */
+@media (max-width: 520px) {
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
+    background: var(--bars-ground) !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
+    bottom: calc(var(--nav-clearance) - .5px) !important; height: 52.5px !important; /* the tabs' height is no whole number of pixels: half of one lies under them, so that no page shows between */
+  }
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs { border-top-color: transparent !important; box-shadow: none !important; }
+  /* 層's name is wider than its ring is at the foot: the ring stops at the name, so that no line runs through the letters */
+  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked]) > .seal-caption { padding-inline: 2px !important; background: var(--bars-ground) !important; }
+}
 
 /* 日本語: the station's name is already its sign, so it stands alone; the current one is underlined in the stamp's colour */
 body:not(.zen):not(.ui-bi) #primary-tabs {
