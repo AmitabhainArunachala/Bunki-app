@@ -37,9 +37,9 @@ const all = (node) => [node, ...node.children.filter((c) => c instanceof Element
 /** one page: the lifted program over a fresh S, in English or Japanese */
 export function page(source = SOURCE, { lang = 'en' } = {}) {
   let main = new Element('main');
-  const S = { view: 'lessons', taken: [], stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
+  const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
   const context = vm.createContext({
-    console, courseUnitFoot, courseUnitScore, learningEnrollmentPending: new Set(),
+    console, courseUnitFoot, courseUnitScore,
     crypto: { randomUUID: () => `session-${++page.serial}` },
     S, recordEpoch: 1, personalHost: null, recordReady: () => true, placesLayout: () => false,
     el: (tag, cls, text) => new Element(tag, cls, text),

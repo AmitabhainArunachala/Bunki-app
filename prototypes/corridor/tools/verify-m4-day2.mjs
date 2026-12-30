@@ -104,9 +104,9 @@ async function page(env, modules, { controller, storage, time }) {
   // the page around the course: a synthetic DOM, the reader's sentence lookup, the dictionary's capture as the visit's help
   let main = new Element('main');
   const toasts = [];
-  Object.assign(ctx.S, { view: 'lessons', taken: [], stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null });
+  Object.assign(ctx.S, { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null });
   Object.assign(ctx, {
-    courseUnitFoot, courseUnitScore, learningEnrollmentPending: new Set(),
+    courseUnitFoot, courseUnitScore,
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, en),
     document: { getElementById: (id) => all(main).find((e) => e.id === id) || null },
