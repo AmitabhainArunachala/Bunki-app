@@ -163,6 +163,9 @@ export function regularVerbForm({ s, r }, { form, reading, pos }) {
   const said = proofReading(r), read = proofReading(reading);
   return said.endsWith(tail(s)) && read.endsWith(tail(form)) && regularVerbForms(read, pos).has(said);
 }
+/** Is `base` the "can" verb of a verb written `form` (省ける of 省く, こなせる of こなす)? */
+export const canVerb = (base, form, pos) => (pos || []).some(kind => GODAN[kind]?.[2] === String(form || '').at(-1)
+  && base === `${form.slice(0, -1)}${GODAN[kind][3]}る`);
 /** A lexical phrase has its own POS only with an exact contiguous spelling AND
  * reading witness. Unlike the legacy exp check, this uses no inflection guesses. */
 export function exactExpressionSpan(tokens, index, form, reading) {

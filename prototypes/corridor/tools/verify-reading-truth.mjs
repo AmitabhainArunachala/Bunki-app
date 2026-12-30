@@ -78,7 +78,7 @@ import { selectBackupFile } from './record-fixture-support.mjs';
  * rule reverted (no token marked) N2.te, R2.stem and AUX fail; with the kana いる rule reverted N2.alone fails. */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { selection, scopeResult, READING_CASES, classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, exactExpressionSpan, specialEvidence, loadSpecialProofs, exactRoster } from './vh-visual-contracts.mjs';
+import { selection, scopeResult, READING_CASES, classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, regularVerbForms, canVerb, exactExpressionSpan, specialEvidence, loadSpecialProofs, exactRoster } from './vh-visual-contracts.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -1254,9 +1254,21 @@ function derivedHow(token, label, stated) {
   return '';
 }
 /** The verb a card names, of which the text writes a regular form under another heading (省け: 省く; 行っ read おこなっ:
- * 行う): some entry must write and read it so, and its own class must make exactly that form (regularVerbForm). */
-const regularForm = (token, label, stated) => readAs(label, stated).some((row) =>
-  regularVerbForm({ s: token.s, r: token.r }, { form: label, reading: stated, pos: posOf(String(row[0])) }));
+ * 行う): some entry must write and read it so, and its own class must make exactly that form (regularVerbForm). Only
+ * where no entry of the text's own heading makes that form: 続け of 続ける is no 続く, though 続く has a form つづけ too.
+ * A "can" verb the dictionary has under any reading is a verb of its own: 退け read しりぞけ is no 退く. One it does not
+ * have may be written in kana too: こなせ of こなせる is こなす. */
+const regularForm = (token, label, stated) => {
+  const makes = (row, form, reading) => regularVerbForm({ s: token.s, r: token.r }, { form, reading, pos: posOf(String(row[0])) });
+  const own = byForm.get(token.b) || [];
+  if (own.some((row) => row[5].some((kana, k) => permits(row, k, token.b) && makes(row, token.b, kana)))) return false;
+  return readAs(label, stated).some((row) => {
+    const pos = posOf(String(row[0]));
+    const can = canVerb(token.b, label, pos);
+    if (can && own.length) return false;
+    return makes(row, label, stated) || (can && label === stated && token.s === token.r && regularVerbForms(stated, pos).has(token.r));
+  });
+};
 /** The entry a shown meaning belongs to, in a dictionary the build serves: the quick dictionary's word, a full-dictionary
  * entry, or a row of the original word layer (words.json) — it writes `label` and reads it `stated` (or a sound change of
  * it, for a word read as written), and the meaning is one of its own. */

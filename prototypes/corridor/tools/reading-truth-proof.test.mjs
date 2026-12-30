@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { addArticleWordDetails, articleWordRows } from '../modules/article-words.mjs';
-import { classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, exactExpressionSpan } from './vh-visual-contracts.mjs';
+import { classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, regularVerbForms, canVerb, exactExpressionSpan } from './vh-visual-contracts.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const index = read('data/share_alike/dict-v2/index.json').entries;
@@ -169,7 +169,15 @@ const FORMS = [
   ['aozora-004668-1', 309, '備うる', '備える', 'そなえる'],
 ];
 const posOf = seq => [...new Set((detailOf(seq)?.[3] || []).flatMap(sense => sense[0] || []))];
-const regular = (token, form, reading) => readAs(form, reading).some(row => regularVerbForm(token, { form, reading, pos: posOf(String(row[0])) }));
+// the verifier's own rule, cut out of it as meaningEntry is above
+const ruleStart = verifier.indexOf('const regularForm ='), ruleEnd = verifier.indexOf('/** The entry a shown meaning', ruleStart);
+assert(ruleStart >= 0 && ruleEnd > ruleStart, 'actual regularForm source boundary must exist');
+const byForm = new Map();
+for (const row of index) for (const form of new Set([row[1], ...row[4], ...row[5]])) byForm.set(form, [...(byForm.get(form) || []), row]);
+const permits = (row, k, form) => row[5][k] === form || (row[4].includes(form)
+  && (row[11][k] === 0 || (Array.isArray(row[11][k]) && row[11][k].includes(row[4].indexOf(form)))));
+const regular = new Function('readAs', 'byForm', 'permits', 'posOf', 'regularVerbForm', 'regularVerbForms', 'canVerb',
+  `${verifier.slice(ruleStart, ruleEnd)}\nreturn regularForm;`)(readAs, byForm, permits, posOf, regularVerbForm, regularVerbForms, canVerb);
 for (const [file, at, s, form, reading] of FORMS) test(`regular form ${file}#${at}: ${s} is ${form}, and only read so`, () => {
   const token = tokenOf(file, at);
   assert.equal(token.s, s); assert.equal(token.p, '動詞');
@@ -179,13 +187,32 @@ for (const [file, at, s, form, reading] of FORMS) test(`regular form ${file}#${a
   assert(!regular(token, form, `い${reading}`), 'another reading on the card');
   for (const row of readAs(form, reading)) assert(!regularVerbForm(token, { form, reading, pos: ['n'] }), `${row[0]}: a noun has no such form`);
 });
+test('a text\'s own verb is never taken for its partner: 続け of 続ける is no 続く', () => {
+  for (const [s, b, r, form, reading] of [
+    ['開け', '開ける', 'あけ', '開く', 'あく'], ['入れ', '入れる', 'いれ', '入る', 'いる'], ['付け', '付ける', 'つけ', '付く', 'つく'],
+    ['続け', '続ける', 'つづけ', '続く', 'つづく'], ['立て', '立てる', 'たて', '立つ', 'たつ'], ['進め', '進める', 'すすめ', '進む', 'すすむ'],
+    ['届け', '届ける', 'とどけ', '届く', 'とどく'], ['育て', '育てる', 'そだて', '育つ', 'そだつ'], ['並べ', '並べる', 'ならべ', '並ぶ', 'ならぶ'],
+  ]) {
+    assert(readAs(form, reading).some(row => regularVerbForm({ s, r }, { form, reading, pos: posOf(String(row[0])) })), 'by its shape alone it fits');
+    assert(!regular({ s, b, r }, form, reading), `${s} of ${b} on a card for ${form}`);
+  }
+});
+test('a "can" verb is its plain verb only where the dictionary has no such verb of its own', () => {
+  assert(regular({ s: '省け', b: '省ける', r: 'はぶけ' }, '省く', 'はぶく'));
+  assert(regular({ s: 'こなせ', b: 'こなせる', r: 'こなせ' }, 'こなす', 'こなす'), 'in kana too');
+  // 退ける "to turn down" is listed, though not under this reading
+  assert(!regular({ s: '退け', b: '退ける', r: 'しりぞけ' }, '退く', 'しりぞく'));
+  assert(!regular({ s: 'とれ', b: 'とれる', r: 'とれ' }, 'とる', 'とる'), 'とれる has its own entry');
+  assert(!regular({ s: 'こなせ', b: 'こなせる', r: 'こなせ' }, 'こなる', 'こなる'), 'another verb');
+  assert(!regular({ s: 'こなし', b: 'こなし', r: 'こなし' }, 'こなす', 'こなす'), 'in kana only a "can" verb');
+});
 test('a regular form never joins two verbs that share a spelling or a sound', () => {
-  assert(!regular({ s: '行っ', r: 'いっ' }, '行う', 'おこなう'));
-  assert(!regular({ s: '行っ', r: 'おこなっ' }, '行く', 'いく'));
-  assert(!regular({ s: '開い', r: 'あい' }, '開く', 'ひらく'));
-  assert(!regular({ s: '帰り', r: 'かえり' }, '返る', 'かえる'));
-  assert(!regular({ s: '止め', r: 'とめ' }, '止める', 'やめる'));
-  assert(!regular({ s: 'かえり', r: 'かえり' }, '帰る', 'かえる'), 'a word in kana does not say which kanji it is');
+  assert(!regular({ s: '行っ', b: '', r: 'いっ' }, '行う', 'おこなう'));
+  assert(!regular({ s: '行っ', b: '', r: 'おこなっ' }, '行く', 'いく'));
+  assert(!regular({ s: '開い', b: '', r: 'あい' }, '開く', 'ひらく'));
+  assert(!regular({ s: '帰り', b: '', r: 'かえり' }, '返る', 'かえる'));
+  assert(!regular({ s: '止め', b: '', r: 'とめ' }, '止める', 'やめる'));
+  assert(!regular({ s: 'かえり', b: '', r: 'かえり' }, '帰る', 'かえる'), 'a word in kana does not say which kanji it is');
 });
 test('a word-layer meaning borrows the class of the exact sense that shares one of its meanings, or stays unproved', () => {
   for (const [form, seq, kind] of [['たずねる', '1369940', 'v1'], ['はなれる', '1550840', 'v1'], ['ほる', '1246690', 'v5r'],
