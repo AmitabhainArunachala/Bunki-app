@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { load, memoryController, RECORD } from './verify-journey-record.mjs';
-import { lifecycleOn, activeDay, closeGateDuring, journeyRows, must } from './verify-m4-goal-bridge.mjs';
+import { lifecycleOn, activeDay, closeGateDuring, journeyRows, must, NOT_PUBLISHED } from './verify-m4-goal-bridge.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -114,11 +114,25 @@ test('Q5', 'a repair round and a Meaning run never complete a quest', async (m) 
 test('Q6', 'a completion that is not published keeps the quest in progress and frees it for the next Reading run', async (m) => {
   const d = await day(m), id = await created(d);
   const run = runFor(['reading']); d.q.bindRun(d.state, d.lc, run);
-  const results = await closeGateDuring(d, 'work', () => d.q.settleRun(d.lc, d.state, qualified(run), { course }));
+  const results = await closeGateDuring(d, 'work', () => d.q.settleRun(d.lc, d.state, qualified(run), { course }), NOT_PUBLISHED);
   assert.deepEqual(results.map((r) => [r.complete.kind, r.retire]), [['not-published', undefined]]);
   assert.equal(root(d).goals.find((g) => g.id === id).status, 'unfinished'); assert.equal(d.lc.inspect().phase, 'publication-hold');
   assert.equal(d.state.pending.has(id), false);
   assert.deepEqual(d.q.bindRun(d.state, d.lc, runFor(['reading']))?.goals.map((g) => g.id), [id]);
+  // the record port itself (2026-11-04) takes no refusal for proof that nothing was written: the quest is not done, it waits for
+  // the next open and no later run of this page takes it; the next open finds it in progress and frees it
+  const e = await day(m), kept = await created(e), before = journeyRows(e.c).length;
+  const again = runFor(['reading']); e.q.bindRun(e.state, e.lc, again);
+  const unknown = await closeGateDuring(e, 'work', () => e.q.settleRun(e.lc, e.state, qualified(again), { course }));
+  assert.deepEqual(unknown.map((r) => [r.complete.kind, r.retire]), [['uncertain', undefined]]);
+  assert.equal(journeyRows(e.c).length, before, 'nothing was written');
+  assert.equal(root(e).goals.find((g) => g.id === kept).status, 'unfinished'); assert.equal(e.lc.inspect().phase, 'publication-hold');
+  assert.equal(e.state.pending.get(kept), 'uncertain');
+  assert.equal(e.q.bindRun(e.state, e.lc, runFor(['reading'])), null);
+  const open = lifecycleOn(m, e.app, { time: e.time, epoch: { v: 1 } }).lc; await open.ready;
+  const state = e.q.createQuestState();
+  assert.deepEqual(await e.q.recoverCompleted(open, state), []);
+  assert.deepEqual(e.q.bindRun(state, open, runFor(['reading']))?.goals.map((g) => g.id), [kept]);
 });
 test('Q7', 'an uncertain completion shows no Done, starts no retirement, and no later run can rebind that quest', async (m) => {
   const d = await day(m), id = await created(d), before = journeyRows(d.c).length;
@@ -131,22 +145,25 @@ test('Q7', 'an uncertain completion shows no Done, starts no retirement, and no 
   assert.equal(d.q.bindRun(d.state, d.lc, runFor(['reading'])), null, 'the pending quest keeps its earlier result');
 });
 test('Q8', 'a crash between completion and retirement: the next open shows it done and retires it once', async (m) => {
-  const d = await day(m), id = await created(d);
-  const run = runFor(['reading']); d.q.bindRun(d.state, d.lc, run);
-  const results = await closeGateDuring(d, 'retire-work', () => d.q.settleRun(d.lc, d.state, qualified(run), { course }));
-  assert.deepEqual(results.map((r) => [r.complete.kind, r.retire.kind]), [['published', 'not-published']]);
-  assert.equal(root(d).goals.find((g) => g.id === id).status, 'completed', 'completion stays true');
-  const open = lifecycleOn(m, d.app, { time: d.time, epoch: { v: 1 } }); await open.lc.ready;
-  const state = d.q.createQuestState();
-  assert.equal(open.lc.inspect().root.goals.find((g) => g.id === id).status, 'completed');
-  const first = await closeGateDuring(open, 'retire-work', () => d.q.recoverCompleted(open.lc, state));
-  assert.deepEqual(first.map((r) => [r.goalId, r.retire.kind]), [[id, 'not-published']]);
-  const commits = d.c.state.commits;
-  assert.deepEqual(await d.q.recoverCompleted(open.lc, state), [], 'tried once on this page, never in a loop');
-  assert.equal(d.c.state.commits, commits);
-  const next = lifecycleOn(m, d.app, { time: d.time, epoch: { v: 1 } }).lc; await next.ready;
-  const again = await d.q.recoverCompleted(next, d.q.createQuestState());
-  assert.deepEqual(again.map((r) => [r.goalId, r.retire.kind]), [[id, 'published']], 'the next open retries it');
+  // a port that can tell a refusal, then the record port itself, for which every refusal is uncertain (2026-11-04)
+  for (const [report, kind] of [[NOT_PUBLISHED, 'not-published'], [null, 'uncertain']]) {
+    const d = await day(m), id = await created(d);
+    const run = runFor(['reading']); d.q.bindRun(d.state, d.lc, run);
+    const results = await closeGateDuring(d, 'retire-work', () => d.q.settleRun(d.lc, d.state, qualified(run), { course }), report);
+    assert.deepEqual(results.map((r) => [r.complete.kind, r.retire.kind]), [['published', kind]]);
+    assert.equal(root(d).goals.find((g) => g.id === id).status, 'completed', 'completion stays true');
+    const open = lifecycleOn(m, d.app, { time: d.time, epoch: { v: 1 } }); await open.lc.ready;
+    const state = d.q.createQuestState();
+    assert.equal(open.lc.inspect().root.goals.find((g) => g.id === id).status, 'completed');
+    const first = await closeGateDuring(open, 'retire-work', () => d.q.recoverCompleted(open.lc, state), report);
+    assert.deepEqual(first.map((r) => [r.goalId, r.retire.kind]), [[id, kind]]);
+    const commits = d.c.state.commits;
+    assert.deepEqual(await d.q.recoverCompleted(open.lc, state), [], 'tried once on this page, never in a loop');
+    assert.equal(d.c.state.commits, commits);
+    const next = lifecycleOn(m, d.app, { time: d.time, epoch: { v: 1 } }).lc; await next.ready;
+    const again = await d.q.recoverCompleted(next, d.q.createQuestState());
+    assert.deepEqual(again.map((r) => [r.goalId, r.retire.kind]), [[id, 'published']], 'the next open retries it');
+  }
 });
 test('Q9', 'a lost retirement reply claims no retirement, holds this runtime, and the reloaded page claims nothing from the goal\'s absence', async (m) => {
   const d = await day(m), id = await created(d);
@@ -211,13 +228,15 @@ test('Q15', 'two quests started before one Reading run both complete from it, ea
   assert.deepEqual(results.map((r) => [r.goalId, r.complete.kind, r.retire.kind]), [[a, 'published', 'published'], [b, 'published', 'published']]);
 });
 test('Q16', 'an owner change seen after the commit is reported as owner-changed, never as a definite failure', async (m) => {
-  const d = await day(m); await created(d);
-  const run = runFor(['reading']); d.q.bindRun(d.state, d.lc, run);
-  let owned = true;
-  const results = await closeGateDuring(d, 'work', () => {
-    const pending = d.q.settleRun(d.lc, d.state, qualified(run), { course, owned: () => owned }); owned = false; return pending;
-  });
-  assert.deepEqual(results.map((r) => r.complete.kind), ['owner-changed']);
+  for (const report of [NOT_PUBLISHED, null]) {
+    const d = await day(m); await created(d);
+    const run = runFor(['reading']); d.q.bindRun(d.state, d.lc, run);
+    let owned = true;
+    const results = await closeGateDuring(d, 'work', () => {
+      const pending = d.q.settleRun(d.lc, d.state, qualified(run), { course, owned: () => owned }); owned = false; return pending;
+    }, report);
+    assert.deepEqual(results.map((r) => r.complete.kind), ['owner-changed']);
+  }
 });
 
 test('Q17', 'W5 F1: every bound quest is reserved before the first write, so a second Reading run started during it binds none of them', async (m) => {

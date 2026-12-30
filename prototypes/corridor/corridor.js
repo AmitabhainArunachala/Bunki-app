@@ -43087,10 +43087,9 @@ function layerPathFor(view = S.view) {
  * nothing behind the top layer is reachable by finger, keyboard, or screen reader. What this law set on a child it
  * also takes back, and only that: a child hidden for its own reasons keeps them. */
 const layerHidden = new WeakMap();
-function applyLayerLaw(root) {
-  const live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu'
-    // the kanji Wall covers a page or a room down to its tabs; over the sky the gate in its middle is the app's own
-    : (S.stack.length || S.view !== 'drift') && root.querySelector('html[data-poster-open] *') ? 'primary-tabs' : S.stack.length ? 'sheet' : null;
+function applyLayerLaw(root, live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu'
+  // the kanji Wall covers whatever it stands over, down to the tabs
+  : root.querySelector('html[data-poster-open] *') ? 'primary-tabs' : S.stack.length ? 'sheet' : null) {
   for (const child of root.children) {
     const was = layerHidden.get(child);
     if (!live || child.id === live) {
@@ -43113,8 +43112,12 @@ function applyLayerLaw(root) {
 
 /** The kanji Wall came or went. What lies under it is out of reach meanwhile, and the room shows what was put into Review. */
 function wallMoved() {
+  const stands = document.querySelector('html[data-poster-open]');
   applyLayerLaw($('#app'));
-  if (!S.roomStale || S.stack.length || document.querySelector('html[data-poster-open]')) return;
+  // the first screen's sky has a layer of its own; that one stays awake, only what stands in it is out of reach
+  const sky = document.getElementById('drift-layer');
+  if (sky) applyLayerLaw(sky, stands && 'none');
+  if (!S.roomStale || S.stack.length || stands) return;
   const at = window.scrollY;
   render();
   window.scrollTo(0, at);
