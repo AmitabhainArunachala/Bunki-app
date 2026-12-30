@@ -546,7 +546,8 @@ const answeredAt = (stored) => Date.parse(stored.last_review) || 0;
 
 /**
  * The ledgers that imports replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
- * that `state`, the ledger in place, goes on from is left out: putting it back would only take answers away.
+ * that `state`, the ledger in place, goes on from is left out: putting it back would only take answers away. This deck
+ * keeps no log, so each card answered further since is taken for that, also where nothing can tell for sure.
  */
 export function replacedLedgers(storage, key, deck, state) {
   const found = [];
@@ -561,7 +562,7 @@ export function replacedLedgers(storage, key, deck, state) {
         /* no ledger to offer */
       }
       const was = normalizeState(raw, deck);
-      if (srsCore.ledgerGoesOn(state, was)) continue;
+      if (srsCore.goesOnFrom(state, was) !== 'no') continue;
       const records = Object.values(was.cards);
       found.push({ text, cards: records.length, last: Math.max(...records.map(answeredAt)) });
     }

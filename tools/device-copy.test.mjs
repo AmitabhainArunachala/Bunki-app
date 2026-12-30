@@ -229,31 +229,40 @@ describe('the part of a backup beside the record', () => {
     expect(await put('here', 'file', 'bunki-goal-v1')).toEqual({ 'bunki-goal-v1': 'here' });
   });
   it('knows whether one record of a deck goes on from another', () => {
-    const { ledgerGoesOn } = srs;
+    const { goesOnFrom } = srs;
     const cloze = (cards) => JSON.parse(ledger('bunki-cloze', 'kotoba', cards));
-    const both = (now, was) => [ledgerGoesOn(now, was), ledgerGoesOn(was, now)];
-    expect(both(cloze({ a: [1, 3], b: 2 }), cloze({ a: 1 }))).toEqual([true, false]);
-    expect(both(cloze({ a: [1, 3] }), cloze({ a: [1, 3] }))).toEqual([true, true]);
+    const both = (now, was) => [goesOnFrom(now, was), goesOnFrom(was, now)];
+    expect(both(cloze({ a: [1, 3], b: 2 }), cloze({ a: 1 }))).toEqual(['yes', 'no']);
+    expect(both(cloze({ a: [1, 3] }), cloze({ a: [1, 3] }))).toEqual(['yes', 'yes']);
     // more answers and a later date, and still one answer of the other is missing: only the log tells
     const [more, less] = [cloze({ a: [1, 5, 6, 7] }), cloze({ a: [1, 4] })];
-    expect(both(more, less)).toEqual([false, false]);
-    expect(ledgerGoesOn({ cards: more.cards }, { cards: less.cards })).toBe(true);
+    expect(both(more, less)).toEqual(['no', 'no']);
+    expect(both({ cards: more.cards }, { cards: less.cards })).toEqual(['unsure', 'no']);
+    // where the card has no date it began at, not even its only answer is known to be the same one
+    const bare = (reps, at) => ({ cards: { a: { reps, last_review: at } } });
+    expect(goesOnFrom(bare(2, '2030-01-05T09:00:00.000Z'), bare(1, null))).toBe('unsure');
+    // the device's clock went back: the next answers stand at the instant of the last one, and are answers all the same
+    const [before, since] = [cloze({ a: [1, 3] }), cloze({ a: [1, 3, 3] })];
+    expect(both(since, before)).toEqual(['yes', 'no']);
+    expect(both({ cards: since.cards }, { cards: before.cards })).toEqual(['unsure', 'no']);
     // what a deck itself would pass over is no answer: a damaged card, a log that is none
-    expect(both({ cards: { x: null }, log: 'none' }, { cards: {} })).toEqual([true, true]);
+    expect(both({ cards: { x: null }, log: 'none' }, { cards: {} })).toEqual(['yes', 'yes']);
     // a card without a date still counts as one
     expect(both({ cards: { y: { reps: 1, last_review: null } } }, { cards: {} })).toEqual([
-      true,
-      false,
+      'yes',
+      'no',
     ]);
     // a log keeps 5,000 answers: what it has let go is not missing, and what it should still hold is
     const days = Array.from({ length: 5010 }, (_, i) => i + 1);
     const long = cloze({ a: days });
     const short = { ...long, log: long.log.slice(-5000) };
-    expect(ledgerGoesOn(short, cloze({ a: days.slice(0, 40) }))).toBe(true);
-    expect(ledgerGoesOn(short, cloze({ a: days.slice(0, 5) }))).toBe(true);
+    expect(goesOnFrom(short, cloze({ a: days.slice(0, 40) }))).toBe('yes');
+    expect(goesOnFrom(short, cloze({ a: 1 }))).toBe('yes');
+    // nothing of the other log is left in the full one: its later answers may be this device's or another's
+    expect(goesOnFrom(short, cloze({ a: days.slice(0, 5) }))).toBe('unsure');
     const apart = cloze({ a: days.slice(0, 40) });
     apart.log.splice(30, 0, ['a', 1, '2031-02-01T09:00:00.000Z']);
-    expect(ledgerGoesOn(short, apart)).toBe(false);
+    expect(goesOnFrom(short, apart)).toBe('no');
   });
   it('tells the learner to keep the file where a deck without a log cannot tell', async () => {
     const dense = (cards) => ledger('bunki-srs-deck', 'dense', cards);
@@ -276,6 +285,18 @@ describe('the part of a backup beside the record', () => {
     expect(unkeptNote(outcome, (_ja, en) => en)).toMatch(
       /^Study deck: this device has work of its own .* Keep the file\.$/u,
     );
+    // so it is in a deck with a log, once the full log holds nothing of the file's
+    const days = Array.from({ length: 5010 }, (_, i) => i + 1);
+    const long = JSON.parse(ledger('bunki-cloze', 'kotoba', { a: days }));
+    const full = JSON.stringify({ ...long, log: long.log.slice(-5000) });
+    const storage = device({ 'bunki-cloze:kotoba': full });
+    const file = await partOf(
+      device({ 'bunki-cloze:kotoba': ledger('bunki-cloze', 'kotoba', { a: [1, 4] }) }),
+    );
+    expect(
+      (await putDevicePart(await readDevicePart(file, ports(storage)), ports(storage))).apart,
+    ).toEqual([':deck']);
+    expect(storage.all()).toEqual({ 'bunki-cloze:kotoba': full });
   });
   it('sets a third, different text aside under the next free name', async () => {
     const [one, two, three] = [1, 2, 3].map((d) => ledger('bunki-srs-deck', 'dense', { [d]: d }));
@@ -448,6 +469,21 @@ describe('the part of a backup beside the record', () => {
     // what the journal cannot read it lays aside itself; so does this, in either place
     expect(await after('{torn', longer)).toEqual({ book: longer, aside: '{torn', apart: 0 });
     expect(await after(longer, '{torn')).toEqual({ book: longer, aside: '{torn', apart: 0 });
+  });
+  it('lays the journal copies of two devices side by side, where the next backup finds both', async () => {
+    const copy = (n) => `bunki.journal.trial.v1.unread.${n}`;
+    const storage = device({ [copy(1)]: 'one here', [copy(2)]: 'both have it' });
+    const file = await partOf(device({ [copy(1)]: 'one there', [copy(2)]: 'both have it' }));
+    const all = {
+      [copy(1)]: 'one here',
+      [copy(2)]: 'both have it',
+      [copy(3)]: 'one there',
+    };
+    for (const time of ['first', 'second']) {
+      await putDevicePart(await readDevicePart(file, ports(storage)), ports(storage));
+      expect(storage.all(), time).toEqual(all);
+    }
+    expect((await partOf(storage)).local).toEqual(all);
   });
   it('joins two histories of a collection only when one goes on from the other', async () => {
     const pin = JSON.parse(

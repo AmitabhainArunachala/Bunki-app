@@ -43,16 +43,20 @@ The record goes first, in its own transaction. It replaces the record on the dev
 Only when it is confirmed is the rest put back, place by place:
 
 - **A deck's ledger:** what is here stays when every answer of the one in the file is in it: the same cards begun at the
-  same instant and answered further since, and every row of the file's answer log here too (`ledgerGoesOn` in
+  same instant and answered further since, and every row of the file's answer log here too (`goesOnFrom` in
   `modules/srs-days.mjs`). A later date alone does not say so. Otherwise the file's ledger takes its place, and the one
   from here is set aside where that deck already offers replaced ledgers; the deck asks the same rule which of those to
-  offer. The context deck keeps no log. Where it cannot tell whether an answer in the file is missing here, the ledger
-  here stays, and the learner is told to keep the file.
+  offer. Two cases cannot be told for sure: the context deck keeps no log, and a log that is full (5,000 answers) may have
+  let go of every row the two share. Where an answer in the file could then be missing here, the ledger here stays, and
+  the learner is told to keep the file. The other way round, the file's ledger takes the place of the one here, which is
+  set aside. A deck with a log then offers it. The context deck does not, as before: to it, a ledger whose cards were all
+  answered further goes on from this one. The copy stays on the device and in its backups.
 - **The Study Room:** taken whole, and put back by the study engine's own writer. If one record goes on from the other, the
   longer one stands. If both hold answers the other lacks, the one here stays, nothing from the file is added, and the
   learner is told to keep the file. Joining two such records would change the study engine, and is not done here. When a
   record under another name is put in place, a room still open on the old one ends, in this window or another, and says
-  why: what was answered there would be found by nobody. A record
+  why: what was answered there would be found by nobody. An answer that an open room saves while the file goes in stops
+  the exchange: nothing is written, and the learner is asked to choose the file again. A record
   written by a later version than the app here waits in the room until the app is updated.
 - **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
   it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside

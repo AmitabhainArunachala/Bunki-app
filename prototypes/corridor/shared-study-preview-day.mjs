@@ -3,9 +3,7 @@ import {dayBounds,newCardLimit,payloadHash} from './vendor/shared-study-engine/c
 /** The record of a device that is paired with nothing. */
 export const PREVIEW_SCOPE='test-bunki-shared-preview';
 
-/** Where the name of this device's own record stands. */
-export const NAMED='bunki-shared-study:preview-install:v1';
-const BEGUN='bunki-shared-study:preview-install:begun';
+const NAMED='bunki-shared-study:preview-install:v1',BEGUN='bunki-shared-study:preview-install:begun';
 
 /** The names under which this device's own database holds trial records. Nothing is made here: a database that is not there
  * stays away, another learner's record is left out, and a browser that cannot say gives none. */
@@ -123,4 +121,23 @@ export async function grantPreviewDay(store,{now=Date.now}={}) {
 export async function grantOnOpening(store,{existing=false}={}) {
   try { return await grantPreviewDay(store); }
   catch (error) { if (!existing||error?.message==='preview-scope-required') throw error; return {kind:'not-granted',count:0}; }
+}
+
+/** A backup can put another record in the place of the one this page has open, from another window or from this one
+ * (roomPort in modules/device-copy.mjs). What was answered here after that would be saved under a name nobody opens
+ * again. So the open screen ends: `listener` is called once with { code, line: [ja, en] }, and the next opening takes the
+ * record that is in place. A window that slept through the change finds it when it is shown again. Gives back a stop. */
+export function onRecordReplaced(installation,listener) {
+  const heard=[[globalThis,'storage'],[globalThis,'bunki:study-room-replaced'],[globalThis,'pageshow'],[document,'visibilitychange']];
+  const stop=()=>{ for (const [target,type] of heard) target.removeEventListener(type,look); };
+  function look() {
+    const named=localStorage.getItem(NAMED);
+    if (!named || named===installation) return;
+    stop();
+    listener({code:'shared-record-replaced',line:['バックアップを読み込んだため、この端末の学習記録は、そのファイルの記録に替わりました。もう一度開くと、その続きから学べます。',
+      'A backup was imported, and the study record on this device is now the one from that file. Open the room again to go on from it.']});
+  }
+  for (const [target,type] of heard) target.addEventListener(type,look);
+  queueMicrotask(look);
+  return stop;
 }

@@ -225,7 +225,7 @@ const dayKey=()=> '2026-09-10',buildExportRecord=async()=>({text:'{"synthetic":t
 const commitStorePatch=async fn=>{f.patches.push(fn({stats:{}}));return true;};
 const recordFailure=()=>{f.owned=false;closeRecordSync();};
 // the real part of a backup beside the record; nothing stands beside this fixture's record
-let addDevicePart,leftNote;const fsrsApi=null,D={},roomPort={read:async()=>null},personalPort=()=>({list:async()=>[]}),recordSha256=async()=>'synthetic';
+let addDevicePart,leftNote;const fsrsApi=null,srsCore=null,D={},roomPort={read:async()=>null},personalPort=()=>({list:async()=>[]}),recordSha256=async()=>'synthetic';
 import('/device-copy.mjs').then(m=>{({addDevicePart,leftNote}=m);window.deviceCopyReady=true;});
 HTMLAnchorElement.prototype.click=function(){f.downloads++;};
 ${functions}

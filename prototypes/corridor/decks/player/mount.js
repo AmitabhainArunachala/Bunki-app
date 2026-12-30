@@ -34,7 +34,7 @@ import {
   isSuspended,
   LEARN_AHEAD_MS,
   learningSoon,
-  ledgerGoesOn,
+  goesOnFrom,
   logLookup,
   nextInPass,
   normalizeState,
@@ -344,7 +344,7 @@ function replacedLedgers(storage, deck, state) {
         /* no ledger to offer */
       }
       const was = normalizeState(raw, deck);
-      if (ledgerGoesOn(state, was)) continue;
+      if (goesOnFrom(state, was) === 'yes') continue;
       const cards = Object.values(was.cards);
       found.push({ text, cards: cards.length, last: Math.max(...cards.map(answeredAt)) });
     }

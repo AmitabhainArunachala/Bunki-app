@@ -1,4 +1,4 @@
-/* global Buffer, document, indexedDB, localStorage, process, sessionStorage, setTimeout, structuredClone, URL, window */
+/* global Buffer, document, IDBObjectStore, indexedDB, localStorage, process, sessionStorage, setTimeout, structuredClone, URL, window */
 /**
  * One backup holds everything a learner does, walked in the built app (prototypes/corridor/modules/device-copy.mjs, the
  * export and import in corridor.js). An invented learner studies on one device: a saved word, a card of a shipped deck,
@@ -505,5 +505,62 @@ describe('one backup holds everything a learner does', () => {
       assert.deepEqual(errors, []);
       await context.close();
     }
+  }, 240000);
+
+  it('never writes over an answer another window saves in the Study Room while a file goes in', async () => {
+    const roomOf = (file) => JSON.parse(file).device.room;
+    const from = await device();
+    await home(from.page);
+    await answerRoomCard(from.page);
+    await home(from.page);
+    const early = await exported(from.page);
+    await answerRoomCard(from.page);
+    await home(from.page);
+    const later = roomOf(await exported(from.page));
+
+    const to = await device();
+    await home(to.page);
+    await imported(to.page, early);
+    await answerRoomCard(to.page);
+    const here = await roomAnswers(to.page);
+    await home(to.page);
+    const module = await to.page.evaluateHandle("import('/modules/device-copy.mjs')");
+    const [kept, told] = await to.page.evaluate(
+      async ([first, file, { roomPort }]) => {
+        const db = await new Promise((resolve, reject) => {
+          const request = indexedDB.open('bunki-shared-study-preview-v1');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const replicas = () => db.transaction('replicas', 'readwrite').objectStore('replicas');
+        const ask = (request) =>
+          new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        // the record as it stood before the last answer; that answer is saved the moment the import has read it
+        const [answered] = await ask(replicas().getAll());
+        const [key] = await ask(replicas().getAllKeys());
+        await ask(replicas().put(first, key));
+        const { getAll } = IDBObjectStore.prototype;
+        IDBObjectStore.prototype.getAll = function (...args) {
+          IDBObjectStore.prototype.getAll = getAll;
+          const request = getAll.apply(this, args);
+          request.addEventListener('success', () => replicas().put(answered, key));
+          return request;
+        };
+        const said = await roomPort.put(file).then(
+          () => 'taken',
+          (error) => error.message,
+        );
+        db.close();
+        return [IDBObjectStore.prototype.getAll === getAll, said];
+      },
+      [JSON.parse(roomOf(early)), later, module],
+    );
+    assert.equal(kept, true);
+    assert.deepEqual(await roomAnswers(to.page), here, 'the answer saved meanwhile is still there');
+    assert.equal(told, 'not-kept');
+    for (const { context } of [from, to]) await context.close();
   }, 240000);
 });

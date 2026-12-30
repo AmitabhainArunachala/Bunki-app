@@ -155,24 +155,25 @@ export function decideReview(evidence, record, { now, dayEnd = endOfStudyDay(now
 }
 
 /* ---- two records of one deck, from two devices or two days */
-const LOG_KEPT = 5000; // as many answers as a deck's log keeps
+export const LOG_KEPT = 5000; // as many answers as a deck's log keeps
 const answered = (card) => Date.parse(card?.last_review) || 0;
-/** the same card as it was, or answered further since: begun at the same instant, more answers, a later last one. A
- * damaged record holds nothing to lose. */
+const rowsOf = ({ log }) => (Array.isArray(log) ? log : []).map((row) => JSON.stringify(row));
+/** the same card as it was, or answered further since: begun at the same instant, more answers, a last one no earlier. It
+ * may be the same instant, for a clock that went back is held at the answer before (reviewInstant). A damaged record holds
+ * nothing to lose. */
 const cardGoesOn = (now, was) => !was || (!!now && (!was.introducedAt || now.introducedAt === was.introducedAt) &&
-  (answered(now) === answered(was) ? now.reps === was.reps : answered(now) > answered(was) && now.reps > was.reps));
-/** Whether one record of a deck ({ cards, log }) goes on from another: every answer of that one is in this one. A later
- * date alone does not say so, for two devices may have answered the same card apart. Where the log has let its oldest
- * answers go, and in a deck that keeps no log, the cards alone say it: two devices that went on apart from one shared
- * beginning can then look like one (ledgersLookAlike). */
-export function ledgerGoesOn(now, was) {
-  if (!Object.entries(was.cards).every(([id, card]) => cardGoesOn(now.cards[id], card))) return false;
-  const [mine, theirs] = [now.log, was.log].map((log) => (Array.isArray(log) ? log : []).map((row) => JSON.stringify(row)));
-  const held = new Set(mine);
-  const from = mine.length < LOG_KEPT ? 0 : theirs.findIndex((row) => held.has(row));
-  return from < 0 || theirs.slice(from).every((row) => held.has(row));
+  answered(now) >= answered(was) && (now.reps > was.reps || (answered(now) === answered(was) && now.reps === was.reps)));
+/** of a card that goes on so: whether it alone shows that no answer is missing. It was not answered since, or that one had
+ * only the answer it began with. */
+const cardIsWhole = (now, was) => !(was?.reps > 0) || now.reps === was.reps || (was.reps === 1 && !!was.introducedAt);
+/** Whether one record of a deck ({ cards, log }) goes on from another, so that every answer of that one is in this one.
+ * 'yes'; 'no'; or 'unsure' where nothing can tell it from two devices that went on apart from one shared beginning: in a
+ * deck that keeps no log, and where a full log has let go of every row the two may share. */
+export function goesOnFrom(now, was) {
+  if (!Object.entries(was.cards).every(([id, card]) => cardGoesOn(now.cards[id], card))) return 'no';
+  const [mine, theirs] = [rowsOf(now), rowsOf(was)], held = new Set(mine), full = mine.length >= LOG_KEPT;
+  const from = theirs.findIndex((row) => held.has(row));
+  if (from >= 0) return theirs.slice(full ? from : 0).every((row) => held.has(row)) ? 'yes' : 'no';
+  if (theirs.length && !full) return 'no';
+  return Object.entries(was.cards).every(([id, card]) => cardIsWhole(now.cards[id], card)) ? 'yes' : 'unsure';
 }
-/** Of a record that goes on from another by its cards alone: whether an answer of that one may still be missing here. A
- * card answered further here cannot be told from one that two devices answered apart, once it had several answers. */
-export const ledgersLookAlike = (now, was) => !was.log?.length &&
-  Object.entries(was.cards).some(([id, card]) => card?.reps > 1 && now.cards[id]?.reps !== card.reps);

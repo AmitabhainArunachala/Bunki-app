@@ -8,6 +8,7 @@ const { test } = await import(
 );
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import * as deviceCopy from '../prototypes/corridor/modules/device-copy.mjs';
+import * as srsCore from '../prototypes/corridor/modules/srs-days.mjs';
 import { setImmediate as turn } from 'node:timers/promises';
 
 const source = corridorDeclarations('corridor.js', [
@@ -152,6 +153,7 @@ function fixture({
     personalPort: () => ({ list: async () => [], check: async (row) => row, put: noop }),
     roomPort: { read: async () => null, put: noop },
     fsrsApi: null,
+    srsCore,
     D: {},
     localStorage,
     recordFailure: (...told) => metrics.failures.push(told),

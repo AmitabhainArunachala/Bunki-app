@@ -134,8 +134,9 @@ export async function readDevicePart(part, { personal, sha256 }) {
   return { local: part.local, rows, room: part.room, counts: part.counts, left: part.left, unread: part.personal.length - rows.length };
 }
 
-/** The nth text set aside under a key: the key itself, then :2, :3. An earlier, different one is never written over. */
-function setAside(storage, base, text, colon = ':') {
+/** The nth text set aside under a key: the key itself, then :2, :3; the journal counts in the key's own last number. An
+ * earlier, different one is never written over. */
+function setAside(storage, base, text, colon = true) {
   for (let n = 1; ; n += 1) {
     const at = n === 1 ? base : colon ? `${base}:${n}` : base.replace(/\d+$/u, n);
     const held = storage.getItem(at);
@@ -158,18 +159,17 @@ const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, valu
 const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
   was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
 const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(plain) ? book : null; };
-function putOne(storage, key, text, { how, match }, srs) {
+function putOne(storage, key, text, { what, how, match }, srs) {
   const here = storage.getItem(key);
   if (here === text) return;
-  if (how === 'aside') return void setAside(storage, match[1], text);
+  if (how === 'aside') return void setAside(storage, match[1], text, what !== 'journal');
   if (how === 'ledger') {
     // an unreadable ledger travels too, but never into the place of one that can be read
     if (!isLedger(text, match)) return void setAside(storage, `${key}:quarantine`, text);
     const [mine, theirs] = [here !== null && isLedger(here, match) && parsed(here), parsed(text)];
-    if (mine && srs.ledgerGoesOn(mine, theirs)) {
-      if (srs.ledgersLookAlike(mine, theirs)) throw new Error('apart');
-      return;
-    }
+    const goesOn = mine ? srs.goesOnFrom(mine, theirs) : 'no';
+    if (goesOn === 'unsure') throw new Error('apart');
+    if (goesOn === 'yes') return;
     if (here !== null) setAside(storage, `${key}:${ASIDE[match[1]]}`, here);
     return void keep(storage, key, text);
   }
@@ -180,7 +180,7 @@ function putOne(storage, key, text, { how, match }, srs) {
   }
   if (how === 'book' && here !== null) {
     const mine = bookOf(here), theirs = bookOf(text);
-    const layAside = (book) => setAside(storage, `${key}.unread.1`, book, '');
+    const layAside = (book) => setAside(storage, `${key}.unread.1`, book, false);
     if (!theirs) return void layAside(text);
     if (!mine) { layAside(here); return void keep(storage, key, text); }
     // of two that part, the one from the file is laid aside
@@ -349,19 +349,21 @@ export const roomPort = {
     return here?.events.size ? JSON.stringify(here.row) : null;
   },
   put: (text) => navigator.locks.request(ROOM.lock, async () => {
-    const here = await roomHere(), file = roomAnswers(text);
-    if (here && holdsAll(here, file)) return;
-    if (here && !holdsAll(file, here)) throw new Error('apart');
+    const file = roomAnswers(text);
     const { createSharedStudyStorage } = await import('../shared-study-storage.mjs');
     const storage = createSharedStudyStorage({ databaseName: ROOM.database });
     try {
-      // a room still open in some window holds an older revision, and cannot write over this one
-      const before = await storage.read(file.row.scope);
+      // The revision is read first and the answers after it. One that an open room saves from here on moves the revision,
+      // and the swap below fails; and that room holds an older revision, so it cannot write over this one.
+      const before = await storage.read(file.row.scope), there = before && roomAnswers(JSON.stringify(before));
+      const here = await roomHere();
+      if (here && holdsAll(here, file)) return;
+      if ((here && !holdsAll(file, here)) || (before && !(there && holdsAll(file, there)))) throw new Error('apart');
       const row = { ...file.row, storageRevision: Math.max(before?.storageRevision || 0, file.row.storageRevision) + 1 };
       if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('not-kept');
     } finally { await storage.close(); }
     keep(localStorage, ROOM.name, file.row.scope.installation);
-    // a room still open on the record that was here must end (onTrialReplaced in shared-study-runtime.mjs); other windows
+    // a room still open on the record that was here must end (onRecordReplaced in shared-study-preview-day.mjs); other windows
     // hear it from the browser, this one does not
     globalThis.dispatchEvent(new Event('bunki:study-room-replaced'));
   }),
