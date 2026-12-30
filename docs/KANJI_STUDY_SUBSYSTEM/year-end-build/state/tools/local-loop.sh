@@ -7,7 +7,8 @@
 #   · the unit tests that need no browser and are short (about 320 files) · those that open a browser and know something the
 #   change touches (pick-units.mjs <checkout> touching <base> --why; with --every-page all 54 short ones, which take over half an hour)
 #   · the files of "Node contracts" that open no browser themselves (contracts.sh; 215 of 220, eight minutes, beside the browser tests)
-#   · the tests that hold the pinned rows, and the named rows of the scoreboard · the Go of each new What's-new row · the learner walk
+#   · the tests that hold the pinned rows, and the named rows of the scoreboard · the Go of each new What's-new row, at phone size and in a
+#     wide window · the learner walk
 # Left to GitHub: the 28 heavy test files (pick-units.mjs <checkout> heavy), the 5 contract files that open a browser
 # (contracts.sh <checkout> <site> browser), WebKit, the keys wall.
 #
@@ -52,6 +53,8 @@ ROWS=$(printf '%s\n' ${ROWS//,/ } | grep -vxF "${HELD:-none}" | sort -u | paste 
 # the Go of every What's-new row this change adds, pressed as the preview gate presses it
 GOES=$(node "$TOOLS/new-rows.mjs" "$REPO" "$BASE")
 [ -z "$GOES" ] || step go bash -c "flock -w 3600 '$LOCK' node scripts/prototype/preview-gate.mjs --site '$SITE' --engine chromium --shots '$OUT/gate' --only $GOES; ! grep -q '\"pass\": false' '$OUT/gate/results.json' && grep -q '\"pass\": true' '$OUT/gate/results.json'"
+# the preview layer's own check presses every Go once more in a window 1280 wide and wants its button there ("ready to show", step 7)
+[ -z "$GOES" ] || step layer flock -w 3600 "$LOCK" node prototypes/corridor/tools/check-prototype-layer.mjs --site "$SITE" --engine chromium --only go --shots "$OUT/layer"
 [ $QUICK = 1 ] || step walk flock -w 3600 "$LOCK" node scripts/prototype/learner-walk.mjs --site "$SITE" --shots "$CORE_OUT/walk"
 cat "$SUM"
 [ -z "$ROWS" ] || grep -E '^(true|false|broken|unwritten)' "$OUT/logs/rows.log"

@@ -16,6 +16,17 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    taught from, so I hold to that: a draft with pictures is being built, and it does not go into `next` until you write yes here. One
    word is enough.
 
+   *30 December, 11:56 UTC.* **Answered: yes.** Your message in the run's conversation, word for word: "Yes, the kanji finder and the Me page may take their
+   kanji levels from the Kanji Wall's list." Below it stands that the Claude window on your Mac pasted it, at your request of 20:54 Japan time. It came in as your own
+   message, so I act on it. It covers the finder and Me, which is row L01. The lists that number the lessons a learner has kept are not touched.
+
+2. **In the new list of levels, may "Strong" stay as it is, or should a kanji that is due still count as strong?** (30 December, 11:55 UTC) Row L02 asks for one
+   list of the twelve Kanken levels with the counts the Wall already has: in Review, due, learning, growing, strong. It is built as the row says. A reader
+   then saw what follows from it: the Wall says "due" *instead of* "strong" on the day a kanji falls due. So "Strong 3" becomes "Strong 1" two days later although
+   nothing was forgotten, and somebody who stays away for a month sees the number go towards 0. Your rule says that no number may fall with time. My
+   proposal: "due" is said beside the others and not instead of them ("10 in Review, 3 of them due · Learning 4 · Growing 2 · Strong 4"). My assumption until you
+   answer: the list lands as the row is written, because the row and the Wall's own colours count that way today, and I change it the day you say so.
+
 ## Drafts that wait for a yes
 
 None yet.
@@ -86,3 +97,8 @@ None yet.
     looks as if it could be pressed.
   - When a save is refused at the end of a unit of the kanji course and the learner reloads, as the message says, they stand in Learn and not at the
     end of the unit. To put the kanji into Review they walk the unit once more or save each kanji on its page.
+- 30 December, 11:55 UTC. From the reading of the list of levels, older than this run:
+  - One press on a level leads to the Wall's own line "10/80 in Review (13%)" with a bar beside it. It stands on every filter of the Wall. Beside the new list
+    it reads like a mark for the level. I would take the percentage and the bar away there; nothing asks for them.
+  - A kanji that rests is counted as "Learning" and as "in Review" by the Wall, though Review does not ask for it. Statistics and the course say "resting".
+- 30 December, 11:55 UTC. Everything on the Wall was tried in a browser window of a phone's size, with touch. Nobody has tried it on a real phone in this run.
