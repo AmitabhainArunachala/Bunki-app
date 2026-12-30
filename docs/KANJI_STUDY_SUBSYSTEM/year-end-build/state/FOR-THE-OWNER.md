@@ -47,6 +47,12 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    What I can say about the reason for the stop: I tried every waiting change of this run against the draft of the list of the app's parts (#404). None of them brings a
    new place that draws the strokes of a kanji or that makes sound. Three small helper files would need their line in that list.
 
+5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
+   says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
+   took in the newest `next` and pushed again. Devin read every line of the change itself, but not the commit that landed. The coordinator landed it on that ground and says so in the landing. By its own words the row is
+   false now, and it stays false for good, because what has landed cannot be read before its landing any more. It costs one row of the 55 and nothing in the app. My
+   assumption until you answer: the row stays as strict as it is, the score carries the loss, and every further second round goes up as a new pull request, which Devin reads.
+
 ## Drafts that wait for a yes
 
 None yet.

@@ -1,16 +1,16 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 14:14 UTC (23:14 Japan time). This page is rewritten every round.
+Written 30 December 2026, 14:57 UTC (23:57 Japan time). This page is rewritten every round.
 
-- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing: #403, #394, #389, #388, #397, #402, in this
-  order. The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
+- **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402 and #403 have landed; #394, #389, #388 and
+  #397 are of other sessions). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
   message in the run's conversation ends the hold. The times of the brief stay: last push for this year 02:00 UTC on the 31st, last landing 04:30 UTC, final report by 08:00 UTC.
-- **Score:** 10 of 55 in this run, 10 of 66 in all, on `next` f65ae219b, the whole board measured at 14:09 UTC (G01, G02, G03, G04, T01, T02, T04, E04, R07, R11). It began at 2. #402 brings it to 12, #405 to 14.
-- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30).
-- **At the gate, on the list that goes on landing:** #402 `claude/kanji-drill-truth` eda9cd769 (R05a, R05b), its second round since 14:14. The first round could not turn green: unit part 3 was red twice in
-  two different places, neither its own. The new head holds today's `next` and nothing else new. The coordinator lands it when it is green. A third push would be one too many.
+- **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
+  since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). #405 brings the score to 13.
+- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46).
+- **At the gate:** nothing of this run.
 - **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Both robots have read it, both points are answered, and its whole gate is green.
-- **Finished or nearly finished, on their branches without a pull request.** With #402 and #405 they hold 37 rows.
+- **Finished or nearly finished, on their branches without a pull request.** With #405 they hold 35 rows. Each of them has to take in `next` once more: #402 and #403 came after.
 
   | Branch | Head | Rows | What was run | What is missing |
   | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Written 30 December 2026, 14:14 UTC (23:14 Japan time). This page is rewritten e
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - Lane A (each adds a test file): door → waiting → studio → learn-row → page-doors → page-forms → ties → entry → address.
-  - Lane B: #405 → landing-check → [after studio, drill and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
+  - Lane B: #405 → landing-check → [after studio and door] wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers, failing-scripts.
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2, paused.
 - **Not this run's:** the rows N01–N07 and S01–S03, on `claude/kanji-levels-20261230`.
 
@@ -55,8 +55,8 @@ Written 30 December 2026, 14:14 UTC (23:14 Japan time). This page is rewritten e
 - **`tools/level-window.test.mjs`** lists every road the learner's level may take. The list may not get longer: a line may only be pointed at where the road runs now.
 - Every pull request says in its text whether it adds a unit test file, a row in "New in this build", a file that `corridor.js` reads, or a place where a learner's data is kept.
 - A branch that has been pushed is brought up to date by merging. It is never rebased, because that would need a force push, and a force push is on the owner's ask-first list.
-- What the gate costs: walls 3 minutes, walk 7, unit parts 14 to 26, "ready to show" 20 to 35; from push to landing 39 minutes for #392, 37 for #395, 77 for #398. Codex reads within 6 minutes, also after `@codex review`;
-  Devin within 3 on the first "ready" and not at all on the second, so a repaired change goes up as a new pull request.
+- What the gate costs: walls 3 minutes, walk 7, unit parts 14 to 26, "ready to show" 20 to 35; from push to landing 39 minutes for #392, 37 for #395, 77 for #398, 97 for #402 (two rounds). Codex reads within 6 minutes, also after `@codex review`;
+  Devin within 3 on the first "ready" and not at all on the second, so every second head goes up as a new pull request, also when it is only a merge of `next`.
 - Chance reds seen: `bars-floats-clear`, `dictionary-entry`, `art-entry` and `shared-study-paired-browser` in WebKit, `entry-own-facts-page`, `speak-four-voices:695` (its cause is known, log 14:09: a small fault of the Speak room). One red job alone is started again by
   `POST …/actions/jobs/<job id>/rerun`, once, when its whole run has ended.
 - After a repair push: take each repair out of a copy of the build, one at a time, and see the one case that holds it turn red. A repaired check is tried the same way, on lists that are wrong in one place each.

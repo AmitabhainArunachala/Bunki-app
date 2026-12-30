@@ -6,28 +6,28 @@
       "name": "ground-required-check-green",
       "state": "true",
       "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "G02",
       "name": "scoreboard-runs",
       "state": "true",
       "proof": "on a stand-in with 3 false rows the runner printed 3 lines and ended with 0; all 55 rows of the run have a check",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "G03",
       "name": "walls-hold-per-change",
       "state": "true",
-      "proof": "all 3 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success · #398: corridor.js 0 lines, 0 bytes; walls success",
-      "commit": "f65ae219b"
+      "proof": "all 4 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success · #398: corridor.js 0 lines, 0 bytes; walls success · #402: corridor.js 0 lines, 0 bytes; walls success",
+      "commit": "558760150"
     },
     {
       "id": "G04",
       "name": "landing-gate-per-change",
-      "state": "true",
-      "proof": "all 3 landed changes passed the gate on the landed head: #392 (0 commits on the app), #395 (0 commits on the app), #398 (1 commits on the app)",
-      "commit": "f65ae219b"
+      "state": "false",
+      "proof": "1 of 4 landed changes missed the gate: #402: Devin read 1465aed52, not the head",
+      "commit": "558760150"
     },
     {
       "id": "R18",
@@ -102,16 +102,16 @@
     {
       "id": "R05a",
       "name": "drill-prompt-hides-the-answer",
-      "state": "false",
-      "proof": "428 of 11532 questions hold their answer: 人 (ひと) in “Grade 1 · 人 ひと”, 入 (いる) in “Grade 1 · 入 いる”, 力 (ちから) in “Grade 1 · 力 ちから”, 口 (くち) in “Grade 1 · 口 くち” and 424 more",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "none of the questions for 5766 kanji, in English and in Japanese, holds its answer",
+      "commit": "558760150"
     },
     {
       "id": "R05b",
       "name": "drill-miss-stays-a-miss",
-      "state": "false",
-      "proof": "3 of 3 missed answers are kept as passed: 右 as correct, 日 as correct, 人 as correct",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "3 missed answers of 6 are kept as missed, the others as right, and the 8 review cards are as they were",
+      "commit": "558760150"
     },
     {
       "id": "R06",
@@ -125,7 +125,7 @@
       "name": "level-lists-are-honest",
       "state": "true",
       "proof": "all 20 lists of kanji have something in them and show as many kanji as they promise",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "R08",
@@ -160,7 +160,7 @@
       "name": "living-world-counts-its-questions",
       "state": "true",
       "proof": "the practice asks as many questions as it announces (清 2, 晴 2, 海 1, 森 1)",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "R12a",
@@ -216,14 +216,14 @@
       "name": "twelve-passing-scripts-on-the-required-check",
       "state": "true",
       "proof": "all 12 scripts run in the required check with 135 cases; they pass, none skipped",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "T02",
       "name": "two-plain-verifiers-on-the-required-check",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "T03",
@@ -237,7 +237,7 @@
       "name": "quest-verifiers-run",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "P01",
@@ -307,7 +307,7 @@
       "name": "one-scheduler-untouched",
       "state": "true",
       "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
-      "commit": "f65ae219b"
+      "commit": "558760150"
     },
     {
       "id": "L01",
