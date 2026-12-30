@@ -20800,8 +20800,8 @@ function renderKanjiCourseDoor(sheet, node) {
   if (personalHost || !unit) return;
   const epoch = recordEpoch;
   const resume = S.kanjiCourse?.unitId === unit.id;
-  const door = biLabel('button', 'chip', `漢字コース · 「${node.id}」${resume ? 'の練習を再開' : 'をことばで練習'}`,
-    `Kanji course: ${resume ? 'resume practice with' : 'practise'} ${node.id}${resume ? '' : ' in words'}`);
+  const door = biLabel('button', 'chip', resume ? `「${node.id}」の練習を再開` : `「${node.id}」をことばで練習`,
+    resume ? `Resume practice with ${node.id}` : `Practise ${node.id} in words`);
   door.type = 'button'; door.id = 'kanji-course-unit-door';
   door.dataset.kanjiCourseUnit = unit.id;
   door.disabled = !recordReady(epoch) || !!S.kanjiCourse?.pending;
@@ -21468,8 +21468,7 @@ function renderKanjiCourse(main) {
       if (!recordReady(visit.epoch) || S.kanjiCourse !== visit || visit.run !== completedRun) return;
       visit.saved = !!saved; redraw();
     }, 'take'));
-  } else main.append(el('p', 'gloss', visit.asked ? tx('練習結果を記録しました。', 'Practice result saved.')
-    : tx('練習結果を記録しました。復習カードは追加していません。', 'Practice result saved. No review cards were added.')));
+  } else main.append(el('p', 'gloss', tx('練習結果を記録しました。復習カードは追加していません。', 'Practice result saved. No review cards were added.')));
   if (visit.noEvidence) main.append(el('p', 'fine', tx('答えていない項目は正解・誤答として記録しません。', 'Unanswered items are not recorded as correct or incorrect.')));
   if (result.missedPromptIds.length) {
     const repair = button('kanji-course-repair', 'まちがえた目標だけ練習', 'Practise only the missed targets', () => {
@@ -21485,10 +21484,7 @@ function renderKanjiCourse(main) {
     main.append(repair);
   }
   main.append(button('kanji-course-retake', '最初から試す', 'Try the full unit again', () => start('check')));
-  courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode, busy: learningEnrollmentPending.has(visit),
-    inReview: (id) => S.taken.some((row) => row.t === 'kanji' && row.id === id && !savedItemNeedsStart(row)),
-    resting: (id) => owns(S.suspended, srsKey('kanji', id)), refused: () => showReaderToast(placeFailureWords()),
-    add: (nodes) => commitLearningEnrollment(visit, nodes, current) });
+  courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode });
 }
 /** A lesson's word as its page prints it, with what its speaker says (voice-layer.mjs, lesson-word): the readings the lesson
  * teaches, or a kana word as it stands; with neither, no speaker. */
@@ -25226,8 +25222,8 @@ function renderKanjidex(main) {
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kanjidex)));
   const characterCount = window.BunkiKanjiCourse?.counts().characters || 0;
   const courseDoor = biLabel('button', 'chip',
-    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? '漢字コースを再開' : `漢字コース · ことばで学ぶ ${characterCount} 字`,
-    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? 'Resume the kanji course' : `Kanji course: ${characterCount} kanji in words`);
+    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? '漢字コースを再開' : `ことばで学ぶ ${characterCount} 字`,
+    S.kanjiCourse && S.kanjiCourse.stage !== 'menu' ? 'Resume the kanji course' : `Learn ${characterCount} characters in words`);
   courseDoor.type = 'button'; courseDoor.id = 'kanjidex-course';
   courseDoor.addEventListener('click', () => {
     keepNavigationReturn('lessons', courseDoor);
