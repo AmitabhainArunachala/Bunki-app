@@ -593,8 +593,8 @@ async function main() {
     JSON.stringify({ edge: mwState.edge, cell: mwState.cell }),
   );
   check(
-    'and the sentence says the MEASURED evidence is short, not that nothing was answered',
-    /測定/u.test(mwState.read) || /measured answers/iu.test(mwState.read),
+    'the unsampled band names the threshold of four answers at one level',
+    ['一つのレベルで4問答えると、ここに出ます。', 'From 4 answers at one level, it shows here.'].includes(mwState.read.trim()),
     mwState.read.trim(),
   );
   await minedWin.close();
@@ -659,7 +659,7 @@ async function main() {
     byKind.version === 2 && byKind.syntax === 0 && byKind.readings === 0 && byKind.lexis === 0 &&
       byKind.practice?.rows === 20 && byKind.practice?.byBand.syntax === 5 &&
       byKind.practice?.byBand.readings === 5 && byKind.practice?.byBand.lexis === 10 &&
-      byKind.rawRows === 20 && /ability|測定/u.test(byKind.notice),
+      byKind.rawRows === 20 && ['以前の練習の答え 20件', '20 earlier practice answers'].includes(byKind.notice.trim()),
     JSON.stringify(byKind),
   );
   await modal.close();

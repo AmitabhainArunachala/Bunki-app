@@ -74,8 +74,15 @@ test('only canonical identities enter the shared host; private content is omitte
 
 test('unsupported grammar stays honest and does not create a replacement entry',async () => {
   const f = fixture();
-  await assert.rejects(f.bridge.lookup({kind:'grammar',grammarKey:'〜架空の文法'}, {canInteract:() => true}),/not in Bunki/);
-  assert.equal(f.opened,null);
+  for (const [english, message] of [
+    [undefined, 'No page for this pattern yet.'],
+    [true, 'No page for this pattern yet.'],
+    [false, 'この文型のページはまだありません。'],
+  ]) {
+    await assert.rejects(f.bridge.lookup({kind:'grammar',grammarKey:'〜架空の文法'},
+      {canInteract:() => true, english}), {name:'Error', message});
+    assert.equal(f.opened,null);
+  }
   await f.bridge.lookup({kind:'grammar',grammarKey:'〜たり〜たりする'}, {canInteract:() => true});
   assert.deepEqual(f.opened.node,{t:'grammar',id:'tari'});
 });
