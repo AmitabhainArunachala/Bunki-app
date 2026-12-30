@@ -330,7 +330,8 @@ const NEW_IN_WORD_ENTRY = [
   'keepDraftWord',
   'draftKeepToUndo',
   'undoDraftWish',
-  'wishDraft',
+  'draftWord',
+  'pressOn',
 ];
 const LIFTED =
   corridorDeclarations('corridor.js', [
@@ -490,7 +491,13 @@ async function bridgeWith({
   const act = (action) => bridge.dispatchIntentAction(action);
   // the button names the card it stands on, or the word and its reading where there is none (renderStickyWordFooter)
   const taskKey = taken.length ? `word:${word.surface}` : `word:${word.surface}|${word.reading}`;
-  const confirm = (disposition) => act({ type: 'draft-confirm', draftId, disposition, taskKey });
+  const confirm = (disposition, id = draftId) =>
+    act({ type: 'draft-confirm', draftId: id, disposition, taskKey });
+  /** another card to check for the same word, from another sentence */
+  const another = (id = 'draft:other') =>
+    journal
+      .updateDraftAsync(id, { draftId: id, word: word.surface, ...word, status: 'ready' })
+      .then(() => id);
   const wishes = () =>
     journal
       .readEntries()
@@ -500,7 +507,21 @@ async function bridgeWith({
   const undo = (wish) => act({ type: 'undo', targetCmdId: wish.cmdId });
   // what the card to check says of itself: the wish that holds, or nothing
   const said = () => journal.readProjection().drafts[draftId] ?? null;
-  return { S, asked, act, confirm, undo, said, wishes, review, journal, queue, disk, values };
+  return {
+    S,
+    asked,
+    act,
+    another,
+    confirm,
+    undo,
+    said,
+    wishes,
+    review,
+    journal,
+    queue,
+    disk,
+    values,
+  };
 }
 
 for (const [kind, word] of [
@@ -722,6 +743,72 @@ test('two wishes for one card, as an older window left them: the card goes only 
   assert.deepEqual(review(), ['word:図書館']);
   await undo(first);
   assert.deepEqual(review(), []);
+});
+
+for (const order of [
+  [0, 1],
+  [1, 0],
+]) {
+  test(`two cards to check for one word, undone ${order.join(' then ')}: the word goes only with the last wish`, async () => {
+    for (const disposition of ['save', 'add-to-study', 'save-and-study-next']) {
+      const { another, confirm, undo, review } = await bridgeWith();
+      const other = await another();
+      const wishes = [await confirm('save'), await confirm(disposition, other)];
+      await undo(wishes[order[0]]);
+      assert.deepEqual(review(), ['word:図書館'], disposition);
+      await undo(wishes[order[1]]);
+      assert.deepEqual(review(), [], disposition);
+    }
+  });
+}
+
+test('a discarded card to check for the same word holds nothing, and an answered word stays', async () => {
+  const { S, another, confirm, undo, review } = await bridgeWith();
+  const first = await confirm('save');
+  await confirm('discard', await another());
+  await undo(first);
+  assert.deepEqual(review(), []);
+
+  const next = await bridgeWith();
+  const wishes = [await next.confirm('save'), await next.confirm('save', await next.another())];
+  next.S.srs['word:図書館'] = ANSWERED;
+  for (const wish of wishes) await next.undo(wish);
+  assert.equal(next.S.taken.length, 1);
+  assert.deepEqual(S.taken, []);
+});
+
+test('what a wish kept that was undone long ago takes no word that a later wish found there', async () => {
+  const { S, another, confirm, undo, review } = await bridgeWith();
+  const first = await confirm('save');
+  // answered before the Undo, so the word stayed; then the answer itself was taken back
+  S.srs['word:図書館'] = ANSWERED;
+  await undo(first);
+  delete S.srs['word:図書館'];
+  assert.deepEqual(review(), ['word:図書館']);
+  await undo(await confirm('save', await another()));
+  assert.deepEqual(review(), ['word:図書館']);
+});
+
+test('presses on two cards for one word, one right after the other, both count', async () => {
+  const { another, confirm, undo, review } = await bridgeWith();
+  const other = await another();
+  const wishes = await Promise.all([confirm('save'), confirm('add-to-study', other)]);
+  assert.equal(wishes.filter(Boolean).length, 2);
+  await Promise.all(wishes.map(undo));
+  assert.deepEqual(review(), []);
+});
+
+test('a Save on a second card for the word while Undo of the first is at work leaves no wish without its card', async () => {
+  for (let wait = 0; wait < 20; wait += 1) {
+    const { another, confirm, undo, review, journal } = await bridgeWith();
+    const other = await another();
+    const undoing = undo(await confirm('save'));
+    for (let i = 0; i < wait; i += 1) await null;
+    await confirm('add-to-study', other);
+    await undoing;
+    const holds = Object.keys(journal.readProjection().drafts).length > 0;
+    assert.equal(holds, review().length > 0, `after ${wait} turns`);
+  }
 });
 
 const SAVED = [{ t: 'word', id: '図書館', ts: 5 }];
