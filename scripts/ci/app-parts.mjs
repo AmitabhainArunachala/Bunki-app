@@ -1,6 +1,7 @@
 // The parts of the app: every job has one owner. Read this before you write anything the learner sees or hears.
 // If the job is here, call its owner, and make the owner better where it falls short: then every screen gets better.
 //
+//   id     the short name a build contract uses
 //   job    what the learner gets
 //   main   the file that owns the job
 //   call   the exact way in, with the options that matter: leave none of them out
@@ -19,6 +20,7 @@ const C = 'corridor.js';
 export const PARTS = [
   // kanji
   {
+    id: 'strokes',
     job: "a kanji's strokes, written by the brush",
     main: `${M}stroke-player.mjs`,
     call: "mountStrokePlayer(el, { char, tier: 'auto', atlas, approvedSet, baseUrl, inkSpec, showNumbers: false })",
@@ -27,12 +29,14 @@ export const PARTS = [
     not: "without tier: 'auto' it draws a plain line of even width",
   },
   {
+    id: 'write-sheet',
     job: 'a sheet to write a kanji on',
     main: 'poster/poster-practice.mjs',
     call: 'createPosterPractice({ host })',
     like: 'poster/poster-app.mjs',
   },
   {
+    id: 'kanji-page',
     job: 'the page of a kanji',
     main: `${M}kanji-sheet.mjs`,
     call: "go({ t: 'kanji', id })",
@@ -40,6 +44,7 @@ export const PARTS = [
     not: 'renderCanonicalKanjiSheet draws the page inside go; calling it makes a second page',
   },
   {
+    id: 'kanji-wall',
     job: 'all kanji on one wall, by level',
     main: 'poster/poster-app.mjs',
     call: 'mountKanjiPoster(posterHost())',
@@ -52,6 +57,7 @@ export const PARTS = [
     ],
   },
   {
+    id: 'kanji-parts',
     job: 'the parts a kanji is made of',
     main: `${M}kanji-parts.mjs`,
     call: 'D.partsIndex',
@@ -59,6 +65,7 @@ export const PARTS = [
     not: 'createKanjiPartsIndex builds a second index',
   },
   {
+    id: 'radical-room',
     job: 'the room of a radical and its family',
     main: `${M}radical-room.mjs`,
     call: 'go(radicalDestination(number, from))',
@@ -66,6 +73,7 @@ export const PARTS = [
     files: [`${M}radical-index.mjs`, `${M}shape-families.mjs`],
   },
   {
+    id: 'take-apart',
     job: 'a kanji taken apart and put together by hand',
     main: 'living-world/lw-modal.mjs',
     call: 'openLivingWorld({ text, word, host: livingWorldHost() })',
@@ -79,6 +87,7 @@ export const PARTS = [
     ],
   },
   {
+    id: 'kanji-course',
     job: 'the course from one kanji to the next',
     main: 'kanji-course.js',
     call: 'window.BunkiKanjiCourse',
@@ -86,6 +95,7 @@ export const PARTS = [
     files: ['kanji-family.js', 'journey-lifecycle.mjs'],
   },
   {
+    id: 'level',
     job: 'the level of a kanji or a word',
     main: `${M}learner.mjs`,
     call: 'kanjiLevelNumber(char)',
@@ -93,12 +103,14 @@ export const PARTS = [
   },
   // words
   {
+    id: 'quick-look',
     job: 'the quick look at a touched word',
     main: C,
     call: 'showMini(span, token, onEntry, { focusEntry })',
     like: `${M}word-entry.mjs`,
   },
   {
+    id: 'word-page',
     job: 'the page of a word',
     main: `${M}word-sheet.mjs`,
     call: "go({ t: 'word', id })",
@@ -107,12 +119,14 @@ export const PARTS = [
     not: 'renderCanonicalWordSheet draws the page inside go; calling it makes a second page',
   },
   {
+    id: 'grammar-page',
     job: 'the page of a grammar point',
     main: `${M}worlds.mjs`,
     call: "go({ t: 'grammar', id })",
     like: C,
   },
   {
+    id: 'word-art',
     job: 'the picture that says a word',
     main: `${M}word-art.mjs`,
     call: 'mountWordArt(sheet, row, { lang })',
@@ -120,6 +134,7 @@ export const PARTS = [
     files: [`${M}art-entry.mjs`],
   },
   {
+    id: 'dictionary',
     job: 'the dictionary, and which word stands here',
     main: `${M}dictionary.mjs`,
     call: 'dictionaryRowsForForm(form)',
@@ -127,6 +142,7 @@ export const PARTS = [
     files: ['dictionary-worker.js'],
   },
   {
+    id: 'examples',
     job: 'example sentences',
     main: `${M}dictionary.mjs`,
     call: 'findExamples(id, limit, node, matches)',
@@ -135,6 +151,7 @@ export const PARTS = [
     not: 'createWordExamples sets up a second desk of sentences',
   },
   {
+    id: 'mixed-up',
     job: 'words that get mixed up',
     main: `${M}lexical-relations.mjs`,
     call: 'D.lexicalResolver',
@@ -142,18 +159,21 @@ export const PARTS = [
     not: 'createLexicalRelationsResolver builds a second one',
   },
   {
+    id: 'furigana',
     job: 'readings printed over the kanji',
     main: C,
     call: 'rubyNode(pairs, { furigana, revealed })',
     like: `${M}word-entry.mjs`,
   },
   {
+    id: 'kana-input',
     job: 'kana typed with Latin letters, and whether a typed reading is right',
     main: `${M}romaji-kana.mjs`,
     call: 'normalizeReadingAnswer(typed)',
     like: 'living-world/lw-data.mjs',
   },
   {
+    id: 'search',
     job: 'search and its rows of results',
     main: `${M}lookup-rows.mjs`,
     call: 'presentResults({ el, results, input, hits, message, open })',
@@ -161,6 +181,7 @@ export const PARTS = [
   },
   // sound
   {
+    id: 'voice',
     job: 'Japanese read aloud, in the four agreed voices',
     main: `${M}voice-layer.mjs`,
     call: 'voiceLayer.sayWord({ text, word, button })',
@@ -180,12 +201,14 @@ export const PARTS = [
     not: 'createVoiceSeam makes a second voice with its own queue and stop. In a module: activeVoiceLayer(). A sentence: sayLine',
   },
   {
+    id: 'read-selection',
     job: 'a chosen passage read aloud, on every screen by itself',
     main: `${M}read-selection.mjs`,
     call: 'installReadSelection({ })',
     like: `${M}voice-layer.mjs`,
   },
   {
+    id: 'effects',
     job: 'a sound that is not a voice',
     main: 'guided-moments.mjs',
     call: 'loadMoments()',
@@ -193,6 +216,7 @@ export const PARTS = [
     files: ['living-world/lw-foley.mjs'],
   },
   {
+    id: 'talk',
     job: 'a talk out loud',
     main: 'speak.js',
     call: 'openSpeakRoom(room, scene, opener)',
@@ -200,6 +224,7 @@ export const PARTS = [
     files: ['speak-core.mjs'],
   },
   {
+    id: 'tutor',
     job: 'a question to the tutor in writing',
     main: `${M}teacher.mjs`,
     call: 'renderAiTutor(sheet, node)',
@@ -207,6 +232,7 @@ export const PARTS = [
   },
   // learning
   {
+    id: 'answer',
     job: 'an answer to a card, and when the card comes back',
     main: C,
     call: 'commitReviewAction(rv, item, produce)',
@@ -215,26 +241,36 @@ export const PARTS = [
     not: "createScheduler alone doesn't know the learner's own settings; the app's one scheduler is exported by corridor.js",
   },
   {
+    id: 'study-day',
     job: 'the day, which turns at four in the morning',
     main: `${M}study-day.mjs`,
     call: 'studyDayKey(now)',
     like: C,
   },
   {
+    id: 'safe-gap',
     job: 'a gap that does not give its answer away',
     main: `${M}cloze-annotation-guard.mjs`,
     call: 'planSafeClozePrompt(tokens, matches, readings)',
     like: C,
   },
   {
+    id: 'deck',
     job: 'a deck to study',
     main: 'decks/player/mount.js',
     call: 'openDeck(id, { autoStart })',
     like: C,
     files: ['decks/player/engine.js'],
   },
-  { job: 'what this learner knows', main: `${M}study-host.mjs`, call: 'learnerModel()', like: C },
   {
+    id: 'learner',
+    job: 'what this learner knows',
+    main: `${M}study-host.mjs`,
+    call: 'learnerModel()',
+    like: C,
+  },
+  {
+    id: 'learning-loop',
     job: 'why answers fail and what helps next',
     main: `${M}learning-loop.mjs`,
     call: 'learningRoom()',
@@ -242,15 +278,23 @@ export const PARTS = [
     files: [`${M}learning-map.mjs`, `${M}learning-room.mjs`],
   },
   {
+    id: 'second-encounter',
     job: 'meeting a word again in another text',
     main: `${M}second-encounter.mjs`,
     call: 'nextEncounter({ })',
     like: `${M}reading-leaves.mjs`,
     files: [`${M}encounter-library.mjs`, `${M}reading-invitation.mjs`],
   },
-  { job: 'a test paper', main: 'assessment-view.mjs', call: 'createAssessmentView({ })', like: C },
+  {
+    id: 'test-paper',
+    job: 'a test paper',
+    main: 'assessment-view.mjs',
+    call: 'createAssessmentView({ })',
+    like: C,
+  },
   // keeping
   {
+    id: 'record',
     job: "saving in the learner's record",
     main: C,
     call: 'commitStorePatch((latest) => ({ }))',
@@ -258,6 +302,7 @@ export const PARTS = [
     files: ['record-app.mjs'],
   },
   {
+    id: 'backup',
     job: "the learner's own copy of everything",
     main: 'record-host.mjs',
     call: 'recordApp.exportBackup()',
@@ -265,6 +310,7 @@ export const PARTS = [
     files: [C, `${M}device-copy.mjs`],
   },
   {
+    id: 'save-word',
     job: 'saving a word, and where it goes',
     main: `${M}word-entry.mjs`,
     call: 'toggleTaken(node, label, { promote, start })',
@@ -272,6 +318,7 @@ export const PARTS = [
     files: [`${M}save-places.mjs`],
   },
   {
+    id: 'back',
     job: 'the way back to where you were',
     main: C,
     call: 'back()',
@@ -280,27 +327,48 @@ export const PARTS = [
   },
   // look
   {
+    id: 'look',
     job: 'colours, type and the looks',
     main: 'corridor.css',
     call: 'var(--ink)',
     like: 'corridor.css',
     files: ['index.html'],
   },
-  { job: 'the menu and the row of tabs', main: `${M}learner.mjs`, call: 'primaryTabs()', like: C },
   {
+    id: 'menu',
+    job: 'the menu and the row of tabs',
+    main: `${M}learner.mjs`,
+    call: 'primaryTabs()',
+    like: C,
+  },
+  {
+    id: 'rooms',
     job: 'the row of rooms in Learn',
     main: `${M}study-doors.mjs`,
     call: 'studyDoors({ })',
     like: C,
   },
   {
+    id: 'article-page',
     job: 'the page of an article',
     main: C,
     call: 'openPassage(id, anchor)',
     like: `${M}library.mjs`,
   },
-  { job: 'the sky', main: 'sky/mount.mjs', call: 'goUniverse()', like: `${M}return.mjs` },
-  { job: 'a short message to the learner', main: C, call: 'showReaderToast(text)', like: C },
+  {
+    id: 'sky',
+    job: 'the sky',
+    main: 'sky/mount.mjs',
+    call: 'goUniverse()',
+    like: `${M}return.mjs`,
+  },
+  {
+    id: 'toast',
+    job: 'a short message to the learner',
+    main: C,
+    call: 'showReaderToast(text)',
+    like: C,
+  },
 ];
 
 /** The line of a job by its owner, and every file on that line. */

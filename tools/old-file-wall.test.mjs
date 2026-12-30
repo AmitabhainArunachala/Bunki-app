@@ -477,6 +477,8 @@ describe('the four walls', { timeout: 60_000 }, () => {
   it('the parts list tells the truth: each owner is there, and the app makes each call as the list says', () => {
     const app = new Map([...APP_NOW].map(([path, text]) => [path.slice(APP.length), text]));
     expect(new Set(PARTS.map(({ job }) => job)).size).toBe(PARTS.length);
+    expect(new Set(PARTS.map(({ id }) => id)).size).toBe(PARTS.length);
+    for (const { id } of PARTS) expect(id).toMatch(/^[a-z][a-z-]+$/u);
     for (const part of PARTS) {
       expect(app.has(part.main), part.job).toBe(true);
       expect(calledRight(part, app), part.job).toEqual([]);
