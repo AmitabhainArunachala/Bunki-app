@@ -93,6 +93,26 @@ describe('from the page of a kanji to the Wall and back', () => {
     await page.context().close();
   }, 90_000);
 
+  it('the keyboard reaches nothing of the page under the Wall, and the whole page again afterwards', async () => {
+    const { page } = await open({ go: pageOf('海') });
+    await toWall(page);
+    const under = () =>
+      page.evaluate(() => {
+        const at = document.activeElement;
+        return at.closest('#app') ? at.id || at.className || at.tagName : '';
+      });
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await under()).toBe('');
+    }
+    await phoneBack(page);
+    expect(await wallGone(page)).toBe(true);
+    expect(await comes(page, () => document.activeElement?.id === 'kanji-wall-door')).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    expect(await under()).not.toBe('');
+    await page.context().close();
+  }, 90_000);
+
   it('shows a kanji that the chosen filter leaves out, and keeps the choice for the next visit', async () => {
     const { page } = await open({ go: pageOf('日') });
     await toWall(page);
