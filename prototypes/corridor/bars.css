@@ -542,8 +542,8 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
   font: inherit !important; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 3px !important;
 }
 
-/* a press is the house's one press (editorial.css): the whole control dims at once. A pointer resting on a word lightens it;
-   the stamp moves over in a fifth of a second */
+/* a press is the house's one press (editorial.css): the whole control dims at once. A pointer resting on a word lightens it.
+   Only that lightening is timed: the bar is drawn anew in every room, so a fade of its inks never played */
 @media (max-width: 1519.98px) { body:not(.zen) :is(#app, #sheet) > .scale-thread > button:active { color: var(--bars-dim) !important; } }
 @media (hover: hover) {
   body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab:not([aria-current='page'])):hover > * { opacity: .58 !important; }
@@ -551,7 +551,7 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
 body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet'], #primary-tabs) :is(button, button > *) { transition: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab) > * {
-    transition: opacity .16s var(--bars-ease), background-color .22s var(--bars-ease), color .22s var(--bars-ease) !important;
+    transition: opacity .16s var(--bars-ease) !important;
   }
 }
 
