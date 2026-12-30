@@ -23,6 +23,8 @@ export default class CoreReporter extends VitestResults {
     // part and its exact files independently of Vitest.
     const { shard, ...filters } = config;
     super.onInit({ version, config: filters });
+    // A planted fault runs only the walks that catch it, so such a run stands for nothing here.
+    if (process.env.SKY_PLANT) this.receipt.filtered = true;
     this.receipt.kind = 'bunki-core-shard';
     this.receipt.shard = shard;
   }

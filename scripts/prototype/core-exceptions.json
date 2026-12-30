@@ -44,5 +44,26 @@
       "the sky: search, doors, and a family that stays put > family: it stays put; wheel, pinch and two fingers zoom and move it about the hand; clicks open from where they land; Escape is one layer",
       "the sky: search, doors, and a family that stays put > family on glass: two fingers spread and squeeze it at phone size; a tap on a listed word opens it; the search seal opens the field"
     ]
+  },
+  "tools/sky-word-view.test.mjs": {
+    "skipped": [
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > entries: the same word from every way in shows the same view (the map, its characters and its type), never the column view",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > type: every fanned word carries its reading and its meaning; the open word its reading over each kanji, its level, how it is made (言語, 生活)",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > depth: nearer unfolds every word of each kanji and brings the meanings up; Escape and the wheel fold them away; on glass too; an unfolded word opens from where it stood",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > overlap: no writing of the view over other writing at 1728 x 1117, at rest and nearer (言語, 会社)",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > overlap: no writing of the view over other writing at 390 x 844, at rest and nearer (言語, 会社)",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > behind: no writing of the sky and no figure behind an open word, at 1728 x 1117 and 390 x 844 (言語, 生活); closed, the sky writes again",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > back: one clean click on the empty sky goes back one layer, as Escape does, to the view as he left it; writing stays; a double click is one step; a tap on glass too",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > held: a drag, a trackpad stroke, a pinch or the wheel that ends over the empty sky closes nothing, at rest or nearer; on glass neither",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > return: a word the sky’s search opened goes back at one step to the view from before the search (the eye, its width and turn, the touched star; a word open before, as near)",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > trail: an earlier step of the trail comes back as he left it, a word as near and where it stood, a whole family with its zoom",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > fork: a character of 言語 opens both its families at N2 (step 2); 伝言 opens step 3, its sound changing in gold; the empty sky closes one step at a time, to the view as it was",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > fork on glass: at 390 x 844 by touch, three rows a side, nothing wider than the screen; a tap on the empty sky goes back one step each time",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > fit: steps 2 and 3 inside the app’s own bars at 390 x 844, 844 x 390 and 320 x 690; nothing over anything; the street button docked and given back; 伝言 in the 言 preview; the sound line; 44 px; one pool counted",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > entry: step 1 from the search at 844 x 390, 320 x 690, 390 x 844 and 1728 x 1117, at N2: nothing over anything; every word shown whole; the two totals short and apart; the level said once",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > go: at 1728 x 1117, at N2, both branches inside the app’s bars at rest and scrolled to the end; on the 語 branch, with 語る, both ways out on the screen above the tab bar at rest, the character still, and each way out answers",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > level: at N5 every word offered at step 1 and step 2 is N5 or easier, the headword the learner chose apart (言語 from the search, at 1728 x 1117 and 390 x 844)",
+      "the word view: one view from every way in, the column view’s type in the map, two layers of depth > edge: at 844 x 390 by touch, a tap 9 px outside a head of step 2, where the sky is empty, goes back one step and opens nothing; so does the tap the review traced at (60, 128); a clear patch of 54 px stays for going back"
+    ]
   }
 }
