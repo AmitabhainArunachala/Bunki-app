@@ -17,6 +17,9 @@ const studio = (ch, answer) => async (page) => {
     }
     await room.locator('[data-at-read-in]').fill(answer.reading);
     await room.locator('[data-at-read-form] [type="submit"]').click();
+    await room.locator('.kp-at-main').evaluate((part) => {
+      part.scrollTop = part.scrollHeight;
+    });
   }
   await page.waitForTimeout(1200);
 };

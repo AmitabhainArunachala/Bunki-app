@@ -13,9 +13,19 @@ const open = async (page) => {
   await page.locator('#bunki-poster-root .kp-drill-btn').tap();
   await page.locator(`${drill.CARD} .kp-spark-btn`).first().waitFor({ state: 'visible' });
 };
-/** Answers until the question for one kanji stands there. */
+/** Begins a new round until it holds the kanji, then answers until its question stands there. */
 const until = (kanji) => async (page) => {
   await open(page);
+  const held = () =>
+    page.evaluate(
+      (one) => globalThis.__BUNKI_POSTER__.state.drill.queue.some(({ char }) => char === one),
+      kanji,
+    );
+  while (!(await held())) {
+    await page.locator('#bunki-poster-root [data-act="close-drill"]').tap();
+    await page.locator('#bunki-poster-root .kp-drill-btn').tap();
+    await page.locator(`${drill.CARD} .kp-spark-btn`).first().waitFor({ state: 'visible' });
+  }
   for (;;) {
     const one = await drill.question(page);
     if (one.kanji === kanji) return;
