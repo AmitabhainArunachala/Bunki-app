@@ -5,7 +5,7 @@ import { wordKanjiContext } from '../corridor.js';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 import { owns } from './host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
-import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
+import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, pageLightDoor, toSources } from '../corridor.js';
 import { openWall } from './kanji-doors.mjs';
@@ -3444,6 +3444,129 @@ async function animcjkGlyphFor(ch) {
     return null;
   }
 }
+
+/* ------------------------------------------------- 書の間 · the living ink
+ * The stroke page's hero: the kanji WRITTEN in real fluid ink by the same
+ * D2Q9 lattice engine that made the design renders (corridor-ink.js — the
+ * canonical home of the physics). The ink follows the public ten-world
+ * canon; the historical 殻 pigment remains loadable for saved state.
+ * The sheet's paper is grown
+ * by the same painters as the app ground. The engine mounts when the page
+ * opens and stops when it leaves; reduced motion gets a hand-painted still;
+ * no GPU at all keeps the SVG diagram alone. */
+const INK_WORLDS = {
+  // 藍 ベロ藍 — Prussian blue, TUNED against ink-hoku-berlin.png (mean Δ ≤ 6/255)
+  hokusai: {
+    pal: { mode: 0, low: [0.33, 0.43, 0.6], high: [0.08, 0.17, 0.35], sheen: [0.05, 0.06, 0.08] },
+    wetScale: 1.0,
+    still: '#1f3766',
+  },
+  // 墨 — the canon, stroke-art-v5's exact numbers
+  sumi: {
+    pal: {
+      mode: 0,
+      low: [0.512, 0.448, 0.352],
+      high: [0.16, 0.16, 0.24],
+      sheen: [0.05, 0.055, 0.06],
+    },
+    wetScale: 1.0,
+    still: '#1c1913',
+  },
+  // 朱 — shrine vermilion, verbatim from stroke-art-iro
+  shu: {
+    pal: { mode: 0, low: [0.95, 0.52, 0.38], high: [0.62, 0.14, 0.1], sheen: [0.06, 0.05, 0.05] },
+    wetScale: 1.0,
+    still: '#a8281e',
+  },
+  // 赤 赤富士の錆 — rust, TUNED against ink-hoku-akafuji.png (mean Δ ≤ 4/255)
+  akafuji: {
+    pal: { mode: 0, low: [0.76, 0.44, 0.3], high: [0.55, 0.18, 0.09], sheen: [0.055, 0.05, 0.045] },
+    wetScale: 1.0,
+    still: '#8c351f',
+  },
+  // 柿 焦茶 — the iro card verbatim
+  iwa: {
+    pal: { mode: 0, low: [0.7, 0.52, 0.38], high: [0.3, 0.16, 0.08], sheen: [0.05, 0.045, 0.04] },
+    wetScale: 1.0,
+    still: '#3e2410',
+  },
+  // 漆 胡粉 — the iro card verbatim (additive shell-white)
+  rokusho: {
+    pal: {
+      mode: 1,
+      low: [0.3, 0.28, 0.25],
+      high: [0.94, 0.91, 0.85],
+      sheen: [0.14, 0.13, 0.12],
+      spark: [1.0, 0.98, 0.92],
+      metal: 0.25,
+    },
+    wetScale: 0.9,
+    still: '#efe9dc',
+  },
+  // 金 金泥 — the canon, kept no matter what
+  yoru: {
+    pal: {
+      mode: 1,
+      low: [0.42, 0.3, 0.1],
+      high: [1.0, 0.83, 0.45],
+      sheen: [0.1, 0.12, 0.2],
+      spark: [1.0, 0.9, 0.6],
+      metal: 1,
+    },
+    wetScale: 0.85,
+    still: '#d9b25f',
+  },
+  // 浪 波の泡 — spindrift, TUNED against ink-hoku-nami.png (light end exact)
+  nami: {
+    pal: {
+      mode: 1,
+      low: [0.5, 0.58, 0.66],
+      high: [0.9, 0.94, 0.97],
+      sheen: [0.1, 0.12, 0.16],
+      spark: [0.95, 1.0, 1.0],
+      metal: 0.35,
+    },
+    wetScale: 0.9,
+    still: '#eae6d8',
+  },
+  // 板 — canonical keyblock sumi on print cream
+  keyblock: {
+    pal: {
+      mode: 0,
+      low: [0.512, 0.448, 0.352],
+      high: [0.16, 0.16, 0.24],
+      sheen: [0.05, 0.055, 0.06],
+    },
+    wetScale: 1.0,
+    still: '#26221c',
+  },
+  // 雷 — canonical gold carried onto 山下白雨's storm paper
+  hakuu: {
+    pal: {
+      mode: 1,
+      low: [0.42, 0.3, 0.1],
+      high: [1.0, 0.83, 0.45],
+      sheen: [0.1, 0.12, 0.2],
+      spark: [1.0, 0.9, 0.6],
+      metal: 1,
+    },
+    wetScale: 0.85,
+    still: '#d9a93f',
+  },
+  // 殻 燐光 — phosphor, TUNED against ink-cyber-ghost.png (light end exact)
+  kaku: {
+    pal: {
+      mode: 1,
+      low: [0.12, 0.52, 0.42],
+      high: [0.36, 1.0, 0.82],
+      sheen: [0.08, 0.14, 0.12],
+      spark: [0.6, 1.0, 0.85],
+      metal: 0.6,
+    },
+    wetScale: 0.9,
+    still: '#50f0c3',
+  },
+};
 
 function inkSpecFor(INK, strokes) {
   const world = THEME_UI[themeIx()];
