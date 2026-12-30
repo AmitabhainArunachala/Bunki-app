@@ -57,8 +57,9 @@ export const check = {
     await t.shot(page);
     if (text.length < 10) return { ok: false, saw: `${over} the screen is empty` };
     const named = kanjiNumbers(text);
+    // the closing screen's own way back, not the Back of the bar above it, which every screen has
     const back = page
-      .locator('#app')
+      .locator('#app main')
       .locator('button:visible, a:visible')
       .filter({ hasText: /\b(?:back|return|done|close)\b|戻|閉じ|へ$|終/iu })
       .first();
