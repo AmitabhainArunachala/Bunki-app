@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDevicePart,
   besideNote,
+  importGuide,
   leftNote,
   refusalNote,
   unkeptNote,
@@ -21,6 +22,7 @@ import {
   learnerOf,
   putDevicePart,
   readDevicePart,
+  writesPart,
 } from '../prototypes/corridor/modules/device-copy.mjs';
 import { createEngine } from '../prototypes/corridor/decks/personal/engine.mjs';
 import { mergeEnrichment } from '../prototypes/corridor/decks/personal/enrichment.mjs';
@@ -147,7 +149,7 @@ const SECRET = {
 };
 const record = '{"format":"kairo-backup","version":2}';
 const copyOf = async (storage, personal, fits = () => true) =>
-  addDevicePart(record, { ...ports(storage, personal), fits });
+  addDevicePart(record, { ...ports(storage, personal), fits }, true);
 const partOf = async (storage, personal) =>
   JSON.parse((await copyOf(storage, personal)).text).device;
 
@@ -185,6 +187,19 @@ describe('the part of a backup beside the record', () => {
   it('leaves a backup as it was when there is nothing beside the record', async () => {
     expect(await copyOf(device(SECRET))).toEqual({ text: record, left: [], unread: false });
     expect(await readDevicePart(undefined, ports(device()))).toBeNull();
+  });
+  it('is read already and not yet written', async () => {
+    expect(writesPart()).toBe(false);
+    const nobody = async () => Promise.reject(new Error('read'));
+    const closed = { ...ports(device(full()), { list: nobody }), room: { read: nobody } };
+    expect(await addDevicePart(record, { ...closed, fits: () => false })).toEqual({
+      text: record,
+      left: [],
+      unread: false,
+    });
+    const en = (_ja, text) => text;
+    expect(importGuide(en)).toMatch(/Separate deck progress is excluded\.$/u);
+    expect(importGuide(en, true)).toMatch(/A backup also holds your study decks/u);
   });
   it('never takes an answer away', async () => {
     const put = async (here, text, key = 'bunki-cloze:kotoba') => {
@@ -347,7 +362,7 @@ describe('the part of a backup beside the record', () => {
   it('carries the Study Room of a device that is paired with nothing, whole', async () => {
     const text = roomText(['a', 'b']);
     const from = ports(device(), collections(), scope, roomOf(text));
-    const made = await addDevicePart(record, { ...from, fits: () => true });
+    const made = await addDevicePart(record, { ...from, fits: () => true }, true);
     const part = JSON.parse(made.text).device;
     expect([part.room, part.counts.room]).toEqual([text, 2]);
     expect(besideNote(part, (_ja, en) => en)).toMatch(/^Also: 2 answers in the SRS Study Room\./u);
@@ -361,7 +376,11 @@ describe('the part of a backup beside the record', () => {
   it('says so when the Study Room does not fit, cannot be read, or cannot be joined', async () => {
     const en = (_ja, text) => text;
     const some = { ...ports(device(full())), room: roomOf(roomText(['a'.repeat(4000)])) };
-    const large = await addDevicePart(record, { ...some, fits: (text) => text.length < 4000 });
+    const large = await addDevicePart(
+      record,
+      { ...some, fits: (text) => text.length < 4000 },
+      true,
+    );
     expect([large.left, large.unread]).toEqual([[ROOM_LARGE], false]);
     expect(JSON.parse(large.text).device.room).toBe(null);
     // the room has no export of its own to send anybody to; a collection has
@@ -369,12 +388,17 @@ describe('the part of a backup beside the record', () => {
     expect(leftNote(['旅の文'], en)).toMatch(/Export each from its own screen\.$/u);
     expect(leftNote([''], en)).toMatch(/SRS Study Room.*could not be included/u);
     some.room.read = async () => Promise.reject(new Error('store-blocked'));
-    const unread = await addDevicePart(record, { ...some, fits: () => true });
+    const unread = await addDevicePart(record, { ...some, fits: () => true }, true);
     expect([unread.left, unread.unread]).toEqual([[ROOM_UNREAD], true]);
     expect(leftNote(unread.left, en)).toMatch(/Study Room could not be read/u);
     const part = JSON.parse(
-      (await addDevicePart(record, { ...some, room: roomOf(roomText(['a'])), fits: () => true }))
-        .text,
+      (
+        await addDevicePart(
+          record,
+          { ...some, room: roomOf(roomText(['a'])), fits: () => true },
+          true,
+        )
+      ).text,
     ).device;
     const to = ports(device());
     to.room.put = async () => Promise.reject(new Error('apart'));

@@ -40,6 +40,7 @@ function fixture({
   reader = 'ok',
   metadata = true,
   beside = {},
+  writes = true,
 } = {}) {
   const metrics = {
     reads: 0,
@@ -150,6 +151,7 @@ function fixture({
   const context = vm.createContext({
     // the real part of a backup beside the record, over this device's own storage
     ...deviceCopy,
+    addDevicePart: (text, ports) => deviceCopy.addDevicePart(text, ports, writes),
     personalPort: () => ({ list: async () => [], check: async (row) => row, put: noop }),
     roomPort: { read: async () => null, put: noop },
     fsrsApi: null,
@@ -300,10 +302,7 @@ for (const tray of [true, false])
       const f = fixture({ tray, ja });
       assert.equal(f.host.children[0], f.guide);
       assert.equal(f.imp.attrs['aria-describedby'], f.guide.id);
-      assert.match(
-        f.guide.textContent,
-        ja ? /置き換わる.*学習カードの進み/ : /replace.*holds your study decks/,
-      );
+      assert.match(f.guide.textContent, ja ? /置き換わる.*デッキ/ : /replace.*Separate deck/);
       assert.equal(f.note.attrs.role, 'status');
       assert.equal(f.note.attrs['aria-atomic'], 'true');
       await f.exp.click();
@@ -377,9 +376,18 @@ for (const tray of [true, false])
       },
     );
   }
+const deck = 'bunki-cloze:n2';
+const answers = JSON.stringify({ format: 'bunki-cloze-state', deckId: 'n2', cards: { a: {} } });
+test('until Export writes the part beside the record, the file is the one it always was', async () => {
+  const writes = deviceCopy.writesPart();
+  assert.equal(writes, false);
+  const f = fixture({ beside: { [deck]: answers }, writes });
+  await f.exp.click();
+  assert.deepEqual(JSON.parse(await f.metrics.files[0].text()), JSON.parse(own));
+  assert.doesNotMatch(f.note.textContent, /deck|Study Room|collection/i);
+  assert.equal(f.metrics.writes.length, 1, 'the day of the backup is kept as before');
+});
 test('what stands beside the record leaves with it, and is back before the page opens anew', async () => {
-  const deck = 'bunki-cloze:n2';
-  const answers = JSON.stringify({ format: 'bunki-cloze-state', deckId: 'n2', cards: { a: {} } });
   const saved = [];
   const g = fixture({ beside: { [deck]: answers }, native: async (file) => saved.push(file) > 0 });
   await g.exp.click();

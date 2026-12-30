@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import vm from 'node:vm';
 
-import { besideNote, refusalNote } from '../prototypes/corridor/modules/device-copy.mjs';
+import {
+  besideNote,
+  importGuide,
+  refusalNote,
+} from '../prototypes/corridor/modules/device-copy.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const { test } = await import(
@@ -97,6 +101,7 @@ async function runImport(lang, result, reject = false) {
       },
     },
     besideNote,
+    importGuide,
     recordBindingModule: {},
     recordInstallation: { policy: {} },
     refusalNote,

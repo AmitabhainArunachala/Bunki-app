@@ -1,14 +1,31 @@
 # The part of a backup beside the study record
 
-Until now a backup held the study record, the conversations and the notes. Progress in the decks that keep a ledger of
+A backup holds the study record, the conversations and the notes. Progress in the decks that keep a ledger of
 their own, the SRS Study Room of a device that is paired with nothing, the learner's own collections, guided sets,
-look-ups, "Study next" choices, the goal, the poster's practice and the writing journal stayed on the device. A learner who lost the phone lost them, though the app had said "Backup saved".
+look-ups, "Study next" choices, the goal, the poster's practice and the writing journal stay on the device. A learner who loses the phone loses them, though the app has said "Backup saved". This part of the file is the cure.
+
+## First read, then written
+
+A version that does not know the part refuses the whole file, and says only that the import could not finish. So the app
+learns to read the part first, and Export goes on writing the file it always wrote (the owner's choice, 2026-12-30). Until
+Export writes the part, all that the paragraph above names is still in no backup, and the app says so beside Import.
+
+`writesPart()` in `prototypes/corridor/modules/device-copy.mjs` says whether Export writes it. To switch it on, in January:
+
+1. See that the version that reads the part has reached the people who will be given such files. Whoever stays on 1.2.3
+   cannot open them.
+2. Let `writesPart()` return true. The sentence beside Import and the count of places missing from the copy
+   (`scripts/ci/learner-places.mjs`) follow by themselves.
+3. Say it in "New in this build", and turn the cases that hold today's state: "is read already and not yet written"
+   (`tools/device-copy.test.mjs`), "until Export writes the part" and the sentence beside Import (`tools/record-port.test.mjs`),
+   "missing until Export writes it" (`tools/old-file-wall.test.mjs`) and "by the app as it is" (`tools/whole-backup.test.mjs`).
+   The other walks there already run with writing on.
 
 ## The file
 
 The file is the same `kairo-backup` (version 1 or 2) with one more part, `device`. The strict record code
 (`record-host.mjs`, `record-binding.mjs`) never sees it. `prototypes/corridor/modules/device-copy.mjs` writes, checks and
-puts back this part:
+puts back this part. Everything below on what is written holds once `writesPart()` says true:
 
 | Field      | Holds                                                                                                            |
 | ---------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -76,5 +93,6 @@ The tutor's voices kept in Speak (up to 50 MB), exam papers the learner added (t
 device looks, half-written forms, reports about the app, the chosen level (the goal's level counts instead), and a paired
 Study Room: its server keeps the record. **An answer a paired phone has not sent yet is in no backup**; that is ticket 1 · 05.
 
-`scripts/ci/learner-places.mjs` lists every place the app keeps something and says which of them a backup carries. A new
+`scripts/ci/learner-places.mjs` lists every place the app keeps something and says which of them a backup carries: what
+stands in this part counts as missing until Export writes it. A new
 one that no backup carries makes the second of the four walls fall.

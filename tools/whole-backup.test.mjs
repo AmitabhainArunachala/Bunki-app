@@ -5,6 +5,9 @@
  * a card of a collection of their own, a look-up. One file goes to an empty device, and all of it is there. The same file
  * taken back on the first device, which has gone on since, takes no answer away. A changed file changes nothing.
  *
+ * The app reads such a file already and does not write one yet (writesPart in device-copy.mjs). The walks run with
+ * writing switched on, in what this file's own server hands out; the first one runs the app as it is.
+ *
  * The app runs here as the production builder assembles it (KAIRO_SITE_DIR in CI, else assembled once for this file).
  */
 import assert from 'node:assert/strict';
@@ -20,8 +23,9 @@ import { readAppRecord } from '../prototypes/corridor/tools/record-test-support.
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 let site;
-let server;
-let origin;
+let servers;
+let origin; // the app with writing switched on
+let asItIs;
 let browser;
 const TYPES = {
   '.js': 'text/javascript',
@@ -33,14 +37,23 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
 };
-const serve = () =>
+const OFF = 'writesPart() { return false; }';
+const serve = (writing) =>
   createServer((request, response) => {
     let path = decodeURIComponent(new URL(request.url, 'http://site').pathname);
     if (path.endsWith('/')) path += 'index.html';
     const file = join(site, path);
     if (!file.startsWith(site) || !existsSync(file)) return void response.writeHead(404).end();
     response.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
-    createReadStream(file).pipe(response);
+    if (!writing || path !== '/modules/device-copy.mjs')
+      return void createReadStream(file).pipe(response);
+    const own = readFileSync(file, 'utf8');
+    assert.equal(
+      own.split(OFF).length,
+      2,
+      'the one place that says whether Export writes the part',
+    );
+    response.end(own.replace(OFF, OFF.replace('false', 'true')));
   });
 
 const DECK = 'bunki-cloze:n2';
@@ -227,9 +240,10 @@ async function imported(page, text) {
 describe('one backup holds everything a learner does', () => {
   beforeAll(async () => {
     site = resolveCorridorSite();
-    server = serve();
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    origin = `http://127.0.0.1:${server.address().port}`;
+    servers = [serve(true), serve(false)];
+    for (const server of servers)
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    [origin, asItIs] = servers.map((server) => `http://127.0.0.1:${server.address().port}`);
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH || undefined,
       args: ['--no-sandbox'],
@@ -237,8 +251,53 @@ describe('one backup holds everything a learner does', () => {
   }, 300000);
   afterAll(async () => {
     await browser?.close();
-    server?.close();
+    for (const server of servers || []) server.close();
   });
+
+  it('is read already by the app as it is, which goes on writing the file it always wrote', async () => {
+    const january = origin;
+    const from = await device();
+    await home(from.page);
+    await answerDeckCard(from.page);
+    await answerRoomCard(from.page);
+    const answers = await roomAnswers(from.page);
+    await home(from.page);
+    const deck = (page) => page.evaluate((key) => localStorage.getItem(key), DECK);
+    const answered = await deck(from.page);
+    const full = await exported(from.page);
+    try {
+      origin = asItIs;
+      const to = await device();
+      await home(to.page);
+      const { asked } = await imported(to.page, full);
+      assert.match(asked, /Also: 1 study deck, 1 answer in the SRS Study Room/u);
+      assert.equal(await deck(to.page), answered);
+      assert.deepEqual(await roomAnswers(to.page), answers);
+
+      const file = await exported(to.page);
+      assert.deepEqual(
+        Object.keys(JSON.parse(file)).sort(),
+        Object.keys(JSON.parse(full))
+          .filter((key) => key !== 'device')
+          .sort(),
+      );
+      const said = (id) => to.page.locator(id).textContent();
+      assert.doesNotMatch(await said('#record-portability-status'), /deck|Study Room|collection/iu);
+      assert.match(await said('#settings-import-guide'), /Separate deck progress is excluded/u);
+      await until(async () => (await readAppRecord(to.page)).stats?.lastExportTs > 0);
+      // taken back, that file says what it lacks and leaves the deck and the room alone
+      const again = await imported(to.page, file);
+      assert.match(again.asked, /Separate deck progress is not included/u);
+      assert.equal(await deck(to.page), answered);
+      assert.deepEqual(await roomAnswers(to.page), answers);
+      for (const { context, errors } of [from, to]) {
+        assert.deepEqual(errors, []);
+        await context.close();
+      }
+    } finally {
+      origin = january;
+    }
+  }, 240000);
 
   it('carries it to an empty device, and takes nothing away on the device it came from', async () => {
     const old = await device({

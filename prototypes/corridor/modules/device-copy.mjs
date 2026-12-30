@@ -90,10 +90,22 @@ async function gather({ storage, scope, personal, room }) {
   const left = [], or = (mark, none) => () => { left.push(mark); return none; };
   return { local, rows: await personal.list().catch(or(UNREAD, [])), record: await room.read().catch(or(ROOM_UNREAD, null)), left };
 }
-/** The backup's text with that part added. `fits` says whether a file of this text can be read back. Whatever goes wrong
+/** Whether Export writes this part. The app first learns to read it: a version that does not know the part refuses the
+ * whole file. It says true once the version that reads it is out; docs/migrations/backup-device-part.md has the steps.
+ * Import takes the part either way. */
+export function writesPart() { return false; }
+/** What stands beside Import, true of the file Export writes. */
+export const importGuide = (tx, writes = writesPart()) => (writes
+  ? tx('今の記録が置き換わることがあります。下書きを保存し、自分の控えを書き出して確認してください。控えには学習カードの進み、SRS学習室、自分の教材も入ります。「話す」で残した声、読み込んだ試験問題、ペアリングした学習室の記録は入りません。',
+    'Import may replace this record. Save drafts, export your own backup and check the file first. A backup also holds your study decks, the SRS Study Room and your own collections. Voices kept in Speak, exam papers you added and a paired Study Room are not in it.')
+  : tx('今の記録が置き換わることがあります。下書きを保存し、自分の控えを書き出して確認してください。デッキ独自の進捗は含まれません。',
+    'Import may replace this record. Save drafts, export your own backup and check the file first. Separate deck progress is excluded.'));
+
+/** The backup's text with that part added, when Export writes it. `fits` says whether a file of this text can be read back. Whatever goes wrong
  * here, the learner still gets the record. What does not fit or cannot be read is left out and named, the largest
  * collection first. `unread`: something here could not be read, so this is no full backup and the next one stays due. */
-export async function addDevicePart(text, ports) {
+export async function addDevicePart(text, ports, writes = writesPart()) {
+  if (!writes) return { text, left: [], unread: false };
   try { return await withDevicePart(text, ports); }
   catch { return { text, left: [''], unread: true }; }
 }

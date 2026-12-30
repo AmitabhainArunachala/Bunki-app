@@ -566,12 +566,12 @@ export const ROWS = Object.freeze([
   },
   {
     id: 'whole-backup',
-    ja: '控え一つに、ぜんぶ',
-    en: 'One backup holds everything',
-    lineJa: '控えに、学習カードの進み、SRS学習室の答え、自分の教材、調べたことばも入るようになりました。古い控えを読み込んでも、学習カードと教材の答えは消えません。「話す」で残した声と、自分で入れた試験問題は入りません。',
-    lineEn: 'A backup now also holds your progress in the study decks and the SRS Study Room, your own collections and your look-ups. Importing an older one takes none of those answers away. Voices kept in Speak and exam papers you added are not in it.',
+    ja: 'もっと多くを入れた控えも読めます',
+    en: 'Import reads fuller backups',
+    lineJa: '学習カードの進み、SRS学習室の答え、自分の教材、調べたことばまで入った控えを、読み込めるようになりました。書き出しはまだ今までどおりです。デッキ独自の進捗は、まだ控えに入りません。',
+    lineEn: 'Import can now read a backup that also holds study decks, the SRS Study Room, your own collections and look-ups. Export still writes the same file as before: separate deck progress is not in it yet.',
     go: '?room=tray&pl=whole-backup',
     arrive: { press: '#today-record > summary' },
-    land: { see: '#today-record[open] #export-store' },
+    land: { see: '#today-record[open] #import-store' },
   },
 ]);

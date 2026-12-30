@@ -5,8 +5,8 @@ import ts from 'typescript';
 import { APP, functionName, functionsNamed, lineOf, treeOf } from './app-source.mjs';
 
 // The copy is Settings' "Export a backup". It holds the learner's record with its log of conversations
-// and its operation history, and beside it what the learner does outside the record (DEVICE_PART). The
-// import puts back the same.
+// and its operation history. The import puts back the same, and already what the learner does outside
+// the record (DEVICE_PART), which Export adds once writesPart() there says so.
 const BACKUP = [
   {
     file: 'record-host.mjs',
@@ -14,13 +14,14 @@ const BACKUP = [
     code: 'const backup = this.#backup(state.record, state.archive, journal);',
   },
 ];
-// What stands beside the record. Which keys that part takes is said once, in CARRIED there, and
-// tools/device-copy.test.mjs holds it against this list.
+// What stands beside the record: in the copy only while Export writes it. Which keys that part takes is
+// said once, in CARRIED there, and tools/device-copy.test.mjs holds it against this list.
 export const DEVICE_PART = [
   {
     file: 'modules/device-copy.mjs',
     inside: 'gather',
     code: 'return { local, rows: await personal.list().catch(or(UNREAD, [])), record: await room.read().catch(or(ROOM_UNREAD, null)), left };',
+    and: { file: 'modules/device-copy.mjs', inside: 'writesPart', code: 'return true;' },
   },
 ];
 // Drafts are first written into the record; the export waits for that and refuses without it.
@@ -916,13 +917,14 @@ function listedAs(name, kinds, places = LISTED) {
 const unlisted = (name, uses, places) =>
   NOT_STORES.includes(name) ? null : uses.find(({ kinds }) => !listedAs(name, kinds, places));
 
-/** Whether one of these pieces of code stands in its function: as code, not in a comment or a text. */
+/** Whether one of these pieces of code stands in its function, with the one it needs (`and`): as code, not in a comment or a text. */
 const holds = (sources, pieces) =>
-  pieces.some(({ file, inside: name, code }) => {
+  pieces.some(({ file, inside: name, code, and }) => {
     const wanted = tokensOf(treeOf('code.mjs', code)).join('\n');
     const bodies = functionsNamed(treeOf(file, sources.get(APP + file) ?? ''), name);
     return (
       bodies.length > 0 &&
+      (!and || holds(sources, [and])) &&
       bodies.every((body) => `\n${tokensOf(body.body).join('\n')}\n`.includes(`\n${wanted}\n`))
     );
   });
