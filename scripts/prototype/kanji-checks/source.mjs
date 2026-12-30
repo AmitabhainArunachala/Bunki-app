@@ -120,9 +120,9 @@ const literal = (node) =>
       : null;
 
 /** What a file brings in: { spec, target, late, line }. `target` is the path from the top of the repository, or null for
- * an address that is worked out while the app runs and cannot be read here. */
-export const importsOf = (t, path) =>
-  once(t, `imports ${path}`, () => {
+ * an address that is worked out while the app runs and cannot be read here. `text` is the file as it was at the ground. */
+export const importsOf = (t, path, text = null) =>
+  once(t, `imports ${path} ${text === null ? '' : 'ground'}`, () => {
     const found = [];
     const add = (node, spec, late) =>
       found.push({
@@ -136,7 +136,7 @@ export const importsOf = (t, path) =>
         late,
         line: node.loc.start.line,
       });
-    walk(treeOf(t, path), (node) => {
+    walk(text === null ? treeOf(t, path) : tree(text), (node) => {
       if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type) && node.source)
         add(node, node.source.value, false);
       if (node.type === 'ImportExpression') add(node, literal(node.source), true);
