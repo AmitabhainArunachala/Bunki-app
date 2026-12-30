@@ -1,0 +1,75 @@
+[
+  {
+    "folder": "D01",
+    "title": "The kanji Wall is in the menu of every screen",
+    "state": "not landed yet",
+    "says": "The Wall of 5,617 kanji had its row in the menu of one first screen only. Now every menu has it, and one step back returns to the screen it was opened on.",
+    "shots": [
+      { "name": "D01-menu-en", "says": "The menu on Learn, in English" },
+      { "name": "D01-menu-ja", "says": "The same menu in Japanese" },
+      { "name": "D01-wall-en", "says": "The Wall over Learn" }
+    ]
+  },
+  {
+    "folder": "V",
+    "title": "Waiting kanji have a line of their own on Today",
+    "state": "not landed yet",
+    "says": "Today said how many cards wait, and not that kanji are among them. Now a line says how many kanji wait and starts them. At the end the screen says how many kanji it was.",
+    "shots": [
+      { "name": "V-today-en", "says": "Today with four waiting kanji and two words" },
+      { "name": "V-today-ja", "says": "The same in Japanese" },
+      { "name": "V-end-en", "says": "The end of a kanji sitting" },
+      { "name": "V-end-ja", "says": "The same in Japanese" }
+    ]
+  },
+  {
+    "folder": "R12",
+    "title": "The review card of a kanji is tidier",
+    "state": "not landed yet",
+    "says": "Each reading stands once, a kanji without On or Kun readings has no empty line, and “Undo last grade” no longer lies over the count of cards or the clock.",
+    "shots": [
+      { "name": "R12-card-en", "says": "The back of the card of 生" },
+      { "name": "R12-kun-only-en", "says": "峠, a kanji without an On reading" },
+      { "name": "R12-undo-en", "says": "After the first answer" },
+      { "name": "R12-timed-en", "says": "In a timed sitting" }
+    ]
+  },
+  {
+    "folder": "D04",
+    "title": "On the first screen the way to the Wall is free",
+    "state": "not landed yet",
+    "says": "The last character of the column at the right edge (表) leads to the Wall. The sign that reports a fault lay over it.",
+    "shots": [
+      { "name": "D04-first-screen-en", "says": "The first screen in English" },
+      { "name": "D04-first-screen-ja", "says": "In Japanese" }
+    ]
+  },
+  {
+    "folder": "R07-R11",
+    "title": "No empty list, and the true number of questions",
+    "state": "not landed yet",
+    "says": "The reference library offered a list of kanji with nothing in it. The practice inside a kanji announced another number of questions than it asked.",
+    "shots": [
+      { "name": "R07-lists-en", "says": "The kanji lists of the reference library" },
+      { "name": "R11-craft-en", "says": "What the practice inside 海 announces" }
+    ]
+  },
+  {
+    "folder": "R03-R04-L03",
+    "title": "The writing studio names the right level",
+    "state": "not landed yet",
+    "says": "The studio called every kanji 10級 and refused ほん for ～本. It now names the kanji’s own level, takes the plain reading, and says that practice marks stay on this device.",
+    "shots": [
+      { "name": "studio-level-en", "says": "誤, a kanji of 5級" },
+      { "name": "studio-level-ja", "says": "The same in Japanese" },
+      { "name": "studio-hon-en", "says": "ほん as the answer for ～本" }
+    ]
+  },
+  {
+    "folder": "R05",
+    "title": "The Wall’s reading drill keeps its answer to itself",
+    "state": "not landed yet",
+    "says": "The question showed its own answer, and a reading found after a miss counted as known.",
+    "shots": []
+  }
+]

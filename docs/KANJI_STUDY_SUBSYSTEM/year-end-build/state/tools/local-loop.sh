@@ -6,8 +6,10 @@
 #   build · the walls (old file, four counts, roster, release, whats-new) · lint · format · types
 #   · the unit tests that need no browser and are short (about 320 files) · those that open a browser and know something the
 #   change touches (pick-units.mjs <checkout> touching <base> --why; with --every-page all 54 short ones, which take over half an hour)
+#   · the files of "Node contracts" that open no browser themselves (contracts.sh; 215 of 220, eight minutes, beside the browser tests)
 #   · the tests that hold the pinned rows, and the named rows of the scoreboard · the Go of each new What's-new row · the learner walk
-# Left to GitHub: the 28 heavy test files (pick-units.mjs <checkout> heavy), WebKit, the keys wall.
+# Left to GitHub: the 28 heavy test files (pick-units.mjs <checkout> heavy), the 5 contract files that open a browser
+# (contracts.sh <checkout> <site> browser), WebKit, the keys wall.
 #
 # --quick leaves out the types and the walk (for a change of tests or papers, or while building).
 # Every browser part waits for one lock, because two browser runs on one machine give each other false failures.
@@ -37,7 +39,9 @@ step format npm run -s format:check &
 [ $QUICK = 1 ] || step types npm run -s typecheck &
 step modules node "$TOOLS/module-list.mjs" "$REPO" &
 wait
-step unit-plain npx vitest run --maxWorkers=3 $PLAIN &
+# battery.test.mjs:767 is red on untouched next too; any other FAIL line is the change's own
+contracts() { "$TOOLS/contracts.sh" "$REPO" "$SITE" plain "$OUT/contracts"; ! grep -v 'scripts/ci/battery.test.mjs:767 ' "$OUT/contracts/fail.txt" | grep .; }
+{ step unit-plain npx vitest run --maxWorkers=3 $PLAIN; step contracts contracts; } &
 [ -z "$PAGES" ] || step unit-browser flock -w 3600 "$LOCK" npx vitest run --maxWorkers=1 $PAGES &
 wait
 # the tests that hold the pinned rows, with every variable that GitHub sets there, and then the named rows

@@ -14,7 +14,14 @@ const timed = async (page, lib) => {
   await lib.turnCard(page);
   await lib.answerCard(page);
 };
-const two = (name, lang, go, due, step) => ({ name, lang, go, record: learner({ due }), before: step, after: step });
+const two = (name, lang, go, due, step) => ({
+  name,
+  lang,
+  go,
+  record: learner({ due }),
+  before: step,
+  after: step,
+});
 export const pictures = [
   two('R12-card-en', 'en', '?room=tray', '生', back),
   two('R12-card-ja', 'ja', '?room=tray', '生', back),

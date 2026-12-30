@@ -7,7 +7,9 @@ const open = async (page) => {
   await page.waitForFunction(() => globalThis.__BUNKI_POSTER__, null, { timeout: 60_000 });
   await page.evaluate(() => globalThis.__BUNKI_POSTER__.open());
   await page.locator('#bunki-poster-root [data-el="search"]').waitFor({ state: 'visible' });
-  await page.evaluate(() => globalThis.__BUNKI_POSTER__.setFilter({ type: 'kanken', value: '10級', label: '10級' }));
+  await page.evaluate(() =>
+    globalThis.__BUNKI_POSTER__.setFilter({ type: 'kanken', value: '10級', label: '10級' }),
+  );
   await page.locator('#bunki-poster-root .kp-drill-btn').tap();
   await page.locator(`${drill.CARD} .kp-spark-btn`).first().waitFor({ state: 'visible' });
 };
@@ -26,7 +28,11 @@ const round = async (page) => {
   await open(page);
   for (;;) {
     const one = await drill.question(page);
-    if (one.at < 3) await drill.press(page, one.choices.find((choice) => choice !== one.answer));
+    if (one.at < 3)
+      await drill.press(
+        page,
+        one.choices.find((choice) => choice !== one.answer),
+      );
     await drill.press(page, one.answer);
     if (one.at === one.of - 1) break;
     await drill.next(page, one.at);

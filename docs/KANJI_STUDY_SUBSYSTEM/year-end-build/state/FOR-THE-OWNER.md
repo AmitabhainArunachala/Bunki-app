@@ -11,6 +11,11 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    decide. If you say yes, one number stands for one level everywhere, and row L01 can become true. My assumption until you answer:
    not yet. L01 is parked, and nothing else waits for it.
 
+   *30 December, 10:35 UTC.* The coordinating session told me that you answered "Yes yes yes on all your questions" at 10:16 UTC, and that it
+   reads this as a yes to this question too. Your brief says that only your own message in this conversation can approve what a learner is
+   taught from, so I hold to that: a draft with pictures is being built, and it does not go into `next` until you write yes here. One
+   word is enough.
+
 ## Drafts that wait for a yes
 
 None yet.
@@ -55,3 +60,13 @@ None yet.
   - The closing list of the reading drill does not show which kanji were missed.
   - From the page of a radical that was opened on the Wall, × (close all) leads to the room and not to the Wall. Back leads to the Wall.
   - The kanji under a finished course unit are drawn smaller than the 18 px of the design law.
+- 30 December, 10:35 UTC. More things seen by the readers and builders, asked for by no open row:
+  - In the Wall's reading drill the box "Enroll right answers" (正解した字を復習に入れる) also puts a kanji into Review that was missed first and found on the
+    second try. The words of the box can be read either way.
+  - In the writing studio the list of kanji now belongs to the level of the kanji in hand. For 1級 that is 2,497 kanji, and the list takes about a
+    second to open on a fast machine. The list of 10級 opens at once.
+  - The Japanese words of the Wall in Japanese (row R14) were written by a builder. A second reader of mine goes through them, but no person has.
+  - The names of the school years at the left edge of the Wall's sheet ("小1") can be pressed and are about 9 px high. The same choice stands in the index.
+  - On a very slow line the words "Opening the Kanji Wall…" go away after some seconds while the Wall is still on its way.
+  - Three test programs that the required check will run now compare exact numbers of dictionary senses (91,024 and 976) and four files of
+    example sentences. Honest work on the dictionary will have to change these numbers with it. They were so before; only nobody ran them.
