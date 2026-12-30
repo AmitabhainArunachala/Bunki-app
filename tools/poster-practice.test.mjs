@@ -151,11 +151,22 @@ test('a reading has to read all that stands in the frame', async () => {
   assert.deepEqual(plainReadings('いく; ゆく', '行く'), ['いく', 'ゆく']);
   assert.deepEqual(plainReadings('ほんいき; もといき', '本域'), ['ほんいき', 'もといき']);
   assert.deepEqual(plainReadings('かわ', '川; 河'), ['かわ']);
+  assert.deepEqual(plainReadings('なん、なに', '何'), ['なん', 'なに']);
+  assert.deepEqual(plainReadings('ち; もちて; もち', '持ち'), ['もち'], 'each kanji is read');
+  assert.deepEqual(plainReadings('かおて; おて', 'お手'), ['おて']);
   assert.deepEqual(
     plainReadings('さんかげつ', '三ヶ月'),
     ['さんかげつ'],
     'where none fits, all stay',
   );
+  const pair = [
+    'まわる、まわす',
+    'まわる,まわす',
+    'まわる，まわす',
+    'まわる､まわす',
+    'まわるまわす',
+  ];
+  pair.push('mawaru mawasu', 'mawaru, mawasu', 'mawaru、mawasu');
   for (const [kanji, word, half, rights, hint, shown] of [
     [
       '持',
@@ -165,14 +176,12 @@ test('a reading has to read all that stands in the frame', async () => {
       '5 kana, begins with 「お」',
       'おかねもち',
     ],
-    [
-      ...['回', '回る、回す', 'まわる', ['まわる、まわす', 'まわるまわす', 'mawaru mawasu']],
-      ...['6 kana, begins with 「ま」', 'まわる、まわす'],
-    ],
+    ['回', '回る、回す', 'まわる', pair, '6 kana, begins with 「ま」', 'まわる、まわす'],
   ])
-    for (const right of [...rights, 'choice']) {
+    for (const right of [...rights, 'choice', 'reveal']) {
       const at = await studio(kanji);
       assert.equal(at.word(), word);
+      assert.ok(!at.html().includes(shown), 'nothing shows the reading before it is asked for');
       at.type(half);
       assert.equal(at.marks.length, 0, `${half} reads only a part of ${word}`);
       assert.ok(at.said().includes(hint), at.said());
@@ -183,8 +192,10 @@ test('a reading has to read all that stands in the frame', async () => {
           at.choices().join(),
         );
         at.press(`data-at-choice="${shown}"`);
-      } else at.type(right);
+      } else if (right === 'reveal') at.press('data-at="read-reveal"');
+      else at.type(right);
       assert.equal(at.marks.length, 1, `${right} is right for ${word}`);
+      assert.equal(at.marks[0].finalAttempt, shown.replace('、', ''), 'one form is kept');
       assert.ok(at.said().includes(`${word}（${shown}）`), at.said());
     }
   for (const right of ['いく', 'ゆく']) {
