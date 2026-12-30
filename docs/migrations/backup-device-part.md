@@ -48,11 +48,12 @@ Only when it is confirmed is the rest put back, place by place:
   longer one stands. If both hold answers the other lacks, the one here stays, nothing from the file is added, and the
   learner is told to keep the file. Joining two such records would change the study engine, and is not done here. A record
   written by a later version than the app here waits in the room until the app is updated.
-- **The writing journal:** the book that holds every page of the other stands. Of two that part, the one from the file is
-  laid aside under the journal's own name for that, and the learner is told to keep the file.
-- **A collection:** the answers of both are joined by the deck's own rule. Of another edition, the one here
-  stays, and the learner is told to keep the file.
-- **Look-ups:** both lists are joined; the last 500 stay.
+- **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
+  it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside
+  under the journal's own name for that, and the learner is told to keep the file.
+- **A collection:** by the deck's own rule, the longer of two histories stands when it goes on from the other. If both
+  hold answers the other lacks, or it is another edition, the one here stays, and the learner is told to keep the file.
+- **Look-ups:** both lists are joined; the last 500 stay, as in the reader. The question before the import says so.
 - **Everything else:** filled in only where nothing is.
 
 If the page closes in between, or the device is full, the record is complete and part of the rest is missing. The app says

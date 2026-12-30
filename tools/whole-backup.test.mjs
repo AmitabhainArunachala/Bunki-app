@@ -75,6 +75,16 @@ async function answerDeckCard(page) {
   await page.locator('#kp-grade-good:visible').first().click();
   await page.waitForFunction(([key, was]) => localStorage.getItem(key) !== was, [DECK, before]);
 }
+/** one card of the collection of their own */
+async function answerOwnCard(page) {
+  const events = async () => (await beside(page)).rows[0]?.progress?.events.length || 0;
+  const before = await events();
+  await page.goto(`${origin}/?entry=shelf&ui=en&deck=personal`);
+  await page.locator('[data-open]').click();
+  await page.locator('.pc-controls [data-action="reveal"]').click();
+  await page.locator('.pc-controls [data-grade="3"]').click();
+  await until(async () => (await events()) > before);
+}
 /** one card of the SRS Study Room, which is paired with nothing here */
 async function answerRoomCard(page) {
   const before = (await roomAnswers(page)).length;
@@ -280,14 +290,19 @@ describe('one backup holds everything a learner does', () => {
     for (const id of Object.keys(JSON.parse(was.local[DECK]).cards))
       assert(cards[id], 'the card that came is still there');
     assert.equal(Object.keys(cards).length, 2);
+    await answerOwnCard(fresh.page);
+    const own = (await beside(fresh.page)).rows;
+    assert.equal(own[0].progress.events.length, 2);
 
     // the first device has gone on since; its own older file takes nothing away
     await answerDeckCard(old.page);
     await answerRoomCard(old.page);
+    await answerOwnCard(old.page);
     const further = await roomAnswers(old.page);
     await home(old.page);
     const later = await beside(old.page);
     assert.notEqual(later.local[DECK], was.local[DECK]);
+    assert.equal(later.rows[0].progress.events.length, 2);
     await imported(old.page, text);
     assert.deepEqual(await beside(old.page), later);
     assert.deepEqual(await roomAnswers(old.page), further);
@@ -299,11 +314,23 @@ describe('one backup holds everything a learner does', () => {
     assert.match(earlier.asked, /Separate deck progress is not included\./u);
     assert.deepEqual(await beside(old.page), later);
 
-    // two devices that went on apart: the room here stays as it is, and the learner is told to keep the file
+    // two devices that went on apart: the collection and the room here stay as they are, and the learner is told to keep
+    // the file; the deck goes on with the file's answers, and offers this device's own again
     await home(fresh.page);
-    const { note } = await imported(fresh.page, await exported(old.page));
-    assert.match(note, /^SRS Study Room: this device has work of its own .* Keep the file\./u);
+    const mine = (await beside(fresh.page)).local[DECK];
+    const { asked: warned, note } = await imported(fresh.page, await exported(old.page));
+    assert.match(warned, /“Put back an earlier record” in that deck brings this device’s back\./u);
+    assert.match(
+      note,
+      /^検証用の文脈, SRS Study Room: this device has work of its own .* Keep the file\.$/u,
+    );
     assert.deepEqual(await roomAnswers(fresh.page), gone);
+    const now = await beside(fresh.page);
+    assert.deepEqual(now.rows, own);
+    assert.deepEqual(
+      [now.local[DECK], now.local[`${DECK}:before-restore`]],
+      [later.local[DECK], mine],
+    );
 
     // with a note of their own in it, a backup names its learner, and an empty device takes that learner on
     await visitRecord(old.page);

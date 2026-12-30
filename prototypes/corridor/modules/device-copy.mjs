@@ -149,6 +149,17 @@ function keep(storage, key, text) {
 const answered = (card) => Date.parse(card?.last_review) || 0;
 /** Whether this ledger goes on from that one: every card is there and was answered no earlier. */
 const goesOnFrom = (here, there) => Object.entries(there.cards).every(([id, card]) => here.cards[id] && answered(here.cards[id]) >= answered(card));
+/* The writing journal: whether one book goes on from another. What was written, mended and noted is only ever added to;
+ * where a page stands and what the app reads out of its text move with the text. Anything else that differs parts them. */
+const MOVES = new Set(['step', 'halves', 'uses', 'ahead', 'shows']);
+const goesOn = (now, was) => was === undefined || was === null || was === false || was === '' || same(now, was) ||
+  (Array.isArray(was) ? was.every((one, i) => goesOn(now?.[i], one))
+    : plain(was) && Object.entries(was).every(([name, value]) => goesOn(now?.[name], value)));
+const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, value]) => MOVES.has(name) || goesOn(now[name], value) ||
+  (name === 'text' && String(now.text).startsWith(value)));
+const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
+  was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
+const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(plain) ? book : null; };
 function putOne(storage, key, text, { how, match }) {
   const here = storage.getItem(key);
   if (here === text) return;
@@ -166,14 +177,17 @@ function putOne(storage, key, text, { how, match }) {
     return void keep(storage, key, JSON.stringify(all.slice(-LOOKUPS_KEPT)));
   }
   if (how === 'book' && here !== null) {
-    // the journal: the book that holds every page of the other goes on; of two that part, the one from the file is laid aside
-    const pages = (one) => (Array.isArray(parsed(one)?.pages) ? parsed(one).pages : null);
-    const writtenOn = (x, page) => same(x, page) || (x.text?.length > page.text?.length && x.text.startsWith(page.text));
-    const holds = (more, less) => more && less?.every((page) => more.some((x) => x.id === page.id && writtenOn(x, page)));
-    if (holds(pages(here), pages(text))) return;
-    if (holds(pages(text), pages(here))) return void keep(storage, key, text);
-    setAside(storage, `${key}.unread.1`, text, '');
-    throw new Error('apart');
+    const mine = bookOf(here), theirs = bookOf(text);
+    const layAside = (book) => setAside(storage, `${key}.unread.1`, book, '');
+    if (!theirs) return void layAside(text);
+    if (!mine) { layAside(here); return void keep(storage, key, text); }
+    // of two that part, the one from the file is laid aside
+    const on = bookGoesOn(mine, theirs) ? mine : bookGoesOn(theirs, mine) ? theirs : null;
+    if (!on) { layAside(text); throw new Error('apart'); }
+    // what this device chose stays chosen; a book that was only opened has chosen nothing
+    const begun = on === mine || mine.pages.length || mine.notes?.length;
+    const next = { ...on, habit: mine.habit ?? theirs.habit, ...(begun ? { led: mine.led ?? on.led, level: mine.level ?? on.level } : {}) };
+    return void (same(next, mine) || keep(storage, key, JSON.stringify(next)));
   }
   if (here === null) keep(storage, key, text);
 }
@@ -224,8 +238,11 @@ export function besideNote(part, tx) {
     [lookups, `調べたことば ${lookups} 件`, many(lookups, 'look-up')]].filter(([n]) => n);
   return [
     decks + room + collections ? '' : tx('デッキ独自の進捗は含まれません。', 'Separate deck progress is not included.'),
-    held.length ? tx(`ほかに：${held.map((row) => row[1]).join('、')}。学習カードと教材の答え、調べたことばは、この端末にだけあるものも残ります。`,
-      `Also: ${held.map((row) => row[2]).join(', ')}. Deck answers and look-ups that are only on this device are kept.`) : '',
+    held.length ? tx(`ほかに：${held.map((row) => row[1]).join('、')}。`, `Also: ${held.map((row) => row[2]).join(', ')}.`) : '',
+    decks + collections ? tx('学習カードと自分の教材で、この端末の答えが消えることはありません。', 'In your decks and collections, no answer on this device is deleted.') : '',
+    decks ? tx('この端末にない答えがファイルにあるデッキは、ファイルの記録で続きます。そのデッキの「前の記録に戻す」で、この端末の記録に戻せます。',
+      'Where the file has deck answers that this device lacks, the deck goes on with the file’s; “Put back an earlier record” in that deck brings this device’s back.') : '',
+    lookups ? tx(`調べたことばは、両方を合わせて新しい ${LOOKUPS_KEPT} 件が残ります。`, `The newest ${LOOKUPS_KEPT} look-ups of both are kept.`) : '',
     part?.unread ? tx(`この版で読めない教材が ${part.unread} 点あり、ファイルに残します。`, `${many(part.unread, 'collection')} cannot be read by this version and will stay in the file.`) : '',
     part ? leftNote(part.left, tx, true) : '',
   ].filter(Boolean).join(' ');
@@ -293,16 +310,21 @@ export const personalPort = (library, pin) => ({
     const store = await openStore();
     try {
       const here = await store.get(row.id);
-      // another edition of the same collection: the two cannot be joined, and what is here stays
-      if (here && here.collection.contentDigest !== row.collection.contentDigest) throw new Error('apart');
-      await store.update(row.id, here?.revision ?? null, (old) => {
-        if (!old) return row;
-        const enrichment = mergeEnrichment(old.enrichment, row.enrichment);
-        return { ...old, progress: engine(old.collection).previewImport(old.progress, row.progress).result, ...(enrichment ? { enrichment } : {}) };
-      });
+      const next = here ? joinCollection(here, row, { engine: engine(here.collection), mergeEnrichment }) : row;
+      if (!same(next, here)) await store.update(row.id, here?.revision ?? null, () => next);
     } finally { store.close(); }
   },
 });
+/** The row here with what the file's adds to it, by the deck's own rules. Another edition, two histories that each hold
+ * answers of their own, two different explanations of one number: these cannot be joined, and what is here stays. */
+export function joinCollection(here, row, { engine, mergeEnrichment }) {
+  if (here.collection.contentDigest !== row.collection.contentDigest) throw new Error('apart');
+  try {
+    const older = row.enrichment?.revision < here.enrichment?.revision;
+    const enrichment = older ? here.enrichment : mergeEnrichment(here.enrichment, row.enrichment);
+    return { ...here, progress: engine.previewImport(here.progress, row.progress).result, ...(enrichment ? { enrichment } : {}) };
+  } catch { throw new Error('apart'); }
+}
 
 /* ---------------------------------------------------------------- the SRS Study Room without a pairing
  * One row of the study engine's store, as the engine wrote it, put back by the engine's own writer. A paired room's record

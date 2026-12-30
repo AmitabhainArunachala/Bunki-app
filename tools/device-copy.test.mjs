@@ -17,11 +17,16 @@ import {
   ROOM_UNREAD,
   UNREAD,
   carriedPlace,
+  joinCollection,
   learnerOf,
   putDevicePart,
   readDevicePart,
 } from '../prototypes/corridor/modules/device-copy.mjs';
+import { createEngine } from '../prototypes/corridor/decks/personal/engine.mjs';
+import { mergeEnrichment } from '../prototypes/corridor/decks/personal/enrichment.mjs';
 import { DB_NAME } from '../prototypes/corridor/decks/personal/store.mjs';
+import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
+import * as fsrs from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { DEVICE_PART, LEARNER_PLACES } from '../scripts/ci/learner-places.mjs';
 
 const scope = { accountId: 'account-1', learnerId: 'learner-1' };
@@ -316,6 +321,101 @@ describe('the part of a backup beside the record', () => {
     const anew = book(['a', '晴れ']);
     expect(await after(anew, long)).toEqual({ [KEY]: anew, [`${KEY}.unread.1`]: long });
   });
+  it('puts a journal back only where nothing that stands in the one here would go', async () => {
+    const KEY = 'bunki.journal.trial.v1';
+    const look = { quote: '雨は降', at: 0, tries: ['雨が降'], shown: true, also: null };
+    const page = (more) => ({ id: 'a', step: 'write', text: '雨', looks: [], mends: [], ...more });
+    const book = (more) => ({
+      v: 1,
+      habit: null,
+      pages: [],
+      notes: [],
+      led: true,
+      level: 1,
+      ...more,
+    });
+    const after = async (here, file) => {
+      const text = (one) => (typeof one === 'string' ? one : JSON.stringify(one));
+      const there = device({ [KEY]: text(here) });
+      const part = await partOf(device({ [KEY]: text(file) }));
+      const { apart } = await putDevicePart(await readDevicePart(part, ports(there)), ports(there));
+      const stands = there.all();
+      expect(await putDevicePart(await readDevicePart(part, ports(there)), ports(there))).toEqual({
+        failed: 0,
+        apart,
+      });
+      expect(there.all(), 'a second time changes nothing').toEqual(stands);
+      const aside = there.getItem(`${KEY}.unread.1`);
+      return { book: JSON.parse(there.getItem(KEY)), aside, apart: apart.length };
+    };
+    const longer = book({ pages: [page({ step: 'look', text: '雨が降った' })] });
+    const habit = { when: '朝', where: '机', minutes: 10 };
+    // corrections, an offer taken or a note that the file lacks: this book stays whole, and the file's is laid aside
+    for (const mine of [
+      book({ pages: [page({ looks: [look] })] }),
+      book({ pages: [page({ mends: [{ quote: '雨は', better: '雨が' }] })] }),
+      book({ pages: [page()], notes: [{ form: 1, n: 1, kind: 'written' }] }),
+      book({ pages: [page({ tomorrow: '晴れたら' })] }),
+      book({ pages: [page({ kept: 'a field of a later day' })] }),
+    ])
+      expect(await after(mine, longer)).toEqual({
+        book: mine,
+        aside: JSON.stringify(longer),
+        apart: 1,
+      });
+    // nothing of the kind: the longer page comes, and what this device chose stays chosen
+    expect(await after(book({ pages: [page()], habit, led: false, level: 3 }), longer)).toEqual({
+      book: { ...longer, habit, led: false, level: 3 },
+      aside: null,
+      apart: 0,
+    });
+    // a book only opened takes the file's as it is; a habit is filled in where none is
+    const chosen = { ...longer, habit, led: false, level: 2 };
+    expect((await after(book(), chosen)).book).toEqual(chosen);
+    expect((await after(longer, chosen)).book).toEqual({ ...longer, habit });
+    // the page went on here, with a correction seen since: its older file says nothing new
+    const seen = book({ pages: [page({ step: 'end', looks: [look, look] })] });
+    const unseen = book({ pages: [page({ looks: [{ ...look, tries: [], shown: false }] })] });
+    expect(await after(seen, unseen)).toEqual({ book: seen, aside: null, apart: 0 });
+    expect(await after(unseen, seen)).toEqual({ book: seen, aside: null, apart: 0 });
+    // what the journal cannot read it lays aside itself; so does this, in either place
+    expect(await after('{torn', longer)).toEqual({ book: longer, aside: '{torn', apart: 0 });
+    expect(await after(longer, '{torn')).toEqual({ book: longer, aside: '{torn', apart: 0 });
+  });
+  it('joins two histories of a collection only when one goes on from the other', async () => {
+    const pin = JSON.parse(
+      readFileSync(new URL('../prototypes/corridor/data/fsrs-pin.json', import.meta.url), 'utf8'),
+    );
+    const collection = await fixture();
+    const engine = createEngine(collection, fsrs, pin);
+    const answer = (progress, id, rating) =>
+      engine.grade(progress, engine.queue(progress).next.id, rating, id, 1000);
+    const one = answer(engine.fresh('one'), 'e1', 3);
+    const row = (progress, more) => ({
+      id: collection.id,
+      revision: 4,
+      collection,
+      progress,
+      ...more,
+    });
+    const join = (here, file) => joinCollection(here, file, { engine, mergeEnrichment });
+    const [mine, theirs] = [answer(one, 'e2', 1), answer(one, 'e3', 3)];
+    expect(join(row(mine), row(one))).toEqual(row(mine));
+    expect(join(row(one), row(mine)).progress.events).toEqual(mine.events);
+    expect(() => join(row(mine), row(theirs))).toThrow(/^apart$/u);
+    expect(() => join(row(one), row(one, { collection: { contentDigest: 'other' } }))).toThrow(
+      /^apart$/u,
+    );
+    // explanations: the later ones stand, whichever side has them; two of one number are not to be joined
+    const early = await enrichmentFixture(collection);
+    const late = { ...early, revision: 2, enrichmentHash: 'late' };
+    const both = (here, file) =>
+      join(row(one, { enrichment: here }), row(mine, { enrichment: file }));
+    expect(both(late, early)).toEqual(row(mine, { enrichment: late }));
+    expect(both(early, late)).toEqual(row(mine, { enrichment: late }));
+    expect(both(early, undefined).enrichment).toEqual(early);
+    expect(() => both(early, { ...early, enrichmentHash: 'x' })).toThrow(/^apart$/u);
+  });
   it('gives the record when a store beside it cannot be read, and says so', async () => {
     const broken = { list: async () => Promise.reject(new Error('personal-store-blocked')) };
     const some = await copyOf(device(full()), broken);
@@ -358,12 +458,23 @@ describe('the part of a backup beside the record', () => {
     const say = (counts, left = []) => besideNote({ counts, left }, (_ja, en) => en);
     expect(besideNote(null, (_ja, en) => en)).toBe('Separate deck progress is not included.');
     expect(say({ decks: 0, collections: 0, lookups: 1 })).toBe(
-      'Separate deck progress is not included. Also: 1 look-up. Deck answers and look-ups that are only on this device are kept.',
+      'Separate deck progress is not included. Also: 1 look-up. The newest 500 look-ups of both are kept.',
     );
     expect(say({ decks: 2, collections: 1, lookups: 0 }, ['旅の文'])).toBe(
-      'Also: 2 study decks, 1 collection of your own. Deck answers and look-ups that are only on this device are kept. ' +
+      'Also: 2 study decks, 1 collection of your own. ' +
+        'In your decks and collections, no answer on this device is deleted. ' +
+        'Where the file has deck answers that this device lacks, the deck goes on with the file’s; “Put back an earlier record” in that deck brings this device’s back. ' +
         'Too large to include: 旅の文.',
     );
+    expect(say({ decks: 0, collections: 1, lookups: 0 })).not.toMatch(/Put back|look-ups/u);
+    // the decks' own words for it
+    for (const deck of ['player', 'context-dense'])
+      expect(
+        readFileSync(
+          new URL(`../prototypes/corridor/decks/${deck}/mount.js`, import.meta.url),
+          'utf8',
+        ),
+      ).toMatch(/前の記録に戻す.*Put back an earlier record/u);
   });
   it('says how much could not be kept, keeps what was there, and can be tried again', async () => {
     const here = { 'bunki-cloze:kotoba': ledger('bunki-cloze', 'kotoba', { z: 1 }) };
