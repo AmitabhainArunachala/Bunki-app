@@ -14,8 +14,9 @@ export function hostKanjiDoors(tools) { host = tools; }
 /** Opens the Wall over the screen the learner is on now. A Wall that arrives late does not open over another one.
  * `back` finds the door that was pressed, where a keyboard stands again when the Wall is closed: the menu's gate, or a
  * row of the screen below, which may have been drawn again in the meantime. With `at` it opens over a kanji's own page,
- * with that kanji in its middle. */
-export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
+ * with that kanji in its middle, and when the visit ends `redraw` draws that page anew: the kanji may have been put into
+ * Review on the Wall. */
+export async function openWall({ back = '#bar-gate', at = '', redraw = null, ...own } = {}) {
   const { boot, place, say } = { ...host, ...own };
   const from = place();
   // The first opening fetches the Wall, which takes seconds on a slow line: the press is answered meanwhile.
@@ -26,7 +27,10 @@ export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
   if (line) line.hidden = true;
   if (place() !== from) return;
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
-  wall.open({ at, onWallExit() { document.querySelector(back)?.focus({ preventScroll: true }); } });
+  wall.open({ at, onWallExit() {
+    document.querySelector(back)?.focus({ preventScroll: true });
+    redraw?.(); // it keeps the place and the keyboard where they are now
+  } });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
 }
 
