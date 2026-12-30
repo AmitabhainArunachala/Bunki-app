@@ -322,6 +322,15 @@ async function ladderFacts(page, locator) {
     save: document.querySelector('#mini #mini-take')?.disabled ?? null,
   })) };
 }
+/** After a save the chooser closes itself, a fifth of a second behind the record; a key pressed in between is lost. One
+ * that stays is closed by Escape. */
+async function leaveChooser(page) {
+  const gone = () => !document.getElementById('vocabulary-list-popover');
+  await page.waitForFunction(gone, null, { timeout: 2000 }).catch(async () => {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(gone);
+  });
+}
 async function leaveStage(page) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('mini'));
@@ -951,6 +960,14 @@ const g6ScaleFacts = (page) => page.evaluate(async () => {
     stamp: window.__g6DocumentStamp, scrollY,
   };
 });
+/** The word's own place and height, unchanged for 600 ms. */
+const atRest = (page,index) => page.waitForFunction(i=>{
+  const r=document.querySelector(`#reader .tok[data-index="${i}"]`)?.getBoundingClientRect();if(!r)return false;
+  const seen=`${r.top}|${r.height}`,last=window.__g6Rest;
+  if(!last||last.seen!==seen){window.__g6Rest={seen,since:performance.now()};return false;}
+  if(performance.now()-last.since<600)return false;
+  delete window.__g6Rest;return true;
+},index);
 const g6OriginFacts = (page,index=G6_ORIGIN.index) => page.locator(`#reader .tok[data-index="${index}"]`).evaluate((node) => {
   const clone=node.cloneNode(true);clone.querySelectorAll('rt,rp').forEach(n=>n.remove());
   const rect=node.getBoundingClientRect();
@@ -1031,7 +1048,7 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   assert(occurrence && await occurrence.evaluate(n=>n.isConnected));
   // Ladder · the reading, the English, then the stage: one observed rung per activation, by the same modality
   if(modality!=='touch')await focusWord(page,word);
-  await climbToStage(page,occurrence,()=>modality==='touch'?occurrence.tap():page.keyboard.press('Enter'));
+  await climbToStage(page,occurrence,()=>modality==='touch'?fingerPress(page,word):page.keyboard.press('Enter'));
   await page.locator('#mini .mini-word').waitFor();
   assert.equal((await slipFacts(page)).word,G6_ORIGIN.word);
   // Capture source provenance through the public full-entry route (go owns it).
@@ -1041,7 +1058,8 @@ async function g6OpenOrigin(page, modality,{index=G6_ORIGIN.index,boot=true}={})
   assert.equal((await slipFacts(page)).word,G6_ORIGIN.word);
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.getElementById('mini'));
-  await delay(300);
+  // the word's reading folds away after its box, 0.4 s later in WebKit: its line is measured once it has stood still
+  await atRest(page,index);
   const origin=await g6OriginFacts(page,index);
   assert(origin.scrollY>0 && origin.top>=0 && origin.bottom<=844,`fixture is an actual nonzero visible source line: ${JSON.stringify(origin)}`);
   assert(await occurrence.evaluate(node=>node.isConnected),'preparation retains exact selected occurrence');
@@ -1922,7 +1940,7 @@ async function g6KeptProjection(page,{emit}){
   await page.locator('#vocabulary-list-new').tap();
   await page.locator('#vocabulary-list-name').fill('G6 projection');await page.locator('#vocabulary-list-create').tap();
   await waitForAppRecord(page,r=>r.taken.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word)&&r.lists['G6 projection']?.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word));
-  if(await page.locator('#vocabulary-list-popover').count())await page.keyboard.press('Escape');await leaveStage(page);
+  await leaveChooser(page);await leaveStage(page);
   const saved=await readAppRecordSnapshot(page),row=saved.record.taken.find(n=>n.t==='word'&&n.id===G6_ORIGIN.word);
   for(const [from,to]of [['article','shelf'],['shelf','sky']]){const result=await g6Move(page,{from,to,home,modality:'touch'});assert(result.ok);}
   await page.waitForFunction(id=>[...document.querySelectorAll('#drift-layer .scale-star-kept')].filter(n=>JSON.parse(n.dataset.keptKey)[0]===id).length===1,G6_ORIGIN.word,{timeout:10000});
@@ -1942,7 +1960,7 @@ async function g6KeptProjection(page,{emit}){
   // box's Remove takes it out everywhere). The one membership left is Review: Move… takes the word off the list into Review
   await stage(page,page.locator(`#reader .tok[data-index="${home.origin.index}"]`));await page.locator('#mini-place-move').tap();await page.locator('#vocabulary-list-popover #mini-review').tap();
   await waitForAppRecord(page,r=>!r.lists['G6 projection'].some(n=>n.t==='word'&&n.id===G6_ORIGIN.word)&&r.taken.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word));
-  if(await page.locator('#vocabulary-list-popover').count())await page.keyboard.press('Escape');await leaveStage(page);
+  await leaveChooser(page);await leaveStage(page);
   for(const [from,to]of [['article','shelf'],['shelf','sky']]){const result=await g6Move(page,{from,to,home,modality:'touch'});assert(result.ok);}
   const listOnly=await g6SkyFacts(page),listRecord=await readAppRecordSnapshot(page);
   emit('kept.list-only','a move off the list into Review retains the same point while one membership remains',listOnly.stars.filter(n=>n.key===key).length===1&&listRecord.revision>saved.revision&&!listRecord.record.lists['G6 projection'].some(n=>n.id===G6_ORIGIN.word)&&listRecord.record.taken.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word),{stars:listOnly.stars,savedRevision:saved.revision,listRevision:listRecord.revision});
@@ -1951,7 +1969,7 @@ async function g6KeptProjection(page,{emit}){
   // The box's Remove takes the last membership away; the change waits for native durability.
   await page.locator('#mini-place-remove').tap();
   await waitForAppRecord(page,r=>!r.taken.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word)&&!r.lists['G6 projection'].some(n=>n.t==='word'&&n.id===G6_ORIGIN.word));
-  if(await page.locator('#vocabulary-list-popover').count())await page.keyboard.press('Escape');await leaveStage(page);
+  await leaveChooser(page);await leaveStage(page);
   for(const [from,to]of [['article','shelf'],['shelf','sky']]){const result=await g6Move(page,{from,to,home,modality:'touch'});assert(result.ok);}
   await page.waitForFunction(key=>![...document.querySelectorAll('#drift-layer .scale-star-kept')].some(n=>n.dataset.keptKey===key),key,{timeout:10000});
   const removed=await g6SkyFacts(page),removedRecord=await readAppRecordSnapshot(page);
@@ -2206,7 +2224,7 @@ async function g6StarNearRail(page,{emit,star}){
     // SAVE (2026-11-11): Save asks where the word goes first; Review is picked
     await stage(page,page.locator(`#reader .tok[data-index="${home.origin.index}"]`));await page.locator('#mini-take').tap();await page.locator('#mini #mini-review').tap();
     await waitForAppRecord(page,r=>r.taken.some(n=>n.t==='word'&&n.id===G6_ORIGIN.word));
-    if(await page.locator('#vocabulary-list-popover').count())await page.keyboard.press('Escape');await leaveStage(page);
+    await leaveChooser(page);await leaveStage(page);
     for(const [from,to]of [['article','shelf'],['shelf','sky']]){const moved=await g6Move(page,{from,to,home,modality:'touch'});assert(moved.ok,JSON.stringify(moved.observed));}
     await page.waitForFunction(id=>[...document.querySelectorAll('#drift-layer .scale-star-kept')].some(n=>JSON.parse(n.dataset.keptKey)[0]===id),G6_ORIGIN.word,{timeout:10000});
     spec={keptWord:G6_ORIGIN.word};
@@ -2883,7 +2901,9 @@ try {
       await word.tap(); await delay(300);
       const first = await ladderFacts(page, word);
       await word.tap(); await delay(650);
-      const second = await ladderFacts(page, word);
+      // the line under the word stands empty until the dictionary has answered; what it says then is judged
+      let second = await ladderFacts(page, word);
+      for (let waited = 0; second.english === '' && waited < 5000; waited += 100) { await delay(100); second = await ladderFacts(page, word); }
       check('G3.control.climb', 'the reading, then the English under the word, each observed before the next tap',
         first.reading && !first.english && !first.stages && second.reading && !!second.english && !second.stages, { first, second });
       await word.tap(); await delay(900);
@@ -4793,7 +4813,9 @@ try {
       check('G4.interrupt.wheel', 'a wheel during the writing finishes it at once and the page still scrolls (a Mac window)', trace.some((row) => row.ended === 'input') && (y1 - y0) * wheel.delta > 0, { y0, y1, wheel, trace: trace.slice(-3) });
       // a mouse: the press that finishes the writing still clicks — the word opens its page, Save saves
       await page.keyboard.press('Escape'); await delay(300);
-      await page.evaluate(() => { window.__ink = []; window.scrollTo(0, 0); });
+      // at the top of the page the word stands half under the bookmark bar, which shows now that a place is kept
+      await page.evaluate(() => { window.__ink = []; });
+      await readerWord(page).evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await delay(200);
       await stage(page, readerWord(page));
       await midWriting(page);
@@ -5680,7 +5702,7 @@ try {
         // SAVE (2026-11-11): the page's Save asks first (a drawer under the bar); Review, picked, saves and folds the chooser
         await page.locator('#vocabulary-list-popover.is-drawer #mini-review').tap();
         await page.waitForFunction(() => /Saved/u.test(document.getElementById('sheet-take')?.textContent || ''), null, { timeout: 8000 });
-        if (await page.locator('#vocabulary-list-popover').count()) await page.keyboard.press('Escape');
+        await leaveChooser(page);
         await delay(300);
         const after = await barSaveFacts(page);
         check(`G5.bar-save.${form}.saved`, `${form}: as Saved ✓ it stands the same way, inside its bar and 8 px clear of the screen’s edges`,
