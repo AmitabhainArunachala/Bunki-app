@@ -54,7 +54,7 @@ function app() {
         this.scrollY = y;
       },
     },
-    document: { activeElement: null, getElementById: () => null },
+    document: { activeElement: null, getElementById: () => null, querySelector: () => null },
     wordGlyphMounts: new WeakMap(),
     radicalVisits: createRadicalVisits({}),
     referenceLibrary: null,
@@ -264,6 +264,24 @@ test('a recursive source detour restores its own scale origin and rejects a repl
   assert.equal(c.restoreLearningSourceCaller(caller), false);
   assert.equal(c.S.passageId, 'source-b');
   assert.equal(c.S.scaleVisit, null, 'A replaced learner cannot revive the older origin');
+});
+
+test('from a long sentence card the way back is where its word stood, else where the page stands', () => {
+  const { context: c } = app();
+  c.S.stack = [{ t: 'word', id: '世界' }];
+  const asked = [];
+  const land = (card) => {
+    c.document.querySelector = (selector) => (asked.push(selector), card);
+    c.window.scrollY = 640; // the page after the card has been read to its end
+    const caller = c.learningSourceCaller('source-word');
+    assert.equal(c.restoreLearningSourceCaller(caller), true);
+    return c.window.scrollY;
+  };
+  assert.equal(land({ dataset: { flowScroll: '180' } }), 180, 'The long card kept the place');
+  assert.equal(land({ dataset: { flowScroll: '0' } }), 0, 'The top of the page is a place too');
+  assert.equal(land({ dataset: {} }), 640, 'A card without a kept place changes nothing');
+  assert.equal(land(null), 640, 'No long card is open');
+  assert.deepEqual(new Set(asked), new Set(['#mini[data-flow="document"]']));
 });
 
 test('a queued scale return yields to a newer page action even without a room render', () => {
