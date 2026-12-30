@@ -3,6 +3,10 @@
 Branch `claude/kanji-learn-row`, commit `4176087790`, cut from `claude/kanji-review-card`. `next` had not moved, so there was nothing to
 merge from it; `claude/kanji-scoreboard` (66f8ce888) is merged.
 
+> **Later the same day:** `claude/kanji-review-card` and `claude/kanji-check-repair` are merged in and D02 is true in four runs out of four. It is
+> pinned; the branch ends at `bafa74d5a`. On it I ran lint, format, the walls, the Wall's 130 cases, `kanji-learn-row`, `kanji-wall-door` and
+> `kanji-review-door` (33 of 33), and D01, D02, R10a, R10b, G02, E04 (all true). What follows was written before that.
+
 **Not all green.** R10a, R10b, D01 and G02 are true. D02 works for a learner, but its check is false in most runs, for a reason that
 lies in the check. I stopped that row: it is not pinned. One step of the local loop is red, for reasons that are not this change.
 
