@@ -3201,18 +3201,21 @@ try {
         JSON.stringify(beforeParticleSave.taken) === JSON.stringify(afterParticleSave.taken), { before: beforeParticleSave.taken, after: afterParticleSave.taken });
     });
 
+    // An ordinary word of the example sentence. Not its 年: a word inside a date has no English of its own under it, and on
+    // the page of 月 the date holds the page's word and stays unread, so 年 opens its card at once (2026-12-17)
+    const SENTENCE_WORD = { surface: '官邸', reading: 'かんてい' };
     for (const surface of ['example', 'page']) for (const [mode, name] of [[0, 'off'], [1, 'on-touch'], [2, 'always']]) {
       await walk(`G3-sentence-${surface}-${name}`, async (page) => {
         await openStory(page); await furigana(page, mode);
         const month = page.locator('#reader .tok[data-index="4"]');
         assert.equal(await month.getAttribute('data-prose-label'), '月', 'the authored counting-month fixture stays exact');
         await stage(page, month); await page.locator('#mini .mini-word').tap(); await pageSettled(page);
-        let target = page.locator('#sheet .example-ja .sentence-tok[data-prose-label="年"]').first();
+        let target = page.locator(`#sheet .example-ja .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         await target.waitFor();
         if (surface === 'page') {
           await target.locator('xpath=ancestor::p[contains(@class,"example-ja")][1]').locator('.sent-door').tap();
           await page.locator('#sheet .sent-reader').waitFor(); await delay(350);
-          target = page.locator('#sheet .sent-reader .sentence-tok[data-prose-label="年"]').first();
+          target = page.locator(`#sheet .sent-reader .sentence-tok[data-prose-label="${SENTENCE_WORD.surface}"]`).first();
         }
         await target.scrollIntoViewIfNeeded(); await delay(300);
         const id = `G3.sentence.${surface}.${name}`;
@@ -3224,8 +3227,8 @@ try {
         })) });
         const resting = await state(), parentPage = resting.parentPage;
         check(`${id}.bare`, `${surface}/${name}: actual ruby ink is ${mode === 2 ? 'visible' : 'absent'} before activation outside .reader`,
-          resting.surface === '年' && resting.outsideReader && !resting.stages && resting.reading === (mode === 2) &&
-          (mode === 0 ? resting.annotations.length === 0 : resting.annotations.some(rt => rt.text === 'ねん')), resting);
+          resting.surface === SENTENCE_WORD.surface && resting.outsideReader && !resting.stages && resting.reading === (mode === 2) &&
+          (mode === 0 ? resting.annotations.length === 0 : resting.annotations.some(rt => rt.text === SENTENCE_WORD.reading)), resting);
         // Ladder (John, 10-19): a sentence's word climbs as the reader's does — its reading where it is not already up (off
         // too), then its English under it, then its stage
         await tapSettled(page, target, { pause: 300 });
@@ -3243,15 +3246,15 @@ try {
         await tapSettled(page, target, { pause: 450 });
         const staged = await state();
         check(`${id}.stage`, `${surface}/${name}: one stage retains the occurrence, its reading and its English`,
-          staged.stages === 1 && staged.word === '年' && staged.parentPage === parentPage && staged.reading && !!staged.english, staged);
+          staged.stages === 1 && staged.word === SENTENCE_WORD.surface && staged.parentPage === parentPage && staged.reading && !!staged.english, staged);
         if (staged.stages !== 1) return;
         await page.locator('#mini .mini-word').tap(); await pageSettled(page);
         const full = await pageFacts(page);
-        check(`${id}.page`, 'the sentence word opens its own whole-screen entry', coversViewport(full) && full.headword.startsWith('年'), full);
+        check(`${id}.page`, 'the sentence word opens its own whole-screen entry', coversViewport(full) && full.headword.startsWith(SENTENCE_WORD.surface), full);
         await page.locator('#sheet-back').tap(); await delay(550);
         const returned = await state();
         check(`${id}.return-stage`, 'Back restores the same sentence stage above its original page',
-          returned.stages === 1 && returned.word === '年' && returned.parentPage === parentPage && returned.reading && !!returned.english, returned);
+          returned.stages === 1 && returned.word === SENTENCE_WORD.surface && returned.parentPage === parentPage && returned.reading && !!returned.english, returned);
         await page.keyboard.press('Escape'); await delay(350);
         const gone = await state();
         check(`${id}.clear`, `${surface}/${name}: dismissal ${mode === 2 ? 'keeps always-on ruby' : 'leaves no rendered reading'}, no English, and restores the parent page`,
