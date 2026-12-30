@@ -12,4 +12,4 @@ None yet.
 
 ## Noticed and left alone
 
-None yet.
+- 30 December, 06:27 UTC. The learner walk and the kanji unit tests do not open the kanji finder. I broke it on purpose in a copy, and all of them stayed green. The run adds checks that open the kanji screens. The same gap may exist for other rooms of Bunki; I did not look.
