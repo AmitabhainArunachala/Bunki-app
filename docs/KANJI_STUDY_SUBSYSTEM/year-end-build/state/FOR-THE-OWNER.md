@@ -27,6 +27,16 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    proposal: "due" is said beside the others and not instead of them ("10 in Review, 3 of them due · Learning 4 · Growing 2 · Strong 4"). My assumption until you
    answer: the list lands as the row is written, because the row and the Wall's own colours count that way today, and I change it the day you say so.
 
+   *30 December, 12:20 UTC.* **Settled without you:** your brief says that a number that falls with time needs your go-ahead first, so the list is built the way that
+   needs none. "Due" stands beside the other counts, and learning, growing and strong count every kanji in Review by its step, due or not. A kanji leaves "strong" only by an
+   answer. The row's check asks for exactly this now, and looks at the same learner again thirty days later. Nothing is needed from you.
+
+3. **May the other pages that name a Kanken level take it from the Kanji Wall's list too?** (30 December, 12:15 UTC) Your yes of 11:56 covers the finder and Me. The
+   page of a single kanji, the pages of words and of four-character idioms, and the level lists in the reference library name a level as well, and they read the old
+   list. There 芸 stays 1級, while the Wall says 7級, and so will the finder and Me once row L01 has landed. A learner who opens 芸 from the finder then reads two
+   different levels. My proposal: yes, so that a kanji has one level wherever it is shown. The lists that number the lessons a learner has kept would stay as they
+   are, as with L01. My assumption until you answer: not yet; those pages stay as they are.
+
 ## Drafts that wait for a yes
 
 None yet.
@@ -102,3 +112,5 @@ None yet.
     it reads like a mark for the level. I would take the percentage and the bar away there; nothing asks for them.
   - A kanji that rests is counted as "Learning" and as "in Review" by the Wall, though Review does not ask for it. Statistics and the course say "resting".
 - 30 December, 11:55 UTC. Everything on the Wall was tried in a browser window of a phone's size, with touch. Nobody has tried it on a real phone in this run.
+- 30 December, 12:15 UTC. Older than this run: the SRS Study Room has no Bunki menu, so it is the one room from which there is no way to the Kanji Wall but over
+  Learn.
