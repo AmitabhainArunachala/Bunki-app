@@ -1,6 +1,6 @@
 <!-- The first change of January. Branch: claude/kanji-failing-scripts, head 04166ad84 on 30 December 2026, finished and read by a fresh reader. It adds no unit test file.
 Before it goes up: take in the newest `next`, run the short check with tools/corridor-verifier-contracts.test.mjs, and write the two counts (91,024 and 976) and the four hashes anew if the dictionary or the example files have changed
-since. Then fill the three gaps marked with @@ below. It did not go up on 30 December because numbers pinned in the required check would have turned repairs of the last day red. -->
+since. The short check was green in every part on 04166ad84 with `next` 246be281b under it (30 December, 18:19 to 18:32 UTC; the seven programs took 493 s). Then fill the three gaps marked with @@ below. It did not go up on 30 December because numbers pinned in the required check would have turned repairs of the last day red. -->
 
 ## Why
 

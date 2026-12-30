@@ -1,0 +1,45 @@
+# Things noticed and not repaired
+
+What the two days turned up beside the rows of the scoreboard. Nothing here is urgent, and nothing here loses a learner's
+data. The first group is worth a slice of its own, because a learner meets it on every kanji.
+
+## In the writing studio (`poster/poster-practice.mjs`)
+
+- **The four choices hardly test anything.** Over the 5,214 reading questions of the 2,576 kanji the wrong choices come from
+  only 71 words. あそこ stands in 1,925 of them. In 46 of 100 questions all three wrong choices are among the twelve most
+  frequent, and only in 15 of 100 does one of them begin or end like the right reading. `findReadingDistractors` in
+  `corridor.js` already has a better way for a given word (it looks for words with the same kanji and the same ending); the
+  studio does not hand the word over. That would be a join of what exists.
+- **The writing step often names a reading that the word does not have.** 1,291 kanji get a prompt with a word. In 771 of them
+  the kana asked for is the kanji's own first reading and not the one in the word: 「場＿」（ばあい）の あう, 「上＿」（じょうきょう）の
+  みやこ. For 何 the prompt shows the list's raw "なん; なに".
+- **The sentence after an answer can name another reading than the one shown:** "何（なん） … uses its Kun'yomi 「なに」", and for
+  回る、回す only まわる.
+- **For 回る、回す the right choice stands out**, because it is the only one with a 、. Two other entries with two spellings, 川; 河
+  and 足; 脚, are asked in that form as well.
+- Labels, hints and buttons are in English also when the app is in Japanese. That is row R14 (`claude/kanji-wall-japanese`).
+
+## Around the scoreboard
+
+- **L03 cannot be pinned yet.** Its check asks that no backup holds the practice marks. In January Export begins to write them,
+  and on that day the sentence in the studio changes. The check has to accept both: "not in the backup" while it is so, and the
+  new sentence after it. Repair it in a change of its own, before the one that lets Export write. The paper
+  `docs/migrations/backup-device-part.md`, "First read, then written", step 4, does not name this yet.
+- **G04 belongs before a landing.** When Codex finds nothing it leaves only a summary, and a second reading writes over it. After
+  the landing nobody can show the first one any more. `node scripts/prototype/kanji-checks/G04.mjs <number>` judges a change that
+  is still open.
+- `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
+  the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
+
+## Elsewhere in the app, seen in passing
+
+- **The Speak room can swallow what a learner types** (`speak.js`, `paintStatus`): when the tutor's turn ends while they type,
+  the box is drawn anew and the field loses the cursor. The test `speak-four-voices.test.mjs:695` trips over it now and then
+  (log, 14:09).
+- **Safari's engine can stand still on one article.** The walk `bars-floats-clear` hung in 2 of 309 rounds on `next`, always on
+  the same article. The cause is not found (log, 16:06).
+- The list "New in this build" cannot say "not on this machine". In a browser that draws without a graphics chip the older first
+  screen stays, and what is new on the newer one is not there.
+- In a window lower than about 660 pixels (a small phone's browser with its bars showing, or a phone held sideways) the column on
+  the first screen is longer than its place and scrolls. 表 can lie below its edge there; the menu still leads to the Wall. It was
+  so before this build.

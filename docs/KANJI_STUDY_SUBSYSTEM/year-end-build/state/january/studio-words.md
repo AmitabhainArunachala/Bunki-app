@@ -1,7 +1,7 @@
 # Two words that the writing studio still judges wrongly
 
-This page counts only if the change is not in `next` by the evening of 30 December 2026. It is finished on the branch
-`claude/kanji-studio-words` (ce378fecc, on top of #408).
+This page counts only if #412 is not in `next` by the evening of 30 December 2026. It is finished there (90c97c0bb, branch
+`claude/kanji-studio-words`), and its text says more than this page.
 
 Devin found it on #408 (`poster-practice.mjs`, line 148). Of the 8,330 words in the app's list with a reading, two are taken
 wrongly:
