@@ -463,6 +463,82 @@ for (const engine of engines) {
       return { tap };
     }
 
+    // The turned card of the daily review is drawn again when its word's example sentences arrive. That drawing used to
+    // replace the four answers between press and release, and the answer was lost: nothing stored, the card still there
+    // (mouse and space bar, Chromium and WebKit, 2026-12-30). A press that brings no click stores nothing, and the
+    // sentences still come.
+    let at;
+    const mouse = { down: (page) => page.mouse.down(), up: (page) => page.mouse.up() };
+    for (const [how, { down, up, stored = [['word:職業', 3]] }] of Object.entries({
+      mouse,
+      'space bar': {
+        down: (page) => page.keyboard.down('Space'),
+        up: (page) => page.keyboard.up('Space'),
+      },
+      'mouse, twice': {
+        ...mouse,
+        up: (page) => page.mouse.up().then(() => page.mouse.click(...at)),
+      },
+      'mouse, let go beside it': {
+        ...mouse,
+        up: (page) => page.mouse.move(5, 500).then(() => page.mouse.up()),
+        stored: [],
+      },
+      // a menu may keep the release to itself: the page never hears that the press is over
+      'right button, never let go': {
+        down: (page) => page.mouse.down({ button: 'right' }),
+        up: () => {},
+        stored: [],
+      },
+    })) {
+      test(`an answer pressed in Review while the example sentences arrive: ${stored.length ? 'stored once' : 'nothing stored'} · ${how}`, async () => {
+        const { context, page } = await learner();
+        let arrive;
+        const held = new Promise((resolve) => {
+          arrive = resolve;
+        });
+        try {
+          await page.goto(`${origin}/?read=bunki-essay-n1-city&word=職業&ui=en`);
+          await page.locator('#sheet-take').click();
+          await page.locator('.save-place.is-review:visible, #mini-review:visible').first().click();
+          await waitForAppRecord(page, (r) => r.taken.some((row) => row.id === '職業'));
+          await page.route(/\/data\/proprietary_safe\/examples\//, async (route) => {
+            await held;
+            await route.fallback();
+          });
+          await page.goto(`${origin}/?entry=shelf&ui=en`);
+          await page.locator('#tab-today').click();
+          await page.locator('#review-start').click();
+          await page.locator('#reveal').click();
+          const good = page.locator('.grade-row .g-good');
+          await good.focus();
+          const box = await good.boundingBox();
+          at = [box.x + box.width / 2, box.y + box.height / 2];
+          await page.mouse.move(...at);
+          const pressed = await good.elementHandle();
+          await down(page);
+          const examples = page.waitForResponse(/\/data\/proprietary_safe\/examples\/s-\d+\.json/);
+          arrive();
+          await (await examples).finished();
+          await page.waitForTimeout(300);
+          await up(page);
+          if (stored.length)
+            await waitForAppRecord(page, (r) => r.revlog.length > 0, {
+              timeout: 5000,
+              description: 'the answer pressed while the sentences arrived',
+            });
+          // the drawing waits for a press 3.2 s at most, however long it is held
+          else
+            await page.waitForFunction((button) => !button.isConnected, pressed, { timeout: 6000 });
+          await page.waitForTimeout(900);
+          const { revlog } = await waitForAppRecord(page, () => true);
+          expect(revlog.map(([, id, rating]) => [id, rating])).toEqual(stored);
+        } finally {
+          await context.close();
+        }
+      }, 30000);
+    }
+
     /** How long the app takes to answer one press, timed inside the page: from the press reaching the page (its first
      * pointerdown) until what it should bring is there, either drawn (`drawn`: the first frame that shows it) or durable
      * (`record`: the first committed write of the learner record that holds it). The five-second bound is on the app, so
