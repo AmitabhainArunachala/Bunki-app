@@ -537,7 +537,18 @@ describe('one backup holds everything a learner does', () => {
     await alert.waitFor();
     assert.match(await alert.textContent(), /A backup was imported/u);
     await other.locator('#srs-study-room button', { hasText: 'Try opening again' }).click();
-    await answerIn(other, await roomFrame(other));
+    const reopened = await roomFrame(other);
+    // and it is still Bunki's own room: the voice switch and the language stay the ones Bunki has
+    const voice = () => other.evaluate(() => localStorage.getItem('kairo-voice-by-itself-v2'));
+    assert.notEqual(await voice(), 'on');
+    const bound = await other.evaluate(() => {
+      const { bunkiStudyPort: port } = document.querySelector('[data-study-room-frame]');
+      port.voiceOnReveal?.write(true);
+      return [port.voiceOnReveal?.read(), port.language?.read()];
+    });
+    assert.deepEqual(bound, [true, 'en']);
+    assert.equal(await voice(), 'on', 'a change made in the room is Bunki’s own');
+    await answerIn(other, reopened);
     const now = await roomAnswers(other);
     assert.deepEqual([now.length, now.includes(first)], [2, true]);
 
