@@ -40668,6 +40668,8 @@ function posterHost() {
   return {
     loadRadicalIndex, openRadical: radicalVisits.openRadical,
     loadKanjiStructure,
+    openWritingRoom: (ch) => openStrokePage(ch),
+    sky: () => window.__SKY__, // asked anew each time: it starts late and can be given back
     learnerLevel, // M10: the level slider moves the Wall too
     getAllKanji() {
       const index = kanjiReferenceRows()?.classical;

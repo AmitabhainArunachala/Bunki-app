@@ -46,8 +46,7 @@ any file of the ring of modules that import the main file.
 
 ## The port
 
-`posterHost()` in `corridor.js` gives the Wall these 16 methods. The Wall asks for nothing else, except at the places
-named below.
+`posterHost()` in `corridor.js` gives the Wall these 18 methods. The Wall asks for nothing else.
 
 | Method                   | What the module gets from it                                                                 |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
@@ -67,13 +66,13 @@ named below.
 | `lightStarInFsrs`        | Saves a kanji and starts its card, by the same way as every other Save. The only one writing |
 | `openEntry`              | Opens the page of a kanji or a word                                                          |
 | `openLivingWorld`        | Opens the Living World on a kanji or a word                                                  |
+| `openWritingRoom`        | Opens the quiet writing room on a kanji. The room has a step back of its own                 |
+| `sky`                    | The sky, or nothing where there is none now. The Wall asks anew each time                    |
 
 ## What crosses the boundary today
 
-- `poster/poster-app.mjs` loads `corridor.js` itself, late, to open the writing room (row W01 of the scoreboard).
-- The same file reads the sky's global name, `window.__SKY__`, at six places (row W02).
-
-Both are to go through the port. Then the Wall can stand in a page of its own.
+Nothing that is known. Until 30 December 2026 `poster/poster-app.mjs` loaded `corridor.js` itself to open the writing room
+(row W01 of the scoreboard) and read the sky's global name at six places (row W02). Both go through the port now.
 
 ## How this paper stays true
 

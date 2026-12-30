@@ -1,0 +1,8 @@
+{
+  "row": "W04",
+  "surface": "The Wall as a whole.",
+  "data": "The data the Wall's tests always used.",
+  "action": "Nothing changes for a learner. Every case that was written for the Wall before still stands and passes.",
+  "record": "Nothing is written.",
+  "test": "The 15 files tools/poster-*.test.mjs, tools/musts.test.mjs, tools/level-window.test.mjs and scripts/ci/poster-rails.node.mjs, run by scripts/prototype/kanji-checks/W04.mjs"
+}

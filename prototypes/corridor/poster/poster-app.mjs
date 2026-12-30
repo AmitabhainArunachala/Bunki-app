@@ -976,7 +976,7 @@ export async function mountKanjiPoster(host) {
         root.classList.remove('is-hidden');
         state.open = true;
         document.documentElement.setAttribute('data-poster-open','1');
-        window.__SKY__?.setPaused?.(true);
+        host.sky?.()?.setPaused?.(true);
         canvasEngine.setPaused(false);
         canvasEngine.resize();
         renderPoster({animate:false, autoFit:false, syncRecord:true});
@@ -1070,7 +1070,7 @@ export async function mountKanjiPoster(host) {
   function trySkyVisit(kind, payload, reading) {
     const english = document.body.classList.contains('ui-bi');
     // over another screen of Bunki the sky is not in sight, so there is nothing to fly to
-    const api = state.homeView === 'drift' ? window.__SKY__ : null;
+    const api = state.homeView === 'drift' ? host.sky?.() : null;
     const openFn = kind === 'word' ? api?.openWord : api?.openKanji;
     if (typeof openFn !== 'function') {
       setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。壁はそのままです。');
@@ -1112,16 +1112,12 @@ export async function mountKanjiPoster(host) {
     return false;
   }
 
-  // Direct bridge to Bunki's native Quiet Writing Room (corridor.js openStrokePage!)
-  async function openBrushStudio(ch) {
+  // Bunki's own Quiet Writing Room, through the port. It keeps a Back entry of its own.
+  function openBrushStudio(ch) {
     if (!ch) return;
     captureWallSnapshot();
     try {
-      const mod = await import('../corridor.js');
-      if (typeof mod.openStrokePage === 'function') {
-        // Call without bogus null historyEntry so corridor.js pushes its real same-URL Back sentinel!
-        mod.openStrokePage(ch);
-      }
+      host.openWritingRoom(ch);
     } catch {
       strokeBox.replay();
     }
@@ -2898,7 +2894,7 @@ export async function mountKanjiPoster(host) {
     skyBtn.className = 'kp-wf-btn kp-wf-sky';
     skyBtn.dataset.act = 'open-word-in-sky';
     skyBtn.textContent = english ? 'Open in Sky' : '宙で開く';
-    skyBtn.disabled = state.homeView !== 'drift' || typeof window.__SKY__?.openWord !== 'function';
+    skyBtn.disabled = state.homeView !== 'drift' || typeof host.sky?.()?.openWord !== 'function';
     skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
     const pageBtn = document.createElement('button');
     pageBtn.type = 'button';
@@ -3281,7 +3277,7 @@ export async function mountKanjiPoster(host) {
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
-      skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof window.__SKY__?.openKanji !== 'function';
+      skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof host.sky?.()?.openKanji !== 'function';
       skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
       skyBtn.style.opacity = skyBtn.disabled ? '0.45' : '';
       skyBtn.title = skyBtn.disabled ? 'Sky is unavailable for this entry' : 'Fly to this kanji in Bunki Living Sky';
@@ -4266,7 +4262,7 @@ export async function mountKanjiPoster(host) {
     }
     root.classList.remove('is-hidden');
     document.documentElement.setAttribute('data-poster-open', '1');
-    if (window.__SKY__?.setPaused) window.__SKY__.setPaused(true);
+    host.sky?.()?.setPaused?.(true);
 
     // Unpause canvas engine ONLY now (0 hidden ticks before open!)
     canvasEngine.setPaused(false);
@@ -4337,7 +4333,7 @@ export async function mountKanjiPoster(host) {
     clearAcHits();
     root.classList.add('is-hidden');
     document.documentElement.removeAttribute('data-poster-open');
-    if (window.__SKY__?.setPaused) window.__SKY__.setPaused(false);
+    host.sky?.()?.setPaused?.(false);
   }
 
   window.addEventListener('bunki:open-poster', (e) => {

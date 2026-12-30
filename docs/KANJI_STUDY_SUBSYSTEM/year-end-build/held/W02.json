@@ -1,0 +1,8 @@
+{
+  "row": "W02",
+  "surface": "No screen of its own: \"Open in Sky\" on a kanji or a word of the Wall, and the sky that rests while the Wall is open.",
+  "data": "None. The Wall asks the port for the sky each time, because it starts late and can be given back.",
+  "action": "Nothing changes for a learner. Without a sky the buttons are hidden, as before.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/W02.mjs and tools/poster-visit.test.mjs"
+}

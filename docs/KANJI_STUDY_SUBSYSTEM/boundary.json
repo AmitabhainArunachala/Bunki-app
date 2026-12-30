@@ -54,6 +54,8 @@
     "loadRadicalIndex",
     "openRadical",
     "loadKanjiStructure",
+    "openWritingRoom",
+    "sky",
     "learnerLevel",
     "getAllKanji",
     "getRadInfo",
