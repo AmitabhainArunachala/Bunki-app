@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   mkdirSync,
@@ -255,7 +255,19 @@ function receiptRun(Reporter, framework, mode) {
       });
       r.onTestRunStart([{ moduleId: file }]);
       r.onTestModuleCollected({ moduleId: file, children: { allTests: () => [t] } });
-      if (mode !== 'missing') r.onTestCaseResult(t);
+      if (mode === 'failure') {
+        // Check the planted failure's exact diagnostic here so it cannot be mistaken for a CI failure.
+        const diagnostic = mock.method(globalThis.console, 'error', () => {});
+        try {
+          r.onTestCaseResult(t);
+          assert.deepEqual(
+            diagnostic.mock.calls.map((call) => call.arguments),
+            [['FAIL Vitest suite one']],
+          );
+        } finally {
+          diagnostic.mock.restore();
+        }
+      } else if (mode !== 'missing') r.onTestCaseResult(t);
       if (mode === 'duplicate') r.onTestCaseResult(t);
       r.onTestRunEnd([{ ok: () => true }], [], 'passed');
     }
