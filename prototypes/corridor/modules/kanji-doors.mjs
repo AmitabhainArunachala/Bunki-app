@@ -1,4 +1,4 @@
-/* global clearTimeout, document, setTimeout */
+/* global clearTimeout, document, queueMicrotask, setTimeout */
 /** The doors that lead from Bunki's own screens into the kanji module, and what a kanji sitting says when it is over.
  *
  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
@@ -17,7 +17,7 @@ export function hostKanjiDoors(tools) { host = tools; }
  * row of the screen below, which may have been drawn again in the meantime. With `at` it opens over a kanji's own page,
  * with that kanji in its middle. When the visit ends that page stands as it was left, its folds and its place, and its Save
  * says what is true now: the kanji may have been put into Review on the Wall. */
-export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
+export async function openWall({ back = '#bar-gate, #ginga-symbol', at = '', ...own } = {}) {
   const { boot, place, refresh, say } = { ...host, ...own };
   const from = place();
   // The first opening fetches the Wall, which takes seconds on a slow line: the press is answered meanwhile.
@@ -28,10 +28,12 @@ export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
   if (line) line.hidden = true;
   if (place() !== from) return;
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
-  wall.open({ at, onWallExit() {
+  // The keyboard stands on the door again, as when a menu is closed. What the Wall covered is out of reach until the page
+  // has heard that it is gone, which is the next thing that happens.
+  wall.open({ at, onWallExit: () => queueMicrotask(() => {
     document.querySelector(back)?.focus({ preventScroll: true });
     if (at) refresh();
-  } });
+  }) });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
 }
 
