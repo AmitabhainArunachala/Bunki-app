@@ -997,10 +997,17 @@ try {
       assert.equal(await page.locator('main .mock-review-mark, main .status-chip, main .exam-review-reason').count(), 0);
       const text = await page.locator('main').innerText();
       assert.doesNotMatch(text, /Made by AI|AI作成|not yet checked|checked by a person|未確認|人の確認|unreviewed/iu);
-      assert.match(text, /No listening and no time limit\./u);
+      assert.equal(await page.locator('main h1.view-title + p.gloss').innerText(),
+        'Short sets of vocabulary, grammar and reading questions. No listening, no time limit.');
     };
     await assertIntro();
     const introRecord = await readAppRecord(page);
+    const intro = page.locator('main h1.view-title + p.gloss');
+    const original = await intro.innerText();
+    await intro.evaluate(node => { node.textContent = node.textContent.replace('no time limit', 'a time limit'); });
+    await assert.rejects(assertIntro, { name: 'AssertionError' }, 'intro must reject a false time limit');
+    await intro.evaluate((node, text) => { node.textContent = text; }, original);
+    await assertIntro();
     for (const mutation of ['chip-on-page', 'reason-line', 'chip-on-row']) {
       await page.evaluate(mutation => {
         const control = document.createElement('span');
