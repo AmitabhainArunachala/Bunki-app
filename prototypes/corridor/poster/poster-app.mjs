@@ -2246,10 +2246,10 @@ export async function mountKanjiPoster(host) {
       row.innerHTML = `
         <span class="kp-level-name" lang="ja">${id}</span>
         <span class="kp-pop-item-col">
-          <span>${said(`${of('total')} kanji · ${of('review')} in Review`, `${of('total')}字・復習中 ${of('review')}`)}</span>
+          <span>${said(`${of('total')} kanji · ${of('review')} in Review, ${of('due')} due`, `${of('total')}字・復習中 ${of('review')}・復習の時期 ${of('due')}`)}</span>
           <span class="kp-level-tiers">${said(
-            `<span>Due ${of('due')}</span> <span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
-            `<span>復習の時期 ${of('due')}</span> <span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
+            `<span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
+            `<span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
           )}</span>
         </span>
       `;

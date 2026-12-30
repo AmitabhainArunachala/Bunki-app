@@ -1205,6 +1205,10 @@ export function buildPosterData(host) {
         const reps = Number(kRec?.reps || 0); // NEVER fabricate reps = 1 when kRec is absent!
         const stability = Number(kRec?.stability || days || 0);
 
+        // The step this kanji stands on. It keeps it when its day comes, so no count of the steps falls with time alone.
+        const step = suspended ? 'learning'
+          : days >= 21 || stability >= 21 ? 'mastered'
+          : days >= 4 || stability >= 4 ? 'growing' : 'learning';
         let status = 'learning';
         let score = reps > 0 ? 28 : 16;
         let detail = reps > 0
@@ -1222,12 +1226,12 @@ export function buildPosterData(host) {
           score = Math.min(70, 25 + Math.round(Math.min(stability, 20) * 2));
           detail = `Due for review now (${reps} rep${reps === 1 ? '' : 's'})`;
           detailJa = `いま復習の時です（${reps}回）`;
-        } else if (days >= 21 || stability >= 21) {
+        } else if (step === 'mastered') {
           status = 'mastered';
           score = Math.min(100, 82 + Math.round(Math.min(days, 90) * 0.2));
           detail = `Strong memory · next in ${days}d`;
           detailJa = `よく覚えています・次は${days}日後`;
-        } else if (days >= 4 || stability >= 4) {
+        } else if (step === 'growing') {
           status = 'growing';
           score = Math.min(80, 48 + Math.round(days * 1.5));
           detail = `Growing · next in ${days}d`;
@@ -1235,7 +1239,7 @@ export function buildPosterData(host) {
         }
 
         const tierKey = status === 'paused' ? 'learning' : status;
-        it.kanjiStudy = { enrolled: true, status, isServableDue, reps, stability, days, score, canEnroll, detail, detailJa };
+        it.kanjiStudy = { enrolled: true, status, step, isServableDue, reps, stability, days, score, canEnroll, detail, detailJa };
         it.srsTier = tierKey;
         it.srsTierMeta = tierById[tierKey];
         it.srsScore = score;
@@ -1349,8 +1353,9 @@ export function buildPosterData(host) {
     return counts;
   }
 
-  /** For each level how many kanji it has, how many of them are in Review, and in which of the Wall's tiers those stand.
-   * It only counts what syncSrs has sorted, and holds no opinion about a level. */
+  /** For each level how many kanji it has, how many of them are in Review, on which step those stand (the three steps
+   * together are the number in Review), and how many of them are due now. It only counts what syncSrs has sorted, and
+   * holds no opinion about a level. */
   function levelCounts() {
     const counts = new Map(KANKEN_LEVELS.map(({ id }) => [id, { total: 0, review: 0, due: 0, learning: 0, growing: 0, mastered: 0 }]));
     for (const it of items) {
@@ -1359,7 +1364,8 @@ export function buildPosterData(host) {
       level.total += 1;
       if (!it.kanjiStudy?.enrolled) continue;
       level.review += 1;
-      level[it.srsTier] += 1;
+      level[it.kanjiStudy.step] += 1;
+      if (it.srsTier === 'due') level.due += 1;
     }
     return KANKEN_LEVELS.map(({ id, label }) => {
       const { mastered, ...rest } = counts.get(id);
