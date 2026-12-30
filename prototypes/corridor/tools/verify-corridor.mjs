@@ -1680,7 +1680,7 @@ async function main() {
   await tap(page, lexical);
   await page.waitForSelector('#sheet[data-node="word:開催"]');
   await waitForFiniteMotion(page, '#sheet');
-  await tap(page, '#sheet-close');
+  await tap(page, await entryCloseSelector(page));
   await page.waitForSelector('#sheet', { state: 'detached' });
   if (await page.locator('#mini').count()) {
     await page.keyboard.press('Escape');
