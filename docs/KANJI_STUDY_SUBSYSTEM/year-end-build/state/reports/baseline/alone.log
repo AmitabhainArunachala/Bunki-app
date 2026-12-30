@@ -1,0 +1,25 @@
+== R08 alone, pass 1, load 12.95, steal ticks 945
+false     R08   rare-kanji-one-answer · the Wall leaves out かたむく・ほのめく of 仄; the Wall leaves out よる of 仍; the finder does not find 丐 by "かい", 丐 by "こう", 仄 by "そく" (4 differences) (14.4 s)
+== R16 alone, pass 1, load 10.99, steal ticks 960
+false     R16   writing-room-back-in-one-step · after its own Back in the writing room opened from the Wall a writing room still stands (39.6 s)
+== L03 alone, pass 1, load 6.32, steal ticks 988
+false     L03   marks-stay-here-line · no sentence in Japanese says where the marks are kept; no sentence in English says where the marks are kept (6.7 s)
+== A01 alone, pass 1, load 6.30, steal ticks 997
+false     A01   kanji-address-opens-the-door · ?room=kanji opens no Wall; it leads to "drift" (13.6 s)
+== A02 alone, pass 1, load 5.35, steal ticks 1015
+false     A02   address-keeps-its-place · ?room=kanji opens no Wall; it leads to "drift", so there is no place to keep (13.5 s)
+== M01 alone, pass 1, load 4.53, steal ticks 1028
+false     M01   writing-room-page-moves-out · 2 of the 2 declarations of the page of the writing room are in corridor.js, 448 lines from line 41831 on; the room is the ground's in all 5 views of three kanji (4.6 s)
+== R08 alone, pass 2, load 4.73, steal ticks 1031
+false     R08   rare-kanji-one-answer · the Wall leaves out かたむく・ほのめく of 仄; the Wall leaves out よる of 仍; the finder does not find 丐 by "かい", 丐 by "こう", 仄 by "そく" (4 differences) (13.8 s)
+== R16 alone, pass 2, load 4.36, steal ticks 1045
+false     R16   writing-room-back-in-one-step · after its own Back in the writing room opened from the Wall a writing room still stands (25.4 s)
+== L03 alone, pass 2, load 3.32, steal ticks 1057
+false     L03   marks-stay-here-line · no sentence in Japanese says where the marks are kept; no sentence in English says where the marks are kept (6.4 s)
+== A01 alone, pass 2, load 4.02, steal ticks 1061
+false     A01   kanji-address-opens-the-door · ?room=kanji opens no Wall; it leads to "drift" (13.5 s)
+== A02 alone, pass 2, load 3.49, steal ticks 1071
+false     A02   address-keeps-its-place · ?room=kanji opens no Wall; it leads to "drift", so there is no place to keep (13.5 s)
+== M01 alone, pass 2, load 3.74, steal ticks 1079
+false     M01   writing-room-page-moves-out · 2 of the 2 declarations of the page of the writing room are in corridor.js, 448 lines from line 41831 on; the room is the ground's in all 5 views of three kanji (4.6 s)
+== end, steal ticks 1083
