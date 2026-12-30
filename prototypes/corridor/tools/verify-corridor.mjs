@@ -1894,34 +1894,34 @@ async function main() {
       node: s.dataset.node,
       glyph: s.querySelector('.hero-glyph')?.textContent ?? '',
       name: s.querySelector('.hero-mean')?.textContent ?? '',
-      family: document.querySelectorAll('#sheet .chip').length,
+      family: document.querySelectorAll('#sheet .radical-grid .cat-cell[data-kanji]').length,
       heading: [...s.querySelectorAll('.eyebrow')].map((t) => t.textContent).join(' | '),
     };
   })()`);
+  // M6 (2026-12): a part that is itself a classical radical opens that radical's page, any other part its own; both are
+  // drawn by one hand (renderRadicalPage) and show their kanji as cells
+  const onRadicalPage = /^(?:radical:|catalog:classical-radical:)/u.test(radicalPage.node);
   check('kanji → radical lands on a real radical page with a family',
-    radicalPage.node.startsWith('radical:') && radicalPage.family > 1,
-    `${radicalPage.glyph}（${radicalPage.name}） ${radicalPage.heading}`);
+    onRadicalPage && radicalPage.family > 1,
+    `${radicalPage.node} · ${radicalPage.family} kanji · ${radicalPage.heading}`);
   hops.push(radicalPage.node);
   await shoot(page, shotsDir, '04b-radical-page');
   report.steps.push({ step: 4.1, name: 'radical', shot: '04b-radical-page.png', radicalPage });
 
   // radical → back out to another kanji that uses it
   const markFamilyChip = async () => page.evaluate(original => {
-    const heads = [...document.querySelectorAll('#sheet .eyebrow')];
-    const h = heads.find((x) => x.textContent.startsWith('kanji that contain this part'));
-    if (!h) return 0;
-    const chips = [...(h.nextElementSibling?.querySelectorAll('.chip') ?? [])];
-    const pick = chips.find(chip => !chip.textContent.includes(original));
+    const cells = [...document.querySelectorAll('#sheet .radical-grid .cat-cell[data-kanji]')];
+    const pick = cells.find((cell) => cell.dataset.kanji !== original);
     if (!pick) return 0;
     pick.dataset.probe = 'familychip';
     return 1;
   }, kanjiPage.glyph);
   if (await markFamilyChip()) {
-    await tap(page, '#sheet .chip[data-probe="familychip"]');
+    await tap(page, '#sheet [data-probe="familychip"]');
     await page.waitForTimeout(160);
   }
   hops.push(await nodeNow());
-  check('radical → another kanji that uses it', radicalPage.node.startsWith('radical:') &&
+  check('radical → another kanji that uses it', onRadicalPage &&
     (await nodeNow()).startsWith('kanji:') && (await nodeNow()) !== kanjiPage.node, await nodeNow());
   await shoot(page, shotsDir, '04c-radical-to-kanji');
   report.hops = hops;
