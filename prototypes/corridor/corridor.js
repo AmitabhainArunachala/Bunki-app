@@ -43485,9 +43485,9 @@ function schedulePagePrebuild(node, anchor) {
   if (!node || !anchor || !layerPathFor()) return;
   let settle = null;
   pagePrebuildSettled = new Promise((done) => { settle = done; });
-  const cancel = whenIdle(() => {
-    pagePrebuildCancel = null;
-    try { prebuildPage(node, anchor); } finally { settle(); }
+  const cancel = whenIdle(async () => {
+    pagePrebuildCancel = null; // a word still travelling is waited for: on a slow device the page was never built
+    try { while (pageTransition) await pageTransition.done; prebuildPage(node, anchor); } finally { settle(); }
   }, { after: PREBUILD_AFTER_MS });
   pagePrebuildCancel = () => { cancel(); settle(); };
 }

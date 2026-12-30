@@ -1280,6 +1280,45 @@ describe('the strip on a phone', () => {
   );
 });
 
+describe('the page built before the tap', () => {
+  it('is ready also when the word is still on its way to its card, as on a slow phone', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    try {
+      await context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        window.localStorage.setItem('kairo-word-ladder-demo-v1', '1');
+        // the word travels for 1.2 s: past the moment its page is due to be built
+        const { animate } = window.Element.prototype;
+        window.Element.prototype.animate = function (frames, options) {
+          const slow = options?.id === 'kairo-cut' ? { ...options, duration: 1200 } : options;
+          return animate.call(this, frames, slow);
+        };
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30000);
+      await page.goto(`${origin}/index.html?read=bunki-read-n2-japan-us-chip-fab`);
+      const word = page.locator('#reader .tok[data-prose-label="運営"]').first();
+      await word.waitFor();
+      await page.waitForTimeout(900);
+      for (let tap = 0; tap < 3 && !(await page.locator('#mini').count()); tap += 1) {
+        await word.tap();
+        await page.waitForTimeout(500);
+      }
+      await page.waitForSelector('.cut-word', { state: 'detached' });
+      await page.waitForTimeout(1000);
+      await page.locator('#mini .mini-word').tap();
+      await page.waitForSelector('#sheet');
+      expect(await page.locator('#sheet').getAttribute('data-built')).toBe('ahead');
+    } finally {
+      await context.close();
+    }
+  }, 60000);
+});
+
 describe('the slip that asks where a held word goes, on a phone', () => {
   const STORY = 'bunki-read-n2-japan-us-chip-fab';
   const onTouch = async ({ width, height = 844, address = `read=${STORY}` }, use) => {
