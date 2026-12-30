@@ -162,7 +162,7 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     due: { kept: true, started: true, servableDue: true, srs: card(60, -1) },
     dueGrowing: { kept: true, started: true, servableDue: true, srs: card(8, -1) },
     dueLearning: { kept: true, started: true, servableDue: true, srs: card(1, -1) },
-    // in Review and never answered, and resting: both stand among those that are being learned
+    // in Review and never answered: it is being learned. At rest: it keeps the step it has reached, and is never due
     fresh: { kept: true, started: true, servableDue: false, srs: null },
     resting: { kept: true, started: true, servableDue: true, suspended: true, srs: card(60, -1) },
     // saved but not started, and never met: in no count but the total
@@ -174,7 +174,7 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     dueGrowing: 'growing',
     dueLearning: 'learning',
     fresh: 'learning',
-    resting: 'learning',
+    resting: 'strong',
     saved: null,
     none: null,
   };

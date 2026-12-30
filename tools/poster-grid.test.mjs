@@ -248,6 +248,24 @@ test('from afar a tap in the thin gap between two kanji comes nearer too, and on
   assert.equal(other.cam.zoom, 0.32);
 });
 
+test('between two kanji that can be read no tap is lost: it opens the nearest, and one beside the sheet opens none', () => {
+  // the kanji stand 30 apart and are 28 wide: every place on the way from one to the next
+  for (const zoom of [0.97, 1.6])
+    for (let step = 0; step <= 30; step += 0.5) {
+      const { cam, opened, place, press } = sheet({ zoom });
+      const [x, y] = place('七');
+      press(x + step * zoom, y);
+      assert.equal(opened.length, 1, `${step} of 30 at ${zoom}`);
+      if (step < 14) assert.deepEqual(opened, ['七']);
+      if (step > 16) assert.deepEqual(opened, ['三']);
+      assert.equal(cam.zoom, zoom);
+    }
+  const { opened, place, press } = sheet({ zoom: 0.97 });
+  const [x, y] = place('一');
+  press(x - 17 * 0.97, y);
+  assert.deepEqual(opened, []);
+});
+
 test('a kanji that can be read opens at the first tap, and nothing moves', () => {
   const { cam, opened, place, press } = sheet({ zoom: 0.97 });
   press(...place('上'));

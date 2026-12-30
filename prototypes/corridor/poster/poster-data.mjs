@@ -1205,9 +1205,9 @@ export function buildPosterData(host) {
         const reps = Number(kRec?.reps || 0); // NEVER fabricate reps = 1 when kRec is absent!
         const stability = Number(kRec?.stability || days || 0);
 
-        // The step this kanji stands on. It keeps it when its day comes, so no count of the steps falls with time alone.
-        const step = suspended ? 'learning'
-          : days >= 21 || stability >= 21 ? 'mastered'
+        // The step this kanji has reached. It keeps it when its day comes and when it is at rest, so no count of the
+        // steps falls with time alone, and rest does not move a kanji.
+        const step = days >= 21 || stability >= 21 ? 'mastered'
           : days >= 4 || stability >= 4 ? 'growing' : 'learning';
         let status = 'learning';
         let score = reps > 0 ? 28 : 16;
