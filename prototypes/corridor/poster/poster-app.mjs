@@ -192,6 +192,22 @@ function ensureCss() {
   });
 }
 
+// What the search box can look for; the learner chooses at "All ▾" beside it.
+const SEARCH_MODES = [
+  { id: 'all',     short: 'All',     label: 'Search Everything',       sub: 'Meaning, reading, word, kanji, SKIP or KKLD #', ph: 'Search', tab: null,
+    shortJa: 'すべて', labelJa: 'すべてから探す', subJa: '意味・読み・ことば・番号など', phJa: '検索' },
+  { id: 'kkld',    short: 'KKLD #',  label: 'Kodansha KKLD Number',    sub: 'Type any number #1–#3002 (e.g. 439 → 情)',     ph: 'Type KKLD # (e.g. 439, 1708, 3001)…',          tab: 'kkld',
+    shortJa: 'KKLD', labelJa: '講談社KKLDの番号', subJa: '1から3002までの番号（例：439 → 情）', phJa: 'KKLD番号（例：439）' },
+  { id: 'skip',    short: 'SKIP',    label: 'SKIP Code (Visual Split)',sub: 'Type pattern-strokes (e.g. 1-5-5 or 2-3-9)',   ph: 'Type SKIP code (e.g. 1-5-5, 2-3-9, 1-3-8)…',   tab: 'skip',
+    shortJa: 'SKIP', labelJa: 'SKIPコード（字の形）', subJa: '形と画数（例：1-5-5、2-3-9）', phJa: 'SKIP（例：1-5-5）' },
+  { id: 'radical', short: 'Radical', label: '214 Radicals (部首)',      sub: 'Search hen/ben names (tehen, sanzui, water)',  ph: 'Type radical (tehen, sanzui, 扌, water)…',     tab: 'radicals',
+    shortJa: '部首', labelJa: '214の部首', subJa: '部首の名前（てへん、さんずい）', phJa: '部首（例：てへん、扌）' },
+  { id: 'reading', short: 'Reading', label: 'On & Kun Readings (音訓)', sub: 'Type hiragana or romaji (sei, bun, みず)',      ph: 'Type reading (sei, bun, jou, みず)…',          tab: 'reading',
+    shortJa: '読み', labelJa: '音読みと訓読み', subJa: 'ひらがなかローマ字（例：せい、みず）', phJa: '読み（例：せい、みず）' },
+  { id: 'meaning', short: 'A–Z',     label: 'English Meaning (A–Z)',   sub: 'Search core English keywords (heart, dream)',  ph: 'Type English meaning (emotion, water, fire)…', tab: 'az',
+    shortJa: '英語', labelJa: '英語の意味', subJa: '英語のことばから漢字を探す', phJa: '英語の意味（例：water）' },
+];
+
 let mountedPoster = null;
 
 export async function mountKanjiPoster(host) {
@@ -342,7 +358,7 @@ export async function mountKanjiPoster(host) {
           </div>
 
           <div class="kp-menu-wrap">
-            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="${document.body.classList.contains('ui-bi') ? 'Switch dictionary scope' : '検索範囲を切り替え'}">${document.body.classList.contains('ui-bi') ? 'Scope' : '範囲'} ▾</button>
+            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="${document.body.classList.contains('ui-bi') ? 'Switch dictionary scope' : '表示する漢字の範囲を切り替え'}">${document.body.classList.contains('ui-bi') ? 'Scope' : '範囲'} ▾</button>
             <div class="kp-pop is-hidden" data-el="pop-scope"></div>
           </div>
 
@@ -422,7 +438,7 @@ export async function mountKanjiPoster(host) {
               <div class="kp-stroke-ctrls">
                 <button type="button" class="kp-stroke-btn" data-act="replay-strokes" aria-label="Replay strokes" title="Replay strokes">▶</button>
                 <button type="button" class="kp-stroke-btn" data-act="toggle-stroke-nums" data-el="btn-snums" aria-label="Stroke numbers" title="Show stroke numbers">#</button>
-                <button type="button" class="kp-stroke-btn is-brush" data-act="open-brush" aria-label="Brush studio" title="Brush studio">筆</button>
+                <button type="button" class="kp-stroke-btn is-brush" data-act="open-brush" aria-label="See the stroke order" title="See the stroke order">筆</button>
               </div>
             </div>
             <div class="kp-d-meta">
@@ -470,7 +486,7 @@ export async function mountKanjiPoster(host) {
           </button>
           <button type="button" class="kp-cta-main" data-act="open-living" data-el="btn-living">Step inside · Living World →</button>
           <button type="button" class="kp-cta-brush" data-act="open-brush" data-el="btn-brush">
-            <span lang="ja">筆</span><span>Quiet Writing Room (Brush Studio) →</span>
+            <span lang="ja">筆</span><span>See the stroke order →</span>
           </button>
           <div class="kp-cta-row">
             <button type="button" class="kp-cta-sec" data-act="open-in-sky">宙 Open in Sky</button>
@@ -497,6 +513,10 @@ export async function mountKanjiPoster(host) {
 
         <button type="button" class="kp-cta-sec" data-act="open-page" style="width:100%;margin-top:auto">Open full Bunki kanji page ›</button>
       </aside>
+
+      <div class="kp-menu-wrap kp-levels-seat">
+        <div class="kp-pop is-hidden" data-el="levels" role="group" aria-label="Kanken levels"></div>
+      </div>
     </div>
 
     <div class="kp-workbench kp-dock" data-el="workbench" role="group">
@@ -518,6 +538,7 @@ export async function mountKanjiPoster(host) {
                 <button type="button" class="kp-alt-btn" data-alt="2" aria-pressed="false">Cards</button>
                 <button type="button" class="kp-alt-btn" data-alt="3" aria-pressed="false">Microscope</button>
               </div>
+              <button type="button" class="kp-levels-open" data-act="open-levels" title="Every Kanken level with its kanji and how they stand in Review">Levels</button>
             </div>
           </div>
 
@@ -542,6 +563,66 @@ export async function mountKanjiPoster(host) {
 
   document.body.append(root);
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
+
+  // The words that stand in the markup above: where, what of it, and the Japanese. The English is read from the markup.
+  const MARKUP_WORDS = [
+    ['', 'aria-label', '漢字一覧表'],
+    ['[data-el="btn-smode"]', 'title', '検索のしかたを選ぶ'],
+    ['[data-el="search"]', 'aria-label', '漢字一覧表を検索'],
+    ['[data-act="clear-search"]', 'aria-label', '検索を消す'],
+    ['.kp-fs-pill .kp-btn-fs', 'aria-label', '全画面を終了'],
+    ['.kp-fs-pill .kp-btn-fs', 'title', '全画面を終了（Esc）'],
+    ['.kp-fs-pill .kp-btn-fs .kp-fs-lbl', 'text', '← 全画面を終了（Esc）'],
+    ['.kp-btn-funky .kp-fs-lbl', 'text', '鮮やかな配色'],
+    ['[data-pop="order"] .kp-btn-lbl', 'text', '並び順'],
+    ['[data-pop="color"] .kp-btn-lbl', 'text', '色'],
+    ['[data-el="btn-filter"]', 'title', '漢字を引く（SKIP・KKLD番号・部首・音訓・画数・音・級・英語の意味）'],
+    ['[data-el="btn-games"]', 'title', '漢字のゲーム（P）'],
+    ['[data-el="btn-games"] > :last-child', 'text', 'ゲーム'],
+    ['.kp-wing-r > .kp-seg', 'aria-label', '一覧の見せ方'],
+    ['[data-sheet="wall"]', 'title', '同じ大きさで並べます'],
+    ['[data-sheet="wall"]', 'text', '一覧'],
+    ['[data-sheet="grouped"]', 'title', 'まとまりごとに見出しを付けます'],
+    ['[data-sheet="grouped"]', 'text', 'グループ'],
+    ['[data-sheet="scale"]', 'title', '出現頻度・熟語の数・学年・復習の状況を字の大きさで見せます'],
+    ['[data-sheet="scale"]', 'text', '大小'],
+    ['[data-el="btn-fs"]', 'aria-label', '全画面で表示'],
+    ['[data-el="btn-fs"]', 'title', '全画面で表示（Shift+F）'],
+    ['[data-el="empty-title"]', 'text', '条件に合う漢字がありません'],
+    ['[data-el="empty"] [data-act="clear-filters"]', 'text', '絞り込みを解除'],
+    ['[data-el="relbar"]', 'aria-label', 'つながりを一覧で強調'],
+    ['[data-el="gather"]', 'aria-label', 'つながる漢字'],
+    ['[data-el="word-focus"]', 'aria-label', '選んだことば'],
+    ['[data-act="close-drill"]', 'aria-label', '練習を閉じる'],
+    ['[data-act="open-levels"]', 'title', '漢検の級ごとの字の数と、復習の様子'],
+    ['[data-act="open-levels"]', 'text', '級の一覧'],
+    ['[data-el="levels"]', 'aria-label', '漢検の級'],
+    ['.kp-minimap-wrap', 'title', '押すか動かすと、見る場所が変わります'],
+    ['[data-el="detail"]', 'aria-label', '漢字の詳細'],
+    ['[data-el="stroke-box"]', 'title', '押すと筆順をもう一度見られます'],
+    ['[data-el="btn-brush"] > :last-child', 'text', '筆順を見る →'],
+    ['[data-act="open-in-sky"]', 'text', '宙で開く'],
+    ['[data-el="sec-idioms"] .kp-sec-title', 'text', '四字熟語'],
+    ['[data-el="sec-words"] .kp-sec-title', 'text', 'この漢字を使うことば'],
+    ['[data-act="open-page"]', 'text', 'この漢字のページを開く ›'],
+  ].flatMap(([where, what, ja]) => {
+    const node = where ? root.querySelector(where) : root;
+    return node ? [{ node, what, ja, en: what === 'text' ? node.textContent : node.getAttribute(what) }] : [];
+  });
+  function syncMarkupWords() {
+    for (const { node, what, en, ja } of MARKUP_WORDS) {
+      const words = said(en, ja);
+      if (what === 'text') node.textContent = words;
+      else node.setAttribute(what, words);
+    }
+    for (const button of el('paper-dots').querySelectorAll('[data-paper-id]')) {
+      const paper = PAPER_STOCKS.find((p) => p.id === button.dataset.paperId);
+      button.title = said(`${paper.label} (${paper.ja})`, paper.ja);
+    }
+    const mode = SEARCH_MODES.find((m) => m.id === state.searchMode) || SEARCH_MODES[0];
+    el('lbl-smode').textContent = named(mode, 'short');
+    el('search').placeholder = named(mode, 'ph');
+  }
   const funkyShort = root.querySelector('.kp-funky-short');
   if (funkyShort) funkyShort.textContent = 'FUNKY';
 
@@ -563,9 +644,18 @@ export async function mountKanjiPoster(host) {
         : (english ? 'Show stroke numbers' : '筆順の番号を表示');
     }
   };
+  /** The player names its drawing in English; in Japanese the Wall names it. */
+  function nameStrokes() {
+    const drawing = el('stroke-box').querySelector('svg[aria-label]');
+    const strokes = /\((\d+) strokes\)/u.exec(drawing?.getAttribute('aria-label') ?? '')?.[1];
+    if (strokes) drawing.setAttribute('aria-label', said(drawing.getAttribute('aria-label'), `「${state.selectedChar}」の筆順（${strokes}画）`));
+  }
   const strokeBox = createStrokeBox(el('stroke-box'), {
     showNumbers: state.strokeNumbers,
-    onStateChange: syncStrokeNumBtn,
+    onStateChange: (snap) => {
+      syncStrokeNumBtn(snap);
+      nameStrokes();
+    },
   });
   syncStrokeNumBtn();
   el('stroke-box').addEventListener('click', () => strokeBox.replay());
@@ -583,6 +673,7 @@ export async function mountKanjiPoster(host) {
     const p = activePaper();
     root.dataset.paper = p.id;
     root.dataset.tone = p.dark ? 'dark' : 'light';
+    syncMarkupWords();
     bench.sync(document.body.classList.contains('ui-bi'), p,
       state.showStudyMarks || state.colorBy === 'srs', state.soundEnabled);
     return p;
@@ -613,6 +704,7 @@ export async function mountKanjiPoster(host) {
   const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
     loadKanjiStructure: host.loadKanjiStructure,
     isEnglish: () => document.body.classList.contains('ui-bi'),
+    said,
     liftTop: () => {
       const bar = el('elev-bar');
       return bar.offsetTop + bar.offsetHeight + 5;
@@ -624,18 +716,18 @@ export async function mountKanjiPoster(host) {
       el('hb-m').textContent = it.meaning;
       el('hb-r').textContent = it.reading || '—';
       const partsMeta = [
-        `${it.gradeMeta.label} (${it.gradeMeta.ja})`,
+        said(`${it.gradeMeta.label} (${it.gradeMeta.ja})`, it.gradeMeta.labelJa),
         it.kk || it.jlpt,
         `${it.radObj.displayChar} ${it.radObj.jaName || it.radObj.en}`,
-        it.phoneticCore ? `shared part 「${it.phoneticCore}」 (${it.phoneticSound})` : '',
+        it.phoneticCore ? said(`shared part 「${it.phoneticCore}」 (${it.phoneticSound})`, `共通部品「${it.phoneticCore}」（${it.phoneticSound}）`) : '',
         it.freqRank <= 2500 ? `#${it.freqRank}` : '',
-        it.srsTierMeta.label,
+        named(it.srsTierMeta),
       ].filter(Boolean);
       el('hb-meta').textContent = partsMeta.join(' · ');
 
       const relEl = el('hb-rel');
       if (rel?.label) {
-        relEl.textContent = `${rel.label}${rel.sub ? ` · ${rel.sub}` : ''}`;
+        relEl.textContent = `${named(rel)}${rel.sub ? ` · ${rel.sub}` : ''}`;
         relEl.style.color = rel.color;
         relEl.classList.remove('is-hidden');
       } else {
@@ -693,6 +785,7 @@ export async function mountKanjiPoster(host) {
 
   // Mount Kyoto Kanji Museum Arcade Games Studio (4 playable games, zero automatic FSRS spam!)
   const games = createPosterGames({
+    joyoCount: () => scopeCounts().joyo,
     root,
     stageEl: el('stage'),
     data,
@@ -885,8 +978,8 @@ export async function mountKanjiPoster(host) {
     el('kbd-hint').classList.toggle('is-hidden', Boolean(snap.query || ''));
     const sm = SEARCH_MODES.find((m) => m.id === state.searchMode);
     if (sm) {
-      el('lbl-smode').textContent = sm.short;
-      if (search) search.placeholder = sm.ph;
+      el('lbl-smode').textContent = named(sm, 'short');
+      if (search) search.placeholder = named(sm, 'ph');
     }
     const refBox = el('d-reference');
     if (refBox) refBox.open = Boolean(snap.referenceOpen);
@@ -926,7 +1019,7 @@ export async function mountKanjiPoster(host) {
     if (typeof openEntry !== 'function') {
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry is unavailable here. The wall is unchanged.'
-        : 'この入口はここでは開けません。壁はそのままです。');
+        : 'この項目はここでは開けません。一覧表はそのままです。');
       return false;
     }
     const snap = makeWallSnapshot();
@@ -939,7 +1032,7 @@ export async function mountKanjiPoster(host) {
     if (result === false) {
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry could not open. The wall is unchanged.'
-        : 'この入口を開けませんでした。壁はそのままです。');
+        : 'この項目を開けませんでした。一覧表はそのままです。');
       return false;
     }
     state.returnSnapshot = snap;
@@ -1072,7 +1165,7 @@ export async function mountKanjiPoster(host) {
     const api = state.homeView === 'drift' ? window.__SKY__ : null;
     const openFn = kind === 'word' ? api?.openWord : api?.openKanji;
     if (typeof openFn !== 'function') {
-      setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。壁はそのままです。');
+      setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。一覧表はそのままです。');
       return false;
     }
     const visit = { done: false, accepted: false, kind };
@@ -1107,7 +1200,7 @@ export async function mountKanjiPoster(host) {
       return true;
     }
     if (state.skyVisit === visit) state.skyVisit = null;
-    setSkyStatus(english ? 'Sky did not accept this visit. The wall is unchanged.' : '宙はこの遷移を受け付けませんでした。壁はそのままです。');
+    setSkyStatus(english ? 'Sky did not accept this visit. The wall is unchanged.' : '宙を開けませんでした。一覧表はそのままです。');
     return false;
   }
 
@@ -1161,6 +1254,35 @@ export async function mountKanjiPoster(host) {
     return { joyo, kkld, all, kanken, kkldOnly };
   }
 
+  // Totals in a text are counted from the loaded kanji; until the lists are there the text says none.
+  const written = (n) => n.toLocaleString('en-US');
+
+  function kankenNote() {
+    if (!data.hasFullKanken) return '';
+    const { kanken, kkldOnly } = scopeCounts();
+    return said(
+      `Local Kanken corpus carries ${written(kanken)} glyphs across 10級–1級 (official 1級 cumulative is ~6,000 kanji). ${written(kkldOnly)} KKLD-only kanji sit outside Kanken tiers.`,
+      `ここにある漢検の字は、10級から1級までで${written(kanken)}字です（公式の1級は約6,000字）。ほかに、KKLDだけにある${written(kkldOnly)}字があります。`,
+    );
+  }
+
+  // The book numbers its kanji to 3,002; the free index does not reach all of them.
+  const KKLD_NUMBERS = 3002;
+
+  function kkldNote() {
+    const { kkld } = scopeCounts();
+    const rest = said(
+      ' Gaps include #1068–#1071 between entries with SKIP 1-5-5 and #2025 near 2-3-9. #2017 葛 is mapped to SKIP 2-3-8 (canonical) and 2-4-9 (alternate). #3001 爾 and #3002 畿 are also mapped.',
+      'SKIP 1-5-5の項目の間にある#1068–#1071と、2-3-9付近の#2025は未対応です。#2017 葛は登録済みで、標準のSKIPは2-3-8、別分類は2-4-9です。#3001 爾と#3002 畿も登録されています。',
+    );
+    if (!kkld) return rest.trim();
+    const [all, mapped, open] = [KKLD_NUMBERS, kkld, KKLD_NUMBERS - kkld].map(written);
+    return said(
+      `The bundled KKLD-2013 index maps ${mapped} / ${all} numbers via KANJIDIC2 (${open} unmapped).`,
+      `同梱のKKLD-2013索引では、KANJIDIC2に基づき、${all}件中${mapped}件の番号を漢字に対応付けています（未対応${open}件）。`,
+    ) + rest;
+  }
+
   function scopeLabel(scope, count, english) {
     const names = english ? { joyo: 'Jōyō', kkld: 'KKLD', all: 'All' } : { joyo: '常用', kkld: 'KKLD', all: '全体' };
     return `${names[scope]} ${count.toLocaleString('en-US')}`;
@@ -1212,14 +1334,6 @@ export async function mountKanjiPoster(host) {
   }
 
   // Friendly Beginner-Proof Search Mode Selector Dropdown ("All ▾" right inside Search bar!)
-  const SEARCH_MODES = [
-    { id: 'all',     short: 'All',     label: 'Search Everything',       sub: 'Meaning, reading, word, kanji, SKIP or KKLD #', ph: 'Search', tab: null },
-    { id: 'kkld',    short: 'KKLD #',  label: 'Kodansha KKLD Number',    sub: 'Type any number #1–#3002 (e.g. 439 → 情)',     ph: 'Type KKLD # (e.g. 439, 1708, 3001)…',          tab: 'kkld' },
-    { id: 'skip',    short: 'SKIP',    label: 'SKIP Code (Visual Split)',sub: 'Type pattern-strokes (e.g. 1-5-5 or 2-3-9)',   ph: 'Type SKIP code (e.g. 1-5-5, 2-3-9, 1-3-8)…',   tab: 'skip' },
-    { id: 'radical', short: 'Radical', label: '214 Radicals (部首)',      sub: 'Search hen/ben names (tehen, sanzui, water)',  ph: 'Type radical (tehen, sanzui, 扌, water)…',     tab: 'radicals' },
-    { id: 'reading', short: 'Reading', label: 'On & Kun Readings (音訓)', sub: 'Type hiragana or romaji (sei, bun, みず)',      ph: 'Type reading (sei, bun, jou, みず)…',          tab: 'reading' },
-    { id: 'meaning', short: 'A–Z',     label: 'English Meaning (A–Z)',   sub: 'Search core English keywords (heart, dream)',  ph: 'Type English meaning (emotion, water, fire)…', tab: 'az' },
-  ];
 
   function buildSearchModeMenu() {
     const pop = el('pop-smode');
@@ -1231,11 +1345,11 @@ export async function mountKanjiPoster(host) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `kp-pop-item${state.searchMode === m.id ? ' is-active' : ''}`;
-      b.innerHTML = `<span class="kp-pop-item-col"><span>${m.label}</span><span class="kp-pop-item-sub">${m.sub}</span></span>`;
+      b.innerHTML = `<span class="kp-pop-item-col"><span>${named(m)}</span><span class="kp-pop-item-sub">${named(m, 'sub')}</span></span>`;
       b.addEventListener('click', () => {
         state.searchMode = m.id;
-        el('lbl-smode').textContent = m.short;
-        searchInput.placeholder = m.ph;
+        el('lbl-smode').textContent = named(m, 'short');
+        searchInput.placeholder = named(m, 'ph');
         closeAllPops();
         searchInput.focus();
         runAc();
@@ -1245,8 +1359,8 @@ export async function mountKanjiPoster(host) {
         const browse = document.createElement('button');
         browse.type = 'button';
         browse.className = 'kp-smode-browse';
-        browse.textContent = 'Browse →';
-        browse.title = `Open visual ${m.short} index`;
+        browse.textContent = said('Browse →', '見て選ぶ →');
+        browse.title = said(`Open visual ${m.short} index`, `${named(m, 'short')}の一覧から選ぶ`);
         browse.addEventListener('click', (ev) => {
           ev.stopPropagation();
           if (m.tab === 'kkld' && state.corpusScope === 'joyo') setCorpusScope('kkld');
@@ -1269,7 +1383,9 @@ export async function mountKanjiPoster(host) {
       { id: 'joyo', label: english ? 'Jōyō kanji' : '常用漢字',
         sub: english ? 'Kanji for everyday use' : '日常生活で使う漢字' },
       { id: 'kkld', label: english ? 'Kodansha index (KKLD)' : '講談社の索引（KKLD）',
-        sub: english ? 'Bundled KKLD-2013 via KANJIDIC2 · 2,904 / 3,002 mapped (98 unmapped)' : '同梱のKKLD-2013索引（KANJIDIC2）· 3,002件中2,904件に対応（未対応98件）' },
+        sub: (english ? 'Bundled KKLD-2013 via KANJIDIC2' : '同梱のKKLD-2013索引（KANJIDIC2）') + (!counts.kkld ? '' : english
+          ? ` · ${written(counts.kkld)} / ${written(KKLD_NUMBERS)} mapped (${written(KKLD_NUMBERS - counts.kkld)} unmapped)`
+          : ` · ${written(KKLD_NUMBERS)}件中${written(counts.kkld)}件に対応（未対応${written(KKLD_NUMBERS - counts.kkld)}件）`) },
       { id: 'all', label: english ? 'All kanji' : '全体',
         sub: data.hasFullKanken
           ? (english ? `${kanken} Kanken + ${extra} KKLD-only` : `漢検${kanken}字 ＋ KKLDのみ${extra}字`)
@@ -1307,8 +1423,8 @@ export async function mountKanjiPoster(host) {
       b.className = `kp-pop-item${state.orderBy === o.id ? ' is-active' : ''}`;
       b.innerHTML = `
         <span class="kp-pop-item-col">
-          <span>${o.label}</span>
-          <span class="kp-pop-item-sub">${o.desc}</span>
+          <span>${named(o)}</span>
+          <span class="kp-pop-item-sub">${named(o, 'desc')}</span>
         </span>
         <span class="kp-pop-ja" lang="ja">${o.ja}</span>
       `;
@@ -1332,10 +1448,10 @@ export async function mountKanjiPoster(host) {
     markRow.className = `kp-pop-item kp-pop-marks${state.showStudyMarks ? ' is-active' : ''}`;
     markRow.innerHTML = `
       <span class="kp-pop-item-col">
-        <span>${state.showStudyMarks ? '✓ ' : ''}My Marks Overlay (朱・金)</span>
-        <span class="kp-pop-item-sub">Project Maki-e review, Shuten due, word thread, frontier & Kenten marks on any color</span>
+        <span>${state.showStudyMarks ? '✓ ' : ''}${said('My Marks Overlay (朱・金)', '学習の印（朱・金）')}</span>
+        <span class="kp-pop-item-sub">${said('Project Maki-e review, Shuten due, word thread, frontier & Kenten marks on any color', '復習や練習の印を、どの色にも重ねます')}</span>
       </span>
-      <span class="kp-pop-ja" lang="ja">${state.showStudyMarks ? 'ON' : 'OFF'}</span>
+      <span class="kp-pop-ja" lang="ja">${state.showStudyMarks ? said('ON', 'オン') : said('OFF', 'オフ')}</span>
     `;
     markRow.addEventListener('click', () => {
       state.showStudyMarks = !state.showStudyMarks;
@@ -1350,8 +1466,8 @@ export async function mountKanjiPoster(host) {
       b.className = `kp-pop-item${state.colorBy === c.id ? ' is-active' : ''}${c.id === 'funky' ? ' is-funky-opt' : ''}`;
       b.innerHTML = `
         <span class="kp-pop-item-col">
-          <span>${c.id === 'funky' ? '✦ ' : ''}${c.label}</span>
-          <span class="kp-pop-item-sub">${c.desc}</span>
+          <span>${c.id === 'funky' ? '✦ ' : ''}${named(c)}</span>
+          <span class="kp-pop-item-sub">${named(c, 'desc')}</span>
         </span>
         <span class="kp-pop-ja" lang="ja">${c.ja}</span>
       `;
@@ -1397,11 +1513,11 @@ export async function mountKanjiPoster(host) {
       { id: 'skip',     label: 'SKIP' },
       { id: 'kkld',     label: 'KKLD #' },
       { id: 'radicals', label: english ? 'Radicals' : '部首' },
-      { id: 'reading',  label: 'On / Kun 音訓' },
-      { id: 'strokes',  label: 'Strokes 総画' },
+      { id: 'reading',  label: said('On / Kun 音訓', '音訓') },
+      { id: 'strokes',  label: said('Strokes 総画', '総画数') },
       { id: 'phonetic', label: english ? 'Shared part & reading' : '共通部品・音' },
-      { id: 'grades',   label: 'Grades / Exams' },
-      { id: 'az',       label: 'A–Z Meaning' },
+      { id: 'grades',   label: said('Grades / Exams', '学年・級') },
+      { id: 'az',       label: said('A–Z Meaning', '英語の意味') },
     ];
     pop.innerHTML = `
       <div class="kp-pop-tabs">
@@ -1422,7 +1538,7 @@ export async function mountKanjiPoster(host) {
     const kankenBase = data.hasFullKanken ? data.items.filter((x) => x.inWall || x.inKkld) : data.items;
 
     // Render any dictionary index list without silent truncation: shows first 150 rows + explicit "Show all N" reveal!
-    const renderExpandableList = (container, entries, renderItem, { initialLimit = 150, itemNoun = 'entries' } = {}) => {
+    const renderExpandableList = (container, entries, renderItem, { initialLimit = 150, itemNoun = said('entries', '項目') } = {}) => {
       const renderSlice = (start, end) => {
         for (let i = start; i < end && i < entries.length; i++) {
           renderItem(entries[i], i, container);
@@ -1433,7 +1549,7 @@ export async function mountKanjiPoster(host) {
         const moreBtn = document.createElement('button');
         moreBtn.type = 'button';
         moreBtn.className = 'kp-pop-more';
-        moreBtn.textContent = `Show all ${entries.length.toLocaleString()} ${itemNoun} (+${(entries.length - initialLimit).toLocaleString()} more)`;
+        moreBtn.textContent = said(`Show all ${entries.length.toLocaleString()} ${itemNoun} (+${(entries.length - initialLimit).toLocaleString()} more)`, `${itemNoun}をすべて表示（全${entries.length.toLocaleString()}件・あと${(entries.length - initialLimit).toLocaleString()}件）`);
         moreBtn.addEventListener('click', (ev) => {
           ev.stopPropagation();
           moreBtn.remove();
@@ -1446,7 +1562,7 @@ export async function mountKanjiPoster(host) {
     if (state.filterTab === 'grades') {
       const wrap = document.createElement('div');
       wrap.className = 'kp-idx-stack';
-      wrap.innerHTML = `<div class="kp-rad-sep">MEXT School Grades (学年)</div>`;
+      wrap.innerHTML = `<div class="kp-rad-sep">${said('MEXT School Grades (学年)', '学年')}</div>`;
       const gGrid = document.createElement('div');
       gGrid.className = 'kp-pop-grid';
       for (const gm of SCHOOL_GRADES) {
@@ -1454,7 +1570,7 @@ export async function mountKanjiPoster(host) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('grade', gm.id) ? ' is-active' : ''}`;
-        b.innerHTML = `<span>${gm.label} · ${gm.ja}</span><span class="kp-pop-cnt">${cnt.toLocaleString()}</span>`;
+        b.innerHTML = `<span>${said(`${gm.label} · ${gm.ja}`, gm.labelJa)}</span><span class="kp-pop-cnt">${cnt.toLocaleString()}</span>`;
         b.addEventListener('click', () => {
           if (gm.id === 'ext') { state.corpusScope = 'all'; state.includeBeyondJoyo = true; }
           toggleFilter({ type: 'grade', value: gm.id, label: `${gm.label} (${gm.ja})` });
@@ -1466,7 +1582,7 @@ export async function mountKanjiPoster(host) {
 
       const kkSep = document.createElement('div');
       kkSep.className = 'kp-rad-sep';
-      kkSep.textContent = 'Kanji Kentei (漢検 10級–1級 · new in tier / official cumulative)';
+      kkSep.textContent = said('Kanji Kentei (漢検 10級–1級 · new in tier / official cumulative)', '漢検（10級から1級・その級で新しい字／公式の累計）');
       wrap.append(kkSep);
       const kGrid = document.createElement('div');
       kGrid.className = 'kp-pop-grid';
@@ -1475,8 +1591,8 @@ export async function mountKanjiPoster(host) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('kanken', km.id) ? ' is-active' : ''}`;
-        b.title = `${km.label} (${km.id}): ${cnt.toLocaleString()} new in tier · official cumulative ${km.officialCum || '—'}`;
-        b.innerHTML = `<span>${km.label} (${km.id})</span><span class="kp-pop-cnt">${cnt.toLocaleString()} · cum. ${km.officialCum || '—'}</span>`;
+        b.title = said(`${km.label} (${km.id}): ${cnt.toLocaleString()} new in tier · official cumulative ${km.officialCum || '—'}`, `${km.labelJa}：この級で新しい字 ${cnt.toLocaleString()}・公式の累計 ${km.officialCum || '—'}`);
+        b.innerHTML = `<span>${said(`${km.label} (${km.id})`, km.labelJa)}</span><span class="kp-pop-cnt">${cnt.toLocaleString()} · ${said('cum.', '累計')} ${km.officialCum || '—'}</span>`;
         b.addEventListener('click', () => {
           if (km.id === '1級' || km.id === '準1級') { state.corpusScope = 'all'; state.includeBeyondJoyo = true; }
           toggleFilter({ type: 'kanken', value: km.id, label: `${km.label} (${km.id})` });
@@ -1487,12 +1603,12 @@ export async function mountKanjiPoster(host) {
       wrap.append(kGrid);
       const kkNote = document.createElement('div');
       kkNote.className = 'kp-disclosure-note';
-      kkNote.textContent = 'Local Kanken corpus carries 5,477 glyphs across 10級–1級 (official 1級 cumulative is ~6,000 kanji). 140 KKLD-only kanji sit outside Kanken tiers.';
-      wrap.append(kkNote);
+      kkNote.textContent = kankenNote();
+      if (kkNote.textContent) wrap.append(kkNote);
 
       const jSep = document.createElement('div');
       jSep.className = 'kp-rad-sep';
-      jSep.textContent = 'JLPT Tiers (Estimated) & Direct Kanji Review';
+      jSep.textContent = said('JLPT Tiers (Estimated) & Direct Kanji Review', 'JLPT（推定）と漢字の復習');
       wrap.append(jSep);
       const jGrid = document.createElement('div');
       jGrid.className = 'kp-pop-grid';
@@ -1501,21 +1617,21 @@ export async function mountKanjiPoster(host) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('jlpt', jm.id) ? ' is-active' : ''}`;
-        b.title = 'Estimated JLPT kanji grouping (no official JLPT kanji list published since 2010)';
-        b.innerHTML = `<span>${jm.label}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.title = said('Estimated JLPT kanji grouping (no official JLPT kanji list published since 2010)', '推定のレベルです（2010年以降、公式の漢字リストはありません）');
+        b.innerHTML = `<span>${named(jm)}</span><span class="kp-pop-cnt">${cnt}</span>`;
         b.addEventListener('click', () => { toggleFilter({ type: 'jlpt', value: jm.id, label: jm.label }); closeAllPops(); });
         jGrid.append(b);
       }
       const srsAllBtn = document.createElement('button');
       srsAllBtn.type = 'button';
       srsAllBtn.className = `kp-pop-item${isActiveFilter('srs', 'enrolled') ? ' is-active' : ''}`;
-      srsAllBtn.innerHTML = `<span>Enrolled in Kanji Review</span><span class="kp-pop-cnt">${data.srsCounts.enrolled}</span>`;
+      srsAllBtn.innerHTML = `<span>${said('Enrolled in Kanji Review', '復習中の漢字')}</span><span class="kp-pop-cnt">${data.srsCounts.enrolled}</span>`;
       srsAllBtn.addEventListener('click', () => { state.colorBy = 'srs'; toggleFilter({ type: 'srs', value: 'enrolled', label: 'Enrolled in Kanji Review' }); closeAllPops(); });
       jGrid.append(srsAllBtn);
       wrap.append(jGrid);
       const jNote = document.createElement('div');
       jNote.className = 'kp-disclosure-note';
-      jNote.textContent = 'JLPT N5–N1 tiers are estimated from vocabulary coverage (no official JLPT kanji list since 2010).';
+      jNote.textContent = said('JLPT N5–N1 tiers are estimated from vocabulary coverage (no official JLPT kanji list since 2010).', 'JLPTのレベルは語彙から推定したものです（2010年以降、公式の漢字リストはありません）。');
       wrap.append(jNote);
       body.append(wrap);
     } else if (state.filterTab === 'kkld') {
@@ -1526,16 +1642,14 @@ export async function mountKanjiPoster(host) {
 
       const disc = document.createElement('div');
       disc.className = 'kp-disclosure-note';
-      disc.textContent = document.body.classList.contains('ui-bi')
-        ? 'The bundled KKLD-2013 index maps 2,904 / 3,002 numbers via KANJIDIC2 (98 unmapped). Gaps include #1068–#1071 between entries with SKIP 1-5-5 and #2025 near 2-3-9. #2017 葛 is mapped to SKIP 2-3-8 (canonical) and 2-4-9 (alternate). #3001 爾 and #3002 畿 are also mapped.'
-        : '同梱のKKLD-2013索引では、KANJIDIC2に基づき、3,002件中2,904件の番号を漢字に対応付けています（未対応98件）。SKIP 1-5-5の項目の間にある#1068–#1071と、2-3-9付近の#2025は未対応です。#2017 葛は登録済みで、標準のSKIPは2-3-8、別分類は2-4-9です。#3001 爾と#3002 畿も登録されています。';
+      disc.textContent = kkldNote();
       wrap.append(disc);
 
       const jumpRow = document.createElement('div');
       jumpRow.className = 'kp-rad-ctrl';
       jumpRow.innerHTML = `
-        <input type="number" min="1" max="3002" class="kp-pop-search" data-kkld-in placeholder="Jump to any KKLD # (1–3002, e.g. 439 情, 3001 爾)…" />
-        <button type="button" class="kp-pos-apply" data-kkld-go>Jump →</button>
+        <input type="number" min="1" max="3002" class="kp-pop-search" data-kkld-in placeholder="${said('Jump to any KKLD # (1–3002, e.g. 439 情, 3001 爾)…', 'KKLD番号（1〜3002、例：439 情）')}" />
+        <button type="button" class="kp-pos-apply" data-kkld-go>${said('Jump →', '開く →')}</button>
       `;
       const doJump = () => {
         const num = Number(jumpRow.querySelector('[data-kkld-in]').value);
@@ -1573,7 +1687,7 @@ export async function mountKanjiPoster(host) {
       const slice = kkldPool.filter((x) => x.kkld >= state.kkldStart && x.kkld <= sliceEnd);
       const head = document.createElement('div');
       head.className = 'kp-pos-note';
-      head.innerHTML = `<span>Kodansha KKLD <b>#${state.kkldStart}–#${sliceEnd}</b> (${slice.length} mapped · 2013 ed.)</span><button type="button" class="kp-pos-apply" data-kk-filt>Filter Wall</button>`;
+      head.innerHTML = `<span>${said('Kodansha KKLD', '講談社KKLD')} <b>#${state.kkldStart}–#${sliceEnd}</b> ${said(`(${slice.length} mapped · 2013 ed.)`, `（${slice.length}字・2013年版）`)}</span><button type="button" class="kp-pos-apply" data-kk-filt>${said('Filter Wall', '一覧を絞る')}</button>`;
       head.querySelector('[data-kk-filt]').addEventListener('click', () => {
         if (state.corpusScope === 'joyo') { state.corpusScope = 'kkld'; state.includeBeyondJoyo = true; }
         addFilter({ type: 'kkldRange', value: [state.kkldStart, sliceEnd], label: `KKLD #${state.kkldStart}–${sliceEnd}` });
@@ -1610,11 +1724,11 @@ export async function mountKanjiPoster(host) {
       const topCtrl = document.createElement('div');
       topCtrl.className = 'kp-pos-note';
       topCtrl.innerHTML = `
-        <span>50-On Reading Index (<b>${pool.length.toLocaleString()}</b> kanji)</span>
+        <span>${said(`50-On Reading Index (<b>${pool.length.toLocaleString()}</b> kanji)`, `五十音の索引（<b>${pool.length.toLocaleString()}</b>字）`)}</span>
         <div class="kp-seg">
-          <button type="button" class="kp-seg-btn${state.readingKind === 'all' ? ' is-active' : ''}" data-rk="all" style="height:22px;padding:0 7px;font-size:10px">All</button>
-          <button type="button" class="kp-seg-btn${state.readingKind === 'on' ? ' is-active' : ''}" data-rk="on" style="height:22px;padding:0 7px;font-size:10px">On (音)</button>
-          <button type="button" class="kp-seg-btn${state.readingKind === 'kun' ? ' is-active' : ''}" data-rk="kun" style="height:22px;padding:0 7px;font-size:10px">Kun (訓)</button>
+          <button type="button" class="kp-seg-btn${state.readingKind === 'all' ? ' is-active' : ''}" data-rk="all" style="height:22px;padding:0 7px;font-size:10px">${said('All', '全部')}</button>
+          <button type="button" class="kp-seg-btn${state.readingKind === 'on' ? ' is-active' : ''}" data-rk="on" style="height:22px;padding:0 7px;font-size:10px">${said('On (音)', '音読み')}</button>
+          <button type="button" class="kp-seg-btn${state.readingKind === 'kun' ? ' is-active' : ''}" data-rk="kun" style="height:22px;padding:0 7px;font-size:10px">${said('Kun (訓)', '訓読み')}</button>
         </div>
       `;
       topCtrl.querySelectorAll('[data-rk]').forEach((b) => {
@@ -1654,7 +1768,7 @@ export async function mountKanjiPoster(host) {
           closeAllPops();
         });
         hostEl.append(b);
-      }, { initialLimit: 150, itemNoun: 'readings' });
+      }, { initialLimit: 150, itemNoun: said('readings', '読み') });
       wrap.append(rdList);
       body.append(wrap);
     } else if (state.filterTab === 'strokes') {
@@ -1668,7 +1782,7 @@ export async function mountKanjiPoster(host) {
       const counts = [...bySt.keys()].sort((a, b) => a - b);
       const wrap = document.createElement('div');
       wrap.className = 'kp-idx-stack';
-      wrap.innerHTML = `<div class="kp-pos-note"><span>Total Stroke Index (総画索引 · <b>${pool.length.toLocaleString()}</b> kanji in scope)</span></div>`;
+      wrap.innerHTML = `<div class="kp-pos-note"><span>${said(`Total Stroke Index (総画索引 · <b>${pool.length.toLocaleString()}</b> kanji in scope)`, `総画数の索引（<b>${pool.length.toLocaleString()}</b>字）`)}</span></div>`;
       const grid = document.createElement('div');
       grid.className = 'kp-skip-nums';
       grid.style.maxHeight = '340px';
@@ -1679,7 +1793,7 @@ export async function mountKanjiPoster(host) {
         b.className = `kp-skip-num${isActiveFilter('strokes', String(st)) ? ' is-active' : ''}`;
         b.style.minWidth = '58px';
         b.style.height = '38px';
-        b.innerHTML = `<b>${st}画</b><small>${list.length} kanji</small>`;
+        b.innerHTML = `<b>${st}画</b><small>${said(`${list.length} kanji`, `${list.length}字`)}</small>`;
         b.addEventListener('click', () => {
           toggleFilter({ type: 'strokes', value: String(st), label: `${st} Strokes (${st}画)` });
           closeAllPops();
@@ -1706,7 +1820,7 @@ export async function mountKanjiPoster(host) {
         b.style.minWidth = '28px';
         b.style.height = '26px';
         b.innerHTML = `<b>${L}</b>`;
-        b.title = `${L}: ${arr.length} kanji`;
+        b.title = said(`${L}: ${arr.length} kanji`, `${L}：${arr.length}字`);
         b.addEventListener('click', (ev) => { ev.stopPropagation(); state.enLetter = L; buildFilterMenu(); });
         letBar.append(b);
       }
@@ -1731,7 +1845,7 @@ export async function mountKanjiPoster(host) {
           canvasEngine.pulseBeacon(it.char);
         });
         hostEl.append(b);
-      }, { initialLimit: 150, itemNoun: 'meanings' });
+      }, { initialLimit: 150, itemNoun: said('meanings', '意味') });
       wrap.append(list);
       body.append(wrap);
     } else if (state.filterTab === 'radicals') {
@@ -1746,13 +1860,13 @@ export async function mountKanjiPoster(host) {
 
       const posBar = document.createElement('div');
       posBar.className = 'kp-pos-strip';
-      const posChoices = [{ id: 'all', kanji: '全', roma: 'All', en: 'All 214' }, ...RADICAL_POSITIONS];
+      const posChoices = [{ id: 'all', kanji: '全', roma: 'All', romaJa: '全部', en: 'All 214' }, ...RADICAL_POSITIONS];
       for (const rp of posChoices) {
         const pb = document.createElement('button');
         pb.type = 'button';
         pb.className = `kp-pos-btn${state.radPosFilter === rp.id ? ' is-active' : ''}`;
-        pb.title = rp.desc || 'All 214 Kangxi radicals';
-        pb.innerHTML = `${radPosSvg(rp.id)}<span lang="ja">${rp.kanji}</span><span>${rp.roma}</span>`;
+        pb.title = rp.desc ? named(rp, 'desc') : said('All 214 Kangxi radicals', '214の部首すべて');
+        pb.innerHTML = `${radPosSvg(rp.id)}<span lang="ja">${rp.kanji}</span><span>${said(rp.roma, rp.romaJa ?? rp.id)}</span>`;
         pb.addEventListener('click', (ev) => {
           ev.stopPropagation();
           state.radPosFilter = rp.id;
@@ -1767,8 +1881,8 @@ export async function mountKanjiPoster(host) {
       if (activePosMeta) {
         const posKanjiCnt = pool.filter((x) => data.radicalPosition(x) === activePosMeta.id).length;
         posInfo.innerHTML = `
-          <span><b lang="ja">${activePosMeta.kanji} ${activePosMeta.id}</b> (${activePosMeta.en}) — ${activePosMeta.desc}</span>
-          <button type="button" class="kp-pos-apply">Filter wall (${posKanjiCnt})</button>
+          <span><b lang="ja">${activePosMeta.kanji} ${activePosMeta.id}</b> ${said(`(${activePosMeta.en}) — ${activePosMeta.desc}`, activePosMeta.descJa)}</span>
+          <button type="button" class="kp-pos-apply"></button>
         `;
         const applyPosition = posInfo.querySelector('.kp-pos-apply');
         applyPosition.textContent = english ? 'Confirmed examples (' + posKanjiCnt + ')' : '確認できる例（' + posKanjiCnt + '字）';
@@ -1797,8 +1911,8 @@ export async function mountKanjiPoster(host) {
       const sortBtn = document.createElement('button');
       sortBtn.type = 'button';
       sortBtn.className = 'kp-rad-sort';
-      sortBtn.textContent = state.radSortMode === 'dict' ? '1画→17画' : 'By Count';
-      sortBtn.title = 'Toggle between Most-Used order and Classic Dictionary Kangxi 1画→17画 order';
+      sortBtn.textContent = state.radSortMode === 'dict' ? '1画→17画' : said('By Count', '字数順');
+      sortBtn.title = said('Toggle between Most-Used order and Classic Dictionary Kangxi 1画→17画 order', '字数の多い順と、画数順を切り替えます');
       sortBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         state.radSortMode = state.radSortMode === 'dict' ? 'freq' : 'dict';
@@ -1830,7 +1944,7 @@ export async function mountKanjiPoster(host) {
             lastStroke = r.strokes;
             const sep = document.createElement('div');
             sep.className = 'kp-rad-sep';
-            sep.textContent = `${r.strokes}画 · ${r.strokes}-Stroke Radicals`;
+            sep.textContent = said(`${r.strokes}画 · ${r.strokes}-Stroke Radicals`, `${r.strokes}画の部首`);
             hostEl.append(sep);
           }
           const posObj = RADICAL_POSITIONS.find((p) => p.id === r.pos);
@@ -1841,8 +1955,8 @@ export async function mountKanjiPoster(host) {
           b.innerHTML = `
             <span class="kp-pop-rad-k" lang="ja">${r.displayChar}</span>
             <span class="kp-pop-item-col">
-              <span>${r.jaName || r.jaBase || r.char}${r.romaName ? ` (${r.romaName})` : ''}</span>
-              <span class="kp-pop-item-sub">#${r.num} · ${r.strokes}画 · ${posObj ? `${posObj.kanji} ${posObj.roma}` : 'Solo'}${r.en ? ` · ${r.en}` : ''}</span>
+              <span>${r.jaName || r.jaBase || r.char}${r.romaName ? said(` (${r.romaName})`, '') : ''}</span>
+              <span class="kp-pop-item-sub">#${r.num} · ${r.strokes}画 · ${posObj ? `${posObj.kanji} ${said(posObj.roma, posObj.id)}` : said('Solo', '独立')}${r.en ? said(` · ${r.en}`, '') : ''}</span>
             </span>
             <span class="kp-pop-cnt">${scopedCnt}</span>
           `;
@@ -1922,7 +2036,7 @@ export async function mountKanjiPoster(host) {
       // Step 1: Pattern Geometry (1 ⿰, 2 ⿱, 3 ⿴, 4 ◉)
       const s1Title = document.createElement('div');
       s1Title.className = 'kp-skip-step';
-      s1Title.innerHTML = `<span>1. Choose Structure Pattern (Kodansha SKIP)</span>${curCode ? `<button type="button" class="kp-chip-clr" data-sk-clr>Reset</button>` : ''}`;
+      s1Title.innerHTML = `<span>${said('1. Choose Structure Pattern (Kodansha SKIP)', '1. 字の形を選ぶ（SKIP）')}</span>${curCode ? `<button type="button" class="kp-chip-clr" data-sk-clr>${said('Reset', 'やり直す')}</button>` : ''}`;
       const patGrid = document.createElement('div');
       patGrid.className = 'kp-skip-pats';
       for (const sm of SKIP_SHAPES) {
@@ -1931,7 +2045,7 @@ export async function mountKanjiPoster(host) {
         b.type = 'button';
         b.dataset.skPat = sm.id;
         b.className = `kp-skip-pat${d.pat === sm.id ? ' is-active' : ''}`;
-        b.innerHTML = `${skipSvg(sm.id)}<span class="kp-skip-pnum">${sm.id} · ${sm.short}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.innerHTML = `${skipSvg(sm.id)}<span class="kp-skip-pnum">${sm.id} · ${named(sm, 'short')}</span><span class="kp-pop-cnt">${cnt}</span>`;
         b.addEventListener('click', (ev) => {
           ev.stopPropagation();
           state.skipDraft = d.pat === sm.id ? { pat: '', s1: '', s2: '' } : { pat: sm.id, s1: '', s2: '' };
@@ -1962,7 +2076,7 @@ export async function mountKanjiPoster(host) {
 
         const s2Title = document.createElement('div');
         s2Title.className = 'kp-skip-step';
-        s2Title.textContent = d.pat === '1' ? '2. Left Part Strokes' : d.pat === '2' ? '2. Top Part Strokes' : d.pat === '3' ? '2. Outer Enclosure Strokes' : '2. Total Strokes';
+        s2Title.textContent = d.pat === '1' ? said('2. Left Part Strokes', '2. 左の部分の画数') : d.pat === '2' ? said('2. Top Part Strokes', '2. 上の部分の画数') : d.pat === '3' ? said('2. Outer Enclosure Strokes', '2. 外側の部分の画数') : said('2. Total Strokes', '2. 総画数');
         const s1Row = document.createElement('div');
         s1Row.className = 'kp-skip-nums';
         for (const n of s1Keys) {
@@ -1995,7 +2109,7 @@ export async function mountKanjiPoster(host) {
 
           const s3Title = document.createElement('div');
           s3Title.className = 'kp-skip-step';
-          s3Title.textContent = d.pat === '1' ? '3. Right Part Strokes' : d.pat === '2' ? '3. Bottom Part Strokes' : d.pat === '3' ? '3. Inside Part Strokes' : '3. Sub-Pattern (1–4)';
+          s3Title.textContent = d.pat === '1' ? said('3. Right Part Strokes', '3. 右の部分の画数') : d.pat === '2' ? said('3. Bottom Part Strokes', '3. 下の部分の画数') : d.pat === '3' ? said('3. Inside Part Strokes', '3. 内側の部分の画数') : said('3. Sub-Pattern (1–4)', '3. 細かい形（1〜4）');
           const s2Row = document.createElement('div');
           s2Row.className = 'kp-skip-nums';
           for (const n of s2Keys) {
@@ -2026,9 +2140,9 @@ export async function mountKanjiPoster(host) {
           <div style="font-weight:600;font-size:12px;line-height:1.4;white-space:normal;color:var(--kp-ink-soft)">SKIP ${curCode} · ${scopeLabel(scope, pool.length, english)} · ${countSummary}</div>
           <div class="kp-skip-chars" style="max-height:142px;overflow-y:auto" lang="ja">
             ${canonHits.map((x) => `<button type="button" class="kp-skip-ch" data-sk-jump="${x.char}" title="${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
-            ${altOnlyHits.map((x) => `<button type="button" class="kp-skip-ch is-alt" data-sk-jump="${x.char}" title="Cross-ref SKIP · ${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
+            ${altOnlyHits.map((x) => `<button type="button" class="kp-skip-ch is-alt" data-sk-jump="${x.char}" title="${said('Cross-ref SKIP', 'SKIPの別分類')} · ${x.char} (${x.reading}) · ${x.meaning}${x.kkld ? ` · KKLD #${x.kkld}` : ''}">${x.char}</button>`).join('')}
           </div>
-          <button type="button" class="kp-cta-main" data-sk-apply>Filter Wall to SKIP ${curCode} (${previewItems.length} kanji) →</button>
+          <button type="button" class="kp-cta-main" data-sk-apply>${said(`Filter Wall to SKIP ${curCode} (${previewItems.length} kanji) →`, `一覧をSKIP ${curCode}で絞る（${previewItems.length}字）→`)}</button>
         `;
         if (scope === 'joyo' && d.s1 && d.s2 && pool.length && counts.kkld) {
           const shown = new Set(previewItems.map((x) => x.char));
@@ -2113,7 +2227,7 @@ export async function mountKanjiPoster(host) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('jlpt', jm.id) ? ' is-active' : ''}`;
-        b.innerHTML = `<span>${jm.label} · ${jm.sub}</span><span class="kp-pop-cnt">${cnt}</span>`;
+        b.innerHTML = `<span>${named(jm)} · ${named(jm, 'sub')}</span><span class="kp-pop-cnt">${cnt}</span>`;
         b.addEventListener('click', () => {
           toggleFilter({ type: 'jlpt', value: jm.id, label: jm.label });
           closeAllPops();
@@ -2125,15 +2239,15 @@ export async function mountKanjiPoster(host) {
       const list = document.createElement('div');
       list.className = 'kp-pop-scroll';
       const rows = [
-        { id: 'known', label: 'All Kanji Known by SRS', desc: 'Everything currently in your Bunki schedule', cnt: data.srsCounts.known },
-        ...SRS_TIERS.map((t) => ({ id: t.id, label: `SRS · ${t.label}`, desc: t.desc, cnt: data.srsCounts[t.id] || 0 })),
+        { id: 'known', label: 'All Kanji Known by SRS', labelJa: '復習中の漢字', desc: 'Everything currently in your Bunki schedule', descJa: '復習に入っている漢字すべて', cnt: data.srsCounts.known },
+        ...SRS_TIERS.map((t) => ({ id: t.id, label: `SRS · ${t.label}`, labelJa: t.labelJa, desc: t.desc, descJa: t.descJa, cnt: data.srsCounts[t.id] || 0 })),
       ];
       for (const r of rows) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('srs', r.id) ? ' is-active' : ''}`;
         b.innerHTML = `
-          <span class="kp-pop-item-col"><span>${r.label}</span><span class="kp-pop-item-sub">${r.desc}</span></span>
+          <span class="kp-pop-item-col"><span>${named(r)}</span><span class="kp-pop-item-sub">${named(r, 'desc')}</span></span>
           <span class="kp-pop-cnt">${r.cnt}</span>
         `;
         b.addEventListener('click', () => {
@@ -2144,6 +2258,37 @@ export async function mountKanjiPoster(host) {
         list.append(b);
       }
       body.append(list);
+    }
+  }
+
+  // === THE TWELVE LEVELS: counts only, no level is ever called held or finished ===
+  function buildLevels() {
+    const box = el('levels');
+    const number = (counts, key) => `<b data-count="${key}">${counts[key].toLocaleString('en-US')}</b>`;
+    box.innerHTML = `<div class="kp-rad-sep">${said('Kanken levels', '漢検の級')}</div><div class="kp-pop-scroll"></div>`;
+    const list = box.lastElementChild;
+    for (const { id, label, counts } of data.levelCounts()) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'kp-pop-item';
+      row.dataset.level = id;
+      const of = (key) => number(counts, key);
+      row.innerHTML = `
+        <span class="kp-level-name" lang="ja">${id}</span>
+        <span class="kp-pop-item-col">
+          <span>${said(`${of('total')} kanji · <span class="kp-level-now">${of('review')} in Review, ${of('due')} due</span>`, `${of('total')}字・復習中 ${of('review')}・復習の時期 ${of('due')}`)}</span>
+          <span class="kp-level-tiers">${said(
+            `<span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
+            `<span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
+          )}</span>
+        </span>
+      `;
+      row.addEventListener('click', () => {
+        closeAllPops();
+        state.filterMode = 'isolate';
+        setFilter({ type: 'kanken', value: id, label: `${label} (${id})` });
+      });
+      list.append(row);
     }
   }
 
@@ -2214,7 +2359,7 @@ export async function mountKanjiPoster(host) {
     const english = document.body.classList.contains('ui-bi');
     const funkyBtn = el('btn-fs-funky');
     if (funkyBtn) {
-      const funkyLabel = english ? 'Funky Remix colors' : 'FUNKYの配色';
+      const funkyLabel = english ? 'Funky Remix colors' : '鮮やかな配色';
       funkyBtn.setAttribute('aria-label', funkyLabel);
       funkyBtn.title = funkyLabel;
     }
@@ -2240,7 +2385,7 @@ export async function mountKanjiPoster(host) {
     intro.className = 'kp-rk-intro';
     intro.textContent = english
       ? 'Hue shows the radical group. Wall rank and review enrollment change emphasis.'
-      : '色は部首のまとまりを示します。壁内の順位と復習の登録が強調を変えます。';
+      : '色は部首のまとまりを示します。順位と、復習に入っているかどうかで、目立ち方が変わります。';
     body.append(intro);
     for (const realm of RADICAL_REALMS) {
       const row = document.createElement('div');
@@ -2279,15 +2424,14 @@ export async function mountKanjiPoster(host) {
 
     // 1) Multi-filter pills + Isolate/In-Place toggle + Live Slice SRS Progress & Drill launcher!
     if (hasFilters) {
-      const english = document.body.classList.contains('ui-bi');
       state.filters.forEach((f, idx) => {
         const chip = document.createElement('span');
         chip.className = 'kp-chip';
         const label = document.createElement('span');
-        label.textContent = f.label;
+        label.textContent = filterName(f);
         const remove = document.createElement('button');
         remove.type = 'button';
-        remove.setAttribute('aria-label', english ? `Remove ${f.label}` : `${f.label} を削除`);
+        remove.setAttribute('aria-label', said(`Remove ${f.label}`, `${filterName(f)} を外す`));
         remove.textContent = '×';
         remove.addEventListener('click', () => {
           state.filters.splice(idx, 1);
@@ -2302,8 +2446,8 @@ export async function mountKanjiPoster(host) {
       const fseg = document.createElement('div');
       fseg.className = 'kp-seg';
       fseg.innerHTML = `
-        <button type="button" class="kp-seg-btn${state.filterMode === 'isolate' ? ' is-active' : ''}" data-fmode="isolate" style="height:24px;padding:0 7px;font-size:10.5px">Isolate</button>
-        <button type="button" class="kp-seg-btn${state.filterMode === 'highlight' ? ' is-active' : ''}" data-fmode="highlight" style="height:24px;padding:0 7px;font-size:10.5px">In Place</button>
+        <button type="button" class="kp-seg-btn${state.filterMode === 'isolate' ? ' is-active' : ''}" data-fmode="isolate" style="height:24px;padding:0 7px;font-size:10.5px">${said('Isolate', '該当する字だけ')}</button>
+        <button type="button" class="kp-seg-btn${state.filterMode === 'highlight' ? ' is-active' : ''}" data-fmode="highlight" style="height:24px;padding:0 7px;font-size:10.5px">${said('In Place', '一覧の中で')}</button>
       `;
       chipsBox.append(fseg);
 
@@ -2316,17 +2460,17 @@ export async function mountKanjiPoster(host) {
         const sbar = document.createElement('span');
         sbar.className = 'kp-slice-bar';
         const extras = [];
-        if (practicedInSlice > 0) extras.push(`${practicedInSlice} practiced`);
-        if (wordSeenInSlice > 0) extras.push(`${wordSeenInSlice} in words`);
+        if (practicedInSlice > 0) extras.push(said(`${practicedInSlice} practiced`, `練習 ${practicedInSlice}字`));
+        if (wordSeenInSlice > 0) extras.push(said(`${wordSeenInSlice} in words`, `ことばで ${wordSeenInSlice}字`));
         sbar.innerHTML = `
-          <span>${enrolledInSlice}/${matched.length} in Review (${pct}%)${extras.length ? ` · <span class="kp-slice-extra">${extras.join(' · ')}</span>` : ''}</span>
+          <span>${said(`${enrolledInSlice}/${matched.length} in Review (${pct}%)`, `${matched.length}字中${enrolledInSlice}字が復習中（${pct}%）`)}${extras.length ? ` · <span class="kp-slice-extra">${extras.join(' · ')}</span>` : ''}</span>
           <span class="kp-slice-meter"><span class="kp-slice-fill" style="width:${pct}%"></span></span>
         `;
         const drillBtn = document.createElement('button');
         drillBtn.type = 'button';
         drillBtn.className = 'kp-drill-btn';
-        drillBtn.textContent = 'Drill Slice ▶';
-        drillBtn.title = 'Practice-only reading flash drill across these matching kanji';
+        drillBtn.textContent = said('Drill Slice ▶', '読みの練習 ▶');
+        drillBtn.title = said('Practice-only reading flash drill across these matching kanji', '絞り込んだ字の読みを練習します。復習の予定は変わりません');
         drillBtn.addEventListener('click', () => startSliceDrill(matched));
         sbar.append(drillBtn);
 
@@ -2339,8 +2483,8 @@ export async function mountKanjiPoster(host) {
           atBtn.type = 'button';
           atBtn.className = 'kp-atelier-pill';
           atBtn.dataset.act = 'open-atelier-10kyu';
-          atBtn.textContent = '習 10級 Atelier · 80 Kanji ▶';
-          atBtn.title = 'Open Sensei’s Shibui Atelier for 音 & all 80 Kanken 10級 kanji (Reading · Strokes · Brush Writing)';
+          atBtn.textContent = said('習 10級 Atelier · 80 Kanji ▶', '習 10級の練習室・80字 ▶');
+          atBtn.title = said('Open Sensei’s Shibui Atelier for 音 & all 80 Kanken 10級 kanji (Reading · Strokes · Brush Writing)', '10級の80字を練習します（読み・筆順・筆で書く）');
           atBtn.addEventListener('click', () => {
             const target = (state.selectedChar && matched.some((x) => x.char === state.selectedChar))
               ? state.selectedChar
@@ -2356,7 +2500,7 @@ export async function mountKanjiPoster(host) {
         const clr = document.createElement('button');
         clr.type = 'button';
         clr.className = 'kp-chip-clr';
-        clr.textContent = 'Clear all';
+        clr.textContent = said('Clear all', 'すべて外す');
         clr.addEventListener('click', () => setFilter({ type: 'all' }));
         chipsBox.append(clr);
       }
@@ -2383,30 +2527,30 @@ export async function mountKanjiPoster(host) {
           if (!x.kanjiStudy?.enrolled && !x.frontier?.isSuggested && !(x.relatedWords?.studiedCount > 0) && !(x.skillEvidence?.attemptCount > 0)) pc.unseen += 1;
         }
         entries = [
-          { type: 'srs', value: 'enrolled', label: `In Review (${pc.enrolled})`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
-          { type: 'srs', value: 'due',      label: `Due (${pc.due})`, color: dark ? '#f07160' : '#b83b2a', kind: 'shuten' },
-          { type: 'srs', value: 'learning', label: `Learning (${pc.learning})`, color: dark ? '#e3be68' : '#b88b2e', kind: 'gold-soft' },
-          { type: 'srs', value: 'growing',  label: `Growing (${pc.growing})`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
-          { type: 'srs', value: 'mastered', label: `Strong (${pc.mastered})`, color: dark ? '#f6d272' : '#885808', kind: 'gold-deep' },
-          { type: 'srs', value: 'wordSeen', label: `In Words (${pc.wordSeen})`, color: dark ? '#73b0ff' : '#1f4b82', kind: 'thread' },
-          { type: 'srs', value: 'practiced', label: `Practiced (${pc.practiced})`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'kenten' },
-          { type: 'srs', value: 'frontier', label: `Suggested Next (${pc.frontier})`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'crop' },
-          { type: 'srs', value: 'unseen',   label: `Unexplored (${pc.unseen})`, color: dark ? '#56657c' : '#979184', kind: 'dot' },
+          { type: 'srs', value: 'enrolled', label: `In Review (${pc.enrolled})`, labelJa: `復習中（${pc.enrolled}）`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
+          { type: 'srs', value: 'due',      label: `Due (${pc.due})`, labelJa: `復習の時期（${pc.due}）`, color: dark ? '#f07160' : '#b83b2a', kind: 'shuten' },
+          { type: 'srs', value: 'learning', label: `Learning (${pc.learning})`, labelJa: `学習中（${pc.learning}）`, color: dark ? '#e3be68' : '#b88b2e', kind: 'gold-soft' },
+          { type: 'srs', value: 'growing',  label: `Growing (${pc.growing})`, labelJa: `定着中（${pc.growing}）`, color: dark ? '#ebb952' : '#a37114', kind: 'gold' },
+          { type: 'srs', value: 'mastered', label: `Strong (${pc.mastered})`, labelJa: `定着（${pc.mastered}）`, color: dark ? '#f6d272' : '#885808', kind: 'gold-deep' },
+          { type: 'srs', value: 'wordSeen', label: `In Words (${pc.wordSeen})`, labelJa: `ことばで見た（${pc.wordSeen}）`, color: dark ? '#73b0ff' : '#1f4b82', kind: 'thread' },
+          { type: 'srs', value: 'practiced', label: `Practiced (${pc.practiced})`, labelJa: `練習した（${pc.practiced}）`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'kenten' },
+          { type: 'srs', value: 'frontier', label: `Suggested Next (${pc.frontier})`, labelJa: `次のおすすめ（${pc.frontier}）`, color: dark ? '#4ad8de' : '#0f7a80', kind: 'crop' },
+          { type: 'srs', value: 'unseen',   label: `Unexplored (${pc.unseen})`, labelJa: `まだ見ていない（${pc.unseen}）`, color: dark ? '#56657c' : '#979184', kind: 'dot' },
         ];
       } else if (state.colorBy === 'grade') {
-        entries = SCHOOL_GRADES.filter((g) => state.includeBeyondJoyo || g.id !== 'ext').map((g) => ({ type: 'grade', value: g.id, label: `${g.short} ${g.ja}`, color: g[key] }));
+        entries = SCHOOL_GRADES.filter((g) => state.includeBeyondJoyo || g.id !== 'ext').map((g) => ({ type: 'grade', value: g.id, label: `${g.short} ${g.ja}`, labelJa: g.ja, color: g[key] }));
       } else if (state.colorBy === 'kanken') {
         entries = KANKEN_LEVELS.filter((k) => state.includeBeyondJoyo || (k.id !== '1級' && k.id !== '準1級')).map((k) => ({ type: 'kanken', value: k.id, label: k.id, color: k[key] }));
       } else if (state.colorBy === 'freq') {
-        entries = FREQ_BANDS.map((f) => ({ type: 'freq', value: f.id, label: f.short, color: f[key] }));
+        entries = FREQ_BANDS.map((f) => ({ type: 'freq', value: f.id, label: f.short, labelJa: f.shortJa, color: f[key] }));
       } else if (state.colorBy === 'jlpt') {
         entries = JLPT_LEVELS.map((j) => ({ type: 'jlpt', value: j.id, label: j.id, color: j[key] }));
       } else if (state.colorBy === 'realm') {
-        entries = RADICAL_REALMS.map((r) => ({ type: 'realm', value: r.id, label: `${r.mark} ${r.name.split(' ')[0]}`, color: r[key] }));
+        entries = RADICAL_REALMS.map((r) => ({ type: 'realm', value: r.id, label: `${r.mark} ${r.name.split(' ')[0]}`, labelJa: `${r.mark} ${r.nameJa}`, color: r[key] }));
       } else if (state.colorBy === 'shape') {
-        entries = SKIP_SHAPES.map((s) => ({ type: 'shape', value: s.id, label: `${s.mark} ${s.short}`, color: s[key] }));
+        entries = SKIP_SHAPES.map((s) => ({ type: 'shape', value: s.id, label: `${s.mark} ${s.short}`, labelJa: `${s.mark} ${s.shortJa}`, color: s[key] }));
       } else if (state.colorBy === 'strokes') {
-        entries = STROKE_BANDS.map((s) => ({ type: 'strokes', value: s.id, label: s.short, color: s[key] }));
+        entries = STROKE_BANDS.map((s) => ({ type: 'strokes', value: s.id, label: s.short, labelJa: s.shortJa, color: s[key] }));
       }
 
       for (const e of entries) {
@@ -2415,7 +2559,7 @@ export async function mountKanjiPoster(host) {
         const isAct = state.filters.some((f) => f.type === e.type && String(f.value) === String(e.value));
         b.className = `kp-leg-btn${isAct ? ' is-active' : ''}`;
         const swClass = e.kind ? `kp-swatch is-${e.kind}` : 'kp-swatch';
-        b.innerHTML = `<span class="${swClass}" style="--sw:${e.color};background:${e.kind === 'crop' || e.kind === 'kenten' || e.kind === 'thread' ? 'transparent' : e.color}"></span><span>${e.label}</span>`;
+        b.innerHTML = `<span class="${swClass}" style="--sw:${e.color};background:${e.kind === 'crop' || e.kind === 'kenten' || e.kind === 'thread' ? 'transparent' : e.color}"></span><span>${named(e)}</span>`;
         b.addEventListener('click', () => toggleFilter({ type: e.type, value: e.value, label: e.label }));
         legBox.append(b);
       }
@@ -2440,8 +2584,8 @@ export async function mountKanjiPoster(host) {
     const fBtn = document.createElement('button');
     fBtn.type = 'button';
     fBtn.className = `kp-j-frontier${isFrontierAct ? ' is-active' : ''}`;
-    fBtn.title = 'Show only kanji 1 step away from unlocking via shared on-readings, words, or radicals!';
-    fBtn.innerHTML = `<span>✦ Frontier</span><span class="kp-j-num">${fCnt} ready</span>`;
+    fBtn.title = said('Show only kanji 1 step away from unlocking via shared on-readings, words, or radicals!', '音・熟語・部首で、復習中の漢字とつながる漢字だけを見ます');
+    fBtn.innerHTML = `<span>✦ ${said('Frontier', 'おすすめ')}</span><span class="kp-j-num">${said(`${fCnt} ready`, `${fCnt}字`)}</span>`;
     fBtn.addEventListener('click', () => toggleFilter({ type: 'srs', value: 'frontier', label: 'Ready to Unlock (Frontier)' }));
     box.append(fBtn);
 
@@ -2453,7 +2597,7 @@ export async function mountKanjiPoster(host) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `kp-j-step${isAct ? ' is-active' : ''}`;
-      b.title = `${gp.label}: ${gp.known} / ${gp.total} known (${pct}%) — click to focus`;
+      b.title = said(`${gp.label}: ${gp.known} / ${gp.total} known (${pct}%) — click to focus`, `${gp.labelJa}：${gp.total}字中${gp.known}字が復習中（${pct}%）。押すとこの学年だけになります`);
       b.innerHTML = `
         <span class="kp-j-head"><span>${gp.ja}</span><span class="kp-j-cnt">${gp.known}/${gp.total}</span></span>
         <span class="kp-j-bar"><span class="kp-j-fill" style="width:${pct}%;background:${gp[key]}"></span></span>
@@ -2508,21 +2652,21 @@ export async function mountKanjiPoster(host) {
     ].filter(Boolean);
 
     const lensHeadline = state.relationLens === 'words'
-      ? `Everyday Compound Words Built with 「${anchor.char}」`
+      ? said(`Everyday Compound Words Built with 「${anchor.char}」`, `「${anchor.char}」を使う熟語`)
       : state.relationLens === 'sound'
       ? (english
         ? `Shared written part 「${family.core}」 · on-reading ${family.sound}`
         : `共通部品「${family.core}」 · 音読み ${family.sound}`)
       : state.relationLens === 'radical'
-      ? `Official Kangxi Radical ${anchor.radObj.displayChar} (${anchor.radObj.jaName || anchor.radObj.en}) Family`
-      : `Visual Structural Components & Kanji Built with 「${anchor.char}」`;
+      ? said(`Official Kangxi Radical ${anchor.radObj.displayChar} (${anchor.radObj.jaName || anchor.radObj.en}) Family`, `部首「${anchor.radObj.displayChar}」（${anchor.radObj.jaName || ''}）の漢字`)
+      : said(`Visual Structural Components & Kanji Built with 「${anchor.char}」`, `「${anchor.char}」の部品と、「${anchor.char}」を含む漢字`);
 
     box.classList.remove('is-hidden');
     box.innerHTML = `
       <div class="kp-gt-plate">
         <div class="kp-gt-head">
-          <button type="button" class="kp-gt-back" data-gt="close" title="Return to full global wall (Esc / G)">
-            <span>←</span><span>Return to Wall ⤢</span>
+          <button type="button" class="kp-gt-back" data-gt="close" title="${said('Return to full global wall (Esc / G)', '一覧へ戻る（Esc / G）')}">
+            <span>←</span><span>${said('Return to Wall ⤢', '一覧へ戻る ⤢')}</span>
           </button>
           <div class="kp-gt-tabs">
             ${lensTabs.map((t) => `
@@ -2532,7 +2676,7 @@ export async function mountKanjiPoster(host) {
             `).join('')}
           </div>
           ${(state.relationLens === 'sound' && family) || state.relationLens === 'radical' ? `
-            <button type="button" class="kp-btn" data-gt="filter-wall">Isolate on Wall →</button>
+            <button type="button" class="kp-btn" data-gt="filter-wall">${said('Isolate on Wall →', 'これらの字だけを一覧で →')}</button>
           ` : ''}
         </div>
 
@@ -2542,8 +2686,8 @@ export async function mountKanjiPoster(host) {
             <div class="kp-gt-eyebrow">${lensHeadline}</div>
             <div class="kp-gt-amean">${anchor.meaning} <span class="kp-gt-ard" lang="ja">${[...new Set([anchor.on[0], anchor.kun[0]].filter(Boolean))].join(' · ')}</span></div>
             <div class="kp-gt-ameta">
-              ${anchor.gradeMeta.label} (${anchor.gradeMeta.ja})
-              ${anchor.kk ? ` · Kanken ${anchor.kk}` : ''}
+              ${said(`${anchor.gradeMeta.label} (${anchor.gradeMeta.ja})`, anchor.gradeMeta.labelJa)}
+              ${anchor.kk ? ` · ${said('Kanken', '漢検')} ${anchor.kk}` : ''}
               · 部首 ${anchor.radObj.displayChar} (${anchor.radObj.jaName || anchor.radObj.en})
               ${anchor.skipCode ? ` · SKIP ${anchor.skipCode}` : ''}
               ${anchor.kkld ? ` · KKLD #${anchor.kkld}` : ''}
@@ -2559,7 +2703,7 @@ export async function mountKanjiPoster(host) {
               : e.kind === 'sound'
               ? `<span class="kp-gt-word" style="color:${e.color}" lang="ja">${e.label}</span><span class="kp-gt-wrd">${english ? 'shared on-reading' : '共通の音読み'}</span>`
               : e.label
-              ? `<span class="kp-gt-word" style="color:${e.color}">${e.label}</span>`
+              ? `<span class="kp-gt-word" style="color:${e.color}">${named(e)}</span>`
               : `<span class="kp-gt-word" style="color:${e.color}" lang="ja">${it.reading || '—'}</span>`;
             const gloss = e.kind === 'word' ? (e.sub || it.meaning) : it.meaning;
             return `
@@ -2584,7 +2728,7 @@ export async function mountKanjiPoster(host) {
     box.querySelector('[data-gt="filter-wall"]')?.addEventListener('click', () => {
       closeGatherPlate();
       if (state.relationLens === 'sound' && family) {
-        addFilter({ type: 'phonetic', value: family.core, label: english ? `Written part 「${family.core}」 · on ${family.sound}` : `共通部品「${family.core}」 · 音 ${family.sound}` });
+        addFilter({ type: 'phonetic', value: family.core, label: `Written part 「${family.core}」 · on ${family.sound}` });
       } else if (state.relationLens === 'radical') {
         addFilter({ type: 'radical', value: anchor.radNum, label: `${anchor.radObj.displayChar} ${anchor.radObj.jaName || anchor.radObj.en}` });
       }
@@ -2675,11 +2819,11 @@ export async function mountKanjiPoster(host) {
     if (!show) return;
     const activeMeta = SCALE_METRICS.find((m) => m.id === state.scaleBy) || SCALE_METRICS[0];
     sb.innerHTML = `
-      <span class="kp-sb-lbl">SCALE TILES BY:</span>
+      <span class="kp-sb-lbl">${said('SCALE TILES BY:', '大きさの基準：')}</span>
       <div class="kp-seg">
-        ${SCALE_METRICS.map((m) => `<button type="button" class="kp-seg-btn${state.scaleBy === m.id ? ' is-active' : ''}" data-scale-by="${m.id}" style="height:24px;padding:0 9px;font-size:11px">${m.short}</button>`).join('')}
+        ${SCALE_METRICS.map((m) => `<button type="button" class="kp-seg-btn${state.scaleBy === m.id ? ' is-active' : ''}" data-scale-by="${m.id}" style="height:24px;padding:0 9px;font-size:11px">${named(m, 'short')}</button>`).join('')}
       </div>
-      <span class="kp-sb-desc">${activeMeta.desc}</span>
+      <span class="kp-sb-desc">${named(activeMeta, 'desc')}</span>
     `;
     sb.querySelectorAll('[data-scale-by]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2761,10 +2905,10 @@ export async function mountKanjiPoster(host) {
         gBtn.className = `kp-rel-btn kp-gather-btn${state.elevated ? ' is-active' : ''}`;
         gBtn.dataset.actGather = '1';
         gBtn.title = state.elevated
-          ? (english ? 'Settle the floating kanji back onto the wall (G)' : '浮かんだ漢字を壁に戻す (G)')
+          ? (english ? 'Settle the floating kanji back onto the wall (G)' : '浮かんだ漢字を一覧表に戻す (G)')
           : (english ? 'Lift connected kanji above the wall (G)' : 'つながる漢字を浮かせる (G)');
         gBtn.innerHTML = state.elevated
-          ? `<span>↓ ${english ? 'Flat on Wall' : '壁に戻す'}</span>`
+          ? `<span>↓ ${english ? 'Flat on Wall' : '一覧表に戻す'}</span>`
           : `<span>↑ ${english ? 'Lift Together' : '浮かせる'} (${activeRelCount + 1})</span>`;
         gBtn.addEventListener('click', () => {
           canvasEngine.setElevated(!state.elevated);
@@ -2798,15 +2942,21 @@ export async function mountKanjiPoster(host) {
 
     el('count').textContent = hasFilter
       ? `${matched.length.toLocaleString()} / ${pool.length.toLocaleString()}`
-      : `${pool.length.toLocaleString()} kanji`;
+      : said(`${pool.length.toLocaleString()} kanji`, `${pool.length.toLocaleString()}字`);
 
     const ordMeta = ORDER_MODES.find((o) => o.id === state.orderBy) || ORDER_MODES[0];
     const colMeta = COLOR_MODES.find((c) => c.id === state.colorBy) || COLOR_MODES[0];
     const compactHdr = window.innerWidth <= 1820;
-    const SHORT_ORD = { grade: 'Grade', dict: 'Dict 部首', kkld: 'KKLD', kanken: 'Kanken', radical: 'Radicals', freq: 'Freq', phonetic: 'Readings', shape: 'Shape', jlpt: 'JLPT', strokes: 'Strokes', srs: 'Study' };
-    const SHORT_COL = { mono: 'Mono', funky: '✦ Remix', srs: 'Study', grade: 'Grade', kanken: 'Kanken', freq: 'Freq', jlpt: 'JLPT', realm: 'Realm', shape: 'Shape', strokes: 'Strokes' };
-    el('lbl-order').textContent = compactHdr ? (SHORT_ORD[ordMeta.id] || ordMeta.label) : ordMeta.label;
-    el('lbl-color').textContent = compactHdr ? (SHORT_COL[colMeta.id] || colMeta.label) : colMeta.label.replace(' Ink', '');
+    const SHORT_ORD = said(
+      { grade: 'Grade', dict: 'Dict 部首', kkld: 'KKLD', kanken: 'Kanken', radical: 'Radicals', freq: 'Freq', phonetic: 'Readings', shape: 'Shape', jlpt: 'JLPT', strokes: 'Strokes', srs: 'Study' },
+      { grade: '学年', dict: '辞書', kkld: 'KKLD', kanken: '漢検', radical: '部首', freq: '頻度', phonetic: '共通音', shape: '字の形', jlpt: 'JLPT', strokes: '画数', srs: '復習' },
+    );
+    const SHORT_COL = said(
+      { mono: 'Mono', funky: '✦ Remix', srs: 'Study', grade: 'Grade', kanken: 'Kanken', freq: 'Freq', jlpt: 'JLPT', realm: 'Realm', shape: 'Shape', strokes: 'Strokes' },
+      { mono: '墨一色', funky: '✦ 鮮やか', srs: '学習', grade: '学年', kanken: '漢検', freq: '頻度', jlpt: 'JLPT', realm: '部首', shape: '字の形', strokes: '画数' },
+    );
+    el('lbl-order').textContent = compactHdr ? (SHORT_ORD[ordMeta.id] || named(ordMeta)) : named(ordMeta);
+    el('lbl-color').textContent = compactHdr ? (SHORT_COL[colMeta.id] || named(colMeta)) : named(colMeta).replace(' Ink', '');
     el('btn-color')?.classList.toggle('is-funky-on', state.colorBy === 'funky');
     el('btn-fs-funky')?.classList.toggle('is-active', state.colorBy === 'funky');
     el('btn-fs-funky')?.setAttribute('aria-pressed', String(state.colorBy === 'funky'));
@@ -2815,12 +2965,12 @@ export async function mountKanjiPoster(host) {
     const scope = effectiveScope();
     const scopeText = scopeLabel(scope, pool.length, english);
     extBtn.textContent = `${scopeText} ▾`;
-    extBtn.title = english ? `Switch dictionary scope · ${scopeText}` : `検索範囲を切り替え · ${scopeText}`;
+    extBtn.title = english ? `Switch dictionary scope · ${scopeText}` : `表示する漢字の範囲を切り替え · ${scopeText}`;
     extBtn.classList.toggle('is-active', scope !== 'joyo');
 
     const filterBtn = el('btn-filter');
     filterBtn.classList.toggle('is-active', hasFilter);
-    filterBtn.innerHTML = hasFilter ? `<span lang="ja">索</span><span>Index (${state.filters.length})</span><span>▾</span>` : `<span lang="ja">索</span><span>Index</span><span>▾</span>`;
+    filterBtn.innerHTML = hasFilter ? `<span lang="ja">索</span><span>${said('Index', '絞り込み')} (${state.filters.length})</span><span>▾</span>` : `<span lang="ja">索</span><span>${said('Index', '絞り込み')}</span><span>▾</span>`;
 
     renderScaleBar();
     renderRibbon(matched, pool);
@@ -2831,19 +2981,27 @@ export async function mountKanjiPoster(host) {
     if (!renderList.length) {
       emptyEl.classList.remove('is-hidden');
       el('empty-sub').textContent = state.filters.some((f) => f.type === 'srs')
-        ? 'Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them illuminate here.'
-        : 'Try removing one of your stacked filters to widen the broadsheet.';
+        ? said('Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them illuminate here.', {
+          wordSeen: '学んだことばに出てくる漢字が、ここに並びます。',
+          practiced: '練習した漢字が、ここに並びます。',
+        }[state.filters.find((f) => f.type === 'srs').value] ?? '漢字を開いて復習に入れると、ここに出ます。')
+        : said('Try removing one of your stacked filters to widen the broadsheet.', '絞り込みを一つ外すと、漢字が増えます。');
     } else {
       emptyEl.classList.add('is-hidden');
     }
 
     const groups = data.groupItems(renderList, state.orderBy);
     const titleJa = hasFilter
-      ? `漢字一覧表 · ${state.filters.map((f) => f.label).join(' × ')}`
+      ? `漢字一覧表 · ${state.filters.map(filterName).join(' × ')}`
       : `漢字一覧表（${scopeLabel(scope, pool.length, false)}字）`;
     const modeTag = state.sheetMode === 'scale' ? `SCALE · ${ordMeta.label.toUpperCase()}` : ordMeta.label.toUpperCase();
-    const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
+    const subtitle = said(
+      `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`,
+      `${renderList.length.toLocaleString()}字 · ${state.sheetMode === 'scale' ? '大小 · ' : ''}${ordMeta.labelJa} · ${colMeta.labelJa}`,
+    );
 
+    // the bars above may just have taken or given back room: the sheet is fitted to the room there is now
+    if (autoFit) canvasEngine.resize();
     canvasEngine.setLayout({
       data,
       groups,
@@ -3015,7 +3173,7 @@ export async function mountKanjiPoster(host) {
     };
     setActLabel('replay-strokes', english ? 'Replay strokes' : '筆順を再生', english ? 'Replay stroke order' : '筆順を再生');
     setActLabel('toggle-stroke-nums', english ? 'Stroke numbers' : '筆順の番号');
-    setActLabel('open-brush', english ? 'Brush studio' : '筆で書く', english ? 'Brush studio' : '筆で書く');
+    setActLabel('open-brush', said('See the stroke order', '筆順を見る'), said('See the stroke order', '筆順を見る'));
     setActLabel('close-detail', english ? 'Close detail' : '詳細を閉じる', english ? 'Close detail' : '詳細を閉じる');
     syncStrokeNumBtn();
 
@@ -3030,6 +3188,7 @@ export async function mountKanjiPoster(host) {
       if (state.selectedChar === it.char) {
         if (strokeCtrls) strokeCtrls.style.visibility = strokeBox.hasStrokes(it.char) ? 'visible' : 'hidden';
         syncStrokeNumBtn();
+        nameStrokes();
       }
     });
 
@@ -3075,7 +3234,7 @@ export async function mountKanjiPoster(host) {
     addTag(english ? `${it.strokes} strokes` : `${it.strokes}画`);
     if (it.freqRank <= 2500) addTag(`${english ? 'Rank' : '順位'} #${it.freqRank}`);
     if (it.skipCode) addTag(`SKIP ${it.skipCode}`);
-    else if (data.dictionaryState === 'standalone') addTag(`${it.shapeMeta.mark} ${it.shapeMeta.short}`);
+    else if (data.dictionaryState === 'standalone') addTag(`${it.shapeMeta.mark} ${named(it.shapeMeta, 'short')}`);
     if (it.kkld) addTag(`KKLD #${it.kkld}`);
 
     // Structural anatomy: dictionary radical + shared written part / listed on-readings + parts
@@ -3104,7 +3263,7 @@ export async function mountKanjiPoster(host) {
       sBtn.className = 'kp-chip-btn is-sound';
       sBtn.title = english
         ? `Open the shared-part, listed on-reading lens for ${it.char}`
-        : `${it.char} の共通部品と音読みのレンズを開く`;
+        : `「${it.char}」と部品や音読みが同じ漢字を見る`;
       const sK = document.createElement('span');
       sK.className = 'kp-chip-k';
       sK.lang = 'ja';
@@ -3219,7 +3378,7 @@ export async function mountKanjiPoster(host) {
     const wEvBox = el('d-word-ev');
     const relWords = it.relatedWords?.words || [];
     if (relWords.length > 0) {
-      wEvBox.innerHTML = `<span class="kp-wev-k">薄藍 Seen in studied words:</span> ${relWords.slice(0, 3).map((w) => `<button type="button" class="kp-wev-btn" data-open-word="${w.word}" lang="ja">${w.word}<small>${w.reading}</small></button>`).join('')}`;
+      wEvBox.innerHTML = `<span class="kp-wev-k">${said('薄藍 Seen in studied words:', '学んだことばにあります：')}</span> ${relWords.slice(0, 3).map((w) => `<button type="button" class="kp-wev-btn" data-open-word="${w.word}" lang="ja">${w.word}<small>${w.reading}</small></button>`).join('')}`;
       wEvBox.classList.remove('is-hidden');
     } else {
       wEvBox.classList.add('is-hidden');
@@ -3231,7 +3390,7 @@ export async function mountKanjiPoster(host) {
     const sk = it.skillEvidence || { reading: null, strokes: null, writing: null, attemptCount: 0 };
     if (sk.attemptCount > 0) {
       const pip = (lbl, val) => `<span class="kp-kpip${val ? ` is-${val}` : ''}">${lbl} ${val === 'unaided' ? '●' : val === 'assisted' ? '○' : '—'}</span>`;
-      kEvBox.innerHTML = `<span class="kp-kev-k">圏点 Local practice (${sk.attemptCount}):</span> ${pip('読', sk.reading)} ${pip('画', sk.strokes)} ${pip('書', sk.writing)}`;
+      kEvBox.innerHTML = `<span class="kp-kev-k">${said(`圏点 Local practice (${sk.attemptCount}):`, `練習（${sk.attemptCount}回）：`)}</span> ${pip('読', sk.reading)} ${pip('画', sk.strokes)} ${pip('書', sk.writing)}`;
       kEvBox.classList.remove('is-hidden');
     } else {
       kEvBox.classList.add('is-hidden');
@@ -3268,13 +3427,13 @@ export async function mountKanjiPoster(host) {
     if (pracBtn && pracLbl) {
       pracBtn.classList.toggle('is-hidden', !inCore);
       pracLbl.textContent = it.kk === '10級'
-        ? `Atelier · Practice ${it.char} (10級) ▶`
-        : `Atelier · Practice ${it.char} ▶`;
-      pracBtn.title = `Open Sensei’s Shibui Atelier for ${it.char} (Contextual Reading · KanjiVG Strokes · Brush Writing)`;
+        ? said(`Atelier · Practice ${it.char} (10級) ▶`, `練習室で「${it.char}」を練習する（10級）▶`)
+        : said(`Atelier · Practice ${it.char} ▶`, `練習室で「${it.char}」を練習する ▶`);
+      pracBtn.title = said(`Open Sensei’s Shibui Atelier for ${it.char} (Contextual Reading · KanjiVG Strokes · Brush Writing)`, `「${it.char}」を練習します（文の中の読み・筆順・筆で書く）`);
     }
     el('btn-living').textContent = it.isFlagship
-      ? `Step inside · Living Scene (${it.flagshipWord}) →`
-      : `Step inside · 3D Craft World →`;
+      ? said(`Step inside · Living Scene (${it.flagshipWord}) →`, `「${it.flagshipWord}」の場面に入る →`)
+      : said(`Step inside · 3D Craft World →`, 'この字の立体の世界に入る →');
     el('btn-living').disabled = typeof host.openLivingWorld !== 'function';
     el('btn-spark').textContent = english ? '✦ Quick Check' : '✦ 読みの確認';
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
@@ -3283,7 +3442,7 @@ export async function mountKanjiPoster(host) {
       skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof window.__SKY__?.openKanji !== 'function';
       skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
       skyBtn.style.opacity = skyBtn.disabled ? '0.45' : '';
-      skyBtn.title = skyBtn.disabled ? 'Sky is unavailable for this entry' : 'Fly to this kanji in Bunki Living Sky';
+      skyBtn.title = skyBtn.disabled ? said('Sky is unavailable for this entry', 'この字は宙で開けません') : said('Fly to this kanji in Bunki Living Sky', '宙でこの漢字へ飛びます');
     }
     if (pageBtn) {
       pageBtn.classList.toggle('is-hidden', !canOpenPage || typeof host.openEntry !== 'function');
@@ -3350,8 +3509,16 @@ export async function mountKanjiPoster(host) {
   }
 
   // === PRACTICE-ONLY QUICK READING CHECK (Zero silent FSRS writes! Explicit "+ Start Review" offered after answer!) ===
+  /** The one helper for the Wall's two languages. */
   function said(en, ja) {
     return document.body.classList.contains('ui-bi') ? en : ja;
+  }
+  /** The name of a row of the Wall's tables (poster-data.mjs): `label` in English, `labelJa` in Japanese. */
+  function named(row, key = 'label') {
+    return said(row[key], row[`${key}Ja`] ?? row[key]);
+  }
+  function filterName(filter) {
+    return said(filter.label, data.filterNameJa?.(filter) ?? filter.label);
   }
   // Two readings are compared without regard to kana script, hyphens and dots.
   const normalizeReading = (v) => String(v ?? '').trim()
@@ -3569,9 +3736,9 @@ export async function mountKanjiPoster(host) {
     canvasEngine.setSelected(it.char);
     canvasEngine.zoomToKanji(it.char, 2.2);
 
-    el('drill-title').textContent = `Slice Practice Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} right)`;
+    el('drill-title').textContent = said(`Slice Practice Drill · ${dr.idx + 1} of ${dr.queue.length}  (${dr.correct} right)`, `読みの練習・${dr.queue.length}問中${dr.idx + 1}問目（正解${dr.correct}）`);
     el('drill-k').textContent = it.char;
-    el('drill-q').textContent = `Meaning: “${it.meaning}”`;
+    el('drill-q').textContent = said(`Meaning: “${it.meaning}”`, `意味：「${it.meaning}」`);
     el('drill-fb').textContent = '';
 
     const choiceSet = dr.choices?.[dr.idx];
@@ -3584,7 +3751,7 @@ export async function mountKanjiPoster(host) {
     // 力's own part is named ちから: a name that holds the answer is left out of the question
     const partName = it.radObj.jaName || it.radObj.en || '';
     const part = normalizeReading(partName).includes(normalizeReading(correct)) ? '' : ` ${partName}`;
-    el('drill-sub').textContent = `${it.gradeMeta.label} · ${it.radObj.displayChar}${part} — choose reading`;
+    el('drill-sub').textContent = said(`${it.gradeMeta.label} · ${it.radObj.displayChar}${part} — choose reading`, `${it.gradeMeta.labelJa}・${it.radObj.displayChar}${part}　読みを選んでください`);
     const opts = [...choiceSet.options].sort(
       (a, b) => ((a.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13) - ((b.charCodeAt(0) + it.char.charCodeAt(0) + dr.idx) % 13),
     );
@@ -3709,16 +3876,16 @@ export async function mountKanjiPoster(host) {
 
   function showSearchQuickMenu() {
     acBox.innerHTML = `
-      <div class="kp-ac-guide-head">Quick Dictionary Lookups — click any to explore:</div>
+      <div class="kp-ac-guide-head">${said('Quick Dictionary Lookups — click any to explore:', '一覧から選ぶ')}</div>
       <div class="kp-ac-quick">
-        <button type="button" class="kp-ac-qbtn" data-qidx="skip">SKIP Visual Picker (1-5-5, 2-3-9…)</button>
-        <button type="button" class="kp-ac-qbtn" data-qidx="kkld">Kodansha KKLD #1–#3002</button>
-        <button type="button" class="kp-ac-qbtn" data-qidx="radicals">214 Radicals (7 Positions)</button>
-        <button type="button" class="kp-ac-qbtn" data-qidx="reading">50-On Reading Index (音訓)</button>
-        <button type="button" class="kp-ac-qbtn" data-qidx="strokes">Stroke Count Index (総画)</button>
-        <button type="button" class="kp-ac-qbtn" data-qidx="az">English A–Z Index</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="skip">${said('SKIP Visual Picker (1-5-5, 2-3-9…)', 'SKIP（1-5-5、2-3-9…）')}</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="kkld">${said('Kodansha KKLD #1–#3002', '講談社KKLD（1〜3002）')}</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="radicals">${said('214 Radicals (7 Positions)', '214の部首')}</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="reading">${said('50-On Reading Index (音訓)', '音訓（五十音）')}</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="strokes">${said('Stroke Count Index (総画)', '総画数')}</button>
+        <button type="button" class="kp-ac-qbtn" data-qidx="az">${said('English A–Z Index', '英語の意味（A〜Z）')}</button>
       </div>
-      <div class="kp-ac-guide-head">Try typing directly:</div>
+      <div class="kp-ac-guide-head">${said('Try typing directly:', '入力の例')}</div>
       <div class="kp-ac-quick">
         <button type="button" class="kp-ac-qex" data-qex="kkld 439">kkld 439 (情)</button>
         <button type="button" class="kp-ac-qex" data-qex="2-3-9">2-3-9 (SKIP)</button>
@@ -3744,6 +3911,19 @@ export async function mountKanjiPoster(host) {
       });
     });
     acBox.classList.remove('is-hidden');
+  }
+
+  /** The small word before a search hit, and the hit itself. A kanji or word keeps its English meaning. */
+  function badgeJa(h) {
+    if (h.kind === 'word') return 'ことば';
+    if (h.kind === 'compound') return '組み合わせ';
+    if (h.kind === 'kanji') return h.badge === h.item?.gradeMeta?.short ? h.item.gradeMeta.ja : h.badge;
+    return { grade: '学年', kanken: '漢検', freq: '頻度', strokes: '画数', shape: '字の形', radpos: '位置', radical: '部首', reading: '読み', srs: '復習', phonetic: '同じ音', part: '部品' }[h.type] ?? h.badge;
+  }
+  function hitTitle(h) {
+    if (h.kind === 'filter') return said(h.title, data.filterNameJa({ ...h, label: h.title }));
+    if (h.kind === 'compound') return said(h.title, h.filters.map(data.filterNameJa).join(' ＋ '));
+    return h.title;
   }
 
   function runAc() {
@@ -3786,7 +3966,7 @@ export async function mountKanjiPoster(host) {
       const english = document.body.classList.contains('ui-bi');
       empty.textContent = english
         ? `Press Enter to filter wall for “${q}”`
-        : `「${q}」で壁を絞り込むには Enter`;
+        : `「${q}」で一覧表を絞り込むには Enter`;
       acBox.append(empty);
       acBox.classList.remove('is-hidden');
       return;
@@ -3797,14 +3977,14 @@ export async function mountKanjiPoster(host) {
       row.className = `kp-ac-row${i === 0 ? ' is-hi' : ''}`;
       const badge = document.createElement('span');
       badge.className = 'kp-ac-badge';
-      badge.textContent = h.badge;
+      badge.textContent = said(h.badge, badgeJa(h));
       const title = document.createElement('span');
       title.style.flex = '1';
       title.style.minWidth = '0';
       title.style.overflow = 'hidden';
       title.style.textOverflow = 'ellipsis';
       title.style.whiteSpace = 'nowrap';
-      title.textContent = h.title;
+      title.textContent = hitTitle(h);
       row.append(badge, title);
       if (h.count != null) {
         const count = document.createElement('span');
@@ -3963,6 +4143,16 @@ export async function mountKanjiPoster(host) {
     const act = actBtn.dataset.act;
 
     if (act === 'close') exitWall();
+    else if (act === 'open-levels') {
+      const wasHidden = el('levels').classList.contains('is-hidden');
+      closeAllPops();
+      bench.close();
+      if (wasHidden) {
+        buildLevels();
+        el('levels').classList.remove('is-hidden');
+        el('levels').querySelector('[data-level]')?.focus({ preventScroll: true });
+      }
+    }
     else if (act === 'clear-search') {
       searchInput.value = '';
       if (state.wordFocus) clearWordFocus();
@@ -4088,7 +4278,7 @@ export async function mountKanjiPoster(host) {
     // The tabs stay in sight under the Wall. A press on the one it stands over changes no view, so it is heard here.
     if (e.target?.closest?.('#primary-tabs')) { close(); return; }
     const path = e.composedPath ? e.composedPath() : [];
-    const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
+    const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap, [data-act="open-levels"]'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
     if (!inMenu && !inSearch) closeAllPops();
     else if (!inMenu && inSearch) {
@@ -4207,9 +4397,9 @@ export async function mountKanjiPoster(host) {
     const english = document.body.classList.contains('ui-bi');
     el('out-mark')?.classList.toggle('is-hidden', !sky);
     const out = el('out-name');
-    if (out) out.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
-    out?.classList.toggle('kp-back-k', !sky && !english); // kanji that can be pressed, as large as the mark in its place
-    out?.parentElement?.setAttribute('title', sky ? 'Return to Bunki Living Sky (Esc)'
+    if (out) out.textContent = sky ? said('Sky', 'へ戻る') : english ? 'Back' : '戻る';
+    out?.classList.toggle('kp-back-k', !english); // kanji that can be pressed, as large as the mark in its place
+    out?.parentElement?.setAttribute('title', sky ? said('Return to Bunki Living Sky (Esc)', '宙へ戻る（Esc）')
       : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
     if (!restoring) {
       onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
@@ -4244,6 +4434,7 @@ export async function mountKanjiPoster(host) {
           if (state.selectedChar) showDetail(state.selectedChar);
         }
         refreshScopePopup(el('pop-scope'), buildScopeMenu);
+        refreshScopePopup(el('levels'), buildLevels);
         if (['skip','radicals'].includes(state.filterTab)) refreshScopePopup(el('pop-filter'), buildFilterMenu);
       }
     });
