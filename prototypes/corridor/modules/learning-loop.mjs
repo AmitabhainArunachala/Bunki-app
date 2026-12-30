@@ -121,26 +121,37 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   const insert = (list, item) => {
     let i = list.length;
     while (i > 0 && byTime(list[i - 1], item) > 0) i -= 1;
-    list.splice(i, 0, item);
+    if (i === list.length) list.push(item);
+    else list.splice(i, 0, item);
   };
   const remove = (list, id) => {
     const i = list.findIndex((x) => x.id === id);
     if (i >= 0) list.splice(i, 1);
   };
 
-  /** Files an answer with everything the task rests on, down to three layers: `need` is how much of the task hangs on it. */
-  function spread(event, change) {
-    const seen = new Set([event.node]);
+  /** Everything a task rests on, down to three layers: `need` is how much of the task hangs on it. The graph never
+   * changes, so this is worked out once for each task and not again for each answer. */
+  const beneathOf = new Map();
+  function beneath(node) {
+    if (beneathOf.has(node)) return beneathOf.get(node);
+    const found = [];
+    const seen = new Set([node]);
     const down = (whole, strength, depth) => {
       for (const p of parts(whole)) {
         if (seen.has(p.node)) continue;
         seen.add(p.node);
         const need = strength * p.need;
-        change(p.node, { id: event.id, at: event.at, ok: event.ok, place: event.place, need, by: classOf(whole), of: event.node });
+        found.push({ part: p.node, need, by: classOf(whole) });
         if (depth < 2) down(p.node, need, depth + 1);
       }
     };
-    down(event.node, 1, 0);
+    down(node, 1, 0);
+    beneathOf.set(node, found);
+    return found;
+  }
+  /** Files an answer with everything the task rests on. */
+  function spread(event, change) {
+    for (const { part, need, by } of beneath(event.node)) change(part, { id: event.id, at: event.at, ok: event.ok, place: event.place, need, by, of: event.node });
   }
   const counts = (event) => event.type === 'answer' && event.help !== 'shown' && !(event.help === 'hint' && event.ok);
 
@@ -256,15 +267,24 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       change(nodeOf(state, part).over);
       shown.push(part);
     });
+    // in a replay every whole that was answered, and all it rests on, is waiting already
+    if (waiting) return shown.forEach((id) => waiting.add(id));
+    // each thing once, however many wholes lead to it: a common kanji stands under hundreds that share their parts
+    const near = new Set();
+    const wholes = new Set();
+    const vouched = (id) => { for (const { part } of beneath(id)) if (state.nodes.get(part)?.wholes.length) near.add(part); };
     for (const id of shown) {
-      touch(state, id);
-      for (const whole of new Set(state.nodes.get(id).hints.map((h) => h.of))) {
-        touch(state, whole);
+      near.add(id);
+      for (const { of: whole } of state.nodes.get(id).hints) {
+        if (wholes.has(whole)) continue;
+        wholes.add(whole);
+        near.add(whole);
         // Help can disqualify this whole as a witness for a different part.
-        spread({ node: whole }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
+        vouched(whole);
       }
-      spread({ ...event, node: id, ok: true }, (part) => { if (state.nodes.get(part)?.wholes.length) touch(state, part); });
+      vouched(id);
     }
+    for (const id of near) touch(state, id);
   }
   function file(state, event) {
     const n = nodeOf(state, event.node);
@@ -303,19 +323,29 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     const { conflicts } = state;
     return Object.assign(state, replay(state.entries.values()), { conflicts });
   }
-  /** A whole log at once: the same state as adding its entries one by one, worked out once per thing at the end. */
-  function replay(events) {
+  /** A whole log at once: the same state as adding its entries one by one, worked out once per thing at the end. It comes
+   * in parts of about `most` entries, so that a page can answer whoever is using it before it asks for the next one. */
+  function* replaying(events, most = Infinity) {
     const state = empty();
-    waiting = new Set();
-    try {
-      for (const event of [...events].sort(byTime)) apply(state, event);
-      if (state.conflicts.size) return replayUncontested(state);
-      const ids = waiting;
-      waiting = null;
-      for (const id of ids) touch(state, id);
-    } finally { waiting = null; }
+    const ids = new Set();
+    const list = [...events].sort(byTime);
+    for (let i = 0; i < list.length;) {
+      if (i > 0) yield;
+      waiting = ids;
+      try { for (const end = Math.min(list.length, i + most); i < end; i += 1) apply(state, list[i]); }
+      finally { waiting = null; }
+    }
+    if (state.conflicts.size) return replayUncontested(state);
+    let part = 0;
+    for (const id of ids) {
+      // what thousands of answers speak about takes as long as many things few speak about
+      part += 1 + (state.nodes.get(id)?.hints.length || 0) / 50;
+      if (part > most) { yield; part = 0; }
+      touch(state, id);
+    }
     return state;
   }
+  const replay = (events) => replaying(events).next().value;
 
   // ---- what the evidence says
   const lastHelp = (n, at) => {
@@ -473,6 +503,21 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     }
     return (node) => reach.get(node)?.size || 1;
   }
+  /** Everything open, by its last miss, the newest first, and what the first of them rest on. A room may ask for the next
+   * step many times over before the next answer, so it is kept until then. (A new entry adds one to the count, a disputed
+   * one is taken away and adds two.) */
+  const inOrder = new WeakMap();
+  function difficulties(state) {
+    const answers = state.entries.size + 2 * state.conflicts.size;
+    let kept = inOrder.get(state);
+    if (kept?.answers !== answers) {
+      const roots = [...state.open].map((id) => { const n = state.nodes.get(id); return { id, n, miss: n.own.findLast((e) => !e.ok) }; })
+        .sort((a, b) => byTime(b.miss, a.miss));
+      const failing = roots.filter(({ n }) => !n.own.at(-1).ok).slice(0, R.consider).map(({ id }) => id);
+      inOrder.set(state, (kept = { answers, roots, reach: reachOf(state, failing) }));
+    }
+    return kept;
+  }
   /** The exercise that settles most, over all open difficulties, for the time it takes: is this missing, yes or no? */
   function bestQuestion(causes, reach) {
     let best = null;
@@ -516,12 +561,12 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     return step('return', here[0], [here[0]], causes);
   }
 
-  /** The next worthwhile step for this learner, or null when nothing is open. Nothing here is owed. */
-  function next(state, now, { salt = '' } = {}) {
+  /** The next worthwhile step for this learner, or null when nothing is open. Nothing here is owed. A room that asks again
+   * because it can make no question of the answer hands in one `dead` set each time: while exercises only get fewer, a
+   * difficulty that led nowhere still does, and is not looked into again. */
+  function next(state, now, { salt = '', dead = new Set() } = {}) {
     const today = dayOf(now);
-    const roots = [...state.open].map((id) => ({ id, miss: state.nodes.get(id).own.findLast((e) => !e.ok) }))
-      .sort((a, b) => byTime(b.miss, a.miss));
-    const reach = reachOf(state, roots.filter(({ id }) => !state.nodes.get(id).own.at(-1).ok).slice(0, R.consider).map(({ id }) => id));
+    const { roots, reach } = difficulties(state);
     // enough for one day: whatever has failed this often today, the task itself or a part being mended, is left alone
     const resting = (id) => (state.nodes.get(id)?.own || []).filter((e) => !e.ok && dayOf(e.at) === today).length >= R.rest;
     /** The step with its exercise and place, or null: nowhere new to prove it is said by silence, never by asking the same again. */
@@ -538,11 +583,10 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       return activity ? { ...s, activity, place: fresh(activity) || activity.places?.[0] || null } : null;
     };
     const steps = [];
-    for (const { id } of roots) {
+    for (const { id, n } of roots) {
       // what nothing can be done about here takes nobody's place
       if (steps.length >= R.consider) break;
-      const n = state.nodes.get(id);
-      if (resting(id)) continue;
+      if (dead.has(id) || resting(id)) continue;
       let s = null;
       if (!n.own.at(-1).ok) s = placed(follow(state, id, reach));
       // mended for now: it is proved on a later day, somewhere new
@@ -550,7 +594,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
         const help = helpWith(state, id, now);
         if (help > -Infinity && dayOf(help) >= today) s = null;
       }
-      if (s && !resting(s.node)) steps.push(s);
+      if (!s) dead.add(id);
+      else if (!resting(s.node)) steps.push(s);
     }
     // one cause under several difficulties comes first; then what has been begun; then the newest
     const under = new Map();
@@ -572,9 +617,8 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   /** One thing under several open difficulties, and probably missing: what mends most when it is mended. */
   function shared(state, { least = 2, since = -Infinity } = {}) {
     const rows = new Map();
-    const roots = [...state.open].map((id) => ({ id, miss: state.nodes.get(id).own.findLast((e) => !e.ok) }))
-      .filter(({ id, miss }) => miss.at >= since && !state.nodes.get(id).own.at(-1).ok);
-    for (const { id, miss } of roots.sort((a, b) => byTime(b.miss, a.miss))) {
+    for (const { id, n, miss } of difficulties(state).roots) {
+      if (miss.at < since || n.own.at(-1).ok) continue;
       const seen = new Set([id]);
       const down = (whole, strength, depth) => {
         for (const p of parts(whole)) {
@@ -647,5 +691,5 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
     return { best: enough && won / rounds >= R.better ? id : null, sure: won / rounds, results: rows.map((r) => ({ id: r.id, n: r.n })) };
   }
 
-  return Object.freeze({ empty, apply, replay, belief, blame, need, next, shared, results, choose, verdict, isOpen: (state, id) => state.open.has(id), settledAt });
+  return Object.freeze({ empty, apply, replay, replaying, belief, blame, need, next, shared, results, choose, verdict, isOpen: (state, id) => state.open.has(id), settledAt });
 }

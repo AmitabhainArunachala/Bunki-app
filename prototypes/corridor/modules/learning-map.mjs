@@ -80,7 +80,15 @@ function readingReveals(rows, times = new Map()) {
 /** One learner's record as events. The ids are the rows' own places in their logs, which are only ever added to.
  *   record.revlog, record.obslog, record.assessmentLearning     as Bunki keeps them
  *   notYet  [{ key, at }]                                       words marked "not yet" on their page */
-export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0, reveals = readingReveals(record?.obslog) } = {}) {
+export const recordEvents = (record, extra) => eventsInParts(record, extra).next().value;
+/** Visits every row, and stops after every `most` of them so that a page can do something else in between. */
+function* visitInParts(rows, most, visit) {
+  for (let i = 0; i < rows.length; i += 1) {
+    if (i > 0 && i % most === 0) yield;
+    visit(rows[i], i);
+  }
+}
+function* eventsInParts(record, { notYet = [], revOffset = 0, obsOffset = 0, reveals = readingReveals(record?.obslog) } = {}, most = Infinity) {
   const out = [];
   const add = (id, at, node, ok, place, more = {}) => {
     if (!Number.isFinite(at)) return;
@@ -94,7 +102,7 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
   const revlog = Array.isArray(record?.revlog) ? record.revlog : [];
   const obslog = Array.isArray(record?.obslog) ? record.obslog : [];
   const { undone, struck } = lessonWithdrawals(revlog, obslog);
-  revlog.forEach((row, i) => {
+  yield* visitInParts(revlog, most, (row, i) => {
     if (!Array.isArray(row) || undone.has(i) || !(row[2] >= 1 && row[2] <= 4) || !itemKey.test(row[1])) return;
     add(`r${revOffset + i}`, row[0], `${row[1]}@card`, row[2] >= 2, 'review');
   });
@@ -112,7 +120,7 @@ export function recordEvents(record, { notYet = [], revOffset = 0, obsOffset = 0
       }
     }
   });
-  obslog.forEach((row, i) => {
+  yield* visitInParts(obslog, most, (row, i) => {
     if (!Array.isArray(row) || struck.has(i) || !itemKey.test(row[2] || '')) return;
     const [at, kind, key, value] = row;
     const id = `o${obsOffset + i}`;
@@ -338,6 +346,24 @@ export function createLearner(loop) {
     const [revlog, obslog] = logs(record);
     return revlog.length + obslog.length < 3000 || adds(revlog, obslog, rest(record, extra));
   };
+  /** The record read from the start, in parts of about `most` rows: a page that waits for a long one stands still. It is
+   * copied first, so whatever arrives between two parts is read afterwards, as every later row is. */
+  read.inParts = function* inParts(record, extra = {}, most = Infinity) {
+    const [revlog, obslog] = logs(record);
+    last = null; // the old state goes first: a phone may not have room for two
+    const copy = { revlog: [], obslog: [] };
+    remember(copy.revlog, revlog, 4);
+    remember(copy.obslog, obslog, 6);
+    const other = rest(record, extra);
+    // A review undo can arrive before the row at its target index.
+    const futureUndo = revlog.some((r) => r?.[2] === 0 && r[3] >= revlog.length);
+    const reveals = readingReveals(copy.obslog);
+    const all = { ...record, ...copy };
+    yield;
+    const events = yield* eventsInParts(all, { ...extra, reveals }, most);
+    const through = events.reduce((max, e) => Math.max(max, e.at), -Infinity);
+    last = { state: yield* loop.replaying(events, most), other, futureUndo, reveals, through, ...copy };
+  };
   return read;
   function read(record, extra = {}) {
     const [revlog, obslog] = logs(record);
@@ -351,16 +377,12 @@ export function createLearner(loop) {
         loop.apply(last.state, e);
         last.through = Math.max(last.through, e.at);
       }
+      remember(last.revlog, revlog, 4);
+      remember(last.obslog, obslog, 6);
     } else {
-      // A review undo can arrive before the row at its target index.
-      const futureUndo = revlog.some((r) => r?.[2] === 0 && r[3] >= revlog.length);
-      const reveals = readingReveals(obslog);
-      const events = recordEvents(record, { ...extra, reveals });
-      const through = events.reduce((max, e) => Math.max(max, e.at), -Infinity);
-      last = { state: loop.replay(events), other, futureUndo, reveals, through, revlog: [], obslog: [] };
+      const parts = read.inParts(record, extra);
+      while (!parts.next().done);
     }
-    remember(last.revlog, revlog, 4);
-    remember(last.obslog, obslog, 6);
     return last.state;
   }
 }
