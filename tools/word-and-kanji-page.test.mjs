@@ -1360,6 +1360,8 @@ describe('the slip that asks where a held word goes, on a phone', () => {
         }),
     );
   it.each([
+    [390, 'the title', 0],
+    [320, 'the title', 0],
     [390, 'a word of an example', 6],
     [320, 'a word of an example', 6],
   ])(

@@ -351,6 +351,8 @@ function placeSealStrip(open) {
   if (!open.room) {
     open.room = el('div', 'seal-strip-room');
     open.room.setAttribute('aria-hidden', 'true');
+    // a word's page sets its sections in an order of their own (rooms/words.css): the room keeps its paragraph's place in it
+    open.room.style.order = getComputedStyle(block).order;
     block.after(open.room);
   }
   const tall = Math.floor(Math.min(h, cap, floor - ceiling));
