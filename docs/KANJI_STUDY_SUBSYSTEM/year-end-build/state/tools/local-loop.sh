@@ -40,8 +40,8 @@ wait
 step unit-plain npx vitest run --maxWorkers=3 $PLAIN &
 [ -z "$PAGES" ] || step unit-browser flock -w 3600 "$LOCK" npx vitest run --maxWorkers=1 $PAGES &
 wait
-# the tests that hold the pinned rows, as the required check runs them, and then the named rows
-[ -z "$(ls tools/kanji-rungs-*.test.mjs 2>/dev/null)" ] || step rungs flock -w 3600 "$LOCK" env GITHUB_BASE_REF=next npx vitest run --maxWorkers=1 tools/kanji-rungs-1.test.mjs tools/kanji-rungs-2.test.mjs tools/kanji-rungs-3.test.mjs
+# the tests that hold the pinned rows, with every variable that GitHub sets there, and then the named rows
+[ -z "$(ls tools/kanji-rungs-*.test.mjs 2>/dev/null)" ] || step rungs flock -w 3600 "$LOCK" "$TOOLS/as-github.sh" "$REPO" "$SITE" npx vitest run --maxWorkers=1 tools/kanji-rungs-1.test.mjs tools/kanji-rungs-2.test.mjs tools/kanji-rungs-3.test.mjs
 HELD=$(ls docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/*.json 2>/dev/null | xargs -rn1 basename -s .json)
 ROWS=$(printf '%s\n' ${ROWS//,/ } | grep -vxF "${HELD:-none}" | sort -u | paste -sd,)
 [ -z "$ROWS" ] || step rows bash -c "flock -w 3600 '$LOCK' node scripts/prototype/kanji-scoreboard.mjs --site '$SITE' --only $ROWS --no-github --shots '$OUT/rows'"

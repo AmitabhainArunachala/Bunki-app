@@ -42,3 +42,16 @@ None yet.
   - The finder says "Full dictionary · 220 kanji" beside "220 in Finder" for the same number.
 - 30 December, 08:45 UTC. Older test programs that no machine runs and that are red on untouched `next`: `test-sky-foot.mjs` (1 of 3
   cases), `test-visual-handover-fixes.mjs` (12 of 21) and `verify-m4-goal-bridge.mjs` (2 of 14). None of them is about a row.
+- 30 December, 09:50 UTC. Seen by the readers and builders, older than this work, and asked for by no open row:
+  - A timed sitting with kanji only goes past the numbers a day that Settings sets. With a limit of 20 new cards and 30 new kanji saved, all 30
+    are put into the schedule if the learner goes on. Every answer is a true answer, so nothing is damaged. Whether the limit should hold there is
+    yours to say.
+  - When the time of such a sitting is up, the closing sentence comes only after the last card in hand, and "End" leaves without one.
+  - On a review card that is longer than the window (生 in a phone's browser), "Undo last grade" lies over the words once the card is scrolled.
+  - In the writing studio a reading that was found only after a miss is kept as right, with the number of tries beside it. The new rule for the
+    reading drill (a miss stays a miss) could be used there too; that would change what the studio's marks mean, so I leave it.
+  - The studio no longer says "not an official Kanken test" under the 10級 work, because it no longer says anything that needs the sentence. Outside 10級
+    it asks for fewer small readings than before.
+  - The closing list of the reading drill does not show which kanji were missed.
+  - From the page of a radical that was opened on the Wall, × (close all) leads to the room and not to the Wall. Back leads to the Wall.
+  - The kanji under a finished course unit are drawn smaller than the 18 px of the design law.
