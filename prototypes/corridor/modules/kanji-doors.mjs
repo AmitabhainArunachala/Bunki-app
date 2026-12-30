@@ -7,7 +7,7 @@
  *
  *   boot   gives the Wall, or nothing when it cannot be had
  *   place  names the screen the learner is on, as a string
- *   redraw draws the page that lies on top anew from the record
+ *   refresh brings the Save of the page that lies on top up to date, in place, as after a save on that page
  *   say    shows the learner one line, in Japanese or English, and gives back the element it stands in */
 let host = {};
 export function hostKanjiDoors(tools) { host = tools; }
@@ -15,10 +15,10 @@ export function hostKanjiDoors(tools) { host = tools; }
 /** Opens the Wall over the screen the learner is on now. A Wall that arrives late does not open over another one.
  * `back` finds the door that was pressed, where a keyboard stands again when the Wall is closed: the menu's gate, or a
  * row of the screen below, which may have been drawn again in the meantime. With `at` it opens over a kanji's own page,
- * with that kanji in its middle, and that page is drawn anew when the visit ends: the kanji may have been put into Review
- * on the Wall. */
+ * with that kanji in its middle. When the visit ends that page stands as it was left, its folds and its place, and its Save
+ * says what is true now: the kanji may have been put into Review on the Wall. */
 export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
-  const { boot, place, redraw, say } = { ...host, ...own };
+  const { boot, place, refresh, say } = { ...host, ...own };
   const from = place();
   // The first opening fetches the Wall, which takes seconds on a slow line: the press is answered meanwhile.
   let line = null;
@@ -30,7 +30,7 @@ export async function openWall({ back = '#bar-gate', at = '', ...own } = {}) {
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
   wall.open({ at, onWallExit() {
     document.querySelector(back)?.focus({ preventScroll: true });
-    if (at) redraw(); // it keeps the place and the keyboard where they are now
+    if (at) refresh();
   } });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
 }
