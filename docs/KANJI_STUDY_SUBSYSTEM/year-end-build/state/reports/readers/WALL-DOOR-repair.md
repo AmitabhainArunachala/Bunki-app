@@ -2,6 +2,8 @@
 
 Read at `a384048bd`. The site was built here and driven as a phone at 390 by 844, in part at 430 by 932, 320 by 640 and 1280 by 820.
 
+(What is said here about "the sky" was seen on the old first screen; the real one is in the third reading of `D03-repair.md`.)
+
 **Nothing found that should stop the push.** All five promises hold for a learner. One thing has to be settled when this meets `claude/kanji-page-doors` (below).
 
 | Promise | Result |

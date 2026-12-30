@@ -47,24 +47,28 @@ The keyboard is on "See on the Wall" each time. A press on the new "Review" open
 
 # Third reading: `20b1cf09f`, the Wall over the first screen
 
-**True, and I could not break it.** Nothing was ever left out of reach, and nothing under the Wall could be reached.
+**True, on the old first screen and on the real one.** Nothing was left out of reach, and nothing under the Wall could be reached.
 
-Tried on both first screens (`?skydir=star7` and the bare address) at 390 by 844, 844 by 390 and 1280 by 800, each time from the menu: 78 visits, 13 ways each.
+**A correction.** This part first said "both first screens" after a run in which I had only seen the old one: a browser that is driven by a script gets the old screen at every address (`navigator.webdriver`, `sky/mount.mjs`), and one that draws
+in software gives the new sky back. For the real screen the browser has to pass for an ordinary one (`realFirstScreen` in the checks does that). The second run below was made so, and I looked at a picture of it. What `WALL-DOOR-repair.md` says about "the sky" is about the old screen.
 
-| Way out | |
-|---|---|
-| the Wall's button, Back, Escape | |
-| opened twice; closed while a panel is open; the phone turned while it is open | |
-| a kanji's page from the panel and back; a word's page from the panel and back; the writing room and back | |
-| "Open in Sky" from the panel and back; a tab and back; a reload with the Wall open | |
-| the Wall left standing for 12 seconds | |
+| | Old first screen | Real first screen (night sky, star7) |
+|---|---|---|
+| Sizes | 390 by 844, 844 by 390, 1280 by 800 | the same |
+| Visits | 86 | 38, two of them given back by my script (below) |
 
-Four more at 390 by 844 on both screens: after "+ Start Review"; the menu opened and closed twice before and once after; two quick presses on the menu's row; and the page of a kanji from the panel, its own door to the Wall, a second page from
-there, and every Back of it, down to the sky.
+Ways out, each from the menu's gate: the Wall's button, Back, Escape; opened twice; closed with a panel open; the phone turned while it is open; a kanji's page from the panel and back; a word's page and back; the writing room and back;
+a tab and back; a reload with the Wall open; 12 seconds standing; after "+ Start Review"; the menu opened and closed twice before; two quick presses on its row; and page, Wall, second page and every Back down to the sky. On the real screen also "Open in Sky"
+and back by Escape, and the way in by the seal 表.
 
-After each visit I compared what was out of reach before and after, and pressed: the gate opens the menu, the words of the sky move, the level slider takes the arrow keys. While the Wall stood, Tab and Shift+Tab met only the Wall and the tabs.
+After each visit: the same things out of reach as before; the gate opens the menu; the sky draws on and is not paused; the seal 形 changes the view; the level slider takes the arrow keys; the switch to the street can be pressed. While the Wall
+stood, Tab and Shift+Tab met only the Wall and the tabs. With the Wall over a kanji's page nothing of that page is in reach any more, which I had left open.
 
-- **The point I had left open is closed too:** with the Wall over the page of a kanji nothing of that page is in reach.
-- If the keyboard has gone into the Wall's search field, the first Back or Escape closes its list and the second one the Wall. That is as it was.
+## Beside the row
 
-Not looked at: a real screen reader, Safari's engine. In a wide window the words that are in reach differ from one moment to the next, because the sky moves; I compared them by number there.
+- **"Open in Sky", then the phone's Back: the app is left.** (A real fault; old, the same at `74da3e2a2`.) What a learner does: on the Wall over the sky opens 日, "Open in Sky", looks at it, presses Back. Should happen: the Wall comes back, as it does with
+  Escape and with the 宙 at the top of the sky. Happens: Bunki is gone. Where: `canWalkBack` in `corridor.js` knows the Wall and `S.driftDepth`, but not the Wall's visit to the sky (`state.skyVisit`), so no step is kept for it.
+- The report button lies over the seal 表 on this branch, so a finger on the seal's middle does not reach it at phone size. That is the known row D04.
+- If the keyboard is in the Wall's search field, the first Back or Escape closes its list and the second one the Wall. That is as it was.
+
+Not looked at: a real phone, a graphics card, a real screen reader, Safari's engine. The sky was drawn in software, so it was slow.
