@@ -317,3 +317,16 @@ test('the sheet is measured again before it is fitted, because the bar beside a 
   ].map((one) => render.indexOf(one));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], at.join(' '));
 });
+
+test('the quick practice stays in the sheet’s room with its way out in sight, and on a small phone the bar gives way to it', () => {
+  const css = readFileSync(
+    new URL('../prototypes/corridor/poster/poster.css', import.meta.url),
+    'utf8',
+  );
+  assert.match(css, /\.kp-drill-card \{[^}]*max-height: calc\(100% - 26px\); overflow-y: auto;/u);
+  assert.match(css, /\.kp-drill-card > \.kp-drill-top \{ position: sticky;/u);
+  assert.match(
+    css,
+    /@media \(max-width: 820px\) and \(max-height: 740px\) \{\s*#bunki-poster-root:has\(\.kp-drill-card:not\(\.is-hidden\)\) \.kp-ribbon \{ display: none; \}/u,
+  );
+});
