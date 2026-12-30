@@ -337,7 +337,7 @@
     if (keep) { try { if (keep.sheet && keep.sheet.isConnected && keep.sheet.scrollTop !== keep.top) keep.sheet.scrollTop = keep.top; if (window.scrollX !== keep.x || window.scrollY !== keep.y) window.scrollTo(keep.x, keep.y); } catch (e) {} keep = null; }
   }
 
-  /* A page keeps Tab inside itself. Its three outside tools extend that same ring.
+  /* A page keeps Tab inside itself. Its three outside tools extend that same ring, and Escape on them is the page's.
      Native modal and overlay owners handle their own keys. */
   function ringOf(sheet) {
     var list = sheet.querySelectorAll('summary, button, a[href], input, select, textarea, [tabindex]');
@@ -350,7 +350,7 @@
     return out;
   }
   function onTab(e) {
-    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || board() ||
+    if ((e.key !== 'Tab' && e.key !== 'Escape') || e.altKey || e.ctrlKey || e.metaKey || board() ||
         document.querySelector('dialog[open], #gate-menu, #stroke-page:not([inert]), [data-practice-once-modal="true"]')) return;
     var sheet = sheetOpen();
     if (!sheet || sheet.closest('[inert], [hidden]')) return;
@@ -358,6 +358,14 @@
       one('body > #bunki-reports-root #bunki-report-bug'), one('body > #bunki-look-seal')]
       .filter(function (n) { return n && !n.disabled && n.tabIndex >= 0 && !n.closest('[inert], [hidden]'); });
     if (!tools.length) return;
+    // the keys of the page are the page's own: Escape on one of its three tools is handed to it, and it steps back
+    if (e.key === 'Escape') {
+      if (openedByMe || tools.indexOf(document.activeElement) < 0) return;   // the press that closed the look board goes no further (afterEscape)
+      e.preventDefault();
+      e.stopPropagation();
+      sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return;
+    }
     var ring = ringOf(sheet);
     if (!ring.length) return;
     var here = document.activeElement, first = ring[0], last = ring[ring.length - 1], to = null;
