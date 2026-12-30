@@ -1724,7 +1724,8 @@ try {
         assert.deepEqual(served.toggle, { shown: true, expanded: 'false', controls: 'shelf-tools-panel',
           text: 'Tools', count: 1, atFoot: true }, 'One closed Tools row follows the shelf');
         assert.equal(served.visibleDoors.length, 0, `tool doors visible before the button is pressed: ${served.visibleDoors.join(', ')}`);
-        assert.deepEqual(served.between, ['beginner-start'], 'Only the beginner guide precedes the lead story');
+        // the beginner guide, and since 2026-12-17 the line from another story; nothing else
+        assert.deepEqual(served.between, ['beginner-start', 'page-light-fresh'], 'Only the beginner guide and the line from another story precede the lead story');
         assert.equal(await page.locator('#beginner-start').getAttribute('aria-expanded'), 'false');
         await page.locator('#shelf-tools-toggle').click();
         const opened = await page.evaluate((ids) => {

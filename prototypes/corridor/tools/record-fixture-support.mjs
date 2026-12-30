@@ -82,6 +82,15 @@ export async function evaluateAppRecord(page, expression) {
   }, { expression, recordText });
 }
 
+/** A sitting left open comes back when the app opens, and has no bar: it is left by its own ×, as a learner leaves it.
+ * Where no sitting stands, this only waits for the way to Today. */
+export async function leaveOpenSitting(page) {
+  await page.locator('#tray:visible, #tab-today:visible, #zen-exit:visible').first().waitFor();
+  if (!await page.locator('#zen-exit:visible').count()) return;
+  await page.locator('#zen-exit').click();
+  await page.locator('#tray:visible, #tab-today:visible').first().waitFor();
+}
+
 /** Deliberately replace synthetic learner roots through the actual file import.
  * Preserve the current archive and Drift unless the fixture explicitly supplies
  * them. Local installation identity and source custody must survive the import.
@@ -97,12 +106,7 @@ export async function restoreAppFixture(page, value, { archive, journal } = {}) 
   const backup = createAppBackupFixture(record, turns, journal);
   await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
   await page.waitForFunction(() => document.body?.dataset.ready === '1');
-  // a sitting left open comes back when the app opens, and has no bar: it is left by its own ×, as a learner leaves it
-  await page.locator('#tray:visible, #tab-today:visible, #zen-exit:visible').first().waitFor();
-  if (await page.locator('#zen-exit:visible').count()) {
-    await page.locator('#zen-exit').click();
-    await page.locator('#tray:visible, #tab-today:visible').first().waitFor();
-  }
+  await leaveOpenSitting(page);
   // Today: the bar's bookmark, or the Today tab where the tabs stand (the gate frame, 2026-11-10)
   await page.locator('#tray, #tab-today').click();
   const { lastWriterBuild } = (await waitForJourneyStart(page)).record.m4Journey; // this build, as the journey before the restore names it

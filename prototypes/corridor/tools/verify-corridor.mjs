@@ -37,7 +37,7 @@ import { chromium, webkit } from 'playwright-core';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, readAppRecordSnapshot, waitForAppRecord, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
-import { evaluateAppRecord, restoreAppFixture } from './record-fixture-support.mjs';
+import { evaluateAppRecord, leaveOpenSitting, restoreAppFixture } from './record-fixture-support.mjs';
 
 const TOOL_DIR = dirname(fileURLToPath(import.meta.url));
 export const CORRIDOR_DIR = resolveCorridorSite();
@@ -186,6 +186,7 @@ async function todayStatus(page) {
 }
 
 async function openToday(page) {
+  await leaveOpenSitting(page);
   await page.waitForSelector(todayDoor);
   await tap(page, todayDoor);
   await page.waitForFunction(() => document.body.dataset.view === 'tray');
