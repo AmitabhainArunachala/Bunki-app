@@ -1,4 +1,4 @@
-/* global document, history, scrollY, setTimeout, window, IDBObjectStore, DOMException */
+/* global document, history, performance, scrollY, setTimeout, window, IDBObjectStore, DOMException */
 // Learn's own row for kanji, and the end of a unit of the kanji course. The rows D02, R10a and R10b of the kanji scoreboard
 // say that the row opens the Wall, that the course's doors are named and that one press puts a unit's kanji into Review;
 // these are the promises around them: where a keyboard and the page stand after the Wall, what the button does for a
@@ -42,6 +42,21 @@ const DONE = '#kanji-course-in-review';
 const UNIT = '日月明田';
 const kanjiOf = (record) => record.taken.filter((row) => row.t === 'kanji').map((row) => row.id);
 
+/** Learn draws itself again as its counts arrive, each time with new rows. It rests when one row has stood for a second. */
+const learnRests = async (page) => {
+  await page.locator(ROW).waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.waitForFunction(
+    (door) => {
+      const row = document.querySelector(door);
+      if (window.__row !== row) [window.__row, window.__since] = [row, performance.now()];
+      return row && performance.now() - window.__since > 1000;
+    },
+    ROW,
+    { timeout: 20_000 },
+  );
+};
+
 /** Walks to the end of the unit 日月明田 by asking for every answer. */
 async function endOfUnit(options) {
   const one = await open({ go: '?room=dojo', ...options });
@@ -62,7 +77,7 @@ async function endOfUnit(options) {
 describe('the row for kanji in Learn', () => {
   it('stands first under Reference; leaving the Wall shows Learn where it was, with the keyboard on the row', async () => {
     const { page, errors } = await open({ go: '?room=dojo' });
-    await page.locator(ROW).waitFor();
+    await learnRests(page);
     expect(
       await page
         .locator('[data-learn-section="more"] [data-study-door]')
