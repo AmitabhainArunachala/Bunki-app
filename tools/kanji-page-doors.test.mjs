@@ -92,25 +92,57 @@ describe('from the page of a kanji to the Wall and back', () => {
     await page.context().close();
   }, 90_000);
 
-  it('the keyboard reaches nothing of the page under the Wall, and the whole page again afterwards', async () => {
-    const { page } = await open({ go: pageOf('海') });
-    await toWall(page);
-    const under = () =>
-      page.evaluate(() => {
-        const at = document.activeElement;
-        return at.closest('#app') ? at.id || at.className || at.tagName : '';
-      });
-    for (let step = 0; step < 6; step += 1) {
+  it.each([
+    ['a kanji', false],
+    ['a kanji that was opened on a word page', true],
+  ])(
+    'the keyboard reaches nothing under the Wall over the page of %s',
+    async (_name, onWord) => {
+      const { page } = await open({ go: onWord ? '?sky=0' : pageOf('音') });
+      if (onWord) {
+        await page.waitForFunction(() => window.__BUNKI_OPEN_ENTRY);
+        await page.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('word', '音楽'));
+        await page.locator('#sheet').waitFor();
+        await page.evaluate(() => window.__BUNKI_OPEN_ENTRY.open('kanji', '音'));
+      }
+      expect(await onPage(page, '音')).toBe(true);
+      await toWall(page);
+      /** Where the keyboard stands, when that is in the page or in a room and not in the Wall. */
+      const under = () =>
+        page.evaluate(() => {
+          const at = document.activeElement;
+          return at.closest('#app') ? at.id || at.className || at.tagName : '';
+        });
+      const way = page.locator('#bunki-poster-root [data-act="close"]');
+      for (const key of ['Shift+Tab', 'Tab']) {
+        await way.focus();
+        for (let step = 0; step < 8; step += 1) {
+          await page.keyboard.press(key);
+          expect(await under()).toBe('');
+        }
+      }
+      // the way led through the search, which opened its suggestions: they are the first thing that a Back folds
+      await phoneBack(page);
+      expect(
+        await comes(page, () => !document.querySelector('.kp-ac-qbtn')?.checkVisibility()),
+      ).toBe(true);
+      expect(await wallShows(page)).toBe(true);
+      await phoneBack(page);
+      expect(await wallGone(page)).toBe(true);
+      expect(await onPage(page, '音')).toBe(true);
+      expect(await comes(page, () => document.activeElement?.id === 'kanji-wall-door')).toBe(true);
       await page.keyboard.press('Shift+Tab');
-      expect(await under()).toBe('');
-    }
-    await phoneBack(page);
-    expect(await wallGone(page)).toBe(true);
-    expect(await comes(page, () => document.activeElement?.id === 'kanji-wall-door')).toBe(true);
-    await page.keyboard.press('Shift+Tab');
-    expect(await under()).not.toBe('');
-    await page.context().close();
-  }, 90_000);
+      expect(await under()).not.toBe(''); // the page is whole again
+      if (onWord) {
+        await phoneBack(page);
+        expect(
+          await comes(page, () => document.querySelector('#sheet')?.textContent.includes('音楽')),
+        ).toBe(true);
+      }
+      await page.context().close();
+    },
+    90_000,
+  );
 
   it('shows a kanji that the chosen filter leaves out, and keeps the choice for the next visit', async () => {
     const { page } = await open({ go: pageOf('日') });
