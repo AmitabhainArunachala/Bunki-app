@@ -13,6 +13,7 @@ import {
 } from '../prototypes/corridor/modules/learning-loop.mjs';
 import { compare, rng, runLearner } from './learning-loop-sim.mjs';
 import { fakeDocument } from './support/fake-dom.mjs';
+import { lessonWord } from '../prototypes/corridor/modules/word-guide.mjs';
 
 const DAY = 86400000;
 // 電話 and 電車 share 電=デン; a card rests on its reading and its meaning
@@ -1140,6 +1141,55 @@ it('a word opens in the reading the lesson taught, also where the quick dictiona
     ['電話', undefined],
     ['人', undefined],
   ]);
+});
+
+it('a word written with ～ or (な) opens the entry it has without the mark, read as it was taught', () => {
+  const data = (name) =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../prototypes/corridor/data/share_alike/${name}.json`, import.meta.url),
+        'utf8',
+      ),
+    );
+  const { words: dict, senseTags } = data('dict');
+  const { words } = data('words');
+  const hira = (s) => s.replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  const entries = new Set(
+    data('dict-v2/index').entries.flatMap(([, , , , written, kana]) =>
+      written.flatMap((w) => kana.map((k) => `${w} ${hira(k)}`)),
+    ),
+  );
+  const { doc } = fakeDocument();
+  const opened = {};
+  let now = '';
+  const host = lessonHost({
+    lookup: (id) => dict[id],
+    kataToHira: hira,
+    appendJapaneseLookup: (node, id, { reading }) => {
+      opened[now] = reading ? `${id} ${hira(reading)}` : id;
+      node.append(id);
+    },
+  });
+  for (now of Object.keys(dict)) {
+    const reading = lessonWord(now, dict[now], { dict, words, senseTags })?.r;
+    const node = doc.createElement('p');
+    host.openWord(node, now, { kind: 'word', reading });
+    expect(node.textContent).toBe(now);
+  }
+  expect(opened).toMatchObject({
+    '～月': '月 がつ',
+    '～日': '日 にち',
+    '御～': '御 ご',
+    '～通り': '通り どおり',
+    '下品(な)': '下品(な)',
+    建て: '建て',
+    人: '人 ひと',
+  });
+  // these the full dictionary doesn't list in that reading, and the box says so
+  const missing = Object.keys(opened).filter(
+    (id) => opened[id].includes(' ') && opened[id] !== id && !entries.has(opened[id]),
+  );
+  expect(missing.sort()).toEqual(['～切れ', '～口', '値', '火口', '縁'].sort());
 });
 
 it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {

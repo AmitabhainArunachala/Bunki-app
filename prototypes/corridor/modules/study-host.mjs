@@ -1211,8 +1211,13 @@ function learningRoom() {
     notYet: () => notYetMarks(S),
     openWord: (node, id, { kind, block, mark, reading }) => {
       // 人 taught as ひと opens ひと, though the quick dictionary leads with じん
-      const own = reading && kataToHira(reading) !== kataToHira(lookup(id)?.r || '') ? { reading } : {};
-      appendJapaneseLookup(node, id, { block, whole: true, kanjiOnly: kind === 'kanji', ...own });
+      const bare = (r) => kataToHira(String(r || '')).replace(/～|\([^)]*\)/gu, '');
+      const own = bare(reading) && bare(reading) !== bare(lookup(id)?.r);
+      // the dictionary lists 月 がつ, never ～月: the mark stands beside the door
+      const [, before, word, after] = (own && /^(～?)(.+?)(～|\([^)]*\))?$/u.exec(id)) || [id, '', id];
+      if (before) node.append(before);
+      appendJapaneseLookup(node, word, { block, whole: true, kanjiOnly: kind === 'kanji', ...(own && { reading: bare(reading) }) });
+      if (after) node.append(after);
       if (!mark) return;
       const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), parts = [];
       while (walk.nextNode()) parts.push(walk.currentNode);
