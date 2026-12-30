@@ -109,7 +109,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 59 since the words of an entry's sentences (2026-12-27): corridor.js reads modules/entry-words.mjs
     // 62 since the learning loop (2026-12-29): modules/study-host.mjs reads modules/learning-{loop,map,room}.mjs
     // 63 since the kanji labels of the lessons (2026-12-30): modules/study-host.mjs reads data/share_alike/kanji-labels.mjs
-    assert.equal(Object.keys(report.pins.before).length, 63);
+    // 64 since the Wall's row in every menu (2026-12-30): corridor.js reads modules/kanji-doors.mjs
+    assert.equal(Object.keys(report.pins.before).length, 64);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -135,6 +136,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/further-english.mjs',
       'modules/host.mjs',
       'modules/kanji-context.mjs',
+      'modules/kanji-doors.mjs',
       'modules/kanji-example-words.mjs',
       'modules/kanji-in-word.mjs',
       'modules/kanji-parts.mjs',
