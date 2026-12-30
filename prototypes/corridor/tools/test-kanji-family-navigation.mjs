@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import * as srsCore from '../modules/srs-days.mjs';
 import { shownAttribution } from '../modules/article-source.mjs';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -667,7 +668,9 @@ test('F10 actual panel hides answer text until capture, preserves acknowledged r
     h.context.kanjiCourseRememberHelp = () => ({ status });
     h.render(); h.mount(); await disclosure(h.sheet).fire();
     assert.equal(visibleText(h.sheet).includes('知識'), false);
-    assert.ok(visibleText(h.sheet).includes('could not be confirmed'));
+    assert.ok(visibleText(h.sheet).includes('Couldn’t open this. Try again.'));
+    assert.equal(h.sheet.querySelector('[data-family-status]').textContent, 'Couldn’t open this. Try again.');
+    assert.equal(h.sheet.querySelector('[data-family-status]').getAttribute('role'), 'status');
   }
 });
 
@@ -686,6 +689,7 @@ function routeHarness() {
     keepScroll: noop, returnScroll: noop, restoreDialogInvoker: noop, stopReadAloud: noop,
     readerTicket: null, readerTicketArrival: null, readerTicketOrdinary: () => false, readerTicketRevoke: noop,
     readerTicketDeparture: () => null,
+    radicalVisits: createRadicalVisits({}),
     wordVoice: () => 'off',
     keyboardActivated: () => true, invokerKey: invoker => invoker?.id || null,
     finishPageTransition: noop, layerPathFor: () => false, scaleNodeBelongs: () => false,
