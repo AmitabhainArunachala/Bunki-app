@@ -974,17 +974,6 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   actions.append(revealBtn, doneBtn);
   card.append(actions);
 
-  const noteEl = wsEl(
-    doc,
-    'p',
-    'ws-practice-once-note',
-    wsTx(
-      deps,
-      '気楽な1回練習です。復習スケジュールには影響しません。',
-      'Quick extra practice — does not change your review schedule.',
-    ),
-  );
-  card.append(noteEl);
   overlay.append(card);
   endPreviousVoice();
   root.append(overlay);
@@ -1443,8 +1432,8 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
         'fine',
         wsTx(
           deps,
-          '近い言葉 — JMdict / EDRDG (CC BY-SA 4.0)。意味の近い語はこのアプリの編集による',
-          'Near words — JMdict / EDRDG (CC BY-SA 4.0). Words near in meaning were chosen for this app',
+          '近い言葉：JMdict / EDRDG（CC BY-SA 4.0）',
+          'Near words: JMdict / EDRDG (CC BY-SA 4.0)',
         ),
       ),
     );

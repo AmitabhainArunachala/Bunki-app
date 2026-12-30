@@ -423,9 +423,6 @@ body.ginga #drift-layer #hint.first-cue {
   width: 26px;
   height: 26px;
 }
-.nav-symbol.open {
-  transform: translateX(-50%) rotate(90deg);
-}
 .nav-symbol:focus-visible {
   outline: 2px solid var(--ai, #2e4d6e);
   outline-offset: 2px;
@@ -4824,12 +4821,6 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
   display: none;
 }
 
-.airead-meta {
-  font-size: var(--type-caption);
-  color: var(--faint);
-  margin: 6px 0 26px;
-}
-
 /* 先生の札 — the cards the tutor made from its own passage. Chips are the
  * existing chip voice; the head is quiet ink, the row wraps on a phone. */
 .airead-made {
@@ -7202,6 +7193,8 @@ body.zen .grade-row .grade:nth-child(4) {
 .sentence-reading-suggestions .chip { max-width: 100%; white-space: normal; }
 .sentence-recall { max-width: 780px; width: 100%; }
 body.zen .sentence-recall-label { color: var(--zen-text); }
+/* on a test question's card the same line stands on the card's paper, not on the room's dark ground: the card's quiet ink */
+body.zen .review-face .sentence-recall-label { color: var(--card-ink-2, #4a453a); }
 body[data-view='sentence-practice'] .teacher-context { margin-top: 1.6rem; }
 body[data-view='review'] #sentence-recall-answer { margin-inline: auto; }
 body[data-view='review'] .teacher-actions { justify-content: center; flex-wrap: wrap; }
@@ -8524,12 +8517,6 @@ body.ginga[data-view='drift'] #drift-layer #sky {
   background: var(--color-accent, var(--red));
   color: var(--color-paper, #f7f2e8);
 }
-.ws-practice-once-note {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--color-muted, var(--ink-2));
-}
-
 /* --- Shared Words → Reading Encounters & Drafts Inbox Tabs --- */
 .ws-inbox {
   margin-top: 20px;

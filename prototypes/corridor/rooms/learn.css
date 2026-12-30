@@ -504,6 +504,17 @@ html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesso
   color: var(--color-accent);
 }
 
+/* what lies behind the misses (learning-room.mjs): one thing asked or shown at a time. The kanji being studied is the
+   one red on the page */
+.cause-room .card-kind { margin: 0 0 var(--space-3); color: var(--color-muted); }
+.cause-room .cause-mark { color: var(--red); font-weight: inherit; }
+.cause-room .review-reading { color: inherit; }
+.cause-room .cause-sentence { margin: 0; font-family: var(--serif); font-size: clamp(22px, 6vw, 28px); line-height: 1.7; }
+.cause-room .cause-prompt { margin: var(--space-4) 0 var(--space-2); font: 600 var(--type-reading)/1.4 var(--font-ui); outline: none; }
+.cause-room .view-title { outline: none; }
+.cause-room .lesson-option { font-size: max(18px, var(--type-reading)); }
+html[data-room='lessons'] body:not([data-view='drift']) #app .cause-lane .row-main { font-size: max(20px, var(--type-reading)); }
+.cause-room .cause-fact { flex: 1; text-align: right; color: var(--color-muted); }
 
 /* ==========================================================================
    The kanji course (Lessons room): the unit list, the intro, the teach card, the checks and the end screen.

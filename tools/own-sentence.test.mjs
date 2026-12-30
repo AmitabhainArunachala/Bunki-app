@@ -12,6 +12,9 @@
 // And a third reading one more: a card of 要る that held its right sentence, opened at the place of 居る, had that place
 // written over its own by a press on the lit "this sentence".
 // Each is walked the way a learner does it: the article, the word, Save, and the app opened again.
+// The sentence itself, shown outside the article, is cut as the reader cuts it: お父さん in the sentence of 蟹 is the
+// one word the reader shows, on the word's page, on the sentence's own page and in its list word by word, and a tap
+// there raises the card of お父さん (not お, 父 and さん, as the tokenizer cut them).
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +32,7 @@ const NEEDED = '1546640'; // 要る "to be needed", read いる too
 const CURVE = { id: 'bunki-read-n2-forgetting-curve', index: 431, sentence: '済んでいます' };
 const NEWS = { id: 'wikinews:1403', index: 350, sentence: '禁止されている' };
 const CARE = { id: 'bunki-essay-n1-ise-time', index: 497, sentence: '注意がいる' };
+const CRAB = { id: 'aozora:046605', index: 706, sentence: 'お父さんの蟹が出て来ました' }; // 蟹, after お|父|さん|の
 /** A card's control for the sentence it carries: "this sentence". */
 const THIS_SENTENCE = '#sheet .context-picker [data-ctx-scope="sent"]';
 
@@ -376,6 +380,71 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         from: { passage: CURVE.id, index: CURVE.index },
         ctx: { p: CURVE.id, i: CURVE.index, scope: 'sent' },
       });
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 150_000);
+
+  it('the sentence of 蟹 shows お父さん as the reader’s one word on the word’s page and on its own, and a tap raises that card', async () => {
+    const { context, page, errors } = await learner();
+    /** The words a line offers to a tap, as it prints them. */
+    const words = (line) =>
+      page
+        .locator(`${line} .sentence-tok`)
+        .evaluateAll((spans) => spans.map((span) => span.dataset.proseLabel));
+    try {
+      await read(page, CRAB);
+      expect(await card(page, CRAB)).toBe('蟹');
+      await page.locator('#mini .mini-word').click();
+      await page.locator('#sheet .example[data-own] .example-ja').waitFor();
+      expect(await ownSentence(page)).toContain(CRAB.sentence);
+      const onWordPage = await words('#sheet .example[data-own] .example-ja');
+      expect(onWordPage, 'the sentence on the page of 蟹').toContain('お父さん');
+      expect(onWordPage).not.toContain('父');
+
+      // the sentence on a page of its own: the line, and the list word by word
+      await page.locator('#sheet .example[data-own] .example-open').click();
+      await page.locator('#sheet .sent-reader').waitFor();
+      const onItsPage = await words('#sheet .sent-reader');
+      expect(onItsPage, 'the sentence on its own page').toContain('お父さん');
+      expect(onItsPage).not.toContain('父');
+      const list = await page
+        .locator('#sheet .sent-words > *')
+        .evaluateAll((rows) => rows.map((row) => row.textContent.replace(/\s+/gu, '')));
+      expect(
+        list.filter((row) => row.startsWith('お父さん')),
+        `word by word: ${list.join(' / ')}`,
+      ).toHaveLength(1);
+      expect(list.filter((row) => row.startsWith('父'))).toEqual([]);
+
+      // a tap for the reading, one for the English, one for the card: the card is お父さん's
+      const father = page.locator('#sheet .sent-reader .sentence-tok[data-prose-label="お父さん"]');
+      for (let tap = 0; tap < 3 && !(await page.locator('#mini').count()); tap += 1) {
+        const rung = await father.getAttribute('data-ladder-rung');
+        await father.tap();
+        await father.evaluate(
+          (span, before) =>
+            new Promise((done) => {
+              const look = () =>
+                document.getElementById('mini') || span.dataset.ladderRung !== before
+                  ? done()
+                  : window.requestAnimationFrame(look);
+              look();
+            }),
+          rung,
+        );
+      }
+      await page.locator('#mini .mini-word').waitFor();
+      await page.waitForFunction(
+        () => document.querySelector('#mini')?.getAttribute('aria-busy') !== 'true',
+      );
+      expect(
+        (
+          await page.locator('#mini .mini-word').evaluate((n) => n.childNodes[0].textContent)
+        ).trim(),
+        'the card a tap on お父さん raises',
+      ).toBe('お父さん');
       expect(errors).toEqual([]);
     } finally {
       await context.close();

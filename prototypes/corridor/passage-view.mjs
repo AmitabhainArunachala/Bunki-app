@@ -319,10 +319,6 @@ async function openPassage(invoker, node) {
         el('p', 'passage-quote', brought.sourceOccurrence.quote));
       if (brought.sourceOccurrence.title) parts.push(el('p', 'fine', `「${brought.sourceOccurrence.title}」`));
     }
-    parts.push(el('p', 'fine passage-note', done
-      ? tx('試作です。ここでは何も保存せず、復習にも数えていません。', 'Preview. Nothing here was saved or counted as review.')
-      : tx('試作です。ここでは何も保存せず、復習にも数えません。戻っても、アプリを再読み込みするまでは続きから再開できます。',
-        'Preview. Nothing here is saved or counted as review. Back keeps your place until the app is reloaded.')));
     body.replaceChildren(...parts);
     if (focused !== null) ((focused && body.querySelector('#' + CSS.escape(focused))) || actions.querySelector('button'))
       ?.focus({ preventScroll: true });

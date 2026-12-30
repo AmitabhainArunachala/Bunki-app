@@ -164,6 +164,41 @@ export function reviewFrontSentences(node, asked = '') {
   return text.split(GAP).flatMap((piece) => japaneseSentences(piece));
 }
 
+const BARE_LINE = /^[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*[A-Za-z0-9０-９Ａ-Ｚ][^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]*$/u;
+const EMPTY_BRACKET = /（[\s\u3000]*）/gu;
+/** A test question that comes back as a card (assessment-question-view.mjs), as the sentences its speaker reads: the texts
+ * and the question, then on the back the explanation. A gap is a pause until the answer is shown, then the right answer
+ * stands in it; a word whose reading is asked is a pause too (withoutAnswer). The answer is said by itself only where the
+ * question has no place for it. A first line that only explains an empty bracket or the star is left out, and so is the
+ * explanation's English. */
+export function questionSentences(prompt) {
+  const surface = prompt?.closest('.assessment-question-surface'), side = prompt?.closest('.review-face')?.dataset.cardFace;
+  const task = surface?.dataset.questionTask;
+  if (!task) return [];
+  const answer = side === 'question' ? '' : surface.dataset.questionAnswer || '';
+  const all = (kind) => [...surface.querySelectorAll(`.assessment-question-${kind}`)].map((one) => shownText(one));
+  let asked = shownText(prompt), placed = false;
+  const put = () => { if (answer) placed = true; return answer || GAP; };
+  const lines = asked.split('\n');
+  if (lines.length > 1 && /（[\s\u3000]*）|【[\s\u3000]*】|★/u.test(lines[0])) asked = lines.slice(1).join('\n');
+  // a line of a text with no Japanese of its own (its letter, the times of a timetable) is said with its neighbour
+  let texts = all('passage').map((text) => text.trim().split('\n').reduce((out, line) =>
+    out + (!out || BARE_LINE.test(line) || BARE_LINE.test(out) ? ' ' : '\n') + line, ''));
+  if (task === 'text-grammar') {
+    const number = /（([0-9０-９]+)）/u.exec(asked)?.[1];
+    texts = texts.map((text) => text.replace(/（([0-9０-９]+)）/gu, (_all, one) => (one === number ? put() : GAP)));
+  }
+  if (task === 'kanji-reading' && !answer) for (const [, word] of asked.matchAll(/【([^】]+)】/gu)) asked = withoutAnswer(asked, word, true);
+  asked = asked.replace(EMPTY_BRACKET, put).replace(/[＿_]*★[＿_]*/gu, () => GAP + put() + GAP).replace(/[＿_]{2,}/gu, GAP).replace(/[【】]/gu, '');
+  const why = side === 'question' ? [] : all('rationale').flatMap((text) => text.split('\n')).filter((line) => !/[A-Za-z]+[,.]? [A-Za-z]/u.test(line));
+  const say = (lines) => lines.flatMap((text) => text.split(/\n|\uE000[、，]?/u)).flatMap((line) => japaneseSentences(line));
+  const alone = placed ? '' : answer, reasons = say(why);
+  // an answer with no Japanese of its own (③, ＡとＤ) is said in one breath with the explanation's first sentence
+  if (alone && reasons.length && !say([alone]).length) reasons[0] = { ...reasons[0], text: `${alone}。${reasons[0].text}` };
+  else reasons.unshift(...say([alone]));
+  return [...say([...texts, asked]), ...reasons];
+}
+
 const TEXT_LINE_ENDS = /[。！？!?…][」』）)】〕”’"']*$/u;
 /** A saved text's lines as the passages they print: a blank line, an indented line and a line that ends its sentence end
  * one, and so does a line much shorter than its neighbours (a heading). A line cut only by the width of the page it came
@@ -1659,7 +1694,7 @@ export function installVoiceLayer(host) {
       return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
     }
     if (isStoredPreview && !hasRecording(voiceKey, sentences)) {
-      return { ok: false, code: 'recording-missing', note: tx('この音声は未収録です。', 'No recording in this preview') };
+      return { ok: false, code: 'recording-missing', note: tx('録音はありません', 'No recording') };
     }
     return { ok: true, sentences, voiceKey, text };
   }
@@ -1770,6 +1805,9 @@ export function installVoiceLayer(host) {
     { id: 'review-front-passage', find: '.review-face p.review-cloze, .review-face p.sentence-recall-cue', at: 'append', appOnly: true, whole: true, onCard: true,
       when: (node) => node.closest('.review-face')?.dataset.cardFace === 'question',
       read: (node) => ({ sentences: reviewFrontSentences(node, host.askedAnswer?.() || ''), voiceKey: cardVoiceKey(node) }) },
+    // A test question that comes back in Review, on both sides; its front never gives the answer away.
+    { id: 'review-question', find: '.review-face .assessment-question-surface[data-question-task] > .assessment-question-prompt', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => ({ sentences: questionSentences(node), voiceKey: cardVoiceKey(node) }) },
     // A lesson's word, on its teaching page and in its check (which asks the meaning, never the sound).
     { id: 'lesson-word', find: '.review-face > .review-front[data-lesson-say]', at: 'after', appOnly: true, onCard: true,
       read: (node) => {
@@ -1959,7 +1997,7 @@ export function installVoiceLayer(host) {
         if (storedControl && !hasRecording(plan.voiceKey, plan.sentences)) {
           if (have) dropMark(have);
           // The word he opened, and the opened example line, say why they are quiet. Individual examples stay quiet.
-          const line = tx('この音声は未収録です。', 'No recording in this preview');
+          const line = tx('録音はありません', 'No recording');
           if (rule.id === 'entry-headword' && sheetNode(node).type === 'word') previewMissingNote(node, line);
           else if (rule.id === 'example' && node.matches?.('#sheet p.sent-reader')) previewMissingNote(node, line);
           continue;
@@ -2360,8 +2398,15 @@ export function installVoiceLayer(host) {
     const nodes = [...change.addedNodes, ...change.removedNodes];
     return nodes.length > 0 && nodes.every((node) => node.nodeType === 1 && node.hasAttribute('data-read-selection'));
   };
-  new doc.defaultView.MutationObserver((changes) => { if (!changes.every(ownOnly)) rescan(); })
-    .observe(doc.body, { childList: true, subtree: true });
+  /** A card of Review gets its speakers before it is first seen. One that came with the next scan would push the text below
+   * it down a line wherever its last line has no room for it. */
+  const cardsOf = (changes) => new Set(changes.flatMap(({ addedNodes }) => [...addedNodes])
+    .filter((node) => node.nodeType === 1 && !node.matches('.voice-say, .voice-note')).map((node) => node.closest('.review-face') || node.querySelector('.review-face')).filter(Boolean));
+  new doc.defaultView.MutationObserver((changes) => {
+    if (changes.every(ownOnly)) return;
+    for (const card of cardsOf(changes)) mountMarks(card);
+    rescan();
+  }).observe(doc.body, { childList: true, subtree: true });
   rescan();
   // the finger going down is already the wish: what this control says is on its way while the press completes
   doc.addEventListener('pointerdown', (event) => {

@@ -240,7 +240,7 @@ export function createSpeakRoom(host) {
       const json = await post(tp, `/models/${tp.ears}:generateContent`, core.buildTurnRequest({ system, history, mode, wavBase64, typed, target, nudge }), TURN_BUDGET_MS);
       const usd = addCost(tp.ears, json.usageMetadata);
       const text = (json.candidates?.[0]?.content?.parts || []).map((part) => part.text || '').join('');
-      return { turn: core.parseTurn(text, { mode }), usage: json.usageMetadata || null, ms: Math.round(performance.now() - started), usd };
+      return { turn: core.parseTurn(text, { mode, typed }), usage: json.usageMetadata || null, ms: Math.round(performance.now() - started), usd };
     };
 
     let answer = await ask(null);
@@ -635,12 +635,12 @@ export function createSpeakRoom(host) {
     return true;
   }
   /** One turn: his take (or typed line) → ears and brain → his line as heard, her reply → one atomic write → her voice. */
-  async function turn({ wav = null, pcm16k = null, typed = null }) {
+  async function turn({ wav = null, pcm16k = null, typed = null, restoreDraft = null }) {
     const s = st.session;
     const mode = st.mode === 'bridge' ? 'bridge' : st.mode === 'sayit' ? 'sayit' : st.mode === 'shadow' ? 'shadow' : 'talk';
     // an ended talk takes no new turn; shadowing its lines from the look back still listens (it adds no line to the talk)
     const open = () => !s.ended || mode === 'shadow';
-    if (!s || !open() || !canRequest()) { setPhase('rest'); return; }
+    if (!s || !open() || !canRequest()) { restoreDraft?.(); setPhase('rest'); return; }
     const epoch = st.epoch;
     const target = mode === 'sayit' ? s.bridgeLine?.text : mode === 'shadow' ? st.shadow?.line?.text : null;
     setPhase('thinking');
@@ -648,7 +648,7 @@ export function createSpeakRoom(host) {
     try {
       answer = await brain({ mode, wav, typed, target, live: () => epoch === st.epoch && s === st.session && open() });
     } catch (error) {
-      if (epoch === st.epoch) { setPhase('rest'); failTurn(error); }
+      if (epoch === st.epoch) { restoreDraft?.(); setPhase('rest'); failTurn(error); }
       return;
     }
     const live = () => epoch === st.epoch && s === st.session && open();
@@ -657,7 +657,9 @@ export function createSpeakRoom(host) {
     const tr = answer.turn;
     if (mode === 'shadow') return shadowResult(tr, pcm16k, answer);
     if (mode === 'sayit') {
-      const check = core.moraDiff(tr.heardKana || core.kana(tr.heard), s.bridgeLine.kana || readingOf(s.bridgeLine), { targetTokens: s.bridgeLine.tokens });
+      const expected = s.bridgeLine.kana || readingOf(s.bridgeLine);
+      const actual = typed && typed.trim() === s.bridgeLine.text ? expected : tr.heardKana || core.kana(tr.heard);
+      const check = core.moraDiff(actual, expected, { targetTokens: s.bridgeLine.tokens });
       s.bridgeTries += 1;
       if (!check.match && s.bridgeTries < 2) {
         st.lastHeard = { heard: tr.heard, check };
@@ -676,8 +678,9 @@ export function createSpeakRoom(host) {
     const reply = addLine({ who: replySpeaker === 'second' ? 'second' : 'tutor', kind: mode === 'bridge' ? 'bridge' : 'reply', text: tr.reply.text,
       tokens: tr.reply.tokens, speaker: replySpeaker, englishNote: answer.englishNote });
     for (const r of tr.reached) if (!s.reached.some((x) => x.word === r.word)) s.reached.push(r);
-    const plantWords = new Set(s.plants.map((p) => p.word));
-    const usedNow = tr.used.filter((w) => plantWords.has(w));
+    // a planted word counts as said only when it stands in the line itself, never on the model's word alone
+    const plantsByWord = new Map(s.plants.map((p) => [p.word, p]));
+    const usedNow = tr.used.filter((w) => plantsByWord.has(w) && core.standsInLine(plantsByWord.get(w), tr));
     for (const w of usedNow) s.used.add(`said:${w}`);
     for (const note of tr.remember) if (s.remember.length < 3 && !s.remember.includes(note)) s.remember.push(note);
     if (mode === 'bridge') {
@@ -1338,6 +1341,7 @@ export function createSpeakRoom(host) {
       'This source is not available for the spoken conversation yet — sharing is not allowed for it, or the source changed. Your text and question are still here.'],
     'not-saved': ['この一往復は記録に残せませんでした。', 'This turn wasn’t saved to your record.'],
     accounting: ['この端末に費用を記録できませんでした。記録できるまで、次の一往復は始めません。', 'This device couldn’t record what the last turn cost. The next turn waits until it can.'],
+    'too-long': [`一度に送れるのは${core.TYPED_LIMIT}字までです。書いたことはそのまま残っています。`, `One line can be up to ${core.TYPED_LIMIT} characters. What you wrote is still here.`],
     'still-answering': ['先生がまだ答えています。書いたことはそのまま残っています。', 'The tutor is still answering. What you wrote is still here.'],
   };
   function setStatus(kind, detail = {}) {
@@ -1383,13 +1387,21 @@ export function createSpeakRoom(host) {
     form.append(input, send);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const typed = input.value.trim();
-      if (!typed || !st.session) return;
+      const typed = input.value;
+      if (st.typedFormEl !== form || !typed.trim() || !st.session) return;
+      if (typed.length > core.TYPED_LIMIT) { setStatus('too-long'); return; }
       // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
-      const before = st.mode;
-      if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
-      if (!startTurn({ typed })) { st.mode = before; setStatus('still-answering'); return; }
+      const before = st.mode, session = st.session;
+      // Leave room for the next draft while waiting. A refused turn may restore
+      // only its own still-empty field, and never crosses a session boundary.
+      const restoreDraft = () => {
+        if (session !== st.session || session.ended || input.value) return;
+        input.value = typed;
+        st.mode = before;
+      };
       input.value = '';
+      if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
+      if (!startTurn({ typed, restoreDraft })) { restoreDraft(); setStatus('still-answering'); }
     });
     return form;
   }
@@ -1926,6 +1938,9 @@ export function createSpeakRoom(host) {
     stopVoice();
     if (st.take) void endTake(false);
     abortRequests();
+    // Redraws of this talk share the draft. Another talk must get a fresh field.
+    st.typedFormEl?.remove();
+    st.typedFormEl = null;
     st.session = null;
     st.mode = 'talk';
     st.shadow = null;
@@ -1933,7 +1948,7 @@ export function createSpeakRoom(host) {
     st.phase = 'rest';
   }
 
-  /** A scene by id: an article he read (its bounded excerpt quoted to the tutor), or one of the generic templates. */
+  /** A scene by id: an article the learner read (quoted to the tutor, whole where the app may send it), or a template. */
   async function resolveScene(id) {
     if (typeof id === 'string' && id.startsWith('article:')) {
       const article = await host.article(id.slice(8));

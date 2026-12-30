@@ -109,6 +109,10 @@ async function measure(page, selector, index) {
         points,
         textRects,
         viewport: { width: innerWidth, height: innerHeight },
+        gateOpen:
+          !!document.querySelector('#gate-menu .nav-scrim') &&
+          visible(document.querySelector('#gate-menu')) &&
+          visible(document.querySelector('.world-picker[role="dialog"]')),
         report: report && { bounds: reportRect, visible: visible(report) },
         reportOverlap: overlap(bounds, reportRect),
         status: status && {
@@ -122,6 +126,30 @@ async function measure(page, selector, index) {
     },
     { selector, index },
   );
+}
+
+// The gate hides the report rail while Look is open (report-client.css).
+// Before and after the menu, including on a study card, the sign has its own place.
+function reportClear(sample) {
+  const report = sample?.report;
+  if (!report || sample?.reportOverlap !== 0) return false;
+  const { width, height } = report.bounds ?? {};
+  const gated =
+    sample.kind === 'palette' && sample.stage === 'palettes' && sample.gateOpen === true;
+  return gated
+    ? report.visible === false && width === 0 && height === 0
+    : report.visible === true && width >= 44 && height >= 44;
+}
+
+async function reachableReport(page, stage) {
+  await page.locator('#bunki-report-bug').waitFor({ state: 'visible' });
+  const report = await measure(page, '#bunki-report-bug', 0);
+  const b = report.bounds;
+  assert(
+    report.visible && b.width >= 44 && b.height >= 44 && report.points.every((p) => p.owned),
+    `${stage}: report is reachable at all five points: ${JSON.stringify(report)}`,
+  );
+  return report;
 }
 
 async function controls(
@@ -185,9 +213,8 @@ async function controls(
       sample.points.every((point) => point.owned),
       `${stage}: all five hit points belong to control: ${detail}`,
     );
-    // Hfix-1B §7 (d0c7fd943) supersedes the earlier hidden-button rule, including on a card.
-    assert(sample.report?.visible, `${stage}: report button remains visible: ${detail}`);
-    assert.equal(sample.reportOverlap, 0, `${stage}: zero report overlap: ${detail}`);
+    if (stage === 'palettes') assert(sample.gateOpen, `Look opens inside the gate: ${detail}`);
+    assert(reportClear(sample), `${stage}: report placement or overlap: ${detail}`);
     if (liveStatus) {
       assert(
         sample.status?.visible && sample.status.text,
@@ -219,12 +246,8 @@ async function controls(
     }
   }
   if (reportSlot) {
-    const report = await measure(page, '#bunki-report-bug', 0);
+    const report = await reachableReport(page, stage);
     const b = report.bounds;
-    assert(
-      report.visible && b.width >= 44 && b.height >= 44 && report.points.every((p) => p.owned),
-      `${stage}: report is reachable at all five points: ${JSON.stringify(report)}`,
-    );
     if (reportSlot === 'study') {
       const bar = await page.locator('.kp-top-study').boundingBox();
       const count = await page.locator('.kp-top-study > .kp-count').boundingBox();
@@ -241,8 +264,7 @@ async function controls(
       );
     } else {
       assert.equal(reportSlot, 'entry');
-      // The shell pins Report in the last 44px cell of the breadcrumb strip.
-      // At 390px the strip follows the 44px toolbar and its 1px rule.
+      // The phone bars (856ebce05) reserve the last cell of the sheet header for Report.
       assert(await page.locator('#sheet .ws-sticky-footer').isVisible());
       const bar = '#sheet > .sheet-bar button';
       const visible = [];
@@ -260,16 +282,15 @@ async function controls(
           'Covered entry button ' + JSON.stringify(button),
         );
       }
-      const path = await page.evaluate(() => {
-        const rail = document.querySelector('#bunki-reports-root > .br-rail');
-        const strip = document.querySelector('#sheet > .scale-thread')?.getBoundingClientRect();
-        return { slot: rail?.dataset.plCell, top: strip?.top, height: strip?.height };
-      });
-      assert.equal(path.slot, 'path');
-      assert(path.height >= 44, 'Breadcrumb strip reserves a full control row');
-      assert.equal(b.top, 45, 'Entry report stays below the top bar');
-      assert.equal(b.top, path.top, 'Entry report follows the breadcrumb strip');
-      assert.equal(report.viewport.width - b.right, 12, 'Entry report has its own slot');
+      const header = await page.locator('#sheet > .sheet-bar[data-bar="sheet"]').boundingBox();
+      assert(header && header.height >= 44, 'The sheet has a full control row');
+      const slot = await page
+        .locator('#bunki-reports-root > .br-rail')
+        .getAttribute('data-pl-cell');
+      assert.equal(slot, 'bar');
+      assert.equal(b.top, header.y, 'Entry report starts at the top of the sheet bar');
+      assert(b.bottom <= header.y + header.height, 'Entry report fits the sheet bar');
+      assert.equal(report.viewport.width - b.right, 2, 'Entry report has its own end cell');
       assert.equal(b.width, 44);
       assert.equal(b.height, 44);
     }
@@ -300,8 +321,12 @@ const worlds = [
 ];
 
 async function palettes(page, info) {
-  const seal = page.locator('#bunki-look-seal');
+  // On phones the Look row inside the gate opens the same eleven choices.
+  const gate = page.locator('#bar-gate');
+  const seal = page.locator('#gate-menu #nav-look');
   const stones = '.world-picker[role="dialog"] button.world-stone';
+  await reachableReport(page, 'before opening Look');
+  await gate.tap();
   await seal.tap();
   await controls(page, info, 'palettes', stones, { count: worlds.length, textInside: true });
   const options = await page
@@ -343,6 +368,7 @@ async function palettes(page, info) {
   assert.equal(material.saved, 'kaku');
   assert.equal(material.look, null);
   assert.equal(material.deck, material.paper);
+  if (!(await seal.isVisible())) await gate.press('Enter');
   await seal.press('Enter');
   await active.waitFor({ state: 'visible' });
   assert.equal(await active.textContent(), '殻');
@@ -350,6 +376,9 @@ async function palettes(page, info) {
   await page.keyboard.press('Escape');
   await page.locator('.world-picker').waitFor({ state: 'detached' });
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'kaku');
+  if (await seal.isVisible()) await page.keyboard.press('Escape');
+  await page.locator('#gate-menu').waitFor({ state: 'hidden' });
+  await reachableReport(page, 'after closing Look');
 }
 
 async function journey(page, info) {
@@ -458,6 +487,11 @@ async function journey(page, info) {
       false,
       'Deck dictionary sheet hides the tabs',
     );
+    // The header opens immediately. The study engine can still be loading
+    // (studySurfaceReady). Check the close tap now and again with the footer.
+    await controls(page, info, 'entry-opening', close, { count: 1 });
+    await page.locator('#sheet .ws-sticky-footer').waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(await page.locator('#sheet').getAttribute('data-node'), 'word:' + word);
     await controls(page, info, 'dictionary-close', close, {
       count: 1,
       reportSlot: 'entry',

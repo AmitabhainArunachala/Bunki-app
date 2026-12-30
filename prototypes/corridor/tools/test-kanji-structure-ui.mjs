@@ -279,7 +279,8 @@ test('森 three 木 are independently selectable through the real nested 林 con
     assert.deepEqual(h.selected(), expected);
     assert.equal(node.kanjiOccurrenceId, wood.id);
     assert.equal(h.elements.filter(element => element.tagName === 'PATH' && element.getAttribute('opacity') === '0.18').length, 8);
-    assert.match(h.text, /no smaller group here/);
+    assert.doesNotMatch(h.text, /no smaller group here/);
+    assert.equal(h.elements.some(element => Object.hasOwn(element.dataset, 'structureOccurrence')), false);
     const caption = h.elements.find(element => element.id === 'kanji-structure-selection-森');
     assert.equal(caption.focusCalls, 1);
   }
@@ -336,7 +337,8 @@ test('absent grouping and stale/cross-glyph occurrence IDs never invent a compon
   for (const glyph of ['木', '𠮟']) {
     const node = { id: glyph }, before = clone(node);
     h.render(node); h.flush();
-    assert.match(h.text, /Source grouping is not bundled/);
+    assert.equal(h.section.hidden, true, 'no grouping to inspect');
+    assert.doesNotMatch(h.text, /Source grouping is not bundled/);
     assert.equal(h.elements.filter(element => ['PATH', 'SVG', 'BUTTON'].includes(element.tagName)).length, 0);
     assert.deepEqual(node, before);
   }

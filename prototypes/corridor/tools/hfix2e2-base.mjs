@@ -153,8 +153,19 @@ const g61 = laterCss.slice(g61Start, g61End);
 assert(g61.includes('data-touch-fading'));
 assert(g61.includes('transition: opacity'));
 replace(g61, '', 'G61: later opacity-only CSS supersedes original discrete display block');
+// 9fab67468 inserted the covered-reader guard inside X13's unchanged context.
+// Keep it on both sides of the reversal. Older witnesses still require the original bytes.
+const coveredReader = '9fab67468d595dd365488db3936739f9f68179f0';
+const hasCover = git('merge-base', coveredReader, head).trim() === coveredReader;
+const cover = hasCover ? hunks(coveredReader, 1) : [];
+assert.equal(cover.length, hasCover ? 1 : 0);
+const withCover = (text) => {
+  if (!hasCover) return text;
+  assert(text.startsWith(cover[0].before), 'X13 context must match the covered-reader insertion');
+  return cover[0].after + text.slice(cover[0].before.length);
+};
 for (const [index, hunk] of hunks(HISTORICAL_COMMITS[3]).entries())
-  replace(hunk.after, hunk.before, `X13.original.${index}`);
+  replace(withCover(hunk.after), withCover(hunk.before), `X13.original.${index}`);
 
 for (const commit of [HISTORICAL_COMMITS[0], HISTORICAL_COMMITS[1], HISTORICAL_COMMITS[3]])
   assert.equal(git('diff', `${commit}^`, commit, '--', 'prototypes/corridor/corridor.js'), '');
@@ -189,7 +200,7 @@ const files = { 'corridor.js': js, 'editorial.css': css },
       strategy: 'historical-e2-effective-delta-v2',
       historicalBase: HISTORICAL_BASE,
       historicalCommits: [...HISTORICAL_COMMITS],
-      supersedingCommits: [...SUPERSEDING_COMMITS],
+      supersedingCommits: hasCover ? [...SUPERSEDING_COMMITS, coveredReader] : [...SUPERSEDING_COMMITS],
       inputs,
       rules,
       jsResolution:

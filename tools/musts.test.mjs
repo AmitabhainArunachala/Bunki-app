@@ -68,6 +68,7 @@ describe('M2 · every other surface speaks too: every card side, word page, exam
       'example',
       'phrase',
       'review-front-passage',
+      'review-question',
       'lesson-word',
       'context-front',
       'context-back',
@@ -85,7 +86,7 @@ describe('M2 · every other surface speaks too: every card side, word page, exam
 describe('M3 · the speaker reads the whole passage or the whole card side (front included), and the button is always there', () => {
   guardedBy('voice-front-no-leak.test.mjs', 'deck-front-whole.test.mjs');
   it('the rules that read a front read all of it', () => {
-    for (const id of ['review-front-passage', 'context-front', 'context-back']) {
+    for (const id of ['review-front-passage', 'review-question', 'context-front', 'context-back']) {
       const at = voiceLayer.indexOf(`{ id: '${id}', find: `);
       expect(voiceLayer.slice(at, at + 260), id).toMatch(
         /appOnly: true, whole: true, onCard: true/u,

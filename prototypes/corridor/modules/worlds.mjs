@@ -11,12 +11,13 @@ import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish,
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
+import { calendarExcerpt } from './calendar-context.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading, phoneticAnnotationIndices, sentenceReaderCut } from './dictionary.mjs';
 import { aboveLearnerLevel, learnerLevel, listedLevelNumber, levelDistance, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { endOfStudyDay } from './study-day.mjs';
-import { learnerSourceLabel } from './study-host.mjs';
+import { learnerSourceLabel, shownAttribution } from './article-source.mjs';
 import { teacherSentence } from './teacher.mjs';
 import { openSlip, wordRow } from './word-entry.mjs';
 
@@ -644,7 +645,6 @@ function kanjiQuestRender(main, visit, redraw, button) {
   const goal = module.quests(root).find((g) => g.id === quest.goalId);
   if (quest.done || goal?.status === 'completed') {
     lines(['Q-12']);
-    main.append(el('p', 'fine', tx('この回の練習結果です。習得・長期記憶を示す点数ではありません。', 'These results describe this practice session. They do not establish mastery or long-term retention.')));
     return true;
   }
   const occupying = kanjiCourseRunKind(visit.run);
@@ -866,7 +866,6 @@ function kdxRadicalResults() {
       mark: (b) => { b.dataset.rad = String(number); },
     });
   }
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use Parts to search visible components.')));
   return wrap;
 }
 
@@ -2214,6 +2213,12 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   const selected = (t) => Number.isInteger(node.targetOffset)
     ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
   const featured = focus && tokens.find(selected);
+  // The list names the words the line draws: the reader's own groups where the sentence came from the reader, and
+  // elsewhere the same cut of the article's sentence the line asks for (sentenceReaderCut).
+  const held = node.bank || Number.isInteger(node.start) ? node : { tokens, passage: source?.passage, start: source?.index };
+  const groups = node.readerView?.groups || (p && !node.bank && !node.guidePhrase
+    ? sentenceReaderCut(held, source, node.target || null, phoneticAnnotationIndices(tokens), calendarExcerpt(held, p),
+      (at) => selected(tokens[at])).groups : null);
   const unmarked = (t) => !t.seq && !t.sense && !t.senseName && !selected(t);
   const free = (t) => !p && !node.passage && unmarked(t) && t.s !== node.target;
   const expression = (at) => {
@@ -2225,7 +2230,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
     // the selected one when the sentence names its exact position.
     const available = Number.isInteger(node.targetOffset) ? unmarked : free;
     if (!tokens.slice(at, end + 1).every((part, i) => available(part) && !part.te && !part.readerChoice &&
-        !node.readerView?.groups?.has(at + i))) return null;
+        !groups?.has(at + i))) return null;
     if (match.lemma) {
       const core = D.dict?.[match.lemma];
       return core?.r === match.lemma && core.p?.startsWith(match.lemma === 'である' ? 'cop' : 'expression') ?
@@ -2398,7 +2403,7 @@ function renderSentenceWords(sheet, node, focus = null, pattern = null, partDoor
   };
   for (let i = 0; i < tokens.length; i++) {
     const index = i;
-    const joined = p && node.readerView?.groups.get(index);
+    const joined = p && groups?.get(index);
     const t = joined || tokens[i];
     if (!lexical(t)) continue;
     const next = tokens[i + 1];
@@ -2896,8 +2901,8 @@ function kanjiFamilyStatus(invoker, ja, en) {
 }
 
 function kanjiFamilyRefusal(invoker) {
-  kanjiFamilyStatus(invoker, 'ヘルプの記録を確認できなかったため、内容はまだ表示していません。',
-    'The help record could not be confirmed, so this content has not been shown.');
+  kanjiFamilyStatus(invoker, '開けませんでした。もう一度お試しください。',
+    'Couldn’t open this. Try again.');
 }
 
 function kanjiFamilyCourseExpectation(reference) {
@@ -2970,7 +2975,7 @@ function kanjiFamilyCitations(parent, citations) {
     if (source.attribution) {
       const key = `attr:${source.url || source.attribution}`;
       if (parent.querySelector?.(`[data-source-key="${key}"]`)) continue;
-      const label = [source.attribution, source.licence || source.license].filter(Boolean).join(' · ');
+      const label = [shownAttribution(source.attribution), source.licence || source.license].filter(Boolean).join(' · ');
       const line = el(/^https:\/\//u.test(source.url || '') ? 'a' : 'p', 'fine', label);
       line.dataset.sourceKey = key;
       if (line.tagName === 'A') { line.href = source.url; line.target = '_blank'; line.rel = 'noopener noreferrer'; }
@@ -3401,12 +3406,12 @@ function strokeMissing(page, id, k) {
   const note = el('p', 'stroke-missing-note');
   note.textContent = k?.st
     ? tx(
-        `画数 — ${k.st} 画。このアプリにはこの字の筆順データが未収録です。`,
-        `Stroke count — ${k.st}. This app does not bundle stroke paths for this character.`,
+        `画数：${k.st}`,
+        `Stroke count: ${k.st}`,
       )
     : tx(
-        'このアプリにはこの字の筆順データが未収録です。',
-        'This app does not bundle stroke paths for this character.',
+        'この漢字の書き順はまだありません。',
+        'No stroke order for this kanji yet.',
       );
   box.append(note);
   box.append(el('p', 'stroke-meta-mean', kanjiReferenceView(id, k).meanings.join('; ')));

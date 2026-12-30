@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { createCaller } from '../review-caller.mjs';
 import * as srsCoreModule from '../modules/srs-days.mjs';
+import { shownAttribution } from '../modules/article-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -97,7 +98,7 @@ function harness({ language = 'en' } = {}) {
   class TestDate extends Date { static now() { return now; } }
   const S = { view: 'lessons', variants: { nav: 'tabs' }, stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: scope.record.lessonsDone };
   const context = vm.createContext({
-    worldPickerEls: null, sealStrip: null, sealPending: null, foldWordLadder: () => false, roomTransitionUpdating: true,
+    shownAttribution, worldPickerEls: null, sealStrip: null, sealPending: null, foldWordLadder: () => false, roomTransitionUpdating: true,
     S, recordEpoch: 1, personalHost: null, window: { scrollTo() {} }, Date: TestDate, srsCore: srsCoreModule, crypto: { randomUUID: () => `session-${++sessionNumber}` },
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, language === 'ja' ? ja : en),
@@ -374,7 +375,7 @@ test('actual menu starts four teaching cards then independent meaning/reading ch
   const h = harness();
   assert.equal(h.elements.filter(element => element.dataset.kanjiCourseUnit).length, 13);
   assert.match(h.text, /51 characters in words/);
-  assert.match(h.text, /editorial review.*pending/);
+  assert.doesNotMatch(h.text, /editorial review|pilot course/iu);
   h.select('shapes');
   assert.equal(h.S.kanjiCourse.stage, 'intro');
   assert.doesNotMatch(h.text, /Tree|tree, wood|き/);
@@ -734,7 +735,7 @@ test('actual patch preserves newer full scores, exact-row dedupe and unrelated r
 test('repair requires original result ACK, contains only missed targets and retains full scores', async () => {
   const h = checked(['wrong']);
   assert.equal(h.byId('kanji-course-repair').disabled, true);
-  assert.match(h.text, /Keep the original result to start repair/);
+  assert.match(h.text, /Save the result first, then practise the missed ones\./);
   h.click('kanji-course-repair');
   assert.equal(h.S.kanjiCourse.run.mode, 'preview');
   h.click('kanji-course-keep-result'); h.commits[0].resolve(true); await tick();
@@ -744,7 +745,8 @@ test('repair requires original result ACK, contains only missed targets and reta
   assert.deepEqual(copy(h.S.kanjiCourse.run.promptIds), ['shapes/木/meaning']);
   assert.equal(h.S.kanjiCourse.evidenceTime, null);
   h.finish();
-  assert.match(h.text, /Repair practice keeps the original unit scores/);
+  assert.doesNotMatch(h.text, /Repair practice keeps the original unit scores/);
+  assert.deepEqual(copy(h.record.lessonsDone), scores, 'the repair itself cannot replace the saved result');
   h.setNow(1760000005000);
   h.click('kanji-course-keep-result'); h.commits[1].resolve(true); await tick();
   assert.deepEqual(copy(h.record.lessonsDone), scores);

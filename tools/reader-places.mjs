@@ -26,7 +26,7 @@ const FROM_CORRIDOR =
   SENSE_MUST_END senseNumberBefore GLOSS_MESSY GLOSS_LEAD inflateExampleToken ownSentenceExample articleEnglish
   cacheDictionaryRow cacheDictionaryFormRows`);
 const FROM_DICTIONARY =
-  words(`lookup dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
+  words(`lookup entryFactsFor dictionaryRowsForForm dictionaryReadingSupportsForm dictionarySummaryFor readingAsksIndex
   readyTokenReading readingForm kanaIru teFormAnswer teFormSenseGlosses teFormRecord dictionaryAnsweredForm
   readingTokenEntry readingToken tokenReading lemmaReading lemmaTakesForm dictionaryRowsReadAs narrowLemmaEntries
   kanjiReadingsOf soundChangeReadings soundChangeDoor OTHER_SPELLINGS otherLemmas alternateLemmaDoor
@@ -35,9 +35,9 @@ const FROM_DICTIONARY =
   senseMustRun senseSpelledReading dictionaryShardId dictionaryShardNumber normalizeGloss dictionaryCoreMatch
   dictionaryRowsFor dictionaryDetailRowsFor exampleKanji exampleReadingStem exampleSenseKey exampleOwnRows
   exampleIdentity exampleTokenIsWord exampleHoldsWord readerTokenAt wordStandsAt wordMayKeepSentence
-  validDictionaryRow ensureDictionaryRowsForForm ensureTeFormAnswer ensureSense`);
+  validDictionaryRow ensureDictionaryRowsForForm ensureTeFormAnswer ensureSense sentenceReaderCut`);
 /** Declarations a base may lack; a test then fails on what the app does, not on a missing name. */
-const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence'];
+const MAY_LACK = ['wordStandsAt', 'wordMayKeepSentence', 'entryFactsFor', 'sentenceReaderCut'];
 
 let shared = null;
 /** The one reader the tests of a process share. */
@@ -113,7 +113,8 @@ export function makeReaderPlaces() {
     `return { markSenseContext, markTeFormAuxiliaries, readerRenderedTokens, glossaryCrossRefPlan, readingToken,
       readerEntryNode, ownSentenceExample, lookup, senseRecord, readingTokenEntry, readyTokenReading, ensureSense,
       ensureDictionaryRowsForForm, dictionaryShardId,
-      wordMayKeepSentence: typeof wordMayKeepSentence === 'function' ? wordMayKeepSentence : null };`,
+      wordMayKeepSentence: typeof wordMayKeepSentence === 'function' ? wordMayKeepSentence : null,
+      sentenceReaderCut: typeof sentenceReaderCut === 'function' ? sentenceReaderCut : null };`,
   ].join('\n');
   const reader = new Function(...Object.keys(env), source)(...Object.values(env));
   const files = new Map(json('data/articles/index.json').articles.map((row) => [row.id, row.file]));

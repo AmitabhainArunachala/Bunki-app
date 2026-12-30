@@ -120,7 +120,8 @@
  *                         pane with Practice focused and wholly visible for a particle (の), a lookup word
  *                         (ダマスカス, whose popup opens after its dictionary rows load) and a content word
  *                         (その); each returned card, and a card whose sentence is opened while it is still
- *                         rising, sits on the word card's seat within 1px. Control: 890cd522.
+ *                         rising, keeps the seat within 1px when it fits. A longer sentence unfolds in
+ *                         the page. Back restores its word and base character. Control: 890cd522.
  *                         A word card below 大丈夫 in やまなし at 390×844 keeps that below seat and its
  *                         top within 1px when its shorter sentence opens; the anchor and article scroll
  *                         stay unchanged, with no page errors. Control: 98f29059.
@@ -1258,10 +1259,129 @@ async function tapWhereItStands(page, selector) {
   await g6Tap(page, selector, at, () => page.mouse.click(at.x, at.y));
 }
 
+async function reachSentenceButton(page, selector) {
+  const measure = () => page.locator(selector).evaluate(buttonMetrics);
+  await settleSentence(page);
+  let metrics = await measure();
+  if (!metrics.onScreen && metrics.flow === 'document' && !metrics.verticallyVisible) {
+    await page.mouse.move(metrics.x, (metrics.readingTop + metrics.readingBottom) / 2);
+    await page.mouse.wheel(0, metrics.shift);
+    const before = metrics.scrollY;
+    await page.waitForFunction(scrollYBefore => scrollY !== scrollYBefore, before, { timeout: 4000 });
+    await settleSentence(page);
+    metrics = await measure();
+  }
+  assert(metrics.onScreen, selector + ' is not wholly visible and hittable: ' + JSON.stringify(metrics));
+  return metrics;
+}
+
+function buttonMetrics(button) {
+  const overlay = selector => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return null;
+    if (style.position !== 'fixed' && style.position !== 'sticky') return null;
+    const rect = el.getBoundingClientRect();
+    return rect.width || rect.height ? rect : null;
+  };
+
+  let readingTop = 0;
+  for (const selector of ['#app > .chrome', '#app > .scale-thread']) {
+    const rect = overlay(selector);
+    if (rect) readingTop = Math.max(readingTop, rect.bottom);
+  }
+  let readingBottom = innerHeight;
+  for (const selector of ['#primary-tabs', '.listen-row', '#layers-mark']) {
+    const rect = overlay(selector);
+    if (rect) readingBottom = Math.min(readingBottom, rect.top);
+  }
+
+  const rect = button.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const mini = document.querySelector('#mini');
+  const flow = mini && mini.dataset.flow;
+  const verticallyVisible = rect.top >= readingTop && rect.bottom <= readingBottom;
+  const hit = document.elementFromPoint(x, y);
+  const onScreen = rect.width > 0 && rect.height > 0 && verticallyVisible &&
+    rect.left >= 0 && rect.right <= innerWidth &&
+    !!hit && button.contains(hit);
+
+  return {
+    x, y, scrollY, flow, onScreen,
+    shift: verticallyVisible ? 0 : y - (readingTop + readingBottom) / 2,
+    verticallyVisible, readingTop, readingBottom,
+  };
+}
+
+// The English underneath can move Practice after its first paint. Wait for the actual
+// room to finish placing it, without relying on Playwright to scroll the button.
+async function settleSentence(page) {
+  await page.waitForFunction(() => document.querySelector('#mini .reader-context-en[lang="en"]:not([hidden])')?.textContent.trim(), null, { timeout: 10000 });
+  await page.locator('#mini').evaluate(async card => {
+    let last, stable = 0;
+    for (let i = 0; i < 180; i++) {
+      await new Promise(requestAnimationFrame);
+      const { x, y, height } = card.getBoundingClientRect();
+      const now = [scrollY, x, y, height].join(',');
+      stable = last === now ? stable + 1 : 0;
+      if (stable >= 6) return;
+      last = now;
+    }
+    throw Error('the sentence never settled');
+  });
+}
+
+// The first base glyph is the reader's place. Ruby and the English rung
+// change the bounding box around it without moving the glyph itself.
+async function readingPlace(page, index) {
+  return page.locator('#reader .tok[data-index="' + index + '"]').evaluate(token => {
+    const walk = document.createTreeWalker(token.querySelector('.tok-word') || token, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const text = walk.currentNode, start = text.data.search(/\S/u);
+      if (start < 0 || text.parentElement.closest('rt,rp,.tok-en,[aria-hidden=true]')) continue;
+      const range = new Range();
+      range.setStart(text, start);
+      range.setEnd(text, start + String.fromCodePoint(text.data.codePointAt(start)).length);
+      const r = range.getBoundingClientRect();
+      if (r.width && r.height) return { glyph: range.toString(), y: r.top, scrollY };
+    }
+    throw Error('the tapped base character is missing');
+  });
+}
+
+// A long sentence unfolds below the word, in the document (6d622043a).
+// The card must show the headword and a complete first line above the dock,
+// which can cover text even where elementFromPoint would pass through it.
+async function openingLine(page) {
+  const bounds = await page.locator('#mini-sentence-back').evaluate(buttonMetrics);
+  return page.locator('#mini').evaluate((mini, { readingTop, readingBottom }) => {
+    const line = mini.querySelector('.mini-sentence-full'), title = mini.querySelector('.mini-word');
+    const word = title.getBoundingClientRect();
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const fragments = [];
+    while (walker.nextNode()) {
+      const range = new Range();
+      range.selectNodeContents(walker.currentNode);
+      for (const r of range.getClientRects()) {
+        if (r.width && r.height && (!fragments.length || Math.abs(r.top - fragments[0].top) < r.height / 2)) fragments.push(r);
+      }
+    }
+    const top = Math.min(...fragments.map(r => r.top)), bottom = Math.max(...fragments.map(r => r.bottom));
+    const half = Math.max(0, (parseFloat(getComputedStyle(line).lineHeight) - (bottom - top)) / 2) || 0;
+    const fits = r => r.left >= 0 && r.right <= innerWidth && r.height > 0 && r.width > 0;
+    return { text: title.textContent, marked: line.querySelector('mark')?.textContent,
+      firstBottom: bottom + half, readingBottom, height: mini.getBoundingClientRect().height,
+      shown: fits(word) && word.top >= readingTop && word.bottom <= readingBottom && fragments.length > 0 &&
+        fragments.every(fits) && top - half >= readingTop && bottom + half <= readingBottom };
+  }, bounds);
+}
+
 /** The popup's painted box and which of its views is open. */
 const popupSeat = (page) => page.locator('#mini').evaluate((node) => {
   const r = node.getBoundingClientRect();
-  return { top: r.top, bottom: r.bottom, word: node.querySelector('.mini-word')?.textContent ?? null,
+  return { top: r.top, bottom: r.bottom, flow: node.dataset.flow, word: node.querySelector('.mini-word')?.textContent ?? null,
     sentence: node.querySelector('.mini-sentence-pane')?.hidden === false, scrollY };
 });
 
@@ -2355,12 +2475,26 @@ try {
 
     for (const [label, viewport] of [['390', PHONE], ['320', NARROW]]) {
       await run(`G6-sentence-pane-seat-${label}`, viewport, async (page) => {
-        await openArticle(page, ARTICLE);
-        await setUpDeviceTutor(page);
-        await tapToken(page, SUBURB);
+        // The static preview has no voice and no recording of this sentence.
+        // Ask the real layer to render both host states. No audio is requested.
+        const hostAnswers = [];
+        let withVoice = false;
+        await page.route(host.origin + '/api/voice-route.json', route => {
+          hostAnswers.push(withVoice);
+          return route.fulfill({ json: { schemaVersion: 1, voice: withVoice } });
+        });
+        const openWord = async (voice) => {
+          withVoice = voice;
+          const before = hostAnswers.length;
+          await openArticle(page, ARTICLE);
+          await setUpDeviceTutor(page);
+          await tapToken(page, SUBURB);
+          assert(hostAnswers.length > before && hostAnswers.slice(before).every(value => value === voice),
+            'The sentence focus visit must see its own host answer');
+        };
         const box = () => page.locator('#mini').evaluate((node) => {
           const r = node.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height,
-            clipped: !!node.style.maxHeight, side: node.dataset.side,
+            clipped: !!node.style.maxHeight, side: node.dataset.side, flow: node.dataset.flow,
             // G6 · the chrome's edge is the frame's foot: the scale thread stands under the bar as its second row
             chromeBottom: Math.max(...['#app > .chrome', '#app > .scale-thread'].map((sel) => {
               const edge = document.querySelector(sel);
@@ -2370,33 +2504,62 @@ try {
         const focused = () => page.evaluate(() => {
           const mini = document.querySelector('#mini'), active = document.activeElement;
           const r = active.getBoundingClientRect(), m = mini.getBoundingClientRect();
-          return { id: active.id, inside: mini.contains(active), scrollY,
+          return { id: active.id, inside: mini.contains(active), scrollY, documentFlow: mini.dataset.flow === 'document',
             listen: active.matches('button[data-voice-say="box-sentence"][aria-label="Listen"]'),
             control: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
             popup: { top: m.top, bottom: m.bottom, left: m.left, right: m.right } };
         });
         const revealFrames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const checkSeat = async (word, sentence, label) => {
+          if (sentence.flow === 'document') {
+            const first = await openingLine(page);
+            assert(first.height > first.readingBottom - word.top, 'a sentence that fits must keep the word seat');
+            assert(first.shown && first.text === label && first.marked === label,
+              'the headword and first full line must be visible on opening: ' + JSON.stringify(first));
+          } else {
+            assert(Math.abs(sentence.top - word.top) <= 1, 'opening the sentence moved the card: ' + JSON.stringify({ word, sentence }));
+            assert(sentence.bottom <= viewport.height, 'the sentence card falls outside the screen: ' + JSON.stringify(sentence));
+          }
+        };
         const assertFocus = (seen, beforeScroll, expectedId = null) => {
           assert(seen.inside, `the focused sentence control must be inside the popup: ${JSON.stringify(seen)}`);
           if (expectedId) assert.equal(seen.id, expectedId, 'The sentence control keeps the intended focus');
           assert(seen.control.top >= seen.popup.top - 1 && seen.control.bottom <= seen.popup.bottom + 1
             && seen.control.left >= seen.popup.left - 1 && seen.control.right <= seen.popup.right + 1,
           `the focused sentence action must be wholly visible inside the popup: ${JSON.stringify(seen)}`);
-          assert.equal(seen.scrollY, beforeScroll, 'Opening and focusing the sentence must not move the article scroll');
+          if (seen.documentFlow) {
+            assert(seen.control.top >= 0 && seen.control.bottom <= viewport.height,
+              'a focused action must be visible on the unfolded sentence');
+          } else assert.equal(seen.scrollY, beforeScroll, 'A floating sentence must not move the article scroll');
         };
-        const tabToAsk = async (position) => {
-          // The sentence's own Listen mark precedes its text (voice-layer).
+        const tab = async () => {
           await page.keyboard.press('Tab');
           await revealFrames();
-          const listen = await focused();
-          assertFocus(listen, position);
-          assert(listen.listen, 'The sentence Listen button follows Back');
-          await page.keyboard.press('Tab');
-          await revealFrames();
+        };
+        const tabToAsk = async (position, voice) => {
+          const listenMark = page.locator('#mini button[data-voice-say="box-sentence"]');
+          assert.equal(await listenMark.count(), voice ? 1 : 0, 'the host determines whether Listen is offered');
+          if (voice) {
+            await tab();
+            const listen = await focused();
+            assertFocus(listen, position);
+            assert(listen.listen, 'The sentence Listen button follows Back');
+          }
+          await tab();
+          assertFocus(await focused(), position, 'reader-sentence-words');
+          await tab();
           const ask = await focused();
           assertFocus(ask, position, 'reader-teacher');
           return ask;
         };
+        await openWord(false);
+        const quietScroll = await page.evaluate(() => scrollY);
+        await page.locator('#mini #mini-sentence-open').click();
+        await settleSentence(page);
+        assertFocus(await focused(), quietScroll, 'mini-sentence-back');
+        const quietAsk = await tabToAsk(quietScroll, false);
+
+        await openWord(true);
         const word = await box();
         if (word.clipped && word.side === 'above') assert(Math.abs(word.top - word.chromeBottom) <= 1,
           'A clipped word card must meet the chrome edge, leaving no strip of cut title glyphs');
@@ -2414,10 +2577,9 @@ try {
         const focus = await focused();
         assert.equal(await page.locator('#mini #mini-sentence-open').isVisible(), false,
           'The sentence door is hidden while its pane is open');
-        assert(Math.abs(sentence.top - word.top) <= 1, `opening the sentence moved the card's top edge: ${JSON.stringify({ word, sentence })}`);
-        assert(sentence.bottom <= viewport.height, `the sentence card falls outside the screen: ${JSON.stringify(sentence)}`);
+        await checkSeat(word, sentence, '郊外');
         assertFocus(focus, beforeScroll, 'mini-sentence-back');
-        const askFocus = await tabToAsk(beforeScroll);
+        const askFocus = await tabToAsk(beforeScroll, true);
         assert.equal(await page.locator('#mini .mini-sentence-full mark').textContent(), '郊外');
         assert.equal(await page.locator('#mini #mini-take').isVisible(), false, 'The sentence view still offers the word Save');
         const before = await readAppRecord(page);
@@ -2444,9 +2606,9 @@ try {
         await page.waitForTimeout(200);
         const shortSentence = await box();
         const shortFocus = await focused();
-        assert(Math.abs(shortSentence.top - shortWord.top) <= 1, `the shorter word card's sentence moved its top: ${JSON.stringify({ shortWord, shortSentence })}`);
+        await checkSeat(shortWord, shortSentence, 'その');
         assertFocus(shortFocus, shortScroll, 'mini-sentence-back');
-        const shortAskFocus = await tabToAsk(shortScroll);
+        const shortAskFocus = await tabToAsk(shortScroll, true);
         await page.keyboard.press('Tab');
         await revealFrames();
         const practiceFocus = await focused();
@@ -2458,7 +2620,7 @@ try {
         await page.waitForTimeout(200);
         const returnedFocus = await focused();
         assertFocus(returnedFocus, shortScroll, 'reader-sentence-practice');
-        return { word, sentence, focus, askFocus, shortWord, shortSentence, shortFocus, shortAskFocus, practiceFocus, returnedFocus, kept: 1, activeRef: kept.teacherContexts.activeRef ?? null };
+        return { hostAnswers, quietAsk, word, sentence, focus, askFocus, shortWord, shortSentence, shortFocus, shortAskFocus, practiceFocus, returnedFocus, kept: 1, activeRef: kept.teacherContexts.activeRef ?? null };
       });
 
       await run(`G6-sentence-return-motion-${label}`, viewport, async (page) => {
@@ -2478,12 +2640,13 @@ try {
           g6Phase(page, `token-${index}-sentence-door-visible`, 'waitForSelector("#mini #mini-sentence-open")');
           await page.waitForSelector('#mini #mini-sentence-open');
           await page.waitForTimeout(400); // the card has finished rising
-          const left = await popupSeat(page);
+          const left = await popupSeat(page), original = await readingPlace(page, index);
           assert.equal(left.word, text, `token ${index} of the fixture article`);
           // Ladder (the lead's ruling (c), 10-19: the box rides in the text's layer): the doors are tapped where they stand,
           // as a finger does. Playwright's click first scrolls its target into view; with the box in the text layer that
           // scroll moves the article (to 413 px here, then the practice view starts at 0), which no finger's tap does
           await tapWhereItStands(page, '#mini #mini-sentence-open');
+          const practice = await reachSentenceButton(page, '#mini #reader-sentence-practice');
           await tapWhereItStands(page, '#mini #reader-sentence-practice');
           await g6Wait(page, `token-${index}-practice-view`, () => document.body.dataset.view === 'sentence-practice');
           g6Phase(page, `token-${index}-practice-back-tap`);
@@ -2494,17 +2657,22 @@ try {
           await page.waitForTimeout(400);
           const focus = await popupFocus(page);
           const returned = await page.locator('#mini').count() ? await popupSeat(page) : null;
-          returns[text] = { focus, returned };
+          returns[text] = { original, practice, focus, returned };
           if (focus.id !== 'reader-sentence-practice' || !focus.inside || !focus.shown) problems.push(`${text}: Practice is not focused and wholly visible inside the popup: ${JSON.stringify(focus)}`);
-          if (focus.scrollY !== left.scrollY) problems.push(`${text}: the article moved from ${left.scrollY} to ${focus.scrollY}`);
+          if (practice.flow !== 'document' && focus.scrollY !== left.scrollY) problems.push(`${text}: the article moved from ${left.scrollY} to ${focus.scrollY}`);
           if (!returned?.sentence || returned.word !== text) problems.push(`${text}: its sentence pane did not reopen: ${JSON.stringify(returned)}`);
           else {
             g6Phase(page, `token-${index}-sentence-back-tap`);
-            await g6Tap(page, '#mini #mini-sentence-back', null, () => page.locator('#mini #mini-sentence-back').click());
+            await reachSentenceButton(page, '#mini #mini-sentence-back');
+            await tapWhereItStands(page, '#mini #mini-sentence-back');
             await page.waitForTimeout(200);
             const word = await popupSeat(page);
-            returns[text].word = word;
-            if (word.sentence || Math.abs(returned.top - word.top) > 1) problems.push(`${text}: the returned sentence card is off the word card's seat: ${JSON.stringify({ returned, word })}`);
+            const restored = await readingPlace(page, index);
+            Object.assign(returns[text], { word, restored });
+            if (word.sentence || word.word !== text || Math.abs((practice.flow === 'document' ? left : returned).top - word.top) > 1)
+              problems.push(text + ': Back did not restore the word card: ' + JSON.stringify({ left, returned, word }));
+            if (restored.glyph !== original.glyph || Math.abs(restored.y - original.y) > 8)
+              problems.push(text + ': Back lost the tapped character: ' + JSON.stringify({ original, restored }));
           }
           await putAway();
         }
@@ -2533,7 +2701,11 @@ try {
         await g6Wait(page, 'rising-sentence-pane', () => document.querySelector('#mini .mini-sentence-pane')?.hidden === false);
         await page.waitForTimeout(500);
         const rising = await popupSeat(page);
-        if (rising.scrollY !== settled.scrollY || !rising.sentence || Math.abs(rising.top - settled.top) > 1) {
+        if (rising.sentence && rising.flow === 'document') {
+          const first = await openingLine(page);
+          if (first.height <= first.readingBottom - settled.top || !first.shown || first.text !== 'その' || first.marked !== 'その')
+            problems.push('その: the rising sentence missed its opening line: ' + JSON.stringify(first));
+        } else if (rising.scrollY !== settled.scrollY || !rising.sentence || Math.abs(rising.top - settled.top) > 1) {
           problems.push(`その: a sentence opened while the card rises is off the word card's seat: ${JSON.stringify({ settled, rising })}`);
         }
         assert.deepEqual(problems, [], 'Returning from Practice, and opening a sentence while the card rises, must land on the sentence pane at the word card\'s seat');

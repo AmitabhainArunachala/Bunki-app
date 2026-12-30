@@ -291,11 +291,14 @@ const firstArticles = articleIndex.articles
 assert.equal(firstArticles.length, 4);
 const target = '/data/articles/' + firstArticles[3].file;
 const predecessors = firstArticles.slice(0, 3).map((p) => '/data/articles/' + p.file);
-// Pictures share this directory with article bodies. Only JSON body requests
-// participate in the warming queue; keep archive bodies visible too so an
-// unintended archive prefetch still fails the exact request-order assertions.
-const isArticleBody = (path) => path.startsWith('/data/articles/') &&
-  path.endsWith('.json') && !path.endsWith('/index.json');
+// The shelf, candidate catalogue and sense map are metadata. Count every other
+// JSON request, including archive and candidate bodies, in the exact order.
+const isArticleBody = (path) =>
+  path.startsWith('/data/articles/') &&
+  path.endsWith('.json') &&
+  path !== '/data/articles/index.json' &&
+  path !== '/data/articles/library-candidates/index.json' &&
+  path !== '/data/articles/senses.json';
 const MIME = {
   '.html': 'text/html',
   '.js': 'text/javascript',

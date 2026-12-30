@@ -118,8 +118,15 @@ export function createAssessmentQuestionView({ plan, loadMedia, current, tx = (_
     surface.replaceChildren(); surface.classList.add('assessment-question-review');
     surface.dataset.questionPlan = plan.id;
     const face = questionReviewFace(plan, { revealed: !!options.revealed });
-    surface.append(element('p', 'eyebrow', tx('模試の問題を復習', 'Review a test question')),
-      element('p', 'teacher-note', tx('前に解いた問題です。問題の復習として記録します。', 'You’ve seen this question before. This review measures recall of this question.')));
+    // What this side's speaker needs to know (modules/voice-layer.mjs): the kind of question, and the right answer only once
+    // it is shown. A listening question's front has its own recording instead.
+    const { answerOptionId, answerOrder, marking } = face.response;
+    if (audioUnits.length && !options.revealed) delete surface.dataset.questionTask;
+    else surface.dataset.questionTask = face.task;
+    if (options.revealed) surface.dataset.questionAnswer = face.response.options?.find(option => option.id === answerOptionId)?.text ||
+      answerOrder?.map(id => face.response.tokens.find(token => token.id === id).text).join('') || marking?.accepted?.[0] || '';
+    else delete surface.dataset.questionAnswer;
+    surface.append(element('p', 'eyebrow', tx('模試の問題を復習', 'Review a test question')));
     for (const passage of face.passages) {
       const paragraph = element('p', 'assessment-question-passage', passage.text); paragraph.lang = 'ja'; surface.append(paragraph);
     }

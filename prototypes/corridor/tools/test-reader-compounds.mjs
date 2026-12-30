@@ -58,7 +58,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
     sentenceEnglish(_line,_p,ex){seen.english=ex},
     go:n=>seen.next=n,scaleNodeBelongs:()=>false,keepNavigationReturn(){},
     openPassage:(id,anchor)=>{seen.home={id,anchor}},
-    passage:()=>p,window:{scrollY:730},syncReaderTakeSeal(){},
+    passage:()=>p,window:{scrollY:730},syncReaderTakeSeal(){},articleEnglish:()=>'',completeExampleEnglish(_line,node){seen.english=node},renderSentenceWords(){},GODAN_ROW(){},renderSentenceEnding(){},
     focusProseWord:node=>seen.focus=node,
     readerTokenAtIndex:()=>seen.span,
     document:{createTextNode:t=>el('#text','',t),querySelector:s=>
@@ -74,12 +74,13 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
     declaration(dictionary,'CUT_WORDS'),
     'let ladderVisit=null;',
     ...allNames(host,'kataToHira markSenseContext ownSentenceExample calendarPlanForSentence renderSentenceTokens setReaderTake chromeKeepTarget'),
-    ...allNames(dictionary,'readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord wordStandsAt displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),
+    ...allNames(dictionary,'exampleReadingStem lemmaTakesForm readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord wordStandsAt displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),
     ...allNames(worlds,'sentenceSource sentenceDoor renderSentenceNode'),
     fn(capture,'readerTakeCurrent'),
-    ...['sentenceReaderGroups','joinedReaderTake'].filter(n=>host.includes('function '+n+'(')).map(n=>fn(host,n)),
+    ...['joinedReaderTake'].filter(n=>host.includes('function '+n+'(')).map(n=>fn(host,n)),
+    fn(dictionary,'sentenceReaderCut'),
     'function restore(id,anchor){const scaleReturn=null;\n'+nav.slice(a,b)+'\nrestoreAnchor();}',
-    'return {restore,chromeKeepTarget,stage:v=>ladderVisit=v,markSenseContext,ownSentenceExample,renderSentenceTokens,renderSentenceNode,sentenceDoor,readerRenderedTokens,glossaryCrossRefPlan,group:typeof sentenceReaderGroups==="function"?sentenceReaderGroups:null};',
+    'return {restore,chromeKeepTarget,stage:v=>ladderVisit=v,markSenseContext,ownSentenceExample,renderSentenceTokens,renderSentenceNode,sentenceDoor,readerRenderedTokens,glossaryCrossRefPlan,group:(ex,source,target,annotations,plan)=>sentenceReaderCut(ex,source,target,annotations,plan,at=>at===ex.targetOffset).groups};',
   ].join('\n');
   const real=Function(...Object.keys(hooks),source)(...Object.values(hooks));
   real.markSenseContext(p.tokens,p.id);
@@ -231,7 +232,8 @@ test('A counter, an inflected verb, hidden prompts and a bank example do not ent
   assert.equal(spelled(clock.tokens.slice(0,3)),'六時半');
   assert.equal(time.rows().find(row=>row.index===1)?.token.s,'時');
   const p=article('n4-bicycle'),h=boundary(p);
-  const verb=h.own('言う',95,'いう');
+  // the node of a core word read as the core reads it names no reading (the door here is the raw token, read いい)
+  const verb=h.own('言う',95);
   assert.equal(body(one(h.sentence(verb,'言う'),'example-hit')),'言い');
   assert.equal(one(h.example(verb,'言う',{targetLive:true}),'example-hit').door.target.id,'言う');
   const ex=h.own('自転車',86,'じてんしゃ');

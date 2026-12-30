@@ -429,9 +429,10 @@ async function assertWrittenListing(page, card, { entry, pin }) {
 async function assertWrittenConfirmation(page, entry) {
   const confirmation = page.locator('.assessment-room > .exam-confirm');
   assert.equal(await confirmation.locator('#exam-confirm-title:visible').textContent(), entry.titleEn);
-  assert.match(
+  assert.equal(Number(entry.skillCounts?.listening || 0), 0, 'the written practice contains no listening');
+  assert.equal(
     await confirmation.locator('.exam-scope-note:visible').innerText(),
-    /(?:^|\. )Listening is not included\.$/u,
+    `Short practice: ${entry.questionCount} questions, ${entry.durationMinutes} minutes.`,
   );
 }
 async function assertPendingPaper(page, pending) {
@@ -440,7 +441,7 @@ async function assertPendingPaper(page, pending) {
   assert(Number(pending.skillCounts?.listening) > 0, 'The pending paper includes listening.');
   assert.equal(
     await card.locator('div.exam-row > .exam-row-aside:visible').innerText(),
-    'Question and audio review in progress',
+    'Not ready yet',
   );
   assert.match(await card.locator('.exam-row-line:visible').textContent(), / · Listening$/u);
   assert.equal(await card.locator('button, a[href], [role="button"], [data-exam-start]').count(), 0);
@@ -676,7 +677,8 @@ async function officialPaperCase(page, engine) {
   assert.equal(await page.locator('[data-score-section="listening"] [data-raw]').getAttribute('data-raw'), 'none');
   assert.equal(await page.locator('[data-score-section="reading"] [data-raw]').getAttribute('data-raw'), `0/${reading.length}`);
   assert.match(await page.locator('.exam-official-pass').innerText(), /pass mark is 95 of 180/u);
-  assert.match(await page.locator('.exam-official-note').innerText(), /cannot be converted/u);
+  assert.equal(await page.locator('.exam-official-note').count(), 0);
+  assert.doesNotMatch(await page.locator('[data-exam-official-results="N3"]').innerText(), /you (?:would |will )?(?:pass|fail)|readiness/iu);
   assert.equal(await page.locator('.exam-results-skills').count(), 0);
   await fit(page, 'Official paper results');
   await page.screenshot({ path: resolve(evidence, `${engine}-official-paper-n3-results-320.png`), fullPage: true });
@@ -1668,7 +1670,7 @@ try {
         'The same retained mistake becomes a cross-app practice priority with assistance and bookmark provenance');
       assert.deepEqual(completed.srs, baseline.srs, 'A missed test answer cannot fabricate an FSRS grade');
       assert.deepEqual(completed.revlog, baseline.revlog);
-      assert.match(await page.locator('.exam-bookmark-note').innerText(), /1 wrong answers saved, with or without bookmarks/u);
+      assert.match(await page.locator('.exam-bookmark-note').innerText(), /^1 wrong answers saved\. Their words come back in study\.$/u);
       await page.screenshot({ path: resolve(evidence, `${engine}${suffix}-study-missed-without-bookmark.png`), fullPage: true });
       return { lookupText, english, mark, mistake: mistake.id, prioritySubjects: priorities.targets.map(row => row.subject),
         unanswered: followup.evidence.filter(row => row.outcome === 'unanswered' || row.outcome === 'not-reached').length };
@@ -2017,7 +2019,7 @@ try {
       );
       assert.match(
         await page.locator('.exam-score-note').textContent(),
-        /not an official JLPT score or pass prediction/u,
+        /^Correct answers, not a JLPT score\.$/u,
       );
       assert.equal(await page.locator('.exam-results-skills p').count(), 3);
       const completed = await pollRecord(page, (row) =>

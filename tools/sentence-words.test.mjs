@@ -4,11 +4,13 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { test } from 'vitest';
-import { corridorDeclarations } from './corridor-declarations.mjs';
+import { corridorDeclarations, noReaderJoins, READER_CUT } from './corridor-declarations.mjs';
 import {
   directKureRequest,
+  entryFacts,
   guidePhrasePattern,
   guidePhraseTokens,
+  rowMeansEntry,
   sentenceExpression,
   sentencePartNote,
   sentenceParticleUse,
@@ -26,7 +28,7 @@ import {
 // The joined sentence renderer plans the reader's calendar hints (calendarPlanForSentence, from the second encounter).
 const calendar = { calendarExcerpt, calendarMember, calendarPress, calendarSlots, calendarView };
 
-const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
+const render = READER_CUT + corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
 
 // A sentence is a detour, never an answer. Exercise real dialog keys, Back
@@ -288,6 +290,9 @@ function draw(
   };
   const clicked = [];
   const environment = {
+    ...noReaderJoins,
+    calendarExcerpt,
+    phoneticAnnotationIndices: () => new Set(),
     el,
     withEn: (n) => n,
     directKureRequest,
@@ -376,10 +381,9 @@ function draw(
 }
 
 test('tapping the line and the breakdown gives the same local meaning without turning notes into a card', () => {
-  const lift = corridorDeclarations('corridor.js', [
-    'calendarPlanForSentence',
-    'renderSentenceTokens',
-  ]);
+  const lift =
+    READER_CUT +
+    corridorDeclarations('corridor.js', ['calendarPlanForSentence', 'renderSentenceTokens']);
   const token = word('読め', '読める', 'よめ', '動詞');
   const p = { id: 'market', tokens: [quote, token] };
   const note = { lead: 'can’t read', related: '読む' };
@@ -389,6 +393,7 @@ test('tapping the line and the breakdown gives the same local meaning without tu
     let slip, opened, menu;
     const renderLine = vm.runInNewContext(lift + ';renderSentenceTokens', {
       ...calendar,
+      ...noReaderJoins,
       el,
       S: { view: 'reader', passageId: mode === 'different' ? 'other' : p.id, dials: {} },
       D: { dict: {}, passages: [p] },
@@ -452,11 +457,13 @@ test('tapping the line and the breakdown gives the same local meaning without tu
 });
 
 test('opening a guide prefix or numeral leaves the earlier reading behind', async () => {
-  const source = corridorDeclarations('corridor.js', [
-    'calendarPlanForSentence',
-    'renderSentenceTokens',
-    'openJapaneseLookup',
-  ]);
+  const source =
+    READER_CUT +
+    corridorDeclarations('corridor.js', [
+      'calendarPlanForSentence',
+      'renderSentenceTokens',
+      'openJapaneseLookup',
+    ]);
   for (const contextId of ['guide', 'article']) {
     for (const isKanji of [true, false]) {
       const line = el('p', 'use-ja');
@@ -472,6 +479,7 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
       const passage = { passage: 'article', index: 27 };
       const renderer = vm.runInNewContext(source + ';renderSentenceTokens', {
         ...calendar,
+        ...noReaderJoins,
         el: (...args) => Object.assign(el(...args), { classList: { contains: () => false } }),
         S: { dials: { furigana: 2 } },
         D: { dict: {}, kanji: { 五: { m: 'five' } }, passages: [] },
@@ -598,6 +606,7 @@ const proseDoor = () => {
       'modules/dictionary.mjs',
       [
         'lookup',
+        'entryFactsFor',
         'dictionaryCoreMatch',
         'dictionaryGlossSummary',
         'dictionaryReadingSupportsForm',
@@ -621,6 +630,8 @@ const proseDoor = () => {
     // the rows the door reads are at hand here (the index above): nothing to fetch first
     {
       D,
+      entryFacts,
+      rowMeansEntry,
       S: { deepWords: {}, taken: [] },
       ensureJapaneseLookupRows: async () => {},
       // and kept by their number, as the app keeps the rows it fetched (cacheDictionaryRow)
@@ -3546,4 +3557,127 @@ test('a grammar or particle page opens its own comparison of two lines, and no o
   const none = el('div');
   vm.runInNewContext(source + ';comparisonDoors', { el, pageLightDoor: () => null })(none, 'wo');
   assert.equal(none.children.length, 0);
+});
+
+/** The reader's bar on a page of 博士号 (the quick dictionary lacks it) and 高市 (no dictionary has it), with the full
+ * dictionary's answer in the test's hand: answer() lets it in, answer(false) is a dictionary that could not be reached. */
+function readerBar() {
+  const tokens = [word('博士号', '博士号', 'はくしごう'), word('高市', '高市', 'たかいち')];
+  const S = { view: 'reader', passageId: 'p', readerTake: null };
+  const known = new Set();
+  const asked = [];
+  const waiting = [];
+  const page = { bar: null, drawn: 0 };
+  const show = (bar) => {
+    page.bar = Object.assign(bar, { replaceWith: show });
+    page.drawn += 1;
+  };
+  const document = { getElementById: () => page.bar, querySelectorAll: () => [] };
+  const { setReaderTake, chromeKeep } = vm.runInNewContext(
+    corridorDeclarations('corridor.js', [
+      'chromeKeepTarget',
+      'chromeKeep',
+      'chromeKeepPressed',
+      'chromeKeepResync',
+      'syncChromeKeep',
+      'setReaderTake',
+    ]) +
+      corridorDeclarations(
+        'modules/capture.mjs',
+        ['barSaveAsked', 'holdBarSave', 'readerTakeCurrent', 'syncReaderTakeSeal'],
+        ['barSaveAsked', 'holdBarSave'],
+      ) +
+      ';({ setReaderTake, chromeKeep })',
+    {
+      S,
+      D: { dict: {} },
+      document,
+      ladderVisit: null,
+      passage: () => ({ id: 'p', tokens }),
+      readerTokenAtIndex: () => null,
+      updateReaderPlaceSave() {},
+      paintKeepAside() {},
+      paintWordSave() {},
+      fitChromeKeep() {},
+      wordCaptureState: () => 'take',
+      tx: (ja, en) => en,
+      readyTokenReading: (token) => {
+        if (known.has(token.b)) return null;
+        asked.push(token.b);
+        return new Promise((done) => waiting.push(done));
+      },
+      readingToken: (token) =>
+        token.b === '博士号' && known.has(token.b) ? { ...token, seq: '1474680' } : token,
+      wordSaveFacts: (door, { from }) => ({
+        held: !door.seq,
+        identityHeld: false,
+        node: { t: 'word', id: door.b, ...(door.seq ? { seq: door.seq } : {}), from },
+      }),
+      saveOne: (options) => {
+        const names = new Set();
+        const button = { dataset: {}, options, setAttribute() {}, getAttribute: () => null };
+        button.classList = { add: (name) => names.add(name), contains: (name) => names.has(name) };
+        return button;
+      },
+    },
+  );
+  show(chromeKeep());
+  return {
+    asked,
+    page,
+    touch: (index) => setReaderTake(tokens[index].b, index, 'p'),
+    /** How it stands: the word it names, and whether it looks like a word that cannot be kept. */
+    look: () => [page.bar.options.label, page.bar.classList.contains('reader-capture-held')],
+    /** The word a press on it would keep now. */
+    press: () => page.bar.options.node()?.id ?? null,
+    // the touch itself asks too (the sense its box will show), so the answer is there whether or not the bar asked
+    answer: async (reached = true) => {
+      if (reached) for (const token of tokens) known.add(token.b);
+      for (const done of waiting.splice(0)) done();
+      await tick();
+    },
+  };
+}
+
+test('the reader bar’s Save stops looking switched off as soon as the full dictionary names the word', async () => {
+  const bar = readerBar();
+  bar.touch(0);
+  assert.deepEqual(bar.look(), ['博士号', true]);
+  assert.equal(bar.press(), null, 'nothing is kept before the answer');
+  await bar.answer();
+  assert.equal(bar.press(), '博士号', 'a press keeps it');
+  assert.deepEqual(bar.look(), ['博士号', false], 'and it looks like it');
+  assert.deepEqual(bar.asked, ['博士号']);
+});
+
+test('the reader bar’s Save keeps its held look for a word no dictionary has, and asks for it once', async () => {
+  const bar = readerBar();
+  bar.touch(1);
+  await bar.answer();
+  assert.deepEqual(bar.look(), ['高市', true]);
+  assert.equal(bar.press(), null);
+  assert.deepEqual(bar.asked, ['高市']);
+});
+
+test('an answer that comes after another word was touched changes nothing about that word’s Save', async () => {
+  const bar = readerBar();
+  bar.touch(0);
+  bar.touch(1);
+  await bar.answer();
+  assert.deepEqual(bar.look(), ['高市', true]);
+  bar.touch(0);
+  assert.deepEqual(bar.look(), ['博士号', false]);
+});
+
+test('a dictionary that could not be reached leaves the Save held, and the next touch asks again', async () => {
+  const bar = readerBar();
+  bar.touch(0);
+  await bar.answer(false);
+  await bar.answer(false);
+  assert.deepEqual(bar.look(), ['博士号', true]);
+  assert.equal(bar.asked.length, 1, 'one touch, one question');
+  bar.touch(0);
+  assert.equal(bar.asked.length, 2);
+  await bar.answer();
+  assert.deepEqual(bar.look(), ['博士号', false]);
 });

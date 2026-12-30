@@ -1,6 +1,6 @@
 /** capture seam: split out of corridor.js (G3); now edited here directly. */
 import { D, S, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, copyRecordWith, dictionaryRowBySeq, el, encounterKey, entryKanaIndex, kanaReadingKey, kataToHira, metReadable, nonEmptyString, owns, plainRecord, readHelpPatch, renderSourceInboxEntries, sourceInboxShelf, srsKey, syncChromeKeep, tx, updateReaderPlaceSave, withEn } from '../corridor.js';
-import { lookup, readerTokenAtIndex, readingLine, senseRecord, teFormRecord } from './dictionary.mjs';
+import { lookup, readerTokenAtIndex, readingLine, readyTokenReading, senseRecord, teFormRecord } from './dictionary.mjs';
 import { localDayOrdinal, trailLastPhrase } from './drift.mjs';
 import { aiTransport } from './teacher.mjs';
 
@@ -363,6 +363,7 @@ function readerTakeNode(cur) {
 }
 
 function syncReaderTakeSeal() {
+  barSaveAsked = null;
   updateReaderPlaceSave();
   syncChromeKeep();
   const selected = readerTakeCurrent();
@@ -390,6 +391,18 @@ function holdReaderCapture(button) {
   button.disabled = true;
   button.classList.add('reader-capture-held');
   button.setAttribute('aria-describedby', 'reader-choice-capture');
+}
+
+/** The bar's Save on a word that cannot be kept as it stands. Where the full dictionary has still to answer for the word,
+ * the answer draws the bar again: it was drawn at the touch alone, so a word its answer makes keepable (博士号) looked
+ * switched off until it was touched again, though a press kept it. Asked once a touch (syncReaderTakeSeal). */
+let barSaveAsked = null;
+function holdBarSave(button, { token = null, node }) {
+  button.classList.add('reader-capture-held');
+  const place = token && `${node.from?.passage}:${node.from?.index}:${token.b}`;
+  if (!place || barSaveAsked === place) return;
+  barSaveAsked = place;
+  void readyTokenReading(token)?.then(() => { if (barSaveAsked === place) syncChromeKeep(); });
 }
 
 function encounterTrail(key) {
@@ -441,11 +454,11 @@ function renderEncounterTrail(sheet, node) {
       el(
         'p',
         'trail-line trail-quiet',
-        tx(`稽古 ${practice}回（記録であって、習熟ではない）`, `${practice} practice ${practice === 1 ? 'record' : 'records'} — evidence, not mastery`),
+        tx(`練習 ${practice}`, `${practice} practice ${practice === 1 ? 'record' : 'records'}`),
       ),
     );
   }
   sheet.append(box);
 }
 
-export { rememberFileDraft, fileIntakeFailure, filePageLabel, sourceInboxEntries, reconcileSourceInboxEntries, seatGlossRow, seatInlineGloss, textWithoutHelp, selectedOriginal, touchReading, touchRows, pinTouchRows, unpinTouchRows, clearTouchReadingSeat, stopTouchReadingFade, finishTouchReadingFade, touchReadingFading, setTouchReadingShown, seatTouchReading, sourceLadderAction, readerQuickRecord, readerQuickRecordAsRead, sourceProcessingScope, encounterIdentity, encounterPatch, readerTakeCurrent, readerTakeNode, syncReaderTakeSeal, readerCaptureReasonText, readerCaptureReason, holdReaderCapture, encounterTrail, renderEncounterTrail };
+export { rememberFileDraft, fileIntakeFailure, filePageLabel, sourceInboxEntries, reconcileSourceInboxEntries, seatGlossRow, seatInlineGloss, textWithoutHelp, selectedOriginal, touchReading, touchRows, pinTouchRows, unpinTouchRows, clearTouchReadingSeat, stopTouchReadingFade, finishTouchReadingFade, touchReadingFading, setTouchReadingShown, seatTouchReading, sourceLadderAction, readerQuickRecord, readerQuickRecordAsRead, sourceProcessingScope, encounterIdentity, encounterPatch, readerTakeCurrent, readerTakeNode, syncReaderTakeSeal, readerCaptureReasonText, readerCaptureReason, holdBarSave, holdReaderCapture, encounterTrail, renderEncounterTrail };

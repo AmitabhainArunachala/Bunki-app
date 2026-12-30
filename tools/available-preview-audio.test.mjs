@@ -108,9 +108,7 @@ test('a revealed Practice Once sentence requires every exact recording and reche
     const note = box.firstElementChild;
     await mount();
     const partial =
-      !has('button') &&
-      note === box.firstElementChild &&
-      box.textContent === 'No recording in this preview';
+      !has('button') && note === box.firstElementChild && box.textContent === 'No recording';
     add('article:spring', '森へ行きました。');
     await mount();
     const control = at('button');

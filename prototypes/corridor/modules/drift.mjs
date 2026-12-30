@@ -464,6 +464,8 @@ function todaySkyWhy(kind, detail = {}) {
     return when === 'today' ? tx('今日まちがえた', 'missed today') : when === 'yesterday' ? tx('きのうまちがえた', 'missed yesterday')
       : tx(`${when}日前にまちがえた`, `missed ${when} days ago`);
   }
+  if (kind === 'cause') return tx(`まちがえた ${detail.words.slice(0, 3).join('・')} のどれにもある`, `in ${detail.words.length} words you missed: ${detail.words.slice(0, 3).join(', ')}`);
+  if (kind === 'back') return tx('とりもどしたことば。新しい場面で使ってみよう', 'you got this back; try it somewhere new');
   if (kind === 'unknown') return tx('「まだ」にした', 'you marked it not yet');
   if (kind === 'looked') return detail.times === 2 ? tx('2回調べた', 'you looked it up twice') : tx(`${detail.times}回調べた`, `you looked it up ${detail.times} times`);
   if (kind === 'due') return tx('今日の復習', 'due today');
@@ -897,8 +899,8 @@ function renderKagami(main, shared = null) {
   }
   if (line) main.append(line);
   if (model.totals.rows) main.append(el('p', 'gloss', tx(
-    '級ごとに、解いた問題の記録を振り返る。合格するかどうかは、ここでは分かりません。',
-    "See how you answered questions at each level. Whether you would pass can't be known from here.",
+    'レベルごとの答え。',
+    "Your answers at each level.",
   )));
   const sheet = el('div', 'stats-sheet kagami-sheet');
   main.append(sheet);
@@ -937,16 +939,16 @@ function renderKagami(main, shared = null) {
             `${model.totals.rows} judged answers — ${model.totals.measured} measured · ${model.totals.observed} observed`,
           )
         : tx(
-            '採点のついた記録はまだない。下は、それ以外に残ったもの。',
-            'No judged answers yet — what follows is what the record holds besides them.',
+            '問題の答えはまだありません。',
+            'No answers to questions yet.',
           ),
     ),
   );
 
   if (model.unverifiedPractice.rows) {
     const practice = el('p', 'card-kind', tx(
-      `過去の練習解答 ${model.unverifiedPractice.rows} 件を記録に残している。問題の版と解答の条件が分からないので、能力の測定には使っていない。`,
-      `${model.unverifiedPractice.rows} earlier practice answers remain in your record. Their question versions and answer conditions are unknown, so they are not used to measure ability.`,
+      `以前の練習の答え ${model.unverifiedPractice.rows}件`,
+      `${model.unverifiedPractice.rows} earlier practice answers`,
     ));
     practice.id = 'kagami-unverified-practice'; sheet.append(practice);
   }
@@ -995,8 +997,8 @@ function renderKagami(main, shared = null) {
                 'levels have been answered, and none is coming through yet.',
               )
             : tx(
-                `どの級もまだ測定 ${KAGAMI_MIN_SEEN} 件に届かない — 判断はしない。`,
-                `no level has reached ${KAGAMI_MIN_SEEN} measured answers yet — so nothing is claimed.`,
+                `一つのレベルで${KAGAMI_MIN_SEEN}問答えると、ここに出ます。`,
+                `From ${KAGAMI_MIN_SEEN} answers at one level, it shows here.`,
               ),
       ),
     );
@@ -1014,7 +1016,7 @@ function renderKagami(main, shared = null) {
         el(
           'span',
           'kagami-warn',
-          tx('（会話からの観察だけ）', '(mined from conversation only)'),
+          tx('（会話から）', '(from conversation)'),
         ),
       );
     }

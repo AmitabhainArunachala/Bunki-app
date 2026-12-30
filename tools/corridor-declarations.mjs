@@ -27,3 +27,11 @@ export function corridorDeclarations(file, names, optional = []) {
     })
     .join('\n');
 }
+
+/** The sentence line (renderSentenceTokens) and the sentence page's word list (renderSentenceWords) both ask how the
+ * reader cuts an article's sentence (sentenceReaderCut, modules/dictionary.mjs). A test that lifts either into a VM
+ * lifts the real question with it (`READER_CUT`, in front of its own source) and answers for the reader: with
+ * `noReaderJoins` the reader joins nothing, so every word stays as the tokenizer cut it. */
+export const READER_CUT =
+  corridorDeclarations('modules/dictionary.mjs', ['sentenceReaderCut']) + '\n';
+export const noReaderJoins = { readerRenderedTokens: () => [], glossaryCrossRefPlan: () => null };

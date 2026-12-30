@@ -147,10 +147,10 @@ export async function installDayArticles(D) {
   D.passages.push(...rows);
 }
 
-/** Whose English stands beside an article: Bunki's draft, or the publisher's own. */
+/** Whose English stands beside an article: Bunki's, or the publisher's own. */
 export const englishCredit = (p, tx) => (p.day?.englishBy
   ? tx(`${p.day.englishBy} の英語版`, `The publisher's own, ${p.day.englishBy}`)
-  : tx('Bunki の試訳', 'Draft translation by Bunki'));
+  : 'Bunki');
 
 const DAY_LOOKS = { print: ['静かな版画', 'Quiet print'], bold: ['大胆', 'Bold'] };
 
@@ -172,7 +172,7 @@ export function dayArticleFoot(p, { el, tx }) {
       });
       kept = response.ok && (await response.json()).kept === true;
     } catch { /* told below */ }
-    said.textContent = kept ? tx('届きました。', 'Kept. It reaches the makers.')
+    said.textContent = kept ? tx('ありがとうございます。', 'Thank you.')
       : tx('届きませんでした。もう一度押してください。', 'That did not arrive. Please press again.');
     return kept;
   };

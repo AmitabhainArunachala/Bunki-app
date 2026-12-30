@@ -11,7 +11,7 @@ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, with
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
-import { bindArticleBody } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
+import { bindArticleBody, latinSpaces, learnerSourceLabel, shownAttribution } from './modules/article-source.mjs'; import { dayArticleFoot, dayArticles, englishCredit, installDayArticles } from './modules/day-articles.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -25,14 +25,15 @@ import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji,
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs, refreshWordFooter } from './modules/word-sheet.mjs';
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
-import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
+import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, draftKeepToUndo, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
-import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
-import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
+import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
+import { lessonWithdrawals } from './modules/learning-map.mjs';
+import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
@@ -3309,7 +3310,7 @@ async function commitStorePatch(patch, appendArchive = [], { restoringCapture = 
  * target write (record-app: a producer error rejects before a target write) and is reported as not published. */
 const PRODUCER_DECLINED = 'producer-declined';
 const declineWrite = (reason) => Object.assign(new Error(PRODUCER_DECLINED), { code: PRODUCER_DECLINED, reason });
-export { declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart };
+export { assessmentAttemptVisible, assessmentV2Module, declineWrite, recordEpoch, dismissTutorCardRequest, savedItemNeedsStart };
 
 /** commitStorePatch with the save's publication outcome (HOOKS-SPEC §3.3), for callers that must not mistake a lost
  * acknowledgment for a refusal: { outcome, acknowledged, reason? }.
@@ -4549,7 +4550,6 @@ if (typeof window !== 'undefined') window.__BUNKI_SEAL_CAPTION__ = sealCaption;
  * text was made is never one of them (S, John 2026-10-16: no "made by AI" in the learner's app). */
 const NOTE_TEXT = Object.freeze({
   guide: ['目安です。公式の一覧ではありません。', 'A guide, not the official list.'],
-  record: ['ここでの答えは記録に残ります。', 'What you answer here is kept.'],
 });
 /** One visible, accessible label in the chosen interface language. */
 function biLabel(tag, cls, ja, en) {
@@ -6291,6 +6291,12 @@ function back({ instant = false } = {}) {
     render();
     return;
   }
+  if (S.view === 'lessons' && !S.kanjiCourse && learningRoom().active()) {
+    learningRoom().stop();
+    render();
+    window.scrollTo(0, S.lessonsScroll || 0);
+    return;
+  }
   if (S.view === 'lessons' && S.lessonRun && !S.kanjiCourse) {
     endLessonRun();
     return;
@@ -6720,7 +6726,7 @@ function openAssessmentResult(attemptId) {
 }
 
 // A place on Today belongs to this record and this exact action. The
-// chooser, the picture and the highlighted word can all move independently.
+// chooser, the picture and the highlighted word can move on their own.
 function todayPoint(button) {
   return { epoch: recordEpoch, y: button.getBoundingClientRect().top,
     scroll: window.scrollY, choice: button.todayReading || null };
@@ -6729,7 +6735,7 @@ function restoreTodayPoint(point) {
   if (S.view !== 'tray' || S.stack.length || point.epoch !== recordEpoch) return;
   const hero = document.querySelector('#app main .today-hero');
   if (!hero) return;
-  const cancel = new AbortController();
+  const cancel = new AbortController(), tapped = document.activeElement;
   let resize, expiry, frame;
   const stop = () => {
     cancel.abort();
@@ -6745,14 +6751,14 @@ function restoreTodayPoint(point) {
       b.todayReading?.row === prior.row && b.todayReading.place === prior.place &&
       b.todayReading.index === prior.index) : hero.querySelector('#page-light-fresh');
     const active = document.activeElement;
-    if (active && active !== target && active !== document.body && active !== document.documentElement) return stop();
+    if (active && ![target, tapped, document.body, document.documentElement].includes(active)) return stop();
     if (!target || target.disabled || !target.getClientRects().length) return;
     if (active !== target) target.focus({ preventScroll: true });
     const dy = target.getBoundingClientRect().top - point.y;
     if (Math.abs(dy) > 1) window.scrollTo(0, Math.max(0, window.scrollY + dy));
   };
-  // A late summary can admit the fresh button or move the title. An actual
-  // user action owns the next frame immediately, even while the row loads.
+  // A late summary can admit the fresh button or move the title. A user
+  // action owns the next frame, even while the row loads.
   for (const type of ['keydown', 'pointerdown', 'touchstart', 'wheel', 'pagehide', 'visibilitychange'])
     window.addEventListener(type, stop, { capture: true, passive: true, signal: cancel.signal });
   expiry = setTimeout(stop, 3000);
@@ -7029,10 +7035,6 @@ function signalRows(grading) {
       name: '国語研語彙',
       en: 'NINJAL pair',
       value: tx('未測定', 'not measured'),
-      hint: tx(
-        'この版の構築環境から国語研基盤に到達できず、未測定のまま示す（偽の数値は出さない）',
-        'the NINJAL substrate was unreachable from this build environment — shown as unmeasured, never faked',
-      ),
       fill: 0,
       na: true,
     });
@@ -7040,7 +7042,7 @@ function signalRows(grading) {
   return rows;
 }
 
-function renderSignals(grading, { compact = false } = {}) {
+function renderSignals(grading) {
   const wrap = el('div');
   const ordinals = grading.disagreement.detail.ordinals || {};
   const values = Object.values(ordinals);
@@ -7060,18 +7062,10 @@ function renderSignals(grading, { compact = false } = {}) {
         track.append(fill);
         line.append(track, el('span', 'sig-val', row.value));
       }
-      line.title = row.hint;
+      if (row.hint) line.title = row.hint;
       box.append(line);
     }
     wrap.append(box);
-    const foot = el('div', 'shelf-meta');
-    foot.style.marginTop = '8px';
-    foot.append(el('span', null, tx('信号は別々に。平均しない。', 'Signals stay separate — never averaged.')));
-    if (grading.disagreement.flag) {
-      foot.append(el('span', 'disagree-tag', tx(`指標のずれ ${grading.disagreement.detail.max_gap}段`,
-        `the measures differ by ${grading.disagreement.detail.max_gap} step(s)`)));
-    }
-    wrap.append(foot);
   } else {
     const box = el('div', 'band');
     const scale = el('div', 'band-scale');
@@ -7096,8 +7090,8 @@ function renderSignals(grading, { compact = false } = {}) {
           'span',
           null,
           tx(
-            `不確実 — 3信号が ${grading.disagreement.detail.max_gap} 段ずれている`,
-            `uncertain — the 3 signals are ${grading.disagreement.detail.max_gap} step(s) apart`,
+            `レベルは不確か`,
+            `Level uncertain`,
           ),
         ),
       );
@@ -7106,16 +7100,6 @@ function renderSignals(grading, { compact = false } = {}) {
     wrap.append(box);
   }
 
-  if (!compact) {
-    const note = el('div', 'note');
-    note.textContent = tx(
-      '#58 で測定済み：jreadability はやさしい日本語を「易しくない」と採点する（符号が逆、2 seed で再現）。' +
-        'だから単一の数値は出さない。',
-      'Measured on #58: jreadability grades Easy-Japanese as "not easy" (sign inverted, reproduced on 2 seeds). ' +
-        'That is why no single number is shown.',
-    );
-    wrap.append(note);
-  }
   return wrap;
 }
 
@@ -8283,8 +8267,8 @@ function renderSourceReferenceDetail(container, id) {
   link.id = 'source-reader-original';
   container.append(title, el('p', 'feed-meta source-inbox-url', capture.encounterUrl), link,
     el('p', 'feed-meta', `${tx('保存した日', 'Captured')}: ${feedDate(capture.capturedAt)}`),
-    el('p', 'intro', tx('残したリンクを開ける。本文や字幕は取得していない。',
-      'Your saved link is ready to open. No article text or captions have been retrieved.')));
+    el('p', 'intro', tx('リンクを開けます。',
+      'Your link is ready to open.')));
 }
 function refreshSourceReferenceSurfaces() {
   refreshSourceInboxSources?.();
@@ -8410,8 +8394,8 @@ function renderSourceInboxEntries(main, inbox) {
   const heading = el('h2', 'source-inbox-heading', tx(`残したもの · ${entries.length}`, `Kept sources · ${entries.length}`));
   heading.tabIndex = -1; heading.id = 'source-inbox-kept';
   main.append(heading);
-  if (!entries.length) main.append(el('p', 'teacher-note', tx('文章はオフラインでも読める。リンクだけでも残せる。復習は増えない。',
-    'Saved text can be read offline. A link alone works too. Capturing adds no reviews.')));
+  if (!entries.length) main.append(el('p', 'teacher-note', tx('保存した文章はオフラインでも読めます。リンクだけでも保存できます。',
+    'Saved text can be read offline. A link alone works too.')));
   const shown = S.sourceInboxShown || 40;
   for (const capture of entries.slice(0, shown)) {
     const article = capture.candidate.article, row = el('article', 'feed-entry source-inbox-entry');
@@ -8507,7 +8491,7 @@ function pageLightSource(node, shownReading) {
 }
 
 // Three Lost Bookmarks reads three articles and keeps its place on the navigation frame. It writes nothing to the
-// record, so a window that does not own the record (a second tab, a build framed beside the compare board) may open it.
+// record, so a second tab, which does not own it, may open it.
 // It still belongs to one visit: a record closed or swapped under it ends that visit.
 function paperQuestReady(epoch) { return epoch === recordEpoch && !recordDeparted; }
 
@@ -8516,17 +8500,17 @@ function paperQuestDoor(from) {
   door.id = 'paper-quest-' + from;
   door.type = 'button';
   const title = tx('三枚のしおり', 'Three Lost Bookmarks');
-  if (from === 'read') door.textContent = title;
+  if (from === 'read') door.textContent = title + tx('・N4〜N3', ' · N4 to N3');
   else door.append(el('span', 'study-door-t', title),
-    el('span', 'study-door-sub', tx('「はし」を三つの物語で読む', 'Follow はし through three stories')));
+    el('span', 'study-door-sub', tx('N4〜N3・「はし」を三つの物語で読む', 'N4 to N3 · Follow はし through three stories')));
   if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
-  const epoch = recordEpoch;
+  const epoch = recordEpoch, view = S.view;
   door.disabled = !paperQuestReady(epoch);
   door.addEventListener('click', () => roomTransition(() => {
-    if (!door.isConnected || !paperQuestReady(epoch) || S.view === 'paper-quest') return;
+    // the press counts, not the door
+    if (S.view !== view || !paperQuestReady(epoch)) return;
     keepNavigationReturn('paper-quest', door);
-    const home = S.navigationReturns.at(-1);
-    home.paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+    S.navigationReturns.at(-1).paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
     S.view = 'paper-quest';
     render();
     window.scrollTo(0, 0);
@@ -8569,9 +8553,10 @@ function bindComparisonDoor(sheet, door, node, source, reading,
     allowed(id) && rowAt(id) === row && row.title === title && row.tokens === tokens && tokens[index] === token &&
     token.s === s && token.b === b && token.r === r && token.c === c);
   let confirmed;
-  // Recheck on activation, including a delayed room transition.
+  // Recheck on activation; a delayed room change asks for the pressed pair again.
+  door.holds = (pair = confirmed) => () => intact(pair);
   door.available = () => {
-    const ready = mounted() && !door.hidden && !door.disabled && !!intact(confirmed);
+    const ready = mounted() && !door.hidden && !door.disabled && intact(confirmed);
     if (!ready) {
       const focused = mounted() && S.stack.at(-1) === node && door.ownerDocument?.activeElement === door;
       show(false);
@@ -8661,31 +8646,27 @@ function pageLightDoor(source, intent) {
   // Both entry points require an ordinary reading context.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
-  const permitted = attached => {
-    if ((attached && (!door.isConnected || (door.available && !door.available()))) ||
-        !recordReady(epoch) || personalHost || S.aiQuiz ||
-      learningSourceVisit || S.focus || S.review?.pending) return false;
-    const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar'];
-    if (!rooms.includes(S.view)) return false;
-    const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
+  const permitted = () => {
+    if (!recordReady(epoch) || personalHost || S.aiQuiz || learningSourceVisit || S.focus || S.review?.pending) return false;
+    if (!(fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader', 'grammar']).includes(S.view)) return false;
+    return !(S.navigationReturns || []).some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
-  if ((fresh || source.pair) && !permitted(false)) return null;
+  if ((fresh || source.pair) && !permitted()) return null;
   door.addEventListener('click', () => {
-    if (!permitted(true)) return;
-    // WebKit can leave focus on the dialog: the button stays our anchor while the next room is pending.
+    if (!door.isConnected || (door.available && !door.available()) || !permitted()) return;
+    // WebKit can leave focus on the dialog: the button stays our anchor until the next room.
     if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
+    const { view } = S, holds = door.holds?.(), point = view === 'tray' && door.getBoundingClientRect && todayPoint(door);
     roomTransition(() => {
-      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (!permitted(true)) return;
+      // the press counts, not the door
+      const now = fresh || (door.isConnected ? door : document.getElementById(door.id));
+      if (S.view !== view || !permitted() || !now || (holds && !(holds() && now.available()))) return;
       keepNavigationReturn('page-light', door);
-      if (fresh && S.view === 'tray' && door.getBoundingClientRect)
-        S.navigationReturns.at(-1).todayPoint = todayPoint(door);
       const visit = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       if (fresh) {
-        // Public lines already shown, to avoid repeats: for this open app, this host and this record generation only.
+        // Public lines already shown, so none repeats: this open app, host and record epoch only.
         const owner = () => globalThis.__BUNKI_SHARED_INTENT_BRIDGE__ || globalThis.bunkiSharedStudyHost || S;
         const slots = pageLightDoor.disclosures ||= new WeakMap();
         const paired = globalThis.bunkiSharedStudyHost;
@@ -8696,11 +8677,11 @@ function pageLightDoor(source, intent) {
           globalThis.bunkiSharedStudyHost === paired &&
           (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
         visit.lines = page.lines;
-        // M10 · the learner's level (the slider's; before any choice, the test he is working toward on Me)
+        // M10 · the learner's level (the slider's, else the test chosen on Me)
         const level = typeof learnerLevel === 'function' ? learnerLevel() : null;
-        if (['N1','N2','N3','N4','N5'].includes(level)) visit.level = level;
+        if (/^N[1-5]$/u.test(level)) visit.level = level;
       }
-      S.navigationReturns.at(-1).pageLight = visit;
+      Object.assign(S.navigationReturns.at(-1), { pageLight: visit }, point && { todayPoint: point });
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
   });
@@ -8870,7 +8851,7 @@ function renderPageLight(main, load = async () => Object.assign({},
     if (!current()) return;
     pageLightController?.destroy();
     pageLightController = null;
-    const message = el('p', '', tx('この二つの文をもう一度確認できませんでした。', 'We couldn’t verify these two passages again.'));
+    const message = el('p', '', tx('この二つの文章は今は開けません。', 'These two passages can’t be opened now.'));
     message.setAttribute('role', 'status');
     if (!live()) { host.replaceChildren(leave); leave.focus(); return; }
     const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
@@ -9339,8 +9320,8 @@ function appendListeningLink(main, url, seconds, id) {
   const control = publisherLink(link.timestampLink ? tx(`${time} から元の動画を開く ↗`, `Open source at ${time} ↗`)
     : tx(`元の音声・動画を開く ↗（${time} から）`, `Open source ↗ · resume at ${time}`), link.url, 'publisher-original');
   control.id = id; main.append(control);
-  if (!link.timestampLink) main.append(el('p', 'teacher-note', tx('元のアプリで、この時間まで移動する。再生位置は自動では変わらない。',
-    'In the original player, move to the saved time. This link does not seek automatically.')));
+  if (!link.timestampLink) main.append(el('p', 'teacher-note', tx('プレーヤーで、保存した時間まで進めてください。',
+    'Move to the saved time yourself in the player.')));
 }
 function renderListeningSource(main, saved) {
   const module = sourceInboxModule, inbox = module.parseSourceInbox(S.sourceInbox);
@@ -9369,8 +9350,8 @@ function renderListeningSource(main, saved) {
     form.append(kindLabel, kind);
     const creator = listeningField(form, 'listening-creator', tx('チャンネル・制作者（省略可）', 'Channel or creator (optional)')); creator.maxLength = 500;
     const save = el('button', 'chip', tx('聞く出典として保存', 'Save listening source')); save.type = 'submit'; save.id = 'listening-register-save'; save.disabled = !recordWritable();
-    const status = el('p', 'teacher-note', tx('リンクはそのまま残る。動画・音声・字幕は取得しない。',
-      'Your original link stays intact. No video, audio or captions are retrieved.')); status.setAttribute('role', 'status');
+    const status = el('p', 'teacher-note', tx('保存されるのはリンクだけです。動画は保存されません。',
+      'Only the link is saved, not the video.')); status.setAttribute('role', 'status');
     form.addEventListener('submit', async (event) => {
       event.preventDefault(); if (save.disabled || !recordWritable()) return;
       const epoch = recordEpoch, input = { sourceId: saved.id, kind: kind.value, creator: creator.value }; save.disabled = true;
@@ -9433,8 +9414,8 @@ function renderListeningExcerptForm(section, saved, listening) {
   const module = sourceInboxModule, state = listeningExcerptDraft(saved.id);
   const panel = el('details', 'listening-panel'); panel.id = 'listening-excerpt-panel'; panel.open = !!state.draft;
   panel.append(el('summary', '', tx('字幕・書き起こしの抜粋を残す', 'Keep a transcript excerpt')));
-  panel.append(el('p', 'teacher-note', tx('自分で用意した文章を確認・修正してから保存する。入力した時刻と出典を一緒に残す。字幕は自動取得しない。',
-    'Paste text you supply, check it and correct it before saving. Keep its source and the time you enter. Captions are not retrieved automatically.')));
+  panel.append(el('p', 'teacher-note', tx('文章を貼り付け、直してから保存します。',
+    'Paste the text and correct it before saving.')));
   const form = el('form', 'listening-form'); form.id = 'listening-excerpt-form';
   const initial = state.draft?.input || { text: '', start: listening.position ? module.formatMediaTime(listening.position.seconds) : '', end: '' };
   const start = listeningField(form, 'listening-excerpt-start', tx('抜粋の開始時刻', 'Excerpt starts at'), initial.start); start.maxLength = 20; start.placeholder = '1:13';
@@ -9449,7 +9430,7 @@ function renderListeningExcerptForm(section, saved, listening) {
     save.disabled = state.pending || !recordWritable() || !body.value.trim() || !start.value.trim();
     status.textContent = state.error ? tx('下書きを端末に保存できない。閉じる前に文章と時刻をコピーする。',
       'This draft could not be saved on this device. Copy the text and times before closing.')
-      : tx('下書きはこの端末に残る。保存しても復習は増えない。', 'Your draft stays on this device. Saving creates no reviews.');
+      : tx('下書きはこの端末にあります。', 'Draft on this device.');
   };
   const remember = () => {
     const input = { text: body.value, start: start.value, end: end.value };
@@ -9527,8 +9508,6 @@ function renderListeningTranscript(main, saved, transcript) {
     link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
   actions.append(parent, download); main.append(actions);
-  main.append(el('p', 'teacher-note', tx('字幕の時刻は、用意した内容に基づく。改行は読みやすく統一し、書式タグは文字のまま表示する。元の字幕も保存している。',
-    'Times come from the transcript you supplied. Line endings are unified for reading; formatting tags stay as text. The original transcript is kept too.')));
   const index = el('details', 'listening-panel'); index.id = 'transcript-cues';
   index.append(el('summary', '', tx('字幕の時刻から読む', 'Read from a caption time')));
   let shown = 0;
@@ -9585,7 +9564,7 @@ function renderTranscriptImportForm(section, saved) {
     save.disabled = preview.disabled || state.preview?.revision !== state.draft?.revision;
     status.textContent = state.loading ? tx('字幕ファイルを開いている…', 'Opening the subtitle file…')
       : state.error ? tx('下書きを端末に保存できない。閉じる前に文章をコピーするか、元のファイルを残す。', 'This draft could not be saved on this device. Copy the text or keep the original file before closing.')
-        : tx('下書きはこの端末に残る。字幕を保存しても復習は増えない。', 'Your draft stays on this device. Saving a transcript creates no reviews.');
+        : tx('下書きはこの端末にあります。', 'Draft on this device.');
   };
   const remember = (input) => {
     if (JSON.stringify(state.draft?.input) === JSON.stringify(input)) return;
@@ -9696,8 +9675,8 @@ function renderSourceReading(main) {
         'Your file reference is saved. Choose the same file to extract its text.')));
       renderFileIntake(main, saved); return;
     }
-    main.append(el('p', 'intro', tx('リンクを残した。本文や字幕は取得していない。元のリンクから続きを読める。',
-      'Your link is saved. No article text or captions have been retrieved. Open the source to continue.'))); return;
+    main.append(el('p', 'intro', tx('リンクを保存しました。元のページを開いて続けます。',
+      'Link saved. Open the source to continue.'))); return;
   }
   const body = el('div', 'publisher-body', article.body.text); body.id = 'source-reader-body'; body.lang = 'ja';
   body.setAttribute('aria-labelledby', title.id); main.append(body);
@@ -9853,7 +9832,7 @@ function renderPublisherLibrary(body) {
     const article = reading.candidate.article;
     const row = el('article', 'feed-entry publisher-saved');
     const title = el('h2', 'feed-title', article.title);
-    const credit = el('p', 'feed-meta', article.source.attribution);
+    const credit = el('p', 'feed-meta', shownAttribution(article.source.attribution));
     const date = el('p', 'feed-meta', `${tx('この版を保存', 'Version saved')}: ${feedDate(reading.sourceDocument.fetchedAt)}`);
     const open = el('button', 'chip', tx('読み返す', 'Read again'));
     open.type = 'button'; open.dataset.publisherArticle = reading.receiptSha256;
@@ -9996,8 +9975,8 @@ async function refreshFeedSources(onlyId = null) {
 
 function feedSourceStatus(source) {
   if (source.mode === 'publisher-window') return tx('出版社のサイトで読む。', 'Read on the publisher’s site.');
-  if (!feedReader.available) return tx('見出しの取得は Mac アプリで利用できる。出版社のサイトはここから開ける。',
-    'Headlines are available in the Mac app. You can open the publisher’s site here.');
+  if (!feedReader.available) return tx('発行元のサイトを開いてください。',
+    'Open the publisher’s site.');
   if (feedReader.busy(source.id)) return tx('見出しを確認中…', 'Checking for headlines…');
   const view = feedReader.view(source.id);
   if (feedReader.error(source.id)) return tx('取得できなかった。もう一度試すか、出版社のサイトを開く。',
@@ -10032,8 +10011,8 @@ function renderFeedEntry(entry, reference = null) {
     ? `${tx('掲載', 'Published')} ${feedDate(entry.publishedAt)}`
     : tx('掲載日不明', 'Publication date unavailable')));
   row.append(el('p', 'feed-location', tx('出版社のサイトで読む ↗', 'Read on publisher site ↗')));
-  if (!entry) row.append(el('p', 'feed-meta', tx('リンクを保存している。記事本文と見出しは端末に保存していない。',
-    'The link is saved. The article text and headline are not stored on this device.')));
+  if (!entry) row.append(el('p', 'feed-meta', tx('リンクを保存しました。',
+    'Link saved.')));
   const library = feedModule.parseFeedLibrary(S.feedLibrary);
   void (reference || library.savedReferences.find((item) => item.entryId === entry.id && item.publisherId === entry.publisherId && item.canonicalUrl === url));
   // S · keeping a story's link is the one Save (saveOne): Save, then Saved ✓ with Remove in its menu
@@ -10107,8 +10086,8 @@ function renderFeedResults() {
       : S.feedQuery ? tx('一致する見出しがない。', 'No headlines match your search.')
       : feedReader.available ? tx('まだ表示できる見出しがない。出典ごとの取得状況を確認するか、出版社のサイトを開く。',
         'No headlines are available yet. Check each source’s status or open a publisher below.')
-      : tx('このブラウザでは出版社のサイトを開いて読む。Mac アプリでは見出しも取得できる。',
-        'Open publishers below to read in this browser. The Mac app also fetches headlines.')));
+      : tx('下の発行元を開いてください。',
+        'Open a publisher below.')));
   }
   const shown = S.feedShown || 40;
   for (const entry of entries.slice(0, shown)) body.append(S.feedPanel === 'saved'
@@ -12467,14 +12446,17 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
     void onPick({ kind: 'list', name: value }, { typed: true });
   });
   places.append(fresh, form);
+  let timer;
   const notice = el('p', 'vocabulary-list-status save-chooser-status');
   notice.setAttribute('role', 'status');
   const chooser = {
     head, title, places, notice, choices, form, field, create, fresh, here, acts,
-    paint(busy) {
-      for (const button of choices) button.disabled = busy || !recordWritable();
-      create.disabled = busy || !recordWritable();
+    paint(busy, status = 'ok') {
+      for (const button of [create, ...choices]) button.disabled = busy || !recordWritable();
       field.readOnly = busy;
+      clearTimeout(timer);
+      notice.textContent = status === 'ok' ? '' : status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(status);
+      if (busy) timer = setTimeout(() => { notice.textContent = tx('保存しています…', 'Saving…'); }, 250);
     },
     clearTyped() { field.value = ''; rememberRecordDraft(field); form.hidden = true; fresh.hidden = false; },
     /** While its seat is too short (overflows), the oldest shown list steps behind "More lists"; the list it is on now and
@@ -12587,18 +12569,13 @@ function openSaveChooser(node, label, invoker, { keep = null, saved = null, remo
     // the Save that opened the chooser, or the one drawn again under its name while it stood (adoptSaveMenuOwner)
     const names = saveNamesPlace(invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null);
     saveNewsQuiet = true;
-    chooser.notice.textContent = '';
     chooser.paint(true);
     let result;
     try { result = await placeWord(node, label, to, { keep, saved }); }
     catch { result = { status: 'failed' }; }
     finally { busy = false; savePickInFlight = false; saveNewsQuiet = false; }
-    if (result.status !== 'ok') {
-      if (!pop.isConnected) return;
-      chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-      chooser.paint(false);
-      return;
-    }
+    chooser.paint(false, result.status);
+    if (result.status !== 'ok') return;
     if (typed) chooser.clearTyped();
     if (pop.isConnected) closeVocabularyListPopover({ restoreFocus: true });
     const owner = invoker?.isConnected ? invoker : invoker?.id ? document.getElementById(invoker.id) : null;
@@ -13671,17 +13648,17 @@ function placeFloating(card, r) {
   const pinnedRoom = !sentence && pinned < r.top && !card.dataset.chooserPin ? Math.min(floor, r.top - 10) - pinned : floor - pinned;
   const pinHolds = Number.isFinite(pinned) && pinned >= ceiling && pinnedRoom >= 96
     && (sentence || pinned < r.top || pinned >= r.bottom + 10);
-  // A long sentence is a full document card on a phone: the page carries its text and actions.
-  // Keep the short word card's fixed seat, and restore that reading position on Back.
-  // SAVE · P3-1: the pane's chooser never turns a floating pane into a page card (that moved the Save he pressed from
-  // 180 to 387 and ran the pane under the bottom bar): with the chooser open the pane holds its seat and scrolls inside
+  // Lift the head only to clear the quote. A chooser on a floating pane keeps that pane in place.
   const documentFlow = width <= 520 && sentence
     && (wasDocument || (!card.dataset.chooserPin && m.height > (pinHolds ? pinnedRoom : Math.max(roomAbove, roomBelow, 96))));
   if (documentFlow) {
     if (!wasDocument) card.dataset.flowScroll = String(window.scrollY);
+    const foot = card.querySelector('.mini-sentence-full')?.getBoundingClientRect().bottom - m.top;
+    const top = Number.isFinite(pinned) && Number.isFinite(foot)
+      ? Number(card.dataset.flowScroll) + Math.max(ceiling, Math.min(pinned, floor - foot)) : window.scrollY + r.bottom + 10;
     card.dataset.flow = 'document';
     card.style.left = `${Math.max(0, (width - m.width) / 2)}px`;
-    card.style.top = `${r.bottom + 10 + window.scrollY}px`;
+    card.style.top = `${top}px`;
     delete card.dataset.floatingTop;
     card.dataset.side = 'below';
     markCardMore(card);
@@ -14066,7 +14043,7 @@ function readerChoiceContext(sheet, node) {
     context.prepend(gloss, detail);
     credit = box.querySelector('#reader-choice-none') || el('p');
     credit.className = 'dictionary-credit';
-    credit.textContent = tx('本文の読み方を補うBunkiの注釈（AI作成）', 'Reading note written for Bunki by AI');
+    credit.textContent = tx('注釈：Bunki', 'Note: Bunki');
     const target = D.dict?.[note.related];
     if (target?.r && target.m?.[0]) {
       const link = el('button', 'reader-related-word');
@@ -14829,13 +14806,13 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
       if (busy) return;
       if (kept() && chooser?.here(to)) { choosing = false; paintMode(); showButton.focus({ preventScroll: true }); return; }
       busy = true;
-      chooser.notice.textContent = '';
       chooser.paint(true);
       let result;
       saveNewsQuiet = true;
       try { result = await placeWord(node, label, to); }
       catch { result = { status: 'failed' }; }
       finally { busy = false; saveNewsQuiet = false; }
+      chooser?.paint(false, result.status);
       if (!strip.isConnected) return;
       if (result.status === 'ok') {
         if (typed) chooser.clearTyped();
@@ -14846,9 +14823,6 @@ function openSealStrip(anchor, door, facts, outcome, { keyboard = false } = {}) 
         if (result.created) requestAnimationFrame(() => { if (anchor.isConnected) flySeal(anchor); });
         paintMode();
         showButton.focus({ preventScroll: true });
-      } else {
-        chooser.notice.textContent = result.status === 'held' ? wordCaptureHeldText(node, { route: false }) : placeFailureWords(result.status);
-        chooser.paint(false);
       }
     };
     const paintMode = () => {
@@ -16388,7 +16362,7 @@ function buildListenRow(p) {
   // A private recorded-only preview with a gap in its inventory keeps its row as one quiet line: no false speaker.
   if (live?.previewMissing && !live.active) {
     listenRow.className = 'listen-row preview-voice-caption';
-    const note = el('span', 'preview-voice-note', tx('この音声は未収録です。', 'No recording in this preview'));
+    const note = el('span', 'preview-voice-note', tx('録音はありません', 'No recording'));
     note.dataset.japaneseLookup = 'off';
     listenRow.append(note);
     return listenRow;
@@ -17141,8 +17115,7 @@ function renderReader(main) {
     prevToken = token;
   }
   // Finish the paragraph/word accessibility tree before it joins the live reader.
-  // The same token elements and handlers are mounted; no layout or focus is needed here.
-  installReaderRoving(reader);
+  installReaderRoving(latinSpaces(reader, p));
   main.append(readerHelp(), reader);
   refreshRecordedReader(listenRow, reader);
   paintReaderEnglish(p);
@@ -17231,13 +17204,13 @@ function renderReader(main) {
   // word each, still break where the line ends (setJaWords: overflow-wrap)
   const attribution = el('div', 'note');
   if (p.url) {
-    const a = setJaWords(el('a', 'inline-link'), p.attribution);
+    const a = setJaWords(el('a', 'inline-link'), shownAttribution(p.attribution));
     a.href = p.url;
     a.rel = 'noreferrer';
     a.target = '_blank';
     attribution.append(a);
   } else {
-    setJaWords(attribution, p.attribution);
+    setJaWords(attribution, shownAttribution(p.attribution));
   }
   about.append(attribution);
 
@@ -17256,7 +17229,7 @@ function renderReader(main) {
     returnScroll();
   });
   about.append(details);
-  if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading, { compact: true }));
+  if (S.detailsOpen?.has(p.id)) about.append(renderSignals(p.grading));
   // the level, the source with its licence and the way to the level's measure stand open at the foot of every text, as
   // they did before the night: a text's credit is not something a reader should have to look for. The fold stays for
   // the reader who wants the foot short; closed once, it stays closed for the visit.
@@ -17658,10 +17631,10 @@ function renderSrsPrefs(main, { open = false, presetsOnly = false } = {}) {
         'card-kind',
         srsCustom.basedOnReviews
           ? tx(
-              `復習の予定は自分の記録（${srsCustom.basedOnReviews} 回の復習）で調整済み`,
-              `scheduling tuned from your own record (${srsCustom.basedOnReviews} reviews)`,
+              `自分の復習${srsCustom.basedOnReviews}回に合わせています`,
+              `Fitted to your own ${srsCustom.basedOnReviews} reviews`,
             )
-          : tx('復習の予定は自分の記録で調整済み', 'scheduling tuned from your own record'),
+          : tx('自分の復習に合わせています', 'Fitted to your own reviews'),
       ),
     );
   }
@@ -18617,37 +18590,42 @@ function todaySkyPicks(dayWord, today, readPick) {
     return at > 0 ? key.slice(at + 1) : '';
   };
   const itemOf = (key) => S.taken.find((item) => srsKey(item.t, item.id) === key) || null;
-  // 1 · missed lately: every miss with its day, the latest first, each word once
   const misses = [];
-  for (const row of S.revlog || []) {
-    if (Array.isArray(row) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
+  const { undone, struck } = lessonWithdrawals(S.revlog || [], S.obslog || []);
+  for (const [i, row] of (S.revlog || []).entries()) {
+    if (Array.isArray(row) && !undone.has(i) && row[2] === 1 && row[0] >= since && /^(word|kanji|idiom):/u.test(row[1])) misses.push({ key: row[1], at: row[0] });
   }
-  for (const row of S.obslog || []) {
-    if (!Array.isArray(row) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
+  for (const [i, row] of (S.obslog || []).entries()) {
+    if (!Array.isArray(row) || struck.has(i) || row[0] < since || !['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) continue;
     if (row[3] === 1 && /^(word|kanji):/u.test(row[2])) misses.push({ key: row[2], at: row[0], test: row[1] === 'mock' });
   }
   try {
-    const priorities = assessmentLearningModule?.assessmentPracticePriorities(S.assessmentLearning);
+    const priorities = S.assessmentLearning && allAssessmentEvidence().priorities;
     for (const target of priorities?.targets || []) {
-      if (target.suppressed || !(target.lastMissAt >= since) || !/^(word|kanji):/u.test(target.subject)) continue;
-      misses.push({ key: target.subject, at: target.lastMissAt, test: true });
+      if (target.suppressed || !/^(word|kanji):/u.test(target.subject)) continue;
+      for (const e of target.evidence) {
+        const at = typeof e.completedAt === 'number' ? e.completedAt : Date.parse(e.completedAt);
+        if (at >= since) misses.push({ key: target.subject, at, test: true });
+      }
     }
   } catch { /* a learning record this build cannot read draws no stars */ }
   for (const miss of todaySkyDeckMisses()) misses.push({ key: `word:${miss.term}`, at: miss.at });
   misses.sort((x, y) => y.at - x.at);
-  for (const miss of misses) add(label(miss.key), 'missed', todaySkyWhy('missed', miss), itemOf(miss.key));
-  // 2 · marked not yet — BOTH marks (X-9). The review room's old まだ (an obslog 'reveal' row,
-  // which nothing writes any more) and, since Hfix-2b, the mark the word page itself writes and
-  // he actually presses. Reading only the first meant a word marked on its page never reached
-  // this sky at all. `add` keeps the first of a word, so the newer moment wins its place.
+  // Shared causes lead. Leave out misses proved since.
+  const room = misses.length && typeof learningRoom === 'function' ? learningRoom() : null;
+  for (const cause of room?.causes({ since, then: todayRedrawSky }) || []) add(cause.kanji, 'cause', todaySkyWhy('cause', cause), itemOf(`kanji:${cause.kanji}`));
+  for (const miss of misses) {
+    const now = room?.standing(miss.key, miss.at);
+    if (now !== 'proved') add(label(miss.key), 'missed', todaySkyWhy(now === 'back' ? 'back' : 'missed', miss), itemOf(miss.key));
+  }
+  // Keep legacy and current not-yet marks. The most recent one wins.
   const unknown = (S.obslog || [])
     .filter((row) => Array.isArray(row) && row[1] === 'reveal' && row[3] === 0)
     .map((row) => ({ key: row[2], at: row[0] }))
     .concat(notYetMarks(S).map((mark) => ({ key: mark.key, at: mark.at })))
     .sort((x, y) => y.at - x.at);
   for (const row of unknown) add(label(row.key), 'unknown', todaySkyWhy('unknown'), itemOf(row.key));
-  // 3 · looked up on two or more occasions (ten minutes apart), and not kept
-  // A tap names its article but no occurrence: the reading is the one the loaded article's own exact tokens give, and
+  // Repeat lookups ten minutes apart. Use the article's exact reading, and
   // only when they agree. A passage without that evidence keeps the word out of the sky; a bank-only look keeps the
   // ordinary dictionary reading it had before.
   const lookReading = (p, word) => {
@@ -20899,19 +20877,19 @@ const M4_COPY = Object.freeze({
   'Q-03': ['職業・知識・組織の三つのことばの読みを答え、それぞれ確かめて、答えられたかどうかを選びます。', 'Answer the reading of all three words — 職業, 知識, 組織 — check each one, and say whether you knew it.'],
   'Q-04': ['読んでいた文から：', 'From the sentence you were reading:'],
   'Q-05': ['クエストを始める', 'Start quest'],
-  'Q-06': ['このクエストを終えても、それだけで復習が記録されるわけではありません。答えられたかどうかを選ぶたびに、その答えが復習に記録されたかどうかが表示されます。', 'Finishing this quest doesn’t save a review by itself. Each time you say whether you knew an answer, you’ll see whether it was recorded for review.'],
+  'Q-06': ['一語ごとに、わかったかどうかを選びます。', 'Say after each word whether you knew it.'],
   'Q-07': ['クエストはそのまま残っています。ことば「職業」から、または「レッスン」から再開できます。', 'Your quest is kept. Resume it from the word 職業 or from Lessons.'],
   'Q-08': ['進行中のクエスト · 職・識・織', 'Quest in progress · 職・識・織'],
   'Q-08b': ['再開', 'Resume'],
   'Q-09': ['3語のうち${n}語を終えました', '${n} of 3 words done'],
   'Q-10': ['このクエストをやめる', 'End this quest'],
-  'Q-11': ['やめても不利になることはなく、復習にも影響しません。ただし、このクエストは再開できなくなり、新しいクエストははじめからになります。', 'Ending it adds no penalty and changes no review. You can’t resume this quest afterwards; a new one starts from the beginning.'],
+  'Q-11': ['終えると、続きからは再開できません。', 'You can’t resume it afterwards.'],
   'Q-11b': ['やめる · 続ける', 'End it · Keep going'],
   'Q-12': ['クエストを終えました：三つのことばすべてに答えて確かめ、答えられたかどうかを選びました。', 'Quest done: you answered and checked all three words, and said whether you knew each.'],
   'Q-14': ['この文で「職業」がどの意味かは、まだ確認されていません。', 'Bunki hasn’t yet confirmed which meaning 職業 has in this sentence.'],
   // Q-15r replaces Q-15 (W12 2000; lead 2005; stand-in 2005 and Grok 2010 PASS): true with or without a practice in progress
-  'Q-15r': ['練習の途中経過は、読み込み直したりアプリを閉じたりすると残らないため、最初のことばから始めます。記録済みの復習はそのまま残ります。', 'Practice in progress isn’t kept when you reload or close the app, so this set starts from the first word. Reviews already recorded stay as they are.'],
-  'Q-16': ['答えられたかどうかを選んでください。選ぶと、クエストの進み具合に反映されます。復習に記録されるのは、札の復習の時期が来ているときだけです。', 'Say whether you knew it; this counts toward the quest. A review is recorded only when the card is due.'],
+  'Q-15r': ['最初の言葉から始まります。', 'This set starts from the first word.'],
+  'Q-16': ['わかったかどうかを選んでください。', 'Say whether you knew it.'],
   'Q-17': ['いまはクエストを始めたり続けたりできません。練習はこのまま続けられます。', 'Quests can’t be started or continued right now. Practice still works.'],
   'Q-18': ['答えられたかどうかを選んでいないことばがあるため、クエストはまだ終わっていません。', 'You didn’t say whether you knew one of the words, so the quest isn’t finished yet.'],
   'Q-18b': ['三つのことばをもう一度練習する', 'Practise the three words again'],
@@ -21089,7 +21067,6 @@ function renderKanjiCourseMenu(main) {
     '意味を選ぶ練習と、ことば全体の読みを答える練習。順番は目安です。どこからでも始められます。',
     'Practise meaning choices and recall whole-word readings separately. The order is guidance; start anywhere.',
   )));
-  section.append(el('p', 'fine', tx('試作コース。学習効果・日本語編集の検証は未完了です。', 'Pilot course. Learning effectiveness and Japanese editorial review are still pending.')));
   if (S.kanjiCourse?.stage === 'menu') {
     const other = biLabel('button', 'chip', S.lessonRun ? '前のレッスンを再開' : 'ほかのレッスン',
       S.lessonRun ? 'Resume the previous lesson' : 'Other lessons');
@@ -21297,7 +21274,6 @@ function renderKanjiCourse(main) {
           redraw();
         });
       actions.append(retry);
-      actions.append(el('p', 'fine', tx('記録からの練習では、元の点数は変わりません。', 'Retrying checks from your record keeps the original scores.')));
     }
     intro.append(actions);
     main.append(intro);
@@ -21317,7 +21293,7 @@ function renderKanjiCourse(main) {
     if (target.teachingSentence) {
       main.append(el('p', 'gloss', target.teachingSentence.text),
         el('p', 'fine', target.teachingSentence.english));
-      const attribution = el('a', 'fine', target.teachingSentence.sourceAttribution.attribution);
+      const attribution = el('a', 'fine', shownAttribution(target.teachingSentence.sourceAttribution.attribution));
       attribution.href = target.teachingSentence.sourceAttribution.url;
       main.append(attribution);
       if (target.teachingSentence.register) main.append(el('p', 'fine', tx('文語調の格言です。', 'A literary set saying.')));
@@ -21424,8 +21400,8 @@ function renderKanjiCourse(main) {
       } else {
         // W12 2000 L1: with no hook, K-20 stays beside Q-16, so the self-check never reads as if it could record
         if (hookless) main.append(el('p', 'fine', kanjiCourseHookLine({ reason: 'hook-unavailable' })));
-        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('答えを確認しましたか。既存の復習カードに記録する場合だけ選んでください。',
-          'Check your answer. Choose below only to record this attempt on an existing review card.')));
+        main.append(el('p', 'fine', inQuest ? tx(...M4_COPY['Q-16']) : tx('わかりましたか。',
+          'Did you know it?')));
         if (result.status === 'correct') main.append(button('kanji-course-self-knew', '答えられた・復習に記録', 'I knew it — record for review',
           () => reportKanjiCourseAttempt(visit, result.attemptId, 'knew')));
         main.append(button('kanji-course-self-missed', '答えられなかった・復習に記録', 'I missed it — record for review',
@@ -21529,13 +21505,11 @@ function renderKanjiCourse(main) {
       `${counts.wrong} incorrect · ${counts.revealed} revealed · ${counts.skipped} skipped`,
     )));
   }
-  main.append(el('p', 'fine', tx('この回の練習結果です。習得・長期記憶を示す点数ではありません。', 'These results describe this practice session. They do not establish mastery or long-term retention.')));
   if (visit.run.schemaVersion === 2) {
     const assisted = result.results.filter((row) => row.assisted).length;
-    main.append(el('p', 'fine', tx(`ヘルプを使った回答：${assisted}件。詳細はこの練習中だけ保持します。`,
-      `Answers with help: ${assisted}. Detailed help history lasts for this session only.`)));
+    main.append(el('p', 'fine', tx(`ヒントを使った答え：${assisted}`,
+      `Answers with help: ${assisted}`)));
   }
-  if (visit.run.mode === 'repair') main.append(el('p', 'fine', tx('復習練習は元のコース点数を書き換えません。', 'Repair practice keeps the original unit scores.')));
   if (!visit.saved) {
     main.append(button('kanji-course-keep-result', 'この練習結果を記録', 'Keep this practice result', async () => {
       const completedRun = visit.run;
@@ -21562,7 +21536,7 @@ function renderKanjiCourse(main) {
     });
     if (!visit.saved && result.results.some((row) => row.status === 'correct' || row.status === 'wrong')) {
       repair.disabled = true;
-      const reason = el('p', 'fine', tx('元の結果を記録すると、まちがえた目標だけを練習できます。', 'Keep the original result to start repair practice.'));
+      const reason = el('p', 'fine', tx('まず結果を保存すると、間違えたものを練習できます。', 'Save the result first, then practise the missed ones.'));
       reason.id = 'kanji-course-repair-reason';
       repair.setAttribute('aria-describedby', reason.id);
       main.append(reason);
@@ -21587,11 +21561,13 @@ function lessonFront(word, reading) {
 }
 function renderLessons(main) {
   if (S.kanjiCourse) { renderKanjiCourse(main); return; }
+  if (learningRoom().active()) { learningRoom().render(main); return; }
   const run = S.lessonRun;
   main.append(withEn(el('p', 'eyebrow', 'レッスン'), 'lessons', 'en-inline'));
   if (!run) {
     const order = lessonOrder(); // M10 · nearest the learner's level first
     main.append(el('h1', 'view-title', tx(...order.title)));
+    renderCauseDoor(main);
     const previous = lessonPreviousRuns();
     const section = (kind, lvl, label) => {
       const plan = lessonPlan(kind, lvl);
@@ -21762,14 +21738,7 @@ function renderLessons(main) {
   // stands in the observation ledger; 覚える is a quiet choice, per word
   // or all at once, and choosing nothing adds nothing.
   main.append(el('h1', 'view-title', tx(`${run.correct} / ${run.words.length}`, `${run.correct} of ${run.words.length}`)));
-  // K08 · the lesson's earlier score stays named; a run of the missed ones leaves the score as it was
-  if (run.missedOnly) {
-    const kept = S.lessonsDone?.[run.id];
-    const line = el('p', 'gloss lesson-score-kept', kept
-      ? tx(`まちがえた分だけの稽古。レッスンの点数は ${kept.score} / ${kept.total} のまま。`, `Practice on the missed ones only — the lesson's score stays ${kept.score} of ${kept.total}.`)
-      : tx('まちがえた分だけの稽古。レッスンの点数は変わらない。', 'Practice on the missed ones only — the lesson\'s score does not change.'));
-    main.append(line);
-  } else if (run.previous) {
+  if (!run.missedOnly && run.previous) {
     main.append(el('p', 'gloss lesson-score-before', tx(`前回は ${run.previous.score} / ${run.previous.total}`, `Last time ${run.previous.score} of ${run.previous.total}`)));
   }
   main.append(
@@ -21901,13 +21870,13 @@ let assessmentReconcilePending = false, assessmentReconcileLast = 0;
 async function performAssessmentReconciliation() {
   const epoch = recordEpoch;
   if (assessmentReconcilePending || !recordWritable(epoch) || !assessmentReceivedModule) return false;
-  const state = recordApp.current();
-  if (state.status !== 'active') return false;
-  if (!(state.snapshot.assessmentResultViewsV2 || []).length && state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+  const { status, snapshot } = recordApp.current();
+  if (status !== 'active') return false;
+  if (!snapshot.assessmentResultViewsV2?.length && snapshot.assessmentReconciliation?.state !== 'pending') return true;
   assessmentReconcilePending = true; assessmentReconcileLast = Date.now();
   try {
     const catalog = await loadAssessmentCatalog();
-    for (const view of state.snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
+    for (const view of snapshot.assessmentResultViewsV2 || []) for (const head of view.headResults) {
       const ref = head.payload.form;
       const known = resolveReceivedAssessmentForm(ref);
       if (known && (!known.form.media.length || known.presentation)) continue;
@@ -21917,13 +21886,13 @@ async function performAssessmentReconciliation() {
         const form = await loadAssessmentForm(entry);
         if (form.sha256 === ref.sha256 && form.id === ref.id && form.revisionId === ref.revisionId)
           assessmentDefinitions.set(form.sha256, form);
-      } catch { /* Keep the received target pending until its exact pack is available. */ }
+      } catch { /* Wait for the exact pack. */ }
     }
     if (!recordWritable(epoch)) return false;
-    if (state.snapshot.assessmentReconciliation?.state !== 'pending') return true;
+    if (snapshot.assessmentReconciliation?.state !== 'pending') return true;
     const outcome = await recordApp.reconcileReceivedAssessments({ changeId: practiceIdentity('assessment-reconcile'), occurredAt: new Date().toISOString() });
     if (outcome.status !== 'active') { recordFailure(outcome.reason, true); return false; }
-    if (S.view === 'mock' || S.view === 'tray') render();
+    if (S.view === 'tray' || (S.view === 'mock' && !assessmentRoom?.reviewUnchanged())) render();
     return true;
   } catch { return false; }
   finally { assessmentReconcilePending = false; }
@@ -23225,12 +23194,10 @@ function updateReceivedPracticeDetail(detail) {
   const identity = canonicalRecordJson({ payloadSha256: current.head.payloadSha256, resolved, loading: loading?.status || null, conflict });
   if (receivedDetailRendered.get(body) === identity) return;
   receivedDetailRendered.set(body, identity); body.replaceChildren();
-  const status = el('p', 'gloss', tx('保存された回答の記録。点数や正誤の判定ではない。',
-    'Saved responses, not a score or a correctness assessment.')); status.id = 'received-practice-status'; body.append(status);
   if (resolved.title) body.append(el('h2', 'view-title', resolved.title));
   if (conflict) {
-    const notice = el('p', 'airead-note', tx('同じ練習に異なる記録がある。ここでは選んだ回答だけを表示している。',
-      'Different records exist for this practice. This page shows only the responses you selected.'));
+    const notice = el('p', 'airead-note', tx('選んだ答えだけを表示しています。',
+      'Only the answers you selected.'));
     notice.dataset.practiceConflict = payload.attemptId; body.append(notice);
   }
   const alternative = receivedPracticeAlternativeLabel(payload.attemptId, current.head.payloadSha256);
@@ -23242,8 +23209,8 @@ function updateReceivedPracticeDetail(detail) {
   version.setAttribute('aria-busy', String(resolved.status !== 'available' && loading?.status === 'loading'));
   version.textContent = resolved.status === 'available' ? tx('回答に対応する問題の版を表示している。', 'Showing the exact question version for these responses.')
     : loading?.status === 'loading' ? tx('問題の版を確認している…', 'Checking the question version…')
-    : tx('この問題の版は、この端末では利用できない。保存された回答と項目の参照を表示している。',
-      'This question version is unavailable on this device. The stored responses and item references are shown below.');
+    : tx('この問題はここでは表示できません。答えは下にあります。',
+      "This question can't be shown here. Your answers are below.");
   body.append(version);
   const formReference = el('details', 'card-kind'); formReference.id = 'received-practice-reference';
   formReference.open = referenceWasOpen;
@@ -23266,7 +23233,7 @@ function updateReceivedPracticeDetail(detail) {
     if (answer.status === 'available') {
       for (const passage of answer.passages) {
         const text = el('p', 'mock-passage', passage.text); text.style.whiteSpace = 'pre-wrap'; row.append(text);
-        const attribution = passage.provenance.sources.map((source) => source.label).join(' · ');
+        const attribution = passage.provenance.sources.map((source) => shownAttribution(source.label)).filter(Boolean).join(' · ');
         if (attribution) row.append(el('p', 'card-kind', attribution));
       }
       row.append(el('p', 'mock-question', answer.prompt));
@@ -23334,8 +23301,8 @@ function renderMock(main) {
         'p',
         'gloss',
         tx(
-          '語彙・文法・読解の短い練習用。時間制限と聴解はなく、本番一回分の模試ではない。合否の予測には使わない。',
-          'Short sets of vocabulary, grammar and reading questions, made automatically by the app. No listening and no time limit.',
+          '語彙・文法・読解の短い問題。聴解と時間制限はありません。',
+          'Short sets of vocabulary, grammar and reading questions. No listening, no time limit.',
         ),
       ),
     );
@@ -23359,8 +23326,8 @@ function renderMock(main) {
       return;
     }
     if (S.mockRun || Object.keys(S.mockDone || {}).length) {
-      main.append(el('p', 'gloss mock-legacy-notice', tx('以前の要約と回答も記録に残している。元の問題の版が不明なため、古い途中の練習は再開せず、新しい練習を始める。',
-        'Earlier summaries and answers are preserved. Their original question versions are unknown, so an old unfinished run cannot be resumed. Start a new attempt below.')));
+      main.append(el('p', 'gloss mock-legacy-notice', tx('以前の途中の回は再開できません。答えは残っています。',
+        'An old unfinished run can’t be resumed. Your answers are kept.')));
     }
     // S · whether a set's answers were checked stays in its data (set.approved), never on the learner's page
     renderPracticeHistory(main);
@@ -23457,13 +23424,14 @@ function renderMockItem(main, set, flat, run) {
     box.append(el('p', 'mock-passage-text', section.passage.text));
     // the licence usually rides inside the attribution string; print it twice
     // and the credit starts reading like boilerplate instead of a credit
-    const credit = String(section.passage.attribution || '');
+    const credit = shownAttribution(section.passage.attribution);
     const licence = String(section.passage.licence || '');
+    const named = [shownAttribution(section.passage.source), credit].filter(Boolean).join(' — ');
     box.append(
       el(
         'p',
         'mock-passage-source',
-        `${section.passage.source} — ${credit}${licence && !credit.includes(licence) ? `（${licence}）` : ''}`,
+        `${named}${licence && !credit.includes(licence) ? `（${licence}）` : ''}`,
       ),
     );
     main.append(box);
@@ -23542,16 +23510,16 @@ function renderMockResult(main, set, flat, run, selected) {
   }
   main.append(el('p', 'card-kind', bySection.join('　·　')));
   const seconds = Math.floor(selected.activeMs / 1000);
-  main.append(el('p', 'card-kind mock-time', tx(`このアプリで記録できた操作時間 ${seconds} 秒。閉じていた時間は不明。時間制限の結果ではない。`,
-    `${seconds} seconds of recorded activity in this app. Time while the app was closed is unknown. This was untimed practice.`)));
+  main.append(el('p', 'card-kind mock-time', tx(`練習時間 ${seconds}秒`,
+    `${seconds} seconds of practice`)));
   // the honesty constraint, in as many words: this is a score, not a verdict
   main.append(
     el(
       'p',
       'gloss',
       tx(
-        `解答との照合結果。回答と問題の版は保存済み。${set.level} の合否や習熟度の判定には使わない。必要な言葉だけ、下から保存できる。`,
-        `Your answers are saved. Use this as practice rather than a ${set.level} readiness score.`,
+        `答えは保存しました。`,
+        `Your answers are saved.`,
       ),
     ),
   );
@@ -23580,7 +23548,7 @@ function renderMockResult(main, set, flat, run, selected) {
         ),
       );
     }
-    if (f.item.why) body.append(el('p', 'mock-review-why', f.item.why));
+    if (f.item.why) body.append(el('p', 'mock-review-why', shownAttribution(f.item.why)));
     row.append(body);
     const key = mockSubjectKey(f.item.subject);
     const [t, id] = key ? [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)] : [];
@@ -23825,9 +23793,6 @@ function renderAiQuiz(main) {
   }
   if (run.ix >= run.qs.length) {
     main.append(el('h1', 'view-title', tx(`${run.correct} / ${run.qs.length}`, `${run.correct} of ${run.qs.length}`)));
-    main.append(
-      el('p', 'gloss', tx('採点だけ。予定は変わらない — 育てるのは復習のほう。', 'A score, nothing more — your review schedule is untouched. The reviews do the growing.')),
-    );
     const out = biLabel('button', 'take', 'リストへ', 'back to lists');
     out.type = 'button';
     out.id = 'aiq-close';
@@ -24465,12 +24430,11 @@ function renderTeacherContexts(main) {
     section.append(el('p', 'teacher-source-credit', context.title));
     const credits = el('details', 'publisher-details teacher-source-details');
     credits.append(el('summary', '', tx('出典と利用条件', 'Source and credits')),
-      el('p', 'teacher-source-credit', context.attribution));
+      el('p', 'teacher-source-credit', shownAttribution(context.attribution)));
     section.append(credits);
   } else section.append(el('p', 'teacher-source-credit', [context.sourceKind === 'assessment-item'
     ? tx('JLPTの練習問題', 'JLPT practice question') : context.title,
-    // S · a story's 検収前 rides its stored attribution (the record keeps it); the learner's page drops it
-    String(context.attribution || '').replace(/\s*·\s*検収前/gu, '')].filter(Boolean).join(' · ')));
+    shownAttribution(context.attribution)].filter(Boolean).join(' · ')));
   const actions = el('div', 'teacher-actions');
   const back = biLabel('button', 'chip', '元の文へ戻る', 'return to this sentence');
   back.type = 'button'; back.id = 'teacher-source-return';
@@ -25239,7 +25203,7 @@ function renderReferenceConnections(sheet, entry) {
     if (target && target.id !== entry.id) doors.push({ target, label: link.glyph || link.sourceId, sub: link.form || tx('関連する字形', 'related form') });
   }
   if (!doors.length) return;
-  if (entry.identityCollision) sheet.append(el('p', 'note', tx('この字形には複数の資料上のグループがあります。下の字形は資料の関連記録で、互換性を意味しません。', 'This glyph belongs to multiple source groups. Related forms below are recorded source relationships, not a claim that the characters are interchangeable.')));
+  if (entry.identityCollision) sheet.append(el('p', 'note', tx('この漢字は複数のグループに入ります。関連する形は下にあります。', 'This kanji belongs to more than one group. Related forms are below.')));
   sheet.append(withEn(el('p', 'eyebrow', 'つながり'), 'Connections', 'en-inline'));
   const rows = el('div', 'entry-rows reference-related');
   const seen = new Set();
@@ -30606,8 +30570,8 @@ function renderSentenceReadingSuggestions(main, entryId = null) {
             `You chose 「${word}」 for practice in 「${fromContext.title}」. Here is another place to meet it.`);
       row.append(el('p', 'sentence-reading-reason', reason));
       if (recommendation.authorLevel) row.append(el('p', 'teacher-note', tx(
-        `作者が設定した難しさ：${recommendation.authorLevel}。${recommendation.preferredLevel ? `希望の出発点：${recommendation.preferredLevel}。` : '出発点は未指定。'}実力の判定ではない。`,
-        `Authored for ${recommendation.authorLevel}. ${recommendation.preferredLevel ? `Your starting preference: ${recommendation.preferredLevel}.` : 'No starting preference set.'} This is not an ability estimate.`)));
+        `${recommendation.authorLevel}向け`,
+        `For ${recommendation.authorLevel}`)));
       const quote = el('p', 'sentence-reading-quote', context.quote); quote.lang = 'ja'; row.append(quote);
       const actions = el('div', 'sentence-reading-actions');
       const open = biLabel('button', 'chip', recommendation.kind === 'revisit' ? 'この文を読み直す' : '別の使い方を読む',
@@ -30926,10 +30890,10 @@ function renderSentencePractice(main) {
       ['cloze', '元の語句を思い出す', 'Recall the original phrase',
         tx('復習に穴埋めの札を1枚追加する。この出典の表現と照合する。', 'Adds one cloze card to your reviews. The answer is checked against this source’s wording.')],
       ['production', '自分の文で使う', 'Use it in my own sentence',
-        tx('自分の文を残す練習。自動採点や復習予定の変更は行わない。', 'Keeps your own written response. It is not automatically checked and does not change review timing.')],
+        tx('自分の言葉で書きます。', 'Write it in your own words.')],
       ...(state.listeningCue ? [['listening', '聞いて、分かったことを書く', 'Listen and explain what I understood',
-        tx('合成音声を聞き、自分の言葉で意味を残す。',
-          'Hear the synthetic recording and explain its meaning in your own words.')]] : []),
+        tx('聞いて、意味を自分の言葉で説明します。',
+          'Listen and explain the meaning in your own words.')]] : []),
     ]) {
       const label = el('label', 'sentence-option'), input = el('input'); input.type = 'checkbox'; input.id = `sentence-choose-${mode}`;
       input.checked = !!state[mode]; input.disabled = !!state.pending;
@@ -30940,9 +30904,8 @@ function renderSentencePractice(main) {
     confirm.type = 'button'; confirm.id = 'sentence-practice-confirm'; refresh();
     confirm.addEventListener('click', () => commitSentenceChoice(state, context, start, end,
       ['cloze', 'production', 'listening'].filter((mode) => state[mode])));
-    note.textContent = state.error || tx('本文を保存しただけでは復習は増えない。このボタンで選んだ練習を始める。',
-      'Saving the source adds no reviews. This button starts only the practice you chose.');
-    main.append(choices, confirm, note); return;
+    main.append(choices, confirm);
+    if (state.error) { note.textContent = state.error; main.append(note); } return;
   }
   const hasCloze = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':cloze'));
   const hasProduction = entry.plan.contracts.some((contract) => contract.contractId.endsWith(':production'));
@@ -30979,8 +30942,8 @@ function renderSentencePractice(main) {
     section.append(el('h2', '', tx('自分の文で使う', 'Use it in my own sentence')),
       el('p', 'sentence-production-prompt', tx(`「${selected}」を使って、自分のことを日本語で伝えてみる。`,
         `Use 「${selected}」 to say something of your own in Japanese.`)),
-      el('p', 'teacher-note', tx('意味が伝わるか、表現・文法・場面が合っているかを振り返る。ここでは自動採点しない。',
-        'Consider whether your meaning is clear and the expression, grammar and register fit. It is not scored automatically.')));
+      el('p', 'teacher-note', tx('意味は伝わりますか。文法と調子は合っていますか。',
+        'Is the meaning clear? Do the grammar and the tone fit?')));
     const label = el('label', '', tx('自分の文', 'Your sentence')); label.htmlFor = 'sentence-production-text';
     const input = el('textarea', 'sentence-response'); input.id = label.htmlFor; input.rows = 4; input.maxLength = 4000; input.lang = 'ja';
     const draft = attachSentenceDraft(input, { entryId: entry.plan.id, mode: 'production' }, {
@@ -31017,8 +30980,8 @@ function renderSentencePractice(main) {
   } else {
     const section = el('section', 'sentence-practice-section');
     section.append(el('h2', '', tx('自分の文で使う', 'Use it in my own sentence')),
-      el('p', 'teacher-note', tx(`「${selected}」を使った自分の文を残す。自動採点や復習予定の変更は行わない。`,
-        `Keep your own sentences using 「${selected}」. They are not scored automatically and do not change review timing.`)));
+      el('p', 'teacher-note', tx(`「${selected}」を使った自分の文。`,
+        `Your own sentences with 「${selected}」.`)));
     const add = biLabel('button', 'chip', '身につける — 作文の練習を追加', 'Master · add writing practice');
     add.type = 'button'; add.id = 'sentence-add-production'; add.disabled = !!state.pending || !recordWritable();
     add.addEventListener('click', () => commitSentenceChoice(state, context, start, end, ['production']));
@@ -31030,8 +30993,8 @@ function renderSentencePractice(main) {
     const hasListening = approvedSentenceCue(entry.plan.listeningCue);
     if (!hasListening && !availableSentenceListeningCue(context)) section.append(voicePendingNote('sentence-listening-pending'));
     else {
-      section.append(el('p', 'teacher-note', tx('この文の合成音声を聞き、自分の言葉で意味を残す。復習予定は変わらない。',
-        'Hear this sentence’s synthetic recording and explain its meaning in your own words. Review timing stays the same.')));
+      section.append(el('p', 'teacher-note', tx('聞いて、意味を自分の言葉で説明します。',
+        'Listen and explain the meaning in your own words.')));
       const button = biLabel('button', 'chip', hasListening ? 'この文を聞いて練習する' : '身につける — 聞く練習を追加',
         hasListening ? 'practice listening to this sentence' : 'Master · add listening practice');
       button.type = 'button'; button.id = hasListening ? 'sentence-listening-start' : 'sentence-add-listening';
@@ -31235,8 +31198,8 @@ function renderSentenceRecallFace(face, rv, item) {
   if (reading && !rv.revealed && [1, 3].includes(scheduled?.state) &&
       Date.parse(scheduled.due) > Date.now() && rv.queue.slice(0, rv.ix).some(previous => previous.id === item.id)) {
     const early = el('p', 'teacher-note', tx(
-      '前の採点は保存済みです。この札の予定時刻は後ですが、この回を終えられるよう次の練習を早めに表示しています。',
-      'Your last grade is saved. This card is scheduled for later; this session brings the next learning step forward so you can finish.'));
+      'このカードはまた出ます。今は次の段階です。',
+      'This card comes back later. Here is the next step now.'));
     early.id = 'kanji-reading-early-step'; early.setAttribute('role', 'status'); face.append(early);
   }
   const line = el('p', 'sentence-recall-cue'); line.lang = 'ja';
@@ -31274,7 +31237,7 @@ function renderSentenceRecallFace(face, rv, item) {
         : reading ? checked.matchesReading ? tx('付いている読みと一致した。', 'Your response matches the supplied reading.')
           : tx('付いている読みとは異なる。元の文の読みを確かめよう。', 'Your response differs from the supplied reading. Check the reading in the source sentence.')
         : checked.matchesWording ? tx('この出典の表現と一致した。', 'Your response matches this source’s wording.')
-          : tx('この出典の表現とは異なる。文として誤りだという意味ではない。', 'Your response differs from this source’s wording. This does not judge whether it is valid Japanese.'));
+          : tx('本文とは違います。日本語として正しい場合もあります。', 'Different from the text. It may still be good Japanese.'));
       if (reading) { feedback.id = 'kanji-reading-response-feedback'; feedback.tabIndex = -1; }
       face.append(feedback);
       if (response.text) face.append(el('p', 'sentence-response-text', `${tx('自分の回答', 'My response')}: ${response.text}`));
@@ -31455,7 +31418,7 @@ function chromeKeepTarget() {
     return { label: door.b, g: null, held: false, node, state: wordCaptureState(node), identityHeld: false };
   }
   const facts = wordSaveFacts(door, { reader: !(door.seq && !D.dict[door.b]), from: { passage: cur.p, index: cur.index } });
-  return { label: door.b, ...facts };
+  return { label: door.b, token, ...facts };
 }
 /** The reader's keep: the one Save (saveOne) in the bar, its menu a drawer under the bar. A word that cannot be kept here
  * (D11, D23) keeps its dashed look, and a press says why, as the slip does. */
@@ -31486,7 +31449,7 @@ function chromeKeep() {
   });
   button.dataset.saveKey = target ? `${target.node.t}:${target.node.id}:${target.node.reading || ''}` : '';
   if (!target) button.dataset.saveRest = '';
-  if (target && (target.held || target.identityHeld)) button.classList.add('reader-capture-held');
+  if (target?.held || target?.identityHeld) holdBarSave(button, target);
   paintWordSave(button, savedNow());
   // its name is its words, with the whole word when the bar shortens it
   button.setAttribute('aria-label', target
@@ -34441,37 +34404,6 @@ function renderReview(main) {
  * BARE MINIMUM" — and his standing ask, "an amazing Anki-grade SRS — all of Anki's function,
  * simplified". Anki's deck screen, counts, browser and stats, on the same FSRS state. */
 const SRS_KINDS = [['new', '新規', 'New'], ['learn', '学習中', 'Learning'], ['due', '復習', 'To review']];
-/** The decks: named lists above the months that fill themselves — the lists page's own sections. */
-function renderDeckTable(main, today) {
-  const now = new Date();
-  const table = el('div', 'deck-table');
-  table.id = 'deck-table';
-  const head = el('div', 'deck-row deck-head');
-  head.setAttribute('aria-hidden', 'true');
-  head.append(el('span', 'd-name', tx('デッキ', 'Deck')));
-  for (const [kind, ja, en] of [['new', '新規', 'New'], ['learn', '学習', 'Learn'], ['due', '復習', 'Due']]) {
-    head.append(el('span', `c-${kind}`, tx(ja, en)));
-  }
-  table.append(head);
-  for (const deck of [{ name: tx('すべての札', 'All cards'), items: null }, ...srsDecks()]) {
-    const label = deck.label || deck.name;
-    // a deck row is todayQueue scoped to that deck, under the same day's room — the session it opens
-    const q = deck.items ? todayQueue(now, deck.items) : today;
-    const n = { new: q.new.length, learn: q.learn.length, due: q.review.length };
-    const total = n.new + n.learn + n.due;
-    // All cards is the summary of Begin above, rather than a second Begin.
-    const row = el(deck.items ? 'button' : 'div', 'deck-row' + (deck.items ? '' : ' deck-all deck-total'));
-    if (deck.items) { row.type = 'button'; row.disabled = !total || !scheduler; }
-    row.dataset.deck = deck.items ? deck.name : '*';
-    row.setAttribute('aria-label', tx(`${label} — 新規 ${n.new}・学習 ${n.learn}・復習 ${n.due}`,
-      `${label} — ${n.new} new, ${n.learn} learning, ${n.due} due`));
-    row.append(el('span', 'd-name', label));
-    for (const kind of ['new', 'learn', 'due']) row.append(el('span', `c-${kind}${n[kind] ? '' : ' zero'}`, String(n[kind])));
-    if (deck.items) row.addEventListener('click', () => startReview(deck.items));
-    table.append(row);
-  }
-  main.append(table);
-}
 function renderDeckDoors(main) {
   const row = el('div', 'deck-doors');
   for (const [id, view, ja, en] of [['deck-browse', 'browse', '札を探す', 'Browse cards'], ['deck-stats', 'srs-stats', '統計', 'Stats']]) {
@@ -35162,20 +35094,18 @@ function speakHost() {
     english: bi,
     isCurrent: () => S.view === 'speak',
     render: () => { if (S.view === 'speak') render(); },
-    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to the tutor)
+    // an article the learner read, for its scene; `whole`: the app's own text, the only kind the tutor may be sent entire
     article: async (id) => {
       const p = D.passages.find((x) => x.id === id);
       if (!p) return null;
       try { await ensureArticle(p); } catch { /* the title still makes a scene */ }
-      return { id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null,
+      return { id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null, whole: p.pool === 'original' && TEACHER_ORIGINAL_CATALOGS.has(p.source),
         text: p.text || (p.tokens || []).map((token) => token.s).join('') };
     },
-    // what he finished lately, newest first, with today's story ahead of them
+    // what the learner finished lately, newest first; today's story is one they have not read, so it is not among them
     recentArticles: () => {
-      const done = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id);
-      const today = todayReadPick()?.passage?.id;
-      const ids = [...new Set([...(today ? [today] : []), ...done])].slice(0, 4);
-      return ids.map((id) => D.passages.find((p) => p.id === id)).filter(Boolean)
+      const ids = Object.entries(S.readDone || {}).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => id);
+      return ids.map((id) => D.passages.find((p) => p.id === id)).filter(Boolean).slice(0, 4)
         .map((p) => ({ id: p.id, title: p.title, titleEn: p.titleEn || '', level: p.readingFacets?.jlpt || null }));
     },
     // his words for the conversation: Today's sky's picks in their order and with their reasons (read only), each with
@@ -36566,15 +36496,7 @@ function renderSchedule(container) {
       // the scheduler is named for the learner; its internal parameter-set
       // slug (bunki-fsrs6-…) is provenance and stays in exports/debug —
       // it leaked into every entry footer (P2, full-instrument review).
-      // When the learner's own fitted weights rule (R3-D), the footer says
-      // so: the schedule shown is never passed off as the default's.
-      el(
-        'p',
-        'card-kind',
-        tx('予定される復習', 'if you reviewed this now') +
-          ' — FSRS-6' +
-          (srsCustom ? tx('・自分の記録で調整済み', ' · tuned from your record') : ''),
-      ),
+      el('p', 'card-kind', tx('予定される復習', 'if you reviewed this now') + ' — FSRS-6'),
   );
   if (!preview) {
     container.append(el('div', 'sem-empty', tx('スケジューラを読み込めなかった。', 'The scheduler failed to load.')));
@@ -36605,9 +36527,6 @@ function renderSchedule(container) {
     table.append(row);
   }
   container.append(table);
-  const note = el('div', 'note');
-  note.textContent = tx('実計算のプレビュー。まだ何も保存されない。', 'A real FSRS-6 preview — nothing is saved yet.');
-  container.append(note);
 }
 
 /* 学習の記録 — one quiet fold at the foot of every entry (operator,
@@ -36721,8 +36640,8 @@ export function creditSources(sheet, credits) {
   const shown = new Set([...sheet.querySelectorAll(':scope > .entry-sources .example-credit')].map((n) => n.dataset.credit));
   const lines = [];
   for (const credit of credits) {
-    const key = `${credit.attribution}|${credit.licence || ''}`;
-    if (!credit.attribution || shown.has(key)) continue;
+    const from = shownAttribution(credit.attribution), key = `${credit.attribution}|${credit.licence || ''}`;
+    if (!from || shown.has(key)) continue;
     shown.add(key);
     const line = el('p', 'dictionary-credit example-credit');
     line.dataset.credit = key;
@@ -36732,19 +36651,19 @@ export function creditSources(sheet, credits) {
       // DESIGN-LAW §4.5 · no kanji inside a control at fine-print size, and the line reads as it always did: a name
       // that opens in Latin letters links by that opening, the rest following as text; a name written in kanji from
       // its first character is the link whole, at the study size (.credit-link-kanji)
-      const kanji = /\p{Script=Han}/u.test(credit.attribution);
-      const japaneseFrom = credit.attribution.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
-      const lead = kanji && japaneseFrom > 0 ? credit.attribution.slice(0, japaneseFrom).trimEnd() : '';
-      const linked = kanji && lead ? lead : credit.attribution;
+      const kanji = /\p{Script=Han}/u.test(from);
+      const japaneseFrom = from.search(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      const lead = kanji && japaneseFrom > 0 ? from.slice(0, japaneseFrom).trimEnd() : '';
+      const linked = kanji && lead ? lead : from;
       const link = el('a', null, linked);
       link.href = credit.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
       if (kanji && !lead) link.classList.add('credit-link-kanji');
       line.append(link);
-      if (linked !== credit.attribution) line.append(document.createTextNode(credit.attribution.slice(linked.length)));
-    } else line.append(document.createTextNode(credit.attribution));
-    if (credit.licence && !credit.attribution.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
+      if (linked !== from) line.append(document.createTextNode(from.slice(linked.length)));
+    } else line.append(document.createTextNode(from));
+    if (credit.licence && !from.includes(credit.licence)) line.append(document.createTextNode(` · ${credit.licence}`));
     lines.push(line);
   }
   if (lines.length) toSources(sheet, ...lines);
@@ -36966,48 +36885,6 @@ function calendarPlanForSentence(ex) {
   const article = ex?.passage ? D.passages.find(p => p.id === ex.passage) : null;
   return calendarExcerpt(ex, article);
 }
-// The reader can own one dictionary word over several raw article tokens.
-// Keep the raw slice, offsets and return address. Only fold display cells for
-// a word the same reader still prints at that exact place. A plausible split
-// with no proof must not put the whole word's mark on just its first piece.
-function sentenceReaderGroups(ex, source, target, annotations, calendarPlan) {
-  const tokens = ex.tokens, at = ex.targetOffset;
-  const first = tokens[at];
-  if (!Number.isSafeInteger(at) || at < 0 || !first?.s || typeof target !== 'string' ||
-      first.b === target || first.s === target || !target.startsWith(first.s) ||
-      !/^[\p{Script=Han}々〆ヶ]+$/u.test(target)) return null;
-  let surface = first.s, end = at;
-  while (end < at + 3 && surface.length < target.length && tokens[end + 1]?.s)
-    surface += tokens[++end].s;
-  if (surface !== target) return null;
-
-  const groups = new Map();
-  if (!source || source.index !== ex.start || source.passage !== ex.passage ||
-      !calendarPlan?.valid || calendarPlan.byIndex?.length !== tokens.length) return groups;
-  const p = D.passages.find(row => row.id === source.passage);
-  if (!p?.tokens || p.rubySource === 'markup' || ex.rubySource === 'markup' ||
-      !tokens.every((token, i) => token === p.tokens[source.index + i])) return groups;
-  const rows = readerRenderedTokens(p, glossaryCrossRefPlan(p));
-  for (const { index, token } of rows) {
-    const offset = index - source.index, last = token.readerSourceEnd - source.index;
-    if (!Number.isSafeInteger(last) || offset < 0 || last <= offset || last >= tokens.length ||
-        !token.c || token.b !== target || token.s !== target ||
-        !token.r || !Array.isArray(token.f) || token.f.map(piece => piece?.t).join('') !== target ||
-        kataToHira(token.f.map(piece => piece?.r || piece?.t).join('')) !== kataToHira(token.r) ||
-        (offset <= at && at <= last && (offset !== at || last !== end))) continue;
-    const pieces = tokens.slice(offset, last + 1);
-    if (pieces.some((piece, j) => annotations.has(offset + j) || calendarPlan.byIndex[offset + j] ||
-        piece.rs === 'markup' || piece.seq != null || piece.sense != null)) continue;
-    if (pieces.map(piece => piece.s).join('') !== target ||
-        pieces.map(piece => piece.r || '').join('') !== token.r) continue;
-    groups.set(offset, token);
-    for (let i = offset + 1; i <= last; i++) groups.set(i, null);
-  }
-  // Never move a selection to a different repeat when the intended one fails.
-  if (!groups.get(at)) groups.clear();
-  return groups;
-}
-
 function renderSentenceTokens(container, tokens, opts = {}) {
   // No later prose pass may add lookups to protected text, hidden answers or punctuation.
   if (container?.dataset) container.dataset.sentenceTokens = '';
@@ -37046,11 +36923,15 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   // entire group if a non-live target touches any of its members.
   const ex = opts.example || { tokens, passage: source?.passage, start: source?.index, bank: contextId === 'bank' };
   const sentencePlan = calendarPlanForSentence(ex);
-  const groups = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
-    ex.tokens === tokens && !ex.bank && ex.passage && (ex.own === true || (opts.targetLive && ex.t === 'sent')) &&
-    typeof opts.matches === 'function' && Number.isSafeInteger(ex.targetOffset) &&
-    ex.targetOffset >= 0 && ex.targetOffset < tokens.length && opts.matches(tokens[ex.targetOffset])
-      ? sentenceReaderGroups(ex, source, target, annotations, sentencePlan) : null;
+  // An article's sentence outside the reader is cut as the reader cuts it: one word of the reader's, one tap.
+  const cut = !inReader && !isReviewCloze && !useClozeGuard && !opts.hideTarget && !opts.hideReadingAnnotations &&
+    ex.tokens === tokens && !ex.bank && ex.passage
+      ? sentenceReaderCut(ex, source, target, annotations, sentencePlan,
+        (at) => (opts.matches ? !!opts.matches(tokens[at]) : !!target && tokens[at].b === target)) : null;
+  const groups = cut?.groups;
+  // The marked word spelled by several pieces: where the reader proves it, the joined word carries the mark. Unproven,
+  // a learner's own or saved sentence marks nothing (never the whole word's mark on its first piece); elsewhere as cut.
+  const whole = !!cut?.split && (!!groups.get(ex.targetOffset) || ex.own === true || (!!opts.targetLive && ex.t === 'sent'));
   const calendar = calendarView(calendarSlots(sentencePlan, tokens, {
     allKana: S.dials.kanji === 2,
     author: ex.rubySource === 'markup', annotations,
@@ -37067,7 +36948,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     if (joined === null) return;
     const token = joined || original;
     if (inReader && joined) joinedThrough = joined.readerSourceEnd - source.index;
-    const isTarget = groups ? index === ex.targetOffset && !!joined
+    const isTarget = whole ? index === ex.targetOffset && !!joined
       : opts.matches ? opts.matches(original) : target && token.b === target;
     if (clozeGuard) {
       const cell = clozeGuard.cells[index];
@@ -37949,8 +37830,8 @@ function renderAiReading(main) {
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.airead)));
   const sub = el('p', 'shelf-snippet intro');
   sub.textContent = tx(
-    '興味のあることを、自分に合う長さと文体で。語彙・読み・文法などの学習記録を参考にする。証拠が少ないときは、実力を決めつけない。',
-    'Read about your interests, in the length and style you choose. Your vocabulary, reading and grammar practice guide the tutor; limited evidence stays uncertain.',
+    '興味のあることを、好きな長さと文体で読めます。',
+    'Read about your interests, in the length and style you choose.',
   );
   main.append(sub);
 
@@ -38117,16 +37998,6 @@ function renderAiReading(main) {
       body.append(p);
     }
     main.append(body);
-    main.append(
-      el(
-        'p',
-        'airead-meta',
-        article
-          ? tx('日本語の自然さや、書かれた内容の正確さはまだ校閲されていない。',
-            'The Japanese and the article’s claims have not been editorially reviewed.')
-          : tx('以前の先生が書いた文章。校閲の記録はない。', 'An earlier tutor-generated passage, with no editorial review recorded.'),
-      ),
-    );
     if (article?.lineage.kind === 'original-factual' && article.lineage.references.length) {
       const references = el('details', 'airead-references');
       references.append(el('summary', '', tx('先生が挙げた参考資料', 'References from the tutor')));
@@ -38885,7 +38756,7 @@ function renderWordNode(sheet, node, owner = sheet) {
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
   // An unresolved page lends nothing of the entry (no level, no part of speech)
   const facts = [];
-  const jlpt = own?.jlpt || (!unresolved && legacy?.jlpt ? `N${legacy.jlpt}` : null);
+  const jlpt = own?.jlpt || (!unresolved && own?.graded);
   if (jlpt) {
     const level = String(jlpt).replace(/^N?/, 'N');
     facts.push(referenceCollectionChip(`JLPT ${level}`, `jlpt:${level}`));
@@ -39831,7 +39702,7 @@ function renderFamilyExampleNode(sheet, node) {
         line.append(door);
       });
       panel.append(line, el('p', 'row-reading', example.word.reading), el('p', 'sent-reader-en', example.english));
-      const source = el('a', 'example-src', example.sourceAttribution.attribution);
+      const source = el('a', 'example-src', shownAttribution(example.sourceAttribution.attribution));
       source.href = example.sourceAttribution.url; source.target = '_blank'; source.rel = 'noopener noreferrer'; panel.append(source);
       if (example.register) panel.append(el('p', 'fine', tx('文語調の格言です。', 'A literary set saying.')));
       panel.append(el('p', 'fine', tx('この用例に元の記事へのリンクはありません。', 'This example has no source-article link.')));
@@ -39897,10 +39768,6 @@ function renderKanjiStructure(sheet, node) {
     }
     const info = kanjiStructureModel.inspect(node.id);
     if (info.grouping.status !== 'available') {
-      section.append(el('p', 'fine', tx(
-        'この字の部品の位置・重なりは未収録です。下の部品一覧は配置や語源を示すものではありません。',
-        'Source grouping is not bundled for this character. The listed components below do not establish their positions or origins.',
-      )));
       section.hidden = true; // tighten pass (2026-11-10): nothing to inspect, so no heading and no note about the gap
       return;
     }
@@ -39962,7 +39829,6 @@ function renderKanjiStructure(sheet, node) {
       controls.append(childButton);
     });
     section.append(controls);
-    if (!selected.childIds.length) section.append(el('p', 'fine', tx('この資料では、ここまでの細分です。', 'This source supplies no smaller group here.')));
     if (typeof toSources === 'function') {
       const box = toSources(sheet);
       if (!box.querySelector('[data-source-key="kanjivg-structure"]')) {
@@ -43764,12 +43630,8 @@ function licencePanel() {
   box.append(
     document.createTextNode(
       tx(
-        '出典と licence。二つのプールは別ファイルに分けて配っている（corpus #51/#41）。' +
-          'この試作は両方を読み込むので、成果物自体は ShareAlike 側に従う。' +
-          'それを黙って混ぜるのではなく、こう表に出している。',
-        'Sources and licences. The two pools ship as separate files (corpus #51/#41). ' +
-          'This prototype loads both, so the artifact itself follows the ShareAlike side — ' +
-          'stated here rather than mixed silently.',
+        '出典とライセンス。組み合わせた部分には CC BY-SA 4.0 が適用されます。',
+        'Sources and licences. CC BY-SA 4.0 applies where these sources are combined.',
       ),
     ),
   );
@@ -43790,7 +43652,7 @@ function licencePanel() {
     'UniDic 2.1.2（UniDic Consortium、GPL・LGPL・BSD のいずれか）を unidic-lite と fugashi（MIT）で — 読みと品詞はすべてここから',
     'UniDic 2.1.2 (the UniDic Consortium; GPL, LGPL or BSD) through unidic-lite and fugashi (MIT) — every reading and part-of-speech tag comes from it',
   )));
-  box.append(tokenizer);
+  box.append(tokenizer, el('p', null, tx('近い言葉：JMdict から Bunki が選んだもの。', 'Near words: chosen from JMdict for Bunki.')));
   return box;
 }
 
@@ -44175,7 +44037,7 @@ function trialDoors() {
 if (typeof window !== 'undefined') {
   (window.__bunkiPrototypeRows ||= []).push({
     id: 'trial-doors',
-    name: ['試作の入口（クエスト・字の部屋）', 'Trial doors: quests, kanji rooms'],
+    name: ['クエストと漢字の部屋', 'Quests and kanji rooms'],
     on: trialDoors,
     set: (on) => {
       try { if (on) localStorage.removeItem(TRIAL_DOORS_STORE); else localStorage.setItem(TRIAL_DOORS_STORE, '0'); } catch { /* no storage */ }
@@ -47536,4 +47398,4 @@ function deckHost() {
   return deckHostAdapter;
 }
 
-export { articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, pageLightDoor, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow, removeKept, setUiLang, keepDoorReturn };
+export { ensureBankExamples, scheduler, startReview, articleEnglish, ensureArticleEnglish, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, wordLevelNumber, completeExampleEnglish, goUniverse, pageLightDoor, ensureCanonicalSheetData, kanjiMasteryLabel, domainMasteryView, wordPref, $, startKanjiCourseUnit, lensDoor, barSavedVerb, savedInParts, savedPlace, sealCaption, voiceSettingsBlock, AI_DEFAULT_BASE_URL, AI_DEFAULT_MODEL, AI_DEVICE_STORE, AI_EVIDENCE_ROLES, AI_KEY_STORE, AI_MINE_MAX_ROWS, AI_READING_TIMEOUT_CAP_MS, AI_READING_TOKENS_PER_SECOND, AI_TIMEOUT_MS, ANNOTATION_DIGITS, BEYOND_JOYO, D, DEPTH_NAMES, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, DOJO_DECKS, DRAFT_KEY, DRIFT_THEME_BY_WORLD, EXAMPLE_DIR, FRAMES_CAP, FRAMES_STORE, GESTURE, GLOSS_LEAD, GLOSS_MESSY, GLUE_STROKE, GODAN_ROW, GODAN_TE, GRAMMAR, INK_DEPTH, INK_TEMPO, INK_WORLDS, ISO_DAY, JOYO_JUDGEABLE, JOYO_MARKS, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_CODE_BAND, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_MODEL_VERSION, KAGAMI_OOV, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, KATA_TO_HIRA_OFFSET, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, LEMMA_NIDAN, LEMMA_ONBIN, LESSON_SIZE, LOOKUP_HELPER_POS, M4_COPY, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, MINI_INK, MONTHS_EN, NARRATION_VOICES, NEW_PER_DAY_DEFAULT, NODE_KIND, NOTE_TEXT, PARTICLES, PARTICLE_BY_SURFACE, PART_STROKES, PART_WRITTEN, PLACES_TABS, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, PRIMARY_TABS, READER_KANA, READER_KANJI, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, REL, REPORT_RELAY_STORE, REVIEWS_PER_DAY_DEFAULT, ROMAJI, ROOM_IDS, ROOM_NAMES, S, SAVE_PRESS_MS, SENSEI_OBS_CODES, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_NODE, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, SPEAK_JA, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, TE_FORM_AUXILIARY, TE_FORM_NOTE, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, THES_RELS, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_MISS_DAYS, TODAY_SKY_WORD, TOKEN_CONTEXT, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, TOUCH_READING_FADES, TOUCH_READING_GAP, TOUCH_READING_MOTION, TOUCH_READING_ROWS, TOUCH_ROW_PINS, TRAIL_KINDS, VOICE_LOCK, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, YOMI_DAKUTEN, YOMI_HANDAKU, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, activateWordLadder, afterPressLands, aiChatLog, aiConverse, aiLogAll, aiSheetNotes, aiSheetTurns, allAssessmentEvidence, anchorBox, animcjkApproved, animcjkShards, annotationKana, applyAssessmentV2, articleReadOn, assertLearningSource, assessmentClockSession, back, bi, biLabel, boxLeadGloss, buildListenRow, buildTeacherChatLog, cacheDictionaryFormRows, cacheDictionaryRow, cancelExcerptPlayback, canonicalRecordJson, capturePending, captureScaleVisit, cardRecall, chipsFor, clearReaderReadings, clearReaderSummons, clearWordLadder, closeSealStrip, closeWorldPicker, commitCapture, commitStorePatch, confusablesFor, contrastOf, controlsUnder, copyRecordWith, currentAssessmentV2, currentJoyoKunNote, currentRecordNoteView, currentSentenceListeningCue, deckSummaries, deeperDepth, depthIndexMemo, depthNodeCache, depthRank, depthRetrievability, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, diveFromSlip, el, encounterKey, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureDictionaryIndex, ensureDictionaryShard, ensureReadingPositionModule, ensureSenseSidecar, ensureSentenceListeningCatalog, entryKanaIndex, explicitWordSnapshot, fetchData, fieldsDeckHome, findLookupOccurrence, finishPageTransition, finiteNumber, fitChromeKeep, flowText, focusKanjiItem, foundationDoor, frameFoot, gateFrame, glyphBox, go, guidedTaken, heldWordCardNode, heroSource, hideReaderToast, inkGroundFor, installProseWordRoving, installScaleBridge, interaction, invalidateRecordNoteViews, isLeech, jaGroupSegments, jlptRank, kagamiBandFor, kagamiLevel, kagamiLevelOf, kagamiMockBand, kanaReadingKey, kanjiAnswerAvailable, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, laneMembers, layersMarkTop, learnDeckSummary, learnStageFace, loadReferenceExtra, logicalArchiveRows, lookupWordKey, meDeckIndex, meNum, meSealsPart, metReadable, mockFailed, motionEase, motionMs, narrationVoiceName, nonEmptyString, notYetReleased, noteEncounter, openAssessmentQuestionReview, openDeck, openGuidedRoom, openJapaneseLookup, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openPersonalCollection, openPlainSaveMenu, openReferenceCollection, openSealStrip, openSentencePractice, openSpeakRoom, openStrokePage, openVocabularyListPopover, openWordWeb, optional, ownSentenceExample, owns, pageCutAllowed, paintKeptCount, paintMiniPath, passage, performAssessmentReconciliation, placeFloating, placeKinsoku, placesLayout, plainRecord, proseWordRovers, protectStore, queueAssessmentWork, quietUsageTags, readAloud, readFrameRows, readHelpPatch, readHelpReadable, readerReadingFits, readerSummaryFor, writtenGlosses, readerTokenLead, recordReady, recordWritable, refreshStrokeReadings, refreshWordSheet, relayServiceUrl, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderReferenceConnections, renderReviewHall, renderSentenceTokens, renderSourceInboxEntries, renderSourceKanjiDoor, renderStudyFold, renderStudyHall, renderTeacherDoor, renderTextSourceContextSelection, renderWordWeb, resolveReaderChoice, resolveTeacherSource, retainedKanjiRecord, retireScaleReturn, returnToScaleBead, revalidateTutorRequests, revealFloatingFocus, roomName, roomTransition, rubyNode, safeJsonValue, sameItem, sameWordIdentity, saveWord, savedAnswerFor, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, setGlossLine, setJaWords, setLayout, setLookupStop, setOwnRecordValue, setWordPref, shallowerDepth, sheetActionLine, sheetActionLineKeys, shelfDay, showMini, skipState, sourceInboxShelf, speakAvailable, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, stopPassageRead, stopSentenceListening, strokePathsFor, strokeReduced, strokeSpeed, studyHallDoors, suppressAssessmentCards, syncChromeKeep, syncStrokeNumbers, teacherDraftInputErrors, teacherDraftWindowEdits, teacherSourceProcessingUnavailable, teacherWindowDraftPrefix, todayQueue, todaySky, transcriptTime, trayItemPending, tx, uiIcon, updateReaderPlaceSave, updateReadingPlaces, validInstant, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, validStoreEnvelope, waitForLookupNameReadings, wireReaderWordMenu, withEn, wordBrush, wordCardIdentity, wordNodeIdentity, wordStudied, setReadHighlight, wordHighlight, wordVoice, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, yomiVariantCache, srsDueNow, removeKept, setUiLang, keepDoorReturn };

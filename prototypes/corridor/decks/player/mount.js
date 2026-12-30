@@ -613,23 +613,23 @@ const UI_EN = {
   "よく一緒に": "Common pairing",
   "関連": "Related",
   "別の文に替えた": "Changed sentence",
-  "このデッキは AJATT の MCD（Massive-Context Cloze Deletion）の文章でできています。ふだんは「読んで思い出す」で解きます。": "This deck uses AJATT’s Massive-Context Cloze Deletion passages. Read and recall is the default mode.",
+  "文章全体の中で、一語を思い出します。": "Whole passages with one word to recall.",
   "表：ニュース・ウィキペディア・文学から取った本物の文章と、このデッキのために書いた文章（2〜5文）。覚える言葉は色つき。読み・英語・ヒントは出ない。読んで、意味と読みを思い出してからタップ。": "The front shows real passages from news, Wikipedia and literature, plus original passages of two to five sentences. The target is marked. Readings, English and hints stay hidden; recall the meaning and reading before tapping.",
   "設定 › 答え方 › 穴埋め にすると MCD の穴埋めになる。「語」カードは単語まるごとが穴（同じ言葉が二度出てくる文章では、両方とも空欄）。": "Choose Settings → Answer mode → Fill the blank for MCD. Word cards hide the whole target, including repeated occurrences.",
-  "「字」カードは単語の漢字ひとつが穴。〔 〕の読みを手がかりに、その字を思い出す（語ごとに一つの文章で）。穴埋めと4択のときだけ出てくる（読んで思い出すでは休み。記録は消えない）。": "Kanji cards hide one character and provide a bracketed reading cue. They appear in fill-the-blank or multiple-choice mode. Read-and-recall mode rests them without deleting their records.",
+  "漢字カードは一字をかくし、読みをかっこに入れます。": "Kanji cards hide one character; its reading is in brackets.",
   "ひとつの文章から何枚もカードができる（1枚に未知はひとつ）。慣れたら次の文章が開き、同じ言葉に別の文脈で出会う。": "One passage can supply several cards, with one target per card. As a word settles, the next passage opens with a different context.",
   "裏：ふりがな付きの全文、読み、品詞、日本語の説明。英語の意味、その文の英訳、漢字の形と意味、ほかの文章、出典はタップで開く。": "The back shows the passage with readings, the target’s reading, part of speech and Japanese definition. Open the folds for English meaning, sentence translation, kanji details, other passages and sources.",
   "裏の文章と日本語の説明は、言葉をタップすると意味が出る（回廊では覚えるにも保存できる）。タップは採点に入らず、予定も変わらない。": "Tap words in the revealed passage or Japanese definition to look them up. KAIRO can also save them. Lookups do not grade the card or change its schedule.",
   "判定は「もう一度・難しい・正解・簡単」の四つ（FSRS-6）。迷ったら「もう一度」。": "Four grades: Again, Hard, Good and Easy (FSRS-6). Choose Again when unsure.",
-  "N1〜N3 の札は、公開の JLPT 語彙リスト（open-anki-jlpt-decks 系、2010年以前の旧基準）による目安。JLPT は公式の語彙リストを出していない。リストに載っていない語には札がない。": "N1–N3 labels are estimates from public vocabulary lists based on pre-2010 standards. JLPT publishes no official vocabulary list. Words absent from those lists carry no level label.",
-  "このデッキは「1文1語」の読みカードです（Tatsumoto の Targeted Sentence Card）。": "This is a targeted sentence-card deck: one sentence, one word.",
+  "レベルは目安です。JLPTは公式の一覧を出していません。": "Levels are estimates. The JLPT publishes no official list.",
+  "このデッキは「1文1語」の読みカードです。": "This is a targeted sentence-card deck: one sentence, one word.",
   "表：本物の日本語の文。覚える語は色つき。英語も読みも出ない。読んで、意味を思い出してからタップ。": "The front shows a real Japanese sentence with the target marked. Readings and English stay hidden. Read, recall the meaning, then tap.",
   "裏：まず読み・品詞・ふりがな・日本語の説明。英語の意味、文の英訳、漢字の形と意味、出典はタップで開く。思い出せたら「正解」（時間がかかったら「難しい」、すぐなら「簡単」）、だめなら「もう一度」。": "The back first shows readings, part of speech and a Japanese definition. Open folds for English, sentence translation, kanji details and sources. Choose Good if you recalled it (Hard if it took effort, Easy if it came at once); otherwise choose Again.",
   "よく使う語は文が2〜3つ。一つ目が定着すると（約2週間）、次の文が開く。": "Common words have two or three sentences. Once the first settles, in roughly two weeks, the next sentence opens.",
   "N2・N1 相当の語を、一枚に一つ、4〜5文の文章の中で覚えるデッキです。ふだんは「読んで思い出す」で解きます。": "This deck teaches one N2- or N1-equivalent word per card inside an original passage of four or five sentences. Read and recall is the default.",
   "表：このデッキのために書いた文章。覚える言葉は色つき。読み・英語は出ない。読んで、意味と読みを思い出してからタップ。": "The front shows an original passage with the target marked. Readings and English stay hidden. Read, recall its meaning and reading, then tap.",
   "裏：ふりがな付きの全文、読み、品詞、日本語の説明と使い方。英語の意味とその文の英訳はタップで開く。": "The back shows the passage with readings, the target’s reading, part of speech, Japanese definition and usage. Open folds for English meaning and the target sentence’s translation.",
-  "文章はすべて書き下ろし。自然さ・事実・レベルを、書き手とは別のモデルが一枚ずつ確かめています。級は公開リストによる目安です。": "Every passage is original. A model separate from its author checks naturalness, facts and level for each card. Level labels are estimates from public lists."
+  "文章はすべて書き下ろし。級は目安です。": "Every passage is original. Levels are estimates."
 };
 // a refused grade's one plain line (the shared answer admission, HOOKS-SPEC §3.6): the same wording on every surface
 for (const reason of ['no-shared-admission', 'mark-unavailable']) UI_EN[refusalWords(reason, 'ja')] = refusalWords(reason, 'en');
@@ -1256,8 +1256,6 @@ function reviewAhead() {
 
 /* The owner's word (2026-12-22): four choices stay "as practice that doesn't count". A pick can be a guess, so it
  * writes nothing: no grade, no due date, no rest for the word. The card waits, as due as it was, for a plain recall. */
-const PRACTICE_JA = '練習です。復習の予定は変わりません。';
-const PRACTICE_EN = 'Practice only. Your review schedule stays as it was.';
 /** one four-choice answer: it is shown and counted in this sitting, and the card is not asked again in it */
 function practise(ok) {
   const id = ui.queue[ui.pos];
@@ -1401,7 +1399,6 @@ function studyScreen() {
     if (mode === 'choice') {
       const ok = ui.picked === word.id;
       box.append(el('p', `kp-verdict ${ok ? 'kp-c-known' : 'kp-c-hard'}`, ok ? t("正解") : t(`不正解 — 正しくは ${word.term}`, `Incorrect — the answer is ${word.term}`)));
-      box.append(el('p', 'kp-stepnote', t(PRACTICE_JA, PRACTICE_EN)));
       box.append(btn('kp-next', t("次へ →"), () => next(), { id: 'kp-next' }));
     } else {
       box.append(gradeBar(id));
@@ -3442,7 +3439,6 @@ function doneScreen() {
   if (ui.log.length) {
     const said = el('div', 'kp-done-said');
     if (graded.length) for (const line of closeLines(tally, lang)) said.append(el('p', 'kp-done-line', line));
-    if (ui.practised.size) said.append(el('p', 'kp-done-line', t(PRACTICE_JA, PRACTICE_EN)));
     box.append(said);
   }
   if (!ctx.focusRoom) box.append(el('div', 'kp-tally', cell(t("思い出せた", "Recalled"), String(ui.right), 'kp-tally-kept'), cell(t("もう一度"), String(ui.done - ui.right), 'kp-tally-again'), cell(t("時間", "Time"), clock, 'kp-tally-time')));
@@ -3535,6 +3531,16 @@ function listScreen() {
   return box;
 }
 
+/** The deck files are pinned by their checksums and keep their own wording; the learner reads the short line. */
+export const shownMethod = (deck) => (deck.method || []).map((line) => {
+  if (line.startsWith("文章はすべて書き下ろし。")) return "文章はすべて書き下ろし。級は目安です。";
+  if (line.startsWith("このデッキは AJATT の MCD")) return "文章全体の中で、一語を思い出します。";
+  if (line.startsWith("「字」カードは単語の漢字ひとつが穴。")) return "漢字カードは一字をかくし、読みをかっこに入れます。";
+  if (line.startsWith("N1〜N3 の札は、公開の JLPT 語彙リスト")) return "レベルは目安です。JLPTは公式の一覧を出していません。";
+  if (line.startsWith("このデッキは「1文1語」の読みカードです")) return "このデッキは「1文1語」の読みカードです。";
+  return line;
+});
+
 function settingsScreen() {
   const box = el('section', 'kp-settings');
   box.append(topBar(t("設定"), () => go('home')));
@@ -3543,7 +3549,10 @@ function settingsScreen() {
     const how = el('details', 'kp-method');
     how.id = 'kp-method';
     how.append(el('summary', null, t("このデッキのしくみ")));
-    for (const line of ctx.deck.method) how.append(el('p', null, t(line)));
+    for (const line of shownMethod(ctx.deck)) how.append(el('p', null, t(line)));
+    if (ctx.deck.method.some((line) => line.includes('open-anki-jlpt-decks'))) {
+      how.append(el('p', 'kp-sub', t('級の出典：open-anki-jlpt-decks', 'Level source: open-anki-jlpt-decks')));
+    }
     box.append(how);
   }
   const seg = (title, key, options) => {
@@ -3563,7 +3572,7 @@ function settingsScreen() {
   };
   box.append(seg(t("一日の新しいカード"), 'newPerDay', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]));
   const answering = seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]);
-  if (ctx.prefs.mode === 'choice') answering.append(el('p', 'kp-sub', t(PRACTICE_JA, PRACTICE_EN)));
+  if (ctx.prefs.mode === 'choice') answering.append(el('p', 'kp-sub', t('練習だけです。復習の予定は変わりません。', 'Practice only. Your reviews stay as they are.')));
   box.append(answering);
   box.append(seg(t("英語の意味（答えの「英語」）"), 'gloss', [['tap', t("タップで開く")], ['show', t("いつも開いておく")]]));
   box.append(suspendedField());

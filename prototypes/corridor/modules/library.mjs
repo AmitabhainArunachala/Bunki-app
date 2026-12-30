@@ -28,7 +28,8 @@ function archiveRow(a) {
 /** The slider's level for the readability band an older article's card names (the archive has no level of its own). */
 const BAND_LEVEL = { 初級前半: 5, 初級後半: 4, 中級前半: 3, 中級後半: 2, 上級前半: 1, 上級後半: 1 };
 
-/** Kept out of the row near the level: no swimsuit or gravure stories, no crimes against people, no bare result tables; all of them stay in the list itself. */
+/** Kept out of the row near the level: no swimsuit or gravure stories, no crimes against people, no bare result tables, and 45031 for its
+ * coarse jokes; all of them stay in the list itself. */
 const NOT_NEAR_LEVEL = new Set([45137, 45128, 45031, 45224, 45221, 45216, 45197, 45048, 45114, 7172].map((id) => `wikinews:${id}`));
 
 /** The older articles near the level (M10): at most three, the nearest first, the newest first among the equally near.
@@ -473,8 +474,8 @@ function renderReferenceNode(sheet, node) {
     sheet.append(info);
   }
   sheet.append(el('p', 'note', tx(
-    'この項目は参考資料にはありますが、学習用の項目データは未収録です。My Study への登録はまだできません。読み・意味などの未収録情報は推測で補っていません。',
-    'This source record is available for reference, but its study-entry data is not bundled. It cannot yet be added to My Study. Missing readings or meanings have not been guessed.',
+    'これはまだ学習に追加できません。',
+    'This one can’t be added to My Study yet.',
   )));
 }
 

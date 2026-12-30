@@ -68,6 +68,21 @@ html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open
 html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) > #bunki-prototype-root .pl-intro {
   display: none;
 }
+/* the names under Notes and Look are the band's own words there, in the ink the band prints its words in (editorial.css,
+   the deck's band): elsewhere they take the look's ink and the look's red, which are the band's own ground or close to it */
+html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) :is(#bunki-prototype-root .pl-open, #bunki-look-seal) > .seal-caption {
+  color: var(--deck-band-ink);
+  text-shadow: 0 0 2px var(--deck-band), 0 0 2px var(--deck-band);
+}
+/* The report sign in the same slot is the band's own sign too: the band's quiet ink at rest, its ink under the hand.
+   editorial.css says so already; it is said again here with the card's own page in the selector, so that it holds
+   where a layer laid over these sheets gives the sign the page bar's ink on every page that has the stations. */
+html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) #bunki-reports-root .br-rail .br-bug {
+  color: var(--deck-band-quiet);
+}
+html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open])) #bunki-reports-root .br-rail .br-bug:is(:hover, :focus-visible) {
+  color: var(--deck-band-ink);
+}
 
 /* In a wide sitting the passage and its reference sheet scroll independently.
    The four grades take their own row, including when the first-session hints wrap. */

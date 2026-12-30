@@ -91,6 +91,7 @@ function defineRows() {
   const NAMES = ['personalHost', 'plainRecord', 'owns', 'nonEmptyString', 'safeJsonValue', 'finiteNumber', 'srsKey', 'NODE_KIND',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD', 'dayKey',
     'WORD_CAPTIONS', 'wordCaption', 'resultCaption', 'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
+    'entryFactsFor', 'entryFacts', 'rowMeansEntry', 'listRows', 'rowsBySpelling', 'sayings', 'bareGloss', 'meaningWords', 'FILLER', 'classNames', 'OWN_FORMS', 'CLASS_NAMES',
     'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
     'dictionarySummaryFor', 'validDictionaryRow', 'cacheDictionaryRow', 'cacheDictionaryFormRows', 'dictionaryRowBySeq',
     'dictionaryRowsForForm', 'readerReadingFits', 'readerSummaryFor', 'readerQuickRecord', 'readerGlossMissText', 'readerCaptureReasonText',
@@ -323,6 +324,9 @@ function defineRows() {
       clock: 0, performance: { now: () => context.clock }, timers: [],
       setTimeout: (run, ms) => context.timers.push({ run, ms }), clearTimeout: () => {}, queueMicrotask,
       recordEpoch: 1, recordWritable: () => true, recordReady: () => true, render: () => {},
+      // the learning loop's room (modules/learning-room.mjs) is a guest of the lessons page: here it has nothing to ask,
+      // and its own walk is tools/learning-room.test.mjs
+      learningRoom: () => ({ active: () => false, door: () => null }), renderCauseDoor: () => {},
       recordFailure: (reason) => { context.failures.push(reason); },
       resetAssessmentQuestionReview: () => {},
       queueAssessmentWork: (work) => work(),

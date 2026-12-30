@@ -222,6 +222,7 @@ export function mountPaperQuest(root, options) {
   shell.setAttribute('aria-label', language === 'en' ? 'Three Lost Bookmarks' : '三枚のしおり');
   const head = el('div', 'pq-head');
   const title = say(el('h2'), ['三枚のしおり', 'Three Lost Bookmarks']);
+  title.append(el('span', 'pq-en pq-level', language === 'ja' ? 'N4〜N3' : 'N4 to N3'));
   const close = say(el('button', 'pq-close'), ['閉じる', 'Close']);
   close.type = 'button';
   close.dataset.pq = 'close';

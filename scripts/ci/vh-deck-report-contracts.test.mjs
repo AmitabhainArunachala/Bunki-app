@@ -2,15 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
+  rmSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { receiptPaths } from './gate-evidence.mjs';
 import {
   DECK_CASES,
@@ -734,5 +738,233 @@ test('Kotoba requires the early-choice K163 and the exact K092 name', () => {
     const bad = structuredClone(good);
     mutate(bad);
     assert.equal(validateDeckReport('deck-player-browser', bad, c).passed, false);
+  }
+});
+
+// A generated site is two small files. Never invoke the product builder or use a real home.
+function corridorFixture(t) {
+  const box = realpathSync(mkdtempSync(join(tmpdir(), 'corridor-lifetime-')));
+  t.after(() => rmSync(box, { recursive: true, force: true }));
+  const root = fileURLToPath(new globalThis.URL('../../', import.meta.url));
+  const project = join(box, 'project');
+  const home = join(box, 'home');
+  const base = join(home, '.dharma', 'bunki', 'corridor');
+  for (const name of ['scripts', 'prototypes/bunki-desktop/lib', 'test'])
+    mkdirSync(join(project, name), { recursive: true });
+  mkdirSync(home);
+  const put = (file, content) => writeFileSync(join(project, file), content);
+  put(
+    'scripts/resolve-corridor-site.mjs',
+    readFileSync(join(root, 'scripts/resolve-corridor-site.mjs')),
+  );
+  put(
+    'scripts/build-corridor-site.mjs',
+    `
+    import { mkdirSync, writeFileSync } from 'node:fs';
+    import { join } from 'node:path';
+    const site = process.argv.at(-1);
+    mkdirSync(site);
+    writeFileSync(join(site,'index.html'),'tiny-site');
+    writeFileSync(join(site,'build-identity.json'),'{"modules":[]}');
+  `,
+  );
+  put('scripts/verify-release-gates.mjs', 'export function verifyArtifact(){return {}}');
+  put(
+    'prototypes/bunki-desktop/lib/artifact.cjs',
+    'exports.verifyBundledArtifact = () => {throw Error("unexpected bundle")}',
+  );
+  const run = (args, extra = {}) =>
+    spawnSync(process.execPath, args, {
+      cwd: project,
+      encoding: 'utf8',
+      timeout: 45000,
+      env: {
+        PATH: process.env.PATH,
+        HOME: home,
+        TMPDIR: box,
+        TEMP: box,
+        TMP: box,
+        ...extra,
+      },
+    });
+  return { box, project, root, base, put, run };
+}
+
+for (const result of ['pass', 'fail', 'keep', 'supplied']) {
+  test('Corridor run folders under Vitest · ' + result, (t) => {
+    const { box, root, base, put, run } = corridorFixture(t);
+    const seen = join(box, 'observed');
+    const supplied = join(base, 'supplied');
+    // Resolve this checkout's real setup files, with only the tiny test under discovery.
+    put(
+      'vitest.config.mts',
+      `
+      import config from ${JSON.stringify(join(root, 'vitest.config.ts'))};
+      import { resolve } from 'node:path';
+      export default { ...config, test: { ...config.test, globals: true,
+        setupFiles: config.test.setupFiles.map(file => resolve(${JSON.stringify(root)},file)) } };
+    `,
+    );
+    put(
+      'test/folders.test.ts',
+      `
+      import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+      import { join } from 'node:path';
+      import { resolveCorridorEvidence, resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
+      const seen=${JSON.stringify(seen)};
+      const out=resolveCorridorEvidence();
+      test('real site selection',()=>{
+        const site=resolveCorridorSite();
+        expect(readFileSync(join(site,'index.html'),'utf8')).toBe('tiny-site');
+        writeFileSync(seen,out);
+        if (${result === 'fail'}) throw Error('deliberate-test-failure');
+      });
+      afterAll(()=>{ expect(existsSync(out)).toBe(true); writeFileSync(seen+'.after','ok') });
+      process.once('exit',()=>writeFileSync(seen+'.exit',String(existsSync(out))));
+    `,
+    );
+    const env =
+      result === 'keep'
+        ? { KAIRO_KEEP_TEST_EVIDENCE: '1' }
+        : result === 'supplied'
+          ? { KAIRO_EVIDENCE_DIR: supplied }
+          : {};
+    const child = run(
+      [
+        join(root, 'node_modules/vitest/vitest.mjs'),
+        'run',
+        '--pool=forks',
+        '--maxWorkers=1',
+        '--no-file-parallelism',
+        '--no-cache',
+        'test/folders.test.ts',
+      ],
+      env,
+    );
+    const log = child.stdout + '\n' + child.stderr;
+    assert.equal(child.status, result === 'fail' ? 1 : 0, log);
+    if (result === 'fail') assert.match(log, /deliberate-test-failure/u);
+    assert.equal(readFileSync(seen + '.after', 'utf8'), 'ok');
+    const out = readFileSync(seen, 'utf8');
+    if (result === 'supplied') assert.equal(out, supplied);
+    const keep = result === 'keep' || result === 'supplied';
+    t.diagnostic(
+      result +
+        ' · exit saw folder = ' +
+        (existsSync(seen + '.exit') ? readFileSync(seen + '.exit', 'utf8') : 'no exit callback'),
+    );
+    assert.equal(existsSync(out), keep, 'unexpected Vitest evidence retention: ' + result);
+  });
+}
+
+test('Corridor run folders keep only the last three completed manual runs of the same script', (t) => {
+  const { project, base, put, run } = corridorFixture(t);
+  const script = `import {resolveCorridorEvidence} from './scripts/resolve-corridor-site.mjs';
+    console.log(resolveCorridorEvidence());`;
+  put('check.mjs', script);
+  put('check.test.mjs', script);
+  put('other.mjs', script);
+  mkdirSync(join(project, 'other'));
+  put('other/check.mjs', script.replace("'./scripts", "'../scripts"));
+  const invoke = (file, env = {}) => {
+    const child = run([file], env);
+    assert.equal(child.status, 0, child.stderr);
+    return child.stdout.trim();
+  };
+  const other = invoke('other.mjs');
+  const sameName = invoke('other/check.mjs');
+  const adopted = invoke('check.mjs');
+  assert.equal(invoke('check.mjs', { KAIRO_EVIDENCE_DIR: adopted }), adopted);
+  const replaced = invoke('check.mjs');
+  renameSync(replaced, replaced + '-saved');
+  mkdirSync(replaced);
+  writeFileSync(join(replaced, 'mine'), 'untouched');
+  const saved = invoke('check.mjs', { KAIRO_KEEP_TEST_EVIDENCE: '1' });
+  const supplied = join(base, 'check', 'run-ABC123');
+  assert.equal(invoke('check.mjs', { KAIRO_EVIDENCE_DIR: supplied }), supplied);
+  const unmarked = join(base, 'check', 'run-OLD123');
+  mkdirSync(unmarked);
+  const alias = join(base, 'check', 'run-LINK00');
+  symlinkSync(other, alias, 'dir');
+  const runs = Array.from({ length: 5 }, () => invoke('check.mjs'));
+  assert.deepEqual(runs.map(existsSync), [false, false, true, true, true]);
+  for (const dir of [
+    other,
+    sameName,
+    saved,
+    supplied,
+    adopted,
+    unmarked,
+    alias,
+    replaced,
+    replaced + '-saved',
+  ])
+    assert.ok(existsSync(dir), dir);
+  assert.equal(readFileSync(join(replaced, 'mine'), 'utf8'), 'untouched');
+  assert.equal(existsSync(invoke('check.test.mjs')), false);
+  assert.equal(existsSync(invoke('check.test.mjs', { KAIRO_KEEP_TEST_EVIDENCE: '1' })), true);
+});
+
+for (const loan of ['running evidence', 'completed site']) {
+  test('Corridor run folders protect ' + loan + ' once supplied to another check', (t) => {
+    const { put, run } = corridorFixture(t);
+    put(
+      'borrow.mjs',
+      `
+    import {resolveCorridorEvidence,resolveCorridorSite} from './scripts/resolve-corridor-site.mjs';
+    if(process.env.KAIRO_SITE_DIR) console.log(resolveCorridorSite());
+    else console.log(resolveCorridorEvidence());
+   `,
+    );
+    put(
+      'make.mjs',
+      `
+    import {execFileSync} from 'node:child_process';
+    import {resolveCorridorEvidence,resolveCorridorSite} from './scripts/resolve-corridor-site.mjs';
+    const out=resolveCorridorEvidence();
+    if(process.env.LEND==='running evidence'){
+      execFileSync(process.execPath,['borrow.mjs'],{env:{...process.env,KAIRO_EVIDENCE_DIR:out}});
+    }
+    console.log(process.env.LEND==='completed site'?resolveCorridorSite():out);
+   `,
+    );
+    const invoke = (file, env = {}) => {
+      const child = run([file], env);
+      assert.equal(child.status, 0, child.stderr);
+      return child.stdout.trim();
+    };
+    const supplied = invoke('make.mjs', { LEND: loan });
+    if (loan === 'completed site')
+      assert.equal(invoke('borrow.mjs', { KAIRO_SITE_DIR: supplied }), supplied);
+    const newer = Array.from({ length: 4 }, () => invoke('make.mjs'));
+    assert.deepEqual(newer.map(existsSync), [false, true, true, true]);
+    assert.ok(existsSync(supplied), 'lost ' + loan);
+    if (loan === 'completed site')
+      assert.equal(readFileSync(join(supplied, 'index.html'), 'utf8'), 'tiny-site');
+  });
+}
+
+test('Corridor run folders keep the last three successes and last three failures separately', (t) => {
+  const { put, run } = corridorFixture(t);
+  put(
+    'verify.mjs',
+    `
+   import {resolveCorridorEvidence} from './scripts/resolve-corridor-site.mjs';
+   console.log(resolveCorridorEvidence());
+   process.exitCode=Number(process.argv[2]);
+ `,
+  );
+  const codes = [0, 1, 0, 2, 0, 1, 0, 3];
+  const runs = codes.map((code) => {
+    const child = run(['verify.mjs', String(code)]);
+    assert.equal(child.status, code, child.stderr);
+    return child.stdout.trim();
+  });
+  assert.deepEqual(runs.map(existsSync), [false, false, true, true, true, true, true, true]);
+  for (const [i, dir] of runs.entries()) {
+    if (!existsSync(dir)) continue;
+    const name = basename(dir);
+    const stamp = join(dirname(dir), '.' + name + '.bunki-completed');
+    assert.equal(JSON.parse(readFileSync(stamp, 'utf8')).exitCode, codes[i]);
   }
 });

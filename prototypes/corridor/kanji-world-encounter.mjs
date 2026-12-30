@@ -140,7 +140,6 @@ export function createKanjiWorldEncounter({ container, content, imageUrl, onRetu
     } else {
       heading.textContent = copy('Practice complete.', '練習完了。');
       body.append(heading, node('p', 'kw-complete-copy', copy('You connected a place, a character and a word. Come back later and see what stays.', '風景、漢字、ことばをつなげました。時間をおいて、また思い出してみよう。')));
-      body.append(node('p', 'kw-note', copy('This was a short practice, not a mastery test.', 'これは短い練習です。習得度の判定ではありません。')));
       body.append(button('return', copy('Return to learning', '学習に戻る')));
     }
     root.append(body);

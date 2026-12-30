@@ -1,17 +1,19 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
 import { articleWordAt } from './article-words.mjs';
-import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
+import { articleWordNote, entryFacts, learnerGlosses, rowMeansEntry, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, nearLevelFirst, wordLevelNumber, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, jlptRank, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
 import { readerReadingMissText } from './library.mjs';
-import { learnerSourceLabel } from './study-host.mjs';
+import { learnerSourceLabel } from './article-source.mjs';
 import { aiTeachingSubject } from './teacher.mjs';
 import { recordNoteExpected } from './voice.mjs';
 import { wordSaveFacts } from './word-entry.mjs';
 import { GRAMMARS, beyondJoyo } from './worlds.mjs';
 
 function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
+  // the older list's level goes with its own readings: 我 われ takes none from 我 が, 何 "なん; なに" has both
+  const gradedAs = (r) => (D.words?.[id]?.r?.split('; ').includes(r) ? D.words[id].jlpt : undefined);
   const full = D.dict[id];
   // Reader and lesson tokens were editorially resolved into the boot core.
   // Opening the larger index must never make their immediate reading/meaning
@@ -27,7 +29,11 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       kataToHira(summary[0]) === wanted && dictionaryReadingSupportsForm(row, summary[0], id))) || null
     : null;
   if (!seq && full && !readAs) {
-    return { head: id, r: full.r, m: full.m, p: full.p, jlpt: full.jlpt, k: full.k || [], alt: full.alt };
+    // a listed word without a class takes it from the entry it stands for, once that is here (居る, 超える)
+    const own = !full.p && D.dictionaryCompleteForms?.has(id)
+      ? dictionaryRowsForForm(id).find((row) => dictionaryReadingSupportsForm(row, full.r, id) && rowMeansEntry(full, row)) : null;
+    const p = own ? entryFactsFor(id, id, own, true).p : full.p;
+    return { head: id, r: full.r, m: full.m, p, jlpt: full.jlpt, graded: gradedAs(full.r), k: full.k || [], alt: full.alt };
   }
   const indexed = seq ? dictionaryRowBySeq(seq) : readAs || dictionaryRowsForForm(id)[0];
   if (indexed) {
@@ -62,7 +68,6 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
     const permitted = writtenGlosses(indexed, id, reading);
     const exact = permitted && (!requestedGloss || permitted.includes(requestedGloss));
     if (exact) head = id;
-    const core = D.dict[id] || D.dict[head];
     const available = exact ? permitted : glosses || [];
     const first = exact ? requestedGloss || permitted[0] : firstGloss;
     const orderedMeanings = first ? [first, ...available.filter((gloss) => gloss !== first)] : available;
@@ -71,8 +76,7 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       head,
       r: reading,
       m: orderedMeanings,
-      p: core?.p,
-      jlpt: core?.jlpt,
+      ...entryFactsFor(id, head, indexed, !!seq),
       k: [...head].filter((c) => /[一-鿌々]/.test(c)),
       alt: written?.find((form) => form !== head) || null,
       written: written || [],
@@ -89,6 +93,7 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       m: kept.m || [],
       p: kept.p,
       jlpt: kept.jlpt,
+      graded: gradedAs(kept.r),
       k: kept.k || [...id].filter((c) => /[一-鿌々]/.test(c)),
       alt: kept.alt,
     };
@@ -124,6 +129,12 @@ async function loadDictionaryJson(name) {
 
 function hasEmbeddedDictionaryIndex() {
   return window.__CORRIDOR_STANDALONE__ === true || !!document.getElementById('corridor-dictionary-index');
+}
+
+/** An entry's own class and level (word-guide.mjs entryFacts), never those of another entry with its spelling. */
+function entryFactsFor(id, head, row, named) {
+  return entryFacts(id, head, row, { detail: D.dictionaryDetails?.get(String(row[0])), dict: D.dict, words: D.words, named,
+    reads: dictionaryReadingSupportsForm });
 }
 
 function dictionaryCoreMatch(form, row) {
@@ -2055,28 +2066,33 @@ function readerTokenAtIndex(index, reader = document.getElementById('reader')) {
  * piece (今日|は stays two), nor a numeral (二〇二|六年 would cut a date apart). The piece right after a number is that
  * number's counter, so it starts no two-piece word (七年|後, never 七|年後; 1990年|代; 15世紀|末); a longer one it may
  * (47|都道府県). After a prefix that joined nothing the run is left as the tokenizer cut it: the prefix belongs to a
- * word the core lacks (駄菓子|屋, never 駄|菓子屋). Returns the index of the last piece of the word that starts at
- * `index`, or `index` when none does. */
+ * word the core lacks (駄菓子|屋, never 駄|菓子屋). A prefix or suffix written in kana is a piece too (お|礼, 兄|さん,
+ * お|父|さん, 複雑|さ), under the same proof and only in a word with a kanji piece: a learner meets お父さん, and the card
+ * of 父 alone, read ちち, would send them the wrong way. A kana prefix that joined nothing is passed over, so the word
+ * after it is read as before. Returns the index of the last piece of the word that starts at `index`, or `index` when
+ * none does. */
 const READER_COMPOUND_POS = new Set(['名詞', '接頭辞', '接尾辞', '形状詞']);
 function readerCompoundEnd(tokens, index, bounded = () => false) {
   const kanji = (token) => /^[\p{Script=Han}々〆ヶ]+$/u.test(token?.s || '');
   const numeral = (token) => /^[0-9０-９〇一二三四五六七八九十百千万億兆]+$/u.test(token?.s || '');
-  const piece = (at) => !!tokens[at]?.r && READER_COMPOUND_POS.has(tokens[at].p) && kanji(tokens[at]) && !numeral(tokens[at]);
+  const affix = (token) => (token?.p === '接頭辞' || token?.p === '接尾辞') && /^\p{Script=Hiragana}+$/u.test(token.s || '');
+  const piece = (at) => !!tokens[at]?.r && READER_COMPOUND_POS.has(tokens[at].p) && (kanji(tokens[at]) || affix(tokens[at])) && !numeral(tokens[at]);
   if (!piece(index)) return index;
   let start = index;
   while (start > 0 && !bounded(start) && piece(start - 1)) start -= 1;
   for (let at = start; at <= index; at += 1) {
     const counter = at > 0 && !bounded(at) && numeral(tokens[at - 1]);
-    let end = at, surface = tokens[at].s, reading = kataToHira(tokens[at].r);
+    let end = at, surface = tokens[at].s, reading = kataToHira(tokens[at].r), written = kanji(tokens[at]);
     for (let next = at + 1; next - at < 4 && !bounded(next) && piece(next); next += 1) {
       surface += tokens[next].s;
       reading += kataToHira(tokens[next].r);
+      written ||= kanji(tokens[next]);
       const entry = D.dict[surface];
-      if (entry && kataToHira(String(entry.r || '')) === reading && !(counter && next === at + 1)) end = next;
+      if (written && entry && kataToHira(String(entry.r || '')) === reading && !(counter && next === at + 1)) end = next;
     }
     if (at === index) return end;
     // a prefix that joined nothing binds to a word the core does not know (駄菓子): the rest of its run stays as cut
-    if (end === at && tokens[at].p === '接頭辞') return index;
+    if (end === at && tokens[at].p === '接頭辞' && kanji(tokens[at])) return index;
     at = end;
   }
   return index;
@@ -2090,7 +2106,9 @@ function readerJoinedToken(pieces, end) {
   if (pieces.every(piece => /^[\p{Script=Katakana}ー]+$/u.test(piece.s || ''))) {
     return { s: surface, b: surface, p: '名詞', r: reading, f: [{ t: surface }], c: false, readerSourceEnd: end };
   }
-  return { s: surface, b: surface, p: '名詞', r: reading, f: pieces.flatMap(piece => piece.f?.length ? piece.f : [{ t: piece.s, r: piece.r }]),
+  // a piece written in kana reads as it is written: its cell carries no reading over it
+  return { s: surface, b: surface, p: '名詞', r: reading,
+    f: pieces.flatMap(piece => piece.f?.length ? piece.f : /^\p{Script=Hiragana}+$/u.test(piece.s) ? [{ t: piece.s }] : [{ t: piece.s, r: piece.r }]),
     c: true, readerSourceEnd: end };
 }
 
@@ -2123,6 +2141,59 @@ function readerRenderedTokens(p, crossRefs) {
     } else result.push({ index, token: original });
   }
   return result;
+}
+
+/** A sentence of an article, shown anywhere outside the reader, is cut as the reader cuts it: where the reader owns
+ * one dictionary word over several raw tokens (自動|車, お|父|さん), the line draws that one word, so a tap raises the card
+ * the reader raises. The raw slice, its offsets and its return address stay; only display cells are folded. `groups`
+ * maps the offset of a word's first piece to the reader's joined token and each later piece's offset to null.
+ * Proof, or the pieces stay as the tokenizer cut them: the slice is the article's own tokens at its place; the reader
+ * prints the word at exactly those pieces, read as its pieces read; no piece carries a note, a calendar group, an
+ * author's reading or a pinned sense.
+ * The marked word: `hit(offset)` says whether a token is marked. A word over a marked piece stays apart (株式 marked
+ * in 株式|会社), unless it is the marked word itself, spelled by the pieces from ex.targetOffset: then `split` is true
+ * and the mark belongs to the joined word at that offset (groups.get(ex.targetOffset) is that word). A word of kanji
+ * alone that is spelled so but not proven is still reported as `split`, with nothing folded: the caller decides
+ * whether its first piece may carry the whole word's mark (a learner's own or saved sentence: never). A selection
+ * never moves to a different repeat when the intended one fails. */
+function sentenceReaderCut(ex, source, target, annotations, calendarPlan, hit = () => false) {
+  const tokens = ex.tokens, groups = new Map();
+  const at = Number.isSafeInteger(ex.targetOffset) && ex.targetOffset >= 0 && ex.targetOffset < tokens.length &&
+    hit(ex.targetOffset) ? ex.targetOffset : -1;
+  const first = tokens[at];
+  let end = at;
+  if (first?.s && typeof target === 'string' && first.b !== target && first.s !== target && target.startsWith(first.s)) {
+    let surface = first.s;
+    while (end < at + 3 && surface.length < target.length && tokens[end + 1]?.s) surface += tokens[++end].s;
+    if (surface !== target) end = at;
+  }
+  // a word of kanji alone is taken for split by its spelling; one with kana in it (お父さん) only where the reader proves it
+  const spelled = end > at;
+  const cut = { groups, split: spelled && /^[\p{Script=Han}々〆ヶ]+$/u.test(target) };
+  if (!source || source.index !== ex.start || source.passage !== ex.passage ||
+      !calendarPlan?.valid || calendarPlan.byIndex?.length !== tokens.length) return cut;
+  const p = D.passages.find(row => row.id === source.passage);
+  if (!p?.tokens || p.rubySource === 'markup' || ex.rubySource === 'markup' ||
+      !tokens.every((token, i) => token === p.tokens[source.index + i])) return cut;
+  for (const { index, token } of readerRenderedTokens(p, glossaryCrossRefPlan(p))) {
+    const offset = index - source.index, last = token.readerSourceEnd - source.index;
+    // a compound the core dictionary proves (c); a run of katakana, joined in the reader as a plain name, stays as cut
+    if (!Number.isSafeInteger(last) || offset < 0 || last <= offset || last >= tokens.length || !token.c) continue;
+    const pieces = tokens.slice(offset, last + 1);
+    const own = spelled && offset === at && last === end && token.b === target && token.s === target;
+    if (!own && pieces.some((_, i) => hit(offset + i))) continue;
+    if (!token.r || !Array.isArray(token.f) || token.f.map(piece => piece?.t).join('') !== token.s ||
+        kataToHira(token.f.map(piece => piece?.r || piece?.t).join('')) !== kataToHira(token.r)) continue;
+    if (pieces.some((piece, i) => annotations.has(offset + i) || calendarPlan.byIndex[offset + i] ||
+        piece.rs === 'markup' || piece.seq != null || piece.sense != null)) continue;
+    if (pieces.map(piece => piece.s).join('') !== token.s ||
+        pieces.map(piece => piece.r || '').join('') !== token.r) continue;
+    groups.set(offset, token);
+    for (let i = offset + 1; i <= last; i += 1) groups.set(i, null);
+    if (own) cut.split = true;
+  }
+  if (cut.split && !groups.get(at)) groups.clear();
+  return cut;
 }
 
 function dictionaryAnsweredForm(form = '') {
@@ -3095,7 +3166,9 @@ function conjugations(word, pos) {
     if (!row) return null;
     const stem = word.slice(0, -1);
     const [a, i, e, o] = row;
-    const te = word.endsWith('行く') || word === '行く' ? `${stem}って` : stem + GODAN_TE[last];
+    // 行く takes って in kana too, ゆく takes いって (ゆって is 言う), and 問う keeps its う (問うて)
+    const te = /ゆく$/.test(word) ? `${word.slice(0, -2)}いって` : /(?:行く|いく)$/.test(word) || /v5k-s/.test(pos) ? `${stem}って`
+      : /[問訪乞請]う$/.test(word) || /v5u-s/.test(pos) ? `${stem}うて` : stem + GODAN_TE[last];
     return [
       ['ます形', 'polite', `${stem}${i}ます`],
       ['て形', 'te-form', te],
@@ -3149,6 +3222,8 @@ function conjugations(word, pos) {
 }
 
 function renderConjugation(sheet, word, pos) {
+  // a verb with forms of its own (ある, くれる, なさる, する) has no table rather than one with a wrong form in it
+  if (/(?:ある|有る|在る|ゆく)$/.test(word) || /v1-s|v5aru|v5r-i|v5uru|vs-i/.test(pos)) return;
   const rows = conjugations(word, pos);
   if (!rows) return;
   const formsLabel = withEn(el('p', 'eyebrow', '活用'), 'conjugation', 'en-inline');
@@ -3596,4 +3671,4 @@ function displayKunReading(reading) {
   return dot < 0 ? value : `${value.slice(0, dot)}（${value.slice(dot + 1)}）`;
 }
 
-export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, dictionaryFormHeadword, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, wordStandsAt, wordMayKeepSentence, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };
+export { sentenceReaderCut, wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, dictionaryFormHeadword, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, wordStandsAt, wordMayKeepSentence, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };

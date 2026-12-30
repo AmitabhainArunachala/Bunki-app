@@ -68,6 +68,17 @@ function element(tag) {
     addEventListener(event, listener) {
       this[event] = listener;
     },
+    removeEventListener(event, listener) {
+      if (this[event] === listener) delete this[event];
+    },
+    insertBefore(child, before) {
+      const position = this.children.indexOf(before);
+      assert.ok(position >= 0);
+      this.children.splice(position, 0, child);
+    },
+    scrollIntoView(options) {
+      this.scrolled = options;
+    },
     append(...children) {
       this.children.push(...children);
     },
@@ -82,10 +93,18 @@ function element(tag) {
     },
   };
 }
-const modules = new Function('document', bundle.outputFiles[0].text + '\nreturn runtime;')({
-  createElement: element,
-  createTextNode: (textContent) => ({ textContent }),
-});
+const modules = new Function(
+  'document',
+  'requestAnimationFrame',
+  bundle.outputFiles[0].text + '\nreturn runtime;',
+)(
+  {
+    createElement: element,
+    createTextNode: (textContent) => ({ textContent }),
+    createDocumentFragment: () => element('fragment'),
+  },
+  (callback) => Promise.resolve().then(callback),
+);
 const { assessmentV2Module: controller, assessmentLearningModule: learning, form, item } = modules;
 const scope = { accountId: 'account:pr9-start', learnerId: 'learner:pr9-start' };
 const exam = form([item('start-item', { subjects: ['word:train'] })], {
@@ -638,4 +657,373 @@ check('5,000 attempts on one retained form: a retake requires no new form', asyn
     await refusalNotices({ v: 2, assessmentLibraryV2 }, 'timed'),
     /this one can’t be added|この模試は追加できません/u,
   );
+});
+
+// Use the public author's links as the independent oracle. The written conversion renews
+// references and does not require the unreleased listening assets.
+async function reviewSheet() {
+  const { materializeWrittenReview } =
+    await import('../prototypes/corridor/tools/assessment/bank.mjs');
+  const input = JSON.parse(source('tools/assessment/authoring/n2-full-01/intent.json'));
+  const raw = input.formPayload;
+  const links = raw.items.flatMap((q) =>
+    (q.passageIds ?? q.passages.map((p) => p.id)).map((id) => [q.id, id]),
+  );
+  assert.deepEqual(
+    [
+      raw.items.length,
+      links.length,
+      new Set(links.map((r) => r[0])).size,
+      new Set(links.map((r) => r[1])).size,
+    ],
+    [107, 28, 26, 13],
+  );
+  const paper = await materializeWrittenReview(input);
+  assert.deepEqual(
+    paper.items.flatMap((q) => q.passages.map((p) => [q.id, p.id])),
+    links,
+  );
+  const pair = paper.items.find((q) => q.task === 'integrated-reading');
+  const options = {
+    scope,
+    attemptId: 'review',
+    clockSessionId: 'clock',
+    now: 1_700_100_000_000,
+    monotonicMs: 0,
+  };
+  let library = controller.startAssessmentV2(
+    controller.createAssessmentLibraryV2({ scope }),
+    paper,
+    {
+      ...options,
+      mode: 'timed',
+      priorExposure: 'unknown',
+      editorialAtStart: { status: 'unreviewed', policyVersion: null, decisionRevisionIds: [] },
+    },
+  );
+  const apply = (action) => {
+    library = controller.commandAssessmentV2(library, {
+      ...options,
+      expectedRevisionId: library.attempts[0].revisionId,
+      action,
+    });
+  };
+  apply({ kind: 'visit', itemId: pair.id });
+  const live = controller.selectAssessmentV2(library);
+  apply({
+    kind: 'answer',
+    itemId: pair.id,
+    response: { kind: 'selected', optionId: pair.response.answerOptionId },
+  });
+  apply({ kind: 'submit' });
+  const complete = controller.selectAssessmentV2(JSON.parse(JSON.stringify(library)), 'review');
+  return { raw, links, pair, live, complete };
+}
+
+function readText(node) {
+  return typeof node === 'string'
+    ? node
+    : (node.textContent ?? '') + (node.children ?? []).map(readText).join('');
+}
+function passagesIn(element) {
+  return element.children.filter((child) => child.className === 'exam-passage');
+}
+function reviewRoom(selected, extra = {}) {
+  const lookups = [];
+  const view = modules.assessmentViewModule.createAssessmentView({
+    english: () => true,
+    owned: () => true,
+    notice: () => null,
+    selection: () => selected,
+    followup: () => null,
+    pending: () => false,
+    remaining: (s) => s.remainingMs,
+    appendLookupText: (into, text, context) => {
+      lookups.push({ text, ...context });
+      into.append({ textContent: text });
+    },
+    ...extra,
+  });
+  const render = () => {
+    const main = element('main');
+    view.render(main);
+    return main;
+  };
+  const results = () => render().children.filter((c) => c.dataset?.examItem);
+  return { view, render, results, lookups };
+}
+function reveal(detail) {
+  detail.open = true;
+  detail.toggle?.();
+  return passagesIn(detail);
+}
+
+check(
+  'Passage review keeps all 28 links, both integrated pairs, answers and lookup ownership',
+  async () => {
+    const { raw, links, pair, live, complete } = await reviewSheet();
+    const timed = reviewRoom(live);
+    const active = timed.render().children.find((c) => c.className === 'exam-paper');
+    assert.equal(live.score, null);
+    assert(!Object.hasOwn(live.question.response, 'answerOptionId'));
+    assert(!Object.hasOwn(live.question, 'rationale'));
+    assert.equal(passagesIn(active).length, 2);
+    assert.equal(timed.lookups.length, 0);
+    let owned = true;
+    const { results, lookups } = reviewRoom(complete, { owned: () => owned });
+    const details = results();
+    assert.equal(details.length, 75);
+    assert(!lookups.some((x) => x.role === 'passage'));
+    const displayed = [];
+    let pairs = 0;
+    for (const d of details) {
+      const id = d.dataset.examItem;
+      const expected = links.filter((row) => row[0] === id).map((row) => row[1]);
+      assert.equal(passagesIn(d).length, 0);
+      const shown = reveal(d);
+      if (shown.length === 2) pairs++;
+      assert.equal(shown.length, expected.length, id);
+      for (const [i, section] of shown.entries()) {
+        const passage = raw.passages.find((p) => p.id === expected[i]);
+        const prompt = d.children.find((c) => c.className === 'exam-result-prompt');
+        assert(d.children.indexOf(section) < d.children.indexOf(prompt));
+        assert.equal(section.lang, 'ja');
+        assert.equal(readText(section.children[0]), passage.title);
+        assert.equal(readText(section.children.at(-1)), passage.text);
+        const context = lookups.find(
+          (x) => x.itemId === id && x.role === 'passage' && x.text === passage.text,
+        );
+        assert.equal(context.attemptId, complete.attempt.attemptId);
+        assert(context.admit() && (await context.beforeOpen()));
+        displayed.push([id, passage.id]);
+      }
+      const size = lookups.length;
+      d.open = false;
+      d.toggle?.();
+      assert.deepEqual(reveal(d), shown);
+      assert.equal(lookups.length, size);
+    }
+    assert.deepEqual(displayed, links);
+    assert.equal(pairs, 2);
+    owned = false;
+    const stale = lookups.find((x) => x.role === 'passage');
+    assert.equal(stale.admit(), false);
+    assert.equal(await stale.beforeOpen(), false);
+    const answer = pair.response.options.find((o) => o.id === pair.response.answerOptionId);
+    assert(
+      readText(details.find((d) => d.dataset.examItem === pair.id)).includes(
+        'Your answer: ' + answer.text,
+      ),
+    );
+  },
+);
+
+check('Passage review opens a linked pair before scrolling and keeps it on redraw', async () => {
+  const { complete, pair } = await reviewSheet();
+  const room = reviewRoom(complete);
+  room.view.open(complete.attempt.attemptId, pair.id);
+  const linked = () => room.results().find((d) => d.dataset.examItem === pair.id);
+  const d = linked();
+  assert(d.open);
+  assert.equal(passagesIn(d).length, 2);
+  await Promise.resolve();
+  assert.deepEqual(d.scrolled, { block: 'center' });
+  assert.equal(passagesIn(linked()).length, 2);
+});
+
+check(
+  'Passage review restores the printed current gap and passage labels on numbered papers',
+  async () => {
+    const { complete } = await reviewSheet();
+    const { results } = reviewRoom(complete, { machineCheckLabel: () => true });
+    const details = results();
+    for (let number = 50; number <= 54; number++) {
+      const [passage] = reveal(details[number - 1]);
+      assert.ok(passage, 'Passage missing for gap ' + number);
+      const body = passage.children.at(-1);
+      const boxes = body.children.filter((n) => n.className === 'exam-gap-box');
+      assert.deepEqual(boxes.map(readText), ['50', '51', '52', '53', '54']);
+      assert.deepEqual(boxes.filter((n) => n.dataset.current === 'true').map(readText), [
+        String(number),
+      ]);
+    }
+    assert.equal(readText(reveal(details[55])[0].children[0]), '（2）');
+    assert.equal(readText(reveal(details[65])[0].children[0]), '（3）');
+    const { paperSegments } = modules.assessmentViewModule;
+    assert.deepEqual(paperSegments('【50】'), [{ kind: 'target', text: '50' }]);
+    assert.deepEqual(paperSegments('（１）【言葉】', { gaps: new Map([[1, 50]]) }), [
+      { kind: 'box', n: 50 },
+      { kind: 'target', text: '言葉' },
+    ]);
+  },
+);
+
+check('Passage review refuses stale references without losing the second passage', async () => {
+  const { complete, pair } = await reviewSheet();
+  for (const change of [
+    { id: 'unknown' },
+    { revisionId: 'stale' },
+    { sha256: '0'.repeat(64) },
+    { kind: 'item' },
+  ]) {
+    const stale = JSON.parse(JSON.stringify(complete));
+    const q = stale.form.items.find((item) => item.id === pair.id);
+    Object.assign(q.passages[0], change);
+    assert.throws(() => controller.parseFormVersion(stale.form));
+    const detail = reviewRoom(stale)
+      .results()
+      .find((d) => d.dataset.examItem === pair.id);
+    const sections = reveal(detail);
+    assert.equal(sections.length, 1);
+    assert.equal(
+      readText(sections[0].children.at(-1)),
+      complete.form.passages.find((p) => p.id === pair.passages[1].id).text,
+    );
+  }
+});
+
+check(
+  'Passage review uses the printed text path for official papers without passage lookup',
+  async () => {
+    // A synthetic badge over public content exercises the official rendering path.
+    const { complete, pair } = await reviewSheet();
+    const room = reviewRoom(complete, {
+      officialEntry: () => ({ review: { label: '公開例' }, officialSections: [] }),
+    });
+    const detail = room.results().find((d) => d.dataset.examItem === pair.id);
+    const shown = reveal(detail);
+    assert.equal(shown.length, 2);
+    for (const [i, section] of shown.entries()) {
+      const passage = complete.form.passages.find((p) => p.id === pair.passages[i].id);
+      const body = section.children.at(-1);
+      assert.equal(body.children[0].tag, 'fragment');
+      assert.equal(readText(body), passage.text);
+    }
+    assert(!room.lookups.some((x) => x.role === 'passage'));
+  },
+);
+
+check(
+  'Passage review keeps manual openings across a redraw, even before toggle delivery',
+  async () => {
+    const { complete, pair } = await reviewSheet();
+    const room = reviewRoom(complete);
+    const results = room.results();
+    const d = results.find((item) => item.dataset.examItem === pair.id);
+    const another = results.find((item) => item !== d);
+    // The native open flag changes synchronously. A save can replace the result
+    // between that change and the deferred toggle notification.
+    d.open = true;
+    another.open = true;
+    const reopened = room.results();
+    const current = reopened.find((item) => item.dataset.examItem === pair.id);
+    assert(current.open, 'a late redraw closed the selected answer');
+    assert.equal(passagesIn(current).length, 2);
+    assert.equal(reopened.filter((item) => item.open).length, 2);
+    assert.equal(current.scrolled, undefined);
+    current.open = false;
+    const last = room.results();
+    assert.deepEqual(
+      last.filter((item) => item.open).map((item) => item.dataset.examItem),
+      [another.dataset.examItem],
+    );
+    assert.equal(passagesIn(last.find((item) => item.dataset.examItem === pair.id)).length, 0);
+  },
+);
+
+check(
+  'Passage review forgets manually opened answers on a different attempt and on leaving',
+  async () => {
+    const { complete, pair } = await reviewSheet();
+    let selected = complete;
+    const room = reviewRoom(complete, { selection: () => selected });
+    const current = () => room.results().find((item) => item.dataset.examItem === pair.id);
+    assert.equal(reveal(current()).length, 2);
+    assert.equal(passagesIn(current()).length, 2);
+    selected = { ...complete, attempt: { ...complete.attempt, attemptId: 'another' } };
+    assert(!current().open);
+    selected = complete;
+    assert(!current().open);
+    reveal(current());
+    room.view.open(complete.attempt.attemptId, null);
+    assert(!current().open);
+    reveal(current());
+    await room.view.suspend();
+    assert(!current().open);
+    reveal(current());
+    room.view.dispose();
+    assert(!current().open);
+  },
+);
+
+check('Received results redraw only the finished attempt that changed', async () => {
+  const body = fixtureDefinitions(source('corridor.js'), ['performAssessmentReconciliation']);
+  const { complete } = await reviewSheet();
+  const { attemptId } = complete.attempt;
+  const result = (id, digest) => ({
+    attemptId: id,
+    headResults: [{ payloadSha256: digest }],
+    projection: { tombstones: [] },
+  });
+  for (const [change, view, expectedDraws] of [
+    ['other attempt', 'mock', 0],
+    ['same result', 'mock', 0],
+    ['first confirmation', 'mock', 0],
+    ['another copy of this attempt', 'mock', 0],
+    ['deletion', 'mock', 1],
+    ['revised locally', 'mock', 1],
+    ['missing locally', 'mock', 1],
+    ['history', 'mock', 1],
+    ['tray', 'tray', 1],
+    ['shelf', 'shelf', 0],
+  ]) {
+    let selected = complete;
+    let received = change === 'first confirmation' ? [] : [result(attemptId, 'original')];
+    const room = reviewRoom(complete, { selection: () => selected, received: () => received });
+    const main = room.render();
+    main.isConnected = change !== 'history';
+    let draws = 0,
+      commits = 0;
+    const recordApp = {
+      current: () => ({
+        status: 'active',
+        snapshot: { assessmentReconciliation: { state: 'pending' } },
+      }),
+      async reconcileReceivedAssessments() {
+        commits++;
+        received = [result(attemptId, 'original')];
+        if (change === 'other attempt') received.push(result('other', 'new'));
+        if (change === 'another copy of this attempt') received = [result(attemptId, 'different')];
+        // corridor.js leaves a finished attempt deleted elsewhere out of the selection
+        if (change === 'deletion') received[0].projection.tombstones.push('deleted');
+        if (change === 'deletion' || change === 'missing locally') selected = null;
+        if (change === 'revised locally')
+          selected = { ...complete, attempt: { ...complete.attempt, revisionId: 'changed' } };
+        return { status: 'active' };
+      },
+    };
+    const host = {
+      recordApp,
+      recordEpoch: 1,
+      recordWritable: () => true,
+      assessmentReceivedModule: {},
+      assessmentReconcilePending: false,
+      assessmentReconcileLast: 0,
+      assessmentRoom: room.view,
+      loadAssessmentCatalog: async () => ({}),
+      practiceIdentity: () => 'fixture',
+      S: { view },
+      render: () => {
+        draws++;
+      },
+      document: { querySelector: () => (main.isConnected ? main : null) },
+    };
+    const reconcile = new Function(
+      ...Object.keys(host),
+      body + '\nreturn performAssessmentReconciliation;',
+    )(...Object.values(host));
+    assert.equal(await reconcile(), true, change);
+    assert.equal(commits, 1, change);
+    assert.equal(draws, expectedDraws, change);
+  }
 });

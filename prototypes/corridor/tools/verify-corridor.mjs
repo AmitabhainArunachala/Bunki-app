@@ -22,6 +22,7 @@
 
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfTools } from './shelf-tools-support.mjs';
+import { installPaintedHubProbe } from './painted-hub-probe.mjs';
 import { cardSeat, pageAtRest, roomsBesideWord, wordKeptItsPlace } from './word-seat-support.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -196,8 +197,30 @@ async function openRecord(page) {
   if (await page.locator('#today-record:not([open])').count()) await page.locator('#today-record > summary').click();
 }
 
+// A static release has no synthesis route. Exercise both the static page and
+// the same host contract as a voice-enabled install, without making audio.
+async function advertisedVoice(page, base) {
+  const config = `${base}/api/voice-route.json`, audio = `${base}/v1/audio/**`;
+  let reads = 0, requests = 0;
+  const announce = route => {
+    reads++;
+    return route.fulfill({ json: { schemaVersion: 1, voice: true } });
+  };
+  const refuse = route => {
+    requests++;
+    return route.fulfill({ status: 503, json: { error: 'voice-unavailable', reason: 'no-balance' } });
+  };
+  await page.route(config, announce);
+  await page.route(audio, refuse);
+  return async () => {
+    await page.unroute(config, announce);
+    await page.unroute(audio, refuse);
+    return { reads, requests };
+  };
+}
+
 async function checkSheetKeyboard(page, name) {
-  const expected = ['sheet-back', 'sheet-gate', 'sheet-search', 'sheet-take', 'sheet-close'];
+  const expected = ['sheet-back', 'sheet-home', 'sheet-gate', 'sheet-search', 'sheet-take', 'sheet-close'];
   await page.locator('#sheet-back').focus();
   const actual = [];
   for (let i = 0; i < expected.length; i++) {
@@ -1116,15 +1139,40 @@ async function main() {
     dragAfter && dragMoved > 60 && Math.abs(dragAfter.mean - dragBefore.mean) < dragBefore.mean * 0.35,
     `centre moved ${dragMoved.toFixed(0)}px; mean tether ${dragBefore.mean.toFixed(0)} → ${dragAfter.mean.toFixed(0)}px`);
   await shoot(page, shotsDir, '18-bloom-relief-drag');
-  await btouch('touchStart', [[330, 770]]);
+  // Read now occupies the old fixed coordinate. Find water on this frame, beyond the
+  // constellation's 44px near-miss radius. Also verify the actual trusted event owner.
+  const water = await page.evaluate(() => {
+    const sky = document.querySelector('#drift-layer.active #sky');
+    const blocked = '.word,.glyph,.part,#card,#radoc,#lvl,.scale-star,[data-drift-chrome]';
+    const isWater = node => !!node && sky?.contains(node) && !node.closest(blocked);
+    const centres = [...sky.querySelectorAll('.word.bctr,.word.bsat')].map(node => {
+      const r = node.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    if (!sky.querySelector('.word.bctr') || !sky.querySelector('.word.bsat')) return null;
+    let best = null;
+    for (let y = 120; y < innerHeight - 24; y += 24) for (let x = 24; x < innerWidth - 24; x += 24) {
+      const distance = Math.min(...centres.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
+      if (distance < 60 || distance <= (best?.distance || 0)) continue;
+      if ([[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].every(([dx, dy]) =>
+        isWater(document.elementFromPoint(x + dx, y + dy)))) best = { x, y, distance };
+    }
+    if (best) document.addEventListener('pointerdown', event => {
+      window.__bloomWaterTap = event.isTrusted && event.pointerType === 'touch' && isWater(event.target);
+    }, { capture: true, once: true });
+    return best;
+  });
+  if (!water) throw new Error('No exposed sky water beyond the constellation');
+  await btouch('touchStart', [[water.x, water.y]]);
   await page.waitForTimeout(60);
   await btouch('touchEnd', []);
   await bloomCdp.detach();
   await page.waitForTimeout(600);
   const bloomCleared = await page.evaluate(
-    `!document.querySelector('#drift-layer .word.bctr') && document.querySelectorAll('#drift-layer .word.bsat').length === 0`,
+    `window.__bloomWaterTap === true && !!document.querySelector('#drift-layer.active') &&
+      !document.querySelector('#drift-layer .word.bctr') && document.querySelectorAll('#drift-layer .word.bsat').length === 0`,
   );
-  check('bloom · a water tap releases the constellation', bloomCleared, 'relief classes cleared');
+  check('bloom · a water tap releases the constellation', bloomCleared, JSON.stringify({ water, bloomCleared }));
 
   // ---------------------------------------------------------- step 1 arrive
   console.log('\n— step 1 · arrive');
@@ -1355,6 +1403,11 @@ async function main() {
       hiddenRt: r.querySelectorAll('rt.hidden-rt').length,
       spacing: r.className,
       text: r.innerText.slice(0, 40),
+      opening: [...r.querySelectorAll('.tok[data-index]')].filter(n => Number(n.dataset.index) < 23).map(node => {
+        const copy = node.cloneNode(true);
+        copy.querySelectorAll('rt,rp,.tok-state').forEach(n => n.remove());
+        return copy.textContent;
+      }).join(''),
     };
   })()`);
   const baseline = await dialProbe();
@@ -1377,9 +1430,13 @@ async function main() {
   const joyo = await dialProbe();
   await chooseDial(page, 'kanji', 2);
   const allKana = await dialProbe();
+  // The date has a single unsplittable reading. Its source digits and counters stay
+  // together. Require the exact date and check all the surrounding prose through 会議で、.
+  const date = '2005年7月14日、';
   check('dial · kanji alone changes the script',
-    allKana.text !== baseline.text && /^[^一-鿌]*$/.test(allKana.text.replace(/[、。「」]/g, '')),
-    `"${baseline.text.slice(0, 14)}" → "${allKana.text.slice(0, 14)}"`);
+    allKana.text !== baseline.text && baseline.opening === date + '南アフリカ共和国ダーバンで開催中の第29回世界遺産会議で、' &&
+      allKana.opening === date + 'みなみアフリカきょうわこくダーバンでかいさいちゅうのだい29かいせかいいさんかいぎで、',
+    `"${baseline.opening}" → "${allKana.opening}"`);
   await shoot(page, shotsDir, '02c-dials-all-kana');
   report.dials = { baseline, noFuri, spaced, joyo, allKana };
 
@@ -1608,22 +1665,33 @@ async function main() {
   await page.evaluate('window.scrollTo(0, 0)');
   await page.locator('[data-dial="furigana:2"]').dispatchEvent('click');
   await page.waitForTimeout(150);
-  const alwaysWord = page.locator('#reader .tok.content').first();
-  const alwaysRung = () => alwaysWord.evaluate((n) => ({ rung: n.dataset.ladderRung ?? null, stage: !!document.getElementById('mini'),
-    english: !!n.querySelector(':scope > .tok-en .tok-en-text'), readings: n.querySelectorAll('rt:not(.hidden-rt)').length }));
-  await tap(page, '#reader .tok.content', 0);
-  await page.waitForFunction((n) => !!n.dataset.ladderRung || !!document.getElementById('mini'), await alwaysWord.elementHandle(), { timeout: 8000 });
-  const alwaysFirst = await alwaysRung();
-  if (alwaysFirst.rung === 'gloss') {
-    await tap(page, '#reader .tok.content', 0);
-    await page.waitForSelector('#mini .mini-word');
+  // Calendar members deliberately have no individual gloss. Exercise the complete
+  // ordinary ladder on 開催, then check the original 年 lookup and its full entry too.
+  const lexical = '#reader .tok.content[data-index="12"][data-word="開催"]';
+  const alwaysWord = page.locator(lexical);
+  const rung = n => ({ rung: n.dataset.ladderRung ?? null, stage: !!document.getElementById('mini'),
+    english: !!n.querySelector(':scope > .tok-en .tok-en-text'), readings: n.querySelectorAll('rt:not(.hidden-rt)').length });
+  await tap(page, lexical);
+  await page.waitForFunction(n => !!n.dataset.ladderRung || !!document.getElementById('mini'), await alwaysWord.elementHandle(), { timeout: 8000 });
+  const alwaysFirst = await alwaysWord.evaluate(rung);
+  await tap(page, lexical);
+  await page.waitForSelector('#mini .mini-word');
+  const alwaysSecond = await alwaysWord.evaluate(rung);
+  await tap(page, lexical);
+  await page.waitForSelector('#sheet[data-node="word:開催"]');
+  await waitForFiniteMotion(page, '#sheet');
+  await tap(page, '#sheet-close');
+  await page.waitForSelector('#sheet', { state: 'detached' });
+  if (await page.locator('#mini').count()) {
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#mini', { state: 'detached' });
   }
-  const alwaysSecond = await alwaysRung();
-  if (alwaysSecond.rung === 'stage') {
-    await page.waitForTimeout(120);
-    await tap(page, '#reader .tok.content', 0);
-  }
-  await page.waitForSelector('#sheet[data-node^="word:"]');
+  const year = '#reader .tok.content[data-index="1"][data-word="年"]';
+  await tap(page, year);
+  await page.waitForSelector('#mini .mini-word');
+  const dateRung = await page.locator(year).evaluate(rung);
+  await tap(page, year);
+  await page.waitForSelector('#sheet[data-node="word:年"]');
   // G1 (2026-10-16): the page arrives by a 320 ms match cut and takes data that lands meanwhile once the cut ends, so
   // its complete senses are read when its "Opening complete senses…" line has gone, not at a fixed 200 ms
   await page.waitForFunction(() => !document.querySelector('#sheet .dictionary-opening'), null, { timeout: 8000 }).catch(() => {});
@@ -1646,10 +1714,11 @@ async function main() {
   // Ladder (John, 10-19, a spec change): it named two activations (the stage, then the page); now the English, the stage,
   // then the page, each rung observed
   check('grammar · with always-on readings, the English, the stage, then the page take three activations',
-    alwaysFirst.rung === 'gloss' && alwaysFirst.english && !alwaysFirst.stage &&
+    alwaysFirst.rung === 'gloss' && alwaysFirst.english && !alwaysFirst.stage && alwaysFirst.readings > 0 &&
       alwaysSecond.rung === 'stage' && alwaysSecond.stage && alwaysSecond.english &&
-      panel.headword.length > 0 && (panel.reading.length > 0 || panel.gloss.length > 0),
-    `${panel.headword}（${panel.reading}） · first ${JSON.stringify(alwaysFirst)} · second ${JSON.stringify(alwaysSecond)}`);
+      dateRung.rung === 'stage' && dateRung.stage && !dateRung.english &&
+      panel.headword === '年' && (panel.reading.length > 0 || panel.gloss.length > 0),
+    `${panel.headword}（${panel.reading}） · first ${JSON.stringify(alwaysFirst)} · second ${JSON.stringify(alwaysSecond)} · date ${JSON.stringify(dateRung)}`);
   check('the sheet carries its own back and close', panel.hasBack && panel.hasClose,
     `back=${panel.hasBack} close=${panel.hasClose}`);
   check('the entry offers a hop into each kanji', panel.kanjiRows.length > 0,
@@ -2332,16 +2401,24 @@ async function main() {
   check('ひとこと · a reload later the note still stands in the tray', noteBack === true,
     `rendered after reload: ${noteBack}`);
 
-  // ---------------- TENOHIRA · 聞く — the reader's interim voice door
-  // Headless Chromium ships no Japanese voice, so the probe convicts the
-  // door's PRESENCE, its honest 仮の声 label, and the graceful no-voice
-  // path — the sound itself is judged by ears, not by this suite.
+  // ---------------- TENOHIRA · 聞く — one control only where the voice can answer
   await open('?entry=shelf');
   await tap(page, FIRST_TEXT);
-  // 4f324b65e adds live narration to unrecorded articles. Check the shipped control first,
-  // then independently test the no-layer fallback on the same unrecorded article.
+  await settleReader(page);
+  const shipped = await page.evaluate(() => ({
+    pending: !!document.querySelector('.listen-row.is-pending[hidden]'),
+    controls: document.querySelectorAll('#listen-open, #listen-toggle, #listen-voice, #listen-note, .listen-row button').length,
+  }));
+  const readerVoice = await advertisedVoice(page, base);
+  await open('?entry=shelf');
+  await tap(page, FIRST_TEXT);
   await page.waitForSelector('#listen-open');
-  check('reader · the voice layer offers a single listen control', await page.locator('#listen-open:visible').count() === 1);
+  const mark = await page.locator('#listen-open:visible:enabled[aria-expanded="false"]').count();
+  const hosted = await readerVoice();
+  check('reader · the voice layer offers a single listen control',
+    shipped.pending && shipped.controls === 0 && hosted.reads === 1 && hosted.requests === 0 &&
+      mark === 1 && await page.locator('#listen-open').count() === 1, JSON.stringify({ shipped, hosted, mark }));
+  // Independently test the no-layer fallback on the same unrecorded article.
   const fallbackContext = await browser.newContext(contextOptions);
   await silenceBrowserAudio(fallbackContext);
   await fallbackContext.addInitScript(() => { localStorage.setItem('kairo-word-ladder-demo-v1', '1'); });
@@ -3355,6 +3432,9 @@ async function main() {
   // must carry living sentences (chosen context via its article's async
   // load, or bank via its shard)
   await tap(page, '#back');
+  const cardVoice = await advertisedVoice(page, base);
+  await open('?entry=shelf');
+  await waitForAppRecord(page, r => r.taken.some(t => t.id === sentenceCard.id && t.ctx?.scope === 'sent'));
   await openToday(page);
   if (!Number.isFinite(sentenceCard.started)) {
     const key = `word:${sentenceCard.id}`;
@@ -3390,7 +3470,8 @@ async function main() {
       lines: document.querySelectorAll('.review-example, .review-cloze').length,
       live: document.querySelectorAll('.review-example .sentence-tok, .review-cloze .sentence-tok').length,
       word: document.querySelector('.review-front')?.textContent ?? '',
-      say: !!document.querySelector('#card-say'),
+      say: document.querySelectorAll('#card-say').length === 1 &&
+        !!document.querySelector('#card-say:enabled[aria-describedby="card-say-note"]')?.dataset.voiceText,
     }))()`);
     if (answerFace.lines >= 1) break;
     await page.evaluate(`document.querySelector('.grade.g-good')?.click()`);
@@ -3399,8 +3480,10 @@ async function main() {
   check('the answer face carries living sentences behind its named fold — never a bare word where the corpus holds any',
     answerFace.lines >= 1 && answerFace.live >= 1,
     `“${answerFace.word.trim()}” · ${answerFace.lines} sentence lines · ${answerFace.live} live tokens`);
+  const answerVoice = await cardVoice();
   check('TENOHIRA v2 · every answer face holds the 音 voice door (operator, 2026-08-20)',
-    answerFace.say === true, `card-say present on “${answerFace.word.trim()}”`);
+    answerFace.say === true && answerVoice.reads === 1 && answerVoice.requests === 0,
+    JSON.stringify({ word: answerFace.word.trim(), say: answerFace.say, answerVoice }));
   await waitForFiniteMotion(page, '.review-face');
   await waitForFiniteMotion(page, '.grade-row');
   check('answer-face capture waits for legible settled ink', await page.evaluate(() => {
@@ -4531,23 +4614,7 @@ async function main() {
   const diveContext = await browser.newContext(contextOptions);
   await silenceBrowserAudio(diveContext);
   await diveContext.addInitScript(() => { localStorage.setItem('kairo-word-ladder-demo-v1', '1'); });
-  await diveContext.addInitScript(() => {
-    window.__r3bHubs = [];
-    const symbols = new WeakMap(), proto = window.CanvasRenderingContext2D.prototype;
-    const fillText = proto.fillText, drawImage = proto.drawImage;
-    proto.fillText = function (text, ...args) {
-      if (this.canvas.width === 96 && this.canvas.height === 96) symbols.set(this.canvas, String(text));
-      return fillText.call(this, text, ...args);
-    };
-    proto.drawImage = function (...args) {
-      if (this.canvas.id === 'fx' && args.length === 5 && args[0] instanceof window.HTMLCanvasElement &&
-          args[0].width === 96 && args[0].height === 96) {
-        window.__r3bHubs.push({ label: symbols.get(args[0]), x: args[1] + args[3] / 2, y: args[2] + args[4] / 2, at: performance.now() });
-        if (window.__r3bHubs.length > 1200) window.__r3bHubs.splice(0, 600);
-      }
-      return drawImage.apply(this, args);
-    };
-  });
+  await diveContext.addInitScript(installPaintedHubProbe);
   try {
     const divePage = await diveContext.newPage();
     divePage.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
@@ -4563,7 +4630,7 @@ async function main() {
       const now = performance.now(), seen = new Set(), options = [];
       const rects = [...document.querySelectorAll('#drift-layer .word,#drift-layer .glyph,#drift-layer .part')]
         .map(n => n.getBoundingClientRect());
-      for (const h of window.__r3bHubs.slice().reverse()) {
+      for (const h of window.__paintedDriftHubs.slice().reverse()) {
         if (now - h.at >= 220 || !h.label || seen.has(h.label)) continue;
         seen.add(h.label);
         // Same visible hub-body samples as verify-drift-hunt, all within its
@@ -4571,7 +4638,7 @@ async function main() {
         // from choosing a nearby word; the delivered target is asserted below.
         for (const [dx, dy] of [[0,0],[24,0],[-24,0],[0,-24],[0,24],[17,-17],[-17,-17],[17,17],[-17,17]]) {
           const x = h.x + dx, y = h.y + dy, hit = document.elementFromPoint(x, y);
-          if (x < 52 || x > 338 || y < 170 || y > 690 ||
+          if (x < 52 || x > 338 || y < 170 || y > 690 || hit?.id !== 'sky' ||
               hit?.closest('.word,.glyph,.part,#lvl,#theme,.drift-door,#ginga-symbol,#ginga-theme-seal,#chrome,.nav-bar')) continue;
           const clearance = Math.min(...rects.map(r => Math.hypot(Math.max(r.left-x, 0, x-r.right), Math.max(r.top-y, 0, y-r.bottom))));
           options.push({ ...h, canvas: { x: h.x, y: h.y }, x, y, dx, dy, clearance });
@@ -4628,12 +4695,12 @@ async function main() {
     await divePage.evaluate(() => {
       window.__r3bPointer = null;
       addEventListener('pointerdown', event => { window.__r3bPointer = {
-        trusted: event.isTrusted, type: event.pointerType, node: event.target.closest('.word,.glyph,.part')?.className ?? null,
+        trusted: event.isTrusted, type: event.pointerType, target: event.target.id, node: event.target.closest('.word,.glyph,.part')?.className ?? null,
       }; }, { capture: true, once: true });
     });
     await r3bTouch(point, divePage);
     const actual = await divePage.evaluate(() => window.__r3bPointer);
-    assert(actual?.trusted && actual.type === 'touch' && !actual.node, `Native canvas hub target: ${JSON.stringify(actual)}`);
+    assert(actual?.trusted && actual.type === 'touch' && actual.target === 'sky' && !actual.node, `Native canvas hub target: ${JSON.stringify(actual)}`);
     await divePage.waitForFunction(label => document.body.classList.contains('drift-dived') &&
       document.getElementById('depth')?.textContent === label, point.label, { timeout: 5000 });
     const dived = await r3bState(divePage);
@@ -4802,7 +4869,10 @@ async function main() {
       paramsAfter.basedOnReviews === 500 &&
       String(paramsAfter.source).startsWith(candidateR3D.parameterSetId),
     `custom=${paramsAfter.custom} · basedOnReviews=${paramsAfter.basedOnReviews} · ${paramsAfter.source}`);
-  await openToday(page);
+  await openRecord(page);
+  if (await detail.count()) await detail.click();
+  if (!(await page.locator('#srs-prefs').isVisible())) await page.locator('#srs-prefs-toggle').click();
+  const fitted = await page.locator('#srs-prefs').innerText();
   await page.waitForSelector('.tray-line');
   await page.locator('.tray-line').first().click();
   await page.waitForSelector('#sheet');
@@ -4814,8 +4884,9 @@ async function main() {
     `[...document.querySelectorAll('#sheet p.card-kind')].map((n) => n.textContent).find((t) => t.includes('FSRS-6')) ?? ''`,
   );
   check('R3-D · the entry footer says the truth about the weights in force',
-    footerR3D.includes('FSRS-6') && footerR3D.includes('tuned from your record'),
-    JSON.stringify(footerR3D));
+    footerR3D.endsWith(' — FSRS-6') &&
+      (fitted.includes('Fitted to your own 500 reviews') || fitted.includes('自分の復習500回に合わせています')),
+    JSON.stringify({ footer: footerR3D, pace: fitted }));
   await shoot(page, shotsDir, '22-r3d-fitted-params');
   // a malformed parameter file is refused AT THE DOOR: told once, store kept
   const badDirR3D = mkdtempSync(join(EVIDENCE_DIR, 'r3d-bad-'));
@@ -4979,9 +5050,8 @@ async function main() {
     JSON.stringify(trail.lines));
   check('R4-C · the last row is said in the learner’s own terms',
     /(全項目をひらいた|opened the full entry)/.test(trail.lines[1] || ''), trail.lines[1] || '');
-  check('R4-C · practice is counted as evidence and named as evidence, never mastery',
-    /(稽古 2回|2 practice records)/.test(trail.lines[2] || '') &&
-      /(習熟ではない|evidence, not mastery)/.test(trail.lines[2] || ''),
+  check('R4-C · practice is counted, and called no more than practice',
+    /(稽古 2回|2 practice records)/.test(trail.lines[2] || '') && !/(習熟|習得|master)/i.test(trail.lines[2] || ''),
     trail.lines[2] || 'no practice line');
   const trailWordsOnly = await evaluateAppRecord(page, `(() => {
     const e = record;
