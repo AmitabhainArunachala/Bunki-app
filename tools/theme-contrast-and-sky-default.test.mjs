@@ -390,19 +390,24 @@ describe('Read dateline, search reading and word web on painted surfaces', () =>
     const mismatches = [];
     for (const [theme, pixel] of Object.entries(samples)) {
       const t = parseThemeTokens(theme);
-      const prefix =
-        "html[data-live-depth='1'][data-theme='" + theme + "'] #shelf-body .shelf-dateline";
-      // 墨 prints the shade into the head of its sky; the other looks lay it under the line alone
+      // 墨 prints the shade into the head of its sky; 漆, 金 and 浪 into the head of the page; 白雨 needs none
       const at =
         theme === 'sumi'
           ? "[data-theme='sumi']:not(#\\#)[data-room='shelf'] body[data-view='shelf']::before"
-          : prefix;
-      const rule = depthCss.split(at + ' {')[1]?.split('}')[0] ?? '';
-      const shade = Number(rule.match(/--date-shade: (\d+)%/u)?.[1] ?? 0);
+          : "html[data-live-depth='1'][data-theme='" + theme + "']";
+      const rule =
+        depthCss
+          .split(at + ' {')
+          .slice(1)
+          .find((text) => text.split('}')[0].includes('--date-shade')) ?? '';
+      const shade = Number(rule.split('}')[0].match(/--date-shade: (\d+)%/u)?.[1] ?? 0);
+      const fullInk = depthCss.match(
+        /:is\(([^)]*)\) #shelf-body \.shelf-dateline \{ color: var\(--ink\); \}/u,
+      )?.[1];
       const ink =
         theme === 'sumi'
           ? hexToRgb('#fbf8f1')
-          : rule.includes('color: var(--ink)')
+          : fullInk?.includes("[data-theme='" + theme + "']")
             ? t['--ink']
             : t['--ink-2'];
       const ratio = contrastRatio(ink, mixSrgb(t['--zen-stage-deep'], shade, hexToRgb(pixel)));
@@ -411,7 +416,7 @@ describe('Read dateline, search reading and word web on painted surfaces', () =>
     assert.deepEqual(mismatches, []);
     assert.match(
       depthCss,
-      /\.shelf-dateline::before\s*\{[^}]*color-mix\(in srgb, var\(--zen-stage-deep\) var\(--date-shade\), transparent\)/u,
+      /:is\(\[data-theme='rokusho'\], \[data-theme='yoru'\], \[data-theme='nami'\]\)\[data-room='shelf'\] body\[data-view='shelf'\] #app > main::before\s*\{[^}]*color-mix\(in srgb, var\(--zen-stage-deep\) var\(--date-shade\), transparent\)/u,
     );
   });
   test('the reading above the search results keeps its red and clears its row', () => {

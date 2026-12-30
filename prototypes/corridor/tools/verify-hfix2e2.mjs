@@ -18,7 +18,7 @@
  *         0.05 and 0.95 on ≥ 3 frames, never rising, its box gone by 400 ms); the line never moves while it fades (every
  *         other word of its paragraph within 0.5 px, its overhang kept) and comes back to the fresh layout; the reveal
  *         stands at once (its first frame at full opacity), as on the base; at rest after a fold the document is 320 wide at
- *         320 (fresh, revealed and folded; revealed at 390 then folded at 320; folded at 390 then shown at 320); the 599
+ *         320 (fresh, revealed and folded; revealed at 390 then folded at 320; folded at 390 then shown at 320); the 588
  *         token press regions of 知床 at 320 are the base's, before and after a fold; the fold writes nothing to the record
  *         (the whole native snapshot, not one field stripped, with the scroll captured on both sides of Escape); under
  *         reduced motion the conceal stays instant. Run only at a 1-minute load of 20 or less (recorded).
@@ -91,7 +91,9 @@ const identity = JSON.parse(readFileSync(join(process.env.KAIRO_SITE_DIR, 'build
 const load = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
-const STORY = 'wikinews:1403'; // 知床: 17 paragraphs, the long article the X-13 walk and G6's 599 press regions are taken on
+const STORY = 'wikinews:1403'; // 知床: 17 paragraphs, the long article the X-13 walk and G6's press regions are taken on
+// 599 until 10 November; then the reader joined the words its tokenizer had cut (共|和国 → 共和国, 委員|会 → 委員会): 588
+const PRESS_REGIONS = 588;
 
 /* ---------------------------------------------------------------- what the base serves, and the controls */
 const FILES = { 'editorial.css': 'prototypes/corridor/editorial.css', 'corridor.js': 'prototypes/corridor/corridor.js' };
@@ -708,8 +710,8 @@ async function g61() {
     return orders;
   });
 
-  // G6's 599 press regions of 知床 at 320: this build's are the base's, fresh, and again after a reading is raised and folded
-  await row(`G61.press · ${engine} 320×568 · the 599 press regions of 知床 are the base's, and the same again after a fold`, 'G61', async () => {
+  // G6's press regions of 知床 at 320: this build's are the base's, fresh, and again after a reading is raised and folded
+  await row(`G61.press · ${engine} 320×568 · the ${PRESS_REGIONS} press regions of 知床 are the base's, and the same again after a fold`, 'G61', async () => {
     const regions = {};
     for (const [side, bytes] of [['base', 'base'], ['build', BYTES]]) {
       const { context, page, errors } = await session({ width: 320, height: 568, device: phone ? PHONE : MAC, bytes });
@@ -736,7 +738,7 @@ async function g61() {
     const differ = (a, b) => a.map((r, k) => (JSON.stringify(r) === JSON.stringify(b[k]) ? null : { a: r, b: b[k] })).filter(Boolean);
     const fresh = differ(base.fresh, build.fresh), folded = differ(build.fresh, build.folded || []);
     const detail = { count: build.fresh.length, base: base.fresh.length, freshDiffer: fresh.length, foldedDiffer: folded.length, firstDiffer: [...fresh, ...folded].slice(0, 3) };
-    assert.equal(build.fresh.length, 599, `599 press regions: ${JSON.stringify(detail)}`);
+    assert.equal(build.fresh.length, PRESS_REGIONS, `${PRESS_REGIONS} press regions: ${JSON.stringify(detail)}`);
     assert.equal(base.fresh.length, build.fresh.length, 'as many as the base');
     assert.equal(fresh.length, 0, `fresh, every one is the base's: ${JSON.stringify(detail)}`);
     assert.equal(folded.length, 0, `after a fold, every one is where it was: ${JSON.stringify(detail)}`);

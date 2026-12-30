@@ -60,10 +60,15 @@ const recordImports = new Map([
   // HOOKS r8 rev 3.2 §7: the journey's lifecycle, switched by JOURNEY_WRITES
   ['./journey-lifecycle.mjs', 'journeyLifecycle'],
 ]);
-// Device-local stores outside the portable record. Backup adoption refuses while one holds learner activity, so the
-// single file carries the store its check opens (the collections stay hidden in the standalone; the check does not).
+// Device-local stores outside the portable record, which modules/device-copy.mjs opens. Backup adoption refuses while one
+// holds learner activity, and a backup may bring collections with it, so the single file carries their store, their checks
+// and their way of joining two histories (the collections stay hidden in the standalone; a backup does not lose them).
 const deviceStoreImports = new Map([
   ['./decks/personal/store.mjs', 'personalStore'],
+  ['./decks/personal/schema.mjs', 'personalSchema'],
+  ['./decks/personal/engine.mjs', 'personalEngine'],
+  ['./decks/personal/enrichment.mjs', 'personalEnrichment'],
+  ['./shared-study-storage.mjs', 'sharedStudyStorage'],
 ]);
 
 const STANDALONE_BUNDLES = {
@@ -1001,7 +1006,7 @@ async function runCli(argv) {
             if (resolve(loadArgs.path) !== corridorEntryAbs) return null;
             let source = readFileSync(corridorEntryAbs, 'utf8');
             assert(source.includes('window.__KAIRO_SHELF_ART_URL__'), 'Standalone shelf art requires the application asset URL hook');
-            for (const [specifier, name] of [...recordImports, ...assessmentImports, ...deviceStoreImports]) {
+            for (const [specifier, name] of [...recordImports, ...assessmentImports]) {
               const original = `import('${specifier}')`;
               assert.equal(source.split(original).length - 1, 1, `Standalone runtime import changed: ${specifier}`);
               source = source.replace(original, `import(window.__KAIRO_RECORD_RUNTIME_URL__).then(module => module.${name})`);
@@ -1014,6 +1019,16 @@ async function runCli(argv) {
             assert.equal(source.split("import('./corridor-ink.js')").length - 1, 1, 'Standalone writing import changed');
             source = source.replace("import('./corridor-ink.js')", 'import(window.__KAIRO_INK_URL__)');
             return { contents: source, loader: 'js', resolveDir: CORRIDOR };
+          });
+          pluginBuild.onLoad({ filter: /device-copy\.mjs$/ }, (loadArgs) => {
+            let source = readFileSync(loadArgs.path, 'utf8');
+            for (const [specifier, name] of deviceStoreImports) {
+              const original = `import('.${specifier}')`;
+              assert(source.includes(original), `Standalone device store import changed: ${specifier}`);
+              source = source.replaceAll(original, `import(window.__KAIRO_RECORD_RUNTIME_URL__).then(module => module.${name})`);
+            }
+            assert(!/import\('\./u.test(source), 'Standalone device store gained an import this file does not carry');
+            return { contents: source, loader: 'js', resolveDir: dirname(loadArgs.path) };
           });
           // The stroke player paints with the brush this file carries. The AnimCJK outlines stay with the served build, so
           // here no character is approved for them and the approval list is never asked for: every glyph is drawn from KanjiVG.

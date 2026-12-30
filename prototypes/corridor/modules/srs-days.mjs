@@ -153,3 +153,27 @@ export function decideReview(evidence, record, { now, dayEnd = endOfStudyDay(now
   const card = record && { ...record, due: moved(record.due, by), last_review: moved(record.last_review, by) };
   return core.decideReview(evidence, card, { ...rest, now: studyClock(now), dayEnd: dayEnd + by });
 }
+
+/* ---- two records of one deck, from two devices or two days */
+export const LOG_KEPT = 5000; // as many answers as a deck's log keeps
+const answered = (card) => Date.parse(card?.last_review) || 0;
+const rowsOf = ({ log }) => (Array.isArray(log) ? log : []).map((row) => JSON.stringify(row));
+/** the same card as it was, or answered further since: begun at the same instant, more answers, a last one no earlier. It
+ * may be the same instant, for a clock that went back is held at the answer before (reviewInstant). A damaged record holds
+ * nothing to lose. */
+const cardGoesOn = (now, was) => !was || (!!now && (!was.introducedAt || now.introducedAt === was.introducedAt) &&
+  answered(now) >= answered(was) && (now.reps > was.reps || (answered(now) === answered(was) && now.reps === was.reps)));
+/** of a card that goes on so: whether it alone shows that no answer is missing. It was not answered since, or that one had
+ * only the answer it began with. */
+const cardIsWhole = (now, was) => !(was?.reps > 0) || now.reps === was.reps || (was.reps === 1 && !!was.introducedAt);
+/** Whether one record of a deck ({ cards, log }) goes on from another, so that every answer of that one is in this one.
+ * 'yes'; 'no'; or 'unsure' where nothing can tell it from two devices that went on apart from one shared beginning: in a
+ * deck that keeps no log, and where a full log has let go of every row the two may share. */
+export function goesOnFrom(now, was) {
+  if (!Object.entries(was.cards).every(([id, card]) => cardGoesOn(now.cards[id], card))) return 'no';
+  const [mine, theirs] = [rowsOf(now), rowsOf(was)], held = new Set(mine), full = mine.length >= LOG_KEPT;
+  const from = theirs.findIndex((row) => held.has(row));
+  if (from >= 0) return theirs.slice(full ? from : 0).every((row) => held.has(row)) ? 'yes' : 'no';
+  if (theirs.length && !full) return 'no';
+  return Object.entries(was.cards).every(([id, card]) => cardIsWhole(now.cards[id], card)) ? 'yes' : 'unsure';
+}

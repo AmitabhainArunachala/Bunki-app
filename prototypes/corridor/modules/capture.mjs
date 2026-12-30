@@ -228,7 +228,12 @@ function setTouchReadingShown(rt, shown) {
   cycle.animation = rt.getAnimations?.().find(animation => animation.transitionProperty === 'opacity' && animation.effect?.target === rt) || null;
   // The promise belongs to this actual transition; both outcomes still check this cycle's identity.
   cycle.animation?.finished.then(complete, complete);
-  cycle.timer = setTimeout(complete, time + 50); // only a lost-completion fallback, not the normal fade clock
+  // Only a lost-completion fallback, not the normal fade clock: that one starts with the first frame drawn, which can come
+  // late, so a fade still running at the fallback's hour is given what is left of it, once.
+  cycle.timer = setTimeout(() => {
+    const left = ['running', 'pending'].includes(cycle.animation?.playState) ? time - (Number(cycle.animation.currentTime) || 0) : 0;
+    if (left > 0) cycle.timer = setTimeout(complete, left + 50); else complete();
+  }, time + 50);
 }
 
 function seatTouchReading(rt) {

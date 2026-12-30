@@ -4,7 +4,7 @@
   "sourceHead": "3ff678bb00922a34fdd0c3eca209c172eb3e8fb0",
   "sourceSections": {
     "narration": "17a4f07596db7f15a91f7facd689255bd4965f57d9d6d8e14956a4216e956436",
-    "recorded": "bf64e6f1f8a2017abeef0b6f042694687a54f45fc4a563c3afb6642cc8cba3ca",
+    "recorded": "2f15722acd6a1f064e0c8d8f5ae105c691a379a1660223250d6017c49de7d2ae",
     "bar": "de8c24990cdfb8eb47b75df41d7af25ca2578692bafc1581e5c8ddcc137557fd",
     "prose": "6272ea0f189df10a9a7ad2d47ce9668542618020b627710819ab88c0ee8e0d36",
     "voice": "02bc5c583f84513a282b9ed2161697b2e75724d9476af7034e641f23be6f6b26",
@@ -34,7 +34,7 @@
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
       "section": "recorded",
-      "expectedSectionSha256": "113d1b6d97ddec5211ae4d9ac367215bed1818bb34fda4fc112fe2e7d72d3817"
+      "expectedSectionSha256": "8ebcb02ecdc6195bb53d1b31e1a4257af8b25d564e0aa1683ada4ee0b2308673"
     },
     {
       "id": "missing-word-copy-loses-locked-voice",
@@ -46,7 +46,7 @@
       "originalOperatorRetained": false,
       "semantics": "Explicit currentC18 cause supersession",
       "section": "recorded",
-      "expectedSectionSha256": "a4aaceaf8b1f51305b9ac706fbd56575e158dc38b098a11abc954bd6595bf2f1"
+      "expectedSectionSha256": "4c2a74a546b564c4b3c87a7fd6fefd613f2ee9b24a12129dc46c04d57161a372"
     },
     {
       "id": "card-unavailable-title-omitted",
@@ -58,7 +58,7 @@
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
       "section": "recorded",
-      "expectedSectionSha256": "210bb1db7f9e0e9309a4b334f5bf20715336e15a5944363e5b918884a51e2700"
+      "expectedSectionSha256": "7fba2f3a81858d77ea07f9a03defa0baad686465ceeaef811356f61d12ffd1f6"
     },
     {
       "id": "card-retry-retains-error-title",
@@ -70,7 +70,7 @@
       "originalOperatorRetained": false,
       "semantics": "Current live title behavior; redundant old operator superseded",
       "section": "recorded",
-      "expectedSectionSha256": "80983825c42d7ca7696a6714e9db2381f99bb4744d8900987a703123c699b529"
+      "expectedSectionSha256": "e31c2272e756e9bdd664d209558781180121df9c3e10914d07185fe9594febab"
     },
     {
       "id": "card-subsequent-error-title-stale",
@@ -82,7 +82,7 @@
       "originalOperatorRetained": true,
       "semantics": "Original behavior/operator retained",
       "section": "recorded",
-      "expectedSectionSha256": "0729dadd49262d7bc6be30330b6a98d90a95092e657af3cfba08669262f3eac3"
+      "expectedSectionSha256": "16423c5f151304fc4b1dcf7f443b794c04d07a17fba1af6894d4d668d70201ef"
     },
     {
       "id": "pending-quote-creates-listen-control",

@@ -625,7 +625,7 @@ html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji
   color: var(--color-accent);
 }
 html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > :is(#kanji-course-leave, #kanji-quest-leave)::before { content: '‹ '; }
-html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > * { order: 2; }
+html[data-room='lessons'] body:not([data-view='drift']) #app > main > #kanji-course-title ~ *, html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > #review-exit-status { order: 2; }
 html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > #kanji-course-title { order: 1; }
 html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji-course-title) > :is(#kanji-course-leave, #kanji-quest-leave, #kanji-room-chooser, #kanji-room-return) { order: 0; }
 

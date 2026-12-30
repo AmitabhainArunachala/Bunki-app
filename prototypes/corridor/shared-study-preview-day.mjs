@@ -122,3 +122,24 @@ export async function grantOnOpening(store,{existing=false}={}) {
   try { return await grantPreviewDay(store); }
   catch (error) { if (!existing||error?.message==='preview-scope-required') throw error; return {kind:'not-granted',count:0}; }
 }
+
+/** A backup can put another record in the place of the one this page has open, from another window or from this one
+ * (roomPort in modules/device-copy.mjs). What was answered here after that would be saved under a name nobody opens
+ * again. So the open screen ends: `listener` is called once with { code, line: [ja, en] }, and the next opening takes the
+ * record that is in place. That can be this one again: an answer saved here at that moment gives it its name back. So the
+ * line says no more than is true either way. A window that slept through the change finds it when it is shown again. Gives
+ * back a stop. */
+export function onRecordReplaced(installation,listener) {
+  const heard=[[globalThis,'storage'],[globalThis,'bunki:study-room-replaced'],[globalThis,'pageshow'],[document,'visibilitychange']];
+  const stop=()=>{ for (const [target,type] of heard) target.removeEventListener(type,look); };
+  function look() {
+    const named=localStorage.getItem(NAMED);
+    if (!named || named===installation) return;
+    stop();
+    listener({code:'shared-record-replaced',line:['バックアップの読み込みがあったため、この学習画面を閉じました。もう一度開くと、この端末に今ある学習記録の続きから学べます。',
+      'A backup was imported, so this study screen was closed. Opened again, it goes on with the study record that is now on this device.']});
+  }
+  for (const [target,type] of heard) target.addEventListener(type,look);
+  queueMicrotask(look);
+  return stop;
+}
