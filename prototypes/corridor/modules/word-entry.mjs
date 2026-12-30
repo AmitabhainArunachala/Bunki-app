@@ -401,8 +401,10 @@ async function keepDraftWord(draft, keep, start = null) {
 function captureAddition(latest, patch, { t, id }) {
   const its = (row) => row.t === t && row.id === id;
   const item = patch.taken?.find(its), was = latest.taken.find(its);
+  // the card's rest: set by this press (paused), or one from before that it ended (rested, the time it began)
+  const key = srsKey(t, id), before = latest.suspended?.[key], paused = !!patch.suspended?.[key];
   return item ? {
-    item, ...(was ? { was } : {}), paused: !!patch.suspended, schedule: latest.srs[srsKey(t, id)] ?? null,
+    item, ...(was ? { was } : {}), paused, ...(patch.suspended && before !== undefined && !paused ? { rested: before } : {}), schedule: latest.srs[key] ?? null,
     answer: patch.deepWords ? { before: latest.deepWords[id], after: patch.deepWords[id] } : null,
   } : null;
 }

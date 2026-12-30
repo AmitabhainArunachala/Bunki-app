@@ -12020,7 +12020,7 @@ function personalCapturePatchAllowed(record, patch, restoringCapture, undoingCap
 
 /** Takes back what one press added (captureAddition), as long as nothing happened to it since: the row, its pause, its
  * answer and its schedule are compared in the write itself, so an answer that lands before the write keeps its card. */
-function undoAddedCapture({ item, paused, answer, was, schedule }) {
+function undoAddedCapture({ item, paused, rested, answer, was, schedule }) {
   const key = srsKey(item.t, item.id);
   return commitStorePatch((latest) => {
     const row = latest.taken.find((entry) => entry.t === item.t && entry.id === item.id);
@@ -12034,7 +12034,7 @@ function undoAddedCapture({ item, paused, answer, was, schedule }) {
     if (paused) {
       patch.suspended = { ...latest.suspended };
       delete patch.suspended[key];
-    }
+    } else if (rested !== undefined && !owns(latest.suspended, key)) patch.suspended = { ...latest.suspended, [key]: rested };
     if (answer) {
       patch.deepWords = { ...latest.deepWords };
       if (answer.before === undefined) delete patch.deepWords[item.id];
@@ -29753,8 +29753,7 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     ...(shouldStart ? { started: now } : {}),
   };
   // The tutor may create cards (operator's word, 2026-08-24). The mark is
-  // provenance for display and triage — it grants no scheduling authority,
-  // and the card swings back out through the same 覚える door as any other.
+  // provenance for display and triage: it grants no scheduling authority.
   if (node.by === 'sensei') item.by = 'sensei';
   if (sourceContext) item.sourceContextRef = sourceContext.id;
   if (node.t === 'kanji' && !D.kanji[node.id]) {
@@ -29779,10 +29778,8 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     if (!validKanjiRecord(snapshot, node.id)) throw new Error('kanji-answer-unavailable');
     item.kanjiRecord = snapshot;
   }
-  // Capture that arrives from inside the reading flow carries the sentence
-  // it was met in (ctxScope rides the node): the top-right door and the mini
-  // take the word AS ENCOUNTERED. The scope stages (語だけ・この文・段落)
-  // stay one tap away to widen or shed it — same ctx record, same validator.
+  // Capture from inside the reading flow carries the sentence it was met in (ctxScope rides the node).
+  // The scope stages (語だけ・この文・段落) stay one tap away to widen or shed it.
   if (node.from?.passage && Number.isInteger(node.from.index) && node.from.index >= 0) {
     // Back can keep its place when the learner changes dictionary entries.
     // A new card may only keep the occurrence of the word actually saved.
@@ -29816,10 +29813,10 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
     deepWords = plan.deepWords;
   } else if (existing) return shouldStart ? promoteSavedItem(latest, existing, now) : {};
   const patch = { taken: [...taken, item] };
-  if (!shouldStart) {
-    const key = srsKey(node.t, node.id);
-    if (latest.srs[key] && !owns(latest.suspended, key)) patch.suspended = copyRecordWith(latest.suspended, key, now);
-  }
+  const key = `${node.t}:${node.id}`, rests = latest.suspended?.[key] !== undefined;
+  if (!shouldStart && latest.srs[key] && !rests) patch.suspended = copyRecordWith(latest.suspended, key, now);
+  // rested, removed, now asked for again: the rest went with the old card
+  if (shouldStart && !existing && rests) delete (patch.suspended = { ...latest.suspended })[key];
   if (sourceContext) {
     // Enrollment and its encounter are one acknowledged write. This reference
     // is provenance only; it grants neither processing nor scheduling rights.

@@ -775,3 +775,45 @@ test('an addition noted before schedules were is taken back only while the card 
     assert.equal(S.taken.length, left);
   }
 });
+
+test('a word that was rested and removed comes up again when it is added again; Undo puts the rest back', async () => {
+  const key = 'word:図書館';
+  const rested = { [key]: T - 5000, 'word:山': T - 9000 };
+  const S = { taken: [], srs: {}, suspended: rested, deepWords: {} };
+  const queue = recordQueue(S);
+  const around = {
+    S,
+    NODE_KIND: { word: ['語', 'word'] },
+    ownSentenceExample: () => null,
+    wordCapturePlan: () => ({}),
+    srsKey: (type, id) => `${type}:${id}`,
+    owns: Object.hasOwn,
+    canonicalRecordJson: JSON.stringify,
+    copyRecordWith: (rows, id, value) => ({ ...rows, [id]: value }),
+    commitStorePatch: queue.commitStorePatch,
+  };
+  const { captureStorePatch, captureAddition, undoAddedCapture } = vm.compileFunction(
+    `${corridorDeclarations('corridor.js', ['captureStorePatch', 'undoAddedCapture'])}
+    ${corridorDeclarations('modules/word-entry.mjs', ['captureAddition'], ['captureAddition'])}
+    return { captureStorePatch, captureAddition, undoAddedCapture };`,
+    Object.keys(around),
+  )(...Object.values(around));
+  const node = { t: 'word', id: '図書館' };
+  const add = async (start) => {
+    let addition;
+    await queue.commitStorePatch((latest) => {
+      const patch = captureStorePatch(latest, node, '図書館', T, null, { start });
+      addition = captureAddition(latest, patch, node);
+      return patch;
+    });
+    return addition;
+  };
+  const addition = await add(true);
+  assert.deepEqual(S.suspended, { 'word:山': T - 9000 });
+  assert.equal(S.taken[0].started, T);
+  await undoAddedCapture(addition);
+  assert.deepEqual([S.taken, S.suspended[key]], [[], T - 5000]);
+  // a Save that starts nothing leaves the rest alone
+  await add(false);
+  assert.equal(S.suspended[key], T - 5000);
+});
