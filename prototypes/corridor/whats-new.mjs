@@ -571,7 +571,7 @@ export const ROWS = Object.freeze([
     lineJa: '上の「ナビ」に「漢字一覧表」が入りました。今いる画面の上に開き、閉じると元の画面に戻ります。一覧表から開いた漢字のページを閉じると、また同じ一覧表に戻ります。',
     lineEn: 'Menu at the top now has the Kanji Wall. It opens over the page you are on, and closing it leaves you there again. Close a kanji you opened from the Wall and you are back at the same Wall.',
     go: '?room=dojo&pl=wall-menu',
-    arrive: { press: '#bar-gate' },
-    land: { see: '#gate-menu #nav-wall' },
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
 ]);
