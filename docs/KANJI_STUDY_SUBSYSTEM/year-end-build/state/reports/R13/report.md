@@ -91,3 +91,10 @@ Heavy test files that know the Wall or the What's-new list, left to GitHub: `car
 
 390 by 844 at double size, `before-` and `after-`, `-en` and `-ja`: `opens`, `level` (10級 alone), `color`, `smode` (the ways to search);
 in English also `afar`. The after pictures were taken on the finished commit.
+
+## Afterwards
+
+Merged once more with `claude/kanji-studio-true` (9137fc3fe), `claude/kanji-drill-truth` (73867695a) and `claude/kanji-wall-door` (43a1ee348), which hold
+`next` and the repaired scoreboard: commit ae5768a97. `held/L03.json` is repaired there, and R13 stays true under the repaired check.
+The new step "Node contracts" found one fault of slice 1, now mended: three cases of `scripts/ci/poster-shape.node.mjs` could not read a
+piece of code I had put in their way. What the full loop above says is from before this merge.
