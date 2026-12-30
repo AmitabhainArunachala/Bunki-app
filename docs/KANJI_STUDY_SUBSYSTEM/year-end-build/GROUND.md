@@ -3,8 +3,9 @@
 What the repository's own rules, checks and tools allow and require of the kanji build, what the measurable hill is,
 and how the work has to be cut so that it can land. A research agent wrote parts 1 to 6 on 30 December 2026, about
 06:00 UTC (15:00 in Japan). The coordinating session added parts 7 and 8 and corrected the lines that had gone out of
-date by the time pull request 385 was ready to land. These are a careful colleague's notes, not rules: where the code
-says otherwise, the code is right, and this file should be corrected.
+date by the time pull request 385 was ready to land. The building session added part 9: where the code said otherwise.
+These are a careful colleague's notes, not rules: where the code says otherwise, the code is right, and this file
+should be corrected.
 
 How to read the marks: **[ran it]** = I ran the command or the query and saw the result. **[read it, file:line]** = I read
 that line. **[inferred]** = my conclusion from the two. Paths are relative to the repository root; `C/` stands for
@@ -529,7 +530,8 @@ What it takes to put them on a runner [read it, tools/corridor-verifier-contract
 required check already and has a helper, `requireContracts(file, cases)`, which runs a `node --test` script and demands
 the exact number of cases with no skip. Twelve of the fourteen passing scripts fit it as they are: twelve lines, 135
 cases, about 20 seconds added to one unit part, no roster entry (check T01). The two plain scripts need a second small
-helper that checks the exit code (T02). The two quest verifiers need their built modules first (T04). The seven that
+helper that checks the exit code (T02). The two quest verifiers need their built modules first (T04), and with them they
+still fail (part 9). The seven that
 fail are not a small job: two no longer find the code they test, so the code has moved under them, and five fail on
 assertions that must each be judged as a fault of the app or of the test. They may not be listed with skips (T03,
 large) [inferred].
@@ -756,3 +758,52 @@ and not to repair the change. Both have a repair waiting as a change of its own.
 **Not established.** Whether Devin reads a change again when it is set back to draft and marked ready again. Whether a
 second browser engine (WebKit) can be installed in a cloud machine: its download hosts are refused by the network
 settings of the environment, so the WebKit half of the preview gate is seen only on GitHub.
+
+---
+
+## Part 9. Where the code said otherwise
+
+Added by the building session on 30 December 2026. Each point was seen in the running app or in a run of the script, on
+`next` at `41ec1c12`. The parts above stand as they were written, except where a line points here.
+
+- **No check opens the kanji finder.** I put a fault in on purpose, so that the finder throws as soon as it opens. The
+  learner walk passed all 27 steps, and the kanji subset of the unit tests stayed green. So a screen that no pinned row
+  opens can break without anybody seeing it, and a check that opens a screen has to land before that screen moves out of
+  `corridor.js`.
+- **The two quest verifiers fail also when they get their built modules (T04).** `verify-m4-quest-adapter.mjs` passes 21 of
+  23 cases (Q6 and Q8 fail), `verify-m4-quests.mjs` 21 of 26 (U1, U3, U10, U11 and U12 fail). They need the same
+  judgement as the seven failing scripts of T03.
+- **The tabs of row D01.** The bar at the foot has six tabs: Today, SRS Study Room, Read, Learn, Words, Me. "Review" of the
+  seed is a row of the menu, and it leads to the screen of the tab Today. The SRS Study Room is a program of its own, and
+  Bunki's menu does not stand over it. So the check walks Today, the menu's Review row, Read, Learn, Words and Me.
+- **A row of the menu that nobody sees outside the first screen.** The menu's row for the Wall, `#nav-wall`, exists on
+  untouched `next` only on the still first screen. Checks that only need the Wall open it by its handle in the page.
+- **The level lists do not agree (L01).** The Wall sorts 5,477 kanji into the twelve levels, Me counts 2,453, and the finder
+  lists 2,582. They differ inside the everyday kanji too: the finder has 芸 under 1級 (it is 7級), and 剝 and 𠮟 (both 2級)
+  are in none of its lists. One number for one name therefore needs a change to a level list, which is the owner's to decide.
+- **After the last card of a kanji sitting (V03)** I saw a closing screen and not an empty one. Its faults are others: it does
+  not say how many kanji were answered, and the timed sitting's own pill lies over its title.
+- **The writing room (R16).** Opened from the Wall over the first screen, the room comes back by itself as an empty sheet after
+  one press on its own Back. From a kanji's page it does not.
+- **Empty records of other forms (R09) stand on two pages.** The seed names the full page of a kanji. The walk saw the fault on
+  the shorter page that the reference library has for a kanji without a full page (鴉): 285 of these pages lead to a form
+  that its source gives no character for, so a learner reads "CE-000013" and then "No reading". The check asks both pages;
+  `renderReferenceConnections` in `corridor.js` draws the second.
+- **The course has three doors (R10a), not one:** the Lessons row in Learn, the button in the finder and the button on a
+  kanji's page. `word-first.test` only has a stand-in for one of them. The check judges all three.
+- **A miss in a studio question (R05b).** `tools/poster-detail-practice.test.mjs` wants no mark between a miss and the right
+  answer, so a miss can only be written when the question ends.
+- **The Wall's tests and the sky (W02, W04).** Four test files of the Wall set `window.__SKY__`, and the stand-in host in
+  `tools/poster-visit.test.mjs` has to hand the sky in once the Wall no longer reads that name. So "existing Wall tests
+  unchanged" is judged by their cases and assertions; the preparation of a case may change.
+- **The one entry (E01)** needs a line for the new caller in `tools/level-window.test.mjs`, which lists who reads the learner's
+  level.
+- **A clock in the Wall's data (E04).** `poster/poster-data.mjs:1202` compares a due date with a clock of its own when a host
+  gives no standing. Bunki's host always gives one. The pinned test does not see the line; the check lets that one line be.
+- **The moves (M01 to M05).** `prototypes/corridor/tools/verify-writing-room.mjs:706` reads `corridor.js` as text and has to be
+  pointed at the file the writing room's page moves to. `tools/level-window.test.mjs:241` lists `kanjiCourseCapture` under
+  `corridor.js`. `tools/word-web-kanji-order.test.mjs:300` lifts `kdxLevelGrade` together with a function that stays. The
+  sizes in the seed hold the comments between the declarations: these alone are 448, 1,127, 931 and 551 lines, so the
+  comments have to move with the code.
+- **What `next / core` cost on 30 December**, on a change that only touched tests: its jobs waited 2.5 to 7 minutes and it was
+  done 25 minutes after the push; three other green runs of that morning took 23, 49 and 63 minutes.
