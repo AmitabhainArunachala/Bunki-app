@@ -1,10 +1,10 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 19:53 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 19:52 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
-  message in the run's conversation ends the hold. 
+  message in the run's conversation ends the hold.
 - **The last times are earlier than in the brief.** The coordinator set them at 17:05 UTC, because the full check of `next` takes about seven hours and has to leave room for a repair: last push 21:00 UTC today
   (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
   on the 31st.
@@ -21,26 +21,27 @@ Written 30 December 2026, 19:53 UTC (31 December in Japan). This page is rewritt
 - **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is 0166a55a9 now, with #405, #408, #412 and
   the repairs of other sessions, and knows 391 unit test files, so the next change that adds one pins 392.
 
-  | Branch | Head | Rows | What was run | What is missing |
-  | --- | --- | --- | --- | --- |
-  | `kanji-wall-door` | c402f20a9 | D01, R16, P02 | everything local, two readers | three points of a reader (log, 14:01); the standstill in Safari's engine: nothing points to the door (log, 16:06) |
-  | `kanji-waiting` | 84fe4842a | V01–V03 | whole loop, a reader, short check on this head | pictures anew |
-  | `kanji-learn-row` | 5a9f2938c | D02 | in the whole loop of `kanji-page-doors`, a reader | WebKit |
-  | `kanji-page-doors` | 20b1cf09f | D03 | whole loop, a reader twice | WebKit |
-  | `kanji-page-forms` | 747ca4184 | R06, R09 | a reader on 9804173c5 | rows and browser tests on this head |
-  | `kanji-wall-ties` | 7c27041ce | W01–W04, holds L01 | a reader on edd015613: no fault | rows and browser tests on this head |
-  | `kanji-one-entry` | abefb6533 | E01–E03 | 22 unit cases, walls, lint | rows, browser tests, a reader |
-  | `kanji-address` | b2cbd291d | A01–A03 | walls, lint | rows, browser tests, a reader |
-  | `kanji-finder-levels` | 08b3de572 | L01, with `kanji-level-list` | 6,554 unit tests, L01 true | eight browser files, walk, a reader, pictures |
-  | `kanji-review-card` | 607ec8b4f | R12a–c | whole loop, a reader | WebKit |
-  | `kanji-papers` | ecd5e690e | P01, L04 | short list, a reader | today's `next`, short check |
-  | `kanji-failing-scripts` | 04166ad84 | T03 | short list, a reader | the first change of January; take in `next`, short check |
-  | `kanji-wall-phone` | adf5ee09d | R13 | whole loop, a reader on an earlier head | the reader on the repairs, WebKit |
-  | `kanji-wall-japanese` | 007aa0450 | R14 | short list, a reader on an earlier head | the reader on the repairs, whole loop, WebKit |
-  | `kanji-level-view` | 142606952 | L02 | node tests | walls, lint, browser tests |
-  | `kanji-level-list` | def3c7c38 | L01, with `kanji-finder-levels` | node tests, L02 true | walls, lint, browser tests |
+  | Branch                  | Head      | Rows                            | What was run                                      | What is missing                                                                                                   |
+  | ----------------------- | --------- | ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+  | `kanji-wall-door`       | c402f20a9 | D01, R16, P02                   | everything local, two readers                     | three points of a reader (log, 14:01); the standstill in Safari's engine: nothing points to the door (log, 16:06) |
+  | `kanji-waiting`         | 84fe4842a | V01–V03                         | whole loop, a reader, short check on this head    | pictures anew                                                                                                     |
+  | `kanji-learn-row`       | 5a9f2938c | D02                             | in the whole loop of `kanji-page-doors`, a reader | WebKit                                                                                                            |
+  | `kanji-page-doors`      | 20b1cf09f | D03                             | whole loop, a reader twice                        | WebKit                                                                                                            |
+  | `kanji-page-forms`      | 747ca4184 | R06, R09                        | a reader on 9804173c5                             | rows and browser tests on this head                                                                               |
+  | `kanji-wall-ties`       | 7c27041ce | W01–W04, holds L01              | a reader on edd015613: no fault                   | rows and browser tests on this head                                                                               |
+  | `kanji-one-entry`       | abefb6533 | E01–E03                         | 22 unit cases, walls, lint                        | rows, browser tests, a reader                                                                                     |
+  | `kanji-address`         | b2cbd291d | A01–A03                         | walls, lint                                       | rows, browser tests, a reader                                                                                     |
+  | `kanji-finder-levels`   | 08b3de572 | L01, with `kanji-level-list`    | 6,554 unit tests, L01 true                        | eight browser files, walk, a reader, pictures                                                                     |
+  | `kanji-review-card`     | 607ec8b4f | R12a–c                          | whole loop, a reader                              | WebKit                                                                                                            |
+  | `kanji-papers`          | ecd5e690e | P01, L04                        | short list, a reader                              | today's `next`, short check                                                                                       |
+  | `kanji-failing-scripts` | 04166ad84 | T03                             | short list, a reader                              | the first change of January; take in `next`, short check                                                          |
+  | `kanji-wall-phone`      | adf5ee09d | R13                             | whole loop, a reader on an earlier head           | the reader on the repairs, WebKit                                                                                 |
+  | `kanji-wall-japanese`   | 007aa0450 | R14                             | short list, a reader on an earlier head           | the reader on the repairs, whole loop, WebKit                                                                     |
+  | `kanji-level-view`      | 142606952 | L02                             | node tests                                        | walls, lint, browser tests                                                                                        |
+  | `kanji-level-list`      | def3c7c38 | L01, with `kanji-finder-levels` | node tests, L02 true                              | walls, lint, browser tests                                                                                        |
 
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
+
 - **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
   - Lane A (each adds a test file): door → waiting → learn-row → page-doors → page-forms → ties → entry → address.
   - Lane B: wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers.
