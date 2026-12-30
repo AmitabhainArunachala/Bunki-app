@@ -15,6 +15,8 @@
  * No number falls with time. A kanji that falls due keeps its step, so due stands beside the three steps and not in the
  * place of one, and the steps together are the kanji in Review. The same learner is looked at once more thirty days later
  * with no answer given in between: only the number that is due may have changed, and nothing else that can be read.
+ * The list is made anew each time it is opened, and it counts every kanji, whatever the Wall shows just then: at the end a
+ * level is pressed, a kanji of another level is put into Review on the Wall, and the list is opened once more.
  * A kanji that the learner lets rest stays in Review with the step it has reached ("Paused in Review" is what its own panel
  * says) and is never due. Kanji that are saved and not started, or taken out of Review again, are in no count.
  * (Until 30 December 2026 this check asked for the tiers one beside the other. There a kanji leaves "strong" on the day it
@@ -107,7 +109,7 @@ function read(names) {
         make: [row, ...row.querySelectorAll('*')]
           .map((node) =>
             [node.localName, ...[...node.attributes].map((one) => `${one.name}=${one.value}`)]
-              .map((one) => plain(one).replace(/\d+/gu, '0'))
+              .map((one) => plain(one).replace(/-?\d[\d,]*/gu, '0'))
               .join(' '),
           )
           .join('\n'),
@@ -280,12 +282,37 @@ export const check = {
       faults.push(
         'thirty days later the view reads or looks otherwise, beside the number that is due',
       );
+    // opened again: another level pressed, and one kanji more in Review
+    const { page } = today;
+    const wall = page.locator('#bunki-poster-root');
+    await wall.locator(`[data-el="levels"] [data-level="${order[0]}"]`).tap();
+    if (await wall.locator('[data-el="levels"]').isVisible()) await page.keyboard.press('Escape');
+    const taken = sets[order[1]].findLast((char) => !standing.has(char));
+    await page.evaluate((char) => globalThis.__BUNKI_POSTER__.showDetail(char), taken);
+    await wall.locator('[data-el="detail"] [data-act="start-review"]').tap();
+    const answer = await page.waitForFunction((char) => {
+      const { kanjiStudy } = globalThis.__BUNKI_POSTER__.data.items.find((it) => it.char === char);
+      return kanjiStudy?.enrolled && { due: !!kanjiStudy.isServableDue };
+    }, taken);
+    await wall.locator('[data-act="close-detail"]').first().tap();
+    const { due } = await answer.jsonValue();
+    for (const { level, counts } of (await view(today)).rows) {
+      if (!sets[level]) continue;
+      const truth = tally(level, 0);
+      if (level === order[1])
+        for (const name of ['review', 'learning', ...(due ? ['due'] : [])]) truth[name] += 1;
+      const wrong = COUNTS.filter((name) => counts[name] !== truth[name]);
+      if (wrong.length)
+        faults.push(
+          `${level}, opened again after a press on ${order[0]} and with ${taken} put into Review: ${wrong.map((name) => `${name} ${counts[name] ?? 'missing'} for ${truth[name]}`).join(', ')}`,
+        );
+    }
     if (judged) faults.push(judged.slice(2));
     return {
       ok: !faults.length,
       saw: faults.length
         ? some(faults, 5)
-        : `${rows.length} levels with ${COUNTS.length} numbers each, all as getKanjiStanding has them; thirty days later only what is due has changed; the level that is strong throughout looks like the others; ${now} places judge the learner, as at the ground`,
+        : `${rows.length} levels with ${COUNTS.length} numbers each, all as getKanjiStanding has them; thirty days later only what is due has changed; opened again it counts anew; the level that is strong throughout looks like the others; ${now} places judge the learner, as at the ground`,
     };
   },
 };
