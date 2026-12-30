@@ -293,7 +293,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
               <p class="lw-card-story" data-el="card-story"></p>
               <div class="lw-card-acts">
                 <button type="button" class="lw-cta" data-act="to-master"><span data-el="to-master-lbl">${tx('練習する →', 'Practice this kanji →')}</span></button>
-                <span class="lw-cta-note" data-el="to-master-note">${tx('短い問題が三つ', 'Three short questions')}</span>
+                <span class="lw-cta-note" data-el="to-master-note"></span>
               </div>
             </aside>
           </div>
@@ -1095,7 +1095,10 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     // the line about one word says again what the words above say
     el('card-story').innerHTML = words.length && cur.tier === 1 ? '' : wrapJaHtml(k.story);
     el('to-master-lbl').innerHTML = wrapJaHtml(tx(`「${cur.term}」を練習する →`, `Practice ${cur.term} →`));
-    el('to-master-note').textContent = rootEntry().hasBlender3D ? tx('短い問題が三つ', 'Three short questions') : tx('短い問題が二つ', 'Two short questions');
+    // the steps that wait for an answer: the parts of a kanji with a built scene, and a reading that can be judged.
+    // The sentence between them asks nothing, and neither does a term that is only looked at.
+    const asks = !!rootEntry().hasBlender3D + !!acceptedReadings(practisedInWord(rootEntry(), host)).length;
+    el('to-master-note').textContent = ['', tx('短い問題が一つ', 'One short question'), tx('短い問題が二つ', 'Two short questions')][asks];
   }
 
   // Where the app keeps its sentences in files, they are fetched for this entry and it is read again with them.
