@@ -1,0 +1,8 @@
+{
+  "row": "L02",
+  "surface": "The Kanji Wall, \"View\", \"Levels\": a list of the twelve Kanken levels, 10級 first.",
+  "data": "The Wall's own level for each kanji (sky/star7/wall.json, 5,477 kanji on twelve levels) and the app's own answer about each kanji, getKanjiStanding, as the Wall's tiers sort it.",
+  "action": "Open the list and read for each level how many kanji it has, how many are in Review, and how many of those are due, learning, growing and strong. Press a level to see its kanji on the Wall.",
+  "record": "Nothing. The list counts what is there and writes nothing.",
+  "test": "tools/kanji-level-view.test.mjs and the row's own check, scripts/prototype/kanji-checks/L02.mjs"
+}

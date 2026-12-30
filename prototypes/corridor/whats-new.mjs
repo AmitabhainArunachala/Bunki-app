@@ -614,4 +614,14 @@ export const ROWS = Object.freeze([
     arrive: { open: 'wall' },
     land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
+  {
+    id: 'level-list',
+    ja: '漢検の12の級を、一つの一覧で',
+    en: 'The twelve Kanken levels in one list',
+    lineJa: '下の「表示」から「級の一覧」を開くと、級ごとの字の数と、復習に入れた字の様子が並びます。級を押すと、その級の漢字だけを見られます。',
+    lineEn: 'Open View at the bottom and press Levels: each level shows how many kanji it has and how those in Review stand. Press a level to see its kanji on the Wall.',
+    go: '?skydir=star7&pl=level-list',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
 ]);

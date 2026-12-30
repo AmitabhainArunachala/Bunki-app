@@ -1349,6 +1349,24 @@ export function buildPosterData(host) {
     return counts;
   }
 
+  /** For each level how many kanji it has, how many of them are in Review, and in which of the Wall's tiers those stand.
+   * It only counts what syncSrs has sorted, and holds no opinion about a level. */
+  function levelCounts() {
+    const counts = new Map(KANKEN_LEVELS.map(({ id }) => [id, { total: 0, review: 0, due: 0, learning: 0, growing: 0, mastered: 0 }]));
+    for (const it of items) {
+      const level = counts.get(it.kk);
+      if (!level) continue;
+      level.total += 1;
+      if (!it.kanjiStudy?.enrolled) continue;
+      level.review += 1;
+      level[it.srsTier] += 1;
+    }
+    return KANKEN_LEVELS.map(({ id, label }) => {
+      const { mastered, ...rest } = counts.get(id);
+      return { id, label, counts: { ...rest, strong: mastered } };
+    });
+  }
+
   /** What a filter of the Wall is called in Japanese. Its `label` is the English name, and is what a practice mark keeps. */
   function filterNameJa({ type, value, label = '' }) {
     const of = (table) => table.find((row) => row.id === String(value))?.labelJa;
@@ -2179,6 +2197,7 @@ export function buildPosterData(host) {
   api.enrichCorpora = enrichCorpora;
   api.groupItems = groupItems;
   api.filterNameJa = filterNameJa;
+  api.levelCounts = levelCounts;
   api.suggestQueries = suggestQueries;
   api.matchesSingleFilter = matchesSingleFilter;
   api.matchesFilters = matchesFilters;

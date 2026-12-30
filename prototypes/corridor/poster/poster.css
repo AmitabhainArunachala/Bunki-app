@@ -490,6 +490,22 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-pop-rad-k { font: 600 18px/1 var(--kp-serif); min-width: 24px; text-align: center; flex: none; }
 .kp-pop-cnt { font: 500 10.5px/1 inherit; opacity: 0.62; font-variant-numeric: tabular-nums; flex: none; }
 
+/* The list of the twelve levels: the Wall's own list, over the sheet and beside no button of its own */
+.kp-levels-seat { position: static; }
+.kp-levels-seat > .kp-pop {
+  top: 8px; left: 0; right: 0; margin-inline: auto;
+  box-sizing: border-box; min-width: 0; width: min(460px, calc(100% - 20px));
+  max-width: none; max-height: calc(100% - 16px);
+}
+.kp-levels-seat .kp-pop-scroll { max-height: none; min-height: 0; }
+.kp-levels-seat .kp-pop-item {
+  flex: none; min-height: 52px;
+  font-family: inherit; font-size: 15px; line-height: 1.4;
+}
+.kp-levels-seat b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.kp-level-name { flex: none; width: 3.2em; font-family: var(--kp-serif); font-size: 18px; font-weight: 600; }
+.kp-level-tiers { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--kp-ink-soft); }
+
 /* === SUB-RIBBON: MULTI-FILTER CHIPS + SLICE PROGRESS + CLICKABLE COLOR LEGEND === */
 .kp-ribbon {
   display: flex;
@@ -2539,6 +2555,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
   gap: 4px;
 }
+.kp-workbench .kp-levels-open { width: 100%; margin-top: 4px; }
 .kp-workbench .kp-tray {
   display: none;
   position: absolute;
@@ -2619,6 +2636,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   }
   .kp-workbench .kp-alt-pills { display: flex; gap: 2px; }
   .kp-workbench .kp-alt-btn { padding-inline: 10px; }
+  .kp-workbench .kp-levels-open { width: auto; margin: 0 0 0 2px; padding-inline: 10px; }
 }
 @container kp-margin (min-width: 70rem) {
   .kp-workbench .kp-materials .kp-open { display: none; }

@@ -514,6 +514,10 @@ export async function mountKanjiPoster(host) {
 
         <button type="button" class="kp-cta-sec" data-act="open-page" style="width:100%;margin-top:auto">Open full Bunki kanji page ›</button>
       </aside>
+
+      <div class="kp-menu-wrap kp-levels-seat">
+        <div class="kp-pop is-hidden" data-el="levels" role="group" aria-label="Kanken levels"></div>
+      </div>
     </div>
 
     <div class="kp-workbench kp-dock" data-el="workbench" role="group">
@@ -535,6 +539,7 @@ export async function mountKanjiPoster(host) {
                 <button type="button" class="kp-alt-btn" data-alt="2" aria-pressed="false">Cards</button>
                 <button type="button" class="kp-alt-btn" data-alt="3" aria-pressed="false">Microscope</button>
               </div>
+              <button type="button" class="kp-levels-open" data-act="open-levels" title="Every Kanken level with its kanji and how they stand in Review">Levels</button>
             </div>
           </div>
 
@@ -590,6 +595,9 @@ export async function mountKanjiPoster(host) {
     ['[data-el="gather"]', 'aria-label', 'つながる漢字'],
     ['[data-el="word-focus"]', 'aria-label', '選んだことば'],
     ['[data-act="close-drill"]', 'aria-label', '練習を閉じる'],
+    ['[data-act="open-levels"]', 'title', '漢検の級ごとの字の数と、復習の様子'],
+    ['[data-act="open-levels"]', 'text', '級の一覧'],
+    ['[data-el="levels"]', 'aria-label', '漢検の級'],
     ['.kp-minimap-wrap', 'title', '押すか動かすと、見る場所が変わります'],
     ['[data-el="detail"]', 'aria-label', '漢字の詳細'],
     ['[data-el="stroke-box"]', 'title', '押すと筆順をもう一度見られます'],
@@ -2245,6 +2253,37 @@ export async function mountKanjiPoster(host) {
         list.append(b);
       }
       body.append(list);
+    }
+  }
+
+  // === THE TWELVE LEVELS: counts only, no level is ever called held or finished ===
+  function buildLevels() {
+    const box = el('levels');
+    const number = (counts, key) => `<b data-count="${key}">${counts[key].toLocaleString('en-US')}</b>`;
+    box.innerHTML = `<div class="kp-rad-sep">${said('Kanken levels', '漢検の級')}</div><div class="kp-pop-scroll"></div>`;
+    const list = box.lastElementChild;
+    for (const { id, label, counts } of data.levelCounts()) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'kp-pop-item';
+      row.dataset.level = id;
+      const of = (key) => number(counts, key);
+      row.innerHTML = `
+        <span class="kp-level-name" lang="ja">${id}</span>
+        <span class="kp-pop-item-col">
+          <span>${said(`${of('total')} kanji · ${of('review')} in Review`, `${of('total')}字・復習中 ${of('review')}`)}</span>
+          <span class="kp-level-tiers">${said(
+            `<span>Due ${of('due')}</span> <span>Learning ${of('learning')}</span> <span>Growing ${of('growing')}</span> <span>Strong ${of('strong')}</span>`,
+            `<span>復習の時期 ${of('due')}</span> <span>学習中 ${of('learning')}</span> <span>定着中 ${of('growing')}</span> <span>定着 ${of('strong')}</span>`,
+          )}</span>
+        </span>
+      `;
+      row.addEventListener('click', () => {
+        closeAllPops();
+        state.filterMode = 'isolate';
+        setFilter({ type: 'kanken', value: id, label: `${label} (${id})` });
+      });
+      list.append(row);
     }
   }
 
@@ -4094,6 +4133,16 @@ export async function mountKanjiPoster(host) {
     const act = actBtn.dataset.act;
 
     if (act === 'close') exitWall();
+    else if (act === 'open-levels') {
+      const wasHidden = el('levels').classList.contains('is-hidden');
+      closeAllPops();
+      bench.close();
+      if (wasHidden) {
+        buildLevels();
+        el('levels').classList.remove('is-hidden');
+        el('levels').querySelector('[data-level]')?.focus({ preventScroll: true });
+      }
+    }
     else if (act === 'clear-search') {
       searchInput.value = '';
       if (state.wordFocus) clearWordFocus();
@@ -4219,7 +4268,7 @@ export async function mountKanjiPoster(host) {
     // The tabs stay in sight under the Wall. A press on the one it stands over changes no view, so it is heard here.
     if (e.target?.closest?.('#primary-tabs')) { close(); return; }
     const path = e.composedPath ? e.composedPath() : [];
-    const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
+    const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap, [data-act="open-levels"]'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
     if (!inMenu && !inSearch) closeAllPops();
     else if (!inMenu && inSearch) {
@@ -4383,6 +4432,7 @@ export async function mountKanjiPoster(host) {
           if (state.selectedChar) showDetail(state.selectedChar);
         }
         refreshScopePopup(el('pop-scope'), buildScopeMenu);
+        refreshScopePopup(el('levels'), buildLevels);
         if (['skip','radicals'].includes(state.filterTab)) refreshScopePopup(el('pop-filter'), buildFilterMenu);
       }
     });
