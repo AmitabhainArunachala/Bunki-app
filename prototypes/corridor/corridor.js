@@ -40854,7 +40854,7 @@ function posterHost() {
     },
     openEntry(kind, id) {
       if (!id) return;
-      go({ t: kind === 'word' ? 'word' : 'kanji', id });
+      go({ t: kind === 'word' ? 'word' : 'kanji', id, wall: true });
     },
   };
 }
@@ -42843,7 +42843,7 @@ function composePage(node, path, wordOwner = null) {
   bar.append(closeBtn);
   sheet.append(bar);
   if (thread) sheet.append(thread);
-  if (S.view === 'levels' && referenceLibrary) {
+  if (S.view === 'levels' && referenceLibrary && !path[0]?.wall) {
     const path = el('div', 'reference-sheet-context');
     const returnDoor = el('button', 'reference-sheet-return', `← ${referenceLibrary.locationName()}`);
     returnDoor.type = 'button';
@@ -43481,6 +43481,7 @@ function recede({ all = false, viaRender = false, instant = false } = {}) {
   } finally {
     ladderReturning = previousReturn;
     readerTicketReturned();
+    if (leaving.wall) mountedWall?.open({ restoreSnapshot: true });
     syncWalkSentinel();
     if (finishGroup) finishGroup();
   }
