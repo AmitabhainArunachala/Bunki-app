@@ -4,7 +4,7 @@
 # passes only when every part passes. Each part builds the site with the production builder. Four
 # parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
 # verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
-# 27 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
+# 29 checks), the lint, the format check and one request for every packaged path (scripts/ci/smoke.sh)
 # on its own runner, so no second browser competes with the shared-study browser verifier. The unit
 # test files are split by their measured time
 # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
@@ -121,7 +121,7 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
-      - name: Learner walk, 27 checks against the built site
+      - name: Learner walk, 29 checks against the built site
         if: ${{ !cancelled() && matrix.part == 'walk' }}
         run: |
           bash scripts/prototype/core-step.sh report walk 'Learner walk' '^FAIL'
