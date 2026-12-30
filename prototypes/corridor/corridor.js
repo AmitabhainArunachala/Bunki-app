@@ -5930,6 +5930,8 @@ function returnToScaleBead(bead) {
   }
   if (bead.scale === 'shelf') {
     if (!['reader', 'shelf', 'archive'].includes(S.view)) return false;
+    // as on every other way out of an article, the line stood on is remembered
+    if (S.view === 'reader' && !S.stack.length && (!scaleSource(S.scaleVisit) || S.scaleVisit.readOn)) refreshScaleOrigin();
     keepScroll();
     if (S.view === 'reader' && S.passageId) {
       clearTimeout(readerPosTimer);
