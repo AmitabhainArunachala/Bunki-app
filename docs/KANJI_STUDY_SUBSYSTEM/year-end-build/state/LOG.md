@@ -196,3 +196,10 @@ One line for each round: time (UTC) · slice · rows · local result · result a
   alone); L02, whose check asks for a kanji that has not arrived yet.
 - 2026-12-30 22:46 · **behind L02 stands a small fault of the app, the only one of the rehearsal:** on a slow line the Wall's list of levels names wrong totals until all kanji have arrived, and the older index by level in `next` even keeps them until it is opened again (`january/noticed.md`, "On the Wall"). On a quick line the numbers were
   right from the start.
+- 2026-12-30 22:54 · **the five repaired checks, tried on the joined copy:** D03, L01, L02 and E03 are true in Chromium and in Safari's engine; E03 is true inside the unit test runner as well; M01 says what it said before. W04 is true when the comparison begins at the commit before the ties: "the ties are cut, and the 18 test files of the
+  Wall pass with every demand they had (136 cases)". M02, M03 and M04 are false now for their real reason alone: nothing has moved yet. Inside the required check two cases were red, both by rule: a change that wins a row may not touch the checks, and in one big join the assertion that L01 replaces counts as this change's own. Landed one
+  after the other, neither happens. So the repair lands by itself and first, and with everything that waits behind it the score comes to 46 of 55 (L03's paper included).
+- 2026-12-30 22:56 · GitHub: `next` is still 4c6b93891. The complete run of the coordinator has one new red, `test-navigation-returns.mjs:242` ("document.querySelector is not a function"): the test's stand-in for the page is too small, the app is right. #418 of another session repairs it (one test file) and was at the gate. It is not about kanji and
+  not from a change of this run.
+- 2026-12-30 23:00 · the front page is rewritten for January, with one line for each waiting branch: who has read it and what it still needs of its own. Nobody has read the finder's levels, the one list of levels, the one entry, the kanji address and the repaired checks. The drafted texts of five pull requests lie in `january/texts/`, put right where
+  the day had overtaken them.

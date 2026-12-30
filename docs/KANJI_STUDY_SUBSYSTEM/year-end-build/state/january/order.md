@@ -15,7 +15,7 @@ Found on 30 December 2026 by running the scoreboard of `next` on `claude/kanji-a
 
 ## Five checks to put right first, in one change of its own
 
-`january/check-repairs.patch` holds the repair of all five, 90 lines in ten files, made on 4c6b93891. It is a change of the checks alone, so it goes up by itself, before the first change that needs it, and a fresh reader reads it. All five came out of the rehearsal. In D03, L01, E03 and W04 the app is not at fault; behind L02 stands a small fault of the app as well.
+`january/check-repairs.patch` holds the repair of all five, 90 lines in ten files, made on 4c6b93891. All of them were tried on the joined copy, in both engines and inside the unit test runner (log, 22:54). It is a change of the checks alone, so it goes up by itself, before the first change that needs it, and a fresh reader reads it. All five came out of the rehearsal. In D03, L01, E03 and W04 the app is not at fault; behind L02 stands a small fault of the app as well.
 
 - **D03** reads the kanji's page before the drawing of its strokes is there, and compares the first 60 characters after the Wall has closed. In Safari's engine that made a right answer false. It waits now until the words of the page have stayed the same for a second.
 - **L01** reads Me's line about kanji while it still says "counting your kanji…" and finds no total. It waits now until Me has counted.

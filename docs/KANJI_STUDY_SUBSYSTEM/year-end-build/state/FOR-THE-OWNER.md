@@ -11,23 +11,23 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    decide. If you say yes, one number stands for one level everywhere, and row L01 can become true. My assumption until you answer:
    not yet. L01 is parked, and nothing else waits for it.
 
-   *30 December, 10:35 UTC.* The coordinating session told me that you answered "Yes yes yes on all your questions" at 10:16 UTC, and that it
+   _30 December, 10:35 UTC._ The coordinating session told me that you answered "Yes yes yes on all your questions" at 10:16 UTC, and that it
    reads this as a yes to this question too. Your brief says that only your own message in this conversation can approve what a learner is
    taught from, so I hold to that: a draft with pictures is being built, and it does not go into `next` until you write yes here. One
    word is enough.
 
-   *30 December, 11:56 UTC.* **Answered: yes.** Your message in the run's conversation, word for word: "Yes, the kanji finder and the Me page may take their
+   _30 December, 11:56 UTC._ **Answered: yes.** Your message in the run's conversation, word for word: "Yes, the kanji finder and the Me page may take their
    kanji levels from the Kanji Wall's list." Below it stands that the Claude window on your Mac pasted it, at your request of 20:54 Japan time. It came in as your own
    message, so I act on it. It covers the finder and Me, which is row L01. The lists that number the lessons a learner has kept are not touched.
 
 2. **In the new list of levels, may "Strong" stay as it is, or should a kanji that is due still count as strong?** (30 December, 11:55 UTC) Row L02 asks for one
    list of the twelve Kanken levels with the counts the Wall already has: in Review, due, learning, growing, strong. It is built as the row says. A reader
-   then saw what follows from it: the Wall says "due" *instead of* "strong" on the day a kanji falls due. So "Strong 3" becomes "Strong 1" two days later although
+   then saw what follows from it: the Wall says "due" _instead of_ "strong" on the day a kanji falls due. So "Strong 3" becomes "Strong 1" two days later although
    nothing was forgotten, and somebody who stays away for a month sees the number go towards 0. Your rule says that no number may fall with time. My
    proposal: "due" is said beside the others and not instead of them ("10 in Review, 3 of them due · Learning 4 · Growing 2 · Strong 4"). My assumption until you
    answer: the list lands as the row is written, because the row and the Wall's own colours count that way today, and I change it the day you say so.
 
-   *30 December, 12:20 UTC.* **Settled without you:** your brief says that a number that falls with time needs your go-ahead first, so the list is built the way that
+   _30 December, 12:20 UTC._ **Settled without you:** your brief says that a number that falls with time needs your go-ahead first, so the list is built the way that
    needs none. "Due" stands beside the other counts, and learning, growing and strong count every kanji in Review by its step, due or not. A kanji leaves "strong" only by an
    answer. The row's check asks for exactly this now, and looks at the same learner again thirty days later. Nothing is needed from you.
 
@@ -41,8 +41,8 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    building is stopped for now, because it has to be settled first how a session gets to know the app before it starts, and that six finished repairs go on landing. One of
    the six is from this run: the reading drill (#402). You have not written it in this run's own conversation. My assumption until you do: the stop holds for this run as well.
    So nothing new goes up, both builders and the reader are paused, and what is finished lies safe on its branches (the table in `NOW.md`): 37 rows of the 55, most of them read
-   by another session with fresh eyes and tried in a browser of a phone's size. What you can say with one sentence: *go on* (the way to the Kanji Wall from every page goes up first, then one after
-   the other), *land only what is finished and build nothing more*, or *wait*.
+   by another session with fresh eyes and tried in a browser of a phone's size. What you can say with one sentence: _go on_ (the way to the Kanji Wall from every page goes up first, then one after
+   the other), _land only what is finished and build nothing more_, or _wait_.
 
    What I can say about the reason for the stop: I tried every waiting change of this run against the draft of the list of the app's parts (#404). None of them brings a
    new place that draws the strokes of a kanji or that makes sound. Three small helper files would need their line in that list.
@@ -57,6 +57,9 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    yours.** The question in one sentence: may the other finished kanji changes go up for landing, one after the other, beginning with the way to the Kanji Wall from every page, and nothing else be built?
 
    At 18:22 UTC the word for repairs came for #408 and #409. The seven old test programs wait and are the first change of January.
+
+   Added on 30 December, 23:00 UTC: the last push of the year is past, so the question is about January now. #408 has landed, and the three checks landed as #415. **30 rows wait on the branches**, the seven old test programs among them. All of it was joined with the last version of `next` in a copy that is not pushed, and tried:
+   44 of the 55 rows are true there, and 46 with two small repairs to the checks. The question in one sentence: **May I put the finished kanji changes up for landing in `next` in January, one after the other, beginning with the way to the Kanji Wall from every page, and build nothing else until they are in?** My assumption until you answer: not yet.
 
 5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
    says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
