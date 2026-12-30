@@ -231,7 +231,12 @@ async function openReader(page, base) {
 
 async function setRevealOnTouch(page) {
   await page.locator('#dials-toggle').click();
-  await page.locator('[data-dial="furigana:1"]').click();
+  // the dial is saved first and the text drawn again after, also when it stood there already: a word pressed before that
+  // would lose its reading to the redraw. The pressed button goes with the old page
+  const pressedDial = await page.locator('[data-dial="furigana:1"]').elementHandle();
+  await pressedDial.click();
+  await page.waitForFunction((dial) => !dial.isConnected, pressedDial);
+  await page.locator('[data-dial="furigana:1"][aria-pressed="true"]').waitFor();
   await page.waitForTimeout(120);
 }
 
@@ -275,6 +280,107 @@ async function openQuietLabelDialog(page) {
   const sheet = page.locator('#sheet[data-node="word:学校"]');
   await sheet.locator('.eyebrow').filter({ hasText: 'kanji in this word' }).waitFor({ state: 'visible' });
   await sheet.locator('.pool-tag[data-reference-door="jlpt:N5"]').waitFor({ state: 'visible' });
+}
+
+/** The two quiet labels of 学校's page, each against what is really painted behind it. The page has grounds of its own (the
+ * facts stand on the window, the sections on the paper), so the glyphs are made clear for one picture of the label's box
+ * and the ink is held against every colour that fills a twentieth of it or more: the least contrast counts. */
+async function quietLabelRatios(page) {
+  const labels = [
+    ['#sheet .eyebrow', page.locator('#sheet[data-node="word:学校"] .eyebrow').filter({ hasText: 'kanji in this word' }).first()],
+    ['#sheet .pool-tag', page.locator('#sheet[data-node="word:学校"] .pool-tag[data-reference-door="jlpt:N5"]').first()],
+  ];
+  const out = {};
+  for (const [name, label] of labels) {
+    if (!(await label.count())) continue;
+    await label.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(120);
+    const clearInk = () => label.evaluate((node) => {
+      // told in sRGB by the browser itself, whatever notation the page mixed it in (a canvas does not take oklab)
+      const swatch = document.createElement('i');
+      const own = getComputedStyle(node).color;
+      swatch.style.color = `color-mix(in srgb, ${own}, ${own})`;
+      document.body.append(swatch);
+      const colour = getComputedStyle(swatch).color;
+      swatch.remove();
+      for (const part of [node, ...node.querySelectorAll('*')]) {
+        part.dataset.a11yStyle = part.getAttribute('style') ?? '';
+        for (const [name, value] of [['transition', 'none'], ['color', 'transparent'], ['-webkit-text-fill-color', 'transparent'], ['text-shadow', 'none'], ['text-decoration-color', 'transparent']])
+          part.style.setProperty(name, value, 'important');
+      }
+      return colour;
+    });
+    // the page fills while it is read: a picture counts only when the label stood in one place, cleared and uncovered, before and after
+    const seat = () => label.evaluate((node) => {
+      const { left, top, width, height } = node.getBoundingClientRect();
+      const under = document.elementFromPoint(left + width / 2, top + height / 2);
+      return { at: [left, top, width, height].join(), seen: 'a11yStyle' in node.dataset && (node === under || node.contains(under)) };
+    });
+    let picture = null, ink = await clearInk();
+    for (let look = 0; look < 12 && !picture; look += 1) {
+      const before = await seat();
+      const taken = (await label.screenshot({ animations: 'disabled' })).toString('base64');
+      const after = await seat();
+      if (before.seen && after.seen && before.at === after.at) picture = taken;
+      else {
+        await page.waitForTimeout(250);
+        // drawn afresh by the page: its ink is back
+        if (await label.evaluate((node) => !('a11yStyle' in node.dataset))) ink = await clearInk();
+      }
+    }
+    assert(picture, `${name} never stood still and uncovered`);
+    out[name] = await label.evaluate(async (node, { ink: colour, picture: png }) => {
+      for (const part of [node, ...node.querySelectorAll('*')]) {
+        if (part.dataset.a11yStyle) part.setAttribute('style', part.dataset.a11yStyle);
+        else part.removeAttribute('style');
+        delete part.dataset.a11yStyle;
+      }
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      // only the ground under the words themselves: the box also holds the section's rule, drawn in the ink's own colour
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      const [box, text] = [node.getBoundingClientRect(), words.getBoundingClientRect()];
+      const scale = image.width / box.width;
+      const [left, top] = [Math.max(0, (text.left - box.left) * scale), Math.max(0, (text.top - box.top) * scale)];
+      const canvas = Object.assign(document.createElement('canvas'), {
+        width: Math.max(1, Math.floor(Math.min(image.width - left, text.width * scale))),
+        height: Math.max(1, Math.floor(Math.min(image.height - top, text.height * scale))),
+      });
+      const brush = canvas.getContext('2d', { willReadFrequently: true });
+      brush.drawImage(image, -left, -top);
+      const grounds = new Map();
+      const { data } = brush.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < data.length; i += 4) {
+        const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+        grounds.set(key, (grounds.get(key) ?? 0) + 1);
+      }
+      const all = data.length / 4;
+      const lum = (rgb) => {
+        const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      let least = Infinity;
+      // a grained ground is many near colours: when none fills a twentieth alone, the commonest one is the ground
+      const wide = [...grounds].filter(([, n]) => n >= all / 20);
+      for (const [key] of wide.length ? wide : [[...grounds].sort((a, b) => b[1] - a[1])[0]]) {
+        // the browser itself lays the ink on the ground, so any colour notation and any clearness is read as it paints
+        const ground = key.split(',').map(Number);
+        brush.fillStyle = `rgb(${key})`;
+        brush.fillRect(0, 0, 1, 1);
+        const before = brush.fillStyle;
+        brush.fillStyle = colour;
+        if (brush.fillStyle === before) throw new Error(`The ink ${colour} was not taken, or is the ground itself`);
+        brush.fillRect(0, 0, 1, 1);
+        const laid = [...brush.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        const [hi, lo] = [lum(laid), lum(ground)].sort((a, b) => b - a);
+        least = Math.min(least, (hi + 0.05) / (lo + 0.05));
+      }
+      return least;
+    }, { ink, picture });
+  }
+  return out;
 }
 
 async function main() {
@@ -811,11 +917,21 @@ async function main() {
         .filter((node) => !node.disabled && node.offsetParent !== null);
       nodes.at(-1)?.focus();
     })()`);
-    await page.keyboard.press('Tab');
-    const trapped = await page.evaluate(
-      `document.querySelector('#sheet')?.contains(document.activeElement) ?? false`,
-    );
-    check('Tab is contained inside the modal sheet', trapped);
+    // the page's three outside tools (Notes, the report sign, the look seal) extend its ring (look-seal.js): from the last
+    // control the keyboard walks over them and comes back to the page's first, and never reaches the room underneath
+    const walked = [];
+    for (let step = 0; step < 4; step += 1) {
+      await page.keyboard.press('Tab');
+      walked.push(await page.evaluate(() => {
+        const here = document.activeElement;
+        if (document.querySelector('#sheet')?.contains(here)) return 'page';
+        return here?.matches('#prototype-open, #bunki-report-bug, #bunki-look-seal') ? 'tool' : `outside: ${here?.id || here?.className || here?.tagName}`;
+      }));
+      if (walked.at(-1) === 'page') break;
+    }
+    check('Tab is contained inside the modal sheet and its own three tools', walked.at(-1) === 'page' && walked.slice(0, -1).every((at) => at === 'tool'), JSON.stringify(walked));
+    // …and Escape is the page's from a tool too: one step back onto the tool, where the ring has one
+    if (walked.length > 1) await page.keyboard.press('Shift+Tab');
     await page.waitForTimeout(280);
     await page.screenshot({ path: resolve(SHOTS_DIR, '02-named-entry-dialog.png') });
     await page.keyboard.press('Escape');
@@ -1031,45 +1147,7 @@ async function main() {
       await themePage.reload();
       await openReader(themePage, base);
       await openQuietLabelDialog(themePage);
-      const ratios = await themePage.evaluate(`(() => {
-        const lum = ([r, g, b]) => {
-          const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-        };
-        // Chromium preserves color-mix() results as color(srgb 0..1 / a),
-        // while legacy rgb()/rgba() computed values use 0..255 channels.
-        // Normalize both serializations before doing WCAG luminance math;
-        // treating color(srgb) fractions as 8-bit values produced false
-        // failures in every dark world even though the rendered ink is AA.
-        const parse = (s) => {
-          const values = s.match(/-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?/gi)?.map(Number) ?? [];
-          if (values.length < 3) throw new Error('Unsupported computed color: ' + s);
-          const scale = /^color\\(\\s*srgb(?:\\s|\\/)/i.test(s) ? 255 : 1;
-          const channel = (value) => Math.max(0, Math.min(255, value * scale));
-          return [channel(values[0]), channel(values[1]), channel(values[2]), values[3] ?? 1];
-        };
-        const composite = (fg, bg) => {
-          const c = parse(fg); const a = c.length === 4 ? c[3] : 1; const b = parse(bg);
-          return [0, 1, 2].map((i) => c[i] * a + b[i] * (1 - a));
-        };
-        const contrast = (fgStr, bgStr) => {
-          const L1 = lum(composite(fgStr, bgStr)); const L2 = lum(parse(bgStr));
-          const [hi, lo] = L1 > L2 ? [L1, L2] : [L2, L1];
-          return (hi + 0.05) / (lo + 0.05);
-        };
-        const sheet = document.querySelector('#sheet[data-node="word:学校"]');
-        if (!sheet) return {};
-        const bg = getComputedStyle(sheet).backgroundColor;
-        const out = {};
-        const labels = [
-          ['#sheet .eyebrow', [...sheet.querySelectorAll('.eyebrow')].find(node => node.textContent.includes('kanji in this word'))],
-          ['#sheet .pool-tag', sheet.querySelector('.pool-tag[data-reference-door="jlpt:N5"]')],
-        ];
-        for (const [sel, node] of labels) {
-          if (node) out[sel] = contrast(getComputedStyle(node).color, bg);
-        }
-        return out;
-      })()`);
+      const ratios = await quietLabelRatios(themePage);
       const values = Object.values(ratios);
       check(
         `quiet sheet labels meet 4.5:1 in the ${theme} world`,
