@@ -66,14 +66,12 @@ export const check = {
         `${WALL}/wall.mjs`,
         "export const mount = () => import('../corridor.js');\nwindow.__SKY__?.setPaused(true);\n",
       );
-      const { code, out } = await runScript(t, [
-        t.file(RUNNER),
-        '--repo',
-        stand,
-        '--only',
-        TRIED.join(),
-        '--no-github',
-      ]);
+      // the stand-in is no checkout, and on a pull request GitHub names the branch the change goes into
+      const { code, out } = await runScript(
+        t,
+        [t.file(RUNNER), '--repo', stand, '--only', TRIED.join(), '--no-github'],
+        { more: { GITHUB_BASE_REF: 'next' } },
+      );
       const lines = out
         .split('\n')
         .filter((line) => /^(?:true|false|broken|unwritten|unmeasured)\s/u.test(line));

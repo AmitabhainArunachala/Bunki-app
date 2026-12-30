@@ -4,5 +4,5 @@
   "data": "The one study record of Bunki and its one scheduler, prototypes/corridor/modules/srs-days.mjs. True from the start: this change touches neither.",
   "action": "Nothing changes for a learner. Each kanji keeps one memory, whichever screen it was studied on.",
   "record": "Nothing is written. The row says who may write: no kanji file has a scheduler of its own or works out a due date.",
-  "test": "tools/srs-one-engine.test.mjs, and the row's own check, scripts/prototype/kanji-checks/E04.mjs"
+  "test": "tools/srs-one-engine.test.mjs, and the row's own check, scripts/prototype/kanji-checks/E04.mjs. It asks only what a kanji file does itself. Work outside kanji may add its files to the lists of that test, and a file that the Wall shares with other rooms, such as living-world/lw-data.mjs, may come to ask the one scheduler: the row names it and stays true. Only if the test itself is renamed or removed can the row not be read, and it is red then."
 }
