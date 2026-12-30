@@ -1212,7 +1212,8 @@ function learningRoom() {
     openWord: (node, id, { kind, block, mark, reading }) => {
       // 人 taught as ひと opens ひと, though the quick dictionary leads with じん
       const bare = (r) => kataToHira(String(r || '')).replace(/～|\([^)]*\)/gu, '');
-      const own = bare(reading) && bare(reading) !== bare(lookup(id)?.r);
+      // 日 にち leads with Sunday, 切れ ぎれ and 口 ぐち are not listed: these open their own row, whose meaning fits
+      const own = bare(reading) && bare(reading) !== bare(lookup(id)?.r) && !['～日', '～切れ', '～口'].includes(id);
       // the dictionary lists 月 がつ, never ～月: the mark stands beside the door
       const [, before, word, after] = (own && /^(～?)(.+?)(～|\([^)]*\))?$/u.exec(id)) || [id, '', id];
       if (before) node.append(before);

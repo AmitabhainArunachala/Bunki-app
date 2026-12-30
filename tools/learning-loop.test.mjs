@@ -1154,11 +1154,12 @@ it('a word written with ～ or (な) opens the entry it has without the mark, re
   const { words: dict, senseTags } = data('dict');
   const { words } = data('words');
   const hira = (s) => s.replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
-  const entries = new Set(
-    data('dict-v2/index').entries.flatMap(([, , , , written, kana]) =>
-      written.flatMap((w) => kana.map((k) => `${w} ${hira(k)}`)),
-    ),
-  );
+  // what the box leads with: the first meaning of the entry read that way
+  const entries = new Map();
+  for (const [, , , , written, kana, glosses] of data('dict-v2/index').entries)
+    for (const w of written)
+      for (const k of kana)
+        if (!entries.has(`${w} ${hira(k)}`)) entries.set(`${w} ${hira(k)}`, glosses[0]);
   const { doc } = fakeDocument();
   const opened = {};
   let now = '';
@@ -1178,7 +1179,10 @@ it('a word written with ～ or (な) opens the entry it has without the mark, re
   }
   expect(opened).toMatchObject({
     '～月': '月 がつ',
-    '～日': '日 にち',
+    // 日 にち leads with "Sunday", and 切れ ぎれ and 口 ぐち are not listed: their own rows fit better
+    '～日': '～日',
+    '～切れ': '～切れ',
+    '～口': '～口',
     '御～': '御 ご',
     '～通り': '通り どおり',
     '下品(な)': '下品(な)',
@@ -1189,7 +1193,22 @@ it('a word written with ～ or (な) opens the entry it has without the mark, re
   const missing = Object.keys(opened).filter(
     (id) => opened[id].includes(' ') && opened[id] !== id && !entries.has(opened[id]),
   );
-  expect(missing.sort()).toEqual(['～切れ', '～口', '値', '火口', '縁'].sort());
+  expect(missing.sort()).toEqual(['値', '火口', '縁'].sort());
+  expect(
+    Object.keys(opened)
+      .filter((id) => id.includes('～') && opened[id].includes(' ') && opened[id] !== id)
+      .map((id) => `${opened[id]}: ${entries.get(opened[id])}`)
+      .sort(),
+  ).toMatchInlineSnapshot(`
+    [
+      "前 まえ: in front (of)",
+      "家 か: -ist",
+      "御 ご: honorific/polite/humble prefix",
+      "月 がつ: month (of the year)",
+      "沿い ぞい: along (a river, coast, railway, etc.)",
+      "通り どおり: in accordance with",
+    ]
+  `);
 });
 
 it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {
