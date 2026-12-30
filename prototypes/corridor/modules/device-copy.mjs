@@ -362,6 +362,28 @@ async function roomHere() {
   return named || rows[0] || null;
 }
 const holdsAll = (more, less) => [...less.events].every(([id, hash]) => more.events.get(id) === hash);
+/** One exchange of the room's record for the file's. False: an open room saved something meanwhile, and what is here stays. */
+async function exchangeRoom(storage, file) {
+  // The revision is read first and the answers after it. One that an open room saves from here on moves the revision,
+  // and the swap below fails; and that room holds an older revision, so it cannot write over this one.
+  const before = await storage.read(file.row.scope), there = before && roomAnswers(JSON.stringify(before));
+  const here = await roomHere();
+  if (here && holdsAll(here, file)) return true;
+  if ((here && !holdsAll(file, here)) || (before && !(there && holdsAll(file, there)))) throw new Error('apart');
+  const row = { ...file.row, storageRevision: Math.max(before?.storageRevision || 0, file.row.storageRevision) + 1 };
+  if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) return false;
+  keep(localStorage, ROOM.name, file.row.scope.installation);
+  // The record that stood here under another name stays, whole, and is closed: the engine saves nothing more into a
+  // record of another epoch, and opens none. So the name goes first: at every moment it is that of a record that opens.
+  // An answer saved here since the look above has moved the revision; then this cannot be closed, and its name comes back.
+  const was = here?.row;
+  if (!was || was.scope.installation === file.row.scope.installation) return true;
+  let closed = false;
+  try {
+    closed = await storage.compareAndSwap(was.scope, was.storageRevision, { ...was, storageRevision: was.storageRevision + 1, epoch: was.epoch + 1 });
+  } finally { if (!closed) keep(localStorage, ROOM.name, was.scope.installation); }
+  return closed;
+}
 export const roomPort = {
   async read() {
     const here = await roomHere();
@@ -372,27 +394,9 @@ export const roomPort = {
     const { createSharedStudyStorage } = await import('../shared-study-storage.mjs');
     const storage = createSharedStudyStorage({ databaseName: ROOM.database });
     try {
-      // The revision is read first and the answers after it. One that an open room saves from here on moves the revision,
-      // and the swap below fails; and that room holds an older revision, so it cannot write over this one.
-      const before = await storage.read(file.row.scope), there = before && roomAnswers(JSON.stringify(before));
-      const here = await roomHere();
-      if (here && holdsAll(here, file)) return;
-      if ((here && !holdsAll(file, here)) || (before && !(there && holdsAll(file, there)))) throw new Error('apart');
-      const row = { ...file.row, storageRevision: Math.max(before?.storageRevision || 0, file.row.storageRevision) + 1 };
-      if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('moved');
-      keep(localStorage, ROOM.name, file.row.scope.installation);
-      // The record that stood here under another name stays, whole, and is closed: the engine saves nothing more into a
-      // record of another epoch. An answer saved into it since the look above has moved its revision; then it cannot be
-      // closed, and its name comes back.
-      const was = here?.row;
-      if (was && was.scope.installation !== file.row.scope.installation) {
-        const closed = await storage.compareAndSwap(was.scope, was.storageRevision,
-          { ...was, storageRevision: was.storageRevision + 1, epoch: was.epoch + 1 }).catch(() => null);
-        if (!closed) {
-          keep(localStorage, ROOM.name, was.scope.installation);
-          throw new Error(closed === false ? 'moved' : 'not-kept');
-        }
-      }
+      // The next look tells what was saved meanwhile. An answer that the file lacks keeps the room as it is, and the
+      // learner is told so at once; the day's new cards do not.
+      for (let looks = 1; !(await exchangeRoom(storage, file)); looks += 1) if (looks === 3) throw new Error('moved');
     } finally { await storage.close(); }
     // a room still open on the record that was here must end (onRecordReplaced in shared-study-preview-day.mjs); other windows
     // hear it from the browser, this one does not

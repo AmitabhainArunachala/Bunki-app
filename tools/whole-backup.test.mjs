@@ -58,6 +58,10 @@ const serve = (writing) =>
 
 const DECK = 'bunki-cloze:n2';
 const CONTEXT = 'bunki-srs-deck:bunki-context-dense-2026'; // the one deck that keeps no log of its answers
+/** what an open room says when an import has closed it: true also where the import then left the record here as it was */
+const ENDED = '#srs-study-room [role="alert"]';
+const ROOM_CLOSED =
+  'A backup was imported, so this study screen was closed. Opened again, it goes on with the study record that is now on this device.';
 const SECRET = 'invented-key-that-must-not-travel';
 async function device(seed) {
   const context = await browser.newContext({
@@ -533,9 +537,7 @@ describe('one backup holds everything a learner does', () => {
     assert.match(note, /^Journal: this device has work of its own/u);
     assert.equal(await to.page.locator('#srs-study-room').count(), 0, 'the old room is gone');
     // nothing more is answered into the record that was there: the room says why, and opens on the one in place
-    const alert = other.locator('#srs-study-room [role="alert"]');
-    await alert.waitFor();
-    assert.match(await alert.textContent(), /A backup was imported/u);
+    assert.equal(await other.locator(ENDED).textContent(), ROOM_CLOSED);
     await other.locator('#srs-study-room button', { hasText: 'Try opening again' }).click();
     const reopened = await roomFrame(other);
     // and it is still Bunki's own room: the voice switch and the language stay the ones Bunki has
@@ -589,11 +591,12 @@ describe('one backup holds everything a learner does', () => {
     await home(from.page);
     const later = roomOf(await exported(from.page));
     // The file goes in while another window saves an answer: `first` is this device's record before that answer. The answer
-    // is saved either the moment the import has read the record, or the moment it has set the file's name.
-    const meanwhile = async (page, first, at) => {
+    // is saved either the moment the import has read the record, or the moment it has set the file's name. Without `first`,
+    // what is saved is no answer, as when the room is given the day's new cards; it is saved `times` times.
+    const meanwhile = async (page, first, at, times = 1) => {
       const module = await page.evaluateHandle("import('/modules/device-copy.mjs')");
       return page.evaluate(
-        async ([stood, file, when, { roomPort }]) => {
+        async ([before, file, when, often, { roomPort }]) => {
           const ask = (request) =>
             new Promise((resolve, reject) => {
               request.onsuccess = () => resolve(request.result);
@@ -610,9 +613,14 @@ describe('one backup holds everything a learner does', () => {
             answered.scope.learner,
             answered.scope.installation,
           ]);
-          await ask(replicas().put(stood, key));
+          if (before) await ask(replicas().put(before, key));
           let saved = 0;
-          const save = () => void (saved++ || replicas().put(answered, key));
+          const save = () => {
+            if (saved === (often ?? Infinity)) return;
+            saved += 1;
+            const storageRevision = answered.storageRevision + (before ? 0 : saved);
+            replicas().put({ ...answered, storageRevision }, key);
+          };
           const { getAll } = IDBObjectStore.prototype;
           const { setItem } = Storage.prototype;
           if (when === 'read')
@@ -624,7 +632,7 @@ describe('one backup holds everything a learner does', () => {
           else
             Storage.prototype.setItem = function (...args) {
               setItem.apply(this, args);
-              if (args[0] === name) save();
+              if (args[0] === name && args[1] !== own) save();
             };
           const said = await roomPort.put(file).then(
             () => 'taken',
@@ -635,7 +643,7 @@ describe('one backup holds everything a learner does', () => {
           db.close();
           return [saved > 0, said, localStorage.getItem(name) === own];
         },
-        [first, later, at, module],
+        [first, later, at, Number.isFinite(times) ? times : null, module],
       );
     };
     /** every record of the room on this device, as the engine keeps it */
@@ -655,7 +663,7 @@ describe('one backup holds everything a learner does', () => {
         ({ event }) => event.type === 'review',
       ).length;
 
-    // the file's record under the same name: the exchange fails
+    // the file's record under the same name: the exchange fails, and the second look finds an answer the file lacks
     const same = await device();
     await home(same.page);
     await imported(same.page, early);
@@ -664,7 +672,7 @@ describe('one backup holds everything a learner does', () => {
     await home(same.page);
     assert.deepEqual(await meanwhile(same.page, JSON.parse(roomOf(early)), 'read'), [
       true,
-      'moved',
+      'apart',
       true,
     ]);
     assert.deepEqual(
@@ -685,10 +693,30 @@ describe('one backup holds everything a learner does', () => {
     here = await roomAnswers(own.page);
     assert.equal(here.length, 1);
     await home(own.page);
+    // another window has that room open; what it is told must be true although nothing of the file came in
+    const beside = await own.context.newPage();
     for (const at of ['read', 'named']) {
-      assert.deepEqual(await meanwhile(own.page, empty, at), [true, 'moved', true], at);
-      assert.deepEqual(await roomAnswers(own.page), here, `${at}: the answer is still in the room`);
+      await home(beside);
+      await beside.locator('#tab-study-room').click();
+      await roomFrame(beside);
+      assert.deepEqual(await meanwhile(own.page, empty, at), [true, 'apart', true], at);
+      assert.equal(await beside.locator(ENDED).textContent(), ROOM_CLOSED, at);
+      await beside.locator('#srs-study-room button', { hasText: 'Try opening again' }).click();
+      await roomFrame(beside);
+      assert.deepEqual(await roomAnswers(beside), here, `${at}: the answer is still in the room`);
     }
+
+    // what is saved meanwhile is no answer: the file still goes in, unless it never comes to rest
+    const idle = await device();
+    await home(idle.page);
+    await idle.page.locator('#tab-study-room').click();
+    await roomFrame(idle.page);
+    await home(idle.page);
+    assert.deepEqual(await meanwhile(idle.page, null, 'named', Infinity), [true, 'moved', true]);
+    assert.deepEqual(await roomAnswers(idle.page), []);
+    await home(idle.page);
+    assert.deepEqual(await meanwhile(idle.page, null, 'named'), [true, 'taken', false]);
+    assert.equal((await roomAnswers(idle.page)).length, 2);
 
     // a window that hears of the exchange too late: its room can no longer save under the name that nobody opens
     const late = await device();
@@ -714,6 +742,6 @@ describe('one backup holds everything a learner does', () => {
     await press(good, () => unsaved.isVisible());
     assert.deepEqual((await records(late.page)).map(answersIn).sort(), [0, 1]);
     assert.deepEqual(await roomAnswers(late.page), here);
-    for (const { context } of [from, same, own, late]) await context.close();
+    for (const { context } of [from, same, own, idle, late]) await context.close();
   }, 240000);
 });

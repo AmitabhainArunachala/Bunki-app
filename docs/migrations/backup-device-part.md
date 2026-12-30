@@ -82,9 +82,14 @@ Only when it is confirmed is the rest put back, place by place:
   learner is told to keep the file. Joining two such records would change the study engine, and is not done here. When a
   record under another name is put in place, a room still open on the old one ends, in this window or another, and says
   why: what was answered there would be found by nobody. The old record stays on the device, whole, and is closed: its
-  epoch moves by one, and the engine saves nothing more into it. An answer that an open room saves while the file goes in
-  stops the exchange: the record here and its name stay, and the app says that the room changed and asks for the file
-  again. A record
+  epoch moves by one, and the engine neither saves into it nor opens it. So the name of the file's record is set before
+  the old one is closed: at every moment the device names a record that opens. An answer that an open room saves while the
+  file goes in stops the exchange, and the record here keeps its name. The import then looks again, up to three times: an
+  answer the file lacks keeps the room as it is, and the learner is told to keep the file; the day's new cards do not stand
+  in the way. A room that never comes to rest is left as it is, and the app asks for the file again. The other window's
+  room ends in either case, so its line says no more than is true in both: a backup was imported, and opened again the
+  room goes on with the record that is now on this device. After a stopped exchange the file's record stays in the store
+  under its own name; no room opens it. A record
   written by a later version than the app here waits in the room until the app is updated.
 - **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
   it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside
