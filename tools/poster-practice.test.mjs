@@ -15,6 +15,8 @@ const { test } = await import(
 
 const LEVELS = { 本: '10級', 一: '10級', 海: '9級', 岸: '8級', 域: '5級', 地: '9級', 鬱: '2級' };
 Object.assign(LEVELS, { 疊: '1級', 丐: '' });
+// without a level here, so that they stand in no other kanji's list
+Object.assign(LEVELS, { 金: '', 持: '', 回: '', 行: '' });
 const WORDS = {
   '～本': '～ほん',
   海: 'うみ',
@@ -23,6 +25,10 @@ const WORDS = {
   海域: 'かいいき',
   本域: 'ほんいき; もといき',
   鬱域: 'うついき',
+  // three entries as the app's list has them
+  お金持ち: 'かねもち; おかねもち',
+  '回る、回す': 'まわる、まわす',
+  行く: 'いく; ゆく',
 };
 
 /** Opens the studio for one kanji. `see` gives the text of the first element with this attribute. */
@@ -136,6 +142,55 @@ test('the plain reading is right for a word written with a mark, and a wrong one
     at.type(right);
     assert.equal(at.marks.length, 1, `${right} is right`);
     assert.equal(at.marks[0].finalAttempt, 'ほん');
+  }
+});
+
+test('a reading has to read all that stands in the frame', async () => {
+  assert.deepEqual(plainReadings('かねもち; おかねもち', 'お金持ち'), ['おかねもち']);
+  assert.deepEqual(plainReadings('まわる、まわす', '回る、回す'), ['まわるまわす']);
+  assert.deepEqual(plainReadings('いく; ゆく', '行く'), ['いく', 'ゆく']);
+  assert.deepEqual(plainReadings('ほんいき; もといき', '本域'), ['ほんいき', 'もといき']);
+  assert.deepEqual(plainReadings('かわ', '川; 河'), ['かわ']);
+  assert.deepEqual(
+    plainReadings('さんかげつ', '三ヶ月'),
+    ['さんかげつ'],
+    'where none fits, all stay',
+  );
+  for (const [kanji, word, half, rights, hint, shown] of [
+    [
+      '持',
+      'お金持ち',
+      'かねもち',
+      ['おかねもち', 'okanemochi'],
+      '5 kana, begins with 「お」',
+      'おかねもち',
+    ],
+    [
+      ...['回', '回る、回す', 'まわる', ['まわる、まわす', 'まわるまわす', 'mawaru mawasu']],
+      ...['6 kana, begins with 「ま」', 'まわる、まわす'],
+    ],
+  ])
+    for (const right of [...rights, 'choice']) {
+      const at = await studio(kanji);
+      assert.equal(at.word(), word);
+      at.type(half);
+      assert.equal(at.marks.length, 0, `${half} reads only a part of ${word}`);
+      assert.ok(at.said().includes(hint), at.said());
+      if (right === 'choice') {
+        at.press('data-at-rmode="choice"');
+        assert.ok(
+          at.choices().includes(shown) && !at.choices().includes(half),
+          at.choices().join(),
+        );
+        at.press(`data-at-choice="${shown}"`);
+      } else at.type(right);
+      assert.equal(at.marks.length, 1, `${right} is right for ${word}`);
+      assert.ok(at.said().includes(`${word}（${shown}）`), at.said());
+    }
+  for (const right of ['いく', 'ゆく']) {
+    const at = await studio('行');
+    at.type(right);
+    assert.equal(at.marks.length, 1, `${right} is right for 行く`);
   }
 });
 

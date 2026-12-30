@@ -143,10 +143,15 @@ function escHtml(s) {
 const AFFIX_MARKS = /[～〜~‐－]/g;
 
 /** The readings that are right for a word, as a learner types them: ほん for ～ほん, いく and ゆく for いく; ゆく,
- * けっこん for けっこん (する). The first one is the one the choices and the hint use. */
-export function plainReadings(reading) {
-  const all = String(reading || '').replace(/[(（][^)）]*[)）]/g, '').split(/[;；、]/).map(normalizeKanaInput).filter(Boolean);
-  return [...new Set(all)];
+ * けっこん for けっこん (する). The first one is the one the choices and the hint use.
+ * With the word, a reading has to read all that stands there: おかねもち for お金持ち, where the list has かねもち too, and
+ * both verbs of 回る、回す. Where none fits the kana of the word, all of them stay. */
+export function plainReadings(reading, word = '') {
+  const between = word.includes('、') ? /[;；]/ : /[;；、]/;
+  const all = [...new Set(String(reading || '').replace(/[(（][^)）]*[)）]/g, '').split(between).map(normalizeKanaInput).filter(Boolean))];
+  const kana = new RegExp(`^${[...normalizeKanaInput(word)].map((sign) => (/[ぁ-ゖー]/.test(sign) ? sign : '.+')).join('')}$`);
+  const whole = all.filter((one) => kana.test(one));
+  return whole.length ? whole : all;
 }
 
 /** Where a kanji stands in the Wall's own level table: 0 for 10級, one more for each harder level, -1 for no level. */
@@ -329,7 +334,7 @@ export function createPosterPractice({
 
     return dedup.slice(0, 3).map((w) => {
       const segs = buildWordSegments(w.word, w.reading, ch);
-      const readings = plainReadings(w.reading);
+      const readings = plainReadings(w.reading, w.word);
       const hasPartner = segs.some((s) => s.partner);
       const meanText = w.meaning || (w.word === ch ? it.meaning : `${it.meaning} compound`);
       const onMatch = it.on.map(cleanReading).find((r) => r && w.reading.includes(r));
@@ -342,7 +347,7 @@ export function createPosterPractice({
 
       return {
         word: w.word,
-        wordReading: readings[0] || w.reading,
+        wordReading: w.word.includes('、') ? w.reading : readings[0] || w.reading,
         readings,
         targetReading: onMatch || kunMatch || w.reading,
         meaning: meanText,
@@ -1247,7 +1252,7 @@ export function createPosterPractice({
         audio?.playWoodblock?.(260, 0.05);
         if (fb) {
           fb.className = 'kp-at-shuhitsu is-warn';
-          fb.innerHTML = `<span class="kp-at-shu-lbl">朱筆</span><span>Not “${escHtml(ans)}”. Hint: “${escHtml(item.meaning)}” (${item.wordReading.length} kana, begins with 「${escHtml(item.wordReading[0])}」). Try again!</span>`;
+          fb.innerHTML = `<span class="kp-at-shu-lbl">朱筆</span><span>Not “${escHtml(ans)}”. Hint: “${escHtml(item.meaning)}” (${normalizeKanaInput(item.wordReading).length} kana, begins with 「${escHtml(item.wordReading[0])}」). Try again!</span>`;
         }
       }
     };
