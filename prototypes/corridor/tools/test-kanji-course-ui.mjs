@@ -12,15 +12,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createCaller } from '../review-caller.mjs';
 import * as srsCoreModule from '../modules/srs-days.mjs';
 import { shownAttribution } from '../modules/article-source.mjs';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
+import { fixtureSource } from './corridor-fixture-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const source = read('../corridor.js') + '\n' + read('../modules/worlds.mjs');
+// The corridor as it is loaded: corridor.js and the modules it imports, each function from the file it lives in.
+const source = fixtureSource(fileURLToPath(new URL('../', import.meta.url)));
 const courseSource = read('../kanji-course.js');
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 // The app has one Back control in its room bar. Lift its actual mount and
@@ -230,11 +234,16 @@ function routeHarness() {
     // The controlled finder trip starts with no active Reader place or media.
     readerTicket: null, readerTicketDeparture: () => null, readerTicketReturned: noop, readerTicketRevoke: noop,
     referenceLibrary: null, pendingReferenceCollection: null,
+    radicalVisits: createRadicalVisits({}),
     readerTicketSheetCandidate: () => null, readerTicketCommitSheet: noop,
     sampleTransition: noop, clearReaderSummons: noop, syncWalkSentinel: noop,
     withEn: element => element, ROOM_NAMES: { rooms: { kanjidex: ['字引', 'Kanji finder'] } },
     saveReaderPosition: () => { throw new Error('unexpected position write'); },
   });
+  // The app starts with the reader at the top. No article is on the screen here, so there is no line to give back.
+  h.S.readerScroll = 0;
+  c.passage = () => null;
+  c.learnerLevel = () => null; // no level chosen: the finder opens on its parts
   c.window.scrollY = 75;
   c.window.scrollTo = (_x, y) => { c.window.scrollY = y; };
   const declaration = name => {
@@ -243,7 +252,8 @@ function routeHarness() {
     return node;
   };
   const routeNames = ['keepNavigationReturn', 'returnFromNavigation', 'foundationDoor', 'keepScroll',
-    'returnScroll', 'invokerKey', 'go', 'enterWord', 'recede'];
+    'returnScroll', 'readerLine', 'readerLineAway', 'returnToReaderLine', 'finishClampedReturn', 'scaleReaderIndex',
+    'kdxLevelGrade', 'invokerKey', 'go', 'enterWord', 'recede'];
   // Lift through the actual mounted course door; unrelated finder lenses are
   // outside this route test. This uses the parsed statement, not a copied callback.
   const finder = declaration('renderKanjidex');
