@@ -205,6 +205,9 @@ test('a "can" verb is its plain verb only where the dictionary has no such verb 
   assert(!regular({ s: 'とれ', b: 'とれる', r: 'とれ' }, 'とる', 'とる'), 'とれる has its own entry');
   assert(!regular({ s: 'こなせ', b: 'こなせる', r: 'こなせ' }, 'こなる', 'こなる'), 'another verb');
   assert(!regular({ s: 'こなし', b: 'こなし', r: 'こなし' }, 'こなす', 'こなす'), 'in kana only a "can" verb');
+  // the tokens call だけ "only" (創世にだけない) and かめ of 多かめれ verbs; the text's own writing is another word
+  assert(!regular({ s: 'だけ', b: 'だける', r: 'だけ' }, 'だく', 'だく'), 'だけ has entries of its own');
+  assert(!regular({ s: 'かめ', b: 'かめる', r: 'かめ' }, 'かむ', 'かむ'), 'and so has かめ');
 });
 test('a regular form never joins two verbs that share a spelling or a sound', () => {
   assert(!regular({ s: '行っ', b: '', r: 'いっ' }, '行う', 'おこなう'));

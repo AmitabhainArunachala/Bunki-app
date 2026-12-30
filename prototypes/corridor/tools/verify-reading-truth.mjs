@@ -1257,7 +1257,7 @@ function derivedHow(token, label, stated) {
  * 行う): some entry must write and read it so, and its own class must make exactly that form (regularVerbForm). Only
  * where no entry of the text's own heading makes that form: 続け of 続ける is no 続く, though 続く has a form つづけ too.
  * A "can" verb the dictionary has under any reading is a verb of its own: 退け read しりぞけ is no 退く. One it does not
- * have may be written in kana too: こなせ of こなせる is こなす. */
+ * have may be written in kana too, where the writing is no word of its own: こなせ of こなせる is こなす, だけ is not だく. */
 const regularForm = (token, label, stated) => {
   const makes = (row, form, reading) => regularVerbForm({ s: token.s, r: token.r }, { form, reading, pos: posOf(String(row[0])) });
   const own = byForm.get(token.b) || [];
@@ -1266,7 +1266,8 @@ const regularForm = (token, label, stated) => {
     const pos = posOf(String(row[0]));
     const can = canVerb(token.b, label, pos);
     if (can && own.length) return false;
-    return makes(row, label, stated) || (can && label === stated && token.s === token.r && regularVerbForms(stated, pos).has(token.r));
+    return makes(row, label, stated) || (can && label === stated && token.s === token.r
+      && !byForm.has(token.s) && regularVerbForms(stated, pos).has(token.r));
   });
 };
 /** The entry a shown meaning belongs to, in a dictionary the build serves: the quick dictionary's word, a full-dictionary
