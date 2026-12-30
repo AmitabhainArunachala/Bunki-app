@@ -160,7 +160,9 @@ export function makeQuestion(node, place, data, roll) {
       const at = sounds && pick(sounds);
       const other = at && (all ? pick(own(at.char)) : pick(data.soundsIn(pick(near)) || [])?.said);
       const tail = asHiragana(id.match(/[ぁ-ゖァ-ヶー]*$/u)[0]);
-      const made = all && i > 120 ? misheard(said, roll) : other && roll() < 0.7 ? said.replace(at.said, other) : asHiragana(alike()?.r);
+      // few words end in ぬ or りる: then the beginning of another word stands before this ending
+      const strange = tail && i > 60 && i % 2 ? asHiragana(alike()?.r).slice(0, Math.max(1, said.length - tail.length)) + tail : '';
+      const made = strange || (all && i > 120 && i <= 220) ? strange || misheard(said, roll) : other && roll() < 0.7 ? said.replace(at.said, other) : asHiragana(alike()?.r);
       return made && /^[ぁ-ゖー～]+$/u.test(made) && made.includes('～') === said.includes('～') && (made.endsWith(tail) || i > 220) && !valid.has(heard(made)) && Math.abs([...made].length - [...said].length) <= 1 ? made : '';
     };
     if (ability === 'reading') {

@@ -1002,7 +1002,7 @@ export function learnerGlosses(form, record, dict, source = null) {
 const LESSON_LEAVES_OUT = new Set(['sl', 'net-sl', 'vulg', 'derog', 'arch', 'obs', 'rare', 'euph', 'joc', 'sens']);
 // Where neither the checked list nor the quick dictionary leads with the word a learner meets: [reading, meanings].
 const LESSON_OWN = new Map(Object.entries({
-  我: ['われ', ['I, oneself (literary)']], 退く: ['しりぞく', ['to retreat, to recede', 'to withdraw']], 一途: ['いちず', ['single-minded, wholehearted']],
+  '朗らか(な)': ['ほがらか', ['cheerful, bright']], 我: ['われ', ['I, oneself (literary)']], 退く: ['しりぞく', ['to retreat, to recede', 'to withdraw']], 一途: ['いちず', ['single-minded, wholehearted']],
   一目: ['ひとめ', ['a glance, a look']], 生: ['なま', ['raw, fresh', 'live (of a broadcast)']], 数: ['かず', ['number, amount']],
   一昨年: ['おととし', ['the year before last']], 主: ['おも', ['main, chief']], 素: ['もと', ['base, source', 'ingredient']], 一月: ['いちがつ', ['January']],
   横切る: ['よこぎる', ['to cross (a road)']], 組む: ['くむ', ['to put together, to team up', 'to cross (legs)']], 広める: ['ひろめる', ['to spread, to make widely known']],
@@ -1053,7 +1053,7 @@ const FORMS = ('go goes went gone going|come came coming|see saw seen|eat ate ea
   'wear wore worn|tear tore torn|bear bore borne|win won|hang hung|dig dug|stick stuck|strike struck|shine shone|shoot shot|fight fought|seek sought|become became|forgive forgave forgiven|shake shook shaken|sweep swept|lead led|feed fed|bind bound|weave wove woven|' +
   'child children|person people|man men|woman women|foot feet|tooth teeth|mouse mice|leaf leaves|wife wives|knife knives|half halves|good better best|bad worse worst|far farther further|mom mother mum|dad father|die died dying dies dead death|live life lives alive living|' +
   'strong strength|long length|high height|deep depth|wide width|two twins|gift given|use used using|tie tied tying|warm warmth|heavy weight|angry anger|hungry hunger|enter entrance entry|know knowledge|speak speech|believe belief|sell sale|lose loss|think thought|see sight|' +
-  'cheap inexpensive|rain rainy|happy happiness|busy busier busiest|easy easier easiest ease|satisfy satisfied satisfaction|complain complaint|explain explanation|receive receipt|succeed success|decide decision|descend descent|apologize apology|continue continuation|repeat repetition|describe description').split('|');
+  'cheap inexpensive|rain rainy|happy happiness|busy busier busiest|easy easier easiest ease|satisfy satisfied satisfaction|complain complaint|explain explanation|receive receipt|succeed success|decide decision|descend descent|apologize apology|continue continuation|repeat repetition|describe description|sun sunny|fun funny|burn burnt|learn learnt|slide slid|dream dreamt|weep wept|differ different difference').split('|');
 const BASE_OF = new Map();
 for (const row of FORMS) { const all = row.split(' '); for (const form of all) BASE_OF.set(form, [...(BASE_OF.get(form) || []), all[0]]); }
 // endings that only look like endings
@@ -1085,7 +1085,8 @@ function basesOf(word) {
 }
 const englishOf = (text) => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[’'](?:s|re|ve|ll|d|m)?\b/gu, ' ').split(/[^a-z0-9]+/u).filter(Boolean);
 // different words that would meet in one base
-const APART = new Set(['mean meaning', 'meaning mean', 'state station', 'station state', 'import important', 'depart department', 'department depart', 'departure department', 'department departure', 'present presence']);
+const APART = new Set(['mean meaning', 'meaning mean', 'state station', 'station state', 'import important', 'depart department', 'department depart', 'departure department', 'department departure', 'present presence',
+  ...'sentence sent|goods good|leg legal|hard hardly|near nearly|final fine|customs custom|signal sign|foundation found|liver live|liver life'.split('|').flatMap((pair) => [pair, pair.split(' ').reverse().join(' ')])]);
 const oneWord = (a, b) => a === b || (!APART.has(`${a} ${b}`) && [...basesOf(a)].some((x) => basesOf(b).has(x)));
 const keptEnglish = new Map();
 /** The words of a meaning, sense by sense, with what it only adds in brackets left out. */
@@ -1118,7 +1119,7 @@ const CLOSE_MEANINGS = ('die death perish|beauty beautiful lovely elegant gracef
   'exchange change replace convert|separate divide part split|gather collect assemble group|connect join tie link unite|save rescue help assist aid support|praise honor respect revere esteem|win victory conquer|lose defeat|ill disease sick illness|' +
   'strong firm solid hard sturdy tough|soft gentle tender|correct right just proper|bad evil wicked|good excellent fine superior|skill technique art talent|rule law standard regulation|inspect examine investigate check study|announce proclaim|plan scheme|sea ocean|' +
   'smell stink scent odor stinky fragrant|kind type sort variety various|try attempt seek|ask question inquire request|write writing|join participate|go leave depart|return back|person man people human|town city village|money cash|work job labor employment|' +
-  'happy glad joy pleased delight pleasure|quiet silent calm peaceful|empty vacant|full fill|near close|far distant|all whole entire every|same equal|throw cast|pour flow|burn fire flame|wind breeze|rest break|sleep doze').split('|').map((row) => new Set(row.split(' ')));
+  'happy glad joy pleased delight pleasure|quiet silent calm peaceful|empty vacant|full fill|near close|far distant|all whole entire every|same equal|throw cast|pour flow|burn fire flame|wind breeze|rest break|sleep doze|differ different various|study learn practice|dwell reside live inhabit|talk discuss speak').split('|').map((row) => new Set(row.split(' ')));
 const closeKept = new Map();
 /** Could two meanings both be right? A shared word is enough, and so is a near synonym. Only ever used to drop a wrong answer. */
 export function closeSenses(a, b) {
@@ -1127,7 +1128,9 @@ export function closeSenses(a, b) {
     if (!all) {
       const heavy = [...new Set(sensesInEnglish(m).flat())].filter((w) => !LIGHT_ENGLISH.has(w));
       const bases = new Set(heavy.flatMap((w) => [...basesOf(w)]));
-      closeKept.set(m, (all = { bases, groups: CLOSE_MEANINGS.flatMap((g, i) => ([...bases].some((w) => g.has(w)) ? [i] : [])) }));
+      // make, give and go say little about a sentence, but as an answer they mean what create, grant and leave mean
+      const whole = new Set(sensesInEnglish(m).flatMap((sense) => (sense.length <= 2 ? sense : [])).flatMap((w) => [...basesOf(w)]));
+      closeKept.set(m, (all = { bases, groups: CLOSE_MEANINGS.flatMap((g, i) => ([...bases, ...whole].some((w) => g.has(w)) ? [i] : [])) }));
     }
     return all;
   };

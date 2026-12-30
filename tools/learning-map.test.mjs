@@ -672,6 +672,23 @@ describe('exactly one right answer', () => {
       expect(o).toMatch(/える$/u);
     for (const o of offered(ask('word:番号@reading', 'plain', known, 200)))
       expect(o).not.toMatch(/～/u);
+    // few words end as these do, and each still gets its four answers
+    for (const w of [
+      '死ぬ',
+      '借りる',
+      '生まれる',
+      '小さな',
+      '過ぎる',
+      '必ず',
+      '亡くなる',
+      '終わり',
+      '捕まえる',
+    ])
+      for (const ability of ['reading', 'card'])
+        for (const q of ask(`word:${w}@${ability}`, 'plain', known, 20)) {
+          expect(q, `${w}@${ability}`).toBeTruthy();
+          expect(q.options, w).toHaveLength(4);
+        }
   });
   it('gives a verb wrong answers that are verbs', () => {
     let alike = 0;
@@ -702,6 +719,8 @@ describe('exactly one right answer', () => {
       ['to put on', 'Put it away.'],
       ['to get up, to wake up', 'He got angry and gave up.'],
       ['important', 'They import oil.'],
+      ['goods', 'It is a good day.'],
+      ['liver', 'I live here.'],
     ])
       expect(sameSense(sense, line), sense).toBe(false);
   });
