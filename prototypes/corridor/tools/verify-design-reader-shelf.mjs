@@ -2805,7 +2805,9 @@ try {
         const title = await page.evaluate(measureJapaneseBreaks, '.reader-card h1.view-title');
         const article = await page.evaluate(measureJapaneseBreaks, '#reader');
         assert.equal(title.text, fixtureArticle.title, 'Lookup preserves the exact Japanese title');
-        assert.equal(article.text, fixtureArticle.tokens.map((token) => token.s).join(''), 'Kinsoku preserves the exact article text');
+        // the article's own text without its line ends: the cut tokens lack the spaces between Latin words, the reader
+        // has printed them since 2026-12-27
+        assert.equal(article.text, fixtureArticle.text.replace(/\n+/gu, ''), 'Kinsoku preserves the exact article text');
         assert(title.openings > 0 && title.closings > 0 && article.openings > 0 && article.closings > 0, 'The fixture must exercise opening brackets and closing punctuation in both title and article');
         assert.deepEqual(title.violations, [], 'Title punctuation must stay on the painted line of its neighboring word');
         assert.deepEqual(article.violations, [], 'Article punctuation must stay on the painted line of its neighboring word');
@@ -2849,9 +2851,9 @@ try {
         const last = [...t.querySelectorAll('button, a[href], [tabindex]')].at(-1);
         if (last) last.focus(); else { t.tabIndex = -1; t.focus(); }
       });
-      // The folded play bar has its own reachable Listen button. Pin all
-      // three reader controls and each paragraph, including their order.
-      const stops = ['listen-open', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
+      // The key for the article's English stands over the text since 2026-12-17; the folded play bar has its own
+      // reachable Listen button. Pin all four reader controls and each paragraph, including their order.
+      const stops = ['reader-english', 'listen-open', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
       const visited = [];
       for (const stop of stops) {
         await page.keyboard.press('Tab');
