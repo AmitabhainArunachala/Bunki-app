@@ -78,11 +78,11 @@ import { selectBackupFile } from './record-fixture-support.mjs';
  * rule reverted (no token marked) N2.te, R2.stem and AUX fail; with the kana いる rule reverted N2.alone fails. */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { selection, scopeResult, READING_CASES, classEvidence, readingSenseProofs, exactExpressionSpan, specialEvidence, loadSpecialProofs, exactRoster } from './vh-visual-contracts.mjs';
+import { selection, scopeResult, READING_CASES, classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, exactExpressionSpan, specialEvidence, loadSpecialProofs, exactRoster } from './vh-visual-contracts.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { loadGuidedIndex, loadGuidedSet } from '../guided-session-content.mjs';
@@ -300,8 +300,11 @@ check('F0.no-sense', 'reader tokens carry no sense, gloss or entry number (s b p
 /* ------------------------------------------------------------------ F0 · R2's served fixtures */
 const kanjiData = json('data/share_alike/kanji.json').kanji;
 const legacyWords = json('data/share_alike/words.json').words;
+// the third dictionary the build serves: the words its articles print and JMdict lacks, in JMdict's own row shape
+const ownWords = await import(pathToFileURL(resolve(site, 'modules/article-words.mjs')).href);
+const ownDetails = ownWords.addArticleWordDetails(new Map());
 const byForm = new Map();
-for (const row of entries) {
+for (const row of [...entries, ...ownWords.articleWordRows()]) {
   for (const form of new Set([row[1], ...row[4], ...row[5]])) {
     if (!byForm.has(form)) byForm.set(form, []);
     byForm.get(form).push(row);
@@ -321,6 +324,7 @@ const shardIdOf = (seq) => {
   return (hash & 15).toString(16).padStart(2, '0');
 };
 const detailOf = (seq) => {
+  if (ownDetails.has(String(seq))) return ownDetails.get(String(seq));
   const id = shardIdOf(seq);
   if (!shardCache.has(id)) shardCache.set(id, new Map(json(`data/share_alike/dict-v2/${id}.json`).entries.map((entry) => [String(entry[0]), entry])));
   return shardCache.get(id).get(String(seq)) || null;
@@ -1245,6 +1249,10 @@ function derivedHow(token, label, stated) {
   if (/来る$/u.test(base) && stated.endsWith('くる') && /^[こきく]/u.test(r.slice(stated.length - 2))) return 'kuru';
   return '';
 }
+/** The verb a card names, of which the text writes a regular form under another heading (省け: 省く; 行っ read おこなっ:
+ * 行う): some entry must write and read it so, and its own class must make exactly that form (regularVerbForm). */
+const regularForm = (token, label, stated) => readAs(label, stated).some((row) =>
+  regularVerbForm({ s: token.s, r: token.r }, { form: label, reading: stated, pos: posOf(String(row[0])) }));
 /** The entry a shown meaning belongs to, in a dictionary the build serves: the quick dictionary's word, a full-dictionary
  * entry, or a row of the original word layer (words.json) — it writes `label` and reads it `stated` (or a sound change of
  * it, for a word read as written), and the meaning is one of its own. */
@@ -1267,7 +1275,9 @@ function meaningEntry(label, stated, gloss, readings = [stated]) {
   }
   const layer = legacyWords[label];
   if (layer && String(layer.r || '').split(/;\s*/u).map(k2h).some(reading => readings.includes(reading)) && layer.g === gloss) {
-    return { from: 'words', pos: proofs.flatMap(proof => proof.pos), proofs };
+    const shared = proofs.length ? proofs : readings.flatMap(reading => readAs(label, reading).flatMap(row =>
+      wordLayerProofs(row, detailOf(String(row[0])), label, reading, gloss)));
+    return { from: 'words', pos: shared.flatMap(proof => proof.pos), proofs: shared };
   }
   return null;
 }
@@ -1451,6 +1461,7 @@ async function sweepCase(browser, contextOptions) {
           // as written — never the dictionary form beside the surface's reading (かえる read かえり; Codex 1352)
           out.how = card.kind === 'kanji' ? (asWritten ? 'kanji read as written' : '') : asWritten || (card.kind === 'particle' && label === token.s) ? 'as written'
             : derivedHow(token, label, stated);
+          if (!out.how && card.kind !== 'kanji' && token.p === '動詞' && regularForm(token, label, stated)) out.how = 'a regular form';
           if (!out.how && card.kind !== 'kanji' && expressionFits(tokens, index, label, stated)) out.how = 'an expression read whole';
           if (!out.how) out.issues.push(`the card reads ${label} ${card.reading || '(no reading line)'}: not from ${token.s} read ${token.r}`);
           if (gloss === QUICK_MISS) out.issues.push('says "Not in the quick dictionary" once the full dictionary has answered');

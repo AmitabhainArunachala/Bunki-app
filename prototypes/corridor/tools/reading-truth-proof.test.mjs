@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classEvidence, readingSenseProofs, exactExpressionSpan } from './vh-visual-contracts.mjs';
+import { addArticleWordDetails, articleWordRows } from '../modules/article-words.mjs';
+import { classEvidence, readingSenseProofs, wordLayerProofs, regularVerbForm, exactExpressionSpan } from './vh-visual-contracts.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const index = read('data/share_alike/dict-v2/index.json').entries;
@@ -26,8 +27,8 @@ const source = verifier.slice(start, end);
 const readAs = (form, reading) => index.filter(row => [row[1], ...row[4], ...row[5]].includes(form)
   && row[5].some((kana, k) => k2h(kana) === k2h(reading) && (kana === form || (row[4].includes(form)
     && (row[11][k] === 0 || (Array.isArray(row[11][k]) && row[11][k].includes(row[4].indexOf(form))))))));
-const resolver = (lookup = detailOf, indexLookup = readAs) => new Function('readAs', 'detailOf', 'core', 'legacyWords', 'readingSenseProofs', 'k2h',
-  `${source}\nreturn meaningEntry;`)(indexLookup, lookup, core, legacy, readingSenseProofs, k2h);
+const resolver = (lookup = detailOf, indexLookup = readAs) => new Function('readAs', 'detailOf', 'core', 'legacyWords', 'readingSenseProofs', 'wordLayerProofs', 'k2h',
+  `${source}\nreturn meaningEntry;`)(indexLookup, lookup, core, legacy, readingSenseProofs, wordLayerProofs, k2h);
 const meaningEntry = resolver();
 
 // Each native representative has its own positive, negative, and restored
@@ -151,4 +152,78 @@ test('the two attested additions prove their exact sense; removing source eviden
     }
     assert(classEvidence('動詞', meaningEntry(form, reading, gloss)).proved);
   }
+});
+
+// The rows the sweep of 30 December named (run on both engines): the card was right and this proof was missing.
+const tokenOf = (file, at) => read(`data/articles/${file}.json`).tokens[at];
+const FORMS = [
+  ['aozora-000772-1', 501, '漂よっ', '漂う', 'ただよう'],
+  ['bunki-read-n1-optogenetics-nobel', 762, '行っ', '行う', 'おこなう'],
+  ['bunki-read-n2-forgetting-curve', 122, '省け', '省く', 'はぶく'],
+  ['bunki-read-n2-forgetting-curve', 252, '頼れ', '頼る', 'たよる'],
+  ['bunki-read-n2-forgetting-curve', 434, '思い出せ', '思い出す', 'おもいだす'],
+  ['bunki-read-n2-kokugo-survey', 504, '来れ', '来る', 'くる'],
+  ['bunki-read-n1-strange-loop', 99, '見いだせ', '見いだす', 'みいだす'],
+  ['bunki-read-n2-sleep-memory', 551, '覚えさせ', '覚える', 'おぼえる'],
+  ['aozora-058059-1', 495, '閃めき', '閃く', 'ひらめく'],
+  ['aozora-004668-1', 309, '備うる', '備える', 'そなえる'],
+];
+const posOf = seq => [...new Set((detailOf(seq)?.[3] || []).flatMap(sense => sense[0] || []))];
+const regular = (token, form, reading) => readAs(form, reading).some(row => regularVerbForm(token, { form, reading, pos: posOf(String(row[0])) }));
+for (const [file, at, s, form, reading] of FORMS) test(`regular form ${file}#${at}: ${s} is ${form}, and only read so`, () => {
+  const token = tokenOf(file, at);
+  assert.equal(token.s, s); assert.equal(token.p, '動詞');
+  assert(regular(token, form, reading));
+  assert(!regular({ ...token, r: `い${token.r}` }, form, reading), 'another reading of the text');
+  assert(!regular({ ...token, s: `別${token.s}` }, form, reading), 'another kanji in the text');
+  assert(!regular(token, form, `い${reading}`), 'another reading on the card');
+  for (const row of readAs(form, reading)) assert(!regularVerbForm(token, { form, reading, pos: ['n'] }), `${row[0]}: a noun has no such form`);
+});
+test('a regular form never joins two verbs that share a spelling or a sound', () => {
+  assert(!regular({ s: '行っ', r: 'いっ' }, '行う', 'おこなう'));
+  assert(!regular({ s: '行っ', r: 'おこなっ' }, '行く', 'いく'));
+  assert(!regular({ s: '開い', r: 'あい' }, '開く', 'ひらく'));
+  assert(!regular({ s: '帰り', r: 'かえり' }, '返る', 'かえる'));
+  assert(!regular({ s: '止め', r: 'とめ' }, '止める', 'やめる'));
+  assert(!regular({ s: 'かえり', r: 'かえり' }, '帰る', 'かえる'), 'a word in kana does not say which kanji it is');
+});
+test('a word-layer meaning borrows the class of the exact sense that shares one of its meanings, or stays unproved', () => {
+  for (const [form, seq, kind] of [['たずねる', '1369940', 'v1'], ['はなれる', '1550840', 'v1'], ['ほる', '1246690', 'v5r'],
+    ['たく', '1596840', 'v5k'], ['つむ', '1382970', 'v5m'], ['しのぶ', '1467450', 'v5b']]) {
+    const entry = meaningEntry(form, form, legacy[form].g);
+    assert.equal(entry.from, 'words'); assert(entry.proofs.some(proof => proof.seq === seq && proof.pos.includes(kind)));
+    assert(classEvidence('動詞', entry).proved);
+    assert(!classEvidence('形容詞', entry).proved);
+    assert.deepEqual(wordLayerProofs(bySeq.get(seq), detailOf(seq), form, form, 'to invent a meaning; to add another'), []);
+    assert.deepEqual(wordLayerProofs(bySeq.get(seq), null, form, form, legacy[form].g), []);
+  }
+  // no entry gives one of its meanings: nothing is proved, and the sweep says so
+  for (const form of ['のぞく', 'あわす']) assert(classEvidence('動詞', meaningEntry(form, k2h(legacy[form].r), legacy[form].g)).unknown);
+});
+test('the words the articles print and JMdict lacks are proved by the entry the app serves for them', () => {
+  const own = articleWordRows(), details = addArticleWordDetails(new Map());
+  const ownAs = (form, reading) => own.filter(row => (row[1] === form || row[4].includes(form)) && row[5].some(kana => k2h(kana) === k2h(reading)));
+  const served = resolver(seq => details.get(String(seq)) || detailOf(seq), (form, reading) => [...readAs(form, reading), ...ownAs(form, reading)]);
+  for (const [form, reading, gloss] of [['気が置けない', 'きがおけない', 'easy to be with'], ['描き直す', 'えがきなおす', 'to draw again']]) {
+    const entry = served(form, reading, gloss);
+    assert.match(entry.seq, /^9\d{7}$/u); assert.equal(entry.proofs.length, 1);
+    assert.equal(served(form, reading, 'to invent a meaning'), null);
+    assert.equal(served(form, `い${reading}`, gloss), null);
+  }
+  // eight words of the old word layer have their class from here, and none from JMdict
+  for (const form of ['選べる', '歩きよる', 'つかめる', 'こわれかける', 'もち出す', 'かけだす', 'とり落す', '言い切れる']) {
+    const { r, g } = legacy[form];
+    assert(classEvidence('動詞', meaningEntry(form, k2h(r), g)).unknown);
+    assert(classEvidence('動詞', served(form, k2h(r), g)).proved);
+  }
+});
+test('思いがけない is an adjective the text cuts in two; a lone piece proves nothing', () => {
+  const tokens = read('data/articles/bunki-essay-n1-miracle-testimony.json').tokens;
+  assert.deepEqual(tokens.slice(7, 9).map(token => token.s), ['思いがけ', 'ない']);
+  const entry = meaningEntry('思いがけない', 'おもいがけない', 'unexpected');
+  const span = exactExpressionSpan(tokens, 7, '思いがけない', 'おもいがけない');
+  assert.deepEqual(span && [span.from, span.to], [7, 8]);
+  assert(classEvidence('動詞', entry, true, span).proved);
+  assert(!classEvidence('動詞', entry, true, null).proved);
+  assert(!classEvidence('動詞', { ...entry, proofs: entry.proofs.map(proof => ({ ...proof, pos: ['n'] })) }, true, span).proved);
 });
