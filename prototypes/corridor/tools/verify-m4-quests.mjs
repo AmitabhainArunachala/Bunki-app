@@ -14,7 +14,7 @@ import vm from 'node:vm';
 import { liftCorridor } from './srs-hooks-corridor-layer.mjs';
 import { loadForPage } from '../modules/host.mjs';
 import { load } from './verify-journey-record.mjs';
-import { activeDay, closeGateDuring, journeyRows, lifecycleOn } from './verify-m4-goal-bridge.mjs';
+import { activeDay, closeGateDuring, journeyRows, lifecycleOn, NOT_PUBLISHED } from './verify-m4-goal-bridge.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -22,8 +22,38 @@ const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`
 const floor = () => { const s = statfsSync(DIR); assert.ok(s.bavail * s.bsize >= 1.2 * 1024 ** 3, 'DISK STOP: below 1.2 GiB'); };
 export const SOURCE = readFileSync(resolve(DIR, 'corridor.js'), 'utf8') + '\n' + readFileSync(resolve(DIR, 'modules/worlds.mjs'), 'utf8');
 export const ADAPTER = readFileSync(resolve(DIR, 'm4-quest.mjs'), 'utf8');
-/** S3a's gated head (W2 1934): the corridor before S3b, for the OFF comparison */
-const BEFORE = '910d8325';
+/** S3a's gated head (W2 1934): the corridor before S3b, for the OFF comparison. The commit it was first taken from, 910d8325, never
+ * reached this history; this is the last one before S3b (629b9bc08) that changed corridor.js, and S3b's own page draws the same */
+const BEFORE = '04c9af0d8526d15aec44379277b9387168378378';
+/** What has been changed on purpose since then in the pages the OFF comparison draws, line by line: [then, now], now null when the
+ * line is gone. Everything else is still drawn exactly as it was; a new wording of a course line is written here with its date */
+const COURSE_ROWS = [['木・林・森・本', 7], ['人・入・大・休', 8], ['日・月・明・田', 8], ['土・天・未・末', 8], ['青・清・晴・情', 8], ['生・学・先・行', 9],
+  ['一・二・三・四', 8], ['上・下・左・右', 7], ['東・西・南・北', 8], ['食・飲・見・聞', 8], ['山・水・火・雨', 8], ['出・来・読・書', 8], ['職・識・織', 6]];
+const SINCE = [
+  // 2026-11-23, 8868e0cc2: the course list names the characters without dots and counts them and their words
+  ...COURSE_ROWS.flatMap(([kanji, words]) => { const list = kanji.split('・'); return [[`SPAN#:${kanji}`, `SPAN#:${list.join('')}`],
+    [`SPAN#:${kanji}/score`, `SPAN#:${list.length} characters · ${words} words`]]; }),
+  // 2026-11-23, d634470b6, by DESIGN-LAW.md, which names this sentence: no disclaimers on a learner's page
+  ['P#:Practice after opening the dictionary. This is not a first-try check.', null],
+  // 2026-12-28, d6d78c846: no line says how a text was made or checked
+  ['P#:Pilot course. Learning effectiveness and Japanese editorial review are still pending.', null],
+  // 2026-12-28, ab5541d30: the learner's prompts are shorter
+  ['P#:These results describe this practice session. They do not establish mastery or long-term retention.', null],
+  ['P#:Answers with help: 0. Detailed help history lasts for this session only.', 'P#:Answers with help: 0'],
+  ['P#kanji-course-repair-reason:Keep the original result to start repair practice.', 'P#kanji-course-repair-reason:Save the result first, then practise the missed ones.'],
+  ['P#:Check your answer. Choose below only to record this attempt on an existing review card.', 'P#:Did you know it?'],
+];
+/** the frames of then with those changes: each is found at least once, or the list itself is out of date */
+const sinceThen = (frames) => {
+  const used = new Set();
+  const out = frames.map((rows) => rows.flatMap((row, at) => {
+    const change = SINCE.find(([then]) => then === (row === 'SPAN#:meaning: — · reading: —' ? `${rows[at - 1]}/score` : row));
+    if (!change) return [row];
+    used.add(change); return change[1] === null ? [] : [change[1]];
+  }));
+  assert.deepEqual(SINCE.filter((change) => !used.has(change)), [], 'every change named was in the pages of then');
+  return out;
+};
 const beforeSource = () => execFileSync('git', ['show', `${BEFORE}:prototypes/corridor/corridor.js`], { cwd: DIR, maxBuffer: 64 * 1024 ** 2 }).toString();
 const COURSE = readFileSync(resolve(DIR, 'kanji-course.js'), 'utf8');
 /** the release's required assets and the offline shell (W2 2004 S3B-1) */
@@ -226,7 +256,7 @@ const goals = (p) => p.q.quests(p.root());
 export const CASES = [];
 const test = (id, name, fn) => CASES.push({ id, name, fn });
 
-test('U1', 'OFF is S3a exactly: no quest memory even with the adapter at hand, and the word page, Lessons, rooms, feedback and results draw the same elements and text as 910d8325, with and without a review hook', async (m) => {
+test('U1', 'OFF is S3a exactly: no quest memory even with the adapter at hand, and the word page, Lessons, rooms, feedback and results draw the same elements and text as S3a did but for the changes named in SINCE, with and without a review hook', async (m) => {
   const before = beforeSource();
   const script = async (source, names) => {
     const day = await activeDay(m), q = await adapterFrom(current?.adapter ?? ADAPTER);
@@ -249,7 +279,7 @@ test('U1', 'OFF is S3a exactly: no quest memory even with the adapter at hand, a
   const was = await script(before, BASE), now = await script(current?.source ?? SOURCE, [...BASE, ...QUEST]);
   assert.ok(now.journey, 'OFF adopted its journey');
   assert.equal(now.journey.quest, undefined, 'OFF adopts no quests');
-  assert.deepEqual(now.frames, was.frames);
+  assert.deepEqual(now.frames, sinceThen(was.frames));
 });
 
 test('U2', 'ON: adoption keeps one quest memory for this owner; the 職業 word page from a passage occurrence offers Q-01 beside R-01 and the course door, and no other page does', async (m) => {
@@ -277,9 +307,15 @@ test('U3', 'Q-01 opens the objective card over the course help path: Q-02, Q-03,
     assert.ok(p.text().includes(sentenceAt(26).quote), 'the sentence');
     assert.ok(p.find('kanji-quest-start'));
     assert.equal(p.text().includes('しょくぎょう'), false, 'no reading');
-    assert.ok(p.text().includes(lang === 'ja' ? '辞書を見たあとの練習です。初見のテストではありません。' : 'Practice after opening the dictionary.'), 'K-25');
+    // the whole card, line for line: K-25's old sentence is a disclaimer DESIGN-LAW.md names, and may not come back here
+    assert.deepEqual(all(p.main).filter((e) => e.tagName === 'P').map((e) => e.text),
+      [p.copy('Q-03'), p.copy('Q-04'), sentenceAt(26).quote, p.copy('Q-14'), p.copy('Q-06')]);
     assert.equal(journeyRows(p.day.c).length, rows, 'no write');
     assert.equal(goals(p).length, 0);
+    // K-25 since 2026-12-17: the Reading room says that this is practice with the entry just opened, and offers practice, not a first try
+    p.click('kanji-quest-start'); await flush(); p.click('kanji-quest-reading');
+    assert.ok(all(p.main).some((e) => e.text === (lang === 'ja' ? 'さっき見た項目で練習しましょう。' : 'Guided practice with the entry you opened.')), 'K-25');
+    assert.ok(p.find('kanji-course-practise')); assert.equal(p.find('kanji-course-preview'), null);
   }
 });
 
@@ -381,27 +417,38 @@ test('U9', 'live owner custody (W2 1928): an owner change after the reservation 
   assert.equal(goals(p).length, 1, 'no retirement under a changed owner');
 });
 
-test('U10', 'a completion that is not published: Q-22 with Q-25 (the page held for the rest of today); the quest stays in progress', async (m) => {
-  const p = await onPage(m);
-  await created(p); intoReading(p);
-  await prompt(p, 'right', 'knew'); await prompt(p, 'wrong', 'missed'); await answer(p, 'right');
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-course-self-knew'); await flush(); });
-  p.click('kanji-course-next'); await flush();
-  assert.ok(p.has('Q-22') && p.has('Q-25'));
-  assert.equal(p.has('Q-12'), false);
-  assert.equal(goals(p)[0].status, 'unfinished');
-  assert.equal(p.day.lc.inspect().phase, 'publication-hold');
+test('U10', 'a completion that is not published: Q-22 with Q-25 (the page held for the rest of today); one the record port cannot confirm: Q-21 with Q-25; the quest stays in progress', async (m) => {
+  // since 2026-11-04 the record port takes no refusal for proof that nothing was written, so its own word is uncertain
+  for (const [report, line, other] of [[NOT_PUBLISHED, 'Q-22', 'Q-21'], [null, 'Q-21', 'Q-22']]) {
+    const p = await onPage(m);
+    await created(p); intoReading(p);
+    await prompt(p, 'right', 'knew'); await prompt(p, 'wrong', 'missed'); await answer(p, 'right');
+    await closeGateDuring(p.day, 'work', async () => { p.click('kanji-course-self-knew'); await flush(); }, report);
+    p.click('kanji-course-next'); await flush();
+    assert.ok(p.has(line) && p.has('Q-25'));
+    assert.equal(p.has(other), false);
+    assert.equal(p.has('Q-12'), false);
+    assert.equal(goals(p)[0].status, 'unfinished');
+    assert.equal(p.day.lc.inspect().phase, 'publication-hold');
+  }
 });
 
-test('U11', 'a create that is not published: Q-20 + Q-25, back on the objective card with no quest; a second failure says Q-20 alone (Q-25 once)', async (m) => {
-  const p = await onPage(m);
-  p.word().children.find((e) => e.id === 'kanji-quest-door').click();
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
-  assert.ok(p.has('Q-20') && p.has('Q-25'));
-  assert.ok(p.find('kanji-quest-start'), 'back on the objective card');
-  assert.equal(goals(p).length, 0);
-  await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); });
-  assert.ok(p.has('Q-20')); assert.equal(p.has('Q-25'), false, 'told once');
+test('U11', 'a create that is not published: Q-20 + Q-25, back on the objective card with no quest; a second failure says Q-20 alone (Q-25 once); one the record port cannot confirm says Q-21 in the same places', async (m) => {
+  for (const [report, line, other] of [[NOT_PUBLISHED, 'Q-20', 'Q-21'], [null, 'Q-21', 'Q-20']]) {
+    const p = await onPage(m);
+    p.word().children.find((e) => e.id === 'kanji-quest-door').click();
+    await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); }, report);
+    assert.ok(p.has(line) && p.has('Q-25'));
+    assert.equal(p.has(other), false);
+    assert.ok(p.find('kanji-quest-start'), 'back on the objective card');
+    assert.equal(goals(p).length, 0);
+    await closeGateDuring(p.day, 'work', async () => { p.click('kanji-quest-start'); await flush(); }, report);
+    assert.ok(p.has(line)); assert.equal(p.has('Q-25'), false, 'told once');
+    assert.equal(goals(p).length, 0);
+    // both ways leave the occurrence open: with the gate open again the same button starts the quest
+    p.click('kanji-quest-start'); await flush();
+    assert.deepEqual(goals(p).map((g) => g.status), ['unfinished']);
+  }
 });
 
 test('U12', 'End: Q-10 opens Q-11 with End it / Keep going; a failed End says Q-23 and keeps the quest; a published one says Q-24, leaves the run as it is and gives the course its own Back again', async (m) => {
@@ -415,7 +462,7 @@ test('U12', 'End: Q-10 opens Q-11 with End it / Keep going; a failed End says Q-
   assert.deepEqual([p.find('kanji-quest-end-confirm').text, p.find('kanji-quest-end-keep').text], p.copy('Q-11b').split(' · '));
   p.click('kanji-quest-end-keep'); assert.equal(p.has('Q-11'), false);
   p.click('kanji-quest-end');
-  await closeGateDuring(p.day, 'retire-work', async () => { p.click('kanji-quest-end-confirm'); await flush(); });
+  await closeGateDuring(p.day, 'retire-work', async () => { p.click('kanji-quest-end-confirm'); await flush(); }, NOT_PUBLISHED);
   assert.ok(p.has('Q-23')); assert.equal(p.has('Q-24'), false);
   assert.equal(goals(p)[0]?.id, goal.id);
   p.click('kanji-quest-end'); p.click('kanji-quest-end-confirm'); await flush();
@@ -424,6 +471,12 @@ test('U12', 'End: Q-10 opens Q-11 with End it / Keep going; a failed End says Q-
   assert.equal(p.S.kanjiCourse.run, run, 'the run is left as it is');
   assert.equal(p.find('kanji-quest-leave'), null); assert.ok(p.find('kanji-course-leave'));
   assert.equal(p.word().children.at(-1).text, p.copy('Q-01'));
+  // an End the record port cannot confirm (2026-11-04): Q-21, never Q-24, and the quest is still there
+  const u = await onPage(m), kept = await created(u); u.click('kanji-quest-end');
+  await closeGateDuring(u.day, 'retire-work', async () => { u.click('kanji-quest-end-confirm'); await flush(); });
+  assert.ok(u.has('Q-21')); assert.equal(u.has('Q-23'), false); assert.equal(u.has('Q-24'), false);
+  assert.deepEqual(goals(u).map((g) => [g.id, g.status]), [[kept.id, 'unfinished']]);
+  assert.ok(u.find('kanji-quest-end'), 'End is still offered');
 });
 
 test('U13', 'K-22 Back (condition B): in the room it goes up to the quest page; on the quest page it is leave-for-now, keeping the visit and its run through the return frame (or only the view), with Q-07 only for a quest in the root', async (m) => {
