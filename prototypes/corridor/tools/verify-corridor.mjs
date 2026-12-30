@@ -37,7 +37,7 @@ import { chromium, webkit } from 'playwright-core';
 import { silenceBrowserAudio, TEST_AUDIO_OUTPUT } from './browser-audio-silence.mjs';
 import { resolveCorridorSite, resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecord, readAppRecordSnapshot, waitForAppRecord, armRecordWriteFailure, clearRecordWriteFailure } from './record-test-support.mjs';
-import { evaluateAppRecord, restoreAppFixture } from './record-fixture-support.mjs';
+import { evaluateAppRecord, leaveOpenSitting, restoreAppFixture } from './record-fixture-support.mjs';
 
 const TOOL_DIR = dirname(fileURLToPath(import.meta.url));
 export const CORRIDOR_DIR = resolveCorridorSite();
@@ -186,6 +186,7 @@ async function todayStatus(page) {
 }
 
 async function openToday(page) {
+  await leaveOpenSitting(page);
   await page.waitForSelector(todayDoor);
   await tap(page, todayDoor);
   await page.waitForFunction(() => document.body.dataset.view === 'tray');
@@ -263,7 +264,9 @@ async function openWordStage(page, selector, index = 0, scroll = true) {
   await page.waitForFunction(node => ['reading', 'gloss', 'stage'].includes(node?.dataset.ladderRung), await target.elementHandle());
   if (await target.getAttribute('data-ladder-rung') === 'reading') {
     assert.equal(await page.locator('#mini').count(), 0, 'Reading rung has no meaning stage');
-    assert(await target.evaluate(node => [...node.querySelectorAll('rt')].some(rt => !rt.classList.contains('hidden-rt') && getComputedStyle(rt).visibility !== 'hidden')), 'Reading rung reveals the pronunciation');
+    // a word inside a date (the 月 of 2005年7月14日) shows the date's one reading, which stands over the whole date (2026-12-17)
+    assert(await target.evaluate(node => [...node.querySelectorAll('rt'), ...node.closest('ruby.calendar-reading')?.querySelectorAll(':scope > rt') ?? []]
+      .some(rt => rt.textContent.trim() !== '' && rt.getClientRects().length > 0 && !rt.classList.contains('hidden-rt') && getComputedStyle(rt).visibility !== 'hidden')), 'Reading rung reveals the pronunciation');
     await touchAt(page, selector, index, 0, scroll);
   }
   // Ladder (John, 10-19): the English under the word comes before the stage; one more touch, only once it is seen
@@ -493,8 +496,9 @@ async function measureChromeTargets(page) {
       && (!popupOpen || (!!popupSave && popupSave.checkVisibility({ visibilityProperty: true })
       && rows.some(row => row.id === 'mini-take' && row.reachable && row.width >= 44 && row.height >= 44)));
     return { width: innerWidth, rows, overlaps, barSaves: barSaves.length, popupOpen, saveOwnership, port, page: pageState,
-      valid: saveOwnership && rows.length === 5 &&
-      ['back', 'bar-gate', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
+      // six since the bar printed anew (2026-12-27): Home stands in it, beside Back
+      valid: saveOwnership && rows.length === 6 &&
+      ['back', 'bar-home', 'bar-gate', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
       !overlaps.length &&
       rows.every(r => r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight && r.reachable) };
   });
@@ -754,7 +758,8 @@ export const MEASURE_FN = `(() => {
       measure('.reading', 'reading, the one red'),
     ].filter(Boolean),
     targets,
-    navigationLabelSize: Math.max(0, ...[...document.querySelectorAll('.chrome .l-ja, .chrome .lang-seg button, .chrome-dojo')]
+    // the bar's words are set on its buttons (Home, Menu); the older heads' labels stay in the list
+    navigationLabelSize: Math.max(0, ...[...document.querySelectorAll('.chrome .l-ja, .chrome .lang-seg button, .chrome-dojo, .chrome > .bar-home, .chrome > .bar-gate')]
       .filter(visible).map((n) => parseFloat(getComputedStyle(n).fontSize))),
     // B4 diagnostics (PR #99 CI), measurement only: every faint snippet with its context, and every
     // chrome child with its visible box — the crumb is clipped (register.css), the mast labels are not
@@ -1141,7 +1146,7 @@ async function main() {
   await shoot(page, shotsDir, '18-bloom-relief-drag');
   // Read now occupies the old fixed coordinate. Find water on this frame, beyond the
   // constellation's 44px near-miss radius. Also verify the actual trusted event owner.
-  const water = await page.evaluate(() => {
+  const findWater = () => page.evaluate(() => {
     const sky = document.querySelector('#drift-layer.active #sky');
     const blocked = '.word,.glyph,.part,#card,#radoc,#lvl,.scale-star,[data-drift-chrome]';
     const isWater = node => !!node && sky?.contains(node) && !node.closest(blocked);
@@ -1150,10 +1155,13 @@ async function main() {
       return [r.x + r.width / 2, r.y + r.height / 2];
     });
     if (!sky.querySelector('.word.bctr') || !sky.querySelector('.word.bsat')) return null;
+    // the words of the field drift on while the finger is on its way: the point keeps 28 px from every one of them
+    const words = [...sky.querySelectorAll('.word')].map(node => node.getBoundingClientRect()).filter(r => r.width);
+    const clear = (x, y) => words.every(r => x < r.left - 28 || x > r.right + 28 || y < r.top - 28 || y > r.bottom + 28);
     let best = null;
     for (let y = 120; y < innerHeight - 24; y += 24) for (let x = 24; x < innerWidth - 24; x += 24) {
       const distance = Math.min(...centres.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
-      if (distance < 60 || distance <= (best?.distance || 0)) continue;
+      if (distance < 60 || distance <= (best?.distance || 0) || !clear(x, y)) continue;
       if ([[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].every(([dx, dy]) =>
         isWater(document.elementFromPoint(x + dx, y + dy)))) best = { x, y, distance };
     }
@@ -1162,16 +1170,26 @@ async function main() {
     }, { capture: true, once: true });
     return best;
   });
+  // a finger that met a word after all tapped that word, not the water: the point is then chosen again. A tap that did
+  // land on water is the one that counts, whatever the sky makes of it
+  let water = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (attempt) await page.waitForTimeout(900);
+    water = await findWater();
+    if (!water) continue;
+    await btouch('touchStart', [[water.x, water.y]]);
+    await page.waitForTimeout(60);
+    await btouch('touchEnd', []);
+    if (await page.evaluate(() => window.__bloomWaterTap === true)) break;
+  }
   if (!water) throw new Error('No exposed sky water beyond the constellation');
-  await btouch('touchStart', [[water.x, water.y]]);
-  await page.waitForTimeout(60);
-  await btouch('touchEnd', []);
   await bloomCdp.detach();
-  await page.waitForTimeout(600);
-  const bloomCleared = await page.evaluate(
-    `window.__bloomWaterTap === true && !!document.querySelector('#drift-layer.active') &&
-      !document.querySelector('#drift-layer .word.bctr') && document.querySelectorAll('#drift-layer .word.bsat').length === 0`,
-  );
+  // released: the tap was a real one on open water, and the constellation is gone. Waited for, up to 5 s, since the last
+  // satellites leave by a fade; a sky that keeps its constellation still fails
+  const bloomCleared = await page.waitForFunction(() =>
+    window.__bloomWaterTap === true && !!document.querySelector('#drift-layer.active') &&
+      !document.querySelector('#drift-layer .word.bctr') && !document.querySelector('#drift-layer .word.bsat'),
+  null, { timeout: 5000 }).then(() => true, () => false);
   check('bloom · a water tap releases the constellation', bloomCleared, JSON.stringify({ water, bloomCleared }));
 
   // ---------------------------------------------------------- step 1 arrive
@@ -1363,7 +1381,10 @@ async function main() {
   await shoot(page, shotsDir, '15-phase1-full-story');
 
   // a v11 original reads with the same click grammar
-  await page.goBack().catch(() => {});
+  await page.goBack();
+  // Back is the app's own step: it stands on its history entry again and then draws the shelf. A page loaded in the
+  // middle of that step is aborted by the browser (2 of 14 tries), so the shelf stands first
+  await page.waitForFunction(() => document.body.dataset.view === 'shelf');
   await open('?entry=shelf');
   const quietIndex = (await page.evaluate(
     `[...document.querySelectorAll('.shelf-item:not([data-recommendation]) .shelf-title')].map((n) => n.textContent)`,
@@ -1680,7 +1701,7 @@ async function main() {
   await tap(page, lexical);
   await page.waitForSelector('#sheet[data-node="word:開催"]');
   await waitForFiniteMotion(page, '#sheet');
-  await tap(page, '#sheet-close');
+  await tap(page, await entryCloseSelector(page));
   await page.waitForSelector('#sheet', { state: 'detached' });
   if (await page.locator('#mini').count()) {
     await page.keyboard.press('Escape');
@@ -1894,34 +1915,34 @@ async function main() {
       node: s.dataset.node,
       glyph: s.querySelector('.hero-glyph')?.textContent ?? '',
       name: s.querySelector('.hero-mean')?.textContent ?? '',
-      family: document.querySelectorAll('#sheet .chip').length,
+      family: document.querySelectorAll('#sheet .radical-grid .cat-cell[data-kanji]').length,
       heading: [...s.querySelectorAll('.eyebrow')].map((t) => t.textContent).join(' | '),
     };
   })()`);
+  // M6 (2026-12): a part that is itself a classical radical opens that radical's page, any other part its own; both are
+  // drawn by one hand (renderRadicalPage) and show their kanji as cells
+  const onRadicalPage = /^(?:radical:|catalog:classical-radical:)/u.test(radicalPage.node);
   check('kanji → radical lands on a real radical page with a family',
-    radicalPage.node.startsWith('radical:') && radicalPage.family > 1,
-    `${radicalPage.glyph}（${radicalPage.name}） ${radicalPage.heading}`);
+    onRadicalPage && radicalPage.family > 1,
+    `${radicalPage.node} · ${radicalPage.family} kanji · ${radicalPage.heading}`);
   hops.push(radicalPage.node);
   await shoot(page, shotsDir, '04b-radical-page');
   report.steps.push({ step: 4.1, name: 'radical', shot: '04b-radical-page.png', radicalPage });
 
   // radical → back out to another kanji that uses it
   const markFamilyChip = async () => page.evaluate(original => {
-    const heads = [...document.querySelectorAll('#sheet .eyebrow')];
-    const h = heads.find((x) => x.textContent.startsWith('kanji that contain this part'));
-    if (!h) return 0;
-    const chips = [...(h.nextElementSibling?.querySelectorAll('.chip') ?? [])];
-    const pick = chips.find(chip => !chip.textContent.includes(original));
+    const cells = [...document.querySelectorAll('#sheet .radical-grid .cat-cell[data-kanji]')];
+    const pick = cells.find((cell) => cell.dataset.kanji !== original);
     if (!pick) return 0;
     pick.dataset.probe = 'familychip';
     return 1;
   }, kanjiPage.glyph);
   if (await markFamilyChip()) {
-    await tap(page, '#sheet .chip[data-probe="familychip"]');
+    await tap(page, '#sheet [data-probe="familychip"]');
     await page.waitForTimeout(160);
   }
   hops.push(await nodeNow());
-  check('radical → another kanji that uses it', radicalPage.node.startsWith('radical:') &&
+  check('radical → another kanji that uses it', onRadicalPage &&
     (await nodeNow()).startsWith('kanji:') && (await nodeNow()) !== kanjiPage.node, await nodeNow());
   await shoot(page, shotsDir, '04c-radical-to-kanji');
   report.hops = hops;
@@ -2232,21 +2253,34 @@ async function main() {
   await page.setViewportSize(VIEWPORT);
   await page.evaluate(() => { window.scrollTo(0, 0); });
   await waitForFiniteMotion(page, '.chrome');
-  const narrowControl = await page.addStyleTag({ content: '#chrome-search { min-width: 20px !important; width: 20px !important; max-width: 20px !important; clip-path: inset(0); }' });
+  // the faults below are set on the elements themselves: the bar's own sheet is a layer of !important rules, which no
+  // stylesheet added to the page can outweigh, so a planted rule would change nothing and prove nothing
+  const plant = async (selector, styles) => {
+    const before = await page.evaluate(([sel, put]) => [...document.querySelectorAll(sel)].map((n) => {
+      const was = n.getAttribute('style');
+      for (const [name, value] of Object.entries(put)) n.style.setProperty(name, value, 'important');
+      return was;
+    }), [selector, styles]);
+    assert(before.length > 0, `${selector} is not there to plant a fault on`);
+    return () => page.evaluate(([sel, was]) => [...document.querySelectorAll(sel)].forEach((n, i) => {
+      if (was[i] === null) n.removeAttribute('style'); else n.setAttribute('style', was[i]);
+    }), [selector, before]);
+  };
+  const widen = await plant('#app > .chrome > #chrome-search', { 'min-width': '20px', width: '20px', 'max-width': '20px', 'clip-path': 'inset(0)' });
   const narrowProbe = await measureChromeTargets(page);
   const narrowSweep = await page.evaluate(MEASURE_FN);
   check('reader navigation · an undersized clipped control fails both geometry and the 44px sweep',
     !narrowProbe.valid && narrowSweep.targets.some(t => t.id === 'chrome-search' && t.hitW < MIN_TAP));
-  await narrowControl.evaluate(n => n.remove());
+  await widen();
   const smallReading = await page.addStyleTag({ content: '#reader.reader { font-size: 19px !important; }' });
   const smallProbe = await page.evaluate(MEASURE_FN);
   check('reader hierarchy · a smaller reading body (the old 19px) fails the ladder\'s 21px reading step',
     !hasApprovedPhoneHierarchy(smallProbe));
   await smallReading.evaluate(n => n.remove());
-  const largeNavigation = await page.addStyleTag({ content: '.chrome .l-ja { font-size: 19px !important; }' });
+  const calmNavigation = await plant('#app > .chrome > .bar-home', { 'font-size': '19px' });
   const largeProbe = await page.evaluate(MEASURE_FN);
   check('reader hierarchy · enlarged navigation fails the approved 17px fixture', !hasApprovedPhoneHierarchy(largeProbe));
-  await largeNavigation.evaluate(n => n.remove());
+  await calmNavigation();
 
   // ---------------- ONE TOP BAR (the one-hand pass, slice E; contract §2). Every bar in the house is one frame:
   // 44 high (no safe area in this headless walk), on one hairline, in the frame's material, with ONE back glyph
@@ -2263,9 +2297,15 @@ async function main() {
     const backs = [...bar.querySelectorAll('[data-bar-back]')].filter(shown);
     const back = backs[0] ? backs[0].getBoundingClientRect() : null;
     const glyph = backs[0] ? getComputedStyle(backs[0], '::after') : null;
-    return { sel, height: Math.round(r.height * 100) / 100, border: parseFloat(cs.borderBottomWidth), backs: backs.length,
+    // one hairline under the head: the bar's own (a border, or a shadow of 1 px without blur at its foot), or that of the path when
+    // it stands right under the bar and closes the head (2026-12-27). Two lines, or none, fail
+    const hair = (n) => parseFloat(getComputedStyle(n).borderBottomWidth) > 0
+      || /(?:^|\\s)0px 1px 0px 0px(?! inset)|(?:^|\\s)0px -1px 0px 0px inset/.test(getComputedStyle(n).boxShadow);
+    const path = [...bar.parentElement.children].find((n) => n.matches('.scale-thread:not([hidden])') && n.checkVisibility());
+    const lines = [bar, path].filter((n) => n && hair(n)).length;
+    return { sel, height: Math.round(r.height * 100) / 100, border: parseFloat(cs.borderBottomWidth), path: !!path, lines, backs: backs.length,
       back: back && { w: Math.round(back.width), h: Math.round(back.height), chevron: /url\\(/.test((glyph.maskImage || glyph.webkitMaskImage || '') + '') },
-      line: parseFloat(cs.borderBottomWidth) > 0, bg: cs.backgroundColor, wrap: cs.flexWrap };
+      line: lines === 1, bg: cs.backgroundColor, wrap: cs.flexWrap };
   })`;
   // 44 of doors plus the one hairline under them (outside the 44, so every door sits at y = 0): the bar's box is
   // more than 44 and at most 45 (Chromium reports a 0.5px border as "1px" in computed style, so the rect is the law)
@@ -2579,7 +2619,9 @@ async function main() {
   await page.waitForTimeout(800);
   await tap(page, '#sheet [data-kanjirow]');
   await page.locator('#strokes-door').click();
-  const strokes = page.locator('#stroke-page .stroke-ink path');
+  // once the living ink writes, the numbered drawing moves to a layer of its own over the page (Safari could blank the
+  // canvas beneath it): it is read by its own name, wherever it stands
+  const strokes = page.locator('#stroke-canvas .stroke-ink path');
   await strokes.first().waitFor({ state: 'attached' });
   const strokeCount = await strokes.count();
   check('v1.2 · the kanji page draws its stroke order (KanjiVG)',
@@ -3573,8 +3615,11 @@ async function main() {
     return { taken: (e.taken || []).length, revlog: (e.revlog || []).length,
              reps: rec?.reps ?? null, due: rec?.due ?? null, nowDue: window.__KAIRO_SRS__.dueKeys() };
   })()`);
-  check('R2-B · Save retains the old schedule and history until the learner wakes the card',
-    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z' && reTaken.nowDue.length === 0,
+  // Review was picked, and the app says "Saved in Review": the card comes up there again (2026-12-30; before, it rested
+  // and never came). Its schedule and its history are the ones it had
+  check('R2-B · Save into Review brings the card back on its old schedule, with its history',
+    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z'
+      && reTaken.nowDue.length === 1 && reTaken.nowDue[0] === 'word:学校',
     JSON.stringify(reTaken));
 
   // lists are born, renamed and deleted on the lists surface itself
@@ -3582,11 +3627,15 @@ async function main() {
   await page.waitForTimeout(200);
   await openToday(page);
   await page.waitForSelector('#list-maker-field');
+  const beforeRest = await readAppRecord(page);
+  await page.getByRole('button', { name: 'rest this card', exact: true }).click();
+  await page.waitForFunction(() => !window.__KAIRO_SRS__.dueKeys().includes('word:学校'));
   await page.getByRole('button', { name: 'wake this card', exact: true }).click();
   await page.waitForFunction(() => window.__KAIRO_SRS__.dueKeys().includes('word:学校'));
   const woke = await readAppRecord(page);
-  check('R2-B · the learner wakes the same schedule without writing a review grade',
-    woke.srs['word:学校'].due === reTaken.due && woke.revlog.length === reTaken.revlog,
+  check('R2-B · the learner rests the card and wakes the same schedule without writing a review grade',
+    woke.srs['word:学校'].due === reTaken.due && woke.revlog.length === reTaken.revlog
+      && JSON.stringify(woke.srs['word:学校']) === JSON.stringify(beforeRest.srs['word:学校']),
     woke.srs['word:学校'].due);
   await page.locator('#list-maker-make').click();
   await page.waitForTimeout(150);
@@ -4316,6 +4365,9 @@ async function main() {
     consoleErrors.length === errsBeforeR3C,
     consoleErrors.slice(errsBeforeR3C).join(' | ') || 'clean');
 
+  // the sitting is ended here, or it comes back over the next room this walk opens
+  await leaveOpenSitting(page);
+
   // ------------------- R3-E · small truths: crumbs, lesson scroll, world swap
   console.log('\n— R3-E · small truths: crumbs, lesson scroll, the world swap');
 
@@ -4420,8 +4472,10 @@ async function main() {
     lessonListY >= 400 && lessonRunTop === 0 && Math.abs(lessonRestoredY - lessonListY) <= 4,
     `list at ${lessonListY} → run at ${lessonRunTop} → back at ${lessonRestoredY}`);
 
-  // the tray tells one story: park every card a little later TODAY and use
-  // up the new-card room, so nothing is due at this moment — the closed
+  // the tray tells one story: park every card a little later TODAY, as a card
+  // in its relearning steps (only those wait by the minute; a known card is due
+  // all through its study day since 2026-12-23), and use up the new-card room,
+  // so nothing is due at this moment — the closed
   // door must then say "right now" and the forecast must say WHEN, never a
   // flat 予定なし directly above a bare 今日 N
   await restoreAppFixture(page, await evaluateAppRecord(page, `(() => {
@@ -4431,7 +4485,7 @@ async function main() {
     cap.setHours(23, 58, 0, 0);
     const soon = new Date(now.getTime() + 2 * 3600000);
     const due = (soon < cap ? soon : new Date(now.getTime() + 90000)).toISOString();
-    for (const rec of Object.values(e.srs || {})) rec.due = due;
+    for (const rec of Object.values(e.srs || {})) Object.assign(rec, { due, state: 3, learning_steps: 0 });
     const p2 = (n) => String(n).padStart(2, '0');
     const day = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
     e.stats = e.stats || {};

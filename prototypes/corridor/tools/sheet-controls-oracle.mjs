@@ -173,7 +173,32 @@ export function sampleHitGrid(element) {
   };
 }
 export const measurements = [];
+// The first kanji page of a visit is drawn once more when its late data has come, up to a second after it opens. The app
+// holds that back while a finger is down; a measuring script has no finger, so it waits for the element to stay.
+async function standing(locator, still = 500, limit = 6000) {
+  const end = Date.now() + limit;
+  while (Date.now() < end) {
+    const element = await locator.elementHandle();
+    const stays = await element.evaluate(
+      (node, ms) =>
+        new Promise((done) => {
+          const from = performance.now();
+          const look = () => {
+            if (!node.isConnected) done(false);
+            else if (performance.now() - from >= ms) done(true);
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+      still,
+    );
+    await element.dispose();
+    if (stays) return;
+  }
+  assert.fail(`the element never stood still for ${still} ms within ${limit} ms`);
+}
 export async function measureHitGrid(locator) {
+  await standing(locator);
   await locator.scrollIntoViewIfNeeded();
   return locator.evaluate(sampleHitGrid);
 }

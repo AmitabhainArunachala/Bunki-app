@@ -1495,4 +1495,44 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, undoDraftWish, pressOn, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
+/* SAVE · a wide window keeps an empty margin beside the page: there the chooser (and a place's words) stands beside the
+ * box, as tall as it needs, covering no text and no control (P2-6: at 1728 a word near the top with eight lists showed
+ * its chooser scrolled inside a box with no room). Narrower windows and phones keep it inside the box. */
+const BESIDE_WIDTH = 340;
+function besideBox(card, invoker = null) {
+  if (!card || typeof window === 'undefined' || window.innerWidth < 1000) return null;
+  const page = document.querySelector('#app > main')?.getBoundingClientRect();
+  if (!page || !page.width) return null;
+  // the margin is free only outside both the page's column and the box (a box near the column's edge reaches into it)
+  const box = card.getBoundingClientRect();
+  const leftEdge = Math.min(page.left, box.left), rightEdge = Math.max(page.right, box.right);
+  const leftRoom = leftEdge - 32, rightRoom = window.innerWidth - rightEdge - 32;
+  const width = Math.min(BESIDE_WIDTH, Math.max(leftRoom, rightRoom));
+  if (width < 300) return null;
+  // the side of the control that asked (Saved today's own end of the bar), else the box's side
+  const from = invoker?.getBoundingClientRect?.();
+  const preferLeft = (from?.width ? from.left + from.width / 2 : box.left + box.width / 2) < window.innerWidth / 2;
+  const side = (preferLeft && leftRoom >= width) || rightRoom < width ? 'left' : 'right';
+  return { side, width, left: side === 'left' ? Math.round(leftEdge - 16 - width) : Math.round(rightEdge + 16) };
+}
+function placeBeside(panel, card, invoker) {
+  const room = besideBox(card, invoker);
+  if (!room) return false;
+  panel.classList.add('is-beside');
+  panel.dataset.side = room.side;
+  document.body.append(panel);
+  const chrome = document.querySelector('#app > .chrome')?.getBoundingClientRect();
+  const ceiling = Math.max(8, chrome?.bottom || 0) + 12;
+  const bar = document.getElementById('primary-tabs');
+  const barTop = bar?.getClientRects().length ? bar.getBoundingClientRect().top : window.innerHeight;
+  const floor = barTop - 12;
+  const anchorTop = (invoker?.getBoundingClientRect?.() || card.getBoundingClientRect()).top;
+  panel.style.left = `${room.left}px`;
+  panel.style.width = `${room.width}px`;
+  panel.style.maxHeight = `${Math.max(160, floor - ceiling)}px`;
+  const height = Math.min(panel.getBoundingClientRect().height, floor - ceiling);
+  panel.style.top = `${Math.round(Math.max(ceiling, Math.min(anchorTop, floor - height)))}px`;
+  return true;
+}
+
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, undoDraftWish, pressOn, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer, placeBeside };

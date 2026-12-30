@@ -26,7 +26,7 @@ import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngraded
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { wordStandsAt, wordMayKeepSentence, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, sentenceReaderCut, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
-import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer } from './modules/word-entry.mjs';
+import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRestoredPlace, holdRing, keepFloatingBeside, keptState, captureAddition, undoDraftWish, pressOn, keepDraftWord, keptWordProjection, wordsPress, listToMarkdown, listeningField, markStripMore, guidePartMenu, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, pageMoved, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts, releasePageUnderDrawer, placeBeside } from './modules/word-entry.mjs';
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
@@ -5931,6 +5931,8 @@ function returnToScaleBead(bead) {
   }
   if (bead.scale === 'shelf') {
     if (!['reader', 'shelf', 'archive'].includes(S.view)) return false;
+    // as on every other way out of an article, the line stood on is remembered
+    if (S.view === 'reader' && !S.stack.length && (!scaleSource(S.scaleVisit) || S.scaleVisit.readOn)) refreshScaleOrigin();
     keepScroll();
     if (S.view === 'reader' && S.passageId) {
       clearTimeout(readerPosTimer);
@@ -9058,7 +9060,9 @@ function learningSourceBackLabel() {
           ? tx('← 本棚に戻る', '← Back to bookshelf') : tx('← 項目に戻る', '← Back to entry');
 }
 function learningSourceCaller(focusId) {
-  return { epoch: recordEpoch, view: S.view, stack: S.stack.slice(), scroll: window.scrollY,
+  // a long sentence card is read by scrolling the page: the way back is to where its word stood before
+  const long = document.querySelector('#mini[data-flow="document"]')?.dataset.flowScroll;
+  return { epoch: recordEpoch, view: S.view, stack: S.stack.slice(), scroll: Number(long ?? window.scrollY),
     dialogInvoker: S.dialogInvoker, focusId, review: S.review, parent: learningSourceVisit,
     scaleVisit: S.scaleVisit?.recordEpoch === recordEpoch ? S.scaleVisit : null,
     sentencePracticeView: S.sentencePracticeView,
@@ -12480,46 +12484,6 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   return chooser;
 }
 
-/* SAVE · a wide window keeps an empty margin beside the page: there the chooser (and a place's words) stands beside the
- * box, as tall as it needs, covering no text and no control (P2-6: at 1728 a word near the top with eight lists showed
- * its chooser scrolled inside a box with no room). Narrower windows and phones keep it inside the box. */
-const BESIDE_WIDTH = 340;
-function besideBox(card, invoker = null) {
-  if (!card || typeof window === 'undefined' || window.innerWidth < 1000) return null;
-  const page = document.querySelector('#app > main')?.getBoundingClientRect();
-  if (!page || !page.width) return null;
-  // the margin is free only outside both the page's column and the box (a box near the column's edge reaches into it)
-  const box = card.getBoundingClientRect();
-  const leftEdge = Math.min(page.left, box.left), rightEdge = Math.max(page.right, box.right);
-  const leftRoom = leftEdge - 32, rightRoom = window.innerWidth - rightEdge - 32;
-  const width = Math.min(BESIDE_WIDTH, Math.max(leftRoom, rightRoom));
-  if (width < 300) return null;
-  // the side of the control that asked (Saved today's own end of the bar), else the box's side
-  const from = invoker?.getBoundingClientRect?.();
-  const preferLeft = (from?.width ? from.left + from.width / 2 : box.left + box.width / 2) < window.innerWidth / 2;
-  const side = (preferLeft && leftRoom >= width) || rightRoom < width ? 'left' : 'right';
-  return { side, width, left: side === 'left' ? Math.round(leftEdge - 16 - width) : Math.round(rightEdge + 16) };
-}
-function placeBeside(panel, card, invoker) {
-  const room = besideBox(card, invoker);
-  if (!room) return false;
-  panel.classList.add('is-beside');
-  panel.dataset.side = room.side;
-  document.body.append(panel);
-  const chrome = document.querySelector('#app > .chrome')?.getBoundingClientRect();
-  const ceiling = Math.max(8, chrome?.bottom || 0) + 12;
-  const bar = document.getElementById('primary-tabs');
-  const barTop = bar?.getClientRects().length ? bar.getBoundingClientRect().top : window.innerHeight;
-  const floor = barTop - 12;
-  const anchorTop = (invoker?.getBoundingClientRect?.() || card.getBoundingClientRect()).top;
-  panel.style.left = `${room.left}px`;
-  panel.style.width = `${room.width}px`;
-  panel.style.maxHeight = `${Math.max(160, floor - ceiling)}px`;
-  const height = Math.min(panel.getBoundingClientRect().height, floor - ceiling);
-  panel.style.top = `${Math.round(Math.max(ceiling, Math.min(anchorTop, floor - height)))}px`;
-  return true;
-}
-
 function openSaveChooser(node, label, invoker, { keep = null, saved = null, remove = undefined, more = [], place = null, keyboard = true } = {}) {
   const allowed = personalHost?.captureAccess?.() || (() => true);
   if (!allowed() || savePickInFlight) return;
@@ -15663,12 +15627,24 @@ function wireLookupToken(span, token, index, p, lookupContext, named) {
     if (choice && !choice.need && !choice.door?.senseName && choice.seq) SENSE_BY_ANCHOR.set(span, wordSenseRef(choice));
     record = answer.kanjiOnly ? null : japaneseLookupRecord(text, { ...lookupContext, ...answer });
   };
+  const printed = displayPairs(token).map(pair => pair.t).join('');
+  const readingRung = named ? { reveal: () => markReaderReading(index), clearReveal: () => clearReaderReadings(),
+    readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index) } : {};
   const quickLook = async (modality = 'pointer', { restore = false } = {}) => {
+    // a name's reading stands in the text itself: its first press shows it at once, as any other word's does (it waited for
+    // the dictionary to open, most of a second on an article just opened). The dictionary answers behind it, and the next
+    // press, for the English, comes through here again with that answer
+    if (named && !restore && ladderVisit?.anchor !== span && token.r && kataToHira(token.r) !== kataToHira(printed) && !readingRung.readingVisible()) {
+      setReaderTake(token.b || text, index, p.id);
+      const again = () => quickLook(modality);
+      const rung = activateWordLadder(span, { surface: printed, reading: token.r, ...readingRung, gloss: again, openStage: again });
+      prepare().catch(() => {});
+      return rung;
+    }
     await prepare();
     setReaderTake(token.b || text, index, p.id);
-    return openJapaneseLookup(span, text, { ...lookupContext, ...answer, from, restore, surface: displayPairs(token).map(pair => pair.t).join(''), surfaceReading: token.r,
-      ...(named ? { reveal: () => markReaderReading(index), clearReveal: () => clearReaderReadings(),
-        readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index) } : {}),
+    return openJapaneseLookup(span, text, { ...lookupContext, ...answer, from, restore, surface: printed, surfaceReading: token.r,
+      ...readingRung,
       sentence: () => readerSentenceRow(sentence(), index, token.readerSourceEnd ?? index),
       focusPopup: modality === 'keyboard', wordNote: readerWordNote(p, token) });
   };
@@ -16895,7 +16871,7 @@ function renderReader(main) {
     dials.append(readerMarksControl(main));
     // the tap ladder, recallable here after the one-time tip is gone
     dials.append(el('p', 'dials-hint', tapLadderHint()));
-    main.append(dials);
+    main.append(dials); main.classList.add('has-dials');
   }
 
   // a narrated article's listen door, open: one tap to hear the article, one tap to stop (folded, it is in the head);
@@ -28205,7 +28181,8 @@ function wwWatchPassages(section, tries) {
     // the strip's room and its word away from under it. The card comes on a later look, once they are put away
     // A finger need not focus the button. Keep its anchor alive before the hold timer fires too.
     if (section.querySelector('[data-ww-holding]') || (sealStrip?.strip.isConnected && section.contains(sealStrip.anchor)) || sealPending ||
-        (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor))) {
+        (document.getElementById('mini') && miniAnchor && section.contains(miniAnchor)) ||
+        S.stack.some((page) => section.contains(ladderPages.get(page)?.anchor ?? null))) { // Back puts its slip on this plate
       wwWatchPassages(section, tries + 1);
       return;
     }
@@ -38411,8 +38388,9 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
   }
   const live = document.getElementById('sheet');
   // A sheet refresh replaces the example token that anchors its popup.
-  // Keep both in place while the learner reads or chooses where to save.
-  if (standingSlip() && live?.contains(miniAnchor)) {
+  // Keep both in place while the learner reads or chooses where to save,
+  // and on the way back to that token, just before its popup stands again.
+  if ((standingSlip() && live?.contains(miniAnchor)) || live?.contains(ladderReturning?.anchor ?? null)) {
     deferredWordSheetRefreshNode = node;
     return;
   }
@@ -43433,7 +43411,7 @@ function recede({ all = false, viaRender = false, instant = false } = {}) {
     }
     if (origin?.anchor.isConnected && !all) {
       ladderCleanupGeneration++;
-      ladderVisit = origin;
+      ladderVisit = ladderReturning = origin; // a kept page's word stands in the document only now
       origin.restoreNext = true;
       origin.rung = origin.anchor.dataset.ladderRung = 'stage';
       origin.openStage({ restore: true, demo: origin.demo });
@@ -43791,9 +43769,9 @@ function roomTransition(change) {
   sampleTransition('room', () => `${leftRoom}→${S.view}`);
   activeRoomTransition?.skipTransition();
   const html = document.documentElement;
-  const departing = document.querySelector('#app > main');
+  let departing = document.querySelector('#app > main');
   // F · a story's picture carries across shelf ↔ reader (its room's text fades through the paper, rooms/motion.css)
-  const hero = document.startViewTransition ? storyHeroDeparting() : null;
+  let hero = document.startViewTransition ? storyHeroDeparting() : null;
   // Capture only the departing room. Captured incoming DOM cannot receive a
   // pointer until the native transition finishes, so the next room stays live.
   departing?.removeAttribute('data-room-arrival');
@@ -43904,7 +43882,12 @@ function roomTransition(change) {
       for (const animation of arrival.animations) animation.startTime = leave.startTime;
     }, () => {});
   }, () => {});
-  transition.finished.catch(() => {}).then(arrivalDone).finally(() => { if (hero) clearHero(); clear(transition); });
+  transition.finished.catch(() => {}).then(arrivalDone).finally(() => {
+    if (hero) clearHero();
+    clear(transition);
+    // WebKit keeps a transition's callbacks for good, and with them both whole rooms, unless they let go
+    change = departing = incoming = arrival = hero = transition = null;
+  });
   return transition;
 }
 /* ------------------------------------------------------ corridor paper worlds

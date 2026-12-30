@@ -927,8 +927,8 @@ test('mover copy, source guard, and page/restore generation execute actual visib
     "      void 0;\n      ladderOpening.rung = 'page';");
   assert.notEqual(page, moverProgram);
   await moverKilled('page-generation', () => pageRestore(page, 'page mutant'), /enter generation/);
-  const restore = moverProgram.replace('      ladderCleanupGeneration++;\n      ladderVisit = origin;',
-    '      void 0;\n      ladderVisit = origin;');
+  const restore = moverProgram.replace('      ladderCleanupGeneration++;\n      ladderVisit = ladderReturning = origin;',
+    '      void 0;\n      ladderVisit = ladderReturning = origin;');
   assert.notEqual(restore, moverProgram);
   await moverKilled('restore-generation', () => pageRestore(restore, 'restore mutant'), /restore generation/);
 });

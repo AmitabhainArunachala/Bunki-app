@@ -53,7 +53,11 @@ function fixture(view = 'search') {
       this.scrollY = y;
     },
   };
-  const doc = { createElement: (t) => new Element(t) };
+  const doc = {
+    createElement: (t) => new Element(t),
+    // the way back asks for a long sentence card, and none stands here
+    querySelector: (at) => (at === '#mini[data-flow="document"]' ? null : assert.fail(at)),
+  };
   class Element {
     constructor(tag) {
       this.tagName = tag.toUpperCase();
