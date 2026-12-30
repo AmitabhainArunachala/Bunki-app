@@ -74,7 +74,12 @@ file can be off by up to four [ran it]. "I" in parts 1 to 6 is the researcher.
 - "A new module that the start needs is entered in `C/sw.js` ... `tools/sw-shell.test.mjs` sees to that. A new test is
   entered in `scripts/ci/framework-rosters.json`." [read it, docs/master-plan/tickets/README.md:9]. The roster check
   fails both for a test file that is not listed and for a listed file that is gone
-  [read it, scripts/ci/framework-rosters.mjs]; it holds 383 unit-test files today [ran it].
+  [read it, scripts/ci/framework-rosters.mjs]; it held 383 unit-test files on 30 December [ran it].
+- The number of those files is pinned a second time, in `scripts/ci/framework-receipt.test.mjs`, with the names behind its
+  last change. A change that adds a unit-test file raises the three numbers and names the file there. The test runs in "Node
+  contracts", which is not required and is red on `next` for another reason, so a wrong number hides behind the known fault
+  and turns the full verification red for everybody. Pull request 390 was held back for that. Run it by hand:
+  `node --test scripts/ci/framework-receipt.test.mjs`.
 - "Without `KAIRO_SITE_DIR` some browser tests skip themselves and it looks green all the same. So read how many were
   skipped." [read it, docs/master-plan/tickets/README.md:35]
 
@@ -341,16 +346,17 @@ papers ask for separate counts first (docs/KANJI_STUDY_SUBSYSTEM/README.md:24-25
 
 ### 3.1 What collides
 
-| Shared thing                                               | Who needs it                                                                                      | Why it collides                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `C/corridor.js` (47,407 lines, 2.7 MB)                     | every door, the review row and summary, the review face, the course door, the address, every move | textual conflicts, and the byte wall per change |
-| `C/poster/poster-app.mjs` (4,394 lines)                    | Wall repairs, cutting the ties, the entry, the level view                                         | one file for four rungs                         |
-| `scripts/ci/framework-rosters.json`                        | every new unit-test file                                                                          | two sorted lists in one file                    |
-| `C/whats-new.mjs`                                          | every visible change                                                                              | every change adds a row                         |
-| `C/sw.js`                                                  | every new module the start needs                                                                  | one list                                        |
-| `scripts/prototype/learner-walk.mjs`                       | walk steps                                                                                        | one file, 944 lines                             |
-| `tools/corridor-verifier-contracts.test.mjs`               | putting the unrun scripts on the check                                                            | one file                                        |
-| `tools/level-window.test.mjs`, `tools/word-first.test.mjs` | they pin names in several kanji blocks                                                            | both must be edited by more than one move       |
+| Shared thing                                               | Who needs it                                                                                      | Why it collides                                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `C/corridor.js` (47,407 lines, 2.7 MB)                     | every door, the review row and summary, the review face, the course door, the address, every move | textual conflicts, and the byte wall per change                                           |
+| `C/poster/poster-app.mjs` (4,394 lines)                    | Wall repairs, cutting the ties, the entry, the level view                                         | one file for four rungs                                                                   |
+| `scripts/ci/framework-rosters.json`                        | every new unit-test file                                                                          | two sorted lists in one file                                                              |
+| `scripts/ci/framework-receipt.test.mjs`                    | every new unit-test file                                                                          | pins their number: two changes that each add one agree in the text and are wrong together |
+| `C/whats-new.mjs`                                          | every visible change                                                                              | every change adds a row                                                                   |
+| `C/sw.js`                                                  | every new module the start needs                                                                  | one list                                                                                  |
+| `scripts/prototype/learner-walk.mjs`                       | walk steps                                                                                        | one file, 944 lines                                                                       |
+| `tools/corridor-verifier-contracts.test.mjs`               | putting the unrun scripts on the check                                                            | one file                                                                                  |
+| `tools/level-window.test.mjs`, `tools/word-first.test.mjs` | they pin names in several kanji blocks                                                            | both must be edited by more than one move                                                 |
 
 [ran it: the pin search over 1,616 test and tool files; sizes by `wc`]
 
@@ -429,6 +435,7 @@ export KAIRO_VERIFIED_ARTIFACT_SHA256=$KAIRO_ARTIFACT_SHA256 KAIRO_BROWSER=chrom
 node scripts/ci/old-file-wall.mjs origin/next             # 0.1 s
 node scripts/ci/four-walls.mjs origin/next                # 6.2 s
 node scripts/ci/framework-rosters.mjs                     # under 0.1 s
+node --test scripts/ci/framework-receipt.test.mjs         # the pinned number of test files; it runs in "Node contracts"
 npm run release:verify                                    # 0.1 s
 node --test scripts/release/release.test.mjs              # 1.0 s
 npm run typecheck                                         # 44.5 s
