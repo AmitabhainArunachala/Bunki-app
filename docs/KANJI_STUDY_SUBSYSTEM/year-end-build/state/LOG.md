@@ -14,3 +14,5 @@ One line for each round: time (UTC) · slice · rows · local result · result a
 - 2026-12-30 07:23 · two fresh readers started on the 54 checks that exist, on a fixed copy (local commit c5940b838).
 - 2026-12-30 07:29 · V01+V02+V03 · builder started on `claude/kanji-waiting`, on top of the D01 branch.
 - Dead ends of the lead, so that nobody repeats them: the runner ran the whole board when it was given a switch it did not know (it now refuses); a command that reads from the keyboard hangs until it is stopped.
+- 2026-12-30 07:35 · D01 · a gap found before the gate could: `tools/saved-answer-source.test.mjs` pins the list of files `corridor.js` reads, takes 15 minutes, and did not name the new module. Repaired (d302d13f0). Reach: every change that adds a module read by `corridor.js`. The local loop now looks at that list in a second (`tools/module-list.mjs`), and it runs some 350 short unit test files instead of 45, because pinned lists and counts stand all over them.
+- 2026-12-30 07:36 · the one browser lock is the slowest part: eleven runs waited for it at once, the first of them for eight minutes. So the next builder gets a machine of its own.

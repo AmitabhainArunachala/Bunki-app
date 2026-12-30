@@ -1,7 +1,8 @@
 From a484285a7c9f19850c48073ed3e0f1ba50e1ee42 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:49 +0000
-Subject: [PATCH] test(kanji): the Wall's row in the menu is held from now on
+Subject: [PATCH 1/2] test(kanji): the Wall's row in the menu is held from now
+ on
 
 The new test file stands on the roster of the required check, and the row D01 of the kanji scoreboard has its paper row:
 where the learner meets it, what it reads, that a visit writes nothing, and which tests hold it.
@@ -48,6 +49,47 @@ index 6da0450c7..343133100 100644
          "tools/kanji-world-builder-label.test.mjs",
          "tools/kodansha-map.test.mjs",
          "tools/kotoba-deck-ids.test.mjs",
+-- 
+2.43.0
+
+
+From d302d13f01d1195b8e3aff80ed002956580e5aad Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:35:56 +0000
+Subject: [PATCH 2/2] test(kanji): the pinned list of modules knows the doors
+ into the kanji module
+
+`corridor.js` reads one module more since the Wall's row stands in every menu. The list in
+`tools/saved-answer-source.test.mjs` names every file it reads, with their number, so the new one gets its line there.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ tools/saved-answer-source.test.mjs | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/tools/saved-answer-source.test.mjs b/tools/saved-answer-source.test.mjs
+index c04612116..17e921bd2 100644
+--- a/tools/saved-answer-source.test.mjs
++++ b/tools/saved-answer-source.test.mjs
+@@ -109,7 +109,8 @@ test('the actual saved-answer controls run and every declared child is killed',
+     // 59 since the words of an entry's sentences (2026-12-27): corridor.js reads modules/entry-words.mjs
+     // 62 since the learning loop (2026-12-29): modules/study-host.mjs reads modules/learning-{loop,map,room}.mjs
+     // 63 since the kanji labels of the lessons (2026-12-30): modules/study-host.mjs reads data/share_alike/kanji-labels.mjs
+-    assert.equal(Object.keys(report.pins.before).length, 63);
++    // 64 since the Wall's row in every menu (2026-12-30): corridor.js reads modules/kanji-doors.mjs
++    assert.equal(Object.keys(report.pins.before).length, 64);
+     assert.deepEqual(Object.keys(report.pins.before).sort(), [
+       'authored-corridor-source.mjs',
+       'corridor.js',
+@@ -135,6 +136,7 @@ test('the actual saved-answer controls run and every declared child is killed',
+       'modules/further-english.mjs',
+       'modules/host.mjs',
+       'modules/kanji-context.mjs',
++      'modules/kanji-doors.mjs',
+       'modules/kanji-example-words.mjs',
+       'modules/kanji-in-word.mjs',
+       'modules/kanji-parts.mjs',
 -- 
 2.43.0
 

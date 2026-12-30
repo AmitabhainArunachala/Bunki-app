@@ -23394,10 +23394,10 @@ index 000000000..5f2241fa5
 +};
 diff --git a/scripts/prototype/kanji-checks/R16.mjs b/scripts/prototype/kanji-checks/R16.mjs
 new file mode 100644
-index 000000000..037424244
+index 000000000..4d1652775
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/R16.mjs
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,115 @@
 +/** R16 · writing-room-back-in-one-step. Whoever leaves the quiet writing room is back where they came from after one
 + * step, and no empty sheet of paper opens behind them.
 + *
@@ -23444,6 +23444,8 @@ index 000000000..037424244
 +      await page.waitForFunction(() => window.__BUNKI_POSTER__);
 +      await page.evaluate(() => window.__BUNKI_POSTER__.open());
 +      if (!(await wallShows(page))) throw new Error('the Wall did not open');
++      // the Wall draws itself again when its later files arrive, and lays a kanji's panel away then
++      await page.waitForLoadState('networkidle');
 +      await page.evaluate((ch) => window.__BUNKI_POSTER__.showDetail(ch), CH);
 +      return page;
 +    },

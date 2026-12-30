@@ -2086,6 +2086,269 @@ index 000000000..6b70feef0
 +    }
 +  ]
 +}
+diff --git a/prototypes/corridor/corridor.js b/prototypes/corridor/corridor.js
+index 8d0c23a55..0127c81a2 100644
+--- a/prototypes/corridor/corridor.js
++++ b/prototypes/corridor/corridor.js
+@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
+ import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
+ import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
+ import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
+-import { openWall } from './modules/kanji-doors.mjs';
++import { kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
+ import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
+ import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
+ import { createPublicExamples } from './modules/public-examples.mjs';
+@@ -6257,9 +6257,9 @@ function back({ instant = false } = {}) {
+     return;
+   }
+   if (S.view === 'review') {
+-    // a focus block returns to the dojo it was started from; an ordinary
++    // a focus block returns to the room it was started from; an ordinary
+     // session returns to the room its cards were started from, Today when none is known
+-    const home = S.focus ? 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
++    const home = S.focus ? S.focus.from || 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
+       .includes(S.reviewFrom) ? S.reviewFrom : 'tray';
+     if (S.focus) endFocus();
+     clearPendingReview();
+@@ -18822,7 +18822,7 @@ function renderTray(main) {
+   if (pick) hero.append(renderTodayWord(pick));
+   main.append(hero);
+   requestAnimationFrame(() => todayPlaceSky(hero));
+-  let lineDoor = null;
++  let lineDoor = null, kanjiDoor = null;
+   const freshEpoch = recordEpoch;
+   const freshHost = el('div', 'today-fresh');
+   freshHost.id = 'today-fresh';
+@@ -18883,7 +18883,7 @@ function renderTray(main) {
+       btn.append(pace);
+     }
+     if (due.length) btn.append(el('i', 'today-arrow'));
+-    if (legacyReview) lineDoor = btn;
++    if (legacyReview) { lineDoor = btn; kanjiDoor = waitingKanjiLine(due, { biLabel, el, start: () => startFocus(S.focusMin || 20, 'kanji') }); }
+     const detail = renderTodayDetail(today);
+     record.append(detail.section);
+     const fold = detail.body;
+@@ -18971,6 +18971,7 @@ function renderTray(main) {
+   }
+   if (lineDoor || readPick || deckDoor) {
+     const line = renderTodayLine(lineDoor, readPick, deckDoor);
++    if (kanjiDoor) lineDoor.after(kanjiDoor);
+     head.after(line);
+     if (typeof line?.after === 'function') line.after(freshHost); else main.append(freshHost);
+   } else main.append(freshHost);
+@@ -32349,6 +32350,7 @@ function bindReviewExit(button, main, rv, deferred = false) {
+       retireReviewExitNotice();
+       clearPendingReview();
+       S.review = null;
++      if (S.focus) endFocus();
+       S.view = 'tray';
+       if (intent.admission) {
+         const destination = reviewExitOwner(null);
+@@ -33367,6 +33369,8 @@ window.addEventListener('pagehide', () => {
+ });
+ function startReview(scope, { continueFrom } = {}) {
+   if (S.view !== 'review') {
++    // a timed sitting left by a tab ends here: its rules are not today's review's
++    if (S.focus) endFocus();
+     S.reviewFrom = S.view;
+     S.reviewPractice = S.view === 'sentence-practice' ? S.sentencePracticeView : null;
+   }
+@@ -33645,7 +33649,8 @@ function renderReview(main) {
+     const doneTitle = el('h1', 'view-title');
+     // the close (concept C): the surface is clear, then the honest count beneath it
+     if (!S.focus) doneTitle.append(el('span', 'review-clear', tx('机の上は、空になった。', 'The surface is clear.')));
+-    doneTitle.append(el('span', 'review-clear-count', tx(`復習おわり — ${n} 回`, `Session done — ${n} review${n === 1 ? '' : 's'}`)));
++    doneTitle.append(el('span', 'review-clear-count', S.focus?.mode === 'kanji' ? kanjiSittingDone(rv, n, tx)
++      : tx(`復習おわり — ${n} 回`, `Session done — ${n} review${n === 1 ? '' : 's'}`)));
+     main.append(doneTitle);
+     // the sitting's words rise off the cleared surface: each once, the ones to see again in full ink
+     if (!S.focus) {
+@@ -34776,7 +34781,7 @@ function refillFocusQueue(rv) {
+ }
+ function startFocus(min, mode) {
+   if (mode === 'yomi') return startProbe(min);
+-  const pool = focusPool(mode);
++  const pool = focusPool(mode, scheduler ? todayQueue().order : []);
+   if (!pool.length) {
+     S.focusEmpty = mode;
+     render();
+@@ -34784,7 +34789,7 @@ function startFocus(min, mode) {
+   }
+   S.focusEmpty = null;
+   const first = pool.slice(0, Math.min(pool.length, FOCUS_BATCH));
+-  S.focus = { min, mode, deadline: Date.now() + min * 60000, ended: false, pool, cursor: first.length };
++  S.focus = { min, mode, from: S.view === 'tray' ? 'tray' : 'dojo', deadline: Date.now() + min * 60000, ended: false, pool, cursor: first.length };
+   S.review = { queue: first.slice(), ix: 0, revealed: false, declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 }, history: [] };
+   S.view = 'review';
+   startFocusTicker();
+@@ -34794,6 +34799,10 @@ function startFocus(min, mode) {
+ /** The fixed countdown strip shown while a focus block runs. */
+ function renderFocusHud(root) {
+   if (!S.focus || (S.view !== 'review' && S.view !== 'probe')) return;
++  // the closing screen says what there is to say, and has its own way back
++  const run = S.view === 'probe' ? S.probe : S.review;
++  if (run && run.ix >= run.queue.length) return;
++  const home = S.focus.from || 'dojo';
+   const hud = el('div', 'focus-hud' + (S.focus.ended ? ' done' : ''));
+   hud.setAttribute('data-drift-chrome', '');
+   const left = el('span', 'focus-hud-left');
+@@ -34808,13 +34817,13 @@ function renderFocusHud(root) {
+   hud.append(left);
+   const end = placesLayout()
+     ? biLabel('button', 'focus-hud-end', S.focus.ended ? '復習へ' : '終わる', S.focus.ended ? 'Back to Review' : 'End')
+-    : biLabel('button', 'focus-hud-end', S.focus.ended ? '道場へ' : '終わる', S.focus.ended ? 'dojo' : 'end');
++    : biLabel('button', 'focus-hud-end', !S.focus.ended ? '終わる' : home === 'tray' ? '今日へ' : '学ぶへ', !S.focus.ended ? 'end' : home === 'tray' ? 'Back to Today' : 'Back to Learn');
+   end.type = 'button';
+   end.addEventListener('click', () => {
+     endFocus();
+     S.probe = null;
+     keepScroll();
+-    S.view = 'dojo';
++    S.view = home;
+     render();
+   });
+   hud.append(end);
+diff --git a/prototypes/corridor/modules/kanji-doors.mjs b/prototypes/corridor/modules/kanji-doors.mjs
+index 9e322b715..4baa191f7 100644
+--- a/prototypes/corridor/modules/kanji-doors.mjs
++++ b/prototypes/corridor/modules/kanji-doors.mjs
+@@ -1,5 +1,5 @@
+ /* global clearTimeout, document, setTimeout */
+-/** The doors that lead from Bunki's own screens into the kanji module.
++/** The doors that lead from Bunki's own screens into the kanji module, and what a kanji sitting says when it is over.
+  *
+  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
+  * phone's Back, shows that screen as it was. This file knows no screen of Bunki. What a door needs is handed in:
+@@ -23,3 +23,25 @@ export async function openWall({ boot, place, say }) {
+   wall.open({ onWallExit() { document.getElementById('bar-gate')?.focus({ preventScroll: true }); } });
+   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
+ }
++
++/** The Review home's line for the kanji that wait today, or nothing when none waits. `order` is today's queue, the one a
++ * review serves; it is counted here and never judged. `start` begins the kanji-only sitting. */
++export function waitingKanjiLine(order, { biLabel, el, start }) {
++  const n = order.filter((item) => item.t === 'kanji').length;
++  if (!n) return null;
++  const line = biLabel('button', 'today-kanji', `漢字 · ${n} 枚 待っている`, `Kanji · ${n} waiting`);
++  line.type = 'button';
++  line.id = 'review-kanji';
++  line.append(el('i', 'today-arrow'));
++  line.addEventListener('click', () => start());
++  return line;
++}
++
++/** The closing words of a kanji-only sitting: how many different kanji were answered, and after how many reviews when a
++ * kanji came back. An answer that was taken back does not stand in the history. */
++export function kanjiSittingDone(sitting, reviews, tx) {
++  const n = new Set(sitting.history.filter((one) => one.key in sitting.done).map((one) => one.item.id)).size;
++  const more = reviews > n;
++  return tx(`漢字の練習おわり — ${n} 字${more ? `（${reviews} 回）` : ''}`,
++    `Session done — ${n} kanji${more ? `, ${reviews} reviews` : ''}`);
++}
+diff --git a/prototypes/corridor/modules/study-host.mjs b/prototypes/corridor/modules/study-host.mjs
+index 54c5074be..fdc535725 100644
+--- a/prototypes/corridor/modules/study-host.mjs
++++ b/prototypes/corridor/modules/study-host.mjs
+@@ -728,11 +728,12 @@ function renderSrsStats(main, shared = null) {
+   }
+ }
+ 
+-function focusPool(mode) {
++function focusPool(mode, today = []) {
+   if (mode === 'kanji') {
+     const seen = new Set();
+     const out = [];
+-    for (const i of S.taken) {
++    // the kanji that wait today come first, in the order of today's queue; then the other saved ones as they were saved
++    for (const i of [...today, ...S.taken]) {
+       if (i.t === 'kanji' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
+     }
+     // M10 · the drill starts at the learner's level's Kanken grades and goes outward from them; with no level chosen, at 一
+diff --git a/prototypes/corridor/rooms/today.css b/prototypes/corridor/rooms/today.css
+index f57827db6..d6718def4 100644
+--- a/prototypes/corridor/rooms/today.css
++++ b/prototypes/corridor/rooms/today.css
+@@ -45,7 +45,7 @@ html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
+   isolation: isolate;
+   display: grid;
+   grid-template-columns: minmax(0, 1fr);
+-  grid-template-areas: 'head' 'first' 'second' 'fresh' 'scene' 'then' 'word' 'sky' 'up' 'status' 'later';
++  grid-template-areas: 'head' 'first' 'kanji' 'second' 'fresh' 'scene' 'then' 'word' 'sky' 'up' 'status' 'later';
+   margin: -24px -18px 0;
+   padding: 24px 18px 8px;
+ }
+@@ -83,8 +83,8 @@ html[data-room='tray'] .today-print .story-hero-kanji { font: 800 120px/1 var(--
+ @media (min-width: 860px) {
+   html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
+     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+-    grid-template-rows: auto auto auto auto auto 1fr auto auto auto auto;
+-    grid-template-areas: 'head head' 'first first' 'second second' 'fresh fresh' 'scene word' 'then word' 'sky sky' 'up up' 'status status' 'later later';
++    grid-template-rows: auto auto auto auto auto auto 1fr auto auto auto auto;
++    grid-template-areas: 'head head' 'first first' 'kanji kanji' 'second second' 'fresh fresh' 'scene word' 'then word' 'sky sky' 'up up' 'status status' 'later later';
+     column-gap: 40px;
+   }
+   html[data-room='tray'] .today-hero:has(> .today-scene.is-empty) > .today-dayword { grid-column: 1 / -1; }
+@@ -323,7 +323,7 @@ html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-l
+   background: none;
+   box-shadow: none;
+ }
+-html[data-room='tray'] .today-line > :is(#review-start, .today-then, .today-deck-door, .today-resume) {
++html[data-room='tray'] .today-line > :is(#review-start, #review-kanji, .today-then, .today-deck-door, .today-resume) {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr) auto;
+   grid-template-areas: 'l a' 't a' 'n a';
+@@ -344,9 +344,9 @@ html[data-room='tray'] .today-line > :is(#review-start, .today-then, .today-deck
+   cursor: pointer;
+ }
+ html[data-room='tray'] .today-line > :last-child { border-bottom: var(--stroke-hairline) solid var(--color-rule); }
+-html[data-room='tray'] .today-line > :is(#review-start, .today-then, .today-deck-door, .today-resume):hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
+-html[data-room='tray'] .today-line > :is(#review-start, .today-then, .today-deck-door, .today-resume):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+-html[data-room='tray'] .today-line #review-start > .l-ja { grid-area: l; min-width: 0; font: 600 var(--type-lead)/1.3 var(--font-ui); letter-spacing: 0; color: var(--color-ink); }
++html[data-room='tray'] .today-line > :is(#review-start, #review-kanji, .today-then, .today-deck-door, .today-resume):hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--color-ink) 4%, transparent); }
++html[data-room='tray'] .today-line > :is(#review-start, #review-kanji, .today-then, .today-deck-door, .today-resume):focus-visible { outline: none; box-shadow: var(--focus-ring); }
++html[data-room='tray'] .today-line > :is(#review-start, #review-kanji) > .l-ja { grid-area: l; min-width: 0; font: 600 var(--type-lead)/1.3 var(--font-ui); letter-spacing: 0; color: var(--color-ink); }
+ html[data-room='tray'] .today-line #review-start .review-start-min {
+   grid-area: t;
+   font: 500 var(--type-label)/1 var(--font-data);
+@@ -357,7 +357,7 @@ html[data-room='tray'] .today-line #review-start .review-start-min {
+ }
+ html[data-room='tray'] .today-line #review-start.quiet { cursor: default; }
+ html[data-room='tray'] .today-line #review-start.quiet > .l-ja { font-weight: 500; color: var(--color-muted); }
+-html[data-room='tray'] .today-line :is(#review-start, .today-then, .today-deck-door, .today-resume) .today-arrow { grid-area: a; color: var(--color-accent); }
++html[data-room='tray'] .today-line :is(#review-start, #review-kanji, .today-then, .today-deck-door, .today-resume) .today-arrow { grid-area: a; color: var(--color-accent); }
+ html[data-room='tray'] .today-deck-door .today-deck-label {
+   grid-area: l;
+   font: 600 var(--type-control)/1.35 var(--font-ui);
+@@ -382,6 +382,8 @@ html[data-room='tray'] .today-line:has(> .today-deck-door[data-stage-deck]) > .t
+ html[data-room='tray'] .today-line > #review-start.quiet { grid-area: status; }
+ html[data-room='tray'] .today-line > .today-deck-door:not([data-stage-deck]) { grid-area: later; }
+ html[data-room='tray'] .today-line > .today-then { grid-area: then; align-self: start; border-top: 0; }
++/* the kanji among the waiting cards, right under the line for all of them */
++html[data-room='tray'] .today-line > #review-kanji { grid-area: kanji; }
+ html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) { margin-top: var(--space-3, 12px); min-height: 76px; }
+ html[data-room='tray'] .today-deck-door[data-stage-deck] .today-deck-label,
+ html[data-room='tray'] .today-line #review-start:not(.quiet) > .l-ja { font: 700 var(--type-section)/1.25 var(--font-headword); }
+diff --git a/scripts/ci/framework-rosters.json b/scripts/ci/framework-rosters.json
+index 343133100..d656f135c 100644
+--- a/scripts/ci/framework-rosters.json
++++ b/scripts/ci/framework-rosters.json
+@@ -215,6 +215,7 @@
+         "tools/joyo-dial-note.test.mjs",
+         "tools/kanji-example-words.test.mjs",
+         "tools/kanji-in-word.test.mjs",
++        "tools/kanji-review-door.test.mjs",
+         "tools/kanji-sounds.test.mjs",
+         "tools/kanji-wall-door.test.mjs",
+         "tools/kanji-world-builder-label.test.mjs",
+@@ -663,6 +664,7 @@
+         "tools/joyo-dial-note.test.mjs",
+         "tools/kanji-example-words.test.mjs",
+         "tools/kanji-in-word.test.mjs",
++        "tools/kanji-review-door.test.mjs",
+         "tools/kanji-sounds.test.mjs",
+         "tools/kanji-wall-door.test.mjs",
+         "tools/kanji-world-builder-label.test.mjs",
 diff --git a/scripts/prototype/kanji-checks/A01.mjs b/scripts/prototype/kanji-checks/A01.mjs
 new file mode 100644
 index 000000000..c61c153ae
@@ -9410,6 +9673,270 @@ index 000000000..b6d5d4eb2
 +
 +if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
 +  process.exitCode = await main(process.argv.slice(2));
+diff --git a/tools/kanji-review-door.test.mjs b/tools/kanji-review-door.test.mjs
+new file mode 100644
+index 000000000..fbe225d23
+--- /dev/null
++++ b/tools/kanji-review-door.test.mjs
+@@ -0,0 +1,258 @@
++/* global document, history, localStorage, window */
++// The line "Kanji · N waiting" on the Review home and the sitting it starts. The rows V01, V02 and V03 of the kanji
++// scoreboard say that the line counts right, starts the sitting of Learn and ends with the number of kanji; these are the
++// promises around them: when the line is not there, which kanji come first, and where each way out of the sitting leads.
++import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
++import { kanjiSittingDone, waitingKanjiLine } from '../prototypes/corridor/modules/kanji-doors.mjs';
++import {
++  answerCards,
++  comes,
++  openReviewHome,
++  startKanjiSitting,
++  startReview,
++  startRoom,
++  turnCard,
++} from '../scripts/prototype/kanji-checks/lib.mjs';
++import { learner } from '../scripts/prototype/kanji-checks/learner.mjs';
++import { siteOf } from '../scripts/prototype/kanji-scoreboard.mjs';
++
++let site;
++let room;
++let open;
++beforeAll(async () => {
++  site = siteOf();
++  room = await startRoom({ site: site.path });
++  ({ open } = room.for('review-door'));
++}, 180_000);
++afterAll(async () => {
++  await room?.close();
++  site?.remove();
++});
++
++const LINE = '#review-kanji';
++const mixed = { due: '日月火', later: '水木', fresh: '金', dueWords: ['学校', '先生'] };
++const view = (page, name) => page.waitForFunction((v) => document.body.dataset.view === v, name);
++const phoneBack = (page) => page.evaluate(() => history.back());
++/** The kanji of today's queue, in the order the app itself would serve them. */
++const waiting = (page) =>
++  page.evaluate(() =>
++    window.__KAIRO_SRS__
++      .today()
++      .keys.filter((key) => key.startsWith('kanji:'))
++      .map((key) => key.slice(6)),
++  );
++/** Puts the page's clock forward, past the end of the sitting. */
++const timeIsUp = async (page) => {
++  await page.evaluate(() => {
++    const Real = Date;
++    const now = () => Real.now() + 60 * 60_000;
++    globalThis.Date = new Proxy(Real, {
++      construct: (target, args) => new target(...(args.length ? args : [now()])),
++      get: (target, key) => (key === 'now' ? now : Reflect.get(target, key)),
++    });
++  });
++  await page.locator('.focus-hud.done').waitFor();
++};
++const fromToday = async (page) => {
++  await openReviewHome(page);
++  await page.locator(LINE).tap();
++  await page.locator('#reveal').waitFor();
++};
++const pill = async (page) =>
++  (await page.locator('.focus-hud-end').innerText()).replace(/\s+/gu, ' ').trim();
++
++describe('the line on the Review home', () => {
++  it('is not there while a shared study runs, and not before the scheduler has loaded', async () => {
++    const record = learner(mixed);
++    const usual = await open({ go: '?room=tray', record });
++    await usual.page.locator(LINE).waitFor();
++    await usual.page.context().close();
++
++    const shared = await open({ go: '?room=tray&sharedStudy=preview', record });
++    await view(shared.page, 'tray');
++    expect(await shared.page.locator('.today-hero').count()).toBe(1);
++    expect(await shared.page.locator(LINE).count()).toBe(0);
++    await shared.page.context().close();
++
++    const without = await open({ record, init: () => localStorage.getItem('') });
++    await without.context.route(/\/ts-fsrs\.mjs/u, (route) => route.abort());
++    await without.page.goto(`${room.origin}?room=tray`);
++    await without.page.waitForFunction(() => document.body.dataset.ready === '1');
++    await view(without.page, 'tray');
++    expect(await without.page.locator('.today-hero').count()).toBe(1);
++    expect(await without.page.locator(LINE).count()).toBe(0);
++    await without.page.context().close();
++  }, 120_000);
++
++  it('stands right under the line for all waiting cards, big enough for a finger, in both languages', async () => {
++    for (const [lang, words] of [
++      ['en', 'Kanji · 4 waiting'],
++      ['ja', '漢字 · 4 枚 待っている'],
++    ]) {
++      const { page } = await open({ go: '?room=tray', lang, record: learner(mixed) });
++      const line = page.locator(LINE);
++      expect((await line.innerText()).trim()).toBe(words);
++      const box = await line.boundingBox();
++      const all = await page.locator('#review-start').boundingBox();
++      expect(box.height).toBeGreaterThanOrEqual(44);
++      expect(Math.abs(box.y - all.y - all.height)).toBeLessThan(2);
++      expect([box.x, box.width]).toEqual([all.x, all.width]);
++      await page.context().close();
++    }
++  }, 60_000);
++});
++
++describe('the sitting it starts', () => {
++  it('begins with the kanji that wait, also when others were saved before them and the day holds some back', async () => {
++    // 14 reviews are due and the day takes 10; seven kanji that do not wait were saved first
++    const record = learner({
++      due: '日月火水木金土山川',
++      later: '一二三四五六七',
++      dueWords: ['学校', '先生', '電車', '時間', '天気'],
++      more: { srsPrefs: { newPerDay: 20, reviewsPerDay: 10 } },
++    });
++    record.taken.reverse();
++    // the words are the most overdue ones, so the day's room ends among the kanji
++    for (const [key, card] of Object.entries(record.srs))
++      if (key.startsWith('word:'))
++        card.due = new Date(new Date(card.due).getTime() - 5 * 86_400_000).toISOString();
++    const { page } = await open({ go: '?room=dojo', record });
++    const first = await waiting(page);
++    expect(first).toHaveLength(5);
++    await fromToday(page);
++    await phoneBack(page);
++    await view(page, 'tray');
++    expect(await page.locator(LINE).innerText()).toContain('5 waiting');
++    await page.locator(LINE).tap();
++    await page.locator('#reveal').waitFor();
++    expect(await answerCards(page, 5)).toEqual(first);
++    await page.context().close();
++  }, 60_000);
++
++  it('leads back to the Review home by the phone’s Back, by its End and when the time is up', async () => {
++    const { page, errors } = await open({ go: '?room=dojo', record: learner(mixed) });
++    await fromToday(page);
++    await phoneBack(page);
++    await view(page, 'tray');
++    await page.locator(LINE).tap();
++    await turnCard(page);
++    await page.locator('.focus-hud-end').tap();
++    await view(page, 'tray');
++    await page.locator(LINE).tap();
++    await page.locator('#reveal').waitFor();
++    await timeIsUp(page);
++    expect(await pill(page)).toBe('Back to Today');
++    await page.locator('.focus-hud-end').tap();
++    await view(page, 'tray');
++    // one more Back is the screen the Review home was opened from
++    await phoneBack(page);
++    await view(page, 'dojo');
++    expect(errors).toEqual([]);
++    await page.context().close();
++  }, 60_000);
++
++  it('started in Learn it leads back to Learn', async () => {
++    const { page } = await open({ go: '?room=dojo', record: learner(mixed) });
++    await startKanjiSitting(page);
++    await phoneBack(page);
++    await view(page, 'dojo');
++    await startKanjiSitting(page);
++    await timeIsUp(page);
++    expect(await pill(page)).toBe('Back to Learn');
++    await page.locator('.focus-hud-end').tap();
++    await view(page, 'dojo');
++    await page.context().close();
++  }, 60_000);
++
++  it('closes on a screen that nothing covers; an answer taken back there comes again, and is not counted', async () => {
++    const { page, errors } = await open({ go: '?room=dojo', record: learner(mixed) });
++    await fromToday(page);
++    const fronts = await answerCards(page, 3);
++    await timeIsUp(page);
++    fronts.push(...(await answerCards(page, 60)));
++    const title = page.locator('.review-complete .review-clear-count');
++    expect(new Set(fronts).size).toBe(fronts.length);
++    expect(await title.innerText()).toBe(`Session done — ${fronts.length} kanji`);
++    expect(await page.locator('.focus-hud').count()).toBe(0);
++    await page.locator('.review-undo').tap();
++    await page.locator('#reveal').waitFor();
++    expect(await page.locator('.focus-hud.done').count()).toBe(1);
++    await answerCards(page, 1);
++    expect(await title.innerText()).toBe(`Session done — ${fronts.length} kanji`);
++    await phoneBack(page);
++    await view(page, 'tray');
++    expect(errors).toEqual([]);
++    await page.context().close();
++  }, 90_000);
++
++  it('ends with its own rules: today’s review after it has no clock and no practice cards', async () => {
++    const { page } = await open({ go: '?room=dojo', record: learner(mixed) });
++    await fromToday(page);
++    await answerCards(page, 1);
++    await timeIsUp(page);
++    await answerCards(page, 60);
++    // left by a tab, not by its own way back
++    await page.locator('#tab-today').tap();
++    await view(page, 'tray');
++    await startReview(page);
++    expect(await page.locator('.focus-hud').count()).toBe(0);
++    expect(await page.locator('#zen-exit').count()).toBe(1);
++    await page.locator('#zen-exit').tap();
++    expect(await comes(page, () => document.body.dataset.view === 'tray')).toBe(true);
++    await page.context().close();
++  }, 90_000);
++});
++
++describe('the words, with stand-ins for the page', () => {
++  const node = (tag, className, text = '') => ({
++    ...{ tag, className, text, children: [] },
++    append(...more) {
++      this.children.push(...more);
++    },
++    addEventListener(kind, run) {
++      this[kind] = run;
++    },
++  });
++  const line = (order, start = () => {}) =>
++    waitingKanjiLine(order, {
++      el: node,
++      biLabel: (tag, className, ja, en) => node(tag, className, `${ja} | ${en}`),
++      start,
++    });
++
++  it('the line counts the kanji of the queue it is given, starts once, and is nothing without one', () => {
++    const start = vi.fn();
++    expect(line([])).toBe(null);
++    expect(line([{ t: 'word', id: '漢字' }])).toBe(null);
++    const one = line(
++      [
++        { t: 'kanji', id: '日' },
++        { t: 'word', id: '日' },
++      ],
++      start,
++    );
++    expect(one.text).toBe('漢字 · 1 枚 待っている | Kanji · 1 waiting');
++    one.click();
++    expect(start).toHaveBeenCalledTimes(1);
++  });
++
++  it('the end names different kanji, and reviews only when there were more of them', () => {
++    const done = { again: 0, hard: 0, good: 0, easy: 0 };
++    const says = (answers, reviews) => {
++      const history = answers.map(([id, key]) => ({ key, item: { t: 'kanji', id } }));
++      return ['ja', 'en'].map((lang) =>
++        kanjiSittingDone({ done, history }, reviews, (ja, en) => (lang === 'ja' ? ja : en)),
++      );
++    };
++    const once = [
++      ['日', 'good'],
++      ['月', 'easy'],
++      ['火', 'suspend'], // let rest, not answered
++    ];
++    expect(says(once, 2)).toEqual(['漢字の練習おわり — 2 字', 'Session done — 2 kanji']);
++    expect(says([['日', 'again'], ...once], 3)).toEqual([
++      '漢字の練習おわり — 2 字（3 回）',
++      'Session done — 2 kanji, 3 reviews',
++    ]);
++  });
++});
 diff --git a/tools/kanji-rungs-1.test.mjs b/tools/kanji-rungs-1.test.mjs
 new file mode 100644
 index 000000000..a80c39ba8

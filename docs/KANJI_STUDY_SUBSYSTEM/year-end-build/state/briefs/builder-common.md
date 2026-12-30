@@ -35,8 +35,10 @@ Kanji parts: the Wall and its Atelier in `C/poster/`, the kanji page in `C/modul
 - The four counts may not rise (`node scripts/ci/four-walls.mjs origin/next`): places that judge the learner, stores
   outside the learner's copy, word panels, colours written by hand in style sheets (use `var(--name)`).
 - A new module may not import the host if the host imports it (the ring of modules may only shrink): hand it what it
-  needs. A new module that the start needs goes into `C/sw.js`. A new test file goes into
-  `scripts/ci/framework-rosters.json` (two sorted lists).
+  needs. A new module that `C/corridor.js` reads needs a line in four places: the shell list in `C/sw.js`, the file list in
+  `scripts/build-corridor-site.mjs`, and in `tools/saved-answer-source.test.mjs` the list of files, with their number and
+  one dated comment line as its neighbours have (`node <the tools folder below>/module-list.mjs <your working copy>`
+  says whether that list fits). A new test file goes into `scripts/ci/framework-rosters.json` (two sorted lists).
 - Do not edit `C/vendor/` or `C/data/shared-study/`.
 - Never delete, skip or loosen a test, a wall or a check. Pointing a test at a file that a piece has moved to, with
   every assertion kept, is allowed; say so in your report. You do not edit the check of your row. If you believe it is
@@ -63,9 +65,10 @@ Kanji parts: the Wall and its Atelier in `C/poster/`, the kanji page in `C/modul
 5. Take a picture before and one after, at 390 by 844 with `deviceScaleFactor: 2`, for each thing a learner sees
    change, in English and, where words changed, in Japanese. Look at them yourself. Save them where your task says.
 6. Prove it: `/home/user/kanji-state/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/state/tools/local-loop.sh <your working
-copy> --rows <your rows>` runs the build, the walls, lint, format, types, the kanji part of the unit tests, your rows
-   and the learner walk (about six minutes). It must be green before you hand back. While you build, `--quick` leaves out
-   the types and the walk. `prototypes/` is not formatted by prettier: keep the style of the file. Everything else is.
+copy> --rows <your rows>` runs the build, the walls, lint, format, types, some 350 short unit test files, your rows
+   and the learner walk (about ten minutes, and longer when others use the browser). It must be green before you hand
+   back. While you build, `--quick` leaves out the types and the walk. The 28 heavy test files are left to GitHub: name
+   in your report those that know what you changed (`pick-units.mjs <copy> heavy` in the same folder lists them). `prototypes/` is not formatted by prettier: keep the style of the file. Everything else is.
 7. Other sessions use this machine. Every browser run of your own goes through the lock:
    `flock -w 3600 /tmp/claude-0/kanji-browser.lock <command>` (the local loop does it by itself). Never kill a process
    that you did not start. Do not run `npx playwright install`.
