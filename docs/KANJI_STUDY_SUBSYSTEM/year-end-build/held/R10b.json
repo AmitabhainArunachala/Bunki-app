@@ -1,8 +1,0 @@
-{
-  "row": "R10b",
-  "surface": "The closing screen of a unit of the kanji course: the button \"Add these 4 kanji to Review\" (この 4 字を復習に入れる). When all of them are in Review a line says so and there is no button.",
-  "data": "The kanji of the unit, from prototypes/corridor/kanji-course.js, and the learner's own saved cards. No data file changed.",
-  "action": "Finish a unit and press the button once. A learner who has some of the kanji in Review already is asked only for the others.",
-  "record": "Only on the press, and in one write: for each kanji that is not in Review the same saved row that Save and Review on its page make (kanji:<literal>, started). A kanji that was saved and not started is started. Cards that are there are not touched, and nothing is graded.",
-  "test": "tools/kanji-learn-row.test.mjs and the row's own check, scripts/prototype/kanji-checks/R10b.mjs"
-}
