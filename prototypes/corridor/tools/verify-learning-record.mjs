@@ -185,6 +185,7 @@ function fixture(overrides = {}, options = {}) {
     assessmentReviewContext: () => null, renderLearningSource: () => {},
     // the back's note line (M11) reads a file this suite does not carry, and grades nothing
     appendReviewNotes: () => {}, appendSavedNotes: () => {},
+    sentencePracticeModule: null, // as the app declares it, until a saved sentence asks for the module
     recManifest: null, // Explicit audio-unavailable fixture; this suite does not exercise audio.
     retireCardSpeech: () => {},
     // a DOM focus helper startReview calls after rendering; no scheduling effect
