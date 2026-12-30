@@ -9,9 +9,11 @@
  * Two things are read from `next`, because the change itself cannot be asked for them: no paper row may be taken away
  * together with its rung, and a change that wins a rung may not touch the checks. This needs the whole history, as some rows
  * do. Every workflow that runs the unit tests fetches it (`fetch-depth: 0`); one that did not would be red here. */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
-import { before, heldRows, rowsOf, runRows } from '../kanji-scoreboard.mjs';
+import { before, heldRows, ROOT, rowsOf, runRows } from '../kanji-scoreboard.mjs';
 
 export const PARTS = 3;
 /** What a paper row says besides its id: where, on which data, what the learner does, what it writes, which test. */
@@ -38,6 +40,13 @@ export function holdRungs(part) {
             String(row[what] ?? '').trim().length,
             `${row.file} says nothing under "${what}"`,
           ).toBeGreaterThan(7);
+        // P02 asks for this too, and nothing holds that row: a file is named from the top of the repository
+        const named = row.test.match(/[\w./-]+\.(?:mjs|cjs|js|ts)\b/gu) ?? [];
+        expect(named.length, `${row.file} names no test`).toBeGreaterThan(0);
+        expect(
+          named.filter((file) => !existsSync(join(ROOT, file))),
+          `${row.file} names a file that is not there`,
+        ).toEqual([]);
       }
     });
 
