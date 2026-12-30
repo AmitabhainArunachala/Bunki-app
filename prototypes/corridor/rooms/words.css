@@ -1442,10 +1442,10 @@ html:not(#\#):not(#\#):not(#\#) #sheet[id]:not(br) > :where(h2.headword) ~ .teac
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples { order: 23; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 48px; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
 
-/* kanji: a row for each character, its lacquer tile at the left */
+/* kanji: a row for each character, its lacquer tile at the left (it grows with the reader's text: a floor, no fixed size) */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows { order: 31; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows > .entry-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-2) 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); background: none; text-align: start; font: 500 max(18px, var(--type-control))/1.3 var(--font-ui); color: var(--color-ink); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-glyph { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-control); background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-glyph { display: grid; place-items: center; flex: none; min-width: 48px; min-height: 48px; border: 0; border-radius: var(--radius-control); background: var(--color-lacquer); color: var(--color-lacquer-ink); box-shadow: none; font: 800 var(--type-section)/1 var(--font-headword); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-main { flex: 1; min-width: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .row-go { margin-left: auto; font-size: var(--type-lead); color: var(--color-muted); }
 

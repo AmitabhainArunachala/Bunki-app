@@ -1075,6 +1075,36 @@ describe('a tapped word is its own (M12)', () => {
   }
 });
 
+describe('the kanji tiles on the word page', () => {
+  it('hold their kanji at twice the text size, and are 48 px at the usual one', async () => {
+    await onPage({ kind: 'word', id: '運営', width: 390, height: 844 }, async (page) => {
+      const tiles = await page.evaluate(() =>
+        [...document.querySelectorAll('#sheet .entry-row .row-glyph')].map((tile) => {
+          const size = parseFloat(getComputedStyle(tile).fontSize);
+          const usual = tile.getBoundingClientRect();
+          tile.style.fontSize = `${size * 2}px`;
+          // a kanji is one em each way, in the middle of its own line
+          const range = document.createRange();
+          range.selectNodeContents(tile);
+          const text = range.getBoundingClientRect();
+          const box = tile.getBoundingClientRect();
+          const middle = text.top + text.height / 2;
+          return {
+            usual: [usual.width, usual.height],
+            holds:
+              text.left >= box.left - 1 &&
+              text.left + size * 2 <= box.right + 1 &&
+              middle - size >= box.top - 1 &&
+              middle + size <= box.bottom + 1,
+          };
+        }),
+      );
+      expect(tiles.length).toBeGreaterThanOrEqual(2);
+      for (const tile of tiles) expect(tile).toEqual({ usual: [48, 48], holds: true });
+    });
+  }, 60000);
+});
+
 describe('the kanji page, one character and one order', () => {
   /** Runs in the page: every place the page draws its own character large, and where each piece stands. */
   const layout = (id) => {
