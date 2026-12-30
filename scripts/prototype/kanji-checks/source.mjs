@@ -33,8 +33,23 @@ export function once(t, key, work) {
 
 export const git = (t, ...args) => t.run('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
+/** A clone that fetched only the newest commits does not hold the ground, and git then says of every file that it was not
+ * there. So the ground itself is asked for first. */
+const groundIsHere = (t) =>
+  once(t, 'the ground is here', () => {
+    try {
+      git(t, 'cat-file', '-e', `${GROUND}^{commit}`);
+      return true;
+    } catch {
+      throw new Error(
+        `this clone does not hold ${GROUND.slice(0, 9)}, where the run began: git fetch --unshallow origin`,
+      );
+    }
+  });
+
 /** A file as it was at the ground, or null when it was not there. */
 export const atGround = (t, path) =>
+  groundIsHere(t) &&
   once(t, `ground ${path}`, () => {
     try {
       return git(t, 'show', `${GROUND}:${path}`);
@@ -105,9 +120,9 @@ const literal = (node) =>
       : null;
 
 /** What a file brings in: { spec, target, late, line }. `target` is the path from the top of the repository, or null for
- * an address that is worked out while the app runs and cannot be read here. */
-export const importsOf = (t, path) =>
-  once(t, `imports ${path}`, () => {
+ * an address that is worked out while the app runs and cannot be read here. `text` is the file as it was at the ground. */
+export const importsOf = (t, path, text = null) =>
+  once(t, `imports ${path} ${text === null ? '' : 'ground'}`, () => {
     const found = [];
     const add = (node, spec, late) =>
       found.push({
@@ -121,7 +136,7 @@ export const importsOf = (t, path) =>
         late,
         line: node.loc.start.line,
       });
-    walk(treeOf(t, path), (node) => {
+    walk(text === null ? treeOf(t, path) : tree(text), (node) => {
       if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type) && node.source)
         add(node, node.source.value, false);
       if (node.type === 'ImportExpression') add(node, literal(node.source), true);
@@ -259,19 +274,19 @@ export const some = (list, most = 4) =>
 
 // ---------------------------------------------------------------- the repository's own tests, run once for all rows
 
-const environment = (t) => {
-  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}) };
+const environment = (t, more = {}) => {
+  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}), ...more };
   // a run inside a test runner would hand its own switches to the run it starts
   for (const name of Object.keys(env))
     if (/^(?:VITEST|NODE_TEST_CONTEXT|TEST$|MODE$)/u.test(name)) delete env[name];
   return env;
 };
 
-async function output(t, command, args, limit) {
+async function output(t, command, args, limit, more) {
   try {
     const { stdout, stderr } = await execute(command, args, {
       cwd: t.root,
-      env: environment(t),
+      env: environment(t, more),
       timeout: limit,
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -286,9 +301,9 @@ async function output(t, command, args, limit) {
   }
 }
 
-/** Runs a script by itself; the answer is its exit code and what it said. */
-export const runScript = (t, args, limit = 240_000) =>
-  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit));
+/** Runs a script by itself; the answer is its exit code and what it said. `more` is set in its environment. */
+export const runScript = (t, args, { limit = 240_000, more = {} } = {}) =>
+  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit, more));
 
 /** Runs one file of node's own test runner and counts its cases. */
 export const nodeTests = (t, file, args = []) =>
@@ -314,7 +329,7 @@ export const nodeTests = (t, file, args = []) =>
 export const unitTests = (t, file, only = '') =>
   once(t, `unit ${file} ${only}`, async () => {
     if (t.held && onTheRoster(t, file)) return { file, ok: true, passed: 0, failed: [], left: 0 };
-    const { out } = await output(
+    const { code, out } = await output(
       t,
       process.execPath,
       [
@@ -333,11 +348,19 @@ export const unitTests = (t, file, only = '') =>
       ? cases.filter((one) => new RegExp(only, 'u').test(one.fullName.trim()))
       : cases;
     const count = (status) => wanted.filter((one) => one.status === status).length;
+    const failed = wanted
+      .filter((one) => one.status === 'failed')
+      .map((one) => one.fullName.trim());
+    // an error outside of every case fails the run although each case passed
+    if (code && !failed.length) failed.push(`${file} ended with ${code}`);
     return {
       file,
-      ok: report.testResults.every((one) => one.status === 'passed') && count('passed') > 0,
+      ok:
+        !failed.length &&
+        report.testResults.every((one) => one.status === 'passed') &&
+        count('passed') > 0,
       passed: count('passed'),
-      failed: wanted.filter((one) => one.status === 'failed').map((one) => one.fullName.trim()),
+      failed,
       left: wanted.length - count('passed') - count('failed'),
     };
   });

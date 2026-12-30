@@ -3625,8 +3625,9 @@ html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.study-door, .foundation-door, .dojo-deck, :where(#shelf-body) .grammar-link:where([data-grade='room'])):hover { border-color: var(--color-ink-2); }
 
 /* ---- F · Segment / tab: words in a row, the chosen one inked and underlined ---- */
+/* `.kp-seg` is the deck player's row here; the kanji Wall has one of the same name and draws it itself. */
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(
-  :where(.lang-seg) button, :where(.kp-seg) button, .gs-nav
+  :where(.lang-seg) button, :where(.kp-seg:not(#bunki-poster-root *)) button, .gs-nav
 ) {
   min-height: 44px;
   padding: 0 10px;
@@ -3640,14 +3641,14 @@ html:not([data-register='attempt']) :is(body:not([data-view='drift']), body[data
   cursor: pointer;
 }
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(
-  :where(.lang-seg) button, :where(.kp-seg) button, .gs-nav
+  :where(.lang-seg) button, :where(.kp-seg:not(#bunki-poster-root *)) button, .gs-nav
 ):where([aria-pressed='true'], [aria-current='page'], [aria-checked='true'], .is-on, .on) {
   color: var(--color-ink);
   font-weight: 700;
   background: transparent;
   box-shadow: inset 0 calc(0px - var(--stroke-focus)) 0 currentColor;
 }
-:is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.seg, .lang-seg, .kp-seg, .me-seg, .settings-language, .settings-layout-choice, :where(#variants) .vseg) { border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: none; }
+:is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.seg, .lang-seg, :where(.kp-seg:not(#bunki-poster-root *)), .me-seg, .settings-language, .settings-layout-choice, :where(#variants) .vseg) { border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: none; }
 
 /* ---- G · Grade: the 再難良易 seal bar ---- */
 :is(body:not([data-view='drift']), body[data-view='drift'] :where(#sheet)) :is(.cd-seal, :where(.pc-grades) button) {
