@@ -198,11 +198,11 @@ export function measure() {
       const style = getComputedStyle(up);
       if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
       const part = cut(box, up.getBoundingClientRect());
-      const swiped = [style.overflowX, style.overflowY].some((one) => /auto|scroll/u.test(one));
+      // each direction for itself: the Wall as a whole can be swiped down and not across
+      const swiped = (way) => /auto|scroll/u.test(way);
       if (
-        !swiped &&
-        (part.right - part.left < box.right - box.left - 1 ||
-          part.bottom - part.top < box.bottom - box.top - 1)
+        (!swiped(style.overflowX) && part.right - part.left < box.right - box.left - 1) ||
+        (!swiped(style.overflowY) && part.bottom - part.top < box.bottom - box.top - 1)
       ) {
         faults.push(`“${name(node)}” is cut off`);
         gone = true;

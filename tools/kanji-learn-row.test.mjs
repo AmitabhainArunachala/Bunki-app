@@ -163,6 +163,24 @@ describe('the end of a unit of the kanji course', () => {
     await page.context().close();
   }, 90_000);
 
+  it.each([
+    ['en', { due: '日月', resting: '明田' }, '2 kanji are in Review, 2 are resting.'],
+    ['ja', { due: '日月明', resting: '田' }, '3 字は復習に入っていて、1 字は休み中です。'],
+    ['en', { resting: '日月明田' }, 'All 4 kanji are resting.'],
+    ['ja', { resting: '日月明田' }, '4 字とも休み中です。'],
+  ])(
+    'with some at rest says so, and wakes none (%s)',
+    async (lang, has, says) => {
+      const { page } = await endOfUnit({ lang, record: learner(has) });
+      expect((await page.locator(DONE).innerText()).trim()).toBe(says);
+      expect(await page.locator(OFFER).count()).toBe(0);
+      const { suspended } = await readAppRecord(page);
+      expect(Object.keys(suspended)).toHaveLength([...has.resting].length);
+      await page.context().close();
+    },
+    90_000,
+  );
+
   it('a save that the phone refuses adds nothing and is told', async () => {
     const { page } = await endOfUnit({ record: learner({ fresh: '日' }) });
     await page.evaluate(() => {
@@ -171,10 +189,12 @@ describe('the end of a unit of the kanji course', () => {
       };
     });
     await page.locator(OFFER).tap();
-    const told = await comes(page, () =>
-      /could not save|not saved|couldn.t save/iu.test(document.body.innerText),
+    // the app writes nothing until it is loaded again, so nobody is told to press once more
+    await page.locator('#reader-toast').waitFor();
+    expect(await page.locator('#reader-toast').innerText()).toBe(
+      'Your record is protected. Reload before retrying.',
     );
-    expect(told).toBe(true);
+    expect(await page.locator('body').innerText()).not.toMatch(/try again/iu);
     expect(await page.locator(DONE).count()).toBe(0);
     expect(await page.locator(OFFER).isEnabled()).toBe(true);
     expect(kanjiOf(await readAppRecord(page))).toEqual(['日']);
@@ -207,8 +227,7 @@ describe('the button and the door themselves, with stand-ins', () => {
   });
 
   it('a press that failed can be pressed again, and the second one finishes the work in one write', async () => {
-    const said = [];
-    hostKanjiDoors({ say: (ja, en) => said.push(en) });
+    const refused = vi.fn();
     const had = new Set(['日']);
     const visit = { saved: true };
     const writes = [];
@@ -221,6 +240,8 @@ describe('the button and the door themselves, with stand-ins', () => {
         unit: { targets: [...UNIT].map((kanji) => ({ id: kanji, kanji })) },
         busy: false,
         inReview: (ch) => had.has(ch),
+        resting: () => false,
+        refused,
         async add(nodes) {
           writes.push(nodes.map((node) => `${node.t}:${node.id}`).join(' '));
           if (works) for (const node of nodes) had.add(node.id);
@@ -232,11 +253,11 @@ describe('the button and the door themselves, with stand-ins', () => {
     draw();
     const offer = () => screen.kids.find((one) => one.id === 'kanji-course-review');
     await offer().action();
-    expect(said).toEqual(['Could not save. Please try again.']);
+    expect(refused).toHaveBeenCalledTimes(1);
     expect(offer().focus).toHaveBeenCalledTimes(1);
     works = true;
     await offer().action();
-    expect(said).toHaveLength(1);
+    expect(refused).toHaveBeenCalledTimes(1);
     expect(offer()).toBeUndefined();
     expect(writes).toEqual(['kanji:月 kanji:明 kanji:田', 'kanji:月 kanji:明 kanji:田']);
   });

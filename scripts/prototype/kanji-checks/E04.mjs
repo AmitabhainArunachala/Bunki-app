@@ -5,12 +5,15 @@
  * does itself, so that nobody's honest work elsewhere is stopped. Other people's work may change the test, because a new
  * room of the app that goes through the one door has to be added to its lists; what may never come onto them is a kanji
  * file. And a file that the Wall shares with other rooms, such as living-world/lw-data.mjs, may come to ask the one
- * scheduler for a reason of its own: the row names it and stays true. A new way of a kanji file's own does not pass.
+ * scheduler for a reason of its own: the row names it and stays true. A new way of a kanji file's own does not pass; each
+ * file is compared with what it loaded itself at the ground.
  * How it could be true for nothing: a test that was opened for one more file. So tools/srs-one-engine.test.mjs is
  * compared with the ground letter by letter before it is run, and the kanji files are read here once more by the names of
  * the scheduler's files, also when they reach one by way of another file.
- * What it does not see: a kanji file that works out a date in words this check does not know, with a ladder of days of
- * its own or `new Date(card.due).getTime() <= t`. That stays the work of whoever reads the change.
+ * What it does not see, so that it stays the work of whoever reads the change: a kanji file that works out a date in
+ * words this check does not know, with a ladder of days of its own or `new Date(card.due).getTime() <= t`; a shared file
+ * that a kanji file loaded at the ground, such as modules/stroke-player.mjs, that comes to ask the scheduler and hands the
+ * answer on to it (the row names the file, and that is all); and the same by way of a kanji file that came later.
  * At the ground one line of poster/poster-data.mjs compares a due date with its own clock. It serves only a host without
  * `getKanjiStanding`, which Bunki's always has, and the test does not see it. The row lets that line be and is false as
  * soon as there is a second. */
@@ -51,21 +54,27 @@ const waysFrom = (t, files) =>
     .filter(([path]) => SCHEDULER.test(path))
     .map(([, way]) => way);
 
-/** The ways to the scheduler that begin with something no kanji file loaded at the ground. */
+/** The ways to the scheduler that begin with something this kanji file did not load at the ground. A file that came later
+ * is compared with all that the Wall's files loaded then, because it may be a piece that was moved out of one of them. */
 function newWays(t, files) {
   const loaded = (path, text) =>
     importsOf(t, path, text)
       .filter(({ target, late }) => target && !late)
       .map(({ target }) => target);
-  const then = git(t, 'ls-tree', '-r', '--name-only', GROUND, `${WALL}/`)
+  const then = (path) => {
+    const text = atGround(t, path);
+    return text === null ? null : loaded(path, text);
+  };
+  const wall = git(t, 'ls-tree', '-r', '--name-only', GROUND, `${WALL}/`)
     .split('\n')
     .filter((path) => /\.m?js$/u.test(path))
-    .flatMap((path) => loaded(path, atGround(t, path)));
-  return files.flatMap((path) =>
-    loaded(path)
-      .filter((target) => !files.includes(target) && !then.includes(target))
-      .flatMap((target) => waysFrom(t, [target]).map((way) => [path, ...way])),
-  );
+    .flatMap(then);
+  return files.flatMap((path) => {
+    const known = then(path) ?? wall;
+    return loaded(path)
+      .filter((target) => !files.includes(target) && !known.includes(target))
+      .flatMap((target) => waysFrom(t, [target]).map((way) => [path, ...way]));
+  });
 }
 
 export const check = {
