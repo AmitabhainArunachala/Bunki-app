@@ -69,7 +69,8 @@ export function heldRows(root = ROOT) {
 }
 
 /** What stood on the branch a change goes into, where this version left it: the paper rows, and which of the checks this
- * version has changed since. Null on a machine that does not know that branch; the required check always knows it. */
+ * version has changed since. Null on a machine that does not know that branch, and for a folder that is no checkout.
+ * The required check always knows it for its own checkout, and is red when it cannot be read there. */
 export function before(root = ROOT) {
   const target = `origin/${process.env.GITHUB_BASE_REF || 'next'}`;
   const git = (...args) =>
@@ -87,7 +88,7 @@ export function before(root = ROOT) {
         : [],
     };
   } catch (error) {
-    if (process.env.GITHUB_BASE_REF) throw error;
+    if (process.env.GITHUB_BASE_REF && root === ROOT) throw error;
     return null;
   }
 }
@@ -215,8 +216,9 @@ export async function runRows(
   if (todo.browser.length) {
     const { startRoom } = await import('./kanji-checks/lib.mjs');
     const built = siteOf(root, site);
-    const room = await startRoom({ site: built.path, shots });
+    let room;
     try {
+      room = await startRoom({ site: built.path, shots });
       // two pages at a time: more of them drawing at once on four cores makes waits run out though nothing is wrong
       const queue = [...todo.browser];
       const worker = async () => {
@@ -228,7 +230,7 @@ export async function runRows(
       };
       await Promise.all(held ? [worker()] : [worker(), worker()]);
     } finally {
-      await room.close();
+      await room?.close();
       built.remove();
     }
   }

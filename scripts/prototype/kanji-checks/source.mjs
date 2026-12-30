@@ -259,19 +259,19 @@ export const some = (list, most = 4) =>
 
 // ---------------------------------------------------------------- the repository's own tests, run once for all rows
 
-const environment = (t) => {
-  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}) };
+const environment = (t, more = {}) => {
+  const env = { ...process.env, CI: '1', ...(t.site ? { KAIRO_SITE_DIR: t.site } : {}), ...more };
   // a run inside a test runner would hand its own switches to the run it starts
   for (const name of Object.keys(env))
     if (/^(?:VITEST|NODE_TEST_CONTEXT|TEST$|MODE$)/u.test(name)) delete env[name];
   return env;
 };
 
-async function output(t, command, args, limit) {
+async function output(t, command, args, limit, more) {
   try {
     const { stdout, stderr } = await execute(command, args, {
       cwd: t.root,
-      env: environment(t),
+      env: environment(t, more),
       timeout: limit,
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -286,9 +286,9 @@ async function output(t, command, args, limit) {
   }
 }
 
-/** Runs a script by itself; the answer is its exit code and what it said. */
-export const runScript = (t, args, limit = 240_000) =>
-  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit));
+/** Runs a script by itself; the answer is its exit code and what it said. `more` is set in its environment. */
+export const runScript = (t, args, { limit = 240_000, more = {} } = {}) =>
+  once(t, `node ${args.join(' ')}`, () => output(t, process.execPath, args, limit, more));
 
 /** Runs one file of node's own test runner and counts its cases. */
 export const nodeTests = (t, file, args = []) =>
