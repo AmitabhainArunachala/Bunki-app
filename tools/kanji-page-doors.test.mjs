@@ -152,9 +152,61 @@ describe('from the page of a kanji to the Wall and back', () => {
           4_000,
         ),
       ).toBe(true);
-      // the page is drawn anew, and the learner still stands where they stood
+      // and the learner still stands where they stood
       expect(await page.evaluate(() => document.activeElement?.id)).toBe('kanji-wall-door');
       expect(Math.abs((await place()) - top)).toBeLessThanOrEqual(2);
+      await page.context().close();
+    },
+    60_000,
+  );
+
+  it.each([
+    ['nothing was done', false],
+    ['the kanji went into Review', true],
+  ])(
+    'leaves the page as the learner left it when on the Wall %s',
+    async (_what, starts) => {
+      const { page } = await open({ go: pageOf('海') });
+      await page.waitForLoadState('networkidle');
+      const heads = page.locator('#sheet').locator('summary, [aria-expanded]');
+      for (const name of [/同じ訓読み/u, /Books & Dictionaries/iu, /^\s*Sources/iu]) {
+        const head = heads.filter({ hasText: name }).filter({ visible: true }).first();
+        await head.evaluate((node) =>
+          node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        );
+        await head.tap();
+      }
+      await page.locator(DOOR).evaluate((node) => {
+        node.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+      const looks = () =>
+        page.evaluate((door) => {
+          const sheet = document.querySelector('#sheet');
+          return {
+            open: [...sheet.querySelectorAll('details[open], [aria-expanded="true"]')].map((node) =>
+              node.innerText.trim().slice(0, 24),
+            ),
+            door: Math.round(document.querySelector(door).getBoundingClientRect().top),
+          };
+        }, DOOR);
+      await page.waitForTimeout(500);
+      const before = await looks();
+      expect(before.open.length).toBeGreaterThanOrEqual(3);
+      await toWall(page);
+      if (starts) {
+        await page.waitForLoadState('networkidle');
+        await page.evaluate(() => window.__BUNKI_POSTER__.showDetail('海'));
+        await page.locator('#bunki-poster-root button', { hasText: 'Start Review' }).first().tap();
+        await comes(page, () => window.__KAIRO_SRS__.today().keys.includes('kanji:海'));
+      }
+      await leaveWall(page);
+      await page.waitForTimeout(500);
+      const after = await looks();
+      expect(after.open).toEqual(before.open);
+      expect(Math.abs(after.door - before.door)).toBeLessThanOrEqual(1);
+      expect((await page.locator('#sheet-take').innerText()).trim()).toBe(
+        starts ? 'Review' : 'Save',
+      );
       await page.context().close();
     },
     60_000,
