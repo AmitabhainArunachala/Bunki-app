@@ -2,6 +2,7 @@
 // keeps (scripts/ci/learner-places.mjs) and the four walls (scripts/ci/four-walls.mjs), on planted changes.
 import { describe, expect, it } from 'vitest';
 import { APP, filesHere } from '../scripts/ci/app-source.mjs';
+import { PARTS, belongs } from '../scripts/ci/app-parts.mjs';
 import * as four from '../scripts/ci/four-walls.mjs';
 import { disagreements, LEARNER_PLACES, OTHER_PLACES } from '../scripts/ci/learner-places.mjs';
 import { compare, measure, say } from '../scripts/ci/old-file-wall.mjs';
@@ -348,7 +349,7 @@ describe('the four walls', { timeout: 60_000 }, () => {
 
   it('2 falls at a new store, and when the copy leaves the record out', () => {
     const walls = change({ 'modules/new.mjs': "localStorage.setItem('my-notes', 1);" });
-    expect(fallen(walls)).toEqual(['copy']);
+    expect(fallen(walls)).toEqual(['copy', 'parts']);
     expect(four.say(walls[1])).toContain('modules/new.mjs:1  my-notes (on neither list yet)');
     const without = (text) =>
       text.replaceAll('this.#backup(state.record, state.archive', 'this.#backup(null, null');
@@ -397,6 +398,73 @@ describe('the four walls', { timeout: 60_000 }, () => {
       ':root::before',
     ])
       expect(fallen(plant(`${under} { --new: #abc; }`, 'corridor.css'))).toEqual(['colours']);
+  });
+
+  it('5 falls at a new page that draws its kanji itself, and holds when it calls the brush', () => {
+    const own = `export function mountModel(root, paths) { // the kanji, stroke by stroke
+      for (const d of paths) root.append(svg('path', { d, pathLength: 1 }));
+    }`;
+    const walls = plant(own);
+    expect(fallen(walls)).toContain('strokes');
+    expect(walls.map(four.say).join('\n')).toContain('mountStrokePlayer');
+    const byLength = own
+      .replace('{ d, pathLength: 1 }', '{ d }')
+      .replace('));', ').getTotalLength());');
+    expect(fallen(plant(byLength))).toContain('strokes');
+    const called = `import { mountStrokePlayer } from './stroke-player.mjs';
+    export const model = (root, char) => mountStrokePlayer(root, { char }); // the kanji`;
+    expect(fallen(plant(called))).not.toContain('strokes');
+  });
+
+  it('6 falls at a new place that makes sound', () => {
+    for (const code of [
+      'export const say = (src) => new Audio(src).play();',
+      'export function open() { return new (window.AudioContext || window.webkitAudioContext)(); }',
+      'export function speak(text) { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }',
+    ])
+      expect(fallen(plant(code)), code).toContain('sound');
+    expect(fallen(plant('export const say = (seam, id) => seam.play(id);'))).not.toContain('sound');
+  });
+
+  it('7 falls at a new file that is on no line of the parts list', () => {
+    const walls = change({ 'modules/second-word-page.mjs': 'export const page = 1;' });
+    expect(fallen(walls)).toEqual(['parts']);
+    expect(walls.map(four.say).join('\n')).toContain('modules/second-word-page.mjs');
+    expect(fallen(change({ 'rooms/another.css': '.x { gap: 1px; }' }))).toEqual(['parts']);
+  });
+
+  it('7 lets a helper in that is joined to its owner, and a new job that says why', () => {
+    const why =
+      'Looked at the word page and the quick look: neither can show two words side by side.';
+    const parts = [{ job: 'a', main: 'a.mjs', use: 'a', files: ['b.mjs'] }];
+    const joined = new Map([
+      ['a.mjs', "import './b.mjs';"],
+      ['b.mjs', ''],
+    ]);
+    expect(belongs('b.mjs', joined, parts)).toBe(true);
+    expect(
+      belongs(
+        'b.mjs',
+        new Map([
+          ['a.mjs', ''],
+          ['b.mjs', ''],
+        ]),
+        parts,
+      ),
+    ).toBe(false);
+    expect(belongs('c.mjs', joined, parts)).toBe(false);
+    const opened = (more) => [{ job: 'n', main: 'n/app.mjs', use: 'n', files: ['n/'], ...more }];
+    expect(belongs('n/app.mjs', new Map(), opened({}))).toBe(false);
+    expect(belongs('n/app.mjs', new Map(), opened({ why: 'new' }))).toBe(false);
+    expect(belongs('n/app.mjs', new Map(), opened({ why }))).toBe(true);
+    expect(belongs('n/pad.mjs', new Map(), opened({ why }))).toBe(true);
+  });
+
+  it('the parts list tells the truth: each job once, each owner there, each call in its file', () => {
+    expect(new Set(PARTS.map(({ job }) => job)).size).toBe(PARTS.length);
+    for (const { job, main, use } of PARTS) {
+      expect(APP_NOW.get(APP + main)?.split(/[^\w-]+/u), job).toContain(use);
+    }
   });
 
   it('hold when places go', () => {

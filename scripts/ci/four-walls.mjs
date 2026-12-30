@@ -1,10 +1,13 @@
-// Four walls: what a change may only leave as it was or make fewer. The version the change started
+// Seven walls (the first four gave the file its name): what a change may only leave as it was or make fewer. The version the change started
 // from (the merge base with the target branch) and the change itself are measured by this same script,
 // so no number is stored.
 //   1 places that judge the learner, or choose for them, by rules of their own
 //   2 places that keep learner work and are missing from the learner's own copy
 //   3 pages and panels for one word beside the quick look
 //   4 colours written by hand in the stylesheets
+//   5 places that write a kanji's strokes by themselves beside the app's brush
+//   6 places that make sound by themselves
+//   7 new files that belong to no job on the list of the app's parts (app-parts.mjs)
 //
 //   node scripts/ci/four-walls.mjs [target branch, origin/next by default]
 import process from 'node:process';
@@ -20,6 +23,7 @@ import {
   treeOf,
   walkFunctions,
 } from './app-source.mjs';
+import { belongs } from './app-parts.mjs';
 import { missingFromCopy } from './learner-places.mjs';
 
 const K = ts.SyntaxKind;
@@ -103,6 +107,18 @@ const PANEL_PART =
   /(?:^|[\s"'._#-])(?:pop|popover|popup|slip|mini|sheet|card|panel)(?=$|[\s"'._:>-])/u;
 const BUILDS = new Set(['createElement', 'append', 'innerHTML', 'replaceChildren']);
 
+/*
+ * Walls 5 and 6. The app's best brush and its voices are parts anybody can call, and still a new page drew its kanji
+ * with a plain line (30 December 2026). A named function counts for wall 5 when it lets a line draw itself (a path's
+ * length or its dashes) in a file that speaks of kanji, and for wall 6 when it opens a player, a sound context or
+ * the device's voice. The parts themselves count too: the number is what may not rise. They don't see a second
+ * drawing inside a function that counts already, one made by the stylesheet alone, or a still kanji set as an outline.
+ */
+const DRAWS_ITSELF =
+  /^(?:pathLength|getTotalLength|strokeDasharray|strokeDashoffset|stroke-dasharray|stroke-dashoffset)$/u;
+const SOUNDS = /^(?:Audio|AudioContext|webkitAudioContext|SpeechSynthesisUtterance)$/u;
+const OF_KANJI = /kanji|筆順/iu;
+
 /** The signs that weigh, each with the one that says the same with the sides changed. */
 const WEIGHS = new Map([
   [K.LessThanToken, K.GreaterThanToken],
@@ -165,7 +181,7 @@ function compared(fact, sign, side, other) {
 }
 
 const seen = new WeakMap();
-/** What the walls 1 and 3 need to know of every named function in a file. */
+/** What the walls 1, 3, 5 and 6 need to know of every named function in a file. */
 function factsOf(tree) {
   if (seen.has(tree)) return seen.get(tree);
   const facts = new Map();
@@ -180,6 +196,10 @@ function factsOf(tree) {
         weighs: new Set(),
       });
     const fact = facts.get(owner.node);
+    if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) {
+      if (DRAWS_ITSELF.test(node.text)) fact.draws = true;
+      if (ts.isIdentifier(node) && SOUNDS.test(node.text)) fact.sounds = true;
+    }
     if (ts.isPropertyAccessExpression(node)) {
       const field = node.name.text;
       fact.fields.add(field);
@@ -329,6 +349,40 @@ export const WALLS = [
       [...files]
         .filter(([path]) => path.endsWith('.css'))
         .flatMap(([path, css]) => coloursIn(path, css)),
+  },
+  {
+    name: 'strokes',
+    counts: "places that write a kanji's strokes by themselves",
+    help: 'Call the brush the app has: mountStrokePlayer, modules/stroke-player.mjs.',
+    find: (files) =>
+      functionsWhere(
+        files,
+        [],
+        (fact) => !!fact.draws,
+        (path) => !OF_KANJI.test(files.get(path)),
+      ),
+  },
+  {
+    name: 'sound',
+    counts: 'places that make sound by themselves',
+    help: 'Ask the voice layer (modules/voice-seam.mjs): the agreed voices, the kept clips and the one stop live there.',
+    find: (files) => functionsWhere(files, [], (fact) => !!fact.sounds),
+  },
+  {
+    name: 'parts',
+    counts:
+      'files of the app beside the list of its parts, or opening a job there without a reason',
+    help: 'Somebody may have built this already: look in scripts/ci/app-parts.mjs and call the owner of the job. A file that helps the owner goes on its line; a job that is really new gets a line with its reason.',
+    find: (files) => {
+      const app = new Map(
+        [...files]
+          .filter(([path]) => path.startsWith(APP) && !/\/(?:vendor|data)\//u.test(path))
+          .map(([path, text]) => [path.slice(APP.length), text]),
+      );
+      return [...app.keys()]
+        .filter((file) => !belongs(file, app))
+        .map((file) => ({ what: `${file} `, where: file }));
+    },
   },
 ];
 
