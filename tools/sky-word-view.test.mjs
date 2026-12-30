@@ -57,7 +57,7 @@
  * taken from the whole family again, the tap the browser moved onto a head taken as a press of it) by
  * rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
- * skipped with that said. */
+ * skipped with that said; a walk asked for by its fault, or a fault there is not, fails instead. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
@@ -191,6 +191,42 @@ const FAULTS = {
   edge: ['star6/sky-web.js', 'if (off <= 6) return;', 'return;'],
 };
 
+/* the faults each walk catches */
+const CATCHES = {
+  entries: ['split'],
+  type: ['gloss'],
+  depth: ['unfold'],
+  overlap: ['overlap'],
+  behind: ['ghost'],
+  back: ['click'],
+  held: ['drag'],
+  return: ['ret'],
+  trail: ['trail'],
+  fork: ['merge', 'leap', 'unlabel'],
+  'fork on glass': ['leap', 'unlabel'],
+  fit: ['fit', 'dock', 'undock', 'slot', 'ruby', 'hit', 'count'],
+  entry: ['entry'],
+  go: ['go'],
+  level: ['level'],
+  edge: ['edge'],
+};
+/** why the sky does not mount in this browser, or nothing where it does */
+function noSky({ context, renderer, hardware }) {
+  if (!context) return 'this browser gives no WebGL 2 at all, the sky does not mount';
+  if (!/\S/u.test(renderer)) throw new Error('WebGL 2 is here but does not say what draws it');
+  return hardware ? '' : `no graphics card here (${renderer}), the sky does not mount`;
+}
+/** what becomes of a walk: it runs, is skipped, or fails because the fault asked for cannot be walked */
+function fate(walk, plant, missing) {
+  if (plant && !Object.hasOwn(FAULTS, plant))
+    return { fail: `SKY_PLANT=${plant} is no fault; there are: ${Object.keys(FAULTS).join(', ')}` };
+  if (plant && !CATCHES[walk].includes(plant)) return { skip: `fault planted elsewhere: ${plant}` };
+  if (!missing) return {};
+  return plant
+    ? { fail: `SKY_PLANT=${plant} was asked for and cannot be walked: ${missing}` }
+    : { skip: missing };
+}
+
 function silence() {
   Object.defineProperty(navigator, 'webdriver', { get: () => false }); // a driven browser is otherwise shown the old first screen (sky/mount.mjs)
   try {
@@ -227,6 +263,7 @@ function drawingProbe() {
     renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   }
   return {
+    context: !!gl,
     renderer,
     hardware:
       !!fast &&
@@ -240,8 +277,8 @@ beforeAll(async () => {
   probe = await (await browser.newPage()).evaluate(drawingProbe);
   console.log(
     'word view walks: renderer',
-    probe.renderer,
-    probe.hardware ? '(graphics card)' : '(software: the sky does not mount here, walks skipped)',
+    probe.context ? probe.renderer : 'none, no WebGL 2',
+    probe.hardware ? '(graphics card)' : '(the sky does not mount here)',
     PLANT ? 'PLANTED FAULT: ' + PLANT : '',
   );
   if (process.env.SKY_WALK_ORIGIN) {
@@ -514,15 +551,55 @@ const twoApart = (spots, apart) => {
 };
 
 describe('the word view: one view from every way in, the column view\u2019s type in the map, two layers of depth', () => {
-  const live = () => probe && (probe.hardware || process.env.SKY_WALK_ORIGIN);
-  /** without a graphics card the sky does not mount: such a walk is reported as skipped, never as passed */
-  const mustBeLive = (run) => {
-    if (!live()) run.skip('no graphics card here, the sky does not mount');
+  /** a walk that cannot run is reported as skipped, never as passed; one asked for by its fault fails */
+  const mayRun = (run, walk) => {
+    const { fail, skip } = fate(walk, PLANT, process.env.SKY_WALK_ORIGIN ? '' : noSky(probe));
+    if (fail) throw new Error(fail);
+    if (skip) run.skip(skip);
   };
 
   test('the machine says whether it can draw the sky: the walks below run where it can, and are skipped by name where it cannot', () => {
-    expect(probe.renderer).toMatch(/\S/u);
     expect(typeof probe.hardware).toBe('boolean');
+    expect(noSky(probe)).toMatch(probe.hardware ? /^$/u : /does not mount$/u);
+  });
+
+  test('no WebGL 2, software drawing and a card that does not say its name are told apart', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.evaluate(() => {
+        window.HTMLCanvasElement.prototype.getContext = () => null;
+      });
+      const none = await page.evaluate(drawingProbe);
+      expect(none).toEqual({ context: false, renderer: '', hardware: false });
+      expect(noSky(none)).toMatch(/no WebGL 2 at all/u);
+    } finally {
+      await page.close();
+    }
+    const card = { context: true, renderer: 'SwiftShader', hardware: false };
+    expect(noSky(card)).toMatch(/no graphics card here \(SwiftShader\)/u);
+    expect(noSky({ ...card, renderer: 'Apple M4', hardware: true })).toBe('');
+    for (const hardware of [true, false])
+      expect(() => noSky({ ...card, renderer: ' ', hardware })).toThrow(/does not say what draws/u);
+  });
+
+  test('a fault asked for by name is known and its walk runs, or the run fails; without one a walk is skipped only where the sky does not mount', () => {
+    const none = noSky({ context: false });
+    for (const walk of Object.keys(CATCHES)) {
+      expect(fate(walk, '', '')).toEqual({});
+      expect(fate(walk, '', none)).toEqual({ skip: none });
+      for (const missing of ['', none])
+        for (const plant of ['typo', 'toString'])
+          expect(fate(walk, plant, missing).fail).toMatch(/is no fault; there are: split, /u);
+    }
+    for (const plant of Object.keys(FAULTS)) {
+      const walks = Object.keys(CATCHES).filter((walk) => CATCHES[walk].includes(plant));
+      expect(walks, plant).not.toEqual([]);
+      for (const walk of walks) {
+        expect(fate(walk, plant, '')).toEqual({});
+        expect(fate(walk, plant, none).fail).toMatch(/cannot be walked: this browser/u);
+      }
+    }
+    expect(fate('edge', 'split', '')).toEqual({ skip: 'fault planted elsewhere: split' });
   });
 
   /* Every way a word is opened in this sky, found in its code (sky-web.js, sky-world.js, star-words.mjs, word-inlay.mjs, night-chart.mjs):
@@ -532,8 +609,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
    *     (form, sound, radicals, texts, all), or inside a map; the keyboard's reach list (Tab, then Enter).
    * Each is driven as it is reached (a real click where one lands on it; else the very call the click makes) and each must give the same view. */
   test('entries: the same word from every way in shows the same view (the map, its characters and its type), never the column view', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'split') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'entries');
     const { ctx, page } = await sky();
     try {
       /* 1 among the stars: the largest star near the middle, clicked; then the first word on its ring, clicked */
@@ -676,8 +752,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 150000);
 
   test('type: every fanned word carries its reading and its meaning; the open word its reading over each kanji, its level, how it is made (言語, 生活)', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'gloss') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'type');
     const { ctx, page } = await sky();
     try {
       for (const word of ['言語', '生活']) {
@@ -704,8 +779,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 120000);
 
   test('depth: nearer unfolds every word of each kanji and brings the meanings up; Escape and the wheel fold them away; on glass too; an unfolded word opens from where it stood', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'unfold') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'depth');
     const { ctx, page, client } = await sky();
     try {
       await openByDoor(page, '生活');
@@ -927,8 +1001,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
     ['390 x 844', PHONE, true],
   ]) {
     test(`overlap: no writing of the view over other writing at ${name}, at rest and nearer (言語, 会社)`, async (run) => {
-      mustBeLive(run);
-      if (PLANT && PLANT !== 'overlap') run.skip(`fault planted elsewhere: ${PLANT}`);
+      mayRun(run, 'overlap');
       const { ctx, page, client } = await sky({ size, touch });
       try {
         for (const word of ['言語', '会社']) {
@@ -998,8 +1071,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }
 
   test('behind: no writing of the sky and no figure behind an open word, at 1728 x 1117 and 390 x 844 (言語, 生活); closed, the sky writes again', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'ghost') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'behind');
     const none = { kanji: 0, words: 0, kana: 0, names: 0, figures: 0 };
     for (const [name, size, touch] of [
       ['1728 x 1117', MAC, false],
@@ -1040,8 +1112,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 150000);
   test('back: one clean click on the empty sky goes back one layer, as Escape does, to the view as he left it; writing stays; a double click is one step; a tap on glass too', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'click') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'back');
     const { ctx, page, client, errors } = await sky();
     try {
       const before = await where(page);
@@ -1193,8 +1264,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 180000);
 
   test('held: a drag, a trackpad stroke, a pinch or the wheel that ends over the empty sky closes nothing, at rest or nearer; on glass neither', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'drag') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'held');
     const { ctx, page, client, errors } = await sky();
     try {
       await openByDoor(page, '言語');
@@ -1330,8 +1400,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   };
 
   test('return: a word the sky\u2019s search opened goes back at one step to the view from before the search (the eye, its width and turn, the touched star; a word open before, as near)', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'ret') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'return');
     const { ctx, page, client, errors } = await sky();
     try {
       /* a star touched (neither of 言語's kanji), so the view before the search is not the sky at rest */
@@ -1410,8 +1479,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 150000);
 
   test('trail: an earlier step of the trail comes back as he left it, a word as near and where it stood, a whole family with its zoom', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'trail') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'trail');
     const { ctx, page, client, errors } = await sky();
     const crumb = (label) =>
       w(
@@ -1545,9 +1613,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
     page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 700))));
 
   test('fork: a character of 言語 opens both its families at N2 (step 2); 伝言 opens step 3, its sound changing in gold; the empty sky closes one step at a time, to the view as it was', async (run) => {
-    mustBeLive(run);
-    if (PLANT && !['merge', 'leap', 'unlabel'].includes(PLANT))
-      run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'fork');
     const { ctx, page, errors } = await sky({ level: 'N2' });
     try {
       await openByDoor(page, '言語');
@@ -1744,9 +1810,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 150000);
 
   test('fork on glass: at 390 x 844 by touch, three rows a side, nothing wider than the screen; a tap on the empty sky goes back one step each time', async (run) => {
-    mustBeLive(run);
-    if (PLANT && !['leap', 'unlabel'].includes(PLANT))
-      run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'fork on glass');
     const { ctx, page, client, errors } = await sky({ size: PHONE, touch: true, level: 'N2' });
     const tap = async (q) => {
       await client.send('Input.dispatchTouchEvent', {
@@ -1892,9 +1956,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   };
 
   test('fit: steps 2 and 3 inside the app\u2019s own bars at 390 x 844, 844 x 390 and 320 x 690; nothing over anything; the street button docked and given back; 伝言 in the 言 preview; the sound line; 44 px; one pool counted', async (run) => {
-    mustBeLive(run);
-    if (PLANT && !['fit', 'dock', 'undock', 'slot', 'ruby', 'hit', 'count'].includes(PLANT))
-      run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'fit');
     for (const [name, size] of [
       ['390 x 844', PHONE],
       ['844 x 390', { width: 844, height: 390 }],
@@ -2135,8 +2197,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   const depthNow = (page) => w(page, 'return W.web.deep().depth;');
 
   test('entry: step 1 from the search at 844 x 390, 320 x 690, 390 x 844 and 1728 x 1117, at N2: nothing over anything; every word shown whole; the two totals short and apart; the level said once', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'entry') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'entry');
     for (const [name, size, touch] of [
       ['844 x 390', { width: 844, height: 390 }, true],
       ['320 x 690', { width: 320, height: 690 }, true],
@@ -2194,8 +2255,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 300000);
 
   test('go: at 1728 x 1117, at N2, both branches inside the app\u2019s bars at rest and scrolled to the end; on the 語 branch, with 語る, both ways out on the screen above the tab bar at rest, the character still, and each way out answers', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'go') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'go');
     const { ctx, page, errors } = await sky({ size: MAC, level: 'N2' });
     const press = async (q) => {
       await page.mouse.click(q.x, q.y);
@@ -2290,8 +2350,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 200000);
 
   test('level: at N5 every word offered at step 1 and step 2 is N5 or easier, the headword the learner chose apart (言語 from the search, at 1728 x 1117 and 390 x 844)', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'level') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'level');
     for (const [name, size, touch] of [
       ['1728 x 1117', MAC, false],
       ['390 x 844', PHONE, true],
@@ -2336,8 +2395,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
   }, 200000);
 
   test('edge: at 844 x 390 by touch, a tap 9 px outside a head of step 2, where the sky is empty, goes back one step and opens nothing; so does the tap the review traced at (60, 128); a clear patch of 54 px stays for going back', async (run) => {
-    mustBeLive(run);
-    if (PLANT && PLANT !== 'edge') run.skip(`fault planted elsewhere: ${PLANT}`);
+    mayRun(run, 'edge');
     const { ctx, page, errors } = await sky({
       size: { width: 844, height: 390 },
       touch: true,

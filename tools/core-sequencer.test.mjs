@@ -2,11 +2,11 @@
 // runs in exactly one part, and the workflow asks for every part there is.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { fileEvidence } from '../scripts/ci/framework-receipt.mjs';
 import { frameworkGateRoster } from '../scripts/ci/framework-rosters.mjs';
-import { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
+import CoreReporter, { verifyCoreReport } from '../scripts/prototype/core-report.mjs';
 import { parts, ranked } from '../scripts/prototype/core-sequencer.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -106,6 +106,21 @@ describe('the results of each part', () => {
     expect(check({ completed: [result.completed[0], result.completed[0]] })).toThrow(/duplicate/u);
     result.files[0].sha256 = 'changed';
     expect(check({})).toThrow(/file changed/u);
+  });
+
+  it('refuses a run with a planted fault, which skips the walks of the other faults', () => {
+    const filtered = (plant) => {
+      vi.stubEnv('SKY_PLANT', plant);
+      const reporter = new CoreReporter();
+      reporter.onInit({ version: '4', config: { shard: { index: 1, count: 4 } } });
+      return reporter.receipt.filtered;
+    };
+    try {
+      expect(filtered('')).toBe(false);
+      expect(filtered('split')).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('refuses passes that required a retry or expected a failure', () => {
