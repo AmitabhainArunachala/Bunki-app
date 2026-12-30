@@ -35,9 +35,14 @@ data. The first group is worth a slice of its own, because a learner meets it on
 - **G04 belongs before a landing.** When Codex finds nothing it leaves only a summary, and a second reading writes over it. After
   the landing nobody can show the first one any more. `node scripts/prototype/kanji-checks/G04.mjs <number>` judges a change that
   is still open.
-- **What G04 takes for an answer** (`speaks` in `G04.mjs`; Devin on #411). An answer that begins with a robot's name is passed
-  over, although it may say something, and a labelled link alone counts, although it says nothing. No landed change has either.
-  The test for the repair: a name followed by an answer, an order to a robot alone, a labelled link alone.
+- **What G04 takes for an answer** (`speaks` in `G04.mjs`) can never be exact. None of this stands in the public records so far;
+  a fresh reader made it up. Refused although it is an answer: a single character (済), a sentence that begins with `/tmp`, a
+  labelled link that says all by itself ("[Repaired in 616d95c33](…)"). Taken although it says nothing: two links in one line, an
+  address without `https`, a quote whose second line has no `>`, a bare commit number, an order with a signature below it.
+- **What L02 does not see** (same reader). A verdict read aloud by another way than a name on the element (`aria-describedby`, a
+  `<title>` inside a drawing, `aria-valuetext`), a wrong number that is only read aloud, and クリア as a word. It also refuses two
+  lists that would be right: one with a button named "Clear the filter", and one that writes "1 is" beside "2 are" inside a
+  counter. The list on `claude/kanji-level-view` has none of these.
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 
