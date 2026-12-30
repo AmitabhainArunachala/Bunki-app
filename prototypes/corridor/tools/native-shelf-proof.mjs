@@ -44,9 +44,12 @@ export function nativeReadingPlan(body, dictionary, articleSenses = {}) {
   const number = i => /^[0-9０-９〇一二三四五六七八九十百千万億兆]+$/u.test(text[i]);
   const katakana = i => tokens[i]?.p === '名詞' && /^[\p{Script=Katakana}ー]{2,}$/u.test(text[i]);
   const readings = text.map((s, i) => s === tokens[i].s ? tokens[i].r : ({ 動画: 'どうが', 映像: 'えいぞう' })[s]);
-  const piece = i => readings[i] &&
-    (text[i] !== tokens[i].s || ['名詞', '接頭辞', '接尾辞', '形状詞'].includes(tokens[i].p)) &&
-    /^[\p{Script=Han}々〆ヶ]+$/u.test(text[i]) && !number(i);
+  // 265c856 extends a written compound to hiragana affixes (お茶, お父さん).
+  // A kana noun or particle remains separate, and a kana-only run is never joined.
+  const written = i => /^[\p{Script=Han}々〆ヶ]+$/u.test(text[i]);
+  const affix = i => ['接頭辞', '接尾辞'].includes(tokens[i].p) && /^\p{Script=Hiragana}+$/u.test(text[i]);
+  const piece = i => readings[i] && !number(i) && (affix(i) || (written(i) &&
+    (text[i] !== tokens[i].s || ['名詞', '接頭辞', '接尾辞', '形状詞'].includes(tokens[i].p))));
   const spans = [];
   let prefix = false;
   for (let i = 0; i < tokens.length; i++) {
@@ -61,10 +64,11 @@ export function nativeReadingPlan(body, dictionary, articleSenses = {}) {
       const counter = !breaks.has(i) && number(i - 1);
       for (let j = i + 1; j < i + 4 && !breaks.has(j) && piece(j); j++) {
         if (counter && j === i + 1) continue;
+        if (!text.slice(i, j + 1).some((_, offset) => written(i + offset))) continue;
         const entry = dictionary[text.slice(i, j + 1).join('')];
         if (entry?.r && kana(entry.r) === kana(readings.slice(i, j + 1).join(''))) end = j;
       }
-      prefix = end === i && tokens[i].p === '接頭辞';
+      prefix = end === i && written(i) && tokens[i].p === '接頭辞';
     }
     // A source position with an article-specific sense must keep its own lookup target.
     // Derive these boundaries from the sidecar, independently of the runtime offset table.

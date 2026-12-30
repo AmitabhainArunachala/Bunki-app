@@ -136,3 +136,33 @@ test('native shelf accepts only the app’s own stop after both digests reached 
   await assert.rejects(duplicate.prove(1), /duplicate/);
   await assert.rejects(prove(2), /response count/);
 });
+
+test('kana affixes join only a dictionary reading with a written kanji and no protected boundary', () => {
+  const prefix = { s: 'お', r: 'お', p: '接頭辞' };
+  const suffix = { s: 'さん', r: 'さん', p: '接尾辞' };
+  const tea = { s: '茶', r: 'ちゃ', p: '名詞' };
+  const father = { s: '父', r: 'トウ', p: '名詞' };
+  const core = { お茶: { r: 'オチャ' }, お父さん: { r: 'おとうさん' } };
+  const together = [{ start: 0, end: 1, text: 'お茶' }];
+  const tokens = [prefix, tea];
+  const plan = nativeReadingPlan({ tokens }, core);
+  checkNativeReading(plan, together);
+  const separate = tokens.map(({ s }, start) => ({ start, end: start, text: s }));
+  assert.throws(() => checkNativeReading(plan, separate));
+  assert.throws(() => checkNativeReading(plan, [{ ...together[0], end: 0 }]));
+  for (const split of [
+    nativeReadingPlan({ tokens: [{ ...prefix, p: '助詞' }, tea] }, core),
+    nativeReadingPlan({ tokens: [{ ...prefix, p: '名詞' }, tea] }, core),
+    nativeReadingPlan({ tokens, paras: [1] }, core),
+    nativeReadingPlan({ tokens }, core, { 1: ['tea', 0] }),
+    nativeReadingPlan({ tokens }, { お茶: { r: 'おさ' } }),
+  ]) checkNativeReading(split, separate);
+  const forms = (parts, dict) => nativeReadingPlan({ tokens: parts }, dict).map(word => word.text);
+  assert.deepEqual(forms([prefix, father, suffix], core), ['お父さん']);
+  assert.deepEqual(forms([prefix, suffix], { おさん: { r: 'おさん' } }), ['お', 'さん']);
+  // An unmatched kana prefix lets the following compound stand. A kanji prefix binds its run.
+  const language = [{ s: '日本', r: 'にほん', p: '名詞' }, { s: '語', r: 'ご', p: '名詞' }];
+  const dictionary = { 日本語: { r: 'にほんご' } };
+  assert.deepEqual(forms([prefix, ...language], dictionary), ['お', '日本語']);
+  assert.deepEqual(forms([{ s: '新', r: 'しん', p: '接頭辞' }, ...language], dictionary), ['新', '日本', '語']);
+});
