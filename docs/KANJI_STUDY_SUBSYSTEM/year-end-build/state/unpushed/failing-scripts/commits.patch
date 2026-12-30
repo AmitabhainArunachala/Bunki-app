@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 1/4] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 1/8] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From 3d1287e45c825ce79f383df3ce5d6c4c01ea61c2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:43:45 +0000
-Subject: [PATCH 2/4] test(kanji): checks for the ground, the unrun scripts,
+Subject: [PATCH 2/8] test(kanji): checks for the ground, the unrun scripts,
  the boundary paper and the Wall's ties
 
 Eleven rows of the kanji scoreboard get a check each: G01 to G04, T01 to T04, P01 and W01 to W03.
@@ -2176,7 +2176,7 @@ index 000000000..980ee6c8b
 From 2dcc4e87c8ed1ed4b5dcf0071d810d824b6811e6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:49:06 +0000
-Subject: [PATCH 3/4] test(kanji): checks for the Wall as before, the one entry
+Subject: [PATCH 3/8] test(kanji): checks for the Wall as before, the one entry
  and the one scheduler
 
 Rows W04, E01, E02 and E04 of the kanji scoreboard.
@@ -2637,7 +2637,7 @@ index 000000000..b603e9105
 From 3dd8317003b0404f5309bd0b3ab59faaa8419c37 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:10:55 +0000
-Subject: [PATCH 4/4] test(kanji): fourteen kanji scripts run in the required
+Subject: [PATCH 4/8] test(kanji): fourteen kanji scripts run in the required
  check
 
 Twelve scripts with 135 cases and two plain programs guard the kanji course, the character families, the shape finder, the
@@ -2695,6 +2695,408 @@ index e9ad50694..a5a9fee4b 100644
 +  },
 +  270000,
 +);
+-- 
+2.43.0
+
+
+From cf7870b713e34e420fc6444882e574ac821e25fb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:16:53 +0000
+Subject: [PATCH 5/8] test(kanji): the course scripts find the course where it
+ lives now
+
+Two scripts guard the kanji course: what a check writes into the record, and the way back from the course to the word or kanji
+it was opened from. The app had moved on (functions in modules, the finder's level, Back to the reader's line, radical visits)
+and the scripts had not. They now take every function from the corridor as it is loaded. No assertion changed.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ prototypes/corridor/tools/test-kanji-course-ui.mjs | 14 ++++++++++++--
+ tools/test-kanji-course-hooks.mjs                  | 13 +++++++++++--
+ 2 files changed, 23 insertions(+), 4 deletions(-)
+
+diff --git a/prototypes/corridor/tools/test-kanji-course-ui.mjs b/prototypes/corridor/tools/test-kanji-course-ui.mjs
+index e04876023..5fa9a4672 100644
+--- a/prototypes/corridor/tools/test-kanji-course-ui.mjs
++++ b/prototypes/corridor/tools/test-kanji-course-ui.mjs
+@@ -12,15 +12,19 @@ import { createHash } from 'node:crypto';
+ import { readFileSync } from 'node:fs';
+ import { createRequire } from 'node:module';
+ import { test } from 'node:test';
++import { fileURLToPath } from 'node:url';
+ import vm from 'node:vm';
+ import { createCaller } from '../review-caller.mjs';
+ import * as srsCoreModule from '../modules/srs-days.mjs';
+ import { shownAttribution } from '../modules/article-source.mjs';
++import { createRadicalVisits } from '../modules/radical-room.mjs';
++import { fixtureSource } from './corridor-fixture-source.mjs';
+ 
+ const require = createRequire(import.meta.url);
+ const ts = require('typescript');
+ const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+-const source = read('../corridor.js') + '\n' + read('../modules/worlds.mjs');
++// The corridor as it is loaded: corridor.js and the modules it imports, each function from the file it lives in.
++const source = fixtureSource(fileURLToPath(new URL('../', import.meta.url)));
+ const courseSource = read('../kanji-course.js');
+ const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+ // The app has one Back control in its room bar. Lift its actual mount and
+@@ -230,11 +234,16 @@ function routeHarness() {
+     // The controlled finder trip starts with no active Reader place or media.
+     readerTicket: null, readerTicketDeparture: () => null, readerTicketReturned: noop, readerTicketRevoke: noop,
+     referenceLibrary: null, pendingReferenceCollection: null,
++    radicalVisits: createRadicalVisits({}),
+     readerTicketSheetCandidate: () => null, readerTicketCommitSheet: noop,
+     sampleTransition: noop, clearReaderSummons: noop, syncWalkSentinel: noop,
+     withEn: element => element, ROOM_NAMES: { rooms: { kanjidex: ['字引', 'Kanji finder'] } },
+     saveReaderPosition: () => { throw new Error('unexpected position write'); },
+   });
++  // The app starts with the reader at the top. No article is on the screen here, so there is no line to give back.
++  h.S.readerScroll = 0;
++  c.passage = () => null;
++  c.learnerLevel = () => null; // no level chosen: the finder opens on its parts
+   c.window.scrollY = 75;
+   c.window.scrollTo = (_x, y) => { c.window.scrollY = y; };
+   const declaration = name => {
+@@ -243,7 +252,8 @@ function routeHarness() {
+     return node;
+   };
+   const routeNames = ['keepNavigationReturn', 'returnFromNavigation', 'foundationDoor', 'keepScroll',
+-    'returnScroll', 'invokerKey', 'go', 'enterWord', 'recede'];
++    'returnScroll', 'readerLine', 'readerLineAway', 'returnToReaderLine', 'finishClampedReturn', 'scaleReaderIndex',
++    'kdxLevelGrade', 'invokerKey', 'go', 'enterWord', 'recede'];
+   // Lift through the actual mounted course door; unrelated finder lenses are
+   // outside this route test. This uses the parsed statement, not a copied callback.
+   const finder = declaration('renderKanjidex');
+diff --git a/tools/test-kanji-course-hooks.mjs b/tools/test-kanji-course-hooks.mjs
+index ff696c213..445db8ec9 100644
+--- a/tools/test-kanji-course-hooks.mjs
++++ b/tools/test-kanji-course-hooks.mjs
+@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
+ import { readFileSync } from 'node:fs';
+ import { test } from 'node:test';
+ import { setImmediate } from 'node:timers';
+-import { URL } from 'node:url';
++import { fileURLToPath, URL } from 'node:url';
+ import vm from 'node:vm';
+ import ts from 'typescript';
+ import { createCaller } from '../prototypes/corridor/review-caller.mjs';
+@@ -23,9 +23,12 @@ import {
+   corridorSandbox,
+   liftCorridor,
+ } from '../prototypes/corridor/tools/srs-hooks-corridor-layer.mjs';
++import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
++import { fixtureSource } from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
+ 
+ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+-const source = read('../prototypes/corridor/corridor.js');
++// The corridor as it is loaded: corridor.js and the modules it imports, each function from the file it lives in.
++const source = fixtureSource(fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)));
+ const courseSource = read('../prototypes/corridor/kanji-course.js');
+ const pinSource = read('../prototypes/corridor/data/fsrs-pin.json');
+ const pin = JSON.parse(pinSource);
+@@ -137,6 +140,11 @@ class Element {
+       disabled: false,
+       isConnected: true,
+     });
++    this.classList = {
++      add: (name) => {
++        this.className = `${this.className} ${name}`.trim();
++      },
++    };
+   }
+   append(...children) {
+     this.children.push(...children);
+@@ -203,6 +211,7 @@ function harness({ learner = record() } = {}) {
+     el: (tag, cls, text) => new Element(tag, cls, text),
+     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
+     tx: (_ja, en) => en,
++    shownAttribution,
+     document: {
+       getElementById: (id) => descendants(main).find((element) => element.id === id) || null,
+     },
+-- 
+2.43.0
+
+
+From 968b50f37f4fb677dfb7ff7fb42c25ab4719f437 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:16:53 +0000
+Subject: [PATCH 6/8] test(kanji): the family script knows the new refusal line
+ and radical visits
+
+The line that says a formation note did not open was shortened on 28 December, so the script asked for words that are gone.
+It now asks for the new line exactly, and that it is spoken as a status.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ prototypes/corridor/tools/test-kanji-family-navigation.mjs | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/prototypes/corridor/tools/test-kanji-family-navigation.mjs b/prototypes/corridor/tools/test-kanji-family-navigation.mjs
+index fefbda513..966e933b8 100644
+--- a/prototypes/corridor/tools/test-kanji-family-navigation.mjs
++++ b/prototypes/corridor/tools/test-kanji-family-navigation.mjs
+@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
+ import { readAuthoredCorridor } from './authored-corridor-source.mjs';
+ import * as srsCore from '../modules/srs-days.mjs';
+ import { shownAttribution } from '../modules/article-source.mjs';
++import { createRadicalVisits } from '../modules/radical-room.mjs';
+ 
+ const require = createRequire(import.meta.url);
+ const ts = require('typescript');
+@@ -667,7 +668,9 @@ test('F10 actual panel hides answer text until capture, preserves acknowledged r
+     h.context.kanjiCourseRememberHelp = () => ({ status });
+     h.render(); h.mount(); await disclosure(h.sheet).fire();
+     assert.equal(visibleText(h.sheet).includes('知識'), false);
+-    assert.ok(visibleText(h.sheet).includes('could not be confirmed'));
++    assert.ok(visibleText(h.sheet).includes('Couldn’t open this. Try again.'));
++    assert.equal(h.sheet.querySelector('[data-family-status]').textContent, 'Couldn’t open this. Try again.');
++    assert.equal(h.sheet.querySelector('[data-family-status]').getAttribute('role'), 'status');
+   }
+ });
+ 
+@@ -686,6 +689,7 @@ function routeHarness() {
+     keepScroll: noop, returnScroll: noop, restoreDialogInvoker: noop, stopReadAloud: noop,
+     readerTicket: null, readerTicketArrival: null, readerTicketOrdinary: () => false, readerTicketRevoke: noop,
+     readerTicketDeparture: () => null,
++    radicalVisits: createRadicalVisits({}),
+     wordVoice: () => 'off',
+     keyboardActivated: () => true, invokerKey: invoker => invoker?.id || null,
+     finishPageTransition: noop, layerPathFor: () => false, scaleNodeBelongs: () => false,
+-- 
+2.43.0
+
+
+From ef30b3871bda3a4ebbef1ac52f01568600b7c932 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:17:49 +0000
+Subject: [PATCH 7/8] test(kanji): the finder's reference script loads again,
+ with all 33 cases
+
+A merge on 19 December kept both ways of reading the code, so every function of two modules stood in the script twice and no
+case had run since. It reads each file once now. The same merge had left two opposite counts in the radical case: the Finder
+shows the whole dictionary group since then (220 kanji under earth, not 60), a long group in two steps. The case now asks for
+that, and for the words a learner reads above the list since the sentence under it went on 28 December.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ .../tools/test-kanji-next-reference-ui.mjs    | 27 ++++++++++++++-----
+ 1 file changed, 20 insertions(+), 7 deletions(-)
+
+diff --git a/prototypes/corridor/tools/test-kanji-next-reference-ui.mjs b/prototypes/corridor/tools/test-kanji-next-reference-ui.mjs
+index 54d90a5f0..acaa7ebb3 100644
+--- a/prototypes/corridor/tools/test-kanji-next-reference-ui.mjs
++++ b/prototypes/corridor/tools/test-kanji-next-reference-ui.mjs
+@@ -17,13 +17,13 @@ const require = createRequire(import.meta.url);
+ const ts = require('typescript');
+ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+ import {radicalIndexFor, radicalDestination} from '../modules/radical-room.mjs';
++// corridor.js and every module it imports, each once: worlds.mjs and dictionary.mjs are in it already.
+ const source = readAuthoredCorridor(fileURLToPath(new URL('..', import.meta.url))).source;
+-const modules = Object.fromEntries(['worlds','dictionary'].map(name=>[name,read('../modules/'+name+'.mjs')]));
+ const coreSource = read('../reference-core.js');
+ const coreContext = { module: { exports: {} } };
+ vm.runInNewContext(coreSource, coreContext, { filename: 'reference-core.js' });
+ const core = coreContext.module.exports;
+-const ast = ts.createSourceFile('corridor.js', [source,...Object.values(modules)].join('\n'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
++const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+ assert.equal(ast.parseDiagnostics.length, 0, 'Actual corridor source must parse');
+ const inputTexts = Object.fromEntries(['kanji', 'strokes', 'radicals214', 'reference-extra','kanji-indexes']
+   .map(name => [name, read(`../data/share_alike/${name}.json`)]));
+@@ -34,7 +34,7 @@ const radicalInfo = JSON.parse(inputTexts.radicals214);
+ const indexData = JSON.parse(inputTexts['kanji-indexes']);
+ const extra = JSON.parse(inputTexts['reference-extra']);
+ console.log('source-only input SHA256', JSON.stringify(Object.fromEntries(
+-  Object.entries({ 'authored-corridor': source, 'reference-core.js': coreSource, ...modules, ...inputTexts })
++  Object.entries({ 'authored-corridor': source, 'reference-core.js': coreSource, ...inputTexts })
+     .map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]),
+ )));
+ const plain = value => JSON.parse(JSON.stringify(value));
+@@ -281,15 +281,19 @@ test('actual classical finder and rendered hit actions use classical facts, neve
+   assert.equal(button.id, 'kdx-character-' + '酒'.codePointAt(0));
+   button.events.click();
+   assert.deepEqual(a.context.lastOpened, { t: 'kanji', id: '酒' });
+-  assert(result.textContent.includes('Dictionary classification'));
++  // The sentence about the classification went on 28 December. What tells the learner which list this is: the door to the
++  // whole dictionary group, and the count of that group's kanji in the Finder.
++  assert.deepEqual(result.children.slice(0, 2).map(node => node.textContent), ['Full dictionary · 72 kanji ›', '72 in Finder']);
++  assert.deepEqual(hits(result), plain(a.runtime.classicalRadicalHits(164)));
++  // Since the merge of 19 December the Finder lists the whole dictionary group, not only the kanji of the lessons.
+   const earth = a.radical(32);
+-  assert.equal(hits(earth).length, 60);
++  assert.equal(hits(earth).length, 220);
+   const browse = visit(earth).find(node => node.className.includes('kdx-dictionary'));
+   assert(browse.textContent.includes('220'));
+   assert.equal(browse.id, 'kdx-dictionary-32');
+-  assert(earth.textContent.includes('60 in Finder'));
++  assert(earth.textContent.includes('220 in Finder'));
+   const flute = a.radical(214);
+-  assert.equal(hits(flute).length, 0);
++  assert.deepEqual(hits(flute), [...'龠龡龢龥']);
+   assert(flute.textContent.includes('4 kanji'));
+   assert(!flute.textContent.includes('0 found'));
+   assert(!flute.textContent.includes('No character matches'));
+@@ -300,6 +304,15 @@ test('actual classical finder and rendered hit actions use classical facts, neve
+   const soil = a.radical(32);
+   assert.equal(hits(soil).length, 220);
+   assert(hits(soil).includes('㙊'));
++  // A long group shows 300 first; its one door brings every one of the 531, and says both numbers before it is pressed.
++  const tree = a.radical(75);
++  assert.equal(hits(tree).length, 300);
++  assert(tree.textContent.includes('531 found — first 300 shown'));
++  const all = visit(tree).find(node => node.dataset.kdxMore);
++  assert.equal(all.textContent, 'show all 531 — 231 more');
++  all.events.click();
++  assert.equal(hits(tree).length, 531);
++  assert(tree.textContent.includes('531 in Finder'));
+   assert.equal(hits(a.radical(75)).length,531);
+ });
+ 
+-- 
+2.43.0
+
+
+From 133c07c9ba3953a6253a9d2639d4dcd9dd36a0ac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:22:02 +0000
+Subject: [PATCH 8/8] =?UTF-8?q?test(kanji):=20the=20=E8=81=B7=E3=83=BB?=
+ =?UTF-8?q?=E8=AD=98=E3=83=BB=E7=B9=94=20family=20is=20checked=20against?=
+ =?UTF-8?q?=20today's=20example=20files?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The family record names the edition its three sentences were taken from, and that fingerprint is part of the name of each
+sentence. The files with the example sentences have had later editions since 17 December. The three sentences, their English,
+their readings and their sources are the same in them, so the record stays as it is. Both editions are now named, and the
+scripts compare exactly with today's. Two counts in the library's inventory follow the dictionary of 26 December (91,024
+senses) and the three senses added on 27 December (976). No data file changed.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ .../tools/inventory-kanji-library.mjs         | 22 +++++++++++++--
+ .../corridor/tools/test-kanji-family.mjs      | 27 ++++++++++++++++---
+ .../tools/test-kanji-library-inventory.mjs    |  4 +--
+ 3 files changed, 45 insertions(+), 8 deletions(-)
+
+diff --git a/prototypes/corridor/tools/inventory-kanji-library.mjs b/prototypes/corridor/tools/inventory-kanji-library.mjs
+index aa96feee7..c2fc79547 100644
+--- a/prototypes/corridor/tools/inventory-kanji-library.mjs
++++ b/prototypes/corridor/tools/inventory-kanji-library.mjs
+@@ -18,6 +18,20 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+ const BASE = 'prototypes/corridor';
+ const DATA = `${BASE}/data`;
+ const DEFAULT_FAMILY = `${DATA}/share_alike/kanji-family.json`;
++/** Files the 職・識・織 family was taken from that have a later edition today. The record keeps the edition it was taken
++ * from, because that fingerprint is part of the name of each of its three sentences, and the course uses the same names.
++ * So the later edition is named here, exactly. When this goes red: test-kanji-family.mjs says whether the three
++ * sentences, their English, their readings and their sources are still the same; only then name the new edition. */
++export const FAMILY_LATER_EDITIONS = {
++  'example-manifest': { from: 'a2142727a3b89b909bf89bc3f83e3a9ebd988a0010eb6428673fbf098aa1c76b',
++    sha256: 'c12c9d2d1854b66c720a5e1dceec58378b88487eaec3d3a6c2c2345415543bfb', bytes: 2010 },
++  'example-shard-6284': { from: 'f33399c869ae19796716f4571ac58da2f180b1836ea9cd4f24c34960fba5cc62',
++    sha256: '00777769290df1927e444e1118627395098489d5dd9d73944d371e57947bf983', bytes: 828077 },
++  'example-shard-1369': { from: '6d053025b8187ecd6b5e1a4474a21e95369a0695b9d11286ece17f003aa419ed',
++    sha256: '59f4ee751fa8ecdc5801c86cf70a6df19c8a6c9a0973124b13559df969b8259e', bytes: 550862 },
++  'example-shard-8906': { from: '8c0ca81c54aeebedc2c1562bf0fdfe0aa7e3416909d515bdeef8c1d95c010e65',
++    sha256: 'c8160e550953520624da46d66705f180c545257ec7af6ecc72f27c40d670b76c', bytes: 880196 },
++};
+ export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+ const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+ const sorted = values => [...values].sort(compare);
+@@ -284,9 +298,13 @@ export function inventory(root = ROOT, { familyPath = DEFAULT_FAMILY } = {}) {
+     for (const source of family.sourceLedger) {
+       if (!['retained-file', 'retained-svg'].includes(source.kind)) continue;
+       const bytes = load.read(source.path);
+-      assert.equal(sha256(bytes), source.sha256, `family retained source hash: ${source.id}`);
+-      assert.equal(bytes.length, source.bytes, `family retained source bytes: ${source.id}`);
++      const later = familyPath === DEFAULT_FAMILY && FAMILY_LATER_EDITIONS[source.id];
++      if (later) assert.equal(source.sha256, later.from, `family source has another first edition: ${source.id}`);
++      const edition = later || source;
++      assert.equal(sha256(bytes), edition.sha256, `family retained source hash: ${source.id}`);
++      assert.equal(bytes.length, edition.bytes, `family retained source bytes: ${source.id}`);
+     }
++    if (familyPath === DEFAULT_FAMILY) family.laterEditions = FAMILY_LATER_EDITIONS;
+     load.module(`${BASE}/kanji-family.js`).createModel({
+       data: familyData, kanji: kanji.kanji, words: words.words, structure: model,
+     });
+diff --git a/prototypes/corridor/tools/test-kanji-family.mjs b/prototypes/corridor/tools/test-kanji-family.mjs
+index cb73cb108..311a6257b 100644
+--- a/prototypes/corridor/tools/test-kanji-family.mjs
++++ b/prototypes/corridor/tools/test-kanji-family.mjs
+@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
+ import { resolve } from 'node:path';
+ import { test } from 'node:test';
+ import vm from 'node:vm';
++import { FAMILY_LATER_EDITIONS } from './inventory-kanji-library.mjs';
+ const require = createRequire(import.meta.url);
+ const root = fileURLToPath(new URL('../../../', import.meta.url));
+ const read = path => readFileSync(resolve(root, path), 'utf8');
+@@ -41,10 +42,19 @@ test('every retained source rehashes and every edge locator resolves to its own
+       continue;
+     }
+     const bytes = readFileSync(resolve(root, source.path));
+-    assert.equal(sha(bytes), source.sha256, source.path);
+-    assert.equal(bytes.length, source.bytes, source.path);
++    // Four files of the example sentences have a later edition than the one the family was taken from. Both editions
++    // are named exactly; the next case proves that the family's own sentences are the same in today's.
++    const later = FAMILY_LATER_EDITIONS[source.id];
++    if (later) {
++      assert.equal(source.sha256, later.from, source.path);
++      assert.notEqual(later.sha256, later.from, `${source.path}: the record is up to date, take the line away`);
++    }
++    const edition = later ?? source;
++    assert.equal(sha(bytes), edition.sha256, source.path);
++    assert.equal(bytes.length, edition.bytes, source.path);
+     sources.set(source.id, source.path.endsWith('.json') ? JSON.parse(bytes) : bytes.toString('utf8'));
+   }
++  assert.deepEqual(Object.keys(FAMILY_LATER_EDITIONS).filter(id => !sources.has(id)), []);
+   for (const edge of data.edges) for (const row of edge.evidence) {
+     const source = sourceById.get(row.sourceId);
+     assert.ok(source);
+@@ -67,10 +77,19 @@ test('every retained source rehashes and every edge locator resolves to its own
+   }
+ });
+ 
++/** The sources the example sentences gained after the family was taken from them (17 December 2026). */
++const sourcesSince = [
++  { name: 'ja.wikinews+bunki-en', licence: 'CC BY 2.5', attribution: 'ja.wikinews contributors, CC BY 2.5; English by Bunki (AI)',
++    url: 'https://ja.wikinews.org/', labelJa: 'ウィキニュース', labelEn: 'wikinews' },
++  { name: 'bunki-learning-originals', licence: '', attribution: 'Bunki original examples', url: '', labelJa: '文例', labelEn: 'Bunki example' },
++];
+ test('each retained sentence, translation, token, corpus attribution and bundle identity agrees', () => {
+   const manifest = json('data/proprietary_safe/examples/manifest.json');
+-  assert.deepEqual(sourceById.get('example-manifest').definitions, manifest.sources);
+-  assert.deepEqual(sourceById.get('example-manifest').sharding, manifest.sharding);
++  // Since the family was taken from it, the manifest has gained two sources at its end and one file of sentences. Every
++  // source the family knows stands where it stood, word for word.
++  assert.deepEqual([...sourceById.get('example-manifest').definitions, ...sourcesSince], manifest.sources);
++  assert.deepEqual({ ...sourceById.get('example-manifest').sharding, sentenceShards: 24 }, manifest.sharding);
++  assert.equal(sourceById.get('example-manifest').sharding.sentenceShards, 23);
+   assert.equal(data.examples.length, 3);
+   for (const example of data.examples) {
+     const evidence = example.evidence[0];
+diff --git a/prototypes/corridor/tools/test-kanji-library-inventory.mjs b/prototypes/corridor/tools/test-kanji-library-inventory.mjs
+index ad4b08d7c..f1afac042 100644
+--- a/prototypes/corridor/tools/test-kanji-library-inventory.mjs
++++ b/prototypes/corridor/tools/test-kanji-library-inventory.mjs
+@@ -120,10 +120,10 @@ test('real corpus has disjoint canonical/reference/fact denominators and preserv
+     const repeated = row.occurrences.filter(item => item.reference?.id === label);
+     assert.equal(new Set(repeated.map(item => item.id)).size, 3);
+   }
+-  assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 89991);
++  assert.equal(report.readingsAndSenses.dictionary.actualDetailSenses, 91024);
+   assert.equal(report.sourceOccurrences.articles, 156);
+   assert.equal(report.sourceOccurrences.hanOccurrences, 53571);
+-  assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 973 });
++  assert.deepEqual(report.readingsAndSenses.explicitContext.byKind, { name: 52, reading: 4, sense: 976 });
+   assert.equal(report.source.nativeEvidence, false);
+   const family = report.relationships.family;
+   if (family.status === 'authored-asset-present') {
 -- 
 2.43.0
 

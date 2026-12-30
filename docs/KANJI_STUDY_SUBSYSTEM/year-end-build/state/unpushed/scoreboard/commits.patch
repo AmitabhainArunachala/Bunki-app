@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 1/2] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 1/3] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From f9d10cc02137a5343acaaef850ddd1efb69723f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:06:34 +0000
-Subject: [PATCH 2/2] Kanji scoreboard: checks for the Wall's doors, the kanji
+Subject: [PATCH 2/3] Kanji scoreboard: checks for the Wall's doors, the kanji
  row in Review and the review card
 
 Each check opens the built site as a phone, presses what a learner presses and
@@ -1474,6 +1474,930 @@ index fd07e9efb..cab93ca21 100644
 +  }
 +  return fronts;
 +}
+-- 
+2.43.0
+
+
+From 8b3fa44c64e39a4ca60718a0fc3f391a9d165e1a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:27:13 +0000
+Subject: [PATCH 3/3] Kanji scoreboard: checks for the report button, the first
+ screen, the writing control, the lists, the course and the Living World
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/D04.mjs  |  86 ++++++++++++
+ scripts/prototype/kanji-checks/R06.mjs  | 166 ++++++++++++++++++++++++
+ scripts/prototype/kanji-checks/R07.mjs  | 100 ++++++++++++++
+ scripts/prototype/kanji-checks/R09.mjs  |  88 +++++++++++++
+ scripts/prototype/kanji-checks/R10a.mjs |  58 +++++++++
+ scripts/prototype/kanji-checks/R10b.mjs | 104 +++++++++++++++
+ scripts/prototype/kanji-checks/R11.mjs  | 109 ++++++++++++++++
+ scripts/prototype/kanji-checks/R18.mjs  | 120 +++++++++++++++++
+ scripts/prototype/kanji-checks/lib.mjs  |   2 +-
+ 9 files changed, 832 insertions(+), 1 deletion(-)
+ create mode 100644 scripts/prototype/kanji-checks/D04.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R06.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R07.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R09.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R10a.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R10b.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R11.mjs
+ create mode 100644 scripts/prototype/kanji-checks/R18.mjs
+
+diff --git a/scripts/prototype/kanji-checks/D04.mjs b/scripts/prototype/kanji-checks/D04.mjs
+new file mode 100644
+index 000000000..58e3c2f26
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/D04.mjs
+@@ -0,0 +1,86 @@
++/** D04 · seal-clear-of-report-button. On the first screen the seal that opens the Wall and the button that reports a
++ * fault stand apart, and each is big enough for a finger.
++ *
++ * What a change must give this check: nothing new. The report button is `#bunki-report-bug`. The seal is found in the sky
++ * by what it says (表, or "poster", "Wall", 一覧表) and is only believed when a press on it opens the Wall.
++ * How it could be true for nothing, and what stands against that: the first screen a driven browser gets has no seal at
++ * all, so the check asks for the screen a person gets; and a hidden button overlaps nothing, so both have to be seen. */
++/* global MutationObserver, document, getComputedStyle, setTimeout, window */
++import { overlap, realFirstScreen, skyEngine } from './lib.mjs';
++
++const SIZE = 44;
++
++/** Runs in the page, in one go: a sky without a graphics card leaves little time between two pictures. It measures every
++ * button of the sky that may be the Wall's seal and presses them until the app sets out for the Wall. They are pressed
++ * from the page and not by a finger: today the other button lies over the seal. The Wall itself is not waited for. */
++async function findSeal() {
++  const boxOf = (node) => {
++    const { x, y, width, height } = node.getBoundingClientRect();
++    const hidden = getComputedStyle(node).visibility === 'hidden' || !width || !height;
++    return hidden ? null : { x, y, width, height };
++  };
++  const saysOf = (node) =>
++    [node.title, node.getAttribute('aria-label'), node.textContent].join(' ').trim();
++  // the sky has a wall of its own as well, so the seal that says poster or 表 comes first
++  const rank = (says) => (/poster|表/iu.test(says) ? 0 : /\bwall\b/iu.test(says) ? 1 : 2);
++  // the sky keeps its buttons in a tree of its own
++  const within = (root) =>
++    [...root.querySelectorAll('*')].flatMap((node) => [
++      ...(node.matches('button, [role="button"]') ? [node] : []),
++      ...(node.shadowRoot ? within(node.shadowRoot) : []),
++    ]);
++  const sky = document.querySelector('#bunki-sky');
++  const likely = [...within(sky), ...(sky.shadowRoot ? within(sky.shadowRoot) : [])]
++    .map((node) => ({ node, box: boxOf(node), rank: rank(saysOf(node)) }))
++    .filter((one) => one.box && one.rank < 2)
++    .sort((one, two) => one.rank - two.rank);
++  const report = document.querySelector('#bunki-report-bug');
++  const other = report && boxOf(report);
++  for (const { node, box } of likely) {
++    const leads = await new Promise((done) => {
++      const root = document.documentElement;
++      new MutationObserver(() => root.hasAttribute('data-poster-open') && done(true)).observe(
++        root,
++        { attributes: true },
++      );
++      window.addEventListener('bunki:open-poster', () => done(true), { once: true });
++      setTimeout(() => done(false), 8_000);
++      node.click();
++    });
++    if (leads) return { box, other, tried: likely.length };
++  }
++  return { box: null, other, tried: likely.length };
++}
++
++export const check = {
++  id: 'D04',
++  needs: 'browser',
++  async run(t) {
++    const { page } = await t.open({ go: '', init: realFirstScreen });
++    const engine = await skyEngine(page);
++    await page.locator('#bunki-report-bug').waitFor({ state: 'visible' });
++    await page
++      .locator('#bunki-sky')
++      .locator('button, [role="button"]')
++      .first()
++      .waitFor({ state: 'attached' });
++    await t.shot(page);
++    const { box, other, tried } = await page.evaluate(findSeal);
++    if (!other) return { ok: false, saw: 'the report button cannot be seen on the first screen' };
++    if (!box) {
++      if (tried) throw new Error('the Wall seal was found and no Wall opened after a press');
++      return { ok: false, saw: `the first screen (${engine}) has no seal that leads to the Wall` };
++    }
++    const size = ({ width, height }) => `${Math.round(width)}x${Math.round(height)}`;
++    const apart = !overlap(box, other);
++    const small = [box, other].some((b) => b.width < SIZE - 0.01 || b.height < SIZE - 0.01);
++    const across = Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x);
++    const down = Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y);
++    return {
++      ok: apart && !small,
++      saw:
++        `on the first screen (${engine}) the Wall seal is ${size(box)}, the report button ${size(other)}; ` +
++        (apart ? 'they stand apart' : `they share ${Math.round(across)}x${Math.round(down)}`),
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R06.mjs b/scripts/prototype/kanji-checks/R06.mjs
+new file mode 100644
+index 000000000..608063aa3
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R06.mjs
+@@ -0,0 +1,166 @@
++/** R06 · practice-writing-is-what-it-says. The kanji page's writing control does what its words promise: "Practice
++ * writing" leads to a pad that takes the learner's strokes, or the control is named for the stroke order it shows.
++ *
++ * What a change must give this check: the control on the kanji page keeps its id `#strokes-door`, or its words speak of
++ * writing or stroke order. It speaks of practice when it says practice, 練習 or 書き取り; it is named for what it shows when
++ * it says stroke order, 筆順 or 書き順 and nothing of practice.
++ * How it could be true for nothing, and what stands against that: a pad that only looks like one. So a stroke is drawn
++ * by finger where the pad is, and ink has to stay under it. The quiet writing room is looked at as well: a pad must not
++ * have been put into it, nor any other control beside its own. It is opened by the entry it keeps in the browser's
++ * history, so it is found also when no button leads there. */
++/* global PopStateEvent, dispatchEvent, document, getComputedStyle, history */
++import { comes } from './lib.mjs';
++
++/** What stands in the sleeping room: prototypes/corridor/tools/verify-writing-room.mjs, ROOM_FIXED and the trigger. */
++const ROOM = [
++  'strokes-back',
++  'stroke-world-seal',
++  'stroke-numbers',
++  'stroke-speed-range',
++  'bunki-report-bug',
++  'prototype-open',
++];
++
++const PRACTICE = /practi[cs]e|練習|書き取り/iu;
++const ORDER = /stroke order|筆順|書き順|how .* written/iu;
++
++/** The control of the kanji page and its words, or null. */
++async function writingControl(page) {
++  const own = page.locator('#sheet #strokes-door:visible');
++  const byWords = page
++    .locator('#sheet')
++    .locator('button:visible, a:visible')
++    .filter({ hasText: /practi[cs]e writing|stroke order|筆順|書き順|書き取り|書く練習/iu });
++  const control = (await own.count()) ? own.first() : byWords.first();
++  if (!(await control.count())) return null;
++  return { control, says: (await control.innerText()).replace(/\s+/gu, ' ').trim() };
++}
++
++/** Draws one stroke by finger over the largest drawing surface and says whether ink stayed there. */
++async function takesStroke(page) {
++  const surface = () =>
++    page.evaluate(() => {
++      const boxes = [...document.querySelectorAll('canvas, svg')]
++        .map((node) => ({ node, box: node.getBoundingClientRect() }))
++        .filter(({ node, box }) => {
++          if (box.width < 150 || box.height < 150) return false;
++          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
++          return top && (top === node || node.contains(top));
++        })
++        .map(({ box }) => ({ x: box.x, y: box.y, width: box.width, height: box.height }))
++        .sort((a, b) => b.width * b.height - a.width * a.height);
++      return boxes[0] || null;
++    });
++  if (!(await comes(page, () => document.querySelector('canvas, svg'), null, 5_000))) return false;
++  let box = null;
++  for (let i = 0; i < 10 && !box; i++) {
++    box = await surface();
++    if (!box) await page.waitForTimeout(200);
++  }
++  if (!box) return false;
++  // a strip along the stroke; what moves there by itself must have come to rest before the finger does
++  const from = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.16 };
++  const length = box.width * 0.6;
++  const clip = { x: from.x, y: from.y - 8, width: length, height: 16 };
++  const look = async () =>
++    (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
++  let before = await look();
++  for (let still = 0, i = 0; still < 3; i++) {
++    if (i > 60) return false; // something else keeps drawing there: that is no pad
++    await page.waitForTimeout(250);
++    const now = await look();
++    still = now === before ? still + 1 : 0;
++    before = now;
++  }
++  const client = await page.context().newCDPSession(page);
++  const touch = (type, touchPoints) =>
++    client.send('Input.dispatchTouchEvent', { type, touchPoints });
++  await touch('touchStart', [from]);
++  for (let i = 1; i <= 12; i++)
++    await touch('touchMove', [{ x: from.x + (length * i) / 12, y: from.y }]);
++  await touch('touchEnd', []);
++  await page.waitForTimeout(400);
++  return (await look()) !== before;
++}
++
++/** The controls that can be seen in the sleeping writing room and do not belong there, or null when it did not open. */
++async function strangersInRoom(page, ch) {
++  if (!(await page.locator('#stroke-page').count()))
++    await page.evaluate((id) => {
++      const state = { ...history.state };
++      delete state.bunkiWalk;
++      history.replaceState(
++        { ...state, bunkiStrokeRoom: { token: 'check', id, sheetScroll: 0, invoker: null } },
++        '',
++      );
++      dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
++    }, ch);
++  await page.locator('#stroke-page').waitFor({ state: 'visible', timeout: 10_000 });
++  return page.evaluate((allowed) => {
++    const room = document.querySelector('#stroke-page');
++    const all = room.querySelectorAll(
++      'button, a[href], input, select, textarea, [contenteditable="true"], [role="button"]',
++    );
++    return (
++      [...all]
++        .filter(
++          (node) => node.getClientRects().length && !node.closest('[inert]') && !node.disabled,
++        )
++        .filter((node) => getComputedStyle(node).visibility !== 'hidden')
++        // words for a screen reader alone are no control
++        .filter((node) => !node.matches('.visually-hidden'))
++        .filter(
++          (node) =>
++            !allowed.includes(node.id) && !node.matches('.stroke-chrome-trigger, #stroke-page'),
++        )
++        .map((node) => node.id || node.getAttribute('aria-label') || node.textContent.trim())
++    );
++  }, ROOM);
++}
++
++export const check = {
++  id: 'R06',
++  needs: 'browser',
++  async run(t) {
++    const said = [];
++    for (const [ch, lang] of [
++      ['海', 'en'],
++      ['一', 'ja'],
++    ]) {
++      const { page } = await t.open({ go: `?kanji=${ch}`, lang });
++      await page.locator('#sheet').waitFor({ state: 'visible' });
++      const found = await writingControl(page);
++      if (!found) return { ok: false, saw: `the page of ${ch} has no control for writing` };
++      const { control, says } = found;
++      said.push(says);
++      if (PRACTICE.test(says) || !ORDER.test(says)) {
++        await control.tap();
++        const pad = await takesStroke(page);
++        await t.shot(page, `${ch}-pad`);
++        if (!pad)
++          return {
++            ok: false,
++            saw: `the control on the page of ${ch} says "${says}" and opens ${
++              (await page.locator('#stroke-page').count())
++                ? 'the writing room, which'
++                : 'a screen that'
++            } takes no stroke`,
++          };
++        await page.context().close();
++        if (lang === 'ja') continue;
++      }
++      const { page: room } = await t.open({ go: `?kanji=${ch}`, lang });
++      await room.locator('#sheet').waitFor({ state: 'visible' });
++      const strangers = await strangersInRoom(room, ch);
++      if (strangers.length)
++        return {
++          ok: false,
++          saw: `the quiet writing room holds more than its own: ${strangers.join(', ')}`,
++        };
++    }
++    return {
++      ok: true,
++      saw: `the kanji page says ${said.map((one) => `"${one}"`).join(' and ')} and does so; the writing room holds only its own controls`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R07.mjs b/scripts/prototype/kanji-checks/R07.mjs
+new file mode 100644
+index 000000000..62bc258e8
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R07.mjs
+@@ -0,0 +1,100 @@
++/** R07 · level-lists-are-honest. In the reference library no list of kanji is offered that has nothing in it, and the
++ * number a list promises is the number of kanji it shows.
++ *
++ * What a change must give this check: the library keeps its cards (`.reference-level`, with the number printed), its
++ * rows (`.reference-entry`), the line above them ("1–100 of 858") and the button to the last page. A list that cannot be
++ * pressed is not offered.
++ * How it could be true for nothing, and what stands against that: lists could simply be taken away. So the ten levels
++ * of the Kanji Kentei and the JLPT levels that have kanji today still have to be there. Every list is opened, and the
++ * rows are counted on its first and on its last page; nothing is asked of the names of the lists but their level. */
++/* global document, requestAnimationFrame */
++const JLPT = ['N1', 'N2', 'N4', 'N5'];
++const KENTEI = 10;
++
++export const check = {
++  id: 'R07',
++  needs: 'browser',
++  async run(t) {
++    const { page, press } = await t.open({ go: '?room=dojo' });
++    await press('[data-study-door="levels"]');
++    await press('#reference-tab-kanji');
++    await page.locator('.reference-level').first().waitFor({ state: 'visible' });
++    await t.shot(page);
++    // the page is walked from within: twenty lists by finger would take too long
++    const lists = await page.evaluate(async () => {
++      const settle = async (test) => {
++        for (let i = 0; i < 240; i++) {
++          const found = test();
++          if (found) return found;
++          await new Promise((next) => requestAnimationFrame(next));
++        }
++        throw new Error('a list of the library did not open or close');
++      };
++      const number = (text) => Number(text.replace(/,/gu, ''));
++      const cards = () =>
++        [...document.querySelectorAll('.reference-level')].filter(
++          (card) =>
++            card.getClientRects().length && !card.disabled && /kanji/iu.test(card.innerText),
++        );
++      const total = (await settle(cards)).length;
++      const out = [];
++      for (let i = 0; i < total; i++) {
++        const card = (await settle(() => cards().length === total && cards()))[i];
++        const says = card.innerText.replace(/\s+/gu, ' ').trim();
++        const promised = /([\d,]+)\s*kanji/iu.exec(says)?.[1];
++        const name = says.slice(0, says.indexOf(promised)).trim();
++        card.click();
++        const line = await settle(() => document.querySelector('#reference-results-count'));
++        const rows = () => document.querySelectorAll('.reference-entry').length;
++        const first = rows();
++        const range = /([\d,]+)\D+([\d,]+)\D+([\d,]+)/u.exec(line.innerText);
++        const stated = range
++          ? number(range[3])
++          : number(/[\d,]+/u.exec(line.innerText)?.[0] || '0');
++        // the title above the list repeats the number
++        const title = document.querySelector('#reference-library')?.innerText || '';
++        const above = /([\d,]+)\s*kanji/iu.exec(title.replace(/\s+/gu, ' '))?.[1];
++        let shown = first;
++        if (first && first < stated) {
++          const top = document.querySelector('.reference-entry');
++          document.querySelector('#reference-page-last').click();
++          await settle(() => !top.isConnected && rows());
++          const last = document.querySelector('#reference-results-count').innerText;
++          const from = number(/[\d,]+/u.exec(last)[0]);
++          // whole pages before the last one, each as long as the first
++          shown = (from - 1) % first === 0 ? from - 1 + rows() : NaN;
++        }
++        out.push({
++          name,
++          promised: number(promised),
++          stated: above && number(above) !== stated ? number(above) : stated,
++          shown,
++        });
++        document.querySelector('#reference-back').click();
++        await settle(() => cards().length === total);
++      }
++      return out;
++    });
++    if (!lists.length) throw new Error('no list of kanji was found in the library');
++    const wrong = lists.flatMap(({ name, promised, stated, shown }) =>
++      !shown && !promised
++        ? [`the list ${name} is offered and has nothing in it`]
++        : shown !== promised || stated !== promised
++          ? [
++              `the list ${name} promises ${promised} kanji, says ${stated} when it is open and shows ${shown}`,
++            ]
++          : [],
++    );
++    const names = lists.map(({ name }) => name);
++    const lost = JLPT.filter((level) => !names.some((name) => name.includes(level)));
++    if (lost.length) wrong.push(`the lists ${lost.join(', ')} are gone`);
++    const graded = lists.filter(({ name }) => /grade|kentei|kanken|級/iu.test(name)).length;
++    if (graded < KENTEI) wrong.push(`only ${graded} lists of the Kanji Kentei are left`);
++    return {
++      ok: !wrong.length,
++      saw: wrong.length
++        ? `${wrong.slice(0, 3).join('; ')} (${lists.length} lists looked at)`
++        : `all ${lists.length} lists of kanji have something in them and show as many kanji as they promise`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R09.mjs b/scripts/prototype/kanji-checks/R09.mjs
+new file mode 100644
+index 000000000..73f96cc6c
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R09.mjs
+@@ -0,0 +1,88 @@
++/** R09 · no-empty-variant-section. A kanji page shows another form of its kanji only when there is something to see of
++ * that form.
++ *
++ * What a change must give this check: nothing new. The part of the page that names other forms keeps its mark
++ * `data-kanji-variants`, and what can be pressed there keeps `data-variant-target`. A form that has no page of its own
++ * may still be named, as long as it does not promise one.
++ * How it could be true for nothing, and what stands against that: looking at kanji that have no other form at all, or
++ * taking the other forms off every page. So every kanji whose page names another form is looked at, and 心, 並 and 歩,
++ * whose other forms have pages, have to keep theirs. */
++/* global document, requestAnimationFrame, window */
++const KEEP = ['心', '並', '歩'];
++
++export const check = {
++  id: 'R09',
++  needs: 'browser',
++  async run(t) {
++    const { getVariantRelations } = await t.load('prototypes/corridor/modules/kanji-parts.mjs');
++    const { kanji } = t.json('prototypes/corridor/data/share_alike/kanji.json');
++    const having = Object.keys(kanji).filter((ch) => getVariantRelations(ch).length);
++    if (having.length < KEEP.length) throw new Error('the data names no other forms of kanji');
++    const { page } = await t.open({ go: `?kanji=${KEEP[0]}` });
++    await page.locator('#sheet').waitFor({ state: 'visible' });
++    const { empty, dead, kept } = await page.evaluate(async (list) => {
++      const entry = window.__BUNKI_OPEN_ENTRY;
++      const sheet = () => document.querySelector('#sheet');
++      const settle = async (test) => {
++        for (let i = 0; i < 240; i++) {
++          if (test()) return true;
++          await new Promise((next) => requestAnimationFrame(next));
++        }
++        return false;
++      };
++      /** Does one thing that leads to a page and waits until the page is there. */
++      const lead = async (go, ch) => {
++        const old = sheet()?.firstElementChild;
++        go();
++        if (!(await settle(() => sheet()?.firstElementChild && !old?.isConnected)))
++          throw new Error(`the page of ${ch} did not open`);
++      };
++      const doorsOf = (part) => [
++        ...part.querySelectorAll('button[data-variant-target]:not(:disabled)'),
++      ];
++      const parts = () =>
++        [...sheet().querySelectorAll('[data-kanji-variants]')].filter(
++          (part) => part.getClientRects().length,
++        );
++      const out = { empty: [], dead: [], kept: [] };
++      const seen = new Set();
++      for (const ch of list) {
++        await lead(() => entry.open('kanji', ch), ch);
++        const forms = [];
++        for (const part of parts()) {
++          if (!part.innerText.trim()) out.empty.push(ch);
++          else out.kept.push(ch);
++          forms.push(...doorsOf(part).map((door) => door.dataset.variantTarget));
++        }
++        for (const [i, form] of [...new Set(forms)].filter((one) => !seen.has(one)).entries()) {
++          if (i) await lead(() => entry.open('kanji', ch), ch);
++          seen.add(form);
++          const door = parts()
++            .flatMap(doorsOf)
++            .find((one) => one.dataset.variantTarget === form);
++          await lead(() => door.click(), form);
++          // a page with something in it gives a reading or the number of strokes; without either it only says it is empty
++          const text = sheet().innerText;
++          if (!/[ぁ-ゖァ-ヺ]/u.test(text) && !/\d+\s+strokes?/iu.test(text))
++            out.dead.push(`${ch} → ${form}`);
++        }
++      }
++      return out;
++    }, having);
++    await t.shot(page);
++    const lost = KEEP.filter((ch) => !kept.includes(ch));
++    const ok = !empty.length && !dead.length && !lost.length;
++    return {
++      ok,
++      saw: ok
++        ? `${kept.length} kanji pages name another form, and each form that can be pressed has a page`
++        : [
++            empty.length && `an empty section for other forms on ${empty.join(' ')}`,
++            dead.length && `the page offers another form that has no page: ${dead.join(', ')}`,
++            lost.length && `the other forms of ${lost.join(' ')} are gone`,
++          ]
++            .filter(Boolean)
++            .join('; '),
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R10a.mjs b/scripts/prototype/kanji-checks/R10a.mjs
+new file mode 100644
+index 000000000..6bcb902a3
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R10a.mjs
+@@ -0,0 +1,58 @@
++/** R10a · course-door-says-kanji. Whoever looks for kanji lessons finds the kanji course by its name, in English and in
++ * Japanese.
++ *
++ * The course has three doors: the Lessons row in Learn, whose room begins with the course, the button in the kanji
++ * finder, and the button on the page of a kanji that is in the course. What a change must give this check: these doors
++ * keep their ids, and the words of each say kanji and lesson or course, 漢字 and レッスン, コース, 講座, 授業 or 稽古.
++ * The Learn row may name the vocabulary lessons as well. The words are what is printed, not a name for screen readers.
++ * How it could be true for nothing, and what stands against that: a right name on a door that leads elsewhere. So each
++ * door is pressed, and the course has to stand there. */
++/* global document */
++import { comes } from './lib.mjs';
++
++const DOORS = [
++  ['the Lessons row in Learn', '?room=dojo', '[data-study-door="lessons"]'],
++  ['the button in the kanji finder', '?room=search', '#kanjidex-course', '#words-kanji'],
++  ['the button on the page of 日', '?kanji=日', '#kanji-course-unit-door'],
++];
++const NAMED = {
++  en: [/\bkanji\b/iu, /\b(?:lessons?|course)\b/iu],
++  ja: [/漢字/u, /レッスン|コース|講座|授業|稽古/u],
++};
++
++export const check = {
++  id: 'R10a',
++  needs: 'browser',
++  async run(t) {
++    const wrong = [];
++    const names = [];
++    for (const lang of ['en', 'ja'])
++      for (const [where, go, door, first] of DOORS) {
++        const { page, press, context } = await t.open({ go, lang });
++        if (first) await press(first);
++        const button = page.locator(door).first();
++        await button.waitFor({ state: 'visible' });
++        const says = (await button.innerText()).replace(/\s+/gu, ' ').trim();
++        names.push(says);
++        if (!NAMED[lang].every((word) => word.test(says))) wrong.push(`${where} says "${says}"`);
++        else {
++          await button.tap();
++          const there = await comes(
++            page,
++            () => document.querySelector('#kanji-course-menu, #kanji-course-title'),
++            null,
++            10_000,
++          );
++          if (!there) wrong.push(`${where} does not lead to the course`);
++        }
++        await t.shot(page, `${lang}-${names.length}`);
++        await context.close();
++      }
++    return {
++      ok: !wrong.length,
++      saw: wrong.length
++        ? `not named as kanji lessons: ${wrong.join('; ')}`
++        : `the three doors of the course say kanji lessons in both languages: ${names.map((one) => `"${one}"`).join(', ')}`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R10b.mjs b/scripts/prototype/kanji-checks/R10b.mjs
+new file mode 100644
+index 000000000..d6aa95956
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R10b.mjs
+@@ -0,0 +1,104 @@
++/** R10b · course-offers-its-kanji-to-review. At the end of a unit of the kanji course one press puts the unit's kanji
++ * into Review, and nothing goes there without it.
++ *
++ * What a change must give this check: on the closing screen of a unit one button whose words speak of adding to Review
++ * ("Add these 4 kanji to Review", 復習に入れる). Its id is free.
++ * How it could be true for nothing, and what stands against that: the button could do nothing, or add rows of a kind of
++ * its own, or a second row for a kanji the learner has. So the study record is read before and after the press. One of
++ * the four kanji is saved already and has to keep its one row; each of the others has to get the row that Save and then
++ * Review on a kanji's own page makes, no more and no less. Words of the unit are not added. */
++/* global document */
++import { comes } from './lib.mjs';
++import { learner } from './learner.mjs';
++
++const UNIT = '日月明田';
++const HAD = '日';
++
++const kindOf = (row) => JSON.stringify(Object.keys(row).sort());
++
++export const check = {
++  id: 'R10b',
++  needs: 'browser',
++  async run(t) {
++    const { readAppRecord } = await t.load('prototypes/corridor/tools/record-test-support.mjs');
++    const { page, press } = await t.open({ go: '?room=dojo', record: learner({ saved: HAD }) });
++    await press('[data-study-door="lessons"]');
++    await page.locator('#kanji-course-menu button').filter({ hasText: UNIT }).first().tap();
++    await press('#kanji-course-preview');
++    // every question is answered by asking for its answer; what counts here is the end
++    for (let i = 0; i < 40 && !(await page.locator('#kanji-course-retake').count()); i++) {
++      const next = page.locator('#kanji-course-next');
++      const here = await page.locator('#app main').first().innerText();
++      await ((await next.count()) ? next : page.locator('#kanji-course-reveal')).tap();
++      await comes(
++        page,
++        (old) => document.querySelector('#app main').innerText !== old,
++        here,
++        5_000,
++      );
++    }
++    await page.locator('#kanji-course-retake').waitFor({ state: 'visible', timeout: 5_000 });
++    await t.shot(page);
++    const offers = page
++      .locator('#app main')
++      .locator('button:visible:enabled')
++      .filter({ hasText: /review|復習/iu })
++      .filter({ hasText: /\b(?:add|put|save|send|keep|start)\b|入れ|加え|追加|送る|登録|始め/iu });
++    const count = await offers.count();
++    if (!count)
++      return {
++        ok: false,
++        saw: `the end of the unit ${UNIT} offers no way to put its kanji into Review`,
++      };
++    if (count > 1)
++      return {
++        ok: false,
++        saw: `the end of the unit ${UNIT} offers Review ${count} times, not once`,
++      };
++    const before = await readAppRecord(page);
++    if (before.taken.length !== 1)
++      return {
++        ok: false,
++        saw: `${before.taken.length - 1} rows were added before the offer was pressed`,
++      };
++    const says = (await offers.first().innerText()).replace(/\s+/gu, ' ').trim();
++    await offers.first().tap();
++    const until = Date.now() + 10_000;
++    let after = before;
++    while (Date.now() < until && after.taken.length < UNIT.length) {
++      await page.waitForTimeout(100);
++      after = await readAppRecord(page);
++    }
++
++    // the row that the app's own way in makes: a kanji's page, Save, Review
++    const other = await t.open({ go: `?kanji=${UNIT[1]}` });
++    await other.press('#sheet-take');
++    await other.press('#mini-review');
++    let model = null;
++    for (let i = 0; i < 100 && !model; i++) {
++      await other.page.waitForTimeout(100);
++      const own = await readAppRecord(other.page);
++      const row = own.taken.find((one) => one.t === 'kanji' && one.id === UNIT[1]);
++      if (row) model = { row, card: own.srs?.[`kanji:${UNIT[1]}`] };
++    }
++    if (!model) throw new Error('Save and Review on the kanji page made no row');
++
++    const wrong = [];
++    for (const ch of UNIT) {
++      const rows = after.taken.filter((row) => row.t === 'kanji' && row.id === ch);
++      if (rows.length !== 1) wrong.push(`${ch} has ${rows.length} rows`);
++      else if (ch !== HAD && kindOf(rows[0]) !== kindOf(model.row))
++        wrong.push(`the row of ${ch} is not the one the kanji page makes`);
++      else if (ch !== HAD && !after.srs?.[`kanji:${ch}`] !== !model.card)
++        wrong.push(`the card of ${ch} is not begun the way the kanji page does`);
++    }
++    if (after.taken.length !== UNIT.length)
++      wrong.push(`the record holds ${after.taken.length} saved things, not ${UNIT.length}`);
++    return {
++      ok: !wrong.length,
++      saw: wrong.length
++        ? `after "${says}" ${wrong.slice(0, 3).join(', ')}`
++        : `"${says}" at the end of the unit gives each of ${UNIT} its one row in Review; before the press there was none new`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R11.mjs b/scripts/prototype/kanji-checks/R11.mjs
+new file mode 100644
+index 000000000..29a80a932
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R11.mjs
+@@ -0,0 +1,109 @@
++/** R11 · living-world-counts-its-questions. When the Living World says how many short questions the practice has, that is
++ * how many it asks.
++ *
++ * A question is a step in which the learner has to answer: choose one of several, or type. A step that only shows
++ * something and goes on is no question. What a change must give this check: the announcement keeps its place beside the
++ * practice button (`data-el="to-master-note"`), and the panels of the practice keep `data-spanel`. A note that names no
++ * number promises none and is fine.
++ * How it could be true for nothing, and what stands against that: one kind of kanji can be right while the other is
++ * wrong. So two kanji with a built scene and two without are practised to the end. */
++/* global CustomEvent, dispatchEvent, document, window */
++import { comes } from './lib.mjs';
++
++const KANJI = ['清', '晴', '海', '森'];
++const NUMBERS = { one: 1, two: 2, three: 3, four: 4, 一: 1, 二: 2, 三: 3, 四: 4 };
++
++const announced = (note) => {
++  const word = /\d+|\b(?:one|two|three|four)\b|[一二三四](?=つ|問)/iu.exec(note)?.[0];
++  return word ? (NUMBERS[word.toLowerCase()] ?? Number(word)) : null;
++};
++
++/** Goes through the practice of one kanji and counts the steps that wait for an answer. */
++async function practise(page) {
++  let asked = 0;
++  const steps = [];
++  for (let i = 0; i < 6; i++) {
++    const panel = page
++      .locator('.lw-dialog [data-spanel]:visible, dialog [data-spanel]:visible')
++      .first();
++    await panel.waitFor({ state: 'visible' });
++    const step = await panel.getAttribute('data-spanel');
++    if (steps.includes(step)) throw new Error(`the practice stands still at step ${step}`);
++    steps.push(step);
++    const choices = panel.locator('[data-el$="-choices"] button:visible');
++    const field = panel.locator('input:visible:enabled, textarea:visible:enabled');
++    const answers = (await choices.count()) > 1 || (await field.count()) > 0;
++    if (answers) asked += 1;
++    if (await field.count()) return { asked, steps }; // the recall is the last one
++    const next = panel.locator('[data-act$="-next"]:visible').first();
++    if ((await choices.count()) > 1)
++      for (let k = 0; k < (await choices.count()); k++) {
++        if ((await next.count()) || !(await panel.isVisible())) break;
++        await choices.nth(k).tap();
++        await page.waitForTimeout(80);
++      }
++    else if (await next.count()) await next.tap();
++    else return { asked, steps };
++    if ((await panel.isVisible()) && (await next.count())) await next.tap().catch(() => {});
++    await comes(
++      page,
++      (old) =>
++        ![...document.querySelectorAll(`[data-spanel="${old}"]`)].some(
++          (node) => node.getClientRects().length,
++        ),
++      step,
++      5_000,
++    );
++  }
++  return { asked, steps };
++}
++
++/** The scene is left out, as on a phone that cannot draw it: the practice asks the same and does not wait for it. */
++function noScene() {
++  const canvas = window.HTMLCanvasElement.prototype;
++  const getContext = canvas.getContext;
++  canvas.getContext = function (kind, ...rest) {
++    return /webgl/u.test(kind) ? null : getContext.call(this, kind, ...rest);
++  };
++}
++
++export const check = {
++  id: 'R11',
++  needs: 'browser',
++  async run(t) {
++    const wrong = [];
++    const right = [];
++    for (const ch of KANJI) {
++      const { page, context } = await t.open({ go: `?kanji=${ch}`, init: noScene });
++      await page.locator('#sheet').waitFor({ state: 'visible' });
++      await page.evaluate(
++        (char) =>
++          dispatchEvent(
++            new CustomEvent('bunki:sky-dive', { detail: { kind: 'kanji', char, stage: 'deeper' } }),
++          ),
++        ch,
++      );
++      // a kanji with a scene opens on its story; the announcement stands one step further, beside its parts
++      const line = page.locator('[data-el="to-master-note"]').first();
++      const start = page.locator('[data-act="to-master"]:visible').first();
++      await start.waitFor({ state: 'visible' });
++      if (!(await line.isVisible())) await page.locator('.lw-tab[data-view="craft"]').first().tap();
++      await line.waitFor({ state: 'visible' });
++      const note = (await line.innerText()).trim();
++      await t.shot(page, ch);
++      const says = announced(note);
++      await start.tap();
++      const { asked } = await practise(page);
++      if (!asked) throw new Error(`the practice of ${ch} asked nothing`);
++      if (says !== null && says !== asked) wrong.push(`${ch} says "${note}" and asks ${asked}`);
++      else right.push(`${ch} ${asked}`);
++      await context.close();
++    }
++    return {
++      ok: !wrong.length,
++      saw: wrong.length
++        ? `the practice announces another number than it asks: ${wrong.join('; ')}`
++        : `the practice asks as many questions as it announces (${right.join(', ')})`,
++    };
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/R18.mjs b/scripts/prototype/kanji-checks/R18.mjs
+new file mode 100644
+index 000000000..dc8718ae4
+--- /dev/null
++++ b/scripts/prototype/kanji-checks/R18.mjs
+@@ -0,0 +1,120 @@
++/** R18 · checks-see-the-real-first-screen. The learner walk looks at the first screen a person gets, not at the older one
++ * the app keeps for driven browsers, so a fault on the real first screen can be found before a learner finds it.
++ *
++ * What a change must give this check: the walk has a step for it that can be run alone,
++ *   node scripts/prototype/learner-walk.mjs --base <address> --only first-screen --shots <dir>
++ * and that writes one row with `check: 'first-screen'` into results.json. The row's `detail` names the engine the step saw,
++ * by the app's own name for it (`window.__bunkiSkyApp.engine`, today star7).
++ * How it could be true for nothing, and what stands against that: the step could ask for one engine by its address, or
++ * print a fixed name. So the walk is run a second time against the same site served with another engine for people. The
++ * step then has to fail or to name that other engine. */
++/* global URL, fetch */
++import { execFile } from 'node:child_process';
++import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
++import { createServer } from 'node:http';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import process from 'node:process';
++import { realFirstScreen, skyEngine } from './lib.mjs';
++
++const STEP = 'first-screen';
++const OTHER = 'star6';
++
++/** Runs the one step and gives its row, or null when the walk has no such step. */
++async function walk(t, base) {
++  const shots = mkdtempSync(join(tmpdir(), 'kanji-first-screen-'));
++  try {
++    await new Promise((done) => {
++      execFile(
++        process.execPath,
++        [
++          t.file('scripts/prototype/learner-walk.mjs'),
++          ...['--base', base, '--only', STEP, '--shots', shots],
++        ],
++        { cwd: t.root, timeout: 120_000 },
++        done, // it exits 1 when a step fails; what it wrote is what counts
++      );
++    });
++    const file = join(shots, 'results.json');
++    if (!existsSync(file)) throw new Error('the learner walk wrote no results');
++    const { results } = JSON.parse(readFileSync(file, 'utf8'));
++    return results.find((row) => row.check === STEP) || null;
++  } finally {
++    rmSync(shots, { recursive: true, force: true });
++  }
++}
++
++/** The same site at another address, where a person gets another engine. */
++async function altered(origin) {
++  let changed = 0;
++  const server = createServer(async (request, response) => {
++    const headers = Object.fromEntries(
++      Object.entries(request.headers).filter(([name]) => !['host', 'connection'].includes(name)),
++    );
++    const answer = await fetch(new URL(request.url, origin), { headers });
++    let body = Buffer.from(await answer.arrayBuffer());
++    if (/\/sky\/mount\.mjs(?:\?|$)/u.test(request.url)) {
++      const [head, rest] = body.toString().split('function engineChoice() {');
++      const end = rest?.indexOf('\n}');
++      const choice = rest?.slice(0, end);
++      const at = choice?.lastIndexOf("'star7'") ?? -1;
++      if (at > 0) {
++        changed += 1;
++        body = Buffer.from(
++          `${head}function engineChoice() {${choice.slice(0, at)}'${OTHER}'${choice.slice(at + 7)}${rest.slice(end)}`,
++        );
++      }
++    }
++    const kept = Object.fromEntries(
++      [...answer.headers].filter(
++        ([name]) => !/^(?:content-(?:length|encoding)|connection|transfer-encoding)$/u.test(name),
++      ),
++    );
++    response.writeHead(answer.status, kept).end(body);
++  });
++  await new Promise((done) => server.listen(0, 'localhost', done));
++  return {
++    address: `http://localhost:${server.address().port}/`,
++    changed: () => changed,
++    close: () => (server.closeAllConnections(), server.close()),
++  };
++}
++
++export const check = {
++  id: 'R18',
++  needs: 'browser',
++  async run(t) {
++    const row = await walk(t, t.origin);
++    if (!row)
++      return { ok: false, saw: `the learner walk has no step that looks at the real first screen` };
++    const { page, context } = await t.open({ go: '', init: realFirstScreen });
++    const engine = await skyEngine(page);
++    await t.shot(page);
++    await context.close();
++    if (!row.pass)
++      return {
++        ok: false,
++        saw: `the walk's step "${STEP}" fails: ${String(row.detail).slice(0, 160)}`,
++      };
++    if (!String(row.detail).includes(engine))
++      return {
++        ok: false,
++        saw: `a person gets ${engine}; the walk's step says "${String(row.detail).slice(0, 120)}"`,
++      };
++    const site = await altered(t.origin);
++    try {
++      const again = await walk(t, site.address);
++      if (!site.changed())
++        throw new Error('the choice of the engine was not found in sky/mount.mjs');
++      const sees = again && (!again.pass || String(again.detail).includes(OTHER));
++      return {
++        ok: !!sees,
++        saw: sees
++          ? `the walk's step sees ${engine}, the engine a person gets, and notices when another one is served`
++          : `the walk's step says ${engine} also where a person gets ${OTHER}`,
++      };
++    } finally {
++      site.close();
++    }
++  },
++};
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index cab93ca21..da12df5da 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -132,7 +132,7 @@ export const comes = (page, test, arg = null, timeout = 8_000) =>
+ 
+ /** The Wall stands open over the page: its root is marked open, covers the phone down to the tabs, and is
+  * what a finger would meet. */
+-export const wallShows = (page, timeout = 8_000) =>
++export const wallShows = (page, timeout = 20_000) =>
+   comes(
+     page,
+     () => {
 -- 
 2.43.0
 

@@ -1,47 +1,40 @@
-diff --git a/tools/test-kanji-course-hooks.mjs b/tools/test-kanji-course-hooks.mjs
-index ff696c213..445db8ec9 100644
---- a/tools/test-kanji-course-hooks.mjs
-+++ b/tools/test-kanji-course-hooks.mjs
-@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
- import { readFileSync } from 'node:fs';
- import { test } from 'node:test';
- import { setImmediate } from 'node:timers';
--import { URL } from 'node:url';
-+import { fileURLToPath, URL } from 'node:url';
- import vm from 'node:vm';
- import ts from 'typescript';
- import { createCaller } from '../prototypes/corridor/review-caller.mjs';
-@@ -23,9 +23,12 @@ import {
-   corridorSandbox,
-   liftCorridor,
- } from '../prototypes/corridor/tools/srs-hooks-corridor-layer.mjs';
-+import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
-+import { fixtureSource } from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
- 
- const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
--const source = read('../prototypes/corridor/corridor.js');
-+// The corridor as it is loaded: corridor.js and the modules it imports, each function from the file it lives in.
-+const source = fixtureSource(fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)));
- const courseSource = read('../prototypes/corridor/kanji-course.js');
- const pinSource = read('../prototypes/corridor/data/fsrs-pin.json');
- const pin = JSON.parse(pinSource);
-@@ -137,6 +140,11 @@ class Element {
-       disabled: false,
-       isConnected: true,
-     });
-+    this.classList = {
-+      add: (name) => {
-+        this.className = `${this.className} ${name}`.trim();
-+      },
-+    };
-   }
-   append(...children) {
-     this.children.push(...children);
-@@ -203,6 +211,7 @@ function harness({ learner = record() } = {}) {
-     el: (tag, cls, text) => new Element(tag, cls, text),
-     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
-     tx: (_ja, en) => en,
-+    shownAttribution,
-     document: {
-       getElementById: (id) => descendants(main).find((element) => element.id === id) || null,
-     },
+diff --git a/prototypes/corridor/tools/verify-skip-symbols.mjs b/prototypes/corridor/tools/verify-skip-symbols.mjs
+index 7e6134ff1..f96873dc1 100644
+--- a/prototypes/corridor/tools/verify-skip-symbols.mjs
++++ b/prototypes/corridor/tools/verify-skip-symbols.mjs
+@@ -3,8 +3,8 @@
+  * in a darker color" · "is it traditional skip methodology? seems confusing").
+  *
+  * Open the search room, type the code 1-3-8 so the wheel opens, and ASSERT on
+- * computed styles and DOM: every pattern mark's edge is ≥2px in the world's ink
+- * token; the fourth column carries data-role="filter" with a label that says
++ * computed styles and DOM: every pattern mark's edge is ≥2px in the ink of the
++ * page the wheel stands on, the colour the learner reads its words in; the fourth column carries data-role="filter" with a label that says
+  * it is not part of the code.
+  *
+  * Claim boundary: proves the marks' rendered edge and the filter's labelling
+@@ -51,7 +51,8 @@ await page.fill('#nav-search-input', '1-3-8');
+ await page.waitForSelector('#skip-wheel-search-0', { timeout: 30000 });
+ await page.waitForTimeout(500);
+ const probe = await page.evaluate(`(() => {
+-  const cs = getComputedStyle(document.documentElement);
++  // Since the rooms have an ink of their own (--color-ink), the root's ink is not the one on the page.
++  const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('.skip-ui'));
+   const norm = (c) => c.replace(/\\s/g, '');
+   const rgb = (hex) => { hex = hex.trim(); if (!hex.startsWith('#')) return norm(hex); const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1); return 'rgb(' + parseInt(h.slice(0,2),16) + ',' + parseInt(h.slice(2,4),16) + ',' + parseInt(h.slice(4,6),16) + ')'; };
+   const ink = rgb(cs.getPropertyValue('--ink'));
+@@ -62,10 +63,13 @@ const probe = await page.evaluate(`(() => {
+   });
+   const col = document.querySelectorAll('.skip-wheel-column')[3];
+   const label = col ? (col.querySelector('.skip-wheel-label')?.textContent || '') : '';
+-  return { ink, marks, filterRole: col ? col.dataset.role : null, filterClass: col ? col.className : null, label };
++  const heading = document.querySelector('.skip-title h2');
++  return { ink, textInk: norm(cs.color), headingInk: heading ? norm(getComputedStyle(heading).color) : null, marks, filterRole: col ? col.dataset.role : null, filterClass: col ? col.className : null, label };
+ })()`);
+ receipt.probe = probe;
+ if (!probe.marks.length) failures.push('no pattern marks found in the wheel');
++if (probe.textInk !== probe.ink) failures.push(`the words beside the wheel are ${probe.textInk}, not the ink ${probe.ink}`);
++if (probe.headingInk !== probe.ink) failures.push(`the heading above the wheel is ${probe.headingInk}, not the ink ${probe.ink}`);
+ for (const m of probe.marks) {
+   const edges = m.edges.length ? m.edges : [{ width: m.ownBorder, color: m.ownColor }];
+   for (const e of edges) {

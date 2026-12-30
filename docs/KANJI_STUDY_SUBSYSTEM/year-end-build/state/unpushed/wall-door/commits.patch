@@ -1,0 +1,53 @@
+From a484285a7c9f19850c48073ed3e0f1ba50e1ee42 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:27:49 +0000
+Subject: [PATCH] test(kanji): the Wall's row in the menu is held from now on
+
+The new test file stands on the roster of the required check, and the row D01 of the kanji scoreboard has its paper row:
+where the learner meets it, what it reads, that a visit writes nothing, and which tests hold it.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/D01.json | 8 ++++++++
+ scripts/ci/framework-rosters.json                       | 2 ++
+ 2 files changed, 10 insertions(+)
+ create mode 100644 docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/D01.json
+
+diff --git a/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/D01.json b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/D01.json
+new file mode 100644
+index 000000000..157ccd674
+--- /dev/null
++++ b/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/D01.json
+@@ -0,0 +1,8 @@
++{
++  "row": "D01",
++  "surface": "Bunki's own menu, on every screen that has it: the row 'The Kanji Wall' (漢字一覧表) stands there always, no longer on one first screen only.",
++  "data": "The Wall's own kanji, as before: the app's kanji and word files and sky/star7/wall.json, all loaded only when the row is pressed. No data file changed.",
++  "action": "Open the menu, press the row, look at the Wall; its way out, Escape or the phone's Back leads back to the screen the menu was opened on.",
++  "record": "Nothing is written. Everything the page stores (13 entries, the study database included) was read before and after a visit and was the same.",
++  "test": "tools/kanji-wall-door.test.mjs, prototypes/corridor/tools/gate-everywhere.test.mjs and tools/back-one-step.test.mjs"
++}
+diff --git a/scripts/ci/framework-rosters.json b/scripts/ci/framework-rosters.json
+index 6da0450c7..343133100 100644
+--- a/scripts/ci/framework-rosters.json
++++ b/scripts/ci/framework-rosters.json
+@@ -216,6 +216,7 @@
+         "tools/kanji-example-words.test.mjs",
+         "tools/kanji-in-word.test.mjs",
+         "tools/kanji-sounds.test.mjs",
++        "tools/kanji-wall-door.test.mjs",
+         "tools/kanji-world-builder-label.test.mjs",
+         "tools/kodansha-map.test.mjs",
+         "tools/kotoba-deck-ids.test.mjs",
+@@ -663,6 +664,7 @@
+         "tools/kanji-example-words.test.mjs",
+         "tools/kanji-in-word.test.mjs",
+         "tools/kanji-sounds.test.mjs",
++        "tools/kanji-wall-door.test.mjs",
+         "tools/kanji-world-builder-label.test.mjs",
+         "tools/kodansha-map.test.mjs",
+         "tools/kotoba-deck-ids.test.mjs",
+-- 
+2.43.0
+
