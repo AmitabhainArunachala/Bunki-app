@@ -340,6 +340,41 @@ describe('the kanji Wall over a screen of Bunki', () => {
     expect(await under()).toMatch(/grade/u); // in sight again, it can be reached again
     await page.context().close();
   }, 60_000);
+
+  it('one tap opens the kanji under the finger and presses nothing of its panel', async () => {
+    const { page, errors } = await open({ go: '?room=dojo' });
+    // on a phone of this size "+ Start Review" comes to stand where kanji of the sheet were
+    await page.setViewportSize({ width: 430, height: 932 });
+    await openWall(page);
+    const panel = '#bunki-poster-root [data-el="detail"]';
+    const close = () => page.locator(`${panel} [data-act="close-detail"]`).tap();
+    await page.evaluate(() => window.__BUNKI_POSTER__.showDetail('庫'));
+    const start = await page.locator(`${panel} [data-act="start-review"]`).boundingBox();
+    await close();
+    await page.evaluate((inside) => {
+      window.__pressed = [];
+      const note = ({ target }) =>
+        target.closest(inside) && window.__pressed.push(target.outerHTML);
+      window.addEventListener('click', note, true);
+    }, panel);
+    let opened = 0;
+    for (let across = 6; across < start.width; across += 9) {
+      await page.locator('#bunki-poster-root [data-el="search"]').focus();
+      await page.touchscreen.tap(start.x + across, start.y + 10);
+      await page.waitForTimeout(400); // the click of a tap comes after it
+      expect(await page.evaluate(() => window.__pressed)).toEqual([]);
+      // a tap beside a field takes the phone's keyboard away
+      expect(await page.evaluate(() => document.activeElement.nodeName)).not.toBe('INPUT');
+      if (!(await page.locator(panel).isVisible())) continue;
+      opened += 1;
+      await close();
+      await page.evaluate(() => (window.__pressed.length = 0));
+    }
+    expect(opened).toBeGreaterThan(3);
+    expect((await readAppRecord(page)).taken).toEqual([]);
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 60_000);
 });
 
 describe('the door itself, with stand-ins for the Wall and the screen', () => {
