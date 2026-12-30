@@ -6,21 +6,21 @@
       "name": "ground-required-check-green",
       "state": "true",
       "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "G02",
       "name": "scoreboard-runs",
       "state": "true",
       "proof": "on a stand-in with 3 false rows the runner printed 3 lines and ended with 0; all 55 rows of the run have a check",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "G03",
       "name": "walls-hold-per-change",
       "state": "true",
-      "proof": "all 4 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success · #398: corridor.js 0 lines, 0 bytes; walls success · #402: corridor.js 0 lines, 0 bytes; walls success",
-      "commit": "558760150"
+      "proof": "all 7 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success · #398: corridor.js 0 lines, 0 bytes; walls success · #402: corridor.js 0 lines, 0 bytes; walls success · #405: corridor.js 0 lines, 0 bytes; walls success · #408: corridor.js 0 lines, 0 bytes; walls success · #412: corridor.js 0 lines, 0 bytes; walls success",
+      "commit": "26480da04"
     },
     {
       "id": "G04",
@@ -32,9 +32,9 @@
     {
       "id": "R18",
       "name": "checks-see-the-real-first-screen",
-      "state": "false",
-      "proof": "the learner walk has no step that looks at the real first screen",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "the walk's step sees star7, the engine a person gets, and notices when another one is served",
+      "commit": "26480da04"
     },
     {
       "id": "D01",
@@ -60,9 +60,9 @@
     {
       "id": "D04",
       "name": "seal-clear-of-report-button",
-      "state": "false",
-      "proof": "on the first screen (star7) the Wall seal is 50x48, the report button 44x44; they share 44x38",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "on the first screen (star7) the Wall seal is 50x48, the report button 44x44; they stand apart",
+      "commit": "26480da04"
     },
     {
       "id": "V01",
@@ -88,30 +88,30 @@
     {
       "id": "R03",
       "name": "atelier-accepts-reading-behind-a-mark",
-      "state": "false",
-      "proof": "13 of the 13 marked words refuse their plain reading: ～円 for えん, ～側 for がわ, ～冊 for さつ, 何～ for なん and 9 more",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 17 marked words asked for 52 kanji take their plain reading, and a wrong one is refused",
+      "commit": "26480da04"
     },
     {
       "id": "R04",
       "name": "atelier-names-the-true-level",
-      "state": "false",
-      "proof": "36 of 39 kanji: 万 (9級) is called 10級, 東 (9級) is called 10級, 黒 (9級) is called 10級, 丁 (8級) is called 10級 and 32 more; 万 is marked strict 10級, 並 is marked strict 10級, 並ぶ is marked strict 10級 and 2 more",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "39 kanji of 12 levels and of none are each called by their own level; the marks stay under atelier-10kyu-v1",
+      "commit": "26480da04"
     },
     {
       "id": "R05a",
       "name": "drill-prompt-hides-the-answer",
       "state": "true",
       "proof": "none of the questions for 5766 kanji, in English and in Japanese, holds its answer",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "R05b",
       "name": "drill-miss-stays-a-miss",
       "state": "true",
       "proof": "3 missed answers of 6 are kept as missed, the others as right, and the 8 review cards are as they were",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "R06",
@@ -125,7 +125,7 @@
       "name": "level-lists-are-honest",
       "state": "true",
       "proof": "all 20 lists of kanji have something in them and show as many kanji as they promise",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "R08",
@@ -160,7 +160,7 @@
       "name": "living-world-counts-its-questions",
       "state": "true",
       "proof": "the practice asks as many questions as it announces (清 2, 晴 2, 海 1, 森 1)",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "R12a",
@@ -216,14 +216,14 @@
       "name": "twelve-passing-scripts-on-the-required-check",
       "state": "true",
       "proof": "all 12 scripts run in the required check with 135 cases; they pass, none skipped",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "T02",
       "name": "two-plain-verifiers-on-the-required-check",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "T03",
@@ -237,7 +237,7 @@
       "name": "quest-verifiers-run",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "P01",
@@ -307,7 +307,7 @@
       "name": "one-scheduler-untouched",
       "state": "true",
       "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
-      "commit": "558760150"
+      "commit": "26480da04"
     },
     {
       "id": "L01",
@@ -326,9 +326,9 @@
     {
       "id": "L03",
       "name": "marks-stay-here-line",
-      "state": "false",
-      "proof": "no sentence in Japanese says where the marks are kept; no sentence in English says where the marks are kept",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "“Your practice marks are kept only on this device.” and 「練習の印は、この端末にだけ残ります。」, and it is so",
+      "commit": "26480da04"
     },
     {
       "id": "L04",
