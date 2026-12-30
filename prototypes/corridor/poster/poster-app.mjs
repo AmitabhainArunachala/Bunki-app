@@ -358,7 +358,7 @@ export async function mountKanjiPoster(host) {
           </div>
 
           <div class="kp-menu-wrap">
-            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="${document.body.classList.contains('ui-bi') ? 'Switch dictionary scope' : '検索範囲を切り替え'}">${document.body.classList.contains('ui-bi') ? 'Scope' : '範囲'} ▾</button>
+            <button type="button" class="kp-btn" data-pop="scope" data-el="btn-ext" title="${document.body.classList.contains('ui-bi') ? 'Switch dictionary scope' : '表示する漢字の範囲を切り替え'}">${document.body.classList.contains('ui-bi') ? 'Scope' : '範囲'} ▾</button>
             <div class="kp-pop is-hidden" data-el="pop-scope"></div>
           </div>
 
@@ -438,7 +438,7 @@ export async function mountKanjiPoster(host) {
               <div class="kp-stroke-ctrls">
                 <button type="button" class="kp-stroke-btn" data-act="replay-strokes" aria-label="Replay strokes" title="Replay strokes">▶</button>
                 <button type="button" class="kp-stroke-btn" data-act="toggle-stroke-nums" data-el="btn-snums" aria-label="Stroke numbers" title="Show stroke numbers">#</button>
-                <button type="button" class="kp-stroke-btn is-brush" data-act="open-brush" aria-label="Brush studio" title="Brush studio">筆</button>
+                <button type="button" class="kp-stroke-btn is-brush" data-act="open-brush" aria-label="See the stroke order" title="See the stroke order">筆</button>
               </div>
             </div>
             <div class="kp-d-meta">
@@ -486,7 +486,7 @@ export async function mountKanjiPoster(host) {
           </button>
           <button type="button" class="kp-cta-main" data-act="open-living" data-el="btn-living">Step inside · Living World →</button>
           <button type="button" class="kp-cta-brush" data-act="open-brush" data-el="btn-brush">
-            <span lang="ja">筆</span><span>Quiet Writing Room (Brush Studio) →</span>
+            <span lang="ja">筆</span><span>See the stroke order →</span>
           </button>
           <div class="kp-cta-row">
             <button type="button" class="kp-cta-sec" data-act="open-in-sky">宙 Open in Sky</button>
@@ -592,7 +592,7 @@ export async function mountKanjiPoster(host) {
     ['.kp-minimap-wrap', 'title', '押すか動かすと、見る場所が変わります'],
     ['[data-el="detail"]', 'aria-label', '漢字の詳細'],
     ['[data-el="stroke-box"]', 'title', '押すと筆順をもう一度見られます'],
-    ['[data-el="btn-brush"] > :last-child', 'text', '静かに筆で書く →'],
+    ['[data-el="btn-brush"] > :last-child', 'text', '筆順を見る →'],
     ['[data-act="open-in-sky"]', 'text', '宙で開く'],
     ['[data-el="sec-idioms"] .kp-sec-title', 'text', '四字熟語'],
     ['[data-el="sec-words"] .kp-sec-title', 'text', 'この漢字を使うことば'],
@@ -1010,7 +1010,7 @@ export async function mountKanjiPoster(host) {
     if (typeof openEntry !== 'function') {
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry is unavailable here. The wall is unchanged.'
-        : 'この入口はここでは開けません。壁はそのままです。');
+        : 'この項目はここでは開けません。一覧表はそのままです。');
       return false;
     }
     const snap = makeWallSnapshot();
@@ -1023,7 +1023,7 @@ export async function mountKanjiPoster(host) {
     if (result === false) {
       setSkyStatus(document.body.classList.contains('ui-bi')
         ? 'This entry could not open. The wall is unchanged.'
-        : 'この入口を開けませんでした。壁はそのままです。');
+        : 'この項目を開けませんでした。一覧表はそのままです。');
       return false;
     }
     state.returnSnapshot = snap;
@@ -1156,7 +1156,7 @@ export async function mountKanjiPoster(host) {
     const api = state.homeView === 'drift' ? window.__SKY__ : null;
     const openFn = kind === 'word' ? api?.openWord : api?.openKanji;
     if (typeof openFn !== 'function') {
-      setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。壁はそのままです。');
+      setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。一覧表はそのままです。');
       return false;
     }
     const visit = { done: false, accepted: false, kind };
@@ -1191,7 +1191,7 @@ export async function mountKanjiPoster(host) {
       return true;
     }
     if (state.skyVisit === visit) state.skyVisit = null;
-    setSkyStatus(english ? 'Sky did not accept this visit. The wall is unchanged.' : '宙はこの遷移を受け付けませんでした。壁はそのままです。');
+    setSkyStatus(english ? 'Sky did not accept this visit. The wall is unchanged.' : '宙を開けませんでした。一覧表はそのままです。');
     return false;
   }
 
@@ -1577,7 +1577,7 @@ export async function mountKanjiPoster(host) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `kp-pop-item${isActiveFilter('jlpt', jm.id) ? ' is-active' : ''}`;
-        b.title = said('Estimated JLPT kanji grouping (no official JLPT kanji list published since 2010)', '推定の級です（2010年以降、公式の漢字リストはありません）');
+        b.title = said('Estimated JLPT kanji grouping (no official JLPT kanji list published since 2010)', '推定のレベルです（2010年以降、公式の漢字リストはありません）');
         b.innerHTML = `<span>${named(jm)}</span><span class="kp-pop-cnt">${cnt}</span>`;
         b.addEventListener('click', () => { toggleFilter({ type: 'jlpt', value: jm.id, label: jm.label }); closeAllPops(); });
         jGrid.append(b);
@@ -1591,7 +1591,7 @@ export async function mountKanjiPoster(host) {
       wrap.append(jGrid);
       const jNote = document.createElement('div');
       jNote.className = 'kp-disclosure-note';
-      jNote.textContent = said('JLPT N5–N1 tiers are estimated from vocabulary coverage (no official JLPT kanji list since 2010).', 'JLPTの級は語彙から推定したものです（2010年以降、公式の漢字リストはありません）。');
+      jNote.textContent = said('JLPT N5–N1 tiers are estimated from vocabulary coverage (no official JLPT kanji list since 2010).', 'JLPTのレベルは語彙から推定したものです（2010年以降、公式の漢字リストはありません）。');
       wrap.append(jNote);
       body.append(wrap);
     } else if (state.filterTab === 'kkld') {
@@ -2316,7 +2316,7 @@ export async function mountKanjiPoster(host) {
     intro.className = 'kp-rk-intro';
     intro.textContent = english
       ? 'Hue shows the radical group. Wall rank and review enrollment change emphasis.'
-      : '色は部首のまとまりを示します。壁内の順位と復習の登録が強調を変えます。';
+      : '色は部首のまとまりを示します。順位と、復習に入っているかどうかで、目立ち方が変わります。';
     body.append(intro);
     for (const realm of RADICAL_REALMS) {
       const row = document.createElement('div');
@@ -2377,7 +2377,7 @@ export async function mountKanjiPoster(host) {
       const fseg = document.createElement('div');
       fseg.className = 'kp-seg';
       fseg.innerHTML = `
-        <button type="button" class="kp-seg-btn${state.filterMode === 'isolate' ? ' is-active' : ''}" data-fmode="isolate" style="height:24px;padding:0 7px;font-size:10.5px">${said('Isolate', 'この字だけ')}</button>
+        <button type="button" class="kp-seg-btn${state.filterMode === 'isolate' ? ' is-active' : ''}" data-fmode="isolate" style="height:24px;padding:0 7px;font-size:10.5px">${said('Isolate', '該当する字だけ')}</button>
         <button type="button" class="kp-seg-btn${state.filterMode === 'highlight' ? ' is-active' : ''}" data-fmode="highlight" style="height:24px;padding:0 7px;font-size:10.5px">${said('In Place', '一覧の中で')}</button>
       `;
       chipsBox.append(fseg);
@@ -2401,7 +2401,7 @@ export async function mountKanjiPoster(host) {
         drillBtn.type = 'button';
         drillBtn.className = 'kp-drill-btn';
         drillBtn.textContent = said('Drill Slice ▶', '読みの練習 ▶');
-        drillBtn.title = said('Practice-only reading flash drill across these matching kanji', 'この字の読みを練習します。復習の予定は変わりません');
+        drillBtn.title = said('Practice-only reading flash drill across these matching kanji', '絞り込んだ字の読みを練習します。復習の予定は変わりません');
         drillBtn.addEventListener('click', () => startSliceDrill(matched));
         sbar.append(drillBtn);
 
@@ -2607,7 +2607,7 @@ export async function mountKanjiPoster(host) {
             `).join('')}
           </div>
           ${(state.relationLens === 'sound' && family) || state.relationLens === 'radical' ? `
-            <button type="button" class="kp-btn" data-gt="filter-wall">${said('Isolate on Wall →', 'この字だけを一覧で →')}</button>
+            <button type="button" class="kp-btn" data-gt="filter-wall">${said('Isolate on Wall →', 'これらの字だけを一覧で →')}</button>
           ` : ''}
         </div>
 
@@ -2836,10 +2836,10 @@ export async function mountKanjiPoster(host) {
         gBtn.className = `kp-rel-btn kp-gather-btn${state.elevated ? ' is-active' : ''}`;
         gBtn.dataset.actGather = '1';
         gBtn.title = state.elevated
-          ? (english ? 'Settle the floating kanji back onto the wall (G)' : '浮かんだ漢字を壁に戻す (G)')
+          ? (english ? 'Settle the floating kanji back onto the wall (G)' : '浮かんだ漢字を一覧表に戻す (G)')
           : (english ? 'Lift connected kanji above the wall (G)' : 'つながる漢字を浮かせる (G)');
         gBtn.innerHTML = state.elevated
-          ? `<span>↓ ${english ? 'Flat on Wall' : '壁に戻す'}</span>`
+          ? `<span>↓ ${english ? 'Flat on Wall' : '一覧表に戻す'}</span>`
           : `<span>↑ ${english ? 'Lift Together' : '浮かせる'} (${activeRelCount + 1})</span>`;
         gBtn.addEventListener('click', () => {
           canvasEngine.setElevated(!state.elevated);
@@ -2896,7 +2896,7 @@ export async function mountKanjiPoster(host) {
     const scope = effectiveScope();
     const scopeText = scopeLabel(scope, pool.length, english);
     extBtn.textContent = `${scopeText} ▾`;
-    extBtn.title = english ? `Switch dictionary scope · ${scopeText}` : `検索範囲を切り替え · ${scopeText}`;
+    extBtn.title = english ? `Switch dictionary scope · ${scopeText}` : `表示する漢字の範囲を切り替え · ${scopeText}`;
     extBtn.classList.toggle('is-active', scope !== 'joyo');
 
     const filterBtn = el('btn-filter');
@@ -2912,7 +2912,10 @@ export async function mountKanjiPoster(host) {
     if (!renderList.length) {
       emptyEl.classList.remove('is-hidden');
       el('empty-sub').textContent = state.filters.some((f) => f.type === 'srs')
-        ? said('Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them illuminate here.', '漢字を開いて復習に入れると、ここに出ます。')
+        ? said('Open any kanji and tap “Add / Quiz SRS” or save words in Bunki to see them illuminate here.', {
+          wordSeen: '学んだことばに出てくる漢字が、ここに並びます。',
+          practiced: '練習した漢字が、ここに並びます。',
+        }[state.filters.find((f) => f.type === 'srs').value] ?? '漢字を開いて復習に入れると、ここに出ます。')
         : said('Try removing one of your stacked filters to widen the broadsheet.', '絞り込みを一つ外すと、漢字が増えます。');
     } else {
       emptyEl.classList.add('is-hidden');
@@ -3101,7 +3104,7 @@ export async function mountKanjiPoster(host) {
     };
     setActLabel('replay-strokes', english ? 'Replay strokes' : '筆順を再生', english ? 'Replay stroke order' : '筆順を再生');
     setActLabel('toggle-stroke-nums', english ? 'Stroke numbers' : '筆順の番号');
-    setActLabel('open-brush', english ? 'Brush studio' : '筆で書く', english ? 'Brush studio' : '筆で書く');
+    setActLabel('open-brush', said('See the stroke order', '筆順を見る'), said('See the stroke order', '筆順を見る'));
     setActLabel('close-detail', english ? 'Close detail' : '詳細を閉じる', english ? 'Close detail' : '詳細を閉じる');
     syncStrokeNumBtn();
 
@@ -3191,7 +3194,7 @@ export async function mountKanjiPoster(host) {
       sBtn.className = 'kp-chip-btn is-sound';
       sBtn.title = english
         ? `Open the shared-part, listed on-reading lens for ${it.char}`
-        : `${it.char} の共通部品と音読みのレンズを開く`;
+        : `「${it.char}」と部品や音読みが同じ漢字を見る`;
       const sK = document.createElement('span');
       sK.className = 'kp-chip-k';
       sK.lang = 'ja';
@@ -3894,7 +3897,7 @@ export async function mountKanjiPoster(host) {
       const english = document.body.classList.contains('ui-bi');
       empty.textContent = english
         ? `Press Enter to filter wall for “${q}”`
-        : `「${q}」で壁を絞り込むには Enter`;
+        : `「${q}」で一覧表を絞り込むには Enter`;
       acBox.append(empty);
       acBox.classList.remove('is-hidden');
       return;

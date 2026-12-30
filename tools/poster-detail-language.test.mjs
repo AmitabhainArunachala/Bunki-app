@@ -183,7 +183,11 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
       [{ type: 'srs', value: 'frontier' }, '次のおすすめ'],
       [{ type: 'part', value: '青' }, '「青」を含む漢字'],
       [{ type: 'text', value: 'みず', label: '"みず"' }, '「みず」'],
-      [{ type: 'skip', value: '1-5', label: 'SKIP 1-5 (⿰)' }, 'SKIP 1-5 (⿰)'],
+      [
+        { type: 'skip', value: '1-5-5', label: 'SKIP 1-5-5 (⿰ Left–Right)' },
+        'SKIP 1-5-5（⿰ 左右）',
+      ],
+      [{ type: 'skip', value: '3', label: 'SKIP 3 (⿴)' }, 'SKIP 3（⿴ 囲み）'],
     ])
       assert.equal(name(filter), ja);
   });
@@ -198,6 +202,39 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
           assert.ok(!isEnglish(text), `${id}: ${text}`);
         assert.ok(group.titleJa, `${id}: ${group.title}`);
       }
+    }
+  });
+
+  test('the two doors to the room that shows the strokes are named for what it shows, in both languages', () => {
+    try {
+      for (const [lang, name] of [
+        ['en', 'See the stroke order'],
+        ['ja', '筆順を見る'],
+      ]) {
+        document.body.classList.toggle('ui-bi', lang === 'en');
+        wall.showDetail('文');
+        const door = act('open-brush');
+        assert.equal(door.getAttribute('aria-label'), name);
+        assert.equal(door.title, name);
+      }
+    } finally {
+      document.body.classList.add('ui-bi');
+    }
+  });
+
+  test('a group with nothing in it says in Japanese what would stand there', () => {
+    const says = (value) => {
+      wall.setFilter({ type: 'srs', value, label: value });
+      return el('empty-sub').textContent;
+    };
+    try {
+      document.body.classList.remove('ui-bi');
+      assert.match(says('wordSeen'), /^学んだことばに出てくる漢字が/u);
+      assert.match(says('practiced'), /^練習した漢字が/u);
+      assert.match(says('due'), /^漢字を開いて復習に入れると/u);
+    } finally {
+      document.body.classList.add('ui-bi');
+      wall.clearFilters();
     }
   });
 }

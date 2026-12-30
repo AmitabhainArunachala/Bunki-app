@@ -129,7 +129,7 @@ export function kangxiStrokes(num) {
 export const SRS_TIERS = [
   { id: 'due',      label: 'Due Now',        short: 'Due',      color: '#b83b2a', darkColor: '#f07160', desc: 'Enrolled kanji due for review (朱点 Shuten stamp)', labelJa: '復習の時期', shortJa: '復習', descJa: '復習の時期が来た漢字' },
   { id: 'learning', label: 'Learning',       short: 'Learning', color: '#b88b2e', darkColor: '#e3be68', desc: 'Enrolled kanji in early Maki-e gold stage', labelJa: '学習中', shortJa: '学習中', descJa: '復習を始めたばかりの漢字' },
-  { id: 'growing',  label: 'Growing',        short: 'Growing',  color: '#a37114', darkColor: '#ebb952', desc: 'Enrolled kanji building multi-day stability', labelJa: '定着中', shortJa: '定着中', descJa: '復習の間隔が数日に延びた漢字' },
+  { id: 'growing',  label: 'Growing',        short: 'Growing',  color: '#a37114', darkColor: '#ebb952', desc: 'Enrolled kanji building multi-day stability', labelJa: '定着中', shortJa: '定着中', descJa: '復習の間隔が4日以上21日未満の漢字' },
   { id: 'mastered', label: 'Strong',         short: 'Strong',   color: '#885808', darkColor: '#f6d272', desc: 'Enrolled kanji with high FSRS confidence (≥ 21d)', labelJa: '定着', shortJa: '定着', descJa: '復習の間隔が21日以上の漢字' },
   { id: 'frontier', label: 'Suggested Next', short: 'Next',     color: '#0f7a80', darkColor: '#4ad8de', desc: '1 step away via sound, compound, or radical (0% fill)', labelJa: '次のおすすめ', shortJa: '次', descJa: '音・熟語・部首で、復習中の漢字とつながる漢字' },
   { id: 'unseen',   label: 'Unexplored',     short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Further out on the horizon (pale tan-boku ink)', labelJa: 'まだ見ていない', shortJa: '未学習', descJa: 'これから出会う漢字' },
@@ -160,7 +160,7 @@ export const ORDER_MODES = [
   { id: 'freq',     label: 'Real Frequency',   ja: '出現頻度', desc: 'Most-read everyday kanji first', labelJa: '出現頻度順', descJa: 'よく使う漢字から' },
   { id: 'phonetic', label: 'Shared Readings',  ja: '共通音',   desc: 'Kanji sharing a written part and listed on-readings', labelJa: '音の共通部品', descJa: '同じ部品と音読みを持つ漢字ごと' },
   { id: 'shape',    label: 'Structural Shape', ja: 'SKIP 形',  desc: 'Left–Right, Top–Bottom, Enclosure, Solid', labelJa: '字の形', descJa: '左右・上下・囲み・全体' },
-  { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands', labelJa: 'JLPTの級順', descJa: 'N5からN1まで' },
+  { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands', labelJa: 'JLPTのレベル順', descJa: 'N5からN1まで' },
   { id: 'strokes',  label: 'Stroke Count',     ja: '画数順',   desc: 'From 1 stroke to 30+ strokes', labelJa: '画数順', descJa: '1画から30画以上まで' },
   { id: 'srs',      label: 'Mastery & Frontier', ja: '記憶度', desc: 'Due → Learning → Strong → Ready to Unlock', labelJa: '復習の状況順', descJa: '復習の時期、学習中、定着、次のおすすめの順' },
 ];
@@ -1216,7 +1216,7 @@ export function buildPosterData(host) {
           status = 'paused';
           score = Math.max(16, Math.min(80, Math.round(stability * 2)));
           detail = `Paused in Review (${reps} rep${reps === 1 ? '' : 's'})`;
-          detailJa = `復習を休止中（${reps}回）`;
+          detailJa = `復習は休み中（${reps}回）`;
         } else if (isServableDue) {
           status = 'due';
           score = Math.min(70, 25 + Math.round(Math.min(stability, 20) * 2));
@@ -1366,6 +1366,10 @@ export function buildPosterData(host) {
       case 'radpos': return `${RADICAL_POSITIONS.find((row) => row.id === value)?.kanji ?? ''}（${value}）`;
       case 'phonetic': return `共通部品「${value}」${s ? `・音 ${s.sound}` : ''}`;
       case 'part': return `「${value}」を含む漢字`;
+      case 'skip': {
+        const shape = SKIP_SHAPES.find((row) => row.id === count[0]);
+        return `SKIP ${count}${shape ? `（${shape.mark} ${shape.shortJa}）` : ''}`;
+      }
       case 'reading': return `読み「${value}」`;
       case 'text': return `「${value}」`;
       case 'strokes':
