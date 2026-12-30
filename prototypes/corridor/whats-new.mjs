@@ -594,4 +594,14 @@ export const ROWS = Object.freeze([
     arrive: { open: 'wall' },
     land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
+  {
+    id: 'wall-near',
+    ja: '漢字一覧表の字が、スマホで読める大きさに',
+    en: 'Kanji on the Wall are large enough to read on a phone',
+    lineJa: '一覧表は、字がはっきり読める大きさで開きます。「−」で遠くから見ているときは、タップした字に近づき、もう一度タップするとその字が開きます。級をしぼったときのボタンも、指で押しやすくなりました。',
+    lineEn: 'The Wall now opens with kanji you can read. Press “−” to see it from afar: a tap brings you nearer to that kanji, and a second tap opens it. The buttons for one level are now wide enough for a finger, too.',
+    go: '?skydir=star7&pl=wall-near',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
 ]);

@@ -136,6 +136,18 @@ function paintLiftOccurrence(target, ink) {
   return true;
 }
 
+// A kanji that can be pressed is drawn at 18px or larger (design law 4.5). Below that a tap comes nearer, to where each
+// kanji is as wide as a finger.
+const LEAST_GLYPH = 18;
+const FINGER = 44;
+const WALL_GLYPH = 0.69; // how much of its tile a kanji fills on the plain sheet
+
+/** How many kanji a phone's sheet has across, so that it fits the window's width and each can still be read. */
+export function phoneColumns(vw, cell, gap, padX) {
+  const width = (vw - 14) * 0.98 * ((WALL_GLYPH * cell) / LEAST_GLYPH);
+  return Math.max(4, Math.floor((width - padX * 2 + gap) / (cell + gap)));
+}
+
 export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'kp-canvas';
@@ -423,16 +435,18 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const isScale = mode === 'scale';
     const isPortrait = vw < 680;
 
-    const cell = totalItems > 3000 ? 22 : 28;
-    const gap = totalItems > 3000 ? 1.5 : 2;
+    const cell = totalItems > 3000 && !isPortrait ? 22 : 28;
+    const gap = totalItems > 3000 && !isPortrait ? 1.5 : 2;
     const step = cell + gap;
 
     const availW = Math.max(320, vw - (isPortrait ? 20 : 64));
     const availH = Math.max(320, vh - (isPortrait ? 30 : 54));
 
+    const padX = isPortrait ? 26 : (totalItems > 400 ? 58 : 48);
     let cols;
     if (isPortrait) {
-      cols = totalItems <= 16 ? Math.max(4, Math.min(8, totalItems)) : totalItems <= 120 ? 10 : totalItems > 3000 ? 22 : 14;
+      const most = totalItems <= 16 ? Math.max(4, Math.min(8, totalItems)) : totalItems <= 120 ? 10 : 14;
+      cols = Math.min(most, phoneColumns(vw, cell, gap, padX));
     } else if (totalItems <= 16) {
       cols = Math.max(4, Math.min(10, totalItems));
     } else if (totalItems <= 90) {
@@ -449,11 +463,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       cols = clamp(Math.round(Math.sqrt(totalItems * targetAspect)), 36, 62);
     }
 
-    const padX = isPortrait ? 26 : (totalItems > 400 ? 58 : 48);
     const padTop = 56;
     const padBottom = 46;
 
     sheet.cell = cell;
+    sheet.phoneZoom = isPortrait && !isScale ? LEAST_GLYPH / (cell * WALL_GLYPH) : 0;
     sheet.gap = gap;
     sheet.cols = cols;
     sheet.padX = padX;
@@ -555,7 +569,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       cursorY = cy + padBottom - 4;
     } else {
       const rawGridW = cols * step - gap;
-      const minPlateW = isPortrait ? 340 : (totalItems <= 60 ? 540 : 420);
+      const minPlateW = isPortrait ? 320 : (totalItems <= 60 ? 540 : 420);
       sheetW = Math.max(minPlateW, rawGridW + padX * 2);
       const gridOffsetX = Math.max(padX, Math.round((sheetW - rawGridW) * 0.5));
       sheet.gridOffsetX = gridOffsetX;
@@ -731,7 +745,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const scaleX = (vw - padW) / Math.max(200, sheet.w);
     const scaleY = (vh - padH) / Math.max(180, sheet.h);
     let targetZoom = fullscreenMode ? Math.max(Math.min(scaleX, scaleY), Math.min(scaleX * 0.99, scaleY * 1.15)) : Math.min(scaleX, scaleY);
-    if ((sheetMode === 'grouped' || isPortrait) && sheet.h > sheet.w * 1.35) {
+    // On a phone a sheet that is only a little too high keeps its width: made smaller, its kanji could not be read.
+    if (((sheetMode === 'grouped' || isPortrait) && sheet.h > sheet.w * 1.35) || targetZoom < sheet.phoneZoom) {
       targetZoom = clamp(scaleX * 0.98, isPortrait ? 0.55 : 0.65, 1.65);
       cam.tx = sheet.w * 0.5;
       cam.ty = Math.min(sheet.h * 0.5, (vh * 0.5) / targetZoom - (fullscreenMode ? 0 : 12));
@@ -1128,6 +1143,35 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     return null;
   }
 
+  /** The size in the window of a kanji as it is drawn now; under a mouse the loupe draws it larger. */
+  function glyphPx(tile, pointer) {
+    const px = (tile.size || sheet.cell) * cam.zoom;
+    if (pointer === 'mouse' && hoverChar === tile.char && colorBy !== 'funky') return LEAST_GLYPH;
+    if (stageForTilePx(px) > 0) return px * 0.48;
+    return px * (colorBy === 'funky' ? 0.57 : sheetMode === 'scale' ? 0.74 : WALL_GLYPH);
+  }
+
+  /** The kanji a tap meant on a sheet seen from afar, where the gaps are thinner than any finger. */
+  function nearestTile(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    let best = null;
+    let least = Infinity;
+    for (const t of visibleTiles) {
+      const size = t.size || sheet.cell;
+      const away = Math.max(Math.abs(w.x - t.x), Math.abs(w.y - t.y));
+      if (away <= size * 0.75 && away < least) { best = t; least = away; }
+    }
+    return best;
+  }
+
+  /** Comes so near that the kanji is as wide as a finger, and leaves it under the finger: the next tap there opens it. */
+  function comeNearer(tile, sx, sy) {
+    cam.tZoom = clamp(Math.max(cam.tZoom, FINGER / (tile.tSize || sheet.cell)), cam.minZoom, cam.maxZoom);
+    cam.tx = tile.tx - (sx - vw * 0.5) / cam.tZoom;
+    cam.ty = tile.ty - (sy - vh * 0.5) / cam.tZoom;
+    scheduleDraw();
+  }
+
   // === DIRECT CRISP HAND ===
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -1282,6 +1326,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       return;
     }
     const hit = hitTest(d.x0, d.y0);
+    const meant = hit?.kind === 'tile' ? hit.tile : hit ? null : nearestTile(d.x0, d.y0);
+    if (meant && glyphPx(meant, e.pointerType) < LEAST_GLYPH) {
+      comeNearer(meant, d.x0, d.y0);
+      return;
+    }
     if (hit?.kind === 'tile') {
       if (huntHandler) {
         huntHandler(hit.tile.char);
@@ -2069,7 +2118,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       else if (colored && t.color) c.fillStyle = t.color;
       else c.fillStyle = paper.ink;
 
-      const fontRatio = tileStage === 2 ? 0.48 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.74 : 0.69);
+      const fontRatio = tileStage === 2 ? 0.48 : tileStage === 1 ? 0.56 : (sheetMode === 'scale' ? 0.74 : WALL_GLYPH);
       const weight = isSel || rel || (showMarks && t.enrolled) || (sheetMode === 'scale' && t.item.kr <= 6) ? 600 : 500;
       const fPx = Math.round(sz * fontRatio * 10) / 10;
       const fontSpec = `${weight} ${fPx}px ${MINCHO_STACK}`;
@@ -2433,7 +2482,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const hasBeacon = Boolean(beaconChar && performance.now() < beaconUntil);
     const hasRadar = Boolean(huntRadarChar);
     // Keep sheetCache hot even when selectedChar / beacon / radar is active — overlay only active tiles!
-    const canUseCache = !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && sheetMode !== 'scale' && z < 1.65 && !hasRel && !hasSearchPrev;
+    // A long narrow sheet is kept with fewer dots than the window has: from near it is drawn anew, so its kanji stay sharp.
+    const cacheIsSharp = Math.min(dpr * 1.4, 3840 / Math.max(sheet.w, sheet.h, 1)) >= z * dpr * 0.8;
+    const canUseCache = cacheIsSharp && !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && sheetMode !== 'scale' && z < 1.65 && !hasRel && !hasSearchPrev;
 
     ctx.save();
     ctx.shadowColor = paper.dark ? 'rgba(0,0,0,0.55)' : 'rgba(18,22,30,0.16)';
@@ -2523,7 +2574,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const sz = t.size || sheet.cell;
       const colored = colorBy !== 'mono' && colorBy !== 'srs';
       const lift = clamp(1.42 / Math.pow(z, 0.22), 1.12, 1.65);
-      const box = Math.max(sz * lift, 22 / z);
+      const box = Math.max(sz * lift, 27 / z);
       const bx = t.x - box * 0.5;
       const by = t.y - box * 0.5 - 1.5 / z;
 
