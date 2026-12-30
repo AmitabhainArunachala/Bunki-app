@@ -187,10 +187,10 @@ export const check = {
       ...SRS_TIERS.filter(({ id }) =>
         ['due', 'learning', 'growing', 'mastered'].includes(id),
       ).flatMap(({ id, short, shortJa, labelJa }) =>
-        [short, shortJa, labelJa].map((word) => [
-          word.toLowerCase(),
-          id === 'mastered' ? 'strong' : id,
-        ]),
+        // the Japanese ones are missing until the Wall is Japanese; the row then says that there is no list, and not "broken"
+        [short, shortJa, labelJa]
+          .filter(Boolean)
+          .map((word) => [word.toLowerCase(), id === 'mastered' ? 'strong' : id]),
       ),
     ].sort(([one], [other]) => other.length - one.length);
 
