@@ -1,4 +1,4 @@
-/* global clearTimeout, document, setTimeout */
+/* global clearTimeout, document, queueMicrotask, setTimeout */
 /** The doors that lead from Bunki's own screens into the kanji module.
  *
  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
@@ -19,7 +19,9 @@ export async function openWall({ boot, place, say }) {
   if (line) line.hidden = true;
   if (place() !== from) return;
   if (!wall) { say('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'); return; }
-  // a keyboard stands on the menu's gate again, as when the menu itself is closed
-  wall.open({ onWallExit() { document.getElementById('bar-gate')?.focus({ preventScroll: true }); } });
+  // A keyboard stands on the menu's gate again, as when the menu itself is closed. What the Wall covered is out of reach
+  // until the page has heard that it is gone, which is the next thing that happens.
+  const gate = () => document.querySelector('#bar-gate, #ginga-symbol')?.focus({ preventScroll: true });
+  wall.open({ onWallExit: () => queueMicrotask(gate) });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
 }
