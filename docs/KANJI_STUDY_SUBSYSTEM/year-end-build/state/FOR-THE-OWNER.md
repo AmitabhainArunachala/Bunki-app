@@ -72,3 +72,5 @@ None yet.
     example sentences. Honest work on the dictionary will have to change these numbers with it. They were so before; only nobody ran them.
 - 30 December, 10:48 UTC. The list of 1級 in the writing studio (2,497 kanji) now opens in about half a second instead of up to 1.1. The change
   that made the list so long also carries this repair.
+- 30 December, 11:01 UTC. At the end of a round of the Wall's reading drill the sentence says "Choose any kanji below to Start Review" (復習を始める字を下から選べます).
+  The list stands above that sentence, not below it. It was so before this run.

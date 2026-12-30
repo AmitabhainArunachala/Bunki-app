@@ -82,3 +82,18 @@ The studio called every kanji 10級 and refused ほん for ～本. It now names 
 | The same in Japanese | |
 | <img src="pairs/studio-hon-en-before.jpg" width="300" alt="ほん as the answer for ～本, before"> | <img src="pairs/studio-hon-en-after.jpg" width="300" alt="ほん as the answer for ～本, after"> |
 | ほん as the answer for ～本 | |
+
+## The Wall’s reading drill keeps its answer to itself (not landed yet)
+
+The question showed its own answer, and a reading found after a miss counted as known.
+
+| Before | After |
+| --- | --- |
+| <img src="pairs/R05-question-en-before.jpg" width="300" alt="The question for 力, before"> | <img src="pairs/R05-question-en-after.jpg" width="300" alt="The question for 力, after"> |
+| The question for 力 | |
+| <img src="pairs/R05-question-ja-before.jpg" width="300" alt="The same in Japanese, before"> | <img src="pairs/R05-question-ja-after.jpg" width="300" alt="The same in Japanese, after"> |
+| The same in Japanese | |
+| <img src="pairs/R05-end-en-before.jpg" width="300" alt="The end of a round in which three kanji were missed, before"> | <img src="pairs/R05-end-en-after.jpg" width="300" alt="The end of a round in which three kanji were missed, after"> |
+| The end of a round in which three kanji were missed | |
+| <img src="pairs/R05-end-ja-before.jpg" width="300" alt="The same in Japanese, before"> | <img src="pairs/R05-end-ja-after.jpg" width="300" alt="The same in Japanese, after"> |
+| The same in Japanese | |
