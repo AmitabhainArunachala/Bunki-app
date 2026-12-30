@@ -323,6 +323,9 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
   const before = await lesson();
   const at = `.cause-room .review-face :is(.japanese-lookup-word[data-lookup-text="${word}"], .sentence-tok[data-prose-label="${word}"])`;
   assert.equal(await page.locator(at).count(), 1, `${word} is one word on the page`);
+  const readingAt = () =>
+    page.$eval(`${at} rt:not(.hidden-rt)`, (n) => n.getBoundingClientRect().top + window.scrollY);
+  let above = null;
   for (let tap = 0; tap < 3 && !(await page.$('#mini')); tap += 1) {
     const was = await page.$eval(at, (n) => n.dataset.ladderRung || '');
     await page.locator(at).click();
@@ -337,6 +340,7 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
         [...n.querySelectorAll('rt:not(.hidden-rt)')].map((rt) => rt.textContent).join(''),
       );
       assert.equal(shown, said, `${word} is read ${said} here`);
+      above = await readingAt();
       if (shots) await page.screenshot({ path: join(shots, `tapped-${word}.png`) });
     }
     assert.deepEqual(await lesson(), before, `the lesson moves when ${word} is tapped`);
@@ -361,7 +365,12 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
       else root.setAttribute('data-theme', was);
       return { covers: under.map((n) => n.className), inks };
     }, at);
-    if (english) assert.deepEqual(english, { covers: [], inks: [true, true, true] });
+    if (english) {
+      assert.deepEqual(english, { covers: [], inks: [true, true, true] });
+      // the reading stays where it was: a jump puts it on the line above
+      if (above !== null)
+        assert.ok(Math.abs((await readingAt()) - above) < 2, `the reading over ${word} jumps`);
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   }
   await page.waitForSelector('#mini .mini-word');

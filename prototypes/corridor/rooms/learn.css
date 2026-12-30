@@ -524,10 +524,11 @@ html[data-room='lessons'] body:not([data-view='drift']) #app .lesson-lane .lesso
 .cause-room .review-face:has(.cause-sentence .tok-en:not(.tok-en-miss)) { padding-bottom: calc(34px - var(--word-english) + 0.4 * var(--sentence-size)); }
 .cause-room .review-front .tok-en { margin-top: calc(4px - 0.45em); }
 .cause-room .review-front:has(.tok-en:not(.tok-en-miss)) { margin-bottom: 0; }
-/* on the card's paper in every look, never the page's own ink */
-/* a reading wider than its word stands over its neighbours and never widens the word: the sentence keeps its lines */
+/* a reading wider than its word stands over its neighbours and never widens the word: the sentence keeps its lines. It is
+   placed from the word's middle: with the English under it the word's box is as tall as the line, and its edge moves */
 .cause-room .review-face ruby { position: relative; }
-.cause-room .review-face rt { position: absolute; bottom: calc(100% - 0.55em); left: 50%; transform: translateX(-50%); line-height: 1; white-space: nowrap; color: var(--red); }
+.cause-room .review-face rt { position: absolute; bottom: calc(50% + 0.9em); left: 50%; transform: translateX(-50%); line-height: 1; white-space: nowrap; color: var(--red); }
+/* on the card's paper in every look, never the page's own ink */
 .cause-room .review-face .tok-en-text { max-width: min(34em, calc(100vw - 84px)); color: var(--ink); }
 .cause-room .cause-prompt { margin: var(--space-4) 0 var(--space-2); font: 600 var(--type-reading)/1.4 var(--font-ui); outline: none; }
 .cause-room .view-title { outline: none; }
