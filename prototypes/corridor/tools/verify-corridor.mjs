@@ -1145,7 +1145,7 @@ async function main() {
   await shoot(page, shotsDir, '18-bloom-relief-drag');
   // Read now occupies the old fixed coordinate. Find water on this frame, beyond the
   // constellation's 44px near-miss radius. Also verify the actual trusted event owner.
-  const water = await page.evaluate(() => {
+  const findWater = () => page.evaluate(() => {
     const sky = document.querySelector('#drift-layer.active #sky');
     const blocked = '.word,.glyph,.part,#card,#radoc,#lvl,.scale-star,[data-drift-chrome]';
     const isWater = node => !!node && sky?.contains(node) && !node.closest(blocked);
@@ -1154,10 +1154,13 @@ async function main() {
       return [r.x + r.width / 2, r.y + r.height / 2];
     });
     if (!sky.querySelector('.word.bctr') || !sky.querySelector('.word.bsat')) return null;
+    // the words of the field drift on while the finger is on its way: the point keeps 28 px from every one of them
+    const words = [...sky.querySelectorAll('.word')].map(node => node.getBoundingClientRect()).filter(r => r.width);
+    const clear = (x, y) => words.every(r => x < r.left - 28 || x > r.right + 28 || y < r.top - 28 || y > r.bottom + 28);
     let best = null;
     for (let y = 120; y < innerHeight - 24; y += 24) for (let x = 24; x < innerWidth - 24; x += 24) {
       const distance = Math.min(...centres.map(([cx, cy]) => Math.hypot(cx - x, cy - y)));
-      if (distance < 60 || distance <= (best?.distance || 0)) continue;
+      if (distance < 60 || distance <= (best?.distance || 0) || !clear(x, y)) continue;
       if ([[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].every(([dx, dy]) =>
         isWater(document.elementFromPoint(x + dx, y + dy)))) best = { x, y, distance };
     }
@@ -1166,10 +1169,19 @@ async function main() {
     }, { capture: true, once: true });
     return best;
   });
+  // a finger that met a word after all tapped that word, not the water: the point is then chosen again. A tap that did
+  // land on water is the one that counts, whatever the sky makes of it
+  let water = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (attempt) await page.waitForTimeout(900);
+    water = await findWater();
+    if (!water) continue;
+    await btouch('touchStart', [[water.x, water.y]]);
+    await page.waitForTimeout(60);
+    await btouch('touchEnd', []);
+    if (await page.evaluate(() => window.__bloomWaterTap === true)) break;
+  }
   if (!water) throw new Error('No exposed sky water beyond the constellation');
-  await btouch('touchStart', [[water.x, water.y]]);
-  await page.waitForTimeout(60);
-  await btouch('touchEnd', []);
   await bloomCdp.detach();
   // released: the tap was a real one on open water, and the constellation is gone. Waited for, up to 5 s, since the last
   // satellites leave by a fade; a sky that keeps its constellation still fails
@@ -2284,9 +2296,10 @@ async function main() {
     const backs = [...bar.querySelectorAll('[data-bar-back]')].filter(shown);
     const back = backs[0] ? backs[0].getBoundingClientRect() : null;
     const glyph = backs[0] ? getComputedStyle(backs[0], '::after') : null;
-    // one hairline under the head: the bar's own (a border, or a shadow of 1 px without blur), or that of the path when
+    // one hairline under the head: the bar's own (a border, or a shadow of 1 px without blur at its foot), or that of the path when
     // it stands right under the bar and closes the head (2026-12-27). Two lines, or none, fail
-    const hair = (n) => parseFloat(getComputedStyle(n).borderBottomWidth) > 0 || /(?:^|\\s)0px 1px 0px/.test(getComputedStyle(n).boxShadow);
+    const hair = (n) => parseFloat(getComputedStyle(n).borderBottomWidth) > 0
+      || /(?:^|\\s)0px 1px 0px 0px(?! inset)|(?:^|\\s)0px -1px 0px 0px inset/.test(getComputedStyle(n).boxShadow);
     const path = [...bar.parentElement.children].find((n) => n.matches('.scale-thread:not([hidden])') && n.checkVisibility());
     const lines = [bar, path].filter((n) => n && hair(n)).length;
     return { sel, height: Math.round(r.height * 100) / 100, border: parseFloat(cs.borderBottomWidth), path: !!path, lines, backs: backs.length,
@@ -3599,8 +3612,11 @@ async function main() {
     return { taken: (e.taken || []).length, revlog: (e.revlog || []).length,
              reps: rec?.reps ?? null, due: rec?.due ?? null, nowDue: window.__KAIRO_SRS__.dueKeys() };
   })()`);
-  check('R2-B · Save retains the old schedule and history until the learner wakes the card',
-    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z' && reTaken.nowDue.length === 0,
+  // Review was picked, and the app says "Saved in Review": the card comes up there again (2026-12-30; before, it rested
+  // and never came). Its schedule and its history are the ones it had
+  check('R2-B · Save into Review brings the card back on its old schedule, with its history',
+    reTaken.taken === 1 && reTaken.revlog === 1 && reTaken.reps === 1 && reTaken.due === '2020-01-01T00:00:00.000Z'
+      && reTaken.nowDue.length === 1 && reTaken.nowDue[0] === 'word:学校',
     JSON.stringify(reTaken));
 
   // lists are born, renamed and deleted on the lists surface itself
@@ -3608,11 +3624,15 @@ async function main() {
   await page.waitForTimeout(200);
   await openToday(page);
   await page.waitForSelector('#list-maker-field');
+  const beforeRest = await readAppRecord(page);
+  await page.getByRole('button', { name: 'rest this card', exact: true }).click();
+  await page.waitForFunction(() => !window.__KAIRO_SRS__.dueKeys().includes('word:学校'));
   await page.getByRole('button', { name: 'wake this card', exact: true }).click();
   await page.waitForFunction(() => window.__KAIRO_SRS__.dueKeys().includes('word:学校'));
   const woke = await readAppRecord(page);
-  check('R2-B · the learner wakes the same schedule without writing a review grade',
-    woke.srs['word:学校'].due === reTaken.due && woke.revlog.length === reTaken.revlog,
+  check('R2-B · the learner rests the card and wakes the same schedule without writing a review grade',
+    woke.srs['word:学校'].due === reTaken.due && woke.revlog.length === reTaken.revlog
+      && JSON.stringify(woke.srs['word:学校']) === JSON.stringify(beforeRest.srs['word:学校']),
     woke.srs['word:学校'].due);
   await page.locator('#list-maker-make').click();
   await page.waitForTimeout(150);
