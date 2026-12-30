@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 21:08 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 21:35 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -8,19 +8,20 @@ Written 30 December 2026, 21:08 UTC (31 December in Japan). This page is rewritt
 - **The last times are earlier than in the brief.** The coordinator set them at 17:05 UTC, because the full check of `next` takes about seven hours and has to leave room for a repair: last push 21:00 UTC today
   (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
   on the 31st.
-- **Score: 16 of 55 in this run, 16 of 66 in all.** It is measured (20:04 UTC) on the very tree that `next` has since #415 landed, d0255992c: G01, G02, G03, T01, T02, T04, E04, R03, R04, R05a, R05b, R07, R11, R18, D04, L03. It began at 2.
+- **Score: 16 of 55 in this run, 16 of 66 in all.** It is measured (21:27 UTC) on 4c6b93891, the last version of `next` of this year, the whole board with the rows that ask GitHub; none is broken: G01, G02, G03, T01, T02, T04, E04, R03, R04, R05a, R05b, R07, R11, R18, D04, L03. It began at 2.
   **G04 was true and is false since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). No other row was lost.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00) · #408, the writing studio (R03, R04, and L03's sentence; 18:52) · #412, a reading in the writing studio has to read all that stands in the frame, and the empty field no longer shows the answer (19:41) · #415, three checks of the scoreboard put right (L03; 20:36). Eight changes, all on `next`.
 - **Nothing of this run is at the gate.** The last push that may land tonight is at 21:00 UTC, and the hold still stands, so nothing more goes up unless the owner writes.
-- **What comes now:** the coordinator named the last version of `next` for this year at 21:05 UTC, 4c6b93891 (#415, #416, #414), and the complete run has started on it. The scoreboard is measured on this commit. Then the report at 00:00 UTC and the final report by
+- **What comes now:** the coordinator named the last version of `next` for this year at 21:05 UTC, 4c6b93891 (#415, #416, #414), and the complete run has started on it. The scoreboard has been measured on this commit. Now the report at 00:00 UTC and the final report by
   08:00 UTC. No pull request of this run is open.
-- **While the hold stands, what waits is only tested, not built:** the review card with what it stands on is true in Safari's engine; `kanji-address`, which holds the whole first line, is being judged row by row with the checks of `next`.
+- **While the hold stands, what waits is only tested, not built.** The first line of it has been judged on `kanji-address` with the checks of `next`: 35 of 55 rows true in Chromium, 17 of 20 in Safari's engine; what is false there has a known reason that is not the app's (log, 21:17 and 21:29). A rehearsal is running: everything that waits, joined
+  with 4c6b93891 in a copy that is not pushed, goes through the whole local loop.
 - **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
   them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is true and is pinned later:** its check has to accept the day when the backup holds the practice marks as well (`january/noticed.md`).
 - **What the way to the Wall still needs** stands in `january/wall-door.md`: two small points, how it joins with `next`, and what its pull request has to say.
 - **What was noticed and not repaired** stands in `january/noticed.md`; the first group there, in the writing studio, is worth a slice of its own.
-- **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is d0255992c now, with #405, #408, #412, #415 and
+- **Finished or nearly finished, on their branches without a pull request.** They hold 30 rows. Each of them has to take in `next` once more: it is 4c6b93891 now, with #405, #408, #412, #415, #416, #414 and
   the repairs of other sessions, and knows 391 unit test files, so the next change that adds one pins 392.
 
   | Branch                  | Head      | Rows                            | What was run                                      | What is missing                                                                                                                                    |
@@ -44,9 +45,10 @@ Written 30 December 2026, 21:08 UTC (31 December in Japan). This page is rewritt
 
   Written and not tested: `kanji-course-end` aa925b4b6 (R10a, R10b); it needs a pure move out of `corridor.js`. Not begun: R08, M01–M05.
 
-- **Order, when it goes on.** Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
-  - Lane A (each adds a test file): door → waiting → learn-row → page-doors → page-forms → ties → entry → address.
-  - Lane B: wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card, papers.
+- **Order, when it goes on** (`january/order.md`, with what has to be settled on the way). Two changes at the gate at most, and never two that add a unit test file, because both raise the same pinned number. Each one takes in today's `next` first and runs the short check on that head.
+  - First the door; everything stands on it.
+  - Then two lines side by side: waiting → learn-row → page-doors → page-forms, and wall-phone → wall-japanese → level-view → level-list with finder-levels. In the gaps review-card (after waiting) and papers.
+  - Last ties → one-entry → address. The ties already hold older states of the whole second line, so they come after it and not beside it. The check of W04 needs a repair of its own before them.
 - **What clashes with `next`** (tried at 19:12 on 00a478794 with #411 and #412 in it; #410 and #415 touch none of these files; #416 and #414 of other sessions come tonight, so try again before going on): every branch that holds the door clashes in the same four files, and in each of them both sides stay.
   `corridor.js`: the two import lines at the top, keep the names of both. `whats-new.mjs`: keep both rows, `whole-backup` and the branch's own. `scripts/ci/framework-receipt.test.mjs`: 391 plus the branch's own
   file. `tools/saved-answer-source.test.mjs`: 64 becomes 65, with the lines of both. `kanji-address` and `kanji-course-end` clash in `scripts/prototype/learner-walk.mjs` as well. `kanji-failing-scripts` joins cleanly.
