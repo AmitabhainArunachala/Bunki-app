@@ -135,6 +135,15 @@ window.__BUNKI_LANGUAGE_TOUR__ = {
   ready: () => S.ready,
   shelfTitle: (id) => readingTitle(D.passages.find((p) => p.id === id), true),
   articleTitle: () => readingTitle(passage()),
+  kanjiFacts: (glyph) => D.referenceExtra?.kanjiFacts?.find(([c]) => c === glyph),
+  tileReading: (glyph) => {
+    const record = D.kanji[glyph] || kanjiReference(glyph);
+    return [record?.on?.[0], record?.kun?.[0]]
+      .filter(Boolean).map((r) => r.replace(/[.．-]/gu, '')).join('・');
+  },
+  officialForm: (id, word) => D.ijiDokunEntries?.entries?.find((entry) => entry.id === id)
+    ?.forms.some((form) => form.surfaces.includes(word)),
+  wordReading: (word) => D.dict?.[word]?.r,
   visit: async (view) => {
     S.stack = []; S.strokes = null; S.captureOpen = false; S.navOpen = false;
     if (view === 'reader') {
@@ -322,6 +331,21 @@ export async function inspectChrome(page) {
       if (value && text?.nodeValue === value && visible(field)) printed.add(text);
       else issues.push({ selector: selector(el), kind, text: field?.textContent });
     };
+    // Japanese line wrapping may insert ja-unit spans and soft breaks. Admit only the
+    // exact dictionary value in this leaf. Never exempt its button, siblings or attributes.
+    const expectStudyText = (el, field, value) => {
+      if (
+        !value ||
+        field?.textContent !== value ||
+        !visible(field) ||
+        field.querySelector(':not(span.ja-unit, wbr)')
+      ) {
+        issues.push({ selector: selector(el), kind: 'study-text', text: field?.textContent });
+        return;
+      }
+      const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) printed.add(walker.currentNode);
+    };
     const expectLabel = (el, key, value, kind = key) => {
       if (!value || el.getAttribute(key) !== value) {
         issues.push({ selector: selector(el), kind, text: el.getAttribute(key) });
@@ -405,9 +429,45 @@ export async function inspectChrome(page) {
         expectText(
           el,
           el.querySelector('.study-door-sub'),
-          'Follow はし through three stories',
+          'N4 to N3 · Follow はし through three stories',
           'story-door',
         );
+      const tour = window.__BUNKI_LANGUAGE_TOUR__;
+      if (el.matches('.radical-characters > button.radical-character')) {
+        const [glyph, meanings] = tour.kanjiFacts(el.dataset.kanji) || [];
+        const expected = glyph && el.id === 'radical-entry-' + glyph.codePointAt(0) && glyph;
+        expectStudyText(el, el, expected);
+        expectLabel(el, 'aria-label', expected && glyph + ' · ' + meanings.join('; '));
+      }
+      if (el.matches('.radical-grid > button.cat-cell')) {
+        const [glyph] = tour.kanjiFacts(el.dataset.kanji) || [];
+        expectStudyText(el, el.querySelector(':scope > .cat-glyph'), glyph);
+        const reading = glyph && tour.tileReading(glyph);
+        const line = el.querySelector(':scope > .cat-read[lang=ja]');
+        if (reading || line) expectStudyText(el, line, reading);
+      }
+      if (el.matches('.official-iji-surface-line > button.official-iji-link-btn')) {
+        const word = el.dataset.ijiPrimaryForm || el.dataset.ijiSibling;
+        const id = el.closest('[data-iji-group-id]')?.dataset.ijiGroupId;
+        expectStudyText(
+          el,
+          el.querySelector(':scope > .official-iji-surface[lang=ja]'),
+          id && tour.officialForm(id, word) && word,
+        );
+      }
+      if (el.matches('summary.official-iji-summary')) {
+        expectStudyText(
+          el,
+          el.querySelector(':scope > .official-iji-title[lang=ja]'),
+          '「同じ訓読みの漢字の使い分け」',
+        );
+      }
+      if (el.matches('.word-built > button.built-row')) {
+        const word = el.dataset.guideWord;
+        const reading = tour.wordReading(word);
+        expectStudyText(el, el.querySelector(':scope > .built-word[lang=ja]'), reading && word);
+        expectStudyText(el, el.querySelector(':scope > .built-read[lang=ja]'), reading);
+      }
     }
     for (const el of nodes) {
       if (!visible(el)) continue;
