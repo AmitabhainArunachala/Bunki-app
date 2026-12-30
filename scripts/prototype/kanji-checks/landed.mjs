@@ -51,12 +51,15 @@ export function besideThem(t) {
   return names.length ? `; from other branches, not judged here: ${names.join(', ')}` : '';
 }
 
-/** The newest run of each check on one commit, by its name. */
-export function checkRuns(t, sha) {
+/** The newest run of each check on one commit, by its name; with a time, the newest one that had begun by then. */
+export function checkRuns(t, sha, by = null) {
   const byName = new Map();
   for (let page = 1; ; page += 1) {
-    const { check_runs: runs } = t.gh(`{repo}/commits/${sha}/check-runs?per_page=100&page=${page}`);
+    const { check_runs: runs } = t.gh(
+      `{repo}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`,
+    );
     for (const run of runs) {
+      if (by && !(Date.parse(run.started_at) <= Date.parse(by))) continue;
       const before = byName.get(run.name);
       if (!before || before.id < run.id) byName.set(run.name, run);
     }
@@ -65,5 +68,9 @@ export function checkRuns(t, sha) {
 }
 
 export const REQUIRED = 'next / core';
-export const said = (run) =>
-  !run ? 'not run' : run.status === 'completed' ? run.conclusion : run.status;
+/** How a run ended, or how it stands; with a time, how it stood then. */
+export const said = (run, by = null) => {
+  if (!run) return 'not run';
+  if (run.status !== 'completed') return run.status;
+  return by && Date.parse(run.completed_at) > Date.parse(by) ? 'still running' : run.conclusion;
+};

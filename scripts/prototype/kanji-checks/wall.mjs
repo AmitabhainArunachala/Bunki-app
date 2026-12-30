@@ -7,40 +7,52 @@ import '../../../tools/one-clock.mjs';
 const DAY = 24 * 3600e3;
 export const PRACTICE_KEY = 'bunki.poster.practice.v1';
 
-/** An invented learner's record. Each group is a string of kanji:
- *  due       their review day has come
+/** The cards of the groups below: the days between the last review and the next, and in how many days that one comes. A
+ * third number is the stability, where it is not the first. */
+export const CARDS = {
+  due: [6, -1],
+  dueLearning: [1, -1],
+  dueStrong: [60, -1],
+  learning: [1, 1],
+  growing: [8, 8],
+  strong: [60, 60],
+  resting: [6, -1],
+  restingStrong: [60, -1],
+  removed: [60, -1],
+};
+
+/** An invented learner's record, made today or `daysAgo` days ago with no answer given since. Each group holds kanji:
+ *  due       their review day has come; they come back after six days (dueLearning: after one, dueStrong: after sixty)
  *  learning  answered once, back tomorrow
  *  growing   back in eight days
  *  strong    back in sixty days
- *  resting   the learner let them rest
+ *  resting   the learner let them rest, and their day has passed (restingStrong: known for sixty days)
  *  started   in Review and never answered yet
- *  saved     saved, not in Review */
-export function wallLearner(groups) {
-  const now = Date.now();
-  const cards = {
-    due: [6, -1],
-    learning: [1, 1],
-    growing: [8, 8],
-    strong: [60, 60],
-    resting: [6, -1],
-  };
+ *  saved     saved, not in Review
+ *  removed   taken out of Review again; what was known of them is still in the record
+ * `cards` adds groups of a check's own, each with its card as in CARDS. */
+export function wallLearner(groups, { daysAgo = 0, cards = {} } = {}) {
+  const now = Date.now() - daysAgo * DAY;
+  const kinds = { ...CARDS, ...cards };
   const record = { v: 1, taken: [], srs: {}, suspended: {}, revlog: [], obslog: [], stats: {} };
+  let made = 0;
   for (const [group, kanji] of Object.entries(groups))
     for (const id of kanji) {
-      const ts = now - 90 * DAY + record.taken.length * 1000;
-      record.taken.push({
-        t: 'kanji',
-        id,
-        label: id,
-        ts,
-        ...(group === 'saved' ? {} : { started: ts }),
-      });
-      if (group === 'resting') record.suspended[`kanji:${id}`] = now - DAY;
-      if (!cards[group]) continue;
-      const [days, until] = cards[group];
+      const ts = now - 90 * DAY + (made += 1) * 1000;
+      if (group !== 'removed')
+        record.taken.push({
+          t: 'kanji',
+          id,
+          label: id,
+          ts,
+          ...(group === 'saved' ? {} : { started: ts }),
+        });
+      if (group.startsWith('resting')) record.suspended[`kanji:${id}`] = now - DAY;
+      if (!kinds[group]) continue;
+      const [days, until, stability = days] = kinds[group];
       record.srs[`kanji:${id}`] = {
         due: new Date(now + until * DAY).toISOString(),
-        stability: days,
+        stability,
         difficulty: 5,
         elapsed_days: 0,
         scheduled_days: days,

@@ -4,11 +4,29 @@
  * What a change must give this check: a sentence that can be seen in one of the four steps of the Atelier. In English it
  * speaks of marks, practice or results and of `this device` or `this phone`; in Japanese it speaks of 練習, 記録 or 印 and
  * of この端末, この機器, このスマホ or このデバイス.
- * How it could be true for nothing: a sentence that is not so. So the practice marks still have to stand in
- * scripts/ci/learner-places.mjs as kept outside the copy, and a mark that was just made has to lie on the device and
- * nowhere in the study record, which is what the copy holds. */
+ * How it could be true for nothing: a sentence that is not so. So the practice marks still have to be missing from the copy
+ * by scripts/ci/learner-places.mjs, and a mark that was just made has to lie on the device and nowhere in the study record,
+ * which the copy holds. That list names a part of the copy which Export does not write yet, so the check asks the list what
+ * is missing, as the wall does, and does not read it off the place's own line. */
 /* global document */
+import { execFile } from 'node:child_process';
+import process from 'node:process';
+import { promisify } from 'node:util';
 import { changedRoots, openAtelier, openWall, PRACTICE_KEY, study, wallLearner } from './wall.mjs';
+
+/** Asked in the checkout under test, and by a program of its own: it reads the whole app, and a page waits meanwhile. */
+const WHAT_THE_COPY_LEAVES_OUT = `
+  import { filesHere } from './scripts/ci/app-source.mjs';
+  import { missingFromCopy } from './scripts/ci/learner-places.mjs';
+  console.log(JSON.stringify(missingFromCopy(filesHere()).map(({ what }) => what)));`;
+const leftOut = async (root) => {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    ['--input-type=module', '-e', WHAT_THE_COPY_LEAVES_OUT],
+    { cwd: root, maxBuffer: 16 * 1024 * 1024 },
+  );
+  return JSON.parse(stdout);
+};
 
 const HERE = {
   en: [/\bthis (?:device|phone|browser)\b/iu, /\b(?:marks?|practi[cs]e|results?)\b/iu],
@@ -46,7 +64,7 @@ export const check = {
     const place = LEARNER_PLACES.find(({ keys }) => keys.includes(PRACTICE_KEY));
     const faults = [];
     if (!place) faults.push('the list of learner places does not name the practice marks');
-    else if (place.copy)
+    else if (!(await leftOut(t.root)).some((what) => what.startsWith(`${PRACTICE_KEY} (`)))
       faults.push('the practice marks are in the copy now, so the sentence would not be so');
     const said = {};
     const look = async (lang) => {
