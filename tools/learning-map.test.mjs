@@ -978,6 +978,29 @@ describe('the room', () => {
     expect(standing(proved, 'word:電話', 90)).toBe('proved');
     expect(standing(proved, 'word:電話', 99)).toBe('');
   });
+  it('a word missed once in Review is not shown as missed for ever: three good later days there are enough', () => {
+    const word = 'word:電話';
+    const revlog = [
+      [60 * DAY, word, 3],
+      [70 * DAY, word, 1],
+      // got back the same evening, which says little
+      [70 * DAY + 600000, word, 3],
+      [71 * DAY, word, 3],
+      [75 * DAY, word, 2],
+    ];
+    const at = (days) => {
+      const { room } = open({ revlog: revlog.slice(0, days), obslog: [] });
+      room.causes();
+      return [room.standing(word, 70 * DAY), room.door()?.words];
+    };
+    expect(at(2)).toEqual(['', ['電話']]);
+    expect(at(5)).toEqual(['back', ['電話']]);
+    revlog.push([88 * DAY, word, 3]);
+    expect(at(6)).toEqual(['proved', undefined]);
+    // the third one taken back
+    revlog.push([88 * DAY + 5000, word, 0, 5]);
+    expect(at(7)[0]).toBe('back');
+  });
   it('keeps the keyboard where the learner goes on from, at every step', async () => {
     const seen = new Set();
     for (let seed = 1; seed < 12; seed += 1) {
