@@ -1,0 +1,47 @@
+/* The sheet a kanji is written on, and the model over it. Colours: --ink --pale --red --sheet, from the page. */
+.kpad {
+  position: relative;
+  width: 100%;
+  /* never as high as the window: on the sheet a finger writes, so beside it there must be page to scroll by */
+  max-width: min(640px, 85svh);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--sheet);
+  color: var(--ink);
+}
+.kpad > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kpad > svg { pointer-events: none; }
+
+.kpad-guide { fill: none; stroke: var(--pale); stroke-width: 1; stroke-dasharray: 5 5; opacity: .55; }
+.kpad-guide path { vector-effect: non-scaling-stroke; }
+
+.kpad-ink { fill: var(--ink); transition: fill .25s; }
+.is-still > .kpad-ink { transition: none; }
+.is-shown > .kpad-ink { fill: var(--pale); }
+
+.kpad-wet {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.is-shown > .kpad-wet { cursor: auto; touch-action: auto; }
+
+.kpad-model path,
+.kpad-ghost path { fill: none; stroke: var(--red); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.kpad-ghost path { stroke: var(--pale); }
+.kpad-taught path { stroke-width: 3.4; }
+.kpad-taught .kpad-guide path { stroke-width: 1; }
+.kpad-model text {
+  fill: var(--ink);
+  stroke: var(--sheet);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: lining-nums tabular-nums;
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2027">
+<title>Kanji</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="pad.css">
+<link rel="stylesheet" href="kanji.css">
+<style>html { background: #1b2027; } body { margin: 0; }</style>
+</head>
+<body class="kanji">
+<div id="kanji"></div>
+<script type="module">
+import { mountKanji } from './app.mjs';
+import { createStore } from './store.mjs';
+import { hostAlone } from './host-alone.mjs';
+const store = createStore();
+const host = hostAlone({ levels: await store.path() });
+await mountKanji({ root: document.getElementById('kanji'), host, store });
+</script>
+</body>
+</html>
