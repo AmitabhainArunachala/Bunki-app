@@ -13,22 +13,13 @@ const open = async (page) => {
   await page.locator('#bunki-poster-root .kp-drill-btn').tap();
   await page.locator(`${drill.CARD} .kp-spark-btn`).first().waitFor({ state: 'visible' });
 };
-/** Begins a new round until it holds the kanji, then answers until its question stands there. */
+/** Answers until the question for one kanji stands there. A round begins with the kanji that are due, so it is one of them. */
 const until = (kanji) => async (page) => {
   await open(page);
-  const held = () =>
-    page.evaluate(
-      (one) => globalThis.__BUNKI_POSTER__.state.drill.queue.some(({ char }) => char === one),
-      kanji,
-    );
-  while (!(await held())) {
-    await page.locator('#bunki-poster-root [data-act="close-drill"]').tap();
-    await page.locator('#bunki-poster-root .kp-drill-btn').tap();
-    await page.locator(`${drill.CARD} .kp-spark-btn`).first().waitFor({ state: 'visible' });
-  }
   for (;;) {
     const one = await drill.question(page);
     if (one.kanji === kanji) return;
+    if (one.at === one.of - 1) throw new Error(`${kanji} is not in this round`);
     await drill.press(page, one.answer);
     await drill.next(page, one.at);
   }
@@ -49,7 +40,7 @@ const round = async (page) => {
   }
   await page.locator(`${drill.CARD} .kp-dd-row`).first().waitFor({ state: 'visible' });
 };
-const record = wallLearner({ due: '一右雨' });
+const record = wallLearner({ due: '力人入' });
 const two = (name, lang, step) => ({ name, lang, record, before: step, after: step });
 export const pictures = [
   two('R05-question-en', 'en', until('力')),

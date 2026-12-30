@@ -13,8 +13,8 @@ Written 30 December 2026, 10:49 UTC (19:49 Japan time). This page is rewritten e
   in `next` and goes up.
 - **Then two lanes, one change of each at the gate:**
   1. The chain that touches the old main file, each on top of the one before: `claude/kanji-waiting` 8b2f3e083 (V01–V03, read) →
-     `claude/kanji-review-card` 8565ce767 (R12a–c, read) → `claude/kanji-learn-row` 6a9871e15 (D02, R10a, R10b, read; one sentence to repair) →
-     `claude/kanji-page-doors` 380c5a24e (D03, read; the page under the Wall has to learn what was done on the Wall) → `claude/kanji-page-forms` (R06, R09, loop running at its builder) → W01–W03.
+     `claude/kanji-review-card` 8565ce767 (R12a–c, read) → `claude/kanji-learn-row` 19fe527d9 (D02, R10a, R10b, read; its two repairs to be read) →
+     `claude/kanji-page-doors` 0984a5f57 (D03, read; one repair due: the page under the Wall has to learn what was done on the Wall) → `claude/kanji-page-forms` 6995227e0 (R06, R09, not read) → W01–W03 (true at the builder, not pushed).
   2. The independent ones: `claude/kanji-true-numbers` f8ef3ebcd (R07, R11: **read and its loop green, first to go**) ·
      `claude/kanji-studio-true` c99e31442 (R03, R04, L03: read; loop green but for one paper row, repaired since; its long list opens twice as fast) · `claude/kanji-first-screen` 3aeac53c0 (R18, D04:
      read; loop due) · `claude/kanji-scripts-run` c4f824b68 (T01, T02, T04: read; loop running) → `claude/kanji-failing-scripts` 58f469654 (T03: read; loop due) ·
