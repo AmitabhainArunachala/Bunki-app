@@ -311,8 +311,9 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   html:not([data-pl-ito='on']) body:not(.zen) #sheet:has(> .scale-thread:not([hidden])) > .sheet-bar[data-bar='sheet'] { box-shadow: none !important; }
 
   body:not(.zen) :is(#app, #sheet) > .scale-thread {
+    scroll-padding-inline-start: max(var(--thread-reserve), calc(var(--bars-out) + var(--bars-root) + 4px)) !important; /* the two standing doors, each with its gap, also before threadRest has measured them */
     --bars-out-pad: var(--bars-edge); --bars-out: calc(var(--bars-edge) + 4rem); --bars-root-pad: .625rem; --bars-root: calc(var(--bars-root-pad) + 2.5rem);
-    padding-inline: 0 !important;
+    padding-inline: 0 1px !important; /* a row scrolls by whole pixels: without this one the last stop hangs up to half a pixel over the edge */
     background: var(--bars-ground) !important; background-blend-mode: normal !important;
     border: 0 !important; box-shadow: 0 1px 0 var(--bars-line) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;

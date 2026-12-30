@@ -1252,6 +1252,13 @@ function g6CurrentThreadDOM(action={}) {
   const rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
   const visual=()=>{const v=window.visualViewport;return v?{offsetLeft:v.offsetLeft,offsetTop:v.offsetTop,pageLeft:v.pageLeft,pageTop:v.pageTop,scale:v.scale,width:v.width,height:v.height}:null;};
   const offsets=()=>({visualViewport:visual(),window:{x:scrollX,y:scrollY},document:{x:document.documentElement.scrollLeft,y:document.documentElement.scrollTop},body:{x:document.body.scrollLeft,y:document.body.scrollTop},...Object.fromEntries(['app','reader','sheet'].map(id=>{const n=document.getElementById(id);return [id,n?{x:n.scrollLeft,y:n.scrollTop}:null];}))});
+  // The door out and Home in the bar above are the same door. Where the bar carries Home, the row folds its own door to no
+  // width (bars.css, "宙 as Home's twin"); Home then has to stand whole and be the thing a finger meets there.
+  const homeStands=(thread,out)=>{
+    const home=thread.parentElement?.querySelector(':scope > :is(.chrome[data-bar="room"],.sheet-bar[data-bar="sheet"]) > .bar-home'),box=rect(home);
+    if(!out||out.width!==0||!box||home.disabled||box.width<=0||box.left<0||box.right>innerWidth||box.top<0||box.bottom>innerHeight)return false;
+    return home.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+  };
   const facts=(thread=active()[0])=>{
     if(!thread)return null;
     const currents=thread.querySelectorAll(':scope > [aria-current="step"]'),current=currents[0],outside=thread.querySelector(':scope > [data-scale-out]');
@@ -1264,7 +1271,7 @@ function g6CurrentThreadDOM(action={}) {
     return {at:performance.now(),scale:thread.dataset.scale,activeRails:active().length,connected:thread.isConnected,owner:thread.parentElement?.id||null,
       currentCount:currents.length,currentTag:current?.tagName,currentDisabled:current?.disabled===true,currentNode:current?.dataset.node||null,currentIndex:current?.dataset.stackIndex||null,
       currentIsOutside:current===outside,rail,bead,out,viewport,visualViewport,visualViewportValid,available:{left:currentLeft,right:currentRight},scrollLeft:thread.scrollLeft,scrollTop:thread.scrollTop,scrollWidth:thread.scrollWidth,clientWidth:thread.clientWidth,
-      currentContained:contained(bead,currentLeft,currentRight),outsideContained:contained(out,left,right),offsets:offsets(),fontStatus:document.fonts.status,font:current?getComputedStyle(current).font:null,
+      currentContained:contained(bead,currentLeft,currentRight),outsideContained:contained(out,left,right)||homeStands(thread,out),offsets:offsets(),fontStatus:document.fonts.status,font:current?getComputedStyle(current).font:null,
       theme:document.documentElement.getAttribute('data-theme'),sheetWorld:document.getElementById('sheet')?.dataset.world||null,stamp:window.__g6DocumentStamp};
   };
   if(action.op==='observe'){
@@ -1278,7 +1285,7 @@ function g6CurrentThreadDOM(action={}) {
     observer.observe(document.getElementById('app'),{childList:true,subtree:true});
     window.__g6CurrentMount={finish:()=>{
       observer.disconnect();
-      return {mounts:mounts.map(({thread,initial})=>({initial,settled:facts(thread),sameLiveOwner:thread.isConnected&&thread===active()[0]})),priorCount:old.length,priorRails:old.map(row=>({index:row.index,scale:row.scale,owner:row.ownerId,before:{left:row.left,top:row.top},connected:row.node.isConnected,retired:!row.node.isConnected,sameParent:row.node.parentElement===row.owner,after:row.node.isConnected?{left:row.node.scrollLeft,top:row.node.scrollTop}:null,inert:!!row.node.closest('[inert],[aria-hidden="true"]')})),roomRails:[...document.querySelectorAll('#app > .scale-thread')].map(node=>({connected:node.isConnected,fresh:!old.some(row=>row.node===node),inert:!!node.closest('[inert],[aria-hidden="true"]'),left:node.scrollLeft,top:node.scrollTop}))};
+      return {mounts:mounts.map(({thread,initial})=>({initial,settled:facts(thread),sameLiveOwner:thread.isConnected&&thread===active()[0]})),priorCount:old.length,priorRails:old.map(row=>({index:row.index,scale:row.scale,owner:row.ownerId,before:{left:row.left,top:row.top},connected:row.node.isConnected,retired:!row.node.isConnected,sameParent:row.node.parentElement===row.owner,after:row.node.isConnected?{left:row.node.scrollLeft,top:row.node.scrollTop}:null,inert:!!row.node.closest('[inert],[aria-hidden="true"]')})),roomRails:[...document.querySelectorAll('#app > .scale-thread')].map(node=>({connected:node.isConnected,fresh:!old.some(row=>row.node===node),inert:!!node.closest('[inert],[aria-hidden="true"]'),left:node.scrollLeft,top:node.scrollTop,rest:(()=>{const at=n=>{const r=n&&rect(n);return r?[+(r.left).toFixed(2),+(r.right).toFixed(2)]:null},css=getComputedStyle(node);return {max:node.scrollWidth-node.clientWidth,pad:css.paddingRight,port:at(node),stops:[...node.children].map(n=>[n.className,...at(n)||[]])};})()}))};
     }};
     return {observing:action.scale,oldRails:old.length};
   }
@@ -1320,7 +1327,7 @@ async function g6CurrentThreadVisible(page,{emit,width,world}){
   const paper=await pageFacts(page),appliedWorld=part?.theme===''?'hokusai':part?.theme;
   emit('current.context','actual requested width and applied palette/paper with the retained nonzero source occurrence',part?.viewport.width===width&&appliedWorld===world&&paper?.background===paper?.paper&&paper?.alpha===1&&part?.stamp===home.stamp&&home.origin.scrollY>0,{width,world,appliedWorld,paper,part,origin:home.origin,capture});
   emit('current.part-route','four native inward edges reach the actual source-backed part',route.length===4&&route.every(row=>row.ok)&&part?.scale==='part'&&part.currentNode===`radical:${G6_ORIGIN.part}`,route);
-  emit('current.part-contained','the whole part-current span is visible beside the wholly visible sticky outside control',part?.activeRails===1&&part?.currentCount===1&&part?.currentTag==='SPAN'&&part?.currentContained&&part?.outsideContained,{part,capture});
+  emit('current.part-contained','the whole part-current span is visible beside the way out: its own sticky control, or the bar\'s Home where that control is folded into it',part?.activeRails===1&&part?.currentCount===1&&part?.currentTag==='SPAN'&&part?.currentContained&&part?.outsideContained,{part,capture});
   const mount=observed.mounts[0],unchanged=observed.mounts.length===1&&mount.sameLiveOwner&&mount.initial.currentNode===mount.settled.currentNode&&
     mount.initial.visualViewportValid&&mount.settled.visualViewportValid&&
     JSON.stringify(mount.initial.offsets)===JSON.stringify(mount.settled.offsets)&&mount.initial.scrollTop===mount.settled.scrollTop&&
