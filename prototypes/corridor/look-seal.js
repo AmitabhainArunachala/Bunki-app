@@ -358,9 +358,10 @@
       one('body > #bunki-reports-root #bunki-report-bug'), one('body > #bunki-look-seal')]
       .filter(function (n) { return n && !n.disabled && n.tabIndex >= 0 && !n.closest('[inert], [hidden]'); });
     if (!tools.length) return;
-    // the keys of the page are the page's own: Escape on one of its three tools is handed to it, and it steps back
+    // the keys of the page are the page's own: Escape on one of its three tools is handed to it, and it steps back. The
+    // key handed on passes here again: it is the page's by then (its target), whatever still has the focus
     if (e.key === 'Escape') {
-      if (openedByMe || tools.indexOf(document.activeElement) < 0) return;   // the press that closed the look board goes no further (afterEscape)
+      if (openedByMe || tools.indexOf(e.target) < 0) return;   // the press that closed the look board goes no further (afterEscape)
       e.preventDefault();
       e.stopPropagation();
       sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));

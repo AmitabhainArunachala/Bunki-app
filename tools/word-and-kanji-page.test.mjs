@@ -486,6 +486,23 @@ function headItems() {
  * sealCaption): the first screen's gate, look and notes, the reader's 層, and 宙 on the cord of a wide window. The
  * same thing carries the same name on every screen, and a switch of the language on the bar leaves nothing behind in
  * the other one. */
+describe("Escape closes the page from the page's own three tools too", () => {
+  // Tab inside a page leads on to Notes, the report sign and the look seal, which stand outside it
+  for (const tool of ['#prototype-open', '#bunki-report-bug', '#bunki-look-seal'])
+    it(
+      `${tool}: one press, one step back, no error`,
+      () =>
+        onPage({ kind: 'word', id: '会う' }, async (page) => {
+          await page.locator(tool).focus();
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => !document.querySelector('#sheet'), null, {
+            timeout: 5000,
+          });
+        }),
+      60000,
+    );
+});
+
 describe('every seal says what it is in the interface language (M13, A64)', () => {
   const JA = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
   const LATIN = /[A-Za-z]/;
