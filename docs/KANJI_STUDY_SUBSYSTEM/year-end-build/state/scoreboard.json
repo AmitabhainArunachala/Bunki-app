@@ -1,0 +1,467 @@
+{
+  "about": "One entry for each row of the seed: its state on `next`, the proof, and the commit it was measured on.",
+  "rows": [
+    {
+      "id": "G01",
+      "name": "ground-required-check-green",
+      "state": "true",
+      "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "G02",
+      "name": "scoreboard-runs",
+      "state": "false",
+      "proof": "there is no scoreboard to run",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "G03",
+      "name": "walls-hold-per-change",
+      "state": "false",
+      "proof": "no kanji change has landed yet",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "G04",
+      "name": "landing-gate-per-change",
+      "state": "false",
+      "proof": "no kanji change has landed yet",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R18",
+      "name": "checks-see-the-real-first-screen",
+      "state": "false",
+      "proof": "the learner walk has no step that looks at the real first screen",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "D01",
+      "name": "wall-door-lasting",
+      "state": "false",
+      "proof": "no row for the Wall in the menu on Today, Read, Learn, Words, Me, Review",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "D02",
+      "name": "kanji-row-in-learn",
+      "state": "false",
+      "proof": "Learn has no row that begins with Kanji among its 8 rows",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "D03",
+      "name": "see-on-the-wall",
+      "state": "false",
+      "proof": "the page of 海 has no control \"See on the Wall\"",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "D04",
+      "name": "seal-clear-of-report-button",
+      "state": "false",
+      "proof": "on the first screen (star7) the Wall seal is 50x48, the report button 44x44; they share 44x38",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "V01",
+      "name": "kanji-waiting-row",
+      "state": "false",
+      "proof": "the Review home says \"6 waiting\" and has no row for the 4 kanji among them",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "V02",
+      "name": "row-starts-the-existing-sitting",
+      "state": "false",
+      "proof": "the Review home has no row for waiting kanji that could start it",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "V03",
+      "name": "kanji-sitting-ends-with-a-summary",
+      "state": "false",
+      "proof": "after 21 cards with 20 kanji the screen names no number of kanji: \"FOCUS Session done — 21 reviews KEPT 20 AGAIN 1 Back to Today undo last grade\"",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R03",
+      "name": "atelier-accepts-reading-behind-a-mark",
+      "state": "false",
+      "proof": "13 of the 13 marked words refuse their plain reading: ～円 for えん, ～側 for がわ, ～冊 for さつ, 何～ for なん and 9 more",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R04",
+      "name": "atelier-names-the-true-level",
+      "state": "false",
+      "proof": "36 of 39 kanji: 万 (9級) is called 10級, 東 (9級) is called 10級, 黒 (9級) is called 10級, 丁 (8級) is called 10級 and 32 more; 万 is marked strict 10級, 並 is marked strict 10級, 並ぶ is marked strict 10級 and 2 more",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R05a",
+      "name": "drill-prompt-hides-the-answer",
+      "state": "false",
+      "proof": "428 of 11532 questions hold their answer: 人 (ひと) in “Grade 1 · 人 ひと”, 入 (いる) in “Grade 1 · 入 いる”, 力 (ちから) in “Grade 1 · 力 ちから”, 口 (くち) in “Grade 1 · 口 くち” and 424 more",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R05b",
+      "name": "drill-miss-stays-a-miss",
+      "state": "false",
+      "proof": "3 of 3 missed answers are kept as passed: 右 as correct, 日 as correct, 人 as correct",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R06",
+      "name": "practice-writing-is-what-it-says",
+      "state": "false",
+      "proof": "the control on the page of 海 says \"Practice writing 9 strokes\" and opens the writing room, which takes no stroke",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R07",
+      "name": "level-lists-are-honest",
+      "state": "false",
+      "proof": "the list N3 is offered and has nothing in it (21 lists looked at)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R08",
+      "name": "rare-kanji-one-answer",
+      "state": "false",
+      "proof": "the Wall leaves out かたむく・ほのめく of 仄; the Wall leaves out よる of 仍; the finder does not find 丐 by \"かい\", 丐 by \"こう\", 仄 by \"そく\" (4 differences)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R09",
+      "name": "no-empty-variant-section",
+      "state": "false",
+      "proof": "the page offers another form that has no page: 歳 → 歲, 肉 → ⺼, 辶 → ⻌, 邑 → ⻏, 阜 → ⻖; in the library 24 related forms on 26 pages lead to a page with nothing on it (寬 → CE-000907, 舊 → CE-001189)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R10a",
+      "name": "course-door-says-kanji",
+      "state": "false",
+      "proof": "not named as kanji lessons: the Lessons row in Learn says \"Lessons Vocabulary lessons\"; the button in the kanji finder says \"Learn 51 characters in words\"; the button on the page of 日 says \"Practise 日 in words\"; the Lessons row in Learn says \"レッスン 語彙の稽古\"; the button in the kanji finder says \"ことばで学ぶ 51 字\"; the button on the page of 日 says \"「日」をことばで練習\"",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R10b",
+      "name": "course-offers-its-kanji-to-review",
+      "state": "false",
+      "proof": "the end of the unit 日月明田 offers no way to put its kanji into Review",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R11",
+      "name": "living-world-counts-its-questions",
+      "state": "false",
+      "proof": "the practice announces another number than it asks: 清 says \"Three short questions\" and asks 2; 晴 says \"Three short questions\" and asks 2; 海 says \"Two short questions\" and asks 1; 森 says \"Two short questions\" and asks 1",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R12a",
+      "name": "review-face-reading-once",
+      "state": "false",
+      "proof": "the review card names a reading twice for 生 (なま-); 方 (-かた, -がた); 人 (-り, -と); 日 (-び, -か)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R12b",
+      "name": "review-face-no-empty-line",
+      "state": "false",
+      "proof": "the review card has a reading line with nothing in it for 込 (On readings), 畑 (On readings), 央 (Kun readings), 駅 (Kun readings)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R12c",
+      "name": "undo-chip-clear-of-the-card",
+      "state": "false",
+      "proof": "the undo button lies over the count of cards left (\"0\") on the front of 上 in the review and over the clock (\"20:00\") on the front of 生 in the timed sitting (12 of 12 sides)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R13",
+      "name": "wall-fits-a-phone",
+      "state": "false",
+      "proof": "every control lies free in the window in 13 views; kanji under 18px that can be pressed: 一 at 15.1px on the sheet as it opens, 一 at 15.1px on the sheet after Fit",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R14",
+      "name": "wall-follows-japanese-mode",
+      "state": "false",
+      "proof": "176 labels are English: 86 on buttons and panels (“Sky”, “All”, “Grade”, “Mono” and 82 more), 62 on the sheet (“2,136 KANJI · SCHOOL GRADE · MONOCHROME INK”, “BUNKI KANJI ARCHIVE”, “160 KANJI · SCHOOL GRADE · MONOCHROME INK” and 59 more), 28 read aloud or under a finger (“Return to Bunki Living Sky (Esc)”, “Choose how to search (All, KKLD #, SKIP, Radical, Reading, A”, “Full Multi-Dimensional Dictionary Index (SKIP, KKLD #, Radic” and 25 more)",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R16",
+      "name": "writing-room-back-in-one-step",
+      "state": "false",
+      "proof": "after its own Back in the writing room opened from the Wall a writing room still stands",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "R17",
+      "name": "no-desktop-dictionary-on-a-phone",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "T01",
+      "name": "twelve-passing-scripts-on-the-required-check",
+      "state": "false",
+      "proof": "0 of 12 scripts run in the required check; no machine runs test-kanji-course.mjs, test-kanji-structure.mjs, test-kanji-structure-ui.mjs, test-kanji-context.mjs and 8 more",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "T02",
+      "name": "two-plain-verifiers-on-the-required-check",
+      "state": "false",
+      "proof": "0 of 2 scripts run in the required check; no machine runs verify-skip-left-parts.mjs, test-kanji-trust.mjs",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "T03",
+      "name": "seven-failing-scripts-judged",
+      "state": "false",
+      "proof": "0 of 7 scripts run in the required check; no machine runs test-kanji-course-ui.mjs, test-kanji-family.mjs, test-kanji-family-navigation.mjs, test-kanji-library-inventory.mjs and 3 more; no paper judges them",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "T04",
+      "name": "quest-verifiers-run",
+      "state": "false",
+      "proof": "0 of 2 scripts run in the required check; no machine runs verify-m4-quests.mjs, verify-m4-quest-adapter.mjs",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "P01",
+      "name": "boundary-paper-is-true",
+      "state": "false",
+      "proof": "no boundary paper; today the Wall's folder holds 6 files and posterHost() returns 16 methods",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "P02",
+      "name": "kanji-papers-kept-current",
+      "state": "false",
+      "proof": "the papers of this build are not here, so no true row has one",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "W01",
+      "name": "wall-does-not-load-the-host",
+      "state": "false",
+      "proof": "poster/poster-app.mjs:1142 imports late ../corridor.js; no method of the port opens the writing room",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "W02",
+      "name": "wall-does-not-reach-into-the-sky",
+      "state": "false",
+      "proof": "6 lines read window.__SKY__: poster/poster-app.mjs:1002, poster/poster-app.mjs:1095, poster/poster-app.mjs:2923, poster/poster-app.mjs:3306, poster/poster-app.mjs:4239, poster/poster-app.mjs:4308; the Wall uses no method of the port for setPaused, openWord, openKanji",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "W03",
+      "name": "wall-imports-stay-inside-the-boundary",
+      "state": "false",
+      "proof": "no boundary paper; of 19 imports and addresses these leave the kanji folders: corridor.js, data/share_alike/idioms.json, data/share_alike/kkld.json, data/share_alike/skip.json, living-world/lw-data.mjs, living-world/lw-foley.mjs, modules/romaji-kana.mjs, modules/stroke-player.mjs, sky/star7/wall.json",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "W04",
+      "name": "wall-works-as-before",
+      "state": "false",
+      "proof": "the ties are not cut yet (W01, W02, W03 false); the 18 test files of the Wall still demand all they did",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "E01",
+      "name": "one-entry",
+      "state": "false",
+      "proof": "no file exports mountKanji; the app starts the Wall at corridor.js:40864 with poster/poster-app.mjs",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "E02",
+      "name": "entry-in-the-offline-lists",
+      "state": "false",
+      "proof": "there is no one entry file: no file exports mountKanji",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "E03",
+      "name": "entry-mounts-on-a-stand-in-host",
+      "state": "false",
+      "proof": "no file exports mountKanji, so the Wall cannot be mounted without Bunki",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "E04",
+      "name": "one-scheduler-untouched",
+      "state": "true",
+      "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "L01",
+      "name": "one-total-per-named-set",
+      "state": "false",
+      "proof": "Me (\"Kanken kanji\") says 2,453 for Kanken, the data holds 5,477, the finder says 201 for 7級, the data holds 202, the finder says 183 for 2級, the data holds 185 and 3 more",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "L02",
+      "name": "level-view-from-existing-counts",
+      "state": "false",
+      "proof": "no control on the Wall opens a view of the levels",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "L03",
+      "name": "marks-stay-here-line",
+      "state": "false",
+      "proof": "no sentence in Japanese says where the marks are kept; no sentence in English says where the marks are kept",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "L04",
+      "name": "unit-table-arrives",
+      "state": "false",
+      "proof": "there is no docs/KANJI_STUDY_SUBSYSTEM/units/units.json and no docs/KANJI_STUDY_SUBSYSTEM/units/README.md",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "A01",
+      "name": "kanji-address-opens-the-door",
+      "state": "false",
+      "proof": "?room=kanji opens no Wall; it leads to \"drift\"",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "A02",
+      "name": "address-keeps-its-place",
+      "state": "false",
+      "proof": "?room=kanji opens no Wall; it leads to \"drift\", so there is no place to keep",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "A03",
+      "name": "address-opens-offline",
+      "state": "false",
+      "proof": "without a network ?room=kanji opens Bunki at \"drift\" and no Wall",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "M01",
+      "name": "writing-room-page-moves-out",
+      "state": "false",
+      "proof": "2 of the 2 declarations of the page of the writing room are in corridor.js, 448 lines from line 41831 on; the room is the ground's in all 5 views of three kanji",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "M02",
+      "name": "course-screens-move-out",
+      "state": "false",
+      "proof": "54 of the 54 declarations of the kanji course are in corridor.js, 1127 lines from line 20303 on",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "M03",
+      "name": "finder-moves-out",
+      "state": "false",
+      "proof": "32 of the 32 declarations of the kanji finder are in corridor.js, 931 lines from line 25334 on",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "M04",
+      "name": "family-and-structure-panels-move-out",
+      "state": "false",
+      "proof": "28 of the 28 declarations of the family and structure panels are in corridor.js, 551 lines from line 39363 on",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "M05",
+      "name": "host-smaller-and-ring-not-wider",
+      "state": "false",
+      "proof": "corridor.js is 0 lines shorter than at the ground; no kanji block has moved yet; the ring has 12 files and 77 imports, none of them new",
+      "commit": "41ec1c123"
+    },
+    {
+      "id": "N01",
+      "name": "twelve-levels-three-bars",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N02",
+      "name": "nothing-falls",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N03",
+      "name": "placement-writes-no-date",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N04",
+      "name": "practice-paper-for-level-10",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N05",
+      "name": "skills-remembered-apart",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N06",
+      "name": "studio-marks-in-the-record",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "N07",
+      "name": "still-one-record-one-scheduler",
+      "state": "waits",
+      "proof": "waits for January",
+      "commit": null
+    },
+    {
+      "id": "S01",
+      "name": "kanji-runs-without-bunki",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "S02",
+      "name": "one-memory-in-both-doors",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    },
+    {
+      "id": "S03",
+      "name": "own-name-and-licences",
+      "state": "waits",
+      "proof": "needs the word of the owner",
+      "commit": null
+    }
+  ]
+}

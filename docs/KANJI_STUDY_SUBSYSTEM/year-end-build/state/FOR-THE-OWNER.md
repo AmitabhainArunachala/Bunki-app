@@ -4,11 +4,23 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
 
 ## Questions
 
-None yet.
+1. **May the finder and Me read their kanji levels from the list the Wall already uses?** (30 December, 08:45 UTC) Bunki has three
+   lists of which kanji belongs to which level of the Kanji Kentei, and they do not agree. The Wall's list has 5,477 kanji and all
+   2,136 everyday ones in their official levels. The finder has 2,582 kanji; it puts 芸 under 1級 (it belongs to 7級), and 剝 and 𠮟
+   (both 2級) are in none of its lists. Me counts 2,453. A level list is something a learner is taught from, so it is yours to
+   decide. If you say yes, one number stands for one level everywhere, and row L01 can become true. My assumption until you answer:
+   not yet. L01 is parked, and nothing else waits for it.
 
 ## Drafts that wait for a yes
 
 None yet.
+
+## Changed expectations, for you to know
+
+- 30 December, 08:32 UTC. An older check of the long verification (`verify-hfix2c`, case KT1) and the contract of its report expect the
+  back of a kanji card to print なま and なま- side by side. Row R12a of the scoreboard asks for each reading once. The change of the
+  review card therefore turns that expectation round: each reading once, compared just as exactly as before, and a card that
+  prints both is refused. A fresh reader is asked to confirm that nothing is loosened by it.
 
 ## Noticed and left alone
 
@@ -17,3 +29,16 @@ None yet.
 - 30 December, 07:23 UTC. On the Wall in English, many labels are Japanese only: 標準, 表示, 道具 at its foot, and つながり, 解除, 部品, 参考情報, 漢字の復習 in the panel of a kanji. An English reader cannot know what they do. No open row asks for the English side (row R14 asks for the Japanese side), so I leave it on this list.
 - 30 December, 07:23 UTC. On the Wall as it first opens, a press between two kanji (they stand about 23 px apart) does nothing at all. A small finger error therefore looks as if the Wall did not react.
 - 30 December, 07:25 UTC. At the end of a timed sitting a dark pill with the words "block complete · dojo" covers the closing title. The slice about waiting kanji repairs it for the learner who meets it there.
+- 30 December, 08:45 UTC. Things seen while the first slices were built, none of them asked for by an open row:
+  - The review card of 職 says "(lesson)" beside ソク and marks the same reading as outside the everyday table. Both are true in the
+    data (the lesson list has it, the table does not), but a learner reads a contradiction. It is a matter of what is taught.
+  - The reference library says of 鴉 "This one can't be added to My Study yet", and the Wall adds the same kanji to Review.
+  - The practice in the Living World adds the word to Review, not the kanji.
+  - `?kanji=丐` in the address opens nothing, although the finder has a page for 丐.
+  - "End" in the middle of a timed sitting leaves at once, without the closing screen. After a sitting that began in Learn the
+    closing button says "Back to Today".
+  - In the writing studio the field for a typed reading shows the answer itself as its example text.
+  - The kanji course has quest lines (Q-20, Q-22, Q-23) that now appear only when a request is refused before anything is sent.
+  - The finder says "Full dictionary · 220 kanji" beside "220 in Finder" for the same number.
+- 30 December, 08:45 UTC. Older test programs that no machine runs and that are red on untouched `next`: `test-sky-foot.mjs` (1 of 3
+  cases), `test-visual-handover-fixes.mjs` (12 of 21) and `verify-m4-goal-bridge.mjs` (2 of 14). None of them is about a row.

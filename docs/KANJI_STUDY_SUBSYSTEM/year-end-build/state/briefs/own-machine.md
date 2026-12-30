@@ -12,11 +12,8 @@ Your checkout is the repository `AmitabhainArunachala/Bunki-app`. Call its folde
 2. The papers and the tools of this run lie on the branch `claude/kanji-state`. Put them beside your checkout:
    `git worktree add --detach ../kanji-state origin/claude/kanji-state`. Then `$STATE` is
    `../kanji-state/docs/KANJI_STUDY_SUBSYSTEM/year-end-build/state` (briefs, tools, `unpushed/`).
-3. The checks of the rows. If `scripts/prototype/kanji-scoreboard.mjs` is on `next`, you have them. If not, lay them into your
-   checkout and leave them uncommitted: `git apply $STATE/unpushed/join/on-next.patch`. It also changes `scripts/ci/framework-rosters.json`
-   and `docs/KANJI_STUDY_SUBSYSTEM/README.md`; those changes stay uncommitted too. Never commit any of these files; your paper rows
-   `held/<ID>.json` are the only thing you commit in that folder. If `next` receives them while you work, throw the uncommitted copies
-   away (`git checkout -- . && git clean -fd docs scripts tools`, after you have committed your own work) and merge `origin/next`.
+3. The checks of the rows are in your checkout when your task's starting branch holds the scoreboard (`ls scripts/prototype/kanji-checks`
+   says so). They are committed there, and you never change them. If they are not there, merge `origin/claude/kanji-scoreboard`.
 4. A built site of untouched `next`, for the row before and for pictures: check out `origin/next` in a worktree of its own
    (`git worktree add --detach ../next origin/next`, `cp -al node_modules ../next/node_modules`) and build it with
    `node scripts/build-corridor-site.mjs --out ~/.dharma/kanji/site-next`. An `--out` folder must lie under `~/.dharma` and must not

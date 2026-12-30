@@ -1,7 +1,7 @@
 From c5940b8381339870ac6fa10b0105a4323fc611d0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:23:01 +0000
-Subject: [PATCH 1/3] wip: the checks of the three writers, laid together
+Subject: [PATCH 1/4] wip: the checks of the three writers, laid together
 
 ---
  .../year-end-build/README.md                  |  24 ++
@@ -7579,7 +7579,7 @@ index 000000000..6cb9de3e7
 From 37717b4bd63ed8fbe763e3bf58f0b9a710d13ac8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 08:16:24 +0000
-Subject: [PATCH 2/3] wip: the checks laid together, 08:16 UTC
+Subject: [PATCH 2/4] wip: the checks laid together, 08:16 UTC
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
@@ -10866,7 +10866,7 @@ index b6d5d4eb2..3a84e786f 100644
 From 557c024f731b303a484671e772d1f2e56f0b536c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 08:22:16 +0000
-Subject: [PATCH 3/3] wip: the checks laid together, 08:23 UTC
+Subject: [PATCH 3/4] wip: the checks laid together, 08:23 UTC
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
@@ -10970,6 +10970,150 @@ index 896939568..c95ed4be6 100644
    });
  
  /** Waits until something is true in the page; says so instead of throwing when it does not come. */
+-- 
+2.43.0
+
+
+From d85711e4223d85f704fb996919cda093a1ea88f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:29:17 +0000
+Subject: [PATCH 4/4] wip: each row's pages close with the row, and A03 tells a
+ slow installation from a failed one
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/A03.mjs | 17 +++++++++----
+ scripts/prototype/kanji-checks/lib.mjs | 35 ++++++++++++++------------
+ scripts/prototype/kanji-scoreboard.mjs |  7 ++++--
+ 3 files changed, 36 insertions(+), 23 deletions(-)
+
+diff --git a/scripts/prototype/kanji-checks/A03.mjs b/scripts/prototype/kanji-checks/A03.mjs
+index 9e761ea36..bf39b1cb6 100644
+--- a/scripts/prototype/kanji-checks/A03.mjs
++++ b/scripts/prototype/kanji-checks/A03.mjs
+@@ -24,13 +24,20 @@ export const check = {
+     try {
+       const origin = host.origin.replace(/\/?$/u, '/');
+       const { page, context } = await t.bare('installs-the-worker.html', '', origin);
+-      // a worker that cannot install, because one listed file is not there, never becomes ready
++      // A worker that cannot install, because one listed file is not there, is given up by the browser. One that is
++      // still at it on a slow machine has not failed, and is no answer.
+       const kept = await page.evaluate(async () => {
+-        await navigator.serviceWorker.register('sw.js');
+-        const ready = navigator.serviceWorker.ready.then(() => true);
+-        return Promise.race([ready, new Promise((done) => setTimeout(done, 90_000, false))]);
++        const place = await navigator.serviceWorker.register('sw.js');
++        for (let turn = 0; turn < 1_200; turn += 1) {
++          if (place.active) return 'ready';
++          if (!place.installing && !place.waiting) return 'given up';
++          await new Promise((done) => setTimeout(done, 250));
++        }
++        return 'still at it';
+       });
+-      if (!kept)
++      if (kept === 'still at it')
++        throw new Error('Bunki was still installing itself after five minutes');
++      if (kept !== 'ready')
+         return { ok: false, saw: 'Bunki does not install itself for use without a network' };
+       await page.close();
+       await host.close();
+diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
+index c95ed4be6..7982b6774 100644
+--- a/scripts/prototype/kanji-checks/lib.mjs
++++ b/scripts/prototype/kanji-checks/lib.mjs
+@@ -30,7 +30,6 @@ export async function startRoom({ site, shots = '' }) {
+   const host = await startStaticHost({ site: resolve(site), port: 0 });
+   const origin = host.origin.replace(/\/?$/, '/');
+   const browser = await chromium.launch();
+-  const contexts = new Set();
+   /** Keeps every error the page throws or prints from now on. */
+   const watch = (page) => {
+     const errors = [];
+@@ -47,13 +46,13 @@ export async function startRoom({ site, shots = '' }) {
+    *  record  an invented learner's record, written before the app starts
+    *  store   other storage names to set before the app starts, by name
+    *  init    a function run in the page before the app, for a stand-in */
+-  async function open({ go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
++  async function open(own, { go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
+     const context = await browser.newContext({
+       ...PHONE,
+       locale: lang === 'ja' ? 'ja-JP' : 'en-US',
+       timezoneId: 'Asia/Tokyo',
+     });
+-    contexts.add(context);
++    own.add(context);
+     const kept = { ...store };
+     if (record) kept[STORE_KEY] = JSON.stringify(record);
+     await context.addInitScript((values) => {
+@@ -82,13 +81,13 @@ export async function startRoom({ site, shots = '' }) {
+   }
+ 
+   /** Opens a page at the site's own address on which Bunki is not: only the given markup, for a new visitor. */
+-  async function bare(name, body, at = origin) {
++  async function bare(own, name, body, at = origin) {
+     const context = await browser.newContext({
+       ...PHONE,
+       locale: 'en-US',
+       timezoneId: 'Asia/Tokyo',
+     });
+-    contexts.add(context);
++    own.add(context);
+     await context.route(`${at}${name}`, (route) =>
+       route.fulfill({
+         contentType: 'text/html; charset=utf-8',
+@@ -104,18 +103,22 @@ export async function startRoom({ site, shots = '' }) {
+ 
+   return {
+     origin,
+-    /** What a browser row gets beside the source helpers. */
+-    for: (id) => ({
+-      site,
+-      origin,
+-      open,
+-      bare,
+-      shot: async (page, name = '') => {
+-        if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
+-      },
+-    }),
++    /** What a browser row gets beside the source helpers. `leave` closes every page the row has left open: a page that
++     * nobody looks at any more goes on drawing, and takes its time from the rows after it. */
++    for(id) {
++      const own = new Set();
++      return {
++        site,
++        origin,
++        open: (options) => open(own, options),
++        bare: (name, body, at) => bare(own, name, body, at),
++        shot: async (page, name = '') => {
++          if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
++        },
++        leave: () => Promise.allSettled([...own].map((context) => context.close())),
++      };
++    },
+     async close() {
+-      await Promise.allSettled([...contexts].map((context) => context.close()));
+       await browser.close();
+       await host.close?.();
+     },
+diff --git a/scripts/prototype/kanji-scoreboard.mjs b/scripts/prototype/kanji-scoreboard.mjs
+index 3a84e786f..6fb1a2bce 100644
+--- a/scripts/prototype/kanji-scoreboard.mjs
++++ b/scripts/prototype/kanji-scoreboard.mjs
+@@ -207,8 +207,11 @@ export async function runRows(
+       // two pages at a time: more of them drawing at once on four cores makes waits run out though nothing is wrong
+       const queue = [...todo.browser];
+       const worker = async () => {
+-        for (let check = queue.shift(); check; check = queue.shift())
+-          await judge(check, { ...base, ...room.for(check.id) });
++        for (let check = queue.shift(); check; check = queue.shift()) {
++          const phone = room.for(check.id);
++          await judge(check, { ...base, ...phone });
++          await phone.leave();
++        }
+       };
+       await Promise.all(held ? [worker()] : [worker(), worker()]);
+     } finally {
 -- 
 2.43.0
 

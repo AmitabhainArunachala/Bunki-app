@@ -23,13 +23,13 @@ proves nothing."
    to judge it.
 2. Ask, in this order:
    a. Does the check ask for what the seed asserts? Name each part of the promise that nothing in the check looks at, and
-      each thing the check demands that the seed does not ask for and that would stop a good solution.
+   each thing the check demands that the seed does not ask for and that would stop a good solution.
    b. How could a careless or hurried builder make it true without the learner being better off? Think of the cheapest
-      change that satisfies the program. If there is one, describe it exactly.
+   change that satisfies the program. If there is one, describe it exactly.
    c. Could it be false or broken for a wrong reason: a page not found, a name that a good solution would choose
-      differently, a wait that is too short, the machine being slow, a card or a day that chance decides?
+   differently, a wait that is too short, the machine being slow, a card or a day that chance decides?
    d. Once it is pinned, could it turn red for a change that did nothing wrong, for example a change elsewhere in the app by
-      another person? Say which.
+   another person? Say which.
 3. Say what you would change in the check, in a line or two, only where a fault is real. Leave style alone.
 
 Prove what you claim: quote the line (file:line) or show a small run. "It might" without a reason is not worth a line.

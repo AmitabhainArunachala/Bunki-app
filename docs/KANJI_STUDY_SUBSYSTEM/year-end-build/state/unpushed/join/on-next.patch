@@ -2499,10 +2499,10 @@ index 000000000..57d59dd45
 +};
 diff --git a/scripts/prototype/kanji-checks/A03.mjs b/scripts/prototype/kanji-checks/A03.mjs
 new file mode 100644
-index 000000000..9e761ea36
+index 000000000..bf39b1cb6
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/A03.mjs
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,71 @@
 +/** A03 · address-opens-offline. With no network at all, the kanji address still opens the Wall for a learner whose phone
 + * has kept Bunki.
 + *
@@ -2529,13 +2529,20 @@ index 000000000..9e761ea36
 +    try {
 +      const origin = host.origin.replace(/\/?$/u, '/');
 +      const { page, context } = await t.bare('installs-the-worker.html', '', origin);
-+      // a worker that cannot install, because one listed file is not there, never becomes ready
++      // A worker that cannot install, because one listed file is not there, is given up by the browser. One that is
++      // still at it on a slow machine has not failed, and is no answer.
 +      const kept = await page.evaluate(async () => {
-+        await navigator.serviceWorker.register('sw.js');
-+        const ready = navigator.serviceWorker.ready.then(() => true);
-+        return Promise.race([ready, new Promise((done) => setTimeout(done, 90_000, false))]);
++        const place = await navigator.serviceWorker.register('sw.js');
++        for (let turn = 0; turn < 1_200; turn += 1) {
++          if (place.active) return 'ready';
++          if (!place.installing && !place.waiting) return 'given up';
++          await new Promise((done) => setTimeout(done, 250));
++        }
++        return 'still at it';
 +      });
-+      if (!kept)
++      if (kept === 'still at it')
++        throw new Error('Bunki was still installing itself after five minutes');
++      if (kept !== 'ready')
 +        return { ok: false, saw: 'Bunki does not install itself for use without a network' };
 +      await page.close();
 +      await host.close();
@@ -8425,10 +8432,10 @@ index 000000000..3bde8dab7
 +}
 diff --git a/scripts/prototype/kanji-checks/lib.mjs b/scripts/prototype/kanji-checks/lib.mjs
 new file mode 100644
-index 000000000..c95ed4be6
+index 000000000..7982b6774
 --- /dev/null
 +++ b/scripts/prototype/kanji-checks/lib.mjs
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,362 @@
 +/** The room the browser rows of the kanji scoreboard work in: one browser, the built site, and a fresh learner each time.
 + *
 + * Every page is a phone: 390 by 844, touch, English unless a row asks for Japanese. Every profile is empty and thrown
@@ -8461,7 +8468,6 @@ index 000000000..c95ed4be6
 +  const host = await startStaticHost({ site: resolve(site), port: 0 });
 +  const origin = host.origin.replace(/\/?$/, '/');
 +  const browser = await chromium.launch();
-+  const contexts = new Set();
 +  /** Keeps every error the page throws or prints from now on. */
 +  const watch = (page) => {
 +    const errors = [];
@@ -8478,13 +8484,13 @@ index 000000000..c95ed4be6
 +   *  record  an invented learner's record, written before the app starts
 +   *  store   other storage names to set before the app starts, by name
 +   *  init    a function run in the page before the app, for a stand-in */
-+  async function open({ go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
++  async function open(own, { go = '', lang = 'en', record = null, store = {}, init = null } = {}) {
 +    const context = await browser.newContext({
 +      ...PHONE,
 +      locale: lang === 'ja' ? 'ja-JP' : 'en-US',
 +      timezoneId: 'Asia/Tokyo',
 +    });
-+    contexts.add(context);
++    own.add(context);
 +    const kept = { ...store };
 +    if (record) kept[STORE_KEY] = JSON.stringify(record);
 +    await context.addInitScript((values) => {
@@ -8513,13 +8519,13 @@ index 000000000..c95ed4be6
 +  }
 +
 +  /** Opens a page at the site's own address on which Bunki is not: only the given markup, for a new visitor. */
-+  async function bare(name, body, at = origin) {
++  async function bare(own, name, body, at = origin) {
 +    const context = await browser.newContext({
 +      ...PHONE,
 +      locale: 'en-US',
 +      timezoneId: 'Asia/Tokyo',
 +    });
-+    contexts.add(context);
++    own.add(context);
 +    await context.route(`${at}${name}`, (route) =>
 +      route.fulfill({
 +        contentType: 'text/html; charset=utf-8',
@@ -8535,18 +8541,22 @@ index 000000000..c95ed4be6
 +
 +  return {
 +    origin,
-+    /** What a browser row gets beside the source helpers. */
-+    for: (id) => ({
-+      site,
-+      origin,
-+      open,
-+      bare,
-+      shot: async (page, name = '') => {
-+        if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
-+      },
-+    }),
++    /** What a browser row gets beside the source helpers. `leave` closes every page the row has left open: a page that
++     * nobody looks at any more goes on drawing, and takes its time from the rows after it. */
++    for(id) {
++      const own = new Set();
++      return {
++        site,
++        origin,
++        open: (options) => open(own, options),
++        bare: (name, body, at) => bare(own, name, body, at),
++        shot: async (page, name = '') => {
++          if (shots) await page.screenshot({ path: join(shots, `${id}${name && `-${name}`}.png`) });
++        },
++        leave: () => Promise.allSettled([...own].map((context) => context.close())),
++      };
++    },
 +    async close() {
-+      await Promise.allSettled([...contexts].map((context) => context.close()));
 +      await browser.close();
 +      await host.close?.();
 +    },
@@ -10213,10 +10223,10 @@ index 000000000..fde56d2fe
 +}
 diff --git a/scripts/prototype/kanji-scoreboard.mjs b/scripts/prototype/kanji-scoreboard.mjs
 new file mode 100644
-index 000000000..3a84e786f
+index 000000000..6fb1a2bce
 --- /dev/null
 +++ b/scripts/prototype/kanji-scoreboard.mjs
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,293 @@
 +#!/usr/bin/env node
 +/** The kanji scoreboard: one true or false for each row of the year-end kanji build.
 + *
@@ -10426,8 +10436,11 @@ index 000000000..3a84e786f
 +      // two pages at a time: more of them drawing at once on four cores makes waits run out though nothing is wrong
 +      const queue = [...todo.browser];
 +      const worker = async () => {
-+        for (let check = queue.shift(); check; check = queue.shift())
-+          await judge(check, { ...base, ...room.for(check.id) });
++        for (let check = queue.shift(); check; check = queue.shift()) {
++          const phone = room.for(check.id);
++          await judge(check, { ...base, ...phone });
++          await phone.leave();
++        }
 +      };
 +      await Promise.all(held ? [worker()] : [worker(), worker()]);
 +    } finally {
