@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 18:40 UTC (31 December in Japan). This page is rewritten every round.
+Written 30 December 2026, 18:56 UTC (31 December in Japan). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -9,11 +9,12 @@ Written 30 December 2026, 18:40 UTC (31 December in Japan). This page is rewritt
   (06:00 in Japan), last landing 23:00 UTC (08:00), the full check starts at 23:30 UTC at the latest. What is not in by then waits for January, unless the owner says otherwise. The final report stays due by 08:00 UTC
   on the 31st.
 - **Score:** 11 of 55 in this run, 11 of 66 in all, on `next` 558760150, the whole board measured at 14:56 UTC (G01, G02, G03, T01, T02, T04, E04, R05a, R05b, R07, R11). It began at 2. **G04 was true and is false
-  since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 it should be 13; it is being measured.
-- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00).
-- **At the gate:** #408 `studio-true` (e03a5cd75; R03, R04 and L03's sentence). It lands on this head when its round is green (the coordinator's decision, 18:33 UTC); Codex found nothing, Devin's one finding is answered.
-- **#409 `landing-check` (36785271e) does not land.** Both robots found that its L02 stops with an error on `next`. The repair is on the same branch (616d95c33: L02, G04 and the landing record) and goes up as a new pull request, because Devin reads one only once.
-- **After #408: `claude/kanji-studio-words`** (ce378fecc, on top of #408), a rule of ten lines from Devin's finding: a reading has to read all that stands in the frame (お金持ち, 回る、回す). It has to be up by 21:00 UTC, else it waits for January.
+  since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 and #408 it should be 15, and 16 with L03, which is not pinned yet; it is measured once the two repairs are up.
+- **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00) · #408, the writing studio (R03, R04, and L03's sentence; 18:52).
+- **Two changes are about to go up, both on `next` 00a478794,** each as a draft that the coordinator reads and marks ready:
+  - `claude/kanji-landing-check` (db8343afd), the successor of #409: the checks of G04, L02 and L03 alone. #409 itself does not land, because its L02 stopped with an error on `next`.
+  - `claude/kanji-studio-words` (96c385535): a reading in the writing studio has to read all that stands in the frame (お金持ち, 回る、回す), and the empty field no longer shows the answer.
+  - Both have to be up by 21:00 UTC, else they wait for January (`january/studio-words.md`).
 - **The first change of January is `failing-scripts`** (T03, 04166ad84). It is finished and does not go up now: it pins numbers and hashes of the dictionary in the required check, and those would turn a repair of the last day red that has nothing to do with
   them. Its text for the pull request is in `january/failing-scripts.md`.
 - **L03 is won with #408 and pinned later:** its paper row waits until the repaired check of #409 is in `next`.
