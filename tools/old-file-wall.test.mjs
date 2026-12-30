@@ -1,7 +1,8 @@
-// The wall around the old main file (scripts/ci/old-file-wall.mjs) and the lists of
-// everything the app keeps (scripts/ci/learner-places.mjs), on planted changes.
+// The wall around the old main file (scripts/ci/old-file-wall.mjs), the lists of everything the app
+// keeps (scripts/ci/learner-places.mjs) and the four walls (scripts/ci/four-walls.mjs), on planted changes.
 import { describe, expect, it } from 'vitest';
 import { APP, filesHere } from '../scripts/ci/app-source.mjs';
+import * as four from '../scripts/ci/four-walls.mjs';
 import { disagreements, LEARNER_PLACES, OTHER_PLACES } from '../scripts/ci/learner-places.mjs';
 import { compare, measure, say } from '../scripts/ci/old-file-wall.mjs';
 
@@ -128,5 +129,96 @@ describe('everything the app keeps is on one of the two lists', { timeout: 60_00
     const lines = disagreements(planted({ 'speak.js': renamed }));
     expect(lines).toHaveLength(2);
     expect(lines.join()).toContain('"kairo-speak-audio" is listed and speak.js no longer names it');
+  });
+});
+
+describe('the four walls', { timeout: 60_000 }, () => {
+  const before = four.measure(APP_NOW);
+  const change = (changes) => four.compare(before, four.measure(planted(changes)));
+  const empty = four.measure(alone('', 'rooms/new.css'));
+  const plant = (code, path) => four.compare(empty, four.measure(alone(code, path)));
+  const fallen = (walls) => walls.filter((wall) => !wall.holds).map((wall) => wall.name);
+
+  it('hold when nothing changes', () => {
+    const walls = change({});
+    expect(fallen(walls)).toEqual([]);
+    expect(walls.map((wall) => wall.to)).toEqual(walls.map((wall) => wall.from));
+    for (const wall of walls) expect(four.say(wall)).toContain('The wall holds.');
+  });
+
+  it('count every place that was read by hand', () => {
+    const found = [...before.judges, ...before.word].map(({ what }) => what);
+    for (const listed of [...four.LISTED_JUDGES, ...four.LISTED_WORD_SURFACES])
+      expect(found).toContain(listed);
+  });
+
+  it.each([
+    ['a card weighed', 'const isHard = (card) => (card.lapses || 0) >= 4;'],
+    ['a field taken out first', 'function known({ stability }) { return stability > 21; }'],
+    ['a state read', "function label(rec) { return rec.state === 2 ? 'known' : 'new'; }"],
+    ['an answer weighed', 'const missed = (S) => S.revlog.filter((row) => row[2] === 1);'],
+    ['an order made', 'const next = (S, a) => a.sort((x, y) => S.srs[x].at - S.srs[y].at);'],
+  ])('1 falls at a new judge: %s', (_, code) => {
+    const walls = plant(code);
+    expect(fallen(walls)).toEqual(['judges']);
+    const text = four.say(walls[0]);
+    expect(text).toContain(`There were ${walls[0].from} `);
+    expect(text).toContain(`makes it ${walls[0].from + 1}. New:\n  modules/new.mjs:1 `);
+  });
+
+  it('1 holds for code that only shows a card or sorts something else', () => {
+    const code = `const show = (card) => el('p', null, String(card.lapses));
+      const byName = (rows) => rows.sort((a, b) => a.name.localeCompare(b.name));
+      const any = (sum) => sum.due > 0;`;
+    expect(fallen(plant(code))).toEqual([]);
+  });
+
+  it('2 falls at a new store, and when the copy leaves the record out', () => {
+    const walls = change({ 'modules/new.mjs': "localStorage.setItem('my-notes', 1);" });
+    expect(fallen(walls)).toEqual(['copy']);
+    expect(four.say(walls[1])).toContain('modules/new.mjs:1  my-notes (on neither list yet)');
+    const without = (text) =>
+      text.replaceAll('this.#backup(state.record, state.archive', 'this.#backup(null, null');
+    expect(four.say(change({ 'record-host.mjs': without })[1])).toContain('kairo-local-record:*');
+  });
+
+  it('3 falls at a new panel for a word', () => {
+    const code = `export function wordCard(word) {
+      const card = el('div', 'word-card');
+      card.append(el('p', 'reading', word.reading), el('p', 'gloss', word.meanings[0]));
+      return card;
+    }`;
+    const walls = plant(code);
+    expect(fallen(walls)).toEqual(['word']);
+    expect(four.say(walls[2])).toContain('modules/new.mjs:1  wordCard');
+  });
+
+  it('4 falls at a new colour and names the line, not at a colour of the look', () => {
+    const add = (css) => plant(css, 'rooms/new.css');
+    for (const colour of [
+      '#abc',
+      '#aabbccdd',
+      'rgb(1 2 3 / 4%)',
+      'hsl(1 2% 3%)',
+      'oklch(1 0 0)',
+      'color(srgb 1 0 0)',
+      'var(--ink, #111)',
+    ])
+      expect(fallen(add(`.x {\n  color: ${colour};\n}`))).toEqual(['colours']);
+    expect(four.say(add('.x {\n  --mine: #abc;\n}')[3])).toContain('rooms/new.css:2  .x --mine');
+    for (const fine of [
+      'color: var(--ink)',
+      'background: url(a.svg#abc)',
+      'color: rgb(from var(--ink) r g b)',
+    ])
+      expect(fallen(add(`#fade a:hover { ${fine}; } /* #abc */`))).toEqual([]);
+    expect(fallen(plant(":root[data-theme='x'] { --new: #abc; }", 'corridor.css'))).toEqual([]);
+    expect(fallen(plant(':root .x { --new: #abc; }', 'corridor.css'))).toEqual(['colours']);
+  });
+
+  it('hold when places go', () => {
+    const walls = change({ 'poster/poster-games.mjs': '', 'rooms/me.css': '' });
+    expect(fallen(walls)).toEqual([]);
+    expect(walls[3].to).toBeLessThan(walls[3].from);
   });
 });
