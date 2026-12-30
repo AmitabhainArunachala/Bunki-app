@@ -23,7 +23,7 @@ import {
   treeOf,
   walkFunctions,
 } from './app-source.mjs';
-import { belongs } from './app-parts.mjs';
+import { belongs, filesOf, partOf } from './app-parts.mjs';
 import { missingFromCopy } from './learner-places.mjs';
 
 const K = ts.SyntaxKind;
@@ -111,13 +111,22 @@ const BUILDS = new Set(['createElement', 'append', 'innerHTML', 'replaceChildren
  * Walls 5 and 6. The app's best brush and its voices are parts anybody can call, and still a new page drew its kanji
  * with a plain line (30 December 2026). A named function counts for wall 5 when it lets a line draw itself (a path's
  * length or its dashes) in a file that speaks of kanji, and for wall 6 when it opens a player, a sound context or
- * the device's voice. The parts themselves count too: the number is what may not rise. They don't see a second
- * drawing inside a function that counts already, one made by the stylesheet alone, or a still kanji set as an outline.
+ * the device's voice. The owners of these jobs (app-parts.mjs) don't count, so that they can be made better freely.
+ * The walls don't see a second drawing inside a function that counts already, one on a canvas, one made by the
+ * stylesheet alone, or a still kanji set as an outline.
  */
 const DRAWS_ITSELF =
   /^(?:pathLength|getTotalLength|strokeDasharray|strokeDashoffset|stroke-dasharray|stroke-dashoffset)$/u;
+const DRAWS_IN_TEXT = /pathLength=|stroke-dash(?:array|offset)/u;
 const SOUNDS = /^(?:Audio|AudioContext|webkitAudioContext|SpeechSynthesisUtterance)$/u;
-const OF_KANJI = /kanji|筆順/iu;
+const SOUND_ELEMENT = /^audio$|<audio\b/iu;
+const OF_KANJI = /kanji|漢字|筆順|書き順/iu;
+const STROKES = 'modules/stroke-player.mjs';
+const VOICES = 'modules/voice-layer.mjs';
+const OWN_STROKES = new Set(filesOf(STROKES).map((file) => APP + file));
+const OWN_SOUND = new Set(
+  [VOICES, 'guided-moments.mjs', 'speak.js'].flatMap(filesOf).map((file) => APP + file),
+);
 
 /** The signs that weigh, each with the one that says the same with the sides changed. */
 const WEIGHS = new Map([
@@ -199,6 +208,10 @@ function factsOf(tree) {
     if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) {
       if (DRAWS_ITSELF.test(node.text)) fact.draws = true;
       if (ts.isIdentifier(node) && SOUNDS.test(node.text)) fact.sounds = true;
+    }
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      if (DRAWS_IN_TEXT.test(node.text)) fact.draws = true;
+      if (SOUND_ELEMENT.test(node.text)) fact.sounds = true;
     }
     if (ts.isPropertyAccessExpression(node)) {
       const field = node.name.text;
@@ -333,7 +346,7 @@ export const WALLS = [
   {
     name: 'word',
     counts: 'pages and panels for one word beside the quick look',
-    help: 'Open the quick look (openSlip) or the word page instead.',
+    help: 'Open the quick look (showMini) or the word page instead.',
     find: (files, start) =>
       functionsWhere(
         files,
@@ -353,20 +366,26 @@ export const WALLS = [
   {
     name: 'strokes',
     counts: "places that write a kanji's strokes by themselves",
-    help: 'Call the brush the app has: mountStrokePlayer, modules/stroke-player.mjs.',
+    help: `Call the brush the app has: ${partOf(STROKES).call}, ${STROKES}. ${partOf(STROKES).not}.`,
     find: (files) =>
       functionsWhere(
         files,
         [],
         (fact) => !!fact.draws,
-        (path) => !OF_KANJI.test(files.get(path)),
+        (path) => OWN_STROKES.has(path) || !OF_KANJI.test(files.get(path)),
       ),
   },
   {
     name: 'sound',
     counts: 'places that make sound by themselves',
-    help: 'Ask the voice layer (modules/voice-seam.mjs): the agreed voices, the kept clips and the one stop live there.',
-    find: (files) => functionsWhere(files, [], (fact) => !!fact.sounds),
+    help: `Ask the voice the app has: ${partOf(VOICES).call}, ${VOICES}. ${partOf(VOICES).not}.`,
+    find: (files) =>
+      functionsWhere(
+        files,
+        [],
+        (fact) => !!fact.sounds,
+        (path) => OWN_SOUND.has(path),
+      ),
   },
   {
     name: 'parts',

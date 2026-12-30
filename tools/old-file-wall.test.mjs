@@ -2,7 +2,7 @@
 // keeps (scripts/ci/learner-places.mjs) and the four walls (scripts/ci/four-walls.mjs), on planted changes.
 import { describe, expect, it } from 'vitest';
 import { APP, filesHere } from '../scripts/ci/app-source.mjs';
-import { PARTS, belongs } from '../scripts/ci/app-parts.mjs';
+import { PARTS, belongs, calledRight } from '../scripts/ci/app-parts.mjs';
 import * as four from '../scripts/ci/four-walls.mjs';
 import { disagreements, LEARNER_PLACES, OTHER_PLACES } from '../scripts/ci/learner-places.mjs';
 import { compare, measure, say } from '../scripts/ci/old-file-wall.mjs';
@@ -412,8 +412,20 @@ describe('the four walls', { timeout: 60_000 }, () => {
       .replace('));', ').getTotalLength());');
     expect(fallen(plant(byLength))).toContain('strokes');
     const called = `import { mountStrokePlayer } from './stroke-player.mjs';
-    export const model = (root, char) => mountStrokePlayer(root, { char }); // the kanji`;
+    export const model = (root, char) => mountStrokePlayer(root, { char, tier: 'auto' }); // the kanji`;
     expect(fallen(plant(called))).not.toContain('strokes');
+    const markup =
+      'export const draw = (box, d) => { box.innerHTML = `<path pathLength="1" d="${d}">`; }; // 書き順';
+    expect(fallen(plant(markup))).toContain('strokes');
+  });
+
+  it('5 and 6 leave the owners of the brush and the voices free to grow', () => {
+    const more = (text) =>
+      `${text}\nfunction finer(path) { return path.getTotalLength(); } // kanji\nconst clip = () => new Audio();`;
+    const walls = change({ 'modules/stroke-player.mjs': more, 'modules/voice-client.mjs': more });
+    expect(fallen(walls)).toEqual(['strokes', 'sound']);
+    expect(four.say(walls[4])).not.toContain('stroke-player.mjs:');
+    expect(four.say(walls[5])).not.toContain('voice-client.mjs:');
   });
 
   it('6 falls at a new place that makes sound', () => {
@@ -421,6 +433,8 @@ describe('the four walls', { timeout: 60_000 }, () => {
       'export const say = (src) => new Audio(src).play();',
       'export function open() { return new (window.AudioContext || window.webkitAudioContext)(); }',
       'export function speak(text) { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }',
+      "export const say = () => document.createElement('audio').play();",
+      'export const say = (box) => { box.innerHTML = `<audio autoplay src="a.mp3">`; };',
     ])
       expect(fallen(plant(code)), code).toContain('sound');
     expect(fallen(plant('export const say = (seam, id) => seam.play(id);'))).not.toContain('sound');
@@ -460,11 +474,23 @@ describe('the four walls', { timeout: 60_000 }, () => {
     expect(belongs('n/pad.mjs', new Map(), opened({ why }))).toBe(true);
   });
 
-  it('the parts list tells the truth: each job once, each owner there, each call in its file', () => {
+  it('the parts list tells the truth: each owner is there, and the app makes each call as the list says', () => {
+    const app = new Map([...APP_NOW].map(([path, text]) => [path.slice(APP.length), text]));
     expect(new Set(PARTS.map(({ job }) => job)).size).toBe(PARTS.length);
-    for (const { job, main, use } of PARTS) {
-      expect(APP_NOW.get(APP + main)?.split(/[^\w-]+/u), job).toContain(use);
+    for (const part of PARTS) {
+      expect(app.has(part.main), part.job).toBe(true);
+      expect(calledRight(part, app), part.job).toEqual([]);
     }
+  });
+
+  it('a call that has gone, or lost an option that matters, is noticed', () => {
+    const brush = { call: "mountStrokePlayer(el, { char, tier: 'auto' })", like: 'a.mjs' };
+    const said = (text) => calledRight(brush, new Map([['a.mjs', text]]));
+    expect(said("mountStrokePlayer(box, { char, tier: 'auto' });")).toEqual([]);
+    expect(said('mountStrokePlayer(box, { char });')).toEqual(["tier: 'auto'"]);
+    expect(
+      said("export function mountStrokePlayer(el, opts) {}\nconst x = { tier: 'auto' };"),
+    ).toEqual(['mountStrokePlayer(']);
   });
 
   it('hold when places go', () => {
