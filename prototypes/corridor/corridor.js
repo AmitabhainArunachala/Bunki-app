@@ -30,10 +30,10 @@ import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSh
 import { askForJournal, inItsOwnTurn, studyDoors } from './modules/study-doors.mjs';
 import { openDialogs, pressedIn, wordTouches } from './modules/entry-words.mjs';
 import { loadWordArt, mountWordArt, warmWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
-import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
+import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, sentenceAround, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdBarSave, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, selectedOriginal, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, textWithoutHelp, touchReading } from './modules/capture.mjs';
 import { lessonWithdrawals } from './modules/learning-map.mjs';
-import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
+import { learningRoom, renderCauseDoor, renderDeckTable, cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, learnerModel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockLengthsRow, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewKanjiReadings, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
 import { adjacentScaleOutTarget, backupCounts, finishClampedReturn, flushFit, queueFit, keepSentencePracticeFocusVisible, paintRoomScaleThread, readerLine, refreshScaleOrigin, replaceWordWeb, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, returnToReaderLine, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji, wordDoorKey } from './modules/return.mjs';
 import { _kdxNorm, mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, cardVersion, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, livingWords, nameStoryHero, nearStories, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
@@ -36690,10 +36690,7 @@ function renderCardVariant(container, target) {
   if (source && !source.tokens) ensureArticle(source).then(() => render()).catch(() => {});
   if (source?.tokens) {
     const tokens = source.tokens;
-    let start = target.from.index;
-    let end = target.from.index;
-    while (start > 0 && !['。', '！', '？'].includes(tokens[start - 1].s)) start -= 1;
-    while (end < tokens.length - 1 && !['。', '！', '？'].includes(tokens[end].s)) end += 1;
+    const { start, end } = sentenceAround(tokens, target.from.index);
     sentenceTokens = tokens.slice(start, end + 1);
     sentence = sentenceTokens.map((t) => t.s).join('');
   }
@@ -38612,16 +38609,18 @@ function ownSentenceExample(node) {
   const index = node.from?.index;
   const p = passageId ? D.passages?.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
-  // Keep the navigation origin, but use its sentence only for the exact
-  // occurrence the learner opened. A different reading needs its own examples.
+  // Only the exact occurrence the learner opened lends its sentence.
   const raw = p.tokens[index];
   if (!node.id || !raw?.c) return null;
   if (!wordStandsAt(node, p, index)) return null;
-  const ends = (token) => ['。', '！', '？'].includes(token.s);
-  let start = index;
-  while (start > 0 && !ends(p.tokens[start - 1])) start -= 1;
-  let end = index;
-  while (end < p.tokens.length - 1 && !ends(p.tokens[end])) end += 1;
+  // as sentenceAround (modules/word-guide.mjs)
+  const last = p.tokens.length - 1, ends = (i) => /^[。！？]$/u.test(p.tokens[i].s);
+  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
+  let start = index, end = index;
+  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start < index && closes(start)) start += 1;
+  while (end < last && !ends(end)) end += 1;
+  while (end < last && closes(end + 1)) end += 1;
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true, targetOffset: index - start,
     en: articleEnglish(p, start, end + 1 - start) };
 }

@@ -648,7 +648,12 @@ export function createLearningRoom(host) {
     const sentence = sentenceOf(step.node, run.place);
     if (sentence) {
       face.append(inSentence(sentence, q.face));
-      if (run.picked && sentence.en) face.append(line('gloss', sentence.en));
+      // its English has its room from the start, unseen and unread, so that the answers stand still when one is pressed
+      if (sentence.en) {
+        const english = line('gloss', sentence.en);
+        if (!run.picked) { english.style.visibility = 'hidden'; english.setAttribute('aria-hidden', 'true'); }
+        face.append(english);
+      }
     } else face.append(front(face, q.face, q.mark, run.picked && q.face !== q.mark ? said(q.face) : ''));
     const what = el('h2', 'cause-prompt', prompt(step.node, q));
     what.id = 'cause-prompt';

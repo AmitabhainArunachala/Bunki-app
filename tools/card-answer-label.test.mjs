@@ -182,6 +182,39 @@ for (const width of [390, 1728]) {
       }
     }, 60000);
 
+    test('学習中 and ひとつ戻す wear the room’s text on the dark ground, in every look', async () => {
+      const html =
+        '<div id="app"><main><p class="review-step">学習中</p><div class="anki-undo-slot">' +
+        '<button type="button" class="chip review-undo">ひとつ戻す</button></div>' +
+        `<div class="review-face"><p class="${LINE}">card</p></div><p class="${LINE}">under</p></main></div>`;
+      for (const look of LOOKS) {
+        const seen = await host.page.evaluate(measure, { look, html, line: LINE });
+        const inks = await host.page.evaluate(() =>
+          ['.review-step', '.review-undo'].map((one) => {
+            const pen = document.createElement('canvas').getContext('2d');
+            pen.fillStyle = getComputedStyle(document.querySelector(one)).color;
+            pen.fillRect(0, 0, 1, 1);
+            return [...pen.getImageData(0, 0, 1, 1).data].join(' ');
+          }),
+        );
+        expect.soft(inks, `${look}: the step and the way back`).toEqual([seen.room, seen.room]);
+      }
+    }, 60000);
+
+    test('the reading on a card’s answer carries no ring, a word beside it does', async () => {
+      const word =
+        '<span class="japanese-lookup-word" data-kept data-depth="met">でんりょく</span>';
+      const html = `<div id="app"><main><div class="review-face"><div class="review-reading">${word}</div><p>${word}</p></div></main></div>`;
+      const shown = await host.page.evaluate((page) => {
+        document.body.className = 'zen';
+        document.body.innerHTML = page;
+        return [...document.querySelectorAll('.japanese-lookup-word')].map(
+          (one) => getComputedStyle(one, '::after').display !== 'none',
+        );
+      }, html);
+      expect(shown).toEqual([false, true]);
+    }, 60000);
+
     test('under a sentence card, on the room’s ground, it keeps the room’s text', async () => {
       for (const look of LOOKS) {
         const seen = await host.page.evaluate(measure, { look, html: PAGE, line: LINE });
