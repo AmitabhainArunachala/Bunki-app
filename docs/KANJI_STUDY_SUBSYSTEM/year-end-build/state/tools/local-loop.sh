@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The local loop of the kanji climb: what a change has to pass here before it is pushed.
 #
-#   local-loop.sh <checkout> [--quick] [--rows D01,V01]
+#   local-loop.sh <checkout> [--quick] [--rows D01,V01] [--base <branch it stands on>] [--every-page]
 #
 #   build · the walls (old file, four counts, roster, release, whats-new) · lint · format · types
-#   · the unit tests that need no browser and are short (about 320 files) · those that open a browser and are short (about 36)
-#   · the named rows of the scoreboard and all that are pinned · the learner walk
+#   · the unit tests that need no browser and are short (about 320 files) · those that open a browser and know something the
+#   change touches (pick-units.mjs <checkout> touching <base> --why; with --every-page all 54 short ones, which take over half an hour)
+#   · the tests that hold the pinned rows, and the named rows of the scoreboard · the learner walk
 # Left to GitHub: the 28 heavy test files (pick-units.mjs <checkout> heavy), WebKit, the keys wall.
 #
 # --quick leaves out the types and the walk (for a change of tests or papers, or while building).
@@ -13,8 +14,8 @@
 # The build and the reports lie outside the checkout, in ~/.dharma/kanji-loop/<name of the checkout>.
 set -uo pipefail
 REPO=$(cd "$1" && pwd); shift
-QUICK=0; ROWS=''
-while [ $# -gt 0 ]; do case "$1" in --quick) QUICK=1 ;; --rows) ROWS=$2; shift ;; esac; shift; done
+QUICK=0; ROWS=''; BASE=origin/next; EVERY=0
+while [ $# -gt 0 ]; do case "$1" in --quick) QUICK=1 ;; --rows) ROWS=$2; shift ;; --base) BASE=$2; shift ;; --every-page) EVERY=1 ;; esac; shift; done
 OUT=$HOME/.dharma/kanji-loop/$(basename "$REPO"); SITE=$OUT/site; LOCK=${KANJI_LOCK:-/tmp/claude-0/kanji-browser.lock}
 mkdir -p "$OUT/logs"; rm -f "$OUT"/logs/*; SUM=$OUT/summary.txt; : > "$SUM"
 cd "$REPO" || exit 2
@@ -28,7 +29,7 @@ step build bash -c "node scripts/build-corridor-site.mjs --out '$SITE' > '$CORE_
 KAIRO_ARTIFACT_SHA256=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).artifactSha256)" "$CORE_OUT/artifact.json")
 export KAIRO_ARTIFACT_SHA256 KAIRO_VERIFIED_ARTIFACT_SHA256=$KAIRO_ARTIFACT_SHA256
 TOOLS=$(dirname "$(readlink -f "$0")")
-PLAIN=$(node "$TOOLS/pick-units.mjs" "$REPO" plain); PAGES=$(node "$TOOLS/pick-units.mjs" "$REPO" browser)
+PLAIN=$(node "$TOOLS/pick-units.mjs" "$REPO" plain); PAGES=$([ $EVERY = 1 ] && node "$TOOLS/pick-units.mjs" "$REPO" browser || node "$TOOLS/pick-units.mjs" "$REPO" touching "$BASE")
 step walls bash -c 'node scripts/ci/old-file-wall.mjs origin/next && node scripts/ci/four-walls.mjs origin/next && node scripts/ci/framework-rosters.mjs && npm run -s release:verify' &
 step whats-new node scripts/prototype/whats-new.mjs &
 step lint npm run -s lint &
@@ -37,11 +38,12 @@ step format npm run -s format:check &
 step modules node "$TOOLS/module-list.mjs" "$REPO" &
 wait
 step unit-plain npx vitest run --maxWorkers=3 $PLAIN &
-step unit-browser flock -w 3600 "$LOCK" npx vitest run --maxWorkers=1 $PAGES &
+[ -z "$PAGES" ] || step unit-browser flock -w 3600 "$LOCK" npx vitest run --maxWorkers=1 $PAGES &
 wait
-# the named rows and every row that is pinned already: none of them may be lost
+# the tests that hold the pinned rows, as the required check runs them, and then the named rows
+[ -z "$(ls tools/kanji-rungs-*.test.mjs 2>/dev/null)" ] || step rungs flock -w 3600 "$LOCK" env GITHUB_BASE_REF=next npx vitest run --maxWorkers=1 tools/kanji-rungs-1.test.mjs tools/kanji-rungs-2.test.mjs tools/kanji-rungs-3.test.mjs
 HELD=$(ls docs/KANJI_STUDY_SUBSYSTEM/year-end-build/held/*.json 2>/dev/null | xargs -rn1 basename -s .json)
-ROWS=$(printf '%s\n' ${ROWS//,/ } $HELD | sort -u | paste -sd,)
+ROWS=$(printf '%s\n' ${ROWS//,/ } | grep -vxF "${HELD:-none}" | sort -u | paste -sd,)
 [ -z "$ROWS" ] || step rows bash -c "flock -w 3600 '$LOCK' node scripts/prototype/kanji-scoreboard.mjs --site '$SITE' --only $ROWS --no-github --shots '$OUT/rows'"
 [ $QUICK = 1 ] || step walk flock -w 3600 "$LOCK" node scripts/prototype/learner-walk.mjs --site "$SITE" --shots "$CORE_OUT/walk"
 cat "$SUM"
