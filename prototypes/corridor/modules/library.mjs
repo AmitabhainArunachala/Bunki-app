@@ -218,6 +218,16 @@ function levelChip(p, extra = '') {
   return chip;
 }
 
+/** The chooser's older lists step behind "More lists" until the strip shows all it asks without a scroll of its own. Asked
+ * again once the strip stands on the page: before that nothing can be measured, and with his own lists the first strip
+ * stood cut, its Full entry, Save the sentence and Copy below its fold. */
+function fitSealLists(open, chooser) {
+  const { strip } = open;
+  if (!chooser || !strip.isConnected) return;
+  const before = strip.getBoundingClientRect().height;
+  chooser.fold(() => strip.scrollHeight > strip.clientHeight + 1);
+  if (strip.getBoundingClientRect().height !== before || strip.scrollHeight <= strip.clientHeight + 1) placeSealStrip(open);
+}
 function placeSealStrip(open) {
   const { strip, anchor } = open;
   const fixedEdge = (selector, edge) => {
@@ -1138,4 +1148,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, fitSealLists, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };

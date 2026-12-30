@@ -1295,6 +1295,15 @@ describe('the slip that asks where a held word goes, on a phone', () => {
     await page.waitForFunction(() => !document.querySelector('.seal-stamp, .seal-flight'));
     await page.waitForTimeout(400);
   };
+  const newList = async (page, name) => {
+    if (await page.locator('#seal-strip[data-mode="placed"]').count())
+      await page.locator('#seal-strip-move').click();
+    await page.locator('#seal-strip-new').click();
+    await page.locator('#seal-strip-name').fill(name);
+    await page.locator('#seal-strip-create').click();
+    await page.waitForSelector('#seal-strip[data-mode="placed"]');
+    await page.waitForTimeout(300);
+  };
   /** Runs in the page: how far the slip stands from its word, which controls it lies on, where the page's own dock begins,
    * and which of its own controls are cut or need a scroll. */
   const slip = () => {
@@ -1390,6 +1399,21 @@ describe('the slip that asks where a held word goes, on a phone', () => {
     },
     90000,
   );
+
+  it('with three lists of his own it opens whole: the older lists fold, and nothing below them is cut', async () => {
+    await onTouch({ width: 390 }, async (page) => {
+      const words = page
+        .locator('#reader .tok[data-index]:not(.particle):not(.named)')
+        .filter({ hasText: /[一-鿿]/u });
+      await hold(page, words.nth(4));
+      for (const name of ['仕事', '旅', 'ニュースの語']) await newList(page, name);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#seal-strip', { state: 'detached' });
+      await page.evaluate(() => document.querySelector('[data-held]').removeAttribute('data-held'));
+      await hold(page, words.nth(12));
+      expect(await page.evaluate(slip)).toMatchObject({ cut: [], scrolls: false });
+    });
+  }, 90000);
 });
 
 describe('the two pages are one place', () => {
