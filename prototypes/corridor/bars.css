@@ -462,7 +462,7 @@ body:not(.zen) #primary-tabs {
 @media (max-width: 520px) {
   body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
     background: var(--bars-ground) !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
-    bottom: calc(var(--nav-clearance) - .5px) !important; height: 44.5px !important; /* the tabs' height is no whole number of pixels: half of one lies under them, so that no page shows between */
+    bottom: calc(var(--nav-clearance) - 1px) !important; height: 45px !important; /* the tabs' height is no whole number of pixels and their clearance is that height rounded up: one whole pixel lies under them, so that no page shows between at any size of text */
   }
   body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs { border-top-color: transparent !important; box-shadow: none !important; }
   /* 層 is the last word of the foot's upper line, and that line is as high as every other line of the frame: 44. Its name
