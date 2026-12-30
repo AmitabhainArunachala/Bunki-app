@@ -803,6 +803,11 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(500);
     const star = await page.evaluate(() => { const node = [...document.querySelectorAll('.today-star')].find((s) => s.textContent.trim() === '総理大臣');
       return node ? { depth: node.dataset.depth || null, kept: node.dataset.kept != null, dot: getComputedStyle(node, '::after').content !== 'none' } : null; });
+    // Me's help line stands once a finished reading gives it a number (0baa339af): one article of 1,200 characters, three words asked
+    await seed(page, (value) => ({ ...value, readHelp: { version: 1, since: Date.now() - 864e5, articles: { ...(value.readHelp?.articles || {}),
+      'g2-finished-reading': { src: '00000000', chars: 1200, level: 'N3', helped: Object.keys(value.met.entries).slice(0, 3), done: Date.now(),
+        month: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}` } } } }));
+    await boot(page);
     await page.locator('#tab-me, #tab-progress').first().click();
     await page.waitForFunction(() => document.body.dataset.view === 'me' || !!document.getElementById('me-progress'), null, { timeout: 10000 });
     await delay(400);
@@ -810,13 +815,13 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await page.locator('#me-progress').click();
     await page.waitForFunction(() => document.body.dataset.view === 'kagami', null, { timeout: 10000 });
     await delay(500);
-    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => node.querySelector('.row-glyph')?.textContent === '総理大臣');
+    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => /^総理大臣(?:　|$)/u.test(node.querySelector('.row-main')?.textContent || '')); // its tile shows a name's first two characters
       const dot = rowNode?.querySelector('.depth-dot'); return rowNode ? { depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null,
         reading: rowNode.querySelector('.row-reading')?.textContent || '' } : null; });
     check('G2.3', '総理大臣 wears the same dot and ring in every room: its slip, its page\'s basis line, its saved-words row, Today\'s sky and the mirror; Me says its help line',
       slip.depth === 'owned' && slip.kept && !!slip.dot && basis.depth === 'owned' && basis.kept && basis.painted && row?.depth === 'owned' && row.kept &&
       row.shown !== 'none' && star?.depth === 'owned' && star.kept && star.dot && mirror?.depth === 'owned' && mirror.kept && mirror.reading === 'そうりだいじん' &&
-      !!help && /1,000/u.test(help.text), { slip, basis: { depth: basis.depth, kept: basis.kept }, row, star, mirror, help });
+      !!help && /1,000/u.test(help.text) && /2\.5/u.test(help.text), { slip, basis: { depth: basis.depth, kept: basis.kept }, row, star, mirror, help });
     // G2.5 · a Good review after his "Not yet" releases it
     const latest = await record(page);
     await seed(page, (value) => ({ ...value, revlog: [...value.revlog, g2Row(Date.now(), 'word:挨拶', 3)] }));
