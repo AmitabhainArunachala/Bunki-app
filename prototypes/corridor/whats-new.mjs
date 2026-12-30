@@ -554,4 +554,14 @@ export const ROWS = Object.freeze([
     arrive: { press: 'button.study-door[data-study-door="lessons"]' },
     land: { see: '.lesson-lane' },
   },
+  {
+    id: 'added-words',
+    ja: '追加したことばが、復習に出ます',
+    en: 'Words you add come up in review',
+    lineJa: 'ことばのページで「学習に追加」を押すと、そのことばがほんとうに復習に出るようになりました。「カードを作る」なら、一度押すだけです。',
+    lineEn: '“Add to study” on a word’s page now really puts the word into your review. “Make a card” does it in one press.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD&pl=added-words',
+    arrive: { show: true },
+    land: { see: '#sheet .ws-footer-status' },
+  },
 ]);

@@ -1,9 +1,9 @@
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
-import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, PARTICLES, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
+import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, PARTICLES, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, savedItemNeedsStart, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
-import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryRowsReadAs, ensureDictionaryRowsForForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
 import { readRecordDrafts } from './learner.mjs';
 import { learnerSourceLabel } from './article-source.mjs';
@@ -366,6 +366,94 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
   if (!token.seq && D.dict[token.b] && own && kataToHira(own) !== kataToHira(String(D.dict[token.b].r || ''))) node.reading = own;
   const state = held ? null : wordCaptureState(node);
   return { g, held, node, state, identityHeld: state === 'conflict' || state === 'unavailable', heldReason: special ? senseNameHeldText(special) : null };
+}
+
+/** Save, Add to study and Save & study next on a checked card, where no shared study holds the cards: Review serves only
+ * the saved words, so the word is kept first, by the reader's one keep, and only then is the wish written. `draft` names
+ * it by spelling and reading: the core's word, else the dictionary's own entry read that way, as the word's page saves it.
+ * A word that was not kept is an error (`say`: why, in the learner's words), so no wish is written for it. `start` begins
+ * a word that was kept before and never started. Returns the card's key and what this press added, for its Undo: a card, or
+ * the start of one; nothing where another press was first. */
+async function keepDraftWord(draft, keep, start = null) {
+  const id = String(draft?.surface || draft?.word || '').trim(), reading = String(draft?.reading || '').trim();
+  const refused = (say = '') => Object.assign(new Error('draft-word-not-kept'), { say });
+  if (!id) throw refused();
+  let node = wordSaveFacts({ s: id, b: id, r: reading, ...(draft.entrySeq ? { seq: draft.entrySeq } : {}) }).node;
+  if (!draft.entrySeq && (!D.dict[id] || node.reading)) {
+    const row = (await ensureDictionaryRowsForForm(id).catch(() => null)) && dictionaryRowsReadAs(id, reading)[0];
+    // a dictionary that has not answered (offline) is no word without a meaning
+    if (!row && !dictionaryAnsweredForm(id)) throw refused();
+    node = { t: 'word', id, ...(reading ? { reading } : {}), ...(row ? { seq: String(row[0]) } : {}) };
+  }
+  const { status, key, addition = null } = await keep(node, id);
+  if (status === 'held') throw refused(wordCaptureHeldText(node, { route: false }));
+  if (status !== 'created' && status !== 'already-kept') throw refused();
+  const row = start && S.taken.find((entry) => entry.t === 'word' && entry.id === id);
+  if (!row || !savedItemNeedsStart(row)) return { key, addition };
+  let begun = null;
+  if (!(await start(row, (change) => { begun = change; }))) throw refused();
+  return { key, addition: begun };
+}
+
+/** What a save or a start changes, noted inside its write from the record it is written on, for its Undo: the row it leaves
+ * (`item`), the row that was there before (`was`), the word's own answer, and the card's `schedule` then: a word removed
+ * and saved again has its old one, and an Undo is refused only where it has changed since. Null: it changed no row. */
+function captureAddition(latest, patch, { t, id }) {
+  const its = (row) => row.t === t && row.id === id;
+  const item = patch.taken?.find(its), was = latest.taken.find(its);
+  // the card's rest: set by this press (paused), or one from before that it ended (rested, the time it began)
+  const key = srsKey(t, id), before = latest.suspended?.[key], paused = !!patch.suspended?.[key];
+  return item ? {
+    item, ...(was ? { was } : {}), paused, ...(patch.suspended && before !== undefined && !paused ? { rested: before } : {}), schedule: latest.srs[key] ?? null,
+    answer: patch.deepWords ? { before: latest.deepWords[id], after: patch.deepWords[id] } : null,
+  } : null;
+}
+
+/** The card a checked card's wish kept, as that wish's Undo takes it back, or null: a card that was there before the wish,
+ * one the learner has changed or answered since, or one that is gone already is not the wish's to take. Nor is it while
+ * another wish for the same draft holds (two windows can each write one): the draft does not say whose card it is.
+ * This wish's own Undo may be written already, where it was cut off before it reached the card. */
+function draftKeepToUndo(journal, cmdId) {
+  const entries = journal.readEntries();
+  const undone = (id) => entries.some((entry) => entry.type === 'undo' && entry.data?.targetCmdId === id);
+  const wish = entries.find((entry) => entry.type === 'draft-confirm' && entry.cmdId === cmdId);
+  const draftId = wish?.data?.draftId;
+  if (!draftId || wish.data.disposition === 'discard' || entries.some((entry) => entry !== wish &&
+      entry.type === 'draft-confirm' && entry.data?.draftId === draftId && !undone(entry.cmdId))) return null;
+  const addition = journal.readDrafts().find((draft) => draft?.draftId === draftId)?.addition;
+  const row = addition && S.taken.find((entry) => entry.t === 'word' && entry.id === addition.item.id);
+  const same = (a, b) => canonicalRecordJson(a ?? null) === canonicalRecordJson(b ?? null);
+  return row && same(row, addition.item) && same(S.srs[srsKey('word', row.id)], addition.schedule) ? { draftId, addition } : null;
+}
+
+/** Undo of a checked card's wish. The record is asked first whether the card may go (`take` with true), then the journal
+ * takes the wish back, and only then the card goes: a journal that cannot write changes nothing, and an Undo that is cut
+ * off leaves the card. Its draft still knows the card then, so the same Undo, or a new Save and its Undo, finishes it. */
+async function undoDraftWish(journal, cmdId, append, take, refresh) {
+  const asked = draftKeepToUndo(journal, cmdId);
+  const taken = async (addition, ask) => {
+    if (!(await take(addition, ask))) throw new Error('card-not-taken-back');
+  };
+  if (asked) await taken(asked.addition, true);
+  const entry = journal.readEntries().find((row) => row.type === 'undo' && row.data?.targetCmdId === cmdId) || await append();
+  // looked up again: another window's wish may have come in with that write, or an answer since
+  const kept = asked && draftKeepToUndo(journal, cmdId);
+  if (kept) {
+    await taken(kept.addition);
+    refresh(kept.addition);
+    // only tidiness: a card that is gone is no longer the row the draft names
+    await journal.updateDraftAsync(kept.draftId, { addition: null }).catch(() => {});
+  }
+  return entry;
+}
+
+/** A press on the Words room's cards: what it does (`run`), then the room as it is now (`settled`). One that failed says why
+ * where the reason is known (`say` of the error: a word that could not be kept), else that it was not saved. */
+function wordsPress(run, settled, tell) {
+  return (...press) => void (async () => run(...press))().then(() => settled(), (error) => {
+    tell(error?.say || tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
+    settled();
+  });
 }
 
 function slipAllowed(anchor) {
@@ -1392,4 +1480,4 @@ function saveReportRelayLink(text) {
   return params.has('report-relay') ? saveReportRelay(params.get('report-relay') || '', params.get('report-key') || '') : '';
 }
 
-export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
+export { keptWordProjection, noteText, note, saveReaderPosition, sheetDoorKey, findSheetDoor, rememberSheet, holdRestoredPlace, wordRow, listeningField, standingSlip, blankSlip, slipHeadword, paintWordSave, saveOne, reopenSaveMenu, saveDrawerScroller, keepMenuInCard, placeSaveMenu, wordSaveFacts, captureAddition, keepDraftWord, undoDraftWish, wordsPress, slipAllowed, miniKanjiWeb, keepFloatingBeside, slipScroller, keptState, listsWithout, unsaveEverywhere, holdRing, sealTarget, flySeal, markStripMore, sealHostedWord, wordClipKey, wordClipFor, openSlip, guidePartMenu, savedRecordNoteDraft, keptStarWhy, sheetTakeLabel, listReading, listGloss, listToMarkdown, openWordWebLadder, takenContext, wordIdentityRelation, entryCueReading, wordDepth, noteSlipDepth, savedNodeRecord, keptItemNode, wordArchiveRef, sheetActionVisitHolds, drawSheetActionLine, toggleTaken, replaceWordCard, wordCaptureState, wordCaptureReadingMismatch, wordCaptureHeldText, wordCaptureNoteText, wordCaptureBasis, wordCaptureOpenLabel, renderWordCaptureNote, wordPresentationKey, saveAiDeviceConfig, foldEntryForms, saveReportRelay, saveReportRelayLink, holdPageUnderDrawer, releasePageUnderDrawer };
