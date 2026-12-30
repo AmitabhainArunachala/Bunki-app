@@ -71,7 +71,7 @@ export const REFERENCE_DATA_PINS = Object.freeze({
   // Full typed Japanese dictionary readings from this same pinned edition.
   // M12 (2026-12-25, 12-26): rebuilt over the dictionary's 684 and 25 new article entries; its word links and source hashes follow them.
   'data/share_alike/reference-extra.json':
-    'e180334f611d322b74bc70fbc7f3146104ab495b188086fef412f20c589ab8dc',
+    '3b56707c49ab669e7bad5ca417ae489fe146823c5bd950c3adef33c0738c3a11',
 });
 export const SKIP_BROWSER_NAMES = Object.freeze([
   'dictionary tool includes its label in the accessible name',
