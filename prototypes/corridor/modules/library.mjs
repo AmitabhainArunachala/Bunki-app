@@ -1,5 +1,5 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, nearLevelFirst, openPassage, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, referenceLibrary, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, ensureDictionaryRowsForForm, ensureSense, readerGlossMissText, readingAsksIndex, readingToken, readingTokenEntry, readyTokenReading, tokenReading } from './dictionary.mjs';
@@ -432,6 +432,34 @@ function referenceCollectionChip(label, collectionId) {
   chip.setAttribute('aria-label', tx(`${label} の参考書庫をひらく`, `open ${shown} in the reference library`));
   chip.addEventListener('click', () => openReferenceCollection(collectionId, chip));
   return chip;
+}
+
+function renderReferenceConnections(sheet, entry) {
+  const doors = [];
+  for (const link of entry.kanjiLinks || []) {
+    const target = referenceLibrary?.entry('kanji', link.id);
+    if (target && target.id !== entry.id) doors.push({ target, label: link.id, sub: tx('この語の漢字', 'kanji in this word') });
+  }
+  for (const link of entry.relatedForms || []) {
+    const target = referenceLibrary?.entry('kanji', link.id);
+    if (target && target.id !== entry.id) doors.push({ target, label: link.glyph || link.sourceId, sub: link.form || tx('関連する字形', 'related form') });
+  }
+  if (!doors.length) return;
+  if (entry.identityCollision) sheet.append(el('p', 'note', tx('この漢字は複数のグループに入ります。関連する形は下にあります。', 'This kanji belongs to more than one group. Related forms are below.')));
+  sheet.append(withEn(el('p', 'eyebrow', 'つながり'), 'Connections', 'en-inline'));
+  const rows = el('div', 'entry-rows reference-related');
+  const seen = new Set();
+  for (const { target, label, sub } of doors) {
+    if (seen.has(target.id)) continue;
+    seen.add(target.id);
+    const row = el('button', 'entry-row');
+    row.type = 'button';
+    row.dataset.referenceRelated = target.id;
+    row.append(el('span', 'row-glyph', label), el('span', 'row-main', sub), el('span', 'row-go', '›'));
+    row.addEventListener('click', () => openReferenceEntry(target, row));
+    rows.append(row);
+  }
+  sheet.append(rows);
 }
 
 function renderReferenceNode(sheet, node) {
@@ -1115,4 +1143,4 @@ function yojiRow(reading) {
   return row ? row[0] : '';
 }
 
-export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
+export { archiveNear, archiveRow, kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, shelfDailySix, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceConnections, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerChoiceNamed, readerChoiceRows, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm, yojiRow };
