@@ -56,7 +56,7 @@ export const REFERENCE_BROWSER_CASES = Object.freeze([
   '1280px overview and N1 list have no horizontal overflow',
 ]);
 export const REFERENCE_DATA_PINS = Object.freeze({
-  'data/share_alike/dict.json': '9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d',
+  'data/share_alike/dict.json': 'af5a3ca0e6b708462890785f87d36791e8b4faa0632f2752c4186750d6580da5',
   // FULL-R1 (A): followed Hfix-2b's words.json fix (a1dbed8f; was the a1dbed8f^ bytes, 69d73f92…)
   // R2 E2: three reviewed word/reading gloss repairs.
   'data/share_alike/words.json': 'c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14',
@@ -71,7 +71,7 @@ export const REFERENCE_DATA_PINS = Object.freeze({
   // Full typed Japanese dictionary readings from this same pinned edition.
   // M12 (2026-12-25, 12-26): rebuilt over the dictionary's 684 and 25 new article entries; its word links and source hashes follow them.
   'data/share_alike/reference-extra.json':
-    'e180334f611d322b74bc70fbc7f3146104ab495b188086fef412f20c589ab8dc',
+    '3b56707c49ab669e7bad5ca417ae489fe146823c5bd950c3adef33c0738c3a11',
 });
 export const SKIP_BROWSER_NAMES = Object.freeze([
   'dictionary tool includes its label in the accessible name',
