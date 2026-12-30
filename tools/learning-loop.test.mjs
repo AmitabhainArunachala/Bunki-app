@@ -702,6 +702,10 @@ function lessonHost(stubs) {
   );
   return vm.runInNewContext(source + '\nlearningRoom()', {
     createLearningRoom: (host) => host,
+    lookup: () => null,
+    lessonWord: () => null,
+    sameSense: () => true,
+    D: {},
     tx: null,
     el: null,
     ...stubs,

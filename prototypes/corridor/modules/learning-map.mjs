@@ -12,6 +12,7 @@
  * Every relation comes from the dictionary, never from a person's or a model's opinion of what is hard. How much a word
  * really fails without a part (NEED) is a guess to start from: the loop corrects it from the learner's own answers. */
 import { kanjiSoundsIn } from './kanji-context.mjs';
+import { sameSense } from './word-guide.mjs';
 
 export const NEED = Object.freeze({ half: 0.9, sound: 0.7, sense: 0.4, piece: 0.25, both: 0.6, little: 0.25, none: 0.1 });
 
@@ -204,6 +205,12 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
     const here = (soundsIn(w) || []).filter((s) => s.char === c);
     return here.length > 0 && here.every((s) => s.as === reading);
   }
+  /** Does this kanji bring its one label into this word, as far as the word's first two meanings say so? 代 is no
+   * "Replace" in 時代, so that word is no place to ask for it. */
+  function meansIn(w, c) {
+    const glosses = word(w)?.m?.slice(0, 2) || [];
+    return ([...w].length === 1 || !!soundsIn(w)) && sameSense(known(c)?.m, glosses.join('; '));
+  }
   const carriers = new Map();
   /** words this kanji is met in; with a reading, only the ones where it is read that way */
   function places(node) {
@@ -212,7 +219,7 @@ export function createLearningMap({ word, kanji, words = [], lines = null, most 
       const found = [];
       for (const w of wordsWith(c)) {
         if (found.length >= most) break;
-        if (reading ? readsIn(w, c, reading) : [...w].length > 1 && word(w)?.r) found.push(w);
+        if (reading ? readsIn(w, c, reading) : [...w].length > 1 && word(w)?.r && meansIn(w, c)) found.push(w);
       }
       carriers.set(node, found);
     }

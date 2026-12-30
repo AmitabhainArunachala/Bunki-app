@@ -19,6 +19,8 @@ import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { createLearningMap } from '../prototypes/corridor/modules/learning-map.mjs';
+import { lessonWord } from '../prototypes/corridor/modules/word-guide.mjs';
+import { lessonKanji } from '../prototypes/corridor/data/share_alike/kanji-labels.mjs';
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 const shots = process.env.SHOTS_DIR;
@@ -56,12 +58,15 @@ const data = (name) =>
       'utf8',
     ),
   );
-const dict = data('dict').words;
-const { kanji } = data('kanji');
-const { soundsIn } = createLearningMap({ word: (id) => dict[id] || null, kanji });
+const { words: dict, senseTags } = data('dict');
+const older = data('words').words;
+const word = (id) =>
+  dict[id] ? lessonWord(id, dict[id], { dict, words: older, senseTags }) : null;
+const kanji = lessonKanji(data('kanji').kanji);
+const { soundsIn } = createLearningMap({ word, kanji });
 /** The right answer to what is on the page, from the dictionary: its face, and the kanji marked in it. */
 function rightOne({ face, mark, options }) {
-  const rec = dict[face];
+  const rec = word(face);
   const said = mark && face !== mark ? soundsIn(face)?.find((s) => s.char === mark)?.said : '';
   const good = new Set([
     said,

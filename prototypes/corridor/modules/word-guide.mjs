@@ -627,6 +627,30 @@ const QUICK_ENGLISH = new Map([
   ["～歳", ["～さい", "~ years old", ["age in years"]]],
   ["～番", ["～ばん", "~st; ~th best", ["number, position in order"]]],
   ["～語", ["～ご", "word", ["language, word"]]],
+  ["そっち", ["そっち", "over there", ["that way; there (near you)"]]],
+  ["いらっしゃい", ["いらっしゃい", "come", ["welcome, come in", "come, go or stay (honorific request)"]]],
+  ["さっぱり", ["さっぱり", "feeling refreshed", ["refreshed, clean and light", "(not) at all, completely"]]],
+  ["すっきり", ["すっきり", "refreshingly", ["clear, refreshed", "neat, uncluttered"]]],
+  ["そっくり", ["そっくり", "all", ["exactly alike", "all of it, just as it is"]]],
+  ["どんどん", ["どんどん", "drumming (noise)", ["quickly and steadily, more and more", "the sound of drumming or pounding"]]],
+  ["ちゃんと", ["ちゃんと", "diligently", ["properly, as it should be", "for certain"]]],
+  ["ぴったり", ["ぴったり", "tightly", ["exactly, fitting perfectly", "tightly, closely"]]],
+  ["オーバー", ["オーバー", "overcoat", ["going over, exceeding", "overcoat"]]],
+  ["グランド", ["グランド", "grand", ["sports ground, playing field", "grand (in names)"]]],
+  ["ボーイ", ["ボーイ", "boy", ["waiter, bellboy", "boy"]]],
+  ["ハンドル", ["ハンドル", "handle", ["steering wheel, handlebars", "handle, knob"]]],
+  ["なんとか", ["なんとか", "something", ["somehow, one way or another", "something or other"]]],
+  ["どうして", ["どうして", "how", ["why", "how, in what way"]]],
+  ["すごい", ["すごい", "terrible", ["amazing, great", "terrible, dreadful"]]],
+  ["せっかく", ["せっかく", "with trouble", ["having gone to the trouble", "rare, long-awaited (of a chance)"]]],
+  ["なかなか", ["なかなか", "very", ["quite, rather", "(not) easily"]]],
+  ["しっかり", ["しっかり", "tightly (holding on)", ["firmly, securely", "properly, reliably"]]],
+  ["だって", ["だって", "after all", ["because, but (giving an excuse)", "even, too"]]],
+  ["まとまる", ["まとまる", "to find resolution", ["to come together as a whole", "to be settled, to be agreed on"]]],
+  ["お出かけ", ["おでかけ", "about to start out", ["going out, an outing", "just about to go out"]]],
+  ["かじる", ["かじる", "to chew", ["to gnaw, to take a bite of", "to know a little of"]]],
+  ["あぶる", ["あぶる", "to scorch", ["to warm or toast over a fire"]]],
+  ["あらわす", ["あらわす", "to write", ["to express, to show", "to write and publish"]]],
   ["～週間", ["～しゅうかん", "~ weeks", ["number of weeks"]]],
   ["～階", ["～かい", "counter for stories (floors) of a building", ["floor of a building"]]],
   ["いくら～ても", ["いくら～ても", "however much one may ~", ["no matter how much"]]],
@@ -973,6 +997,67 @@ export function learnerGlosses(form, record, dict, source = null) {
       record.r !== core.r || (source?.id && source.id !== form)) return raw;
   const [reading, original, meanings] = entry;
   return record.r === reading && raw[0] === original ? meanings : raw;
+}
+
+const LESSON_LEAVES_OUT = new Set(['sl', 'net-sl', 'vulg', 'derog', 'arch', 'obs', 'rare', 'euph', 'joc', 'sens']);
+const sensesOf = (glosses) => [...new Set(String(glosses || '').replace(/ \([^()]*(?:\([^()]*\))?[^()]*\)/gu, (note) => (/[ぁ-ヿ一-鿿]/u.test(note) ? '' : note))
+  .split(/;\s+(?![^(]*\))/u).map((s) => s.trim()).filter(Boolean))];
+/** A word as the lessons ask and teach it. The checked list (words.json) says how it is read and what it means; the quick
+ * dictionary keeps one entry a spelling, often the rarer word (人 じん "-ian"), and speaks only where the list is silent.
+ *   m         what may be shown, the everyday sense first      note  hon, hum or pol where the words themselves do not say so
+ *   readings  every reading known here                         also  every meaning known here: none of them is a wrong answer */
+export function lessonWord(id, rec, { dict, words, senseTags } = {}) {
+  if (!rec) return null;
+  const core = dict && Object.hasOwn(dict, id) ? dict[id] : null;
+  const row = words && Object.hasOwn(words, id) ? words[id] : null;
+  const listed = row?.g ? sensesOf(row.g) : [];
+  const sounds = String(row?.r || '').replace(/ \(する\)/gu, '').split('; ').filter(Boolean);
+  const raw = rec.m || [];
+  // the list's readings of kana words are cut from verbs (さ for する) or put katakana into hiragana: such a word reads itself
+  const r = (listed.length && /\p{Unified_Ideograph}/u.test(id) && !sounds.includes(rec.r) && sounds[0]) || rec.r || '';
+  const tags = (core && core.r === rec.r && senseTags?.[id]) || [];
+  const under = (i) => tags.find(([from, count]) => i >= from && i < from + count);
+  const own = learnerGlosses(id, rec, dict);
+  let m = listed;
+  if (!m.length && own !== raw) m = own;
+  if (!m.length) {
+    const fit = raw.filter((_, i) => { const t = under(i); return !t || !(t[4]?.length || t[2].some((x) => LESSON_LEAVES_OUT.has(x))); });
+    m = fit.length ? fit : raw;
+  }
+  const polite = (t) => ['hon', 'hum', 'pol'].find((x) => t?.[2].includes(x)) || '';
+  const note = !m[0] || /polite|honorific|humble/iu.test(m.join(' ')) || r !== rec.r ? ''
+    : listed.length || own !== raw ? (raw.length && raw.every((_, i) => polite(under(i))) ? polite(under(0)) : '') : polite(under(raw.indexOf(m[0])));
+  return { r, m, note, readings: [...new Set([...sounds, rec.r].filter(Boolean))], also: [...new Set([...m, ...listed, ...raw])] };
+}
+
+const LIGHT_ENGLISH = new Set(('a an the to of in on at by for from with into onto and or not no be is am are was were been being do does did done have has had it its this that these those ' +
+  'one ones someone something somebody sb sth etc esp usu e.g i.e as so than then there here my your his her our their you he she we they i me him them us what which who counter').split(' '));
+const PAST_ENGLISH = new Map(('go went gone|come came|see saw seen|eat ate eaten|drink drank drunk|buy bought|bring brought|think thought|catch caught|teach taught|sell sold|tell told|say said|make made|take took taken|give gave given|' +
+  'get got gotten|write wrote written|speak spoke spoken|break broke broken|wake woke woken|choose chose chosen|steal stole stolen|freeze froze frozen|know knew known|grow grew grown|throw threw thrown|blow blew blown|fly flew flown|' +
+  'draw drew drawn|show shown|begin began begun|sing sang sung|swim swam swum|ring rang rung|sink sank sunk|run ran|sit sat|stand stood|understand understood|find found|hold held|lose lost|leave left|feel felt|keep kept|sleep slept|' +
+  'meet met|send sent|spend spent|lend lent|build built|bend bent|hear heard|read reads|lie lay lain|lay laid|pay paid|fall fell fallen|rise rose risen|drive drove driven|ride rode ridden|hide hid hidden|bite bit bitten|forget forgot forgotten|' +
+  'wear wore worn|tear tore torn|bear bore borne|win won|hang hung|dig dug|stick stuck|strike struck|shine shone|shoot shot|fight fought|seek sought|become became|become becoming|forgive forgave forgiven|shake shook shaken|' +
+  'child children|person people|man men|woman women|foot feet|tooth teeth|mouse mice|life lives|leaf leaves|wife wives|knife knives|half halves|good better best|bad worse worst|far farther further|mom mother mum|dad father')
+  .split('|').flatMap((row) => { const [base, ...forms] = row.split(' '); return forms.map((form) => [form, base]); }));
+/** An English word without its endings, so that "stopped" is found in "to stop" and "studies" in "study". */
+function rootOf(word) {
+  let root = PAST_ENGLISH.get(word) || word;
+  for (let i = 0; i < 2; i += 1) root = root.replace(/(?:ing|ed|ies|es|s|ly|er|est|e|y)$/u, (end) => (root.length - end.length >= 3 ? '' : end));
+  return root.replace(/([b-df-hj-np-tv-z])\1$/u, '$1');
+}
+const englishOf = (text) => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[’'](?:s|re|ve|ll|d|m)?\b/gu, ' ').split(/[^a-z0-9]+/u).filter(Boolean);
+/** complain and complaint, satisfied and satisfaction */
+const kin = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a))) || (a.length > 6 && b.length > 6 && a.slice(0, 6) === b.slice(0, 6));
+/** Does this sentence's English speak of the sense that is taught? It has to share a word with it: 頭 "head" is no
+ * help in a line about brains, and a wrong sense beside a word teaches worse than no sentence. */
+export function sameSense(meaning, english) {
+  const sense = englishOf(String(meaning || '').replace(/\([^)]*\)/gu, ' '));
+  const said = englishOf(english);
+  const heavy = sense.filter((w) => !LIGHT_ENGLISH.has(w)).map(rootOf);
+  // I, that, who: such a word has nothing but itself to be known by
+  if (!heavy.length) return sense.some((w) => w !== 'to' && w !== 'the' && w !== 'of' && said.includes(w));
+  const roots = said.filter((w) => !LIGHT_ENGLISH.has(w)).map(rootOf);
+  return heavy.some((w) => roots.some((r) => kin(w, r)));
 }
 
 // Paint only after ranking, deduplication and the spelling/reading decision.
