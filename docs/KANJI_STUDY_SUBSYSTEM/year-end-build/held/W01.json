@@ -4,5 +4,5 @@
   "data": "None. It is about which script loads which.",
   "action": "Nothing changes for a learner. The brush sign still opens the writing room, and one step still leaves it.",
   "record": "Nothing is written.",
-  "test": "scripts/prototype/kanji-checks/W01.mjs and, for the way out of the room, R16.mjs"
+  "test": "scripts/prototype/kanji-checks/W01.mjs and, for the way out of the room, scripts/prototype/kanji-checks/R16.mjs"
 }
