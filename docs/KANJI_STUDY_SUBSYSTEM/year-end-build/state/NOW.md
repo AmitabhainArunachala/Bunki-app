@@ -1,15 +1,15 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 14:09 UTC (23:09 Japan time). This page is rewritten every round.
+Written 30 December 2026, 14:14 UTC (23:14 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing: #403, #394, #389, #388, #397, #402, in this
   order. The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
   message in the run's conversation ends the hold. The times of the brief stay: last push for this year 02:00 UTC on the 31st, last landing 04:30 UTC, final report by 08:00 UTC.
 - **Score:** 10 of 55 in this run, 10 of 66 in all, on `next` f65ae219b, the whole board measured at 14:09 UTC (G01, G02, G03, G04, T01, T02, T04, E04, R07, R11). It began at 2. #402 brings it to 12, #405 to 14.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30).
-- **On the list that goes on landing:** #402 `claude/kanji-drill-truth` 1465aed52 (R05a, R05b). Both robots and the coordinator's reader found nothing. Its unit part 3 is red twice in two
-  different places, and neither is its own; the one repeat is used up. It cannot land on this commit. When its turn in the list comes, it takes in today's `next`, which starts a full round.
-- **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Both robots have read it, both points are answered.
+- **At the gate, on the list that goes on landing:** #402 `claude/kanji-drill-truth` eda9cd769 (R05a, R05b), its second round since 14:14. The first round could not turn green: unit part 3 was red twice in
+  two different places, neither its own. The new head holds today's `next` and nothing else new. The coordinator lands it when it is green. A third push would be one too many.
+- **Set back to a draft:** #405 `claude/kanji-first-screen` 3f372dcf7 (R18, D04). It went up four minutes before the word of the stop came. Both robots have read it, both points are answered, and its whole gate is green.
 - **Finished or nearly finished, on their branches without a pull request.** With #402 and #405 they hold 37 rows.
 
   | Branch | Head | Rows | What was run | What is missing |
