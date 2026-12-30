@@ -120,6 +120,47 @@ describe('from the page of a kanji to the Wall and back', () => {
     await page.context().close();
   }, 120_000);
 
+  it.each([
+    ['the way out', (page) => leaveWall(page)],
+    ['one Back of the phone', (page) => phoneBack(page)],
+    ['Escape', (page) => page.keyboard.press('Escape')],
+  ])(
+    'shows on the page what was done on the Wall, after %s',
+    async (_way, leave) => {
+      const { page } = await open({ go: pageOf('海') });
+      const save = page.locator('#sheet-take');
+      expect((await save.innerText()).trim()).toBe('Save');
+      await page.locator(DOOR).evaluate((node) => {
+        node.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+      const place = () =>
+        page.locator(DOOR).evaluate((node) => Math.round(node.getBoundingClientRect().top));
+      const top = await place();
+      await toWall(page);
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => window.__BUNKI_POSTER__.showDetail('海'));
+      await page.locator('#bunki-poster-root button', { hasText: 'Start Review' }).first().tap();
+      await comes(page, () => window.__KAIRO_SRS__.today().keys.includes('kanji:海'));
+      if (await page.locator('#bunki-poster-root [data-act="close-detail"]').isVisible())
+        await page.locator('#bunki-poster-root [data-act="close-detail"]').tap();
+      await leave(page);
+      expect(await wallGone(page)).toBe(true);
+      expect(
+        await comes(
+          page,
+          () => document.querySelector('#sheet-take')?.innerText.trim() === 'Review',
+          null,
+          4_000,
+        ),
+      ).toBe(true);
+      // the page is drawn anew, and the learner still stands where they stood
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('kanji-wall-door');
+      expect(Math.abs((await place()) - top)).toBeLessThanOrEqual(2);
+      await page.context().close();
+    },
+    60_000,
+  );
+
   it('a second kanji opened from the Wall closes onto the Wall, and the Wall onto the first page', async () => {
     const { page } = await open({ go: pageOf('海') });
     await toWall(page);
