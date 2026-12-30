@@ -772,7 +772,7 @@ function renderRadicalPage(sheet, node) {
     if (!list.length) return;
     const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
     head.dataset.sec = id;
-    head.dataset.uiContentValue = [rad.name, rad.base, rad.foot?.form, rad.foot?.name].filter(Boolean).join('|');
+    head.dataset.uiContentValue = [rad.name, rad.base, rad.glyph, rad.form, rad.foot?.form, rad.foot?.name].filter(Boolean).join('|');
     const grid = el('div', 'cat-grid radical-grid');
     for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
     sheet.append(head, grid);
