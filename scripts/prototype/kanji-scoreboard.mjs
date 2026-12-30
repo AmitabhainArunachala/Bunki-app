@@ -68,18 +68,22 @@ export function heldRows(root = ROOT) {
     }));
 }
 
-/** What stood on the branch a change goes into, where this version left it: the paper rows, and which of the checks this
- * version has changed since. Null on a machine that does not know that branch, and for a folder that is no checkout.
- * The required check always knows it for its own checkout, and is red when it cannot be read there. */
+/** What stood on `next` where this version left it: the paper rows, and which of the checks this version has changed since.
+ * It is always `next` that is asked, also in a round into `main`: the rows live on `next`, and there a rung is won or lost.
+ * Null on a machine that does not know `next`, and for a folder that is no checkout. A round on GitHub fetches the
+ * whole history, so it is red when `next` cannot be read there. */
 export function before(root = ROOT) {
-  const target = `origin/${process.env.GITHUB_BASE_REF || 'next'}`;
   const git = (...args) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
       .split('\n')
       .filter(Boolean);
   try {
-    const [base] = git('merge-base', 'HEAD', target);
-    const checks = ['scripts/prototype/kanji-checks', 'scripts/prototype/kanji-scoreboard.mjs'];
+    const [base] = git('merge-base', 'HEAD', 'origin/next');
+    const checks = [
+      'scripts/prototype/kanji-checks',
+      'scripts/prototype/kanji-scoreboard.mjs',
+      'tools/kanji-rungs-*.test.mjs',
+    ];
     return {
       held: git('ls-tree', '--name-only', base, `${BUILD}/held/`),
       // the change that brings the checks in has none before it that it could touch
