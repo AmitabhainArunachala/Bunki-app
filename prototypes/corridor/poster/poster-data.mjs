@@ -43,72 +43,73 @@ export const PAPER_STOCKS = [
 ];
 
 export const RADICAL_REALMS = [
-  { id: 'people', name: 'People & Body',  mark: '人', color: '#b5435e', darkColor: '#f27f9b', rads: new Set('人儿女子父毋老士臣氏己自身尸肉骨血歹疒足止走立尢癶夂夊舛頁首面目見耳鼻髟齒舌'.split('')) },
-  { id: 'mind',   name: 'Speech & Heart', mark: '言', color: '#b87618', darkColor: '#f2be5c', rads: new Set('口欠言曰音文心示鬼卜'.split('')) },
-  { id: 'hand',   name: 'Hand & Action',  mark: '手', color: '#b04e28', darkColor: '#f28c61', rads: new Set('手又寸廾爪勹支攵聿力'.split('')) },
-  { id: 'nature', name: 'Water, Earth & Sky', mark: '水', color: '#1b7385', darkColor: '#52c8de', rads: new Set('水冫巛雨气風火土田山石厂阜谷穴金玉日月夕白赤靑青黃黄黑黒玄色'.split('')) },
-  { id: 'life',   name: 'Plants & Animals', mark: '木', color: '#29784a', darkColor: '#5dcf8a', rads: new Set('生木片竹艸牛羊馬犬豕鹿虍鼠鳥隹飛羽魚貝虫角彐毛皮'.split('')) },
-  { id: 'craft',  name: 'Thread & Food',  mark: '糸', color: '#6f48a3', darkColor: '#ba94f2', rads: new Set('革糸幺麻巾衣疋禾米麥麦豆食酉甘辛香鹵鬯'.split('')) },
-  { id: 'house',  name: 'Houses, Tools & Roads', mark: '宀', color: '#29579e', darkColor: '#73abfa', rads: new Set('皿缶瓦臼斗匕工用耒网鼓卩斤刀弓矢弋戈矛殳宀冖襾亠广戶戸門囗冂匸凵几車舟行彳辵廴方邑里'.split('')) },
-  { id: 'marks',  name: 'Numbers & Marks', mark: '一', color: '#586472', darkColor: '#9fb0c4', rads: new Set('一二八十丨丶丿乙亅厶彡小大長高比齊斉非无而釆入至干辰艮'.split('')) },
+  { id: 'people', name: 'People & Body',  mark: '人', color: '#b5435e', darkColor: '#f27f9b', rads: new Set('人儿女子父毋老士臣氏己自身尸肉骨血歹疒足止走立尢癶夂夊舛頁首面目見耳鼻髟齒舌'.split('')), nameJa: '人と体' },
+  { id: 'mind',   name: 'Speech & Heart', mark: '言', color: '#b87618', darkColor: '#f2be5c', rads: new Set('口欠言曰音文心示鬼卜'.split('')), nameJa: '言葉と心' },
+  { id: 'hand',   name: 'Hand & Action',  mark: '手', color: '#b04e28', darkColor: '#f28c61', rads: new Set('手又寸廾爪勹支攵聿力'.split('')), nameJa: '手と行い' },
+  { id: 'nature', name: 'Water, Earth & Sky', mark: '水', color: '#1b7385', darkColor: '#52c8de', rads: new Set('水冫巛雨气風火土田山石厂阜谷穴金玉日月夕白赤靑青黃黄黑黒玄色'.split('')), nameJa: '水・大地・空' },
+  { id: 'life',   name: 'Plants & Animals', mark: '木', color: '#29784a', darkColor: '#5dcf8a', rads: new Set('生木片竹艸牛羊馬犬豕鹿虍鼠鳥隹飛羽魚貝虫角彐毛皮'.split('')), nameJa: '草木と生き物' },
+  { id: 'craft',  name: 'Thread & Food',  mark: '糸', color: '#6f48a3', darkColor: '#ba94f2', rads: new Set('革糸幺麻巾衣疋禾米麥麦豆食酉甘辛香鹵鬯'.split('')), nameJa: '糸と食' },
+  { id: 'house',  name: 'Houses, Tools & Roads', mark: '宀', color: '#29579e', darkColor: '#73abfa', rads: new Set('皿缶瓦臼斗匕工用耒网鼓卩斤刀弓矢弋戈矛殳宀冖襾亠广戶戸門囗冂匸凵几車舟行彳辵廴方邑里'.split('')), nameJa: '家・道具・道' },
+  { id: 'marks',  name: 'Numbers & Marks', mark: '一', color: '#586472', darkColor: '#9fb0c4', rads: new Set('一二八十丨丶丿乙亅厶彡小大長高比齊斉非无而釆入至干辰艮'.split('')), nameJa: '数と印' },
 ];
 
 export const SCHOOL_GRADES = [
-  { id: 'g1',  kr: 1,  short: 'G1',  label: 'Grade 1',  ja: '小1', color: '#b83b2a', darkColor: '#f27666' },
-  { id: 'g2',  kr: 2,  short: 'G2',  label: 'Grade 2',  ja: '小2', color: '#b9691c', darkColor: '#f4a24e' },
-  { id: 'g3',  kr: 3,  short: 'G3',  label: 'Grade 3',  ja: '小3', color: '#997c14', darkColor: '#e8c94e' },
-  { id: 'g4',  kr: 4,  short: 'G4',  label: 'Grade 4',  ja: '小4', color: '#28784b', darkColor: '#58cc89' },
-  { id: 'g5',  kr: 5,  short: 'G5',  label: 'Grade 5',  ja: '小5', color: '#1b7287', darkColor: '#52c5df' },
-  { id: 'g6',  kr: 6,  short: 'G6',  label: 'Grade 6',  ja: '小6', color: '#295299', darkColor: '#72a3f5' },
-  { id: 'sec', kr: 7,  short: 'Sec', label: 'Secondary (Jōyō)', ja: '中学', color: '#61488e', darkColor: '#ae92e6' },
-  { id: 'ext', kr: 11, short: '1級+', label: 'Beyond Jōyō (Pre-1/1)', ja: '準1・1級', color: '#82465b', darkColor: '#d48ca5' },
+  { id: 'g1',  kr: 1,  short: 'G1',  label: 'Grade 1',  ja: '小1', color: '#b83b2a', darkColor: '#f27666', labelJa: '小学1年' },
+  { id: 'g2',  kr: 2,  short: 'G2',  label: 'Grade 2',  ja: '小2', color: '#b9691c', darkColor: '#f4a24e', labelJa: '小学2年' },
+  { id: 'g3',  kr: 3,  short: 'G3',  label: 'Grade 3',  ja: '小3', color: '#997c14', darkColor: '#e8c94e', labelJa: '小学3年' },
+  { id: 'g4',  kr: 4,  short: 'G4',  label: 'Grade 4',  ja: '小4', color: '#28784b', darkColor: '#58cc89', labelJa: '小学4年' },
+  { id: 'g5',  kr: 5,  short: 'G5',  label: 'Grade 5',  ja: '小5', color: '#1b7287', darkColor: '#52c5df', labelJa: '小学5年' },
+  { id: 'g6',  kr: 6,  short: 'G6',  label: 'Grade 6',  ja: '小6', color: '#295299', darkColor: '#72a3f5', labelJa: '小学6年' },
+  { id: 'sec', kr: 7,  short: 'Sec', label: 'Secondary (Jōyō)', ja: '中学', color: '#61488e', darkColor: '#ae92e6', labelJa: '中学（常用漢字）' },
+  { id: 'ext', kr: 11, short: '1級+', label: 'Beyond Jōyō (Pre-1/1)', ja: '準1・1級', color: '#82465b', darkColor: '#d48ca5', labelJa: '常用漢字の外（準1級・1級）' },
 ];
 
 export const KANKEN_LEVELS = [
-  { id: '10級', tier: 1,  short: '10級', label: 'Kanken 10',    sub: 'Grade 1',     officialCum: '80',      color: '#b83b2a', darkColor: '#f27666' },
-  { id: '9級',  tier: 2,  short: '9級',  label: 'Kanken 9',     sub: 'Grade 2',     officialCum: '240',     color: '#c25a1e', darkColor: '#f59252' },
-  { id: '8級',  tier: 3,  short: '8級',  label: 'Kanken 8',     sub: 'Grade 3',     officialCum: '440',     color: '#ad7714', darkColor: '#edb74e' },
-  { id: '7級',  tier: 4,  short: '7級',  label: 'Kanken 7',     sub: 'Grade 4',     officialCum: '642',     color: '#637e1c', darkColor: '#a8cc4b' },
-  { id: '6級',  tier: 5,  short: '6級',  label: 'Kanken 6',     sub: 'Grade 5',     officialCum: '835',     color: '#237a4e', darkColor: '#54cf8d' },
-  { id: '5級',  tier: 6,  short: '5級',  label: 'Kanken 5',     sub: 'Grade 6',     officialCum: '1,026',   color: '#197587', darkColor: '#4cc8df' },
-  { id: '4級',  tier: 7,  short: '4級',  label: 'Kanken 4',     sub: 'Mid School',  officialCum: '1,339',   color: '#245ea1', darkColor: '#63a3f5' },
-  { id: '3級',  tier: 8,  short: '3級',  label: 'Kanken 3',     sub: 'Mid School',  officialCum: '1,623',   color: '#3c4c99', darkColor: '#8195f5' },
-  { id: '準2級', tier: 9, short: '準2',  label: 'Kanken Pre-2', sub: 'High School', officialCum: '1,951',   color: '#5d4499', darkColor: '#a78aed' },
-  { id: '2級',  tier: 10, short: '2級',  label: 'Kanken 2',     sub: 'All Jōyō',    officialCum: '2,136',   color: '#7a3c8c', darkColor: '#c87ed9' },
-  { id: '準1級', tier: 11, short: '準1', label: 'Kanken Pre-1', sub: 'Advanced',    officialCum: '~3,000',  color: '#963768', darkColor: '#e475af' },
-  { id: '1級',  tier: 12, short: '1級',  label: 'Kanken 1',     sub: 'Master',      officialCum: '~6,000',  color: '#85243b', darkColor: '#e25f7f' },
+  { id: '10級', tier: 1,  short: '10級', label: 'Kanken 10',    sub: 'Grade 1',     officialCum: '80',      color: '#b83b2a', darkColor: '#f27666', labelJa: '漢検10級', subJa: '小学1年' },
+  { id: '9級',  tier: 2,  short: '9級',  label: 'Kanken 9',     sub: 'Grade 2',     officialCum: '240',     color: '#c25a1e', darkColor: '#f59252', labelJa: '漢検9級', subJa: '小学2年' },
+  { id: '8級',  tier: 3,  short: '8級',  label: 'Kanken 8',     sub: 'Grade 3',     officialCum: '440',     color: '#ad7714', darkColor: '#edb74e', labelJa: '漢検8級', subJa: '小学3年' },
+  { id: '7級',  tier: 4,  short: '7級',  label: 'Kanken 7',     sub: 'Grade 4',     officialCum: '642',     color: '#637e1c', darkColor: '#a8cc4b', labelJa: '漢検7級', subJa: '小学4年' },
+  { id: '6級',  tier: 5,  short: '6級',  label: 'Kanken 6',     sub: 'Grade 5',     officialCum: '835',     color: '#237a4e', darkColor: '#54cf8d', labelJa: '漢検6級', subJa: '小学5年' },
+  { id: '5級',  tier: 6,  short: '5級',  label: 'Kanken 5',     sub: 'Grade 6',     officialCum: '1,026',   color: '#197587', darkColor: '#4cc8df', labelJa: '漢検5級', subJa: '小学6年' },
+  { id: '4級',  tier: 7,  short: '4級',  label: 'Kanken 4',     sub: 'Mid School',  officialCum: '1,339',   color: '#245ea1', darkColor: '#63a3f5', labelJa: '漢検4級', subJa: '中学' },
+  { id: '3級',  tier: 8,  short: '3級',  label: 'Kanken 3',     sub: 'Mid School',  officialCum: '1,623',   color: '#3c4c99', darkColor: '#8195f5', labelJa: '漢検3級', subJa: '中学' },
+  { id: '準2級', tier: 9, short: '準2',  label: 'Kanken Pre-2', sub: 'High School', officialCum: '1,951',   color: '#5d4499', darkColor: '#a78aed', labelJa: '漢検準2級', subJa: '高校' },
+  { id: '2級',  tier: 10, short: '2級',  label: 'Kanken 2',     sub: 'All Jōyō',    officialCum: '2,136',   color: '#7a3c8c', darkColor: '#c87ed9', labelJa: '漢検2級', subJa: '常用漢字すべて' },
+  { id: '準1級', tier: 11, short: '準1', label: 'Kanken Pre-1', sub: 'Advanced',    officialCum: '~3,000',  color: '#963768', darkColor: '#e475af', labelJa: '漢検準1級', subJa: '上級' },
+  { id: '1級',  tier: 12, short: '1級',  label: 'Kanken 1',     sub: 'Master',      officialCum: '~6,000',  color: '#85243b', darkColor: '#e25f7f', labelJa: '漢検1級', subJa: '最上級' },
 ];
 
 export const KKLD_EXT_KANKEN_META = {
   id: '', tier: 13, short: 'KKLD', label: 'KKLD Extended', sub: 'Outside Kanken 1–10級',
+  labelJa: 'KKLDのみの字', subJa: '漢検の級の外',
   officialCum: '', color: '#7a5a64', darkColor: '#c9a0ad',
 };
 
 export const JLPT_LEVELS = [
-  { id: 'N5', short: 'N5', label: 'JLPT N5 (Est.)', sub: 'Foundations · Est.', color: '#bc581b', darkColor: '#f59958' },
-  { id: 'N4', short: 'N4', label: 'JLPT N4 (Est.)', sub: 'Basic · Est.',       color: '#997a15', darkColor: '#e8c652' },
-  { id: 'N3', short: 'N3', label: 'JLPT N3 (Est.)', sub: 'Everyday · Est.',    color: '#25794d', darkColor: '#56cf8d' },
-  { id: 'N2', short: 'N2', label: 'JLPT N2 (Est.)', sub: 'Fluent Core · Est.', color: '#245ea1', darkColor: '#6aa7f5' },
-  { id: 'N1', short: 'N1', label: 'JLPT N1 (Est.)', sub: 'Mastery · Est.',     color: '#6b459a', darkColor: '#b389ed' },
+  { id: 'N5', short: 'N5', label: 'JLPT N5 (Est.)', sub: 'Foundations · Est.', color: '#bc581b', darkColor: '#f59958', labelJa: 'JLPT N5（推定）', subJa: '入門・推定' },
+  { id: 'N4', short: 'N4', label: 'JLPT N4 (Est.)', sub: 'Basic · Est.',       color: '#997a15', darkColor: '#e8c652', labelJa: 'JLPT N4（推定）', subJa: '基礎・推定' },
+  { id: 'N3', short: 'N3', label: 'JLPT N3 (Est.)', sub: 'Everyday · Est.',    color: '#25794d', darkColor: '#56cf8d', labelJa: 'JLPT N3（推定）', subJa: '日常・推定' },
+  { id: 'N2', short: 'N2', label: 'JLPT N2 (Est.)', sub: 'Fluent Core · Est.', color: '#245ea1', darkColor: '#6aa7f5', labelJa: 'JLPT N2（推定）', subJa: '応用・推定' },
+  { id: 'N1', short: 'N1', label: 'JLPT N1 (Est.)', sub: 'Mastery · Est.',     color: '#6b459a', darkColor: '#b389ed', labelJa: 'JLPT N1（推定）', subJa: '上級・推定' },
 ];
 
 export const SKIP_SHAPES = [
-  { id: '1', mark: '⿰', short: 'Left–Right', label: 'Left–Right (⿰)', sub: 'Side-by-side radical + core', color: '#24599c', darkColor: '#6ca8f7' },
-  { id: '2', mark: '⿱', short: 'Top–Bottom', label: 'Top–Bottom (⿱)', sub: 'Stacked crown & base',        color: '#25794d', darkColor: '#57cf8f' },
-  { id: '3', mark: '⿴', short: 'Enclosure',  label: 'Enclosure (⿴)',  sub: 'Frame, roof or trail wrap',   color: '#b53f2c', darkColor: '#f27866' },
-  { id: '4', mark: '◉', short: 'Solid',      label: 'Solid Form (◉)',  sub: 'Single indivisible glyph',    color: '#9b7416', darkColor: '#ebc352' },
+  { id: '1', mark: '⿰', short: 'Left–Right', label: 'Left–Right (⿰)', sub: 'Side-by-side radical + core', color: '#24599c', darkColor: '#6ca8f7', shortJa: '左右', labelJa: '左右に分かれる形（⿰）', subJa: '左の部分と右の部分' },
+  { id: '2', mark: '⿱', short: 'Top–Bottom', label: 'Top–Bottom (⿱)', sub: 'Stacked crown & base',        color: '#25794d', darkColor: '#57cf8f', shortJa: '上下', labelJa: '上下に分かれる形（⿱）', subJa: '上の部分と下の部分' },
+  { id: '3', mark: '⿴', short: 'Enclosure',  label: 'Enclosure (⿴)',  sub: 'Frame, roof or trail wrap',   color: '#b53f2c', darkColor: '#f27866', shortJa: '囲み', labelJa: '囲む形（⿴）', subJa: '外側が内側を囲む' },
+  { id: '4', mark: '◉', short: 'Solid',      label: 'Solid Form (◉)',  sub: 'Single indivisible glyph',    color: '#9b7416', darkColor: '#ebc352', shortJa: '全体', labelJa: '分かれない形（◉）', subJa: '一つにまとまった字' },
 ];
 
 // Classical 7 Japanese Kanji Radical Positions (部首の7分類 — Shin Kangorin, Kanken & New Nelson taxonomy)
 export const RADICAL_POSITIONS = [
-  { id: 'へん',     kanji: '偏', roma: 'Hen',     en: 'Left Side',    ex: '亻 氵 扌 忄', desc: 'Sits on the left side — usually signals semantic domain (hand, water, heart, person)' },
-  { id: 'つくり',   kanji: '旁', roma: 'Tsukuri', en: 'Right Side',   ex: '刂 頁 攵 欠', desc: 'Sits on the right side — often carries action, blade, head, or phonetic role' },
-  { id: 'かんむり', kanji: '冠', roma: 'Kanmuri', en: 'Top Crown',    ex: '艹 宀 竹 雨', desc: 'Crowns the top — roofs, sky, rain, plants, bamboo' },
-  { id: 'あし',     kanji: '脚', roma: 'Ashi',    en: 'Bottom Base',  ex: '灬 心 皿 貝', desc: 'Supports from beneath — hearth fire, heart, vessel, wealth' },
-  { id: 'たれ',     kanji: '垂', roma: 'Tare',    en: 'Top-Left Hang',ex: '广 疒 尸 厂', desc: 'Drapes over top & left like eaves, cliff, or shelter' },
-  { id: 'にょう',   kanji: '繞', roma: 'Nyō',     en: 'L-Wrap Trail', ex: '辶 廴 走 鬼', desc: 'Cradles left & bottom — roads, movement, walking' },
-  { id: 'かまえ',   kanji: '構', roma: 'Kamae',   en: 'Enclosure',    ex: '囗 門 匚 勹', desc: 'Frames 3 or 4 sides — gates, borders, containers' },
-  { id: '独立',     kanji: '独', roma: 'Solo',    en: 'Standalone',   ex: '一 日 山 龍', desc: 'Self-contained radicals or shifting positions across kanji' },
+  { id: 'へん',     kanji: '偏', roma: 'Hen',     en: 'Left Side',    ex: '亻 氵 扌 忄', desc: 'Sits on the left side — usually signals semantic domain (hand, water, heart, person)', descJa: '字の左側。手・水・心・人など、意味の分野を示すことが多い' },
+  { id: 'つくり',   kanji: '旁', roma: 'Tsukuri', en: 'Right Side',   ex: '刂 頁 攵 欠', desc: 'Sits on the right side — often carries action, blade, head, or phonetic role', descJa: '字の右側。動作・刃物・頭などのほか、音を示すこともある' },
+  { id: 'かんむり', kanji: '冠', roma: 'Kanmuri', en: 'Top Crown',    ex: '艹 宀 竹 雨', desc: 'Crowns the top — roofs, sky, rain, plants, bamboo', descJa: '字の上側。屋根・雨・草・竹など' },
+  { id: 'あし',     kanji: '脚', roma: 'Ashi',    en: 'Bottom Base',  ex: '灬 心 皿 貝', desc: 'Supports from beneath — hearth fire, heart, vessel, wealth', descJa: '字の下側。火・心・皿・貝など' },
+  { id: 'たれ',     kanji: '垂', roma: 'Tare',    en: 'Top-Left Hang',ex: '广 疒 尸 厂', desc: 'Drapes over top & left like eaves, cliff, or shelter', descJa: '上から左へ垂れる。ひさしやがけなど' },
+  { id: 'にょう',   kanji: '繞', roma: 'Nyō',     en: 'L-Wrap Trail', ex: '辶 廴 走 鬼', desc: 'Cradles left & bottom — roads, movement, walking', descJa: '左から下へ続く。道や歩みなど' },
+  { id: 'かまえ',   kanji: '構', roma: 'Kamae',   en: 'Enclosure',    ex: '囗 門 匚 勹', desc: 'Frames 3 or 4 sides — gates, borders, containers', descJa: '三方か四方を囲む。門や囲いなど' },
+  { id: '独立',     kanji: '独', roma: 'Solo',    en: 'Standalone',   ex: '一 日 山 龍', desc: 'Self-contained radicals or shifting positions across kanji', descJa: 'それだけで立つ部首や、字によって位置が変わる部首' },
 ];
 
 // Canonical Kangxi #1–#214 radical stroke counts (universal dictionary index standard)
@@ -126,63 +127,63 @@ export function kangxiStrokes(num) {
 
 // Real FSRS-6 Review Enrollment + Orthogonal Evidence Channels (Bokuten × Maki-e × Shuten × Kenten)
 export const SRS_TIERS = [
-  { id: 'due',      label: 'Due Now',        short: 'Due',      color: '#b83b2a', darkColor: '#f07160', desc: 'Enrolled kanji due for review (朱点 Shuten stamp)' },
-  { id: 'learning', label: 'Learning',       short: 'Learning', color: '#b88b2e', darkColor: '#e3be68', desc: 'Enrolled kanji in early Maki-e gold stage' },
-  { id: 'growing',  label: 'Growing',        short: 'Growing',  color: '#a37114', darkColor: '#ebb952', desc: 'Enrolled kanji building multi-day stability' },
-  { id: 'mastered', label: 'Strong',         short: 'Strong',   color: '#885808', darkColor: '#f6d272', desc: 'Enrolled kanji with high FSRS confidence (≥ 21d)' },
-  { id: 'frontier', label: 'Suggested Next', short: 'Next',     color: '#0f7a80', darkColor: '#4ad8de', desc: '1 step away via sound, compound, or radical (0% fill)' },
-  { id: 'unseen',   label: 'Unexplored',     short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Further out on the horizon (pale tan-boku ink)' },
+  { id: 'due',      label: 'Due Now',        short: 'Due',      color: '#b83b2a', darkColor: '#f07160', desc: 'Enrolled kanji due for review (朱点 Shuten stamp)', labelJa: '復習の時期', shortJa: '復習', descJa: '復習の時期が来た漢字' },
+  { id: 'learning', label: 'Learning',       short: 'Learning', color: '#b88b2e', darkColor: '#e3be68', desc: 'Enrolled kanji in early Maki-e gold stage', labelJa: '学習中', shortJa: '学習中', descJa: '復習を始めたばかりの漢字' },
+  { id: 'growing',  label: 'Growing',        short: 'Growing',  color: '#a37114', darkColor: '#ebb952', desc: 'Enrolled kanji building multi-day stability', labelJa: '定着中', shortJa: '定着中', descJa: '復習の間隔が4日以上21日未満の漢字' },
+  { id: 'mastered', label: 'Strong',         short: 'Strong',   color: '#885808', darkColor: '#f6d272', desc: 'Enrolled kanji with high FSRS confidence (≥ 21d)', labelJa: '定着', shortJa: '定着', descJa: '復習の間隔が21日以上の漢字' },
+  { id: 'frontier', label: 'Suggested Next', short: 'Next',     color: '#0f7a80', darkColor: '#4ad8de', desc: '1 step away via sound, compound, or radical (0% fill)', labelJa: '次のおすすめ', shortJa: '次', descJa: '音・熟語・部首で、復習中の漢字とつながる漢字' },
+  { id: 'unseen',   label: 'Unexplored',     short: 'Unseen',   color: '#979184', darkColor: '#56657c', desc: 'Further out on the horizon (pale tan-boku ink)', labelJa: 'まだ見ていない', shortJa: '未学習', descJa: 'これから出会う漢字' },
 ];
 
 export const FREQ_BANDS = [
-  { id: 'f1', max: 250,  short: 'Top 250',  label: 'Top 250 · Core',       color: '#b83b2a', darkColor: '#f27666' },
-  { id: 'f2', max: 600,  short: '251–600',  label: '251–600 · Essential',  color: '#bc6c1d', darkColor: '#f2a452' },
-  { id: 'f3', max: 1100, short: '601–1100', label: '601–1,100 · Daily',    color: '#27784d', darkColor: '#57cf8f' },
-  { id: 'f4', max: 1700, short: '1101–1700',label: '1,101–1,700 · Fluent', color: '#245d9e', darkColor: '#6ba8f5' },
-  { id: 'f5', max: 9999, short: '1701+',    label: '1,701+ · Complete',    color: '#63537d', darkColor: '#a696c9' },
+  { id: 'f1', max: 250,  short: 'Top 250',  label: 'Top 250 · Core',       color: '#b83b2a', darkColor: '#f27666', shortJa: '上位250', labelJa: '上位250字' },
+  { id: 'f2', max: 600,  short: '251–600',  label: '251–600 · Essential',  color: '#bc6c1d', darkColor: '#f2a452', labelJa: '251〜600位' },
+  { id: 'f3', max: 1100, short: '601–1100', label: '601–1,100 · Daily',    color: '#27784d', darkColor: '#57cf8f', labelJa: '601〜1,100位' },
+  { id: 'f4', max: 1700, short: '1101–1700',label: '1,101–1,700 · Fluent', color: '#245d9e', darkColor: '#6ba8f5', labelJa: '1,101〜1,700位' },
+  { id: 'f5', max: 9999, short: '1701+',    label: '1,701+ · Complete',    color: '#63537d', darkColor: '#a696c9', labelJa: '1,701位から' },
 ];
 
 export const STROKE_BANDS = [
-  { id: 's1', min: 1,  max: 4,  short: '1–4画',  label: '1–4 Strokes',  color: '#28784b', darkColor: '#58cc89' },
-  { id: 's2', min: 5,  max: 8,  short: '5–8画',  label: '5–8 Strokes',  color: '#1b7287', darkColor: '#52c5df' },
-  { id: 's3', min: 9,  max: 12, short: '9–12画', label: '9–12 Strokes', color: '#295299', darkColor: '#72a3f5' },
-  { id: 's4', min: 13, max: 16, short: '13–16画',label: '13–16 Strokes',color: '#734796', darkColor: '#b78ef0' },
-  { id: 's5', min: 17, max: 99, short: '17+画',  label: '17+ Strokes',  color: '#a8364a', darkColor: '#eb6e84' },
+  { id: 's1', min: 1,  max: 4,  short: '1–4画',  label: '1–4 Strokes',  color: '#28784b', darkColor: '#58cc89', labelJa: '1〜4画' },
+  { id: 's2', min: 5,  max: 8,  short: '5–8画',  label: '5–8 Strokes',  color: '#1b7287', darkColor: '#52c5df', labelJa: '5〜8画' },
+  { id: 's3', min: 9,  max: 12, short: '9–12画', label: '9–12 Strokes', color: '#295299', darkColor: '#72a3f5', labelJa: '9〜12画' },
+  { id: 's4', min: 13, max: 16, short: '13–16画',label: '13–16 Strokes',color: '#734796', darkColor: '#b78ef0', labelJa: '13〜16画' },
+  { id: 's5', min: 17, max: 99, short: '17+画',  label: '17+ Strokes',  color: '#a8364a', darkColor: '#eb6e84', shortJa: '17画〜', labelJa: '17画以上' },
 ];
 
 export const ORDER_MODES = [
-  { id: 'grade',    label: 'School Grade',     ja: '小1–中学', desc: 'Japanese MEXT school sequence' },
-  { id: 'dict',     label: 'Dictionary Order', ja: '部首＋画数', desc: 'Classic Kangxi 1–214 + residual strokes (Shin Kangorin / Nelson)' },
-  { id: 'kkld',     label: 'Kodansha KKLD',    ja: 'SKIP辞典順', desc: 'Kodansha Kanji Learner’s Dictionary (SKIP index order)' },
-  { id: 'kanken',   label: 'Kanken Level',     ja: '10級–1級', desc: 'All 12 official Kanji Kentei tiers' },
-  { id: 'radical',  label: 'Radical Realms',   ja: '八界部首',  desc: '214 Kangxi radicals grouped by semantic realm' },
-  { id: 'freq',     label: 'Real Frequency',   ja: '出現頻度', desc: 'Most-read everyday kanji first' },
-  { id: 'phonetic', label: 'Shared Readings',  ja: '共通音',   desc: 'Kanji sharing a written part and listed on-readings' },
-  { id: 'shape',    label: 'Structural Shape', ja: 'SKIP 形',  desc: 'Left–Right, Top–Bottom, Enclosure, Solid' },
-  { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands' },
-  { id: 'strokes',  label: 'Stroke Count',     ja: '画数順',   desc: 'From 1 stroke to 30+ strokes' },
-  { id: 'srs',      label: 'Mastery & Frontier', ja: '記憶度', desc: 'Due → Learning → Strong → Ready to Unlock' },
+  { id: 'grade',    label: 'School Grade',     ja: '小1–中学', desc: 'Japanese MEXT school sequence', labelJa: '学年順', descJa: '学校で習う順' },
+  { id: 'dict',     label: 'Dictionary Order', ja: '部首＋画数', desc: 'Classic Kangxi 1–214 + residual strokes (Shin Kangorin / Nelson)', labelJa: '部首と画数順', descJa: '漢和辞典と同じ並び' },
+  { id: 'kkld',     label: 'Kodansha KKLD',    ja: 'SKIP辞典順', desc: 'Kodansha Kanji Learner’s Dictionary (SKIP index order)', labelJa: '講談社KKLD順', descJa: '講談社の索引（SKIP）の並び' },
+  { id: 'kanken',   label: 'Kanken Level',     ja: '10級–1級', desc: 'All 12 official Kanji Kentei tiers', labelJa: '漢検の級順', descJa: '漢字検定の12の級' },
+  { id: 'radical',  label: 'Radical Realms',   ja: '八界部首',  desc: '214 Kangxi radicals grouped by semantic realm', labelJa: '部首のまとまり', descJa: '214の部首を意味で8つに分けた並び' },
+  { id: 'freq',     label: 'Real Frequency',   ja: '出現頻度', desc: 'Most-read everyday kanji first', labelJa: '出現頻度順', descJa: 'よく使う漢字から' },
+  { id: 'phonetic', label: 'Shared Readings',  ja: '共通音',   desc: 'Kanji sharing a written part and listed on-readings', labelJa: '音の共通部品', descJa: '同じ部品と音読みを持つ漢字ごと' },
+  { id: 'shape',    label: 'Structural Shape', ja: 'SKIP 形',  desc: 'Left–Right, Top–Bottom, Enclosure, Solid', labelJa: '字の形', descJa: '左右・上下・囲み・全体' },
+  { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands', labelJa: 'JLPTのレベル順', descJa: 'N5からN1まで' },
+  { id: 'strokes',  label: 'Stroke Count',     ja: '画数順',   desc: 'From 1 stroke to 30+ strokes', labelJa: '画数順', descJa: '1画から30画以上まで' },
+  { id: 'srs',      label: 'Mastery & Frontier', ja: '記憶度', desc: 'Due → Learning → Strong → Ready to Unlock', labelJa: '復習の状況順', descJa: '復習の時期、学習中、定着、次のおすすめの順' },
 ];
 
 export const COLOR_MODES = [
-  { id: 'mono',    label: 'Monochrome Ink',     ja: '墨・白', desc: 'Pure museum black-and-white broadsheet' },
-  { id: 'srs',     label: 'Study Landscape',    ja: '金・朱', desc: 'Maki-e gold review, vermilion due, indigo word thread, crop-mark frontier & Kenten practice' },
-  { id: 'funky',   label: 'Order Remix',        ja: '極彩順', desc: 'High-contrast vivid palette where tile emphasis follows real frequency & standing' },
-  { id: 'grade',   label: 'School Grade',       ja: '学年',   desc: 'Mineral ink bands per MEXT school grade' },
-  { id: 'kanken',  label: 'Kanken Level',       ja: '漢検',   desc: '12-step mineral ink ramp (10級–1級)' },
-  { id: 'freq',    label: 'Frequency Heatmap',  ja: '頻度',   desc: 'Core everyday kanji vs rare' },
-  { id: 'jlpt',    label: 'JLPT (Est.)',        ja: 'JLPT',   desc: 'Estimated N5 through N1 mineral tiers' },
-  { id: 'realm',   label: 'Radical Realm',      ja: '八界',   desc: '8 semantic realms matching Living Sky' },
-  { id: 'shape',   label: 'Structural Shape',   ja: '形',     desc: 'SKIP architectural geometry' },
-  { id: 'strokes', label: 'Stroke Density',     ja: '画数',   desc: 'Simple strokes to dense calligraphy' },
+  { id: 'mono',    label: 'Monochrome Ink',     ja: '墨・白', desc: 'Pure museum black-and-white broadsheet', labelJa: '墨一色', descJa: '色を付けない一覧' },
+  { id: 'srs',     label: 'Study Landscape',    ja: '金・朱', desc: 'Maki-e gold review, vermilion due, indigo word thread, crop-mark frontier & Kenten practice', labelJa: '学習の様子', descJa: '復習中は金、時期が来たら朱' },
+  { id: 'funky',   label: 'Order Remix',        ja: '極彩順', desc: 'High-contrast vivid palette where tile emphasis follows real frequency & standing', labelJa: '鮮やかな配色', descJa: '部首のまとまりごとの鮮やかな色' },
+  { id: 'grade',   label: 'School Grade',       ja: '学年',   desc: 'Mineral ink bands per MEXT school grade', labelJa: '学年', descJa: '学年ごとの色' },
+  { id: 'kanken',  label: 'Kanken Level',       ja: '漢検',   desc: '12-step mineral ink ramp (10級–1級)', labelJa: '漢検の級', descJa: '10級から1級まで、12の色' },
+  { id: 'freq',    label: 'Frequency Heatmap',  ja: '頻度',   desc: 'Core everyday kanji vs rare', labelJa: '出現頻度', descJa: 'よく使う字とまれな字' },
+  { id: 'jlpt',    label: 'JLPT (Est.)',        ja: 'JLPT',   desc: 'Estimated N5 through N1 mineral tiers', labelJa: 'JLPT（推定）', descJa: 'N5からN1までの色' },
+  { id: 'realm',   label: 'Radical Realm',      ja: '八界',   desc: '8 semantic realms matching Living Sky', labelJa: '部首のまとまり', descJa: '意味で分けた8つのまとまり' },
+  { id: 'shape',   label: 'Structural Shape',   ja: '形',     desc: 'SKIP architectural geometry', labelJa: '字の形', descJa: 'SKIPの4つの形' },
+  { id: 'strokes', label: 'Stroke Density',     ja: '画数',   desc: 'Simple strokes to dense calligraphy', labelJa: '画数', descJa: '画数の少ない字から多い字まで' },
 ];
 
 // Scale mode dimensions — makes Scale instantly obvious & illuminating!
 export const SCALE_METRICS = [
-  { id: 'freq',  label: 'Real-World Frequency', short: 'Frequency', desc: 'Top 100 everyday kanji tower at 3× — see which kanji carry 50% of all Japanese reading!' },
-  { id: 'words', label: 'Compound Word Power',  short: 'Word Power', desc: 'Kanji that unlock 60–200 everyday compound words tower largest!' },
-  { id: 'grade', label: 'School Grade Priority',short: 'Grade',      desc: 'Elementary Grade 1–2 monumental (2.4×) down to Secondary & Kanken 1' },
-  { id: 'srs',   label: 'My Mastery Focus',     short: 'Mastery',    desc: 'Due & Learning kanji pop large so you spot what needs attention immediately' },
+  { id: 'freq',  label: 'Real-World Frequency', short: 'Frequency', desc: 'Top 100 everyday kanji tower at 3× — see which kanji carry 50% of all Japanese reading!', labelJa: '出現頻度', shortJa: '頻度', descJa: 'よく使う漢字ほど大きくなります。上位100字は約3倍です。' },
+  { id: 'words', label: 'Compound Word Power',  short: 'Word Power', desc: 'Kanji that unlock 60–200 everyday compound words tower largest!', labelJa: '熟語の数', shortJa: '熟語の数', descJa: '熟語を多く作る漢字ほど大きくなります。' },
+  { id: 'grade', label: 'School Grade Priority',short: 'Grade',      desc: 'Elementary Grade 1–2 monumental (2.4×) down to Secondary & Kanken 1', labelJa: '学年', shortJa: '学年', descJa: '小学1・2年の漢字がいちばん大きく、上の学年ほど小さくなります。' },
+  { id: 'srs',   label: 'My Mastery Focus',     short: 'Mastery',    desc: 'Due & Learning kanji pop large so you spot what needs attention immediately', labelJa: '復習の状況', shortJa: '復習', descJa: '復習の時期が来た漢字と学習中の漢字が大きくなります。' },
 ];
 
 // Hyper-vivid kaleidoscopic palette for FUNKY REMIX (Takashi Murakami x Risograph Pop-Art!)
@@ -1204,6 +1205,10 @@ export function buildPosterData(host) {
         const reps = Number(kRec?.reps || 0); // NEVER fabricate reps = 1 when kRec is absent!
         const stability = Number(kRec?.stability || days || 0);
 
+        // The step this kanji stands on. It keeps it when its day comes, so no count of the steps falls with time alone.
+        const step = suspended ? 'learning'
+          : days >= 21 || stability >= 21 ? 'mastered'
+          : days >= 4 || stability >= 4 ? 'growing' : 'learning';
         let status = 'learning';
         let score = reps > 0 ? 28 : 16;
         let detail = reps > 0
@@ -1215,18 +1220,18 @@ export function buildPosterData(host) {
           status = 'paused';
           score = Math.max(16, Math.min(80, Math.round(stability * 2)));
           detail = `Paused in Review (${reps} rep${reps === 1 ? '' : 's'})`;
-          detailJa = `復習を休止中（${reps}回）`;
+          detailJa = `復習は休み中（${reps}回）`;
         } else if (isServableDue) {
           status = 'due';
           score = Math.min(70, 25 + Math.round(Math.min(stability, 20) * 2));
           detail = `Due for review now (${reps} rep${reps === 1 ? '' : 's'})`;
           detailJa = `いま復習の時です（${reps}回）`;
-        } else if (days >= 21 || stability >= 21) {
+        } else if (step === 'mastered') {
           status = 'mastered';
           score = Math.min(100, 82 + Math.round(Math.min(days, 90) * 0.2));
           detail = `Strong memory · next in ${days}d`;
           detailJa = `よく覚えています・次は${days}日後`;
-        } else if (days >= 4 || stability >= 4) {
+        } else if (step === 'growing') {
           status = 'growing';
           score = Math.min(80, 48 + Math.round(days * 1.5));
           detail = `Growing · next in ${days}d`;
@@ -1234,7 +1239,7 @@ export function buildPosterData(host) {
         }
 
         const tierKey = status === 'paused' ? 'learning' : status;
-        it.kanjiStudy = { enrolled: true, status, isServableDue, reps, stability, days, score, canEnroll, detail, detailJa };
+        it.kanjiStudy = { enrolled: true, status, step, isServableDue, reps, stability, days, score, canEnroll, detail, detailJa };
         it.srsTier = tierKey;
         it.srsTierMeta = tierById[tierKey];
         it.srsScore = score;
@@ -1342,10 +1347,81 @@ export function buildPosterData(host) {
     api.gradeProgress = SCHOOL_GRADES.map((gm) => {
       const members = kankenPool.filter((x) => x.gradeId === gm.id);
       const known = members.filter((x) => x.kanjiStudy?.enrolled).length;
-      return { id: gm.id, short: gm.short, ja: gm.ja, label: gm.label, total: members.length, known, color: gm.color, darkColor: gm.darkColor };
+      return { id: gm.id, short: gm.short, ja: gm.ja, label: gm.label, labelJa: gm.labelJa, total: members.length, known, color: gm.color, darkColor: gm.darkColor };
     });
 
     return counts;
+  }
+
+  /** For each level how many kanji it has, how many of them are in Review, on which step those stand (the three steps
+   * together are the number in Review), and how many of them are due now. It only counts what syncSrs has sorted, and
+   * holds no opinion about a level. */
+  function levelCounts() {
+    const counts = new Map(KANKEN_LEVELS.map(({ id }) => [id, { total: 0, review: 0, due: 0, learning: 0, growing: 0, mastered: 0 }]));
+    for (const it of items) {
+      const level = counts.get(it.kk);
+      if (!level) continue;
+      level.total += 1;
+      if (!it.kanjiStudy?.enrolled) continue;
+      level.review += 1;
+      level[it.kanjiStudy.step] += 1;
+      if (it.srsTier === 'due') level.due += 1;
+    }
+    return KANKEN_LEVELS.map(({ id, label }) => {
+      const { mastered, ...rest } = counts.get(id);
+      return { id, label, counts: { ...rest, strong: mastered } };
+    });
+  }
+
+  /** What a filter of the Wall is called in Japanese. Its `label` is the English name, and is what a practice mark keeps. */
+  function filterNameJa({ type, value, label = '' }) {
+    const of = (table) => table.find((row) => row.id === String(value))?.labelJa;
+    const r = type === 'radical' ? radicalsByNum.get(Number(value)) : null;
+    const s = type === 'phonetic' ? phoneticSeriesMap.get(value) : null;
+    const count = String(value ?? '');
+    switch (type) {
+      case 'grade': return of(SCHOOL_GRADES) ?? label;
+      case 'kanken': return of(KANKEN_LEVELS) ?? label;
+      case 'jlpt': return of(JLPT_LEVELS) ?? label;
+      case 'shape': return of(SKIP_SHAPES) ?? label;
+      case 'freq': return of(FREQ_BANDS) ?? `出現頻度 上位${count}字`;
+      case 'realm': return RADICAL_REALMS.find((row) => row.id === value)?.nameJa ?? label;
+      case 'radical': return r ? `部首「${r.char}」${r.jaBase || r.jaName || ''}` : label;
+      case 'radpos': return `${RADICAL_POSITIONS.find((row) => row.id === value)?.kanji ?? ''}（${value}）`;
+      case 'phonetic': return `共通部品「${value}」${s ? `・音 ${s.sound}` : ''}`;
+      case 'part': return `「${value}」を含む漢字`;
+      case 'skip': {
+        const shape = SKIP_SHAPES.find((row) => row.id === count[0]);
+        return `SKIP ${count}${shape ? `（${shape.mark} ${shape.shortJa}）` : ''}`;
+      }
+      case 'reading': return `読み「${value}」`;
+      case 'text': return `「${value}」`;
+      case 'strokes':
+        if (/^[<>]/u.test(count)) return `${count.slice(1)}画${count[0] === '<' ? '未満' : '超'}`;
+        return of(STROKE_BANDS) ?? `${count.replace('-', '〜')}画`;
+      case 'srs': return of(SRS_TIERS)
+        ?? { enrolled: '復習中の漢字', known: '復習中の漢字', wordSeen: 'ことばで見た漢字', practiced: '練習した漢字' }[value] ?? label;
+      default: return label;
+    }
+  }
+
+  /** The Japanese heading of a group on the sheet, beside its English one. */
+  function headInJapanese(group, orderBy) {
+    const meta = group.items[0];
+    const sub = {
+      kkld: meta.shapeMeta.subJa,
+      shape: meta.shapeMeta.subJa,
+      kanken: meta.kankenMeta.subJa,
+      jlpt: meta.jlptMeta.subJa,
+      radical: (radicalsByNum.get(meta.radNum) || UNKNOWN_RAD).realm.nameJa,
+      phonetic: group.filterSpec ? '同じ部品と音読みを持つ漢字' : 'ほかの字と音の部品を共有しない漢字',
+      srs: meta.srsTierMeta.descJa,
+    };
+    if (group.id === 'ph:_other') group.titleJa = '共通部品のない漢字';
+    else if (['dict', 'radical'].includes(orderBy) || !group.filterSpec) group.titleJa = group.title;
+    else group.titleJa = `${orderBy === 'kkld' ? 'KKLD · ' : ''}${filterNameJa(group.filterSpec)}`;
+    group.subJa = group.sub ? sub[orderBy] ?? '' : '';
+    group.shortMarkJa = (orderBy === 'srs' ? meta.srsTierMeta.shortJa : orderBy === 'freq' ? meta.freqBand.shortJa : '') || group.shortMark;
   }
 
   function groupItems(list, orderBy) {
@@ -1469,6 +1545,7 @@ export function buildPosterData(host) {
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
     }
+    for (const group of groups) headInJapanese(group, orderBy);
     return groups;
   }
 
@@ -2129,6 +2206,8 @@ export function buildPosterData(host) {
   api.getLocalPracticeLog = () => [...localPracticeEntries];
   api.enrichCorpora = enrichCorpora;
   api.groupItems = groupItems;
+  api.filterNameJa = filterNameJa;
+  api.levelCounts = levelCounts;
   api.suggestQueries = suggestQueries;
   api.matchesSingleFilter = matchesSingleFilter;
   api.matchesFilters = matchesFilters;
