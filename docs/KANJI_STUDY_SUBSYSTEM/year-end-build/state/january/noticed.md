@@ -39,6 +39,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
   a fresh reader made it up. Refused although it is an answer: a single character (済), a sentence that begins with `/tmp`, a
   labelled link that says all by itself ("[Repaired in 616d95c33](…)"). Taken although it says nothing: two links in one line, an
   address without `https`, a quote whose second line has no `>`, a bare commit number, an order with a signature below it.
+- **One answer for two findings** (Devin on #415). Findings that a robot writes into the text of its review, and not on a line, share one
+  link. One comment that gives the link passes for all of them, also when it speaks of the first alone. No kanji change has had such
+  a finding. G04 could name the case beside its result, so that somebody reads whether the answer speaks of all.
 - **What L02 does not see** (same reader). A verdict read aloud by another way than a name on the element (`aria-describedby`, a
   `<title>` inside a drawing, `aria-valuetext`), a wrong number that is only read aloud, and クリア as a word. It also refuses two
   lists that would be right: one with a button named "Clear the filter", and one that writes "1 is" beside "2 are" inside a
