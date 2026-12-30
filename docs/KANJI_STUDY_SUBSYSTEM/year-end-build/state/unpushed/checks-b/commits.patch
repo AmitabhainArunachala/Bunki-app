@@ -1,7 +1,7 @@
 From e1574d7cbffb0c097d404c6e7a7771f12699a40e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:21:42 +0000
-Subject: [PATCH 1/5] wip: the runner and the room of the kanji scoreboard
+Subject: [PATCH 1/6] wip: the runner and the room of the kanji scoreboard
 
 ---
  scripts/prototype/kanji-checks/lib.mjs | 107 ++++++++++++++
@@ -376,7 +376,7 @@ index 000000000..b81ea1469
 From 3d1287e45c825ce79f383df3ce5d6c4c01ea61c2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:43:45 +0000
-Subject: [PATCH 2/5] test(kanji): checks for the ground, the unrun scripts,
+Subject: [PATCH 2/6] test(kanji): checks for the ground, the unrun scripts,
  the boundary paper and the Wall's ties
 
 Eleven rows of the kanji scoreboard get a check each: G01 to G04, T01 to T04, P01 and W01 to W03.
@@ -2176,7 +2176,7 @@ index 000000000..980ee6c8b
 From 2dcc4e87c8ed1ed4b5dcf0071d810d824b6811e6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 06:49:06 +0000
-Subject: [PATCH 3/5] test(kanji): checks for the Wall as before, the one entry
+Subject: [PATCH 3/6] test(kanji): checks for the Wall as before, the one entry
  and the one scheduler
 
 Rows W04, E01, E02 and E04 of the kanji scoreboard.
@@ -2637,7 +2637,7 @@ index 000000000..b603e9105
 From 555e684754eb9b0fd7f2d05d362058d1c0d687f3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:15:04 +0000
-Subject: [PATCH 4/5] test(kanji): checks for the moves out of the big file,
+Subject: [PATCH 4/6] test(kanji): checks for the moves out of the big file,
  the unit table, the papers and the Atelier
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -4185,7 +4185,7 @@ index 000000000..fde56d2fe
 From 0552bc3eff5ce4051f6330c2ad0254622604c081 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:23 +0000
-Subject: [PATCH 5/5] test(kanji): checks for the Wall on a phone, in Japanese,
+Subject: [PATCH 5/6] test(kanji): checks for the Wall on a phone, in Japanese,
  and by level
 
 Co-Authored-By: Claude <noreply@anthropic.com>
@@ -4999,6 +4999,1578 @@ index 000000000..5f20c5eba
 +  ).length;
 +  return { labels, nameless, found: [...found] };
 +}
+-- 
+2.43.0
+
+
+From b9f8bef462fa3cbec0d38435f8845a3e57b40280 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:57:04 +0000
+Subject: [PATCH 6/6] test(kanji): the checks of the scripts, the boundary, the
+ landings, the drill and the Wall are repaired after two readings
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ scripts/prototype/kanji-checks/G03.mjs        |  13 +-
+ scripts/prototype/kanji-checks/G04.mjs        |  17 +--
+ scripts/prototype/kanji-checks/L02.mjs        |  20 ++-
+ scripts/prototype/kanji-checks/L03.mjs        |  28 +++--
+ scripts/prototype/kanji-checks/P01.mjs        |  10 ++
+ scripts/prototype/kanji-checks/R03.mjs        |   4 +-
+ scripts/prototype/kanji-checks/R04.mjs        |  81 +++++++++++-
+ scripts/prototype/kanji-checks/R05a.mjs       |  35 +++---
+ scripts/prototype/kanji-checks/R05b.mjs       |  10 +-
+ scripts/prototype/kanji-checks/R13.mjs        |  70 ++++++-----
+ scripts/prototype/kanji-checks/R14.mjs        |  21 +---
+ scripts/prototype/kanji-checks/T01.mjs        |  17 ++-
+ scripts/prototype/kanji-checks/T02.mjs        |   2 +-
+ scripts/prototype/kanji-checks/T03.mjs        | 115 +++++++++++++-----
+ scripts/prototype/kanji-checks/T04.mjs        |  11 +-
+ scripts/prototype/kanji-checks/W03.mjs        | 101 +++++++++------
+ scripts/prototype/kanji-checks/contracts.mjs  |  53 ++++++--
+ scripts/prototype/kanji-checks/drill.mjs      |   6 +-
+ scripts/prototype/kanji-checks/landed.mjs     |  37 +++++-
+ scripts/prototype/kanji-checks/move-proof.mjs |  91 ++++++++++----
+ scripts/prototype/kanji-checks/views.mjs      | 112 ++++++++++++-----
+ scripts/prototype/kanji-checks/wall.mjs       |  23 +++-
+ 22 files changed, 613 insertions(+), 264 deletions(-)
+
+diff --git a/scripts/prototype/kanji-checks/G03.mjs b/scripts/prototype/kanji-checks/G03.mjs
+index 6b193ae54..a6c4e7cda 100644
+--- a/scripts/prototype/kanji-checks/G03.mjs
++++ b/scripts/prototype/kanji-checks/G03.mjs
+@@ -4,8 +4,9 @@
+  * A landed kanji change is a pull request that was merged into `next` after the ground and whose branch name begins with
+  * `claude/kanji-`. The size of corridor.js is measured here with git, at the merge base and at the landed head. The four
+  * counts are measured by the job "next / core · walls" on the landed head, which compares them with the merge base.
++ * A change from another branch that touches the kanji files is named and not judged.
+  * How it could be true for nothing: with no landed change there is nothing to hold, so the row is then false. */
+-import { checkRuns, landedKanjiChanges, said } from './landed.mjs';
++import { besideThem, checkRuns, landedKanjiChanges, said } from './landed.mjs';
+ import { git, HOST } from './source.mjs';
+ 
+ const WALLS = 'next / core · walls';
+@@ -43,14 +44,16 @@ export const check = {
+   needs: 'github',
+   async run(t) {
+     const landed = landedKanjiChanges(t);
+-    if (!landed.length) return { ok: false, saw: 'no kanji change has landed yet' };
++    if (!landed.length) return { ok: false, saw: `no kanji change has landed yet${besideThem(t)}` };
+     const judged = landed.map((pull) => wallsOf(t, pull));
+     const broken = judged.filter(({ ok }) => !ok);
+     return {
+       ok: !broken.length,
+-      saw: broken.length
+-        ? `${broken.length} of ${landed.length} landed changes broke a wall: ${broken.map(({ saw }) => saw).join(' · ')}`
+-        : `all ${landed.length} landed changes kept the walls: ${judged.map(({ saw }) => saw).join(' · ')}`,
++      saw:
++        (broken.length
++          ? `${broken.length} of ${landed.length} landed changes broke a wall: ${broken.map(({ saw }) => saw).join(' · ')}`
++          : `all ${landed.length} landed changes kept the walls: ${judged.map(({ saw }) => saw).join(' · ')}`) +
++        besideThem(t),
+     };
+   },
+ };
+diff --git a/scripts/prototype/kanji-checks/G04.mjs b/scripts/prototype/kanji-checks/G04.mjs
+index 9ec3ef210..d0132aba5 100644
+--- a/scripts/prototype/kanji-checks/G04.mjs
++++ b/scripts/prototype/kanji-checks/G04.mjs
+@@ -8,12 +8,13 @@
+  *
+  * It prints what stands in the way and exits 1 while something does. It then also names two things the coordinator reads
+  * and this row does not ask for: the "ready to show" jobs, and findings on the pull request that nobody has answered.
++ * A change from another branch that touches the kanji files is named and not judged.
+  * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
+  * count, because the commit it names is compared with the head. */
+ import { execFileSync } from 'node:child_process';
+ import process from 'node:process';
+ import { fileURLToPath } from 'node:url';
+-import { checkRuns, landedKanjiChanges, REQUIRED, said } from './landed.mjs';
++import { besideThem, checkRuns, landedKanjiChanges, REQUIRED, said } from './landed.mjs';
+ 
+ const CODEX = 'chatgpt-codex-connector[bot]';
+ const DEVIN = 'devin-ai-integration[bot]';
+@@ -108,16 +109,18 @@ export const check = {
+   needs: 'github',
+   async run(t) {
+     const landed = landedKanjiChanges(t);
+-    if (!landed.length) return { ok: false, saw: 'no kanji change has landed yet' };
++    if (!landed.length) return { ok: false, saw: `no kanji change has landed yet${besideThem(t)}` };
+     const judged = landed.map((pull) => judgeLanding(t, pull.number));
+     const short = judged.filter(({ ok }) => !ok);
+     return {
+       ok: !short.length,
+-      saw: short.length
+-        ? `${short.length} of ${landed.length} landed changes missed the gate: ` +
+-          short.map(({ number, problems }) => `#${number}: ${problems.join('; ')}`).join(' · ')
+-        : `all ${landed.length} landed changes passed the gate on the landed head: ` +
+-          judged.map(({ number, app }) => `#${number} (${app} commits on the app)`).join(', '),
++      saw:
++        (short.length
++          ? `${short.length} of ${landed.length} landed changes missed the gate: ` +
++            short.map(({ number, problems }) => `#${number}: ${problems.join('; ')}`).join(' · ')
++          : `all ${landed.length} landed changes passed the gate on the landed head: ` +
++            judged.map(({ number, app }) => `#${number} (${app} commits on the app)`).join(', ')) +
++        besideThem(t),
+     };
+   },
+ };
+diff --git a/scripts/prototype/kanji-checks/L02.mjs b/scripts/prototype/kanji-checks/L02.mjs
+index 73bdca0ab..4bd8560f7 100644
+--- a/scripts/prototype/kanji-checks/L02.mjs
++++ b/scripts/prototype/kanji-checks/L02.mjs
+@@ -15,6 +15,8 @@
+  * no word of the view may say done, passed or how many percent. And the count of places that judge the learner
+  * (scripts/ci/four-walls.mjs) may not be higher than at the ground. */
+ /* global document */
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
+ import { GROUND, runScript, some } from './source.mjs';
+ import { openWall, wallLearner } from './wall.mjs';
+ 
+@@ -60,19 +62,11 @@ export const check = {
+     if (!judges) throw new Error('the count of judging places could not be read');
+     const [was, now = was] = judges.match(/\d+/gu).map(Number);
+ 
+-    // the kanji of each level, as the Wall sorts them
+-    const first = await openWall(t);
+-    const sets = await first.page.evaluate(() => {
+-      const levels = {};
+-      for (const { char, kk } of globalThis.__BUNKI_POSTER__.data.items)
+-        if (kk) (levels[kk] ??= []).push(char);
+-      return levels;
+-    });
+-    await first.context.close();
+-    const order = Object.keys(sets).sort((a, b) => {
+-      const at = (level) => Number(/\d+/u.exec(level)) - (level.startsWith('準') ? -0.5 : 0);
+-      return at(b) - at(a);
+-    });
++    // the kanji of each level, by the table of the levels in the built site
++    const table = JSON.parse(readFileSync(join(t.site, 'sky/star7/wall.json'), 'utf8')).wall;
++    const order = table.levels;
++    const sets = Object.fromEntries(order.map((level) => [level, []]));
++    [...table.chars].forEach((char, at) => sets[order[table.tiers[at] - 1]].push(char));
+     const part = (level, from, to) => sets[level].slice(from, to);
+     const groups = {
+       strong: [...sets['10級'], ...part('9級', 0, 3), ...part('2級', 0, 1)],
+diff --git a/scripts/prototype/kanji-checks/L03.mjs b/scripts/prototype/kanji-checks/L03.mjs
+index 08728f1d8..ff7fcc7a4 100644
+--- a/scripts/prototype/kanji-checks/L03.mjs
++++ b/scripts/prototype/kanji-checks/L03.mjs
+@@ -8,7 +8,7 @@
+  * scripts/ci/learner-places.mjs as kept outside the copy, and a mark that was just made has to lie on the device and
+  * nowhere in the study record, which is what the copy holds. */
+ /* global document */
+-import { openAtelier, openWall, PRACTICE_KEY, STUDY_KEY } from './wall.mjs';
++import { changedRoots, openAtelier, openWall, PRACTICE_KEY, study, wallLearner } from './wall.mjs';
+ 
+ const HERE = {
+   en: [/\bthis (?:device|phone|browser)\b/iu, /\b(?:marks?|practi[cs]e|results?)\b/iu],
+@@ -49,8 +49,12 @@ export const check = {
+     else if (place.copy)
+       faults.push('the practice marks are in the copy now, so the sentence would not be so');
+     const said = {};
+-    for (const lang of ['en', 'ja']) {
+-      const { page } = await openWall(t, { lang });
++    const look = async (lang) => {
++      const { page } = await openWall(t, {
++        lang,
++        record: wallLearner({ due: '音', growing: '一' }),
++      });
++      const before = lang === 'en' ? await study(page) : null;
+       await openAtelier(page, '音');
+       const lines = new Set();
+       for (const step of ['reading', 'strokes', 'writing', 'summary']) {
+@@ -65,20 +69,20 @@ export const check = {
+         );
+       else if (lines.size > 1)
+         faults.push(`${lines.size} sentences say it: ${[...lines].join(' / ')}`);
+-      if (lang === 'ja') continue;
++      if (lang === 'ja') return;
+       await t.shot(page);
+       await pressed(page, '.kp-at-steps [data-at-step="reading"]');
+       await pressed(page, '.kp-at-overlay [data-at="read-reveal"]');
+       const kept = await page.evaluate(
+-        ([marks, study]) => [
+-          globalThis.localStorage.getItem(marks)?.includes('"target":"音"'),
+-          globalThis.localStorage.getItem(study)?.includes('atelier'),
+-        ],
+-        [PRACTICE_KEY, STUDY_KEY],
++        (key) => globalThis.localStorage.getItem(key)?.includes('"target":"音"'),
++        PRACTICE_KEY,
+       );
+-      if (!kept[0]) faults.push('a mark that was made does not lie on the device');
+-      if (kept[1]) faults.push('the marks lie in the study record, which the copy holds');
+-    }
++      if (!kept) faults.push('a mark that was made does not lie on the device');
++      const after = await study(page);
++      if (changedRoots(before, after).length || JSON.stringify(after).includes('atelier'))
++        faults.push('the marks lie in the study record, which the copy holds');
++    };
++    await Promise.all([look('en'), look('ja')]);
+     return {
+       ok: !faults.length,
+       saw: faults.length
+diff --git a/scripts/prototype/kanji-checks/P01.mjs b/scripts/prototype/kanji-checks/P01.mjs
+index 8d28dba56..12749b429 100644
+--- a/scripts/prototype/kanji-checks/P01.mjs
++++ b/scripts/prototype/kanji-checks/P01.mjs
+@@ -11,7 +11,9 @@
+  *   BOUNDARY.md, the same for a reader: it names every file of `files` and every method of `port`.
+  * How it could be true for nothing: a paper that lists little. So every file in the kanji folders has to be on it, the
+  * Wall's folder is always one of them, a script of modules/ that is named for kanji has to stand on one of the two lists,
++ * the files that took a kanji screen out of corridor.js (blocks.mjs) have to stand on `files` whatever they are called,
+  * and the port is compared with the object posterHost() returns in the code. */
++import { BLOCKS, moveOf } from './blocks.mjs';
+ import {
+   APP,
+   boundary,
+@@ -63,6 +65,14 @@ export const check = {
+       ),
+       'named for kanji and on neither list',
+     );
++    const homes = Object.keys(BLOCKS).flatMap((id) => {
++      const { moved, homes: files } = moveOf(t, id);
++      return moved ? files : [];
++    });
++    fault(
++      [...new Set(homes)].filter((path) => !paper.files.includes(path)),
++      'hold a moved kanji screen and are not among the files',
++    );
+     fault(
+       paper.shared.filter((path) => ring.includes(path) || inFolder(paper.folders, path)),
+       'listed as shared and not shareable',
+diff --git a/scripts/prototype/kanji-checks/R03.mjs b/scripts/prototype/kanji-checks/R03.mjs
+index f9caa80e7..aff1418dc 100644
+--- a/scripts/prototype/kanji-checks/R03.mjs
++++ b/scripts/prototype/kanji-checks/R03.mjs
+@@ -10,7 +10,7 @@ import { some } from './source.mjs';
+ import { openAtelier, openWall } from './wall.mjs';
+ 
+ /** Marked words the Atelier asks at the ground, over the kanji walked here. */
+-const ASKED = 0;
++const ASKED = 13;
+ 
+ /** Runs in the page: answers every reading question of these kanji with the plain reading. */
+ async function walk() {
+@@ -70,6 +70,8 @@ export const check = {
+     await openAtelier(page, '本');
+     const { kanji, asked, refused, careless } = await page.evaluate(walk);
+     await t.shot(page);
++    if (!asked)
++      throw new Error(`no marked word is asked for ${kanji} kanji, ${ASKED} at the ground`);
+     const faults = [];
+     if (refused.length)
+       faults.push(
+diff --git a/scripts/prototype/kanji-checks/R04.mjs b/scripts/prototype/kanji-checks/R04.mjs
+index bf29dad39..223358d64 100644
+--- a/scripts/prototype/kanji-checks/R04.mjs
++++ b/scripts/prototype/kanji-checks/R04.mjs
+@@ -4,7 +4,10 @@
+  * What a change must give this check: nothing new. It reads what the four steps of the Atelier say, the words that appear
+  * under a held finger included, for three kanji of each level and three outside the levels, with the list of kanji closed.
+  * The levels are the ones the Wall itself sorts by.
+- * How it could be true for nothing: no level named at all. So the header has to name the kanji's own. The marks a learner
++ * How it could be true for nothing: no level named at all. So the header has to name the kanji's own. Or the kanji's own
++ * level printed on everything: so the button for the next kanji is pressed wherever it stands, and when it named a level,
++ * the kanji that comes is of that level; a word marked as strict for a level has only kanji of that level in it, and so
++ * have all the words that are left when the strict choice is switched on. The word or the button may name no level. The marks a learner
+  * already has are kept under `atelier-10kyu-v1`; one is laid in before, and it and a new one have to carry that name
+  * still. */
+ /* global document */
+@@ -47,6 +50,62 @@ async function walk(list) {
+   return said;
+ }
+ 
++/** Runs in the page: what the button for the next kanji and the strict marks promise, and what then stands there. */
++async function promises(list) {
++  const wall = globalThis.__BUNKI_POSTER__;
++  const atelier = document.querySelector('.kp-at-overlay');
++  const levels = (node) => [
++    ...new Set(`${node.innerText} ${node.title}`.match(/準?\d+級/gu) ?? []),
++  ];
++  const at = (step) => atelier.querySelector(`.kp-at-steps [data-at-step="${step}"]`).click();
++  const word = () => {
++    const frame = atelier.querySelector('.kp-at-word-box').cloneNode(true);
++    for (const gloss of frame.querySelectorAll('rt')) gloss.remove();
++    return frame.textContent.trim();
++  };
++  const kept = { next: [], strict: [], buttons: 0, words: 0 };
++  /** Every word of one kanji that is asked now, with the levels its strict mark names. */
++  const words = (named, all) => {
++    for (let turn = 0; turn < 12 && atelier.querySelector('[data-at-read-in]'); turn += 1) {
++      const pill = atelier.querySelector('.kp-at-pill.is-strict');
++      for (const level of all ? named : pill ? levels(pill) : []) kept.strict.push([word(), level]);
++      kept.words += 1;
++      if (!atelier.querySelector('[data-at="read-next"]'))
++        atelier.querySelector('[data-at="read-reveal"]').click();
++      atelier.querySelector('[data-at="read-next"]').click();
++    }
++  };
++  for (const one of list) {
++    for (const step of ['reading', 'summary']) {
++      await wall.openPractice(one);
++      at(step);
++      for (let index = 0; ; index += 1) {
++        await wall.openPractice(one);
++        at(step);
++        const button = atelier.querySelectorAll('[data-at="next-k"]')[index];
++        if (!button) break;
++        const named = levels(button);
++        button.click();
++        kept.buttons += 1;
++        const now = atelier.querySelector('.kp-at-kpick-k').textContent.trim();
++        for (const level of named) kept.next.push([one, now, level]);
++      }
++    }
++    await wall.openPractice(one);
++    at('reading');
++    words([], false);
++    await wall.openPractice(one);
++    at('reading');
++    const strict = () => atelier.querySelector('[data-at="strict10"]');
++    if (!strict()) continue;
++    const named = levels(strict().closest('label') ?? strict());
++    strict().click();
++    words(named, true);
++    if (strict()?.checked) strict().click();
++  }
++  return kept;
++}
++
+ export const check = {
+   id: 'R04',
+   needs: 'browser',
+@@ -76,6 +135,20 @@ export const check = {
+         other.push(`${char} (${level || 'no level'}) is called ${[...named].join(', ')}`);
+     }
+ 
++    // from a kanji of 9級, of 5級 and of 準1級: what a button or a mark names has to be so
++    const from = ['9級', '5級', '準1級'].map((level) => levels.find(([, one]) => one === level)[0]);
++    const kept = await page.evaluate(promises, from);
++    if (!kept.buttons) throw new Error('no button leads to the next kanji');
++    const wrongNext = kept.next
++      .filter(([, now, level]) => own.get(now) !== level)
++      .map(
++        ([one, now, level]) =>
++          `from ${one} the button for the next ${level} kanji leads to ${now} (${own.get(now) || 'no level'})`,
++      );
++    const wrongWord = kept.strict
++      .filter(([word, level]) => [...word].some((one) => own.has(one) && own.get(one) !== level))
++      .map(([word, level]) => `${word} is marked strict ${level}`);
++
+     // one more answer, by the learner's own way to be told, and the marks are read again
+     await openAtelier(page, picked[4]);
+     await page.locator('.kp-at-overlay [data-at="read-reveal"]').evaluate((node) => node.click());
+@@ -85,7 +158,7 @@ export const check = {
+       PRACTICE_KEY,
+     );
+     const versions = new Set(marks.map(({ itemVersion }) => itemVersion));
+-    const kept =
++    const same =
+       marks.length === 2 &&
+       versions.size === 1 &&
+       versions.has(VERSION) &&
+@@ -93,7 +166,9 @@ export const check = {
+     const faults = [];
+     if (other.length) faults.push(`${other.length} of ${picked.length} kanji: ${some(other)}`);
+     if (silent.length) faults.push(`the header does not name the level of ${some(silent)}`);
+-    if (!kept)
++    if (wrongNext.length) faults.push(some([...new Set(wrongNext)], 2));
++    if (wrongWord.length) faults.push(some([...new Set(wrongWord)], 3));
++    if (!same)
+       faults.push(
+         `the kept marks changed: ${marks.length} marks under ${[...versions].join(', ')}`,
+       );
+diff --git a/scripts/prototype/kanji-checks/R05a.mjs b/scripts/prototype/kanji-checks/R05a.mjs
+index 0417aabee..a746dca44 100644
+--- a/scripts/prototype/kanji-checks/R05a.mjs
++++ b/scripts/prototype/kanji-checks/R05a.mjs
+@@ -5,17 +5,18 @@
+  * of poster-app.mjs between its two headings (`PRACTICE-ONLY QUICK READING CHECK` and `TYPEABLE SMART COMMAND BAR`), and
+  * runs with the names that test hands it.
+  * How it could be true for nothing: a look at one lucky slice. So the practice asks every kanji of the Wall that has a
+- * question, with the app's own data, in English and in Japanese, and the first cards are read off the screen as well.
++ * question, with the app's own data, in English and in Japanese, and the first card is read off the screen as well.
+  * Words that stand in every question alike, such as よみ in よみは？, give nothing away and are not counted. */
+ /* global document */
+-import { CARD, openDrill, question } from './drill.mjs';
++import { openDrill, question } from './drill.mjs';
+ import { some } from './source.mjs';
+ 
+ const BEGIN = '// === PRACTICE-ONLY QUICK READING CHECK';
+ const END = '// === TYPEABLE SMART COMMAND BAR';
+ 
+ /** Runs in the page: the question of every kanji of the Wall, as [kanji, answer, title, kanji, question, line below]. */
+-function askAll(practice) {
++function askAll([practice, english]) {
++  document.body.classList.toggle('ui-bi', english);
+   const { data } = globalThis.__BUNKI_POSTER__;
+   const boxes = new Map();
+   const el = (name) => {
+@@ -85,33 +86,31 @@ export const check = {
+     );
+     if (!practice.includes('function startSliceDrill'))
+       throw new Error('the practice does not stand between its two headings in poster-app.mjs');
++    const { page } = await openDrill(t, '10級');
++    const shown = await question(page);
++    await t.shot(page);
+     const found = [];
+     let asked = 0;
+-    let screen = 0;
+-    const walk = async (lang) => {
+-      const { page } = await openDrill(t, '10級', { lang });
+-      const all = await page.evaluate(askAll, practice);
++    for (const english of [true, false]) {
++      const all = await page.evaluate(askAll, [practice, english]);
+       asked = all.length;
+-      const shown = await question(page);
+-      const [title, , ...lines] = shown.parts;
+       const same = all.find(([kanji]) => kanji === shown.kanji);
+-      if (!same || lines[0] !== same[4] || lines[1] !== same[5] || !title)
++      const [title, , ...lines] = shown.parts;
++      if (english && (!same || lines[0] !== same[4] || lines[1] !== same[5] || !title))
+         throw new Error(
+-          `the card on the screen asks something else than the practice in the source`,
++          'the card on the screen asks something else than the practice in the source',
+         );
+-      screen += await page.locator(CARD).count();
+-      if (lang === 'en') await t.shot(page);
+       const fields = [2, 4, 5].map((at) => withoutFrame(all.map((row) => row[at])));
+       all.forEach(([kanji, answer], at) => {
+-        const words = fields.map((field) => field[at]);
+-        const line = words.find((one) => kana(one).includes(kana(answer)));
++        const line = fields
++          .map((field) => field[at])
++          .find((one) => kana(one).includes(kana(answer)));
+         if (line) found.push(`${kanji} (${answer}) in “${line.trim()}”`);
+       });
+-    };
+-    await Promise.all([walk('en'), walk('ja')]);
++    }
+     if (asked < 2000) throw new Error(`only ${asked} kanji have a question`);
+     return {
+-      ok: !found.length && screen === 2,
++      ok: !found.length,
+       saw: found.length
+         ? `${found.length} of ${asked * 2} questions hold their answer: ${some(found)}`
+         : `none of the questions for ${asked} kanji, in English and in Japanese, holds its answer`,
+diff --git a/scripts/prototype/kanji-checks/R05b.mjs b/scripts/prototype/kanji-checks/R05b.mjs
+index 6a1d74065..6574794b4 100644
+--- a/scripts/prototype/kanji-checks/R05b.mjs
++++ b/scripts/prototype/kanji-checks/R05b.mjs
+@@ -7,9 +7,9 @@
+  * How it could be true for nothing: a practice that keeps no marks at all. So of six questions three are missed, one of
+  * them twice, and the others answered at once, and each of the six needs its mark. The learner has cards for some of
+  * the kanji; not one of them may change. The box that takes right answers into Review stays as it opens, not pressed. */
+-import { next, openDrill, press, question, study } from './drill.mjs';
++import { next, openDrill, press, question } from './drill.mjs';
+ import { some } from './source.mjs';
+-import { PRACTICE_KEY, wallLearner } from './wall.mjs';
++import { changedRoots, PRACTICE_KEY, study, wallLearner } from './wall.mjs';
+ 
+ const PASSED = new Set(['correct', 'self-match', 'pass']);
+ const QUESTIONS = 6;
+@@ -26,6 +26,8 @@ export const check = {
+     const record = wallLearner({ due: '一右雨', growing: '円王音', strong: '下火' });
+     const { page } = await openDrill(t, '10級', { record });
+     const before = await study(page);
++    if (Object.keys(before.srs).length !== Object.keys(record.srs).length)
++      throw new Error(`the app holds ${Object.keys(before.srs).length} of the invented cards`);
+     const answers = [];
+     for (;;) {
+       const one = await question(page);
+@@ -81,9 +83,7 @@ export const check = {
+     );
+     if (unsaid.length)
+       faults.push(`right at once, and not kept so: ${some(unsaid.map(({ kanji }) => kanji))}`);
+-    const touched = ['srs', 'revlog', 'suspended', 'taken'].filter(
+-      (root) => JSON.stringify(before[root]) !== JSON.stringify(after[root]),
+-    );
++    const touched = changedRoots(before, after);
+     if (touched.length) faults.push(`the study record changed: ${touched.join(', ')}`);
+     return {
+       ok: !faults.length,
+diff --git a/scripts/prototype/kanji-checks/R13.mjs b/scripts/prototype/kanji-checks/R13.mjs
+index c13fff40b..9c14d3829 100644
+--- a/scripts/prototype/kanji-checks/R13.mjs
++++ b/scripts/prototype/kanji-checks/R13.mjs
+@@ -10,7 +10,7 @@
+  * tap on it opens it; the sheet is tried as it opens, after Fit, and as far out as the learner can go. A sheet that is
+  * seen from afar may show smaller kanji when a tap there comes nearer instead of opening one. */
+ import { some } from './source.mjs';
+-import { measure, walkWall } from './views.mjs';
++import { measure, settle, walkWall } from './views.mjs';
+ 
+ export const check = {
+   id: 'R13',
+@@ -33,27 +33,17 @@ export const check = {
+     // the sheet itself
+     const sheet = '#bunki-poster-root .kp-canvas';
+     const button = (which) => page.locator(`#bunki-poster-root [data-zoom="${which}"]`);
+-    const kanjiNow = () =>
+-      page.evaluate(async (selector) => {
++    const kanjiNow = async () => {
++      await settle(page);
++      return page.evaluate((selector) => {
+         const wall = globalThis.__BUNKI_POSTER__;
+-        const frame = () => new Promise((done) => globalThis.requestAnimationFrame(done));
+-        for (let still = 0, was = ''; still < 3;) {
+-          await frame();
+-          const now = JSON.stringify(wall.getCamera());
+-          still = now === was ? still + 1 : 0;
+-          was = now;
+-        }
+-        globalThis.__written = [];
+-        {
+-          const { x, y, zoom } = wall.getCamera();
+-          // a hair's breadth, so that the sheet is drawn anew
+-          wall.setCamera({ x: x + 0.01, y, zoom }, false);
+-        }
+-        await frame();
+-        await frame();
+         const box = globalThis.document.querySelector(selector).getBoundingClientRect();
+         return {
+           zoom: wall.getCamera().zoom,
++          middle: [0.3, 0.5, 0.7].map((part) => [
++            box.left + box.width * part,
++            box.top + box.height * part,
++          ]),
+           kanji: globalThis.__written
+             .filter(({ text }) => /^\p{Script=Han}$/u.test(text) && wall.data.byChar.has(text))
+             .map(({ text, size, x, y }) => ({ text, size, x: x + box.left, y: y + box.top }))
+@@ -63,16 +53,11 @@ export const check = {
+             ),
+         };
+       }, sheet);
++    };
+     const sizes = [];
+-    const tryIt = async (name) => {
+-      const { kanji } = await kanjiNow();
+-      if (kanji.length < 3) throw new Error(`${name}: ${kanji.length} kanji on the sheet`);
+-      const [least] = [...kanji].sort((a, b) => a.size - b.size);
+-      const size = Math.round(least.size * 10) / 10;
+-      sizes.push(`${size}px ${name}`);
+-      if (least.size >= 17.95) return;
+-      await page.touchscreen.tap(least.x, least.y);
+-      const opened = await page.evaluate(
++    const opens = async (x, y) => {
++      await page.touchscreen.tap(x, y);
++      return page.evaluate(
+         () =>
+           new Promise((done) => {
+             globalThis.setTimeout(
+@@ -87,12 +72,33 @@ export const check = {
+             );
+           }),
+       );
+-      if (!opened) return;
+-      small.add(`${least.text} at ${size}px on the sheet ${name}`);
+-      await page
+-        .locator('#bunki-poster-root [data-act="close-detail"]')
+-        .evaluate((node) => node.click());
+     };
++    const tryIt = async (name) => {
++      const { kanji, middle } = await kanjiNow();
++      const [least] = [...kanji].sort((a, b) => a.size - b.size);
++      const size = least ? Math.round(least.size * 10) / 10 : 0;
++      sizes.push(least ? `${size}px ${name}` : `none ${name}`);
++      if (least?.size >= 17.95) return;
++      // where no kanji is written a tap may still open one: a few places are tried
++      const places = least ? [[least.x, least.y]] : middle;
++      for (const [x, y] of places)
++        if (await opens(x, y)) {
++          small.add(
++            least
++              ? `${least.text} at ${size}px on the sheet ${name}`
++              : `a kanji nobody can read on the sheet ${name}`,
++          );
++          await page
++            .locator('#bunki-poster-root [data-act="close-detail"]')
++            .evaluate((node) => node.click());
++          return;
++        }
++    };
++    // the views end with a sheet that was moved: the first height is tried on a Wall that was just opened
++    await page.evaluate(() => {
++      globalThis.__BUNKI_POSTER__.setCamera(globalThis.__firstCamera, false);
++    });
++    await tryIt('as it opens');
+     await button('fit').tap();
+     await tryIt('after Fit');
+     for (let zoom = Infinity, turn = 0; turn < 12; turn += 1) {
+diff --git a/scripts/prototype/kanji-checks/R14.mjs b/scripts/prototype/kanji-checks/R14.mjs
+index 5a7f0b006..43e457263 100644
+--- a/scripts/prototype/kanji-checks/R14.mjs
++++ b/scripts/prototype/kanji-checks/R14.mjs
+@@ -9,7 +9,7 @@
+  * which are what the learner studies.
+  * How it could be true for nothing: labels taken away. So a button that is left without any words counts too. */
+ import { some } from './source.mjs';
+-import { foreignWords, walkWall } from './views.mjs';
++import { foreignWords, settle, walkWall } from './views.mjs';
+ 
+ export const check = {
+   id: 'R14',
+@@ -36,24 +36,7 @@ export const check = {
+       [3, 'the sheet from very near'],
+     ]) {
+       await page.evaluate((stage) => globalThis.__BUNKI_POSTER__.zoomToStage(stage), at);
+-      await page.evaluate(async () => {
+-        const wall = globalThis.__BUNKI_POSTER__;
+-        const frame = () => new Promise((done) => globalThis.requestAnimationFrame(done));
+-        for (let still = 0, was = ''; still < 3;) {
+-          globalThis.__written = [];
+-          await frame();
+-          const now = JSON.stringify(wall.getCamera());
+-          still = now === was ? still + 1 : 0;
+-          was = now;
+-        }
+-        {
+-          const { x, y, zoom } = wall.getCamera();
+-          // a hair's breadth, so that the sheet is drawn anew
+-          wall.setCamera({ x: x + 0.01, y, zoom }, false);
+-        }
+-        await frame();
+-        await frame();
+-      });
++      await settle(page);
+       await look(name, page);
+     }
+     const of = (where) =>
+diff --git a/scripts/prototype/kanji-checks/T01.mjs b/scripts/prototype/kanji-checks/T01.mjs
+index accdaf451..95a68c4ab 100644
+--- a/scripts/prototype/kanji-checks/T01.mjs
++++ b/scripts/prototype/kanji-checks/T01.mjs
+@@ -4,9 +4,11 @@
+  * What a change must give this check: cases in tools/corridor-verifier-contracts.test.mjs that start each script and
+  * demand its count, as `requireContracts(file, cases)` does. A script that has gained cases may be asked for more.
+  * How it could be true for nothing: a script that is named and may fail, a smaller count, or a case that is skipped.
+- * So each case is played with a bad exit, a missing case and a skipped case, and then run for real. */
++ * So each case is played with a bad exit, a missing case and a skipped case, and then run for real. A script that was
++ * emptied counts as well as one that is gone: an assertion that is no longer there needs its line on the paper of T03. */
+ import { onTheCheck, playContracts } from './contracts.mjs';
+ import { some } from './source.mjs';
++import { paperOf, unexplained } from './T03.mjs';
+ 
+ const TOOLS = 'prototypes/corridor/tools/';
+ /** The scripts and the cases they had at the ground. */
+@@ -25,8 +27,9 @@ export const TWELVE = [
+   ['test-wall-locator.mjs', 6],
+ ].map(([name, cases]) => [TOOLS + name, cases]);
+ 
+-/** What rows T01 to T04 have in common: the scripts are asked for strictly, and the cases that ask for them pass. */
+-export async function heldByTheCheck(t, scripts) {
++/** What rows T01 to T04 have in common: the scripts are asked for strictly, the cases that ask for them pass, and no
++ * script has lost a demand that the paper of T03 does not explain (T03 itself judges its paper more closely). */
++export async function heldByTheCheck(t, scripts, { judge = true } = {}) {
+   const { ready, missing, weak } = await onTheCheck(t, scripts);
+   if (missing.length || weak.length)
+     return {
+@@ -37,6 +40,14 @@ export async function heldByTheCheck(t, scripts) {
+         (missing.length ? `; no machine runs ${some(missing)}` : '') +
+         (weak.length ? `; ${some(weak)}` : ''),
+     };
++  const paper = judge ? paperOf(t) : {};
++  const emptied = judge ? scripts.flatMap(([file]) => unexplained(t, file, paper[file])) : [];
++  if (emptied.length)
++    return {
++      ok: false,
++      ready,
++      saw: `all ${scripts.length} scripts run in the required check, and ${emptied.length} demands are gone: ${some(emptied, 3)}`,
++    };
+   const run = await playContracts(
+     t,
+     ready.map(({ name }) => name),
+diff --git a/scripts/prototype/kanji-checks/T02.mjs b/scripts/prototype/kanji-checks/T02.mjs
+index 262c60f72..6bb93c14d 100644
+--- a/scripts/prototype/kanji-checks/T02.mjs
++++ b/scripts/prototype/kanji-checks/T02.mjs
+@@ -5,7 +5,7 @@
+  * What a change must give this check: cases in tools/corridor-verifier-contracts.test.mjs that start both programs and
+  * are red when one ends with an exit other than 0.
+  * How it could be true for nothing: a case that starts the program and does not look at its exit. Each case is played
+- * with a bad exit first, and then run for real. */
++ * with a bad exit first, and then run for real; and neither program may have lost a demand that nobody explains (T03.mjs). */
+ import { heldByTheCheck } from './T01.mjs';
+ 
+ export const check = {
+diff --git a/scripts/prototype/kanji-checks/T03.mjs b/scripts/prototype/kanji-checks/T03.mjs
+index a549be59d..bd4727bc1 100644
+--- a/scripts/prototype/kanji-checks/T03.mjs
++++ b/scripts/prototype/kanji-checks/T03.mjs
+@@ -7,16 +7,19 @@
+  *   2. docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json: an object with the path of each script as a name and
+  *      a list of lines under it. A line is { "case", "wrong", "why" }: the name of the case or the step that failed,
+  *      "test" or "app", and a sentence with the reason. For an assertion that was changed the line also has "before" and
+- *      "after": the assertion as it stood at the ground and as it stands now, copied from the two files.
++ *      "after": the whole assertion as it stood and as it stands now, copied from the two files. One line speaks for one
++ *      assertion. A later change that alters the screen on purpose writes "changed" instead: then nobody was wrong.
+  * `node scripts/prototype/kanji-checks/T03.mjs` prints every assertion that was changed and has no line yet.
+  * How it could be true for nothing: an assertion made weaker until it passes. So every demand of the ground that is gone
+  * (same-tests.mjs says what a demand is) needs its line, its successor has to stand in the file, an exact comparison may
+- * not become a vague one, and no script may have fewer cases or fewer assertions than before. */
++ * not become a vague one, and no script may have fewer cases or fewer assertions than before.
++ * Once the row is pinned, a change is compared with the `next` it came from and no longer with the ground: what it takes
++ * away needs its line on the paper, and what others changed before it does not. T01, T02 and T04 ask the same. */
+ import { execFileSync } from 'node:child_process';
+ import process from 'node:process';
+ import { fileURLToPath } from 'node:url';
+ import { bare, demandsOf, LOOSE, lostDemands, STRICT } from './same-tests.mjs';
+-import { atGround, isFile, some } from './source.mjs';
++import { atGround, git, isFile, once, some } from './source.mjs';
+ import { heldByTheCheck } from './T01.mjs';
+ 
+ const PAPER = 'docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json';
+@@ -37,49 +40,105 @@ const kindOf = (assertion) => {
+   return names.some((name) => LOOSE.test(name)) ? 'vague' : 'other';
+ };
+ 
+-/** What the paper owes for one script: a list of faults in plain words. */
+-export function judged(t, file, lines) {
++/** The file as it was before: at the ground, or, for a pinned row, where this change left `next`. */
++function earlier(t, file) {
++  if (!t.held) return atGround(t, file);
++  const from = once(t, 'where this change began', () => {
++    for (const next of ['origin/next', 'HEAD^1'])
++      try {
++        return git(t, 'merge-base', next, 'HEAD').trim();
++      } catch {
++        // a copy without that name: ask the other
++      }
++    throw new Error('nothing says where this change began');
++  });
++  try {
++    return git(t, 'show', `${from}:${file}`);
++  } catch {
++    return null;
++  }
++}
++
++/** Whether a piece of a file holds one whole demand, as same-tests.mjs names it. */
++function holds(piece, what) {
++  const demand = what.replace(/ \(\d+ times\)$/u, '');
++  try {
++    if (demandsOf(piece).counts.has(demand)) return true;
++  } catch {
++    // no program of its own: compared as text
++  }
++  const text = bare(demand.replace(/^(?:assertion|entry|case [\w.]+(?:\([\s\S]*\))?) /u, ''));
++  return text.length > 0 && bare(piece).includes(text);
++}
++
++/** The demands of a file that are gone and that no line of the paper explains: a list of faults in plain words. */
++export function unexplained(t, file, lines = []) {
+   const name = file.split('/').at(-1);
+-  if (!Array.isArray(lines) || !lines.length) return [`${name} has no line on the paper`];
++  const before = earlier(t, file);
++  if (before === null) return [];
++  const { lost, old, today } = lostDemands(before, t.read(file));
+   const faults = [];
+-  for (const line of lines)
+-    if (
+-      !['test', 'app'].includes(line.wrong) ||
+-      String(line.case ?? '').trim().length < 4 ||
+-      String(line.why ?? '').trim().length < 20
+-    )
+-      faults.push(`${name}: a line does not say what failed, who was wrong and why`);
+-
+-  const { lost, old, today } = lostDemands(atGround(t, file), t.read(file));
+   const sum = ({ loose, strict }) => loose + strict;
+   if (today.cases < old.cases) faults.push(`${name}: ${today.cases} cases, ${old.cases} before`);
+   if (sum(today) < sum(old)) faults.push(`${name}: ${sum(today)} assertions, ${sum(old)} before`);
++  const spoken = new Set();
+   for (const what of lost) {
+-    const demand = bare(what.replace(/^(?:assertion|entry|case) | \(\d+ times\)$/gu, ''));
+-    const line = lines.find(({ before }) => {
+-      const said = bare(String(before ?? ''));
+-      return said.length > 7 && (said.includes(demand) || demand.includes(said));
+-    });
++    const said = what.slice(0, 160);
++    if (/^\d+ cases switched off$/u.test(what)) {
++      faults.push(`${name}: ${what}`);
++      continue;
++    }
++    const entry = what.startsWith('entry '); // a line speaks for its assertion and for every entry of its lists
++    const about = lines.filter(({ before: one }) => holds(String(one ?? ''), what));
++    const line = about.find((one) => entry || !spoken.has(one));
+     if (!line) {
+-      faults.push(`${name}: changed without a line: ${what.slice(0, 160)}`);
++      faults.push(
++        about.length
++          ? `${name}: its line speaks for another change already: ${said}`
++          : `${name}: changed without a line: ${said}`,
++      );
+       continue;
+     }
+-    const after = bare(String(line.after ?? ''));
+-    if (after.length < 8 || !today.text.includes(after))
+-      faults.push(`${name}: "after" does not stand in the file for ${what.slice(0, 120)}`);
+-    else if (kindOf(line.before) === 'exact' && kindOf(line.after) === 'vague')
+-      faults.push(`${name}: an exact comparison became a vague one: ${what.slice(0, 120)}`);
++    if (!entry) spoken.add(line);
++    const after = String(line.after ?? '');
++    const whole = [...today.counts.keys()].some(
++      (one) => (entry || !one.startsWith('entry ')) && holds(after, one),
++    );
++    if (bare(after).length < 8 || !today.text.includes(bare(after)) || !whole)
++      faults.push(`${name}: "after" is no whole demand of the file for ${said}`);
++    else if (kindOf(line.before) === 'exact' && kindOf(after) === 'vague')
++      faults.push(`${name}: an exact comparison became a vague one: ${said}`);
+   }
+   return faults;
+ }
+ 
++/** What the paper says of each script, or nothing when there is none. */
++export const paperOf = (t) => (isFile(t, PAPER) ? t.json(PAPER) : {});
++
++/** What the paper owes for one script that failed: a list of faults in plain words. */
++export function judged(t, file, lines) {
++  const name = file.split('/').at(-1);
++  if (!Array.isArray(lines) || !lines.length) return [`${name} has no line on the paper`];
++  const faults = [];
++  for (const line of lines)
++    if (
++      !['test', 'app', 'changed'].includes(line.wrong) ||
++      String(line.case ?? '').trim().length < 4 ||
++      String(line.why ?? '').trim().length < 20
++    )
++      faults.push(`${name}: a line does not say what failed, who was wrong and why`);
++  if (lines.every(({ wrong }) => wrong === 'changed'))
++    faults.push(`${name}: no line says who was wrong when it failed`);
++  return [...faults, ...unexplained(t, file, lines)];
++}
++
+ export const check = {
+   id: 'T03',
+   needs: 'source',
+   async run(t) {
+-    const paper = isFile(t, PAPER) ? t.json(PAPER) : {};
++    const paper = paperOf(t);
+     const faults = SEVEN.flatMap(([file]) => judged(t, file, paper[file]));
+-    const { ok, saw } = await heldByTheCheck(t, SEVEN);
++    const { ok, saw } = await heldByTheCheck(t, SEVEN, { judge: false });
+     const lines = SEVEN.reduce((sum, [file]) => sum + (paper[file]?.length ?? 0), 0);
+     return {
+       ok: ok && !faults.length,
+diff --git a/scripts/prototype/kanji-checks/T04.mjs b/scripts/prototype/kanji-checks/T04.mjs
+index 5cc4cf769..e1dd9c8de 100644
+--- a/scripts/prototype/kanji-checks/T04.mjs
++++ b/scripts/prototype/kanji-checks/T04.mjs
+@@ -7,10 +7,9 @@
+  * `needs` says 'browser' only because that is how a check is given the built site: the run hands its folder to the unit
+  * tests as KAIRO_SITE_DIR, as the required check does.
+  * How it could be true for nothing: a program asked for a single case (`--case=`), or one that lost its failing cases. So
+- * neither may be asked for less than everything, and each must still hold every case it held at the ground. */
++ * neither may be asked for less than everything, and a demand of the ground that is gone from one of them, an assertion as
++ * well as a case, needs its line on the paper of T03, docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json. */
+ import { heldByTheCheck } from './T01.mjs';
+-import { lostDemands } from './same-tests.mjs';
+-import { atGround } from './source.mjs';
+ 
+ const TWO = ['verify-m4-quests.mjs', 'verify-m4-quest-adapter.mjs'];
+ 
+@@ -30,12 +29,6 @@ export const check = {
+       if (args.some((one) => one.startsWith('--case')))
+         faults.push(`${script.split('/').at(-1)} is asked for one case only`);
+     }
+-    for (const file of files) {
+-      const gone = lostDemands(atGround(t, file), t.read(file)).lost.filter((one) =>
+-        one.startsWith('case '),
+-      );
+-      if (gone.length) faults.push(`${file.split('/').at(-1)} lost ${gone.length} cases`);
+-    }
+     return { ok: ok && !faults.length, saw: [saw, ...faults].join('; ') };
+   },
+ };
+diff --git a/scripts/prototype/kanji-checks/W03.mjs b/scripts/prototype/kanji-checks/W03.mjs
+index 53671c0fc..998abccb4 100644
+--- a/scripts/prototype/kanji-checks/W03.mjs
++++ b/scripts/prototype/kanji-checks/W03.mjs
+@@ -2,8 +2,10 @@
+  * files, so the module can be lifted out of the app without surprises.
+  *
+  * Read are all imports, early and late, and all addresses the scripts of the kanji folders build or fetch: `fetch(…)`,
+- * `new URL('…', …)`, and any string that begins with ./ or ../ and names a file. An address may point into the kanji
+- * folders, at a file of `files`, or at a file of `shared` in the boundary paper (its shape is in P01.mjs).
++ * `new URL('…', …)`, a text that reaches `fetch` by a name, and any other text that names a file which is there. An address
++ * made with `import.meta.url` is counted from the script, every other one from the page, prototypes/corridor/, as the
++ * browser does. It may point at a file in the kanji folders, at a file of `files`, or at a file of `shared` in the
++ * boundary paper (its shape is in P01.mjs); an address where no file is lies outside.
+  * How it could be true for nothing: a paper that lists the host as shared. The host and the modules in the ring with it
+  * can never be shared; an address that is worked out while the app runs is a fault, because nobody can check it. */
+ import { dirname, posix } from 'node:path';
+@@ -12,6 +14,7 @@ import {
+   boundary,
+   importsOf,
+   inFolder,
++  isFile,
+   kanjiFolders,
+   kanjiScripts,
+   short,
+@@ -20,55 +23,82 @@ import {
+   walk,
+ } from './source.mjs';
+ 
++const isText = (node) =>
++  (node?.type === 'Literal' && typeof node.value === 'string') ||
++  (node?.type === 'TemplateLiteral' && !node.expressions.length);
++const textOf = (node) => (node.type === 'Literal' ? node.value : node.quasis[0].value.cooked);
++const OTHER_SITE = /^(?:[a-z][\w+.-]*:|\/\/|#)/iu;
++
+ /** Every address in a file that is not an import: [path from the top of the repository, or null, line]. */
+ function addressesOf(t, path) {
+-  const found = [];
+-  const known = new Map(); // const wallUrl = new URL('…', HERE).href
++  const found = new Map();
+   const program = treeOf(t, path);
+-  const isText = (node) => node?.type === 'Literal' && typeof node.value === 'string';
+-  const madeOf = (node) => {
+-    let address = null;
+-    walk(node, (one) => {
+-      if (one.type === 'NewExpression' && one.callee.name === 'URL' && isText(one.arguments[0]))
+-        address = one.arguments[0].value;
+-    });
+-    return address;
+-  };
+-  const add = (address, node) =>
+-    found.push([
+-      posix.normalize(posix.join(dirname(path), address.replace(/[?#].*$/u, ''))),
+-      node.loc.start.line,
+-    ]);
++  const line = (node) => node.loc.start.line;
++  const unread = (node) => found.set(`? ${line(node)}`, [null, line(node)]);
++  const from = (folder, address) =>
++    posix.normalize(posix.join(folder, address.replace(/[?#].*$/u, '')));
++  const add = (target, node) => found.set(`${target} ${line(node)}`, [target, line(node)]);
++
++  // const HERE = import.meta.url; const wallUrl = new URL('…', HERE).href; const pageUrl = 'data/…'
++  const known = new Map();
+   walk(program, (node) => {
+     if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init)
+-      known.set(node.id.name, madeOf(node.init) ?? (isText(node.init) ? node.init.value : null));
++      known.set(node.id.name, node.init);
+   });
++  const has = (node, test, depth = 0) => {
++    let yes = false;
++    walk(node, (one) => {
++      yes ||= test(one);
++      if (!yes && one.type === 'Identifier' && depth < 3 && known.has(one.name))
++        yes = has(known.get(one.name), test, depth + 1);
++      return !yes;
++    });
++    return yes;
++  };
++  const own = (node) => has(node, (one) => one.type === 'MetaProperty');
++  const isUrl = (one) => one.type === 'NewExpression' && one.callee.name === 'URL';
++  const folderOf = (base) => (base && own(base) ? dirname(path) : APP);
++
++  const taken = new Set(); // texts that have been read as an address already
++  const text = (node, folder) => {
++    taken.add(node);
++    const address = textOf(node);
++    if (address && address !== '.' && !OTHER_SITE.test(address)) add(from(folder, address), node);
++  };
+   walk(program, (node) => {
+-    if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type)) return !node.source;
+-    if (node.type === 'ImportExpression') return false;
+-    if (node.type === 'NewExpression' && node.callee.name === 'URL') {
+-      const [first] = node.arguments;
+-      if (isText(first)) {
+-        if (first.value !== '.' && !/^[a-z]+:/iu.test(first.value)) add(first.value, node);
+-        return false;
+-      }
+-      found.push([null, node.loc.start.line]);
+-      return false;
++    if (isUrl(node)) {
++      const [first, base] = node.arguments;
++      const named = first?.type === 'Identifier' ? known.get(first.name) : first;
++      if (isText(named)) text(named, folderOf(base));
++      else if (!own(first)) unread(node);
+     }
+-    if (isText(node) && /^\.{1,2}\/\S+\.\w+$/u.test(node.value)) add(node.value, node);
+     if (
+       node.type === 'CallExpression' &&
+       (node.callee.name ?? node.callee.property?.name) === 'fetch'
+     ) {
+       const [first] = node.arguments;
+-      if (isText(first)) {
+-        if (!/^\.{1,2}\//u.test(first.value)) add(first.value, node);
+-      } else if (madeOf(first) === null && !known.get(first?.name))
+-        found.push([null, node.loc.start.line]);
++      const named = first?.type === 'Identifier' ? known.get(first.name) : first;
++      if (isText(named)) {
++        if (!taken.has(named)) text(named, APP);
++      } else if (!named || !has(named, isUrl)) unread(node);
+     }
++  });
++  walk(program, (node) => {
++    if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type)) return !node.source;
++    if (node.type === 'ImportExpression') return false;
++    if (!isText(node) || taken.has(node)) return true;
++    const address = textOf(node);
++    if (!/^[\w@./-]*\/[\w@.-]+\.\w+(?:[?#]\S*)?$/u.test(address) || OTHER_SITE.test(address))
++      return true;
++    // nobody can see here from where it will be counted: from the page when a file is there, else from the script
++    const target = [APP, dirname(path)]
++      .map((one) => from(one, address))
++      .find((one) => isFile(t, one));
++    if (target) add(target, node);
++    else if (/^\.{1,2}\//u.test(address)) add(from(APP, address), node);
+     return true;
+   });
+-  return found;
++  return [...found.values()];
+ }
+ 
+ export const check = {
+@@ -91,6 +121,7 @@ export const check = {
+         count += 1;
+         const at = `${short(path)}:${line}`;
+         if (target === null) outside.set(`an address nobody can read at ${at}`, true);
++        else if (!isFile(t, target)) outside.set(`${short(target)}, where no file is`, true);
+         else if (!inFolder(folders, target) && (!may.has(target) || ring.includes(target)))
+           outside.set(short(target), true);
+       }
+diff --git a/scripts/prototype/kanji-checks/contracts.mjs b/scripts/prototype/kanji-checks/contracts.mjs
+index 41a94becd..9257c54d6 100644
+--- a/scripts/prototype/kanji-checks/contracts.mjs
++++ b/scripts/prototype/kanji-checks/contracts.mjs
+@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
+ import { dirname, join, relative } from 'node:path';
+ import { isDeepStrictEqual } from 'node:util';
+ import { pathToFileURL } from 'node:url';
+-import { isFile, once, onTheRoster, tree, unitTests } from './source.mjs';
++import { isFile, once, onTheRoster, tree, unitTests, walk } from './source.mjs';
+ 
+ export const CONTRACTS = 'tools/corridor-verifier-contracts.test.mjs';
+ /** The ways a case may start a script: the first gives back a row with the exit, the second throws on a bad one. */
+@@ -53,6 +53,14 @@ function expectation(value, message, not = false) {
+ async function casesOf(t) {
+   const text = t.read(CONTRACTS);
+   const program = tree(text);
++  for (const statement of program.body) {
++    if (/^Export/u.test(statement.type)) throw new Error('the contracts file exports something');
++    walk(statement, (one) => {
++      if (one.type === 'AwaitExpression' || (one.type === 'ForOfStatement' && one.await))
++        throw new Error('the contracts file waits at its top');
++      return !/Function|^MethodDefinition$/u.test(one.type);
++    });
++  }
+   let body = text;
+   const given = {};
+   const now = { answer: null, starts: null };
+@@ -66,9 +74,10 @@ async function casesOf(t) {
+       return stdout;
+     };
+   const cases = [];
++  let odd = null;
+   const plain = (name, ...rest) => {
+     const work = rest.find((one) => typeof one === 'function');
+-    cases.push({ name: String(name), work });
++    cases.push({ name: String(name), work, odd });
+   };
+   const each =
+     (rows) =>
+@@ -88,15 +97,42 @@ async function casesOf(t) {
+     sequential: plain,
+     concurrent: plain,
+   });
++  /** A word such as `test.fails` or `test.runIf(…)` that is not followed here counts against the cases it makes, and only
++   * when one of them starts a script that is asked for. */
++  const marked = (known, word) =>
++    new Proxy(known, {
++      apply(run, self, said) {
++        // `runIf(…)` and the like are given a condition first and the case afterwards
++        if (
++          run === known &&
++          Object.hasOwn(run, 'each') &&
++          !said.some((one) => typeof one === 'function')
++        )
++          return marked(known, word);
++        odd = word;
++        try {
++          const more = run(...said);
++          return typeof more === 'function' ? marked(more, word) : more;
++        } finally {
++          odd = null;
++        }
++      },
++      get: (all, name) => (typeof all[name] === 'function' ? marked(all[name], word) : all[name]),
++    });
++  const open = (known) =>
++    new Proxy(known, {
++      get: (all, name) =>
++        name in all || typeof name === 'symbol' ? all[name] : marked(all, `${name}()`),
++    });
+   const group = Object.assign((name, work) => (typeof work === 'function' ? work() : undefined), {
+     skip: off,
+     each: (rows) => (name, work) =>
+       rows.forEach((row) => work(...(Array.isArray(row) ? row : [row]))),
+   });
+   const stand = {
+-    test: plain,
+-    it: plain,
+-    describe: group,
++    test: open(plain),
++    it: open(plain),
++    describe: open(group),
+     expect: (value, message) => expectation(value, message),
+     beforeAll: (work) => cases.unshift({ name: '(before all)', work, before: true }),
+     afterAll: off,
+@@ -135,12 +171,12 @@ async function casesOf(t) {
+     }
+   }
+   body = body.replaceAll('import.meta.url', JSON.stringify(pathToFileURL(t.file(CONTRACTS)).href));
+-  if (/^\s*(?:export|await)\b/mu.test(body)) throw new Error('the contracts file has a new form');
+   new Function(...Object.keys(given), `'use strict';\n${body}`)(...Object.values(given));
+   return cases
+     .filter((one) => one.work && !one.before)
+-    .map(({ name, work }) => ({
++    .map(({ name, work, odd: word }) => ({
+       name,
++      odd: word,
+       async play(answer) {
+         now.starts = [];
+         now.answer = answer;
+@@ -176,7 +212,8 @@ export async function contractFor(t, script, atLeast = 0) {
+       name: one.name,
+       args: start,
+       cases: null,
+-      strict: Boolean(bad.error),
++      // a word this file does not know, or a case that is red on a good answer, proves nothing
++      strict: Boolean(bad.error) && !one.odd && (atLeast > 0 || !first.error),
+     };
+     if (!atLeast) return row;
+     for (let tests = 1; tests <= atLeast + 80 && row.cases === null; tests += 1)
+diff --git a/scripts/prototype/kanji-checks/drill.mjs b/scripts/prototype/kanji-checks/drill.mjs
+index 598bcf731..618d357a1 100644
+--- a/scripts/prototype/kanji-checks/drill.mjs
++++ b/scripts/prototype/kanji-checks/drill.mjs
+@@ -1,5 +1,5 @@
+ /** The quick reading practice over a slice of the Wall (`Drill Slice`), for rows R05a and R05b. */
+-import { openWall, STUDY_KEY } from './wall.mjs';
++import { openWall } from './wall.mjs';
+ 
+ export const CARD = '#bunki-poster-root [data-el="drill-card"]';
+ 
+@@ -58,7 +58,3 @@ export const next = (page, at) =>
+     (was) => (globalThis.__BUNKI_POSTER__.state.drill?.idx ?? was + 1) > was,
+     at,
+   );
+-
+-/** The study record as it is kept. */
+-export const study = (page) =>
+-  page.evaluate((key) => JSON.parse(globalThis.localStorage.getItem(key) ?? '{}'), STUDY_KEY);
+diff --git a/scripts/prototype/kanji-checks/landed.mjs b/scripts/prototype/kanji-checks/landed.mjs
+index b7275252f..f54a4ef30 100644
+--- a/scripts/prototype/kanji-checks/landed.mjs
++++ b/scripts/prototype/kanji-checks/landed.mjs
+@@ -1,13 +1,15 @@
+ /** The kanji changes of this run that have landed, read from GitHub: every pull request merged into `next` after the
+- * ground of the run whose branch name begins with `claude/kanji-`. Used by G03 and G04. */
++ * ground of the run whose branch name begins with `claude/kanji-`. Used by G03 and G04. A change from any other branch that
++ * touches the kanji module's own files is named beside them and not judged: it may belong to another line of work. */
+ import { GROUND, git, once } from './source.mjs';
+ 
+ /** The time the ground itself was made: the merge of pull request 385. */
+ export const groundTime = (t) =>
+   Date.parse(git(t, 'show', '-s', '--format=%cI', GROUND).trim().split('\n').at(-1));
+ 
+-export const landedKanjiChanges = (t) =>
+-  once(t, 'landed kanji changes', () => {
++/** Every pull request that was merged into `next` after the ground, the oldest first. */
++const landedChanges = (t) =>
++  once(t, 'landed changes', () => {
+     const since = groundTime(t);
+     const found = [];
+     for (let page = 1; page <= 10; page += 1) {
+@@ -19,10 +21,35 @@ export const landedKanjiChanges = (t) =>
+       if (rows.length < 100 || Date.parse(rows.at(-1).updated_at) < since) break;
+     }
+     return found
+-      .filter((one) => Date.parse(one.merged_at ?? 0) > since)
+-      .filter((one) => one.head.ref.startsWith('claude/kanji-'))
++      .filter((one) => Date.parse(one.merged_at ?? 0) > since && one.merge_commit_sha !== GROUND)
+       .sort((a, b) => a.merged_at.localeCompare(b.merged_at));
+   });
++const ofThisRun = (one) => one.head.ref.startsWith('claude/kanji-');
++export const landedKanjiChanges = (t) => landedChanges(t).filter(ofThisRun);
++
++const KANJI_FILE =
++  /^(?:prototypes\/corridor\/(?:poster\/|modules\/kanji-)|docs\/KANJI_STUDY_SUBSYSTEM\/year-end-build\/held\/)/u;
++/** A half sentence that names the changes from other branches that touched the kanji module's files; empty when none did. */
++export function besideThem(t) {
++  const names = once(t, 'kanji changes from other branches', () =>
++    landedChanges(t)
++      .filter((one) => !ofThisRun(one))
++      .filter(({ number }) => {
++        for (let page = 1; ; page += 1) {
++          const files = t.gh(`{repo}/pulls/${number}/files?per_page=100&page=${page}`);
++          if (
++            files.some((one) =>
++              [one.filename, one.previous_filename].some((path) => KANJI_FILE.test(path ?? '')),
++            )
++          )
++            return true;
++          if (files.length < 100) return false;
++        }
++      })
++      .map((one) => `#${one.number} (${one.head.ref})`),
++  );
++  return names.length ? `; from other branches, not judged here: ${names.join(', ')}` : '';
++}
+ 
+ /** The newest run of each check on one commit, by its name. */
+ export function checkRuns(t, sha) {
+diff --git a/scripts/prototype/kanji-checks/move-proof.mjs b/scripts/prototype/kanji-checks/move-proof.mjs
+index 6d25f6036..e782431b8 100644
+--- a/scripts/prototype/kanji-checks/move-proof.mjs
++++ b/scripts/prototype/kanji-checks/move-proof.mjs
+@@ -3,18 +3,28 @@
+  *
+  *   node scripts/prototype/kanji-checks/move-proof.mjs [commit, HEAD by default] [--base <commit>] [--from <path>]
+  *
+- * It takes the lines the commit removed from corridor.js (or `--from`) and looks for each of them among the lines the
+- * commit added to other files, in runs as long as they come. Then it prints every line that is no part of the move:
+- * removed and not found again, added to the old file, or added to a script beside the lines that arrived. What is left to
+- * read is what the author wrote. Tests, papers and lists are named with their size only.
++ * A move is: the block that left corridor.js (or `--from`) is the block that arrived in a script of the app, line for
++ * line and in the same order, and nothing else changes in any script except the thin call that is left behind. The tool
++ * takes the lines the commit removed from the old file and looks for them among the lines it added to other scripts of the
++ * app, in runs as long as they come. Papers, tests and tools are no home for code; they are named with their size only.
+  *
+- * A line counts as the same when only the space before it changed, or when `export ` was put in front of it. The exit is 0
+- * when every removed line stands somewhere else, 1 when one does not; a line that only lists imports or exports has to
+- * change in every move, so it is printed and does not count. */
++ * It prints every line that is no part of the move. The exit is 1, because the change is no pure move, when
++ *   - a removed line stands in no script of the app,
++ *   - lines arrived in another order than they left,
++ *   - a line was taken out of another script, or
++ *   - a line was added to another script beside the lines that arrived.
++ * It is 2 when nothing left the old file: then the wrong commit or the wrong file was asked for. The lines added to the
++ * old file, the call that is left behind, are printed for the reader and do not count. Nor do comments, lines that only
++ * list imports or exports, and a new file's own name in a list of files.
++ *
++ * A line counts as the same when only the space before it changed, or when `export ` was put in front of it. */
+ import { execFileSync } from 'node:child_process';
+ import process from 'node:process';
+ 
+ const APP = 'prototypes/corridor/';
++/** A script that a learner's phone loads. */
++const isApp = (path) =>
++  path.startsWith(APP) && /\.m?js$/u.test(path) && !/\/tools\/|\.test\./u.test(path);
+ const plain = (line) =>
+   line.trim().replace(/^export (?=(?:async |function|const|let|class)\b)/u, '');
+ 
+@@ -46,11 +56,13 @@ export function changesIn(diff) {
+   return files;
+ }
+ 
+-/** Finds each removed line among the added ones, the longest run first come. */
++/** Finds each removed line among those added to the app's scripts, in runs as long as they come; among equal runs the next
++ * one after the lines that arrived before it. */
+ export function follow(removed, files, from) {
+   const arrived = [];
+   for (const [path, { added }] of files)
+-    if (path !== from) for (const line of added) arrived.push({ path, ...line, used: false });
++    if (path !== from && isApp(path))
++      for (const line of added) arrived.push({ path, ...line, used: false });
+   const places = new Map();
+   arrived.forEach((line, index) => {
+     const key = plain(line.text);
+@@ -59,6 +71,7 @@ export function follow(removed, files, from) {
+   });
+   const runs = [];
+   const lost = [];
++  const after = new Map(); // how far each file has been filled
+   for (let i = 0; i < removed.length;) {
+     let best = { length: 0, start: -1 };
+     for (const start of places.get(plain(removed[i].text)) ?? []) {
+@@ -71,14 +84,17 @@ export function follow(removed, files, from) {
+         plain(arrived[start + length].text) === plain(removed[i + length].text)
+       )
+         length += 1;
+-      if (length > best.length) best = { length, start };
++      const later = start >= (after.get(arrived[start].path) ?? 0);
++      if (length > best.length || (length === best.length && later && !best.later))
++        best = { length, start, later };
+     }
+     // a bracket or an empty line alone is no sign of anything
+     const run = removed.slice(i, i + best.length);
+     if (best.length && run.some(({ text }) => /\w/u.test(text))) {
+       for (let k = 0; k < best.length; k += 1) arrived[best.start + k].used = true;
+       const { path, at } = arrived[best.start];
+-      runs.push({ from: removed[i].at, lines: best.length, path, at });
++      runs.push({ from: removed[i].at, lines: best.length, path, at, later: best.later });
++      after.set(path, best.start + best.length);
+       i += best.length;
+     } else {
+       if (removed[i].text.trim()) lost.push(removed[i]);
+@@ -113,7 +129,17 @@ if (process.argv[1]?.endsWith('move-proof.mjs')) {
+   const old = files.get(from) ?? { added: [], removed: [] };
+   const followed = follow(old.removed, files, from);
+   const { runs, beside } = followed;
+-  const wires = ({ text }) => /^(?:import|export) [{*]/u.test(text);
++  const names = [...files.keys()].filter(Boolean).map((path) => path.split('/').at(-1));
++  const wires = ({ text }) =>
++    /^\s*(?:import|export) (?:[{*]|\w+ from )/u.test(text) ||
++    /^\s*\/[/*]|^\s*\*/u.test(text) ||
++    (/^\s*(['"])[^'"]+\1,?$/u.test(text) &&
++      names.includes(
++        text
++          .replace(/['",\s]/gu, '')
++          .split('/')
++          .at(-1),
++      ));
+   const lost = followed.lost.filter((line) => !wires(line));
+   const moved = runs.reduce((sum, run) => sum + run.lines, 0);
+   const say = (title, lines, name = null) => {
+@@ -125,25 +151,44 @@ if (process.argv[1]?.endsWith('move-proof.mjs')) {
+     `${old.removed.length} lines left ${from}; ${moved} of them stand elsewhere, in ${runs.length} runs:`,
+   );
+   for (const run of runs)
+-    console.log(`  ${run.lines} lines from line ${run.from} now at ${run.path}:${run.at}`);
+-  const isApp = (path) => path.startsWith(APP) && !/\/tools\/|\.test\./u.test(path);
++    console.log(
++      `  ${run.lines} lines from line ${run.from} now at ${run.path}:${run.at}${run.later ? '' : '  IN ANOTHER ORDER'}`,
++    );
+   say('REMOVED AND NOT FOUND AGAIN', lost, from);
+-  say('LINES OF IMPORTS AND EXPORTS THAT WENT OR CHANGED', followed.lost.filter(wires), from);
++  say('COMMENTS, IMPORTS AND EXPORTS THAT WENT OR CHANGED', followed.lost.filter(wires), from);
+   say(
+     `ADDED TO ${from}`,
+     old.added.filter(({ text }) => text.trim()),
+     from,
+   );
+-  say(
+-    'ADDED TO THE APP BESIDE THE MOVE',
+-    beside.filter(({ path }) => isApp(path)),
+-  );
++  const more = beside.filter((line) => !wires(line));
++  say('ADDED TO ANOTHER SCRIPT BESIDE THE MOVE', more);
++  say('COMMENTS, IMPORTS, EXPORTS AND NAMES OF FILES THAT WERE ADDED', beside.filter(wires));
++  const taken = [...files]
++    .filter(([path]) => path !== from && isApp(path))
++    .flatMap(([path, { removed }]) => removed.map((line) => ({ path, ...line })))
++    .filter((line) => line.text.trim() && !wires(line));
++  say('TAKEN OUT OF ANOTHER SCRIPT', taken);
+   const others = [...files]
+     .filter(([path]) => path !== from)
+     .map(([path, { added, removed }]) => `  ${path}  +${added.length} -${removed.length}`);
+   if (others.length) console.log(`\nALL OTHER FILES OF THE CHANGE\n${others.join('\n')}`);
+-  console.log(
+-    `\n${lost.length ? `${lost.length} removed lines are not part of a pure move.` : old.removed.length ? 'Every line that left stands elsewhere, unchanged.' : 'Nothing left the old file.'}`,
+-  );
+-  process.exitCode = lost.length ? 1 : 0;
++  const turned = runs.filter(({ later }) => !later).length;
++  const faults = [
++    lost.length && `${lost.length} removed lines stand in no script of the app`,
++    turned && `${turned} runs of lines arrived in another order`,
++    taken.length && `${taken.length} lines were taken out of another script`,
++    more.length && `${more.length} lines were added to another script beside the move`,
++  ].filter(Boolean);
++  if (!moved && !lost.length) {
++    console.log(`\nNothing left ${from}: is this the right commit and the right file?`);
++    process.exitCode = 2;
++  } else {
++    console.log(
++      faults.length
++        ? `\nThis is no pure move: ${faults.join('; ')}.`
++        : '\nEvery line that left stands in a script of the app, in the same order and unchanged, and no other script changed.',
++    );
++    process.exitCode = faults.length ? 1 : 0;
++  }
+ }
+diff --git a/scripts/prototype/kanji-checks/views.mjs b/scripts/prototype/kanji-checks/views.mjs
+index 5f20c5eba..b0be5323c 100644
+--- a/scripts/prototype/kanji-checks/views.mjs
++++ b/scripts/prototype/kanji-checks/views.mjs
+@@ -5,54 +5,97 @@ import { openWall } from './wall.mjs';
+ 
+ const ROOT = '#bunki-poster-root';
+ 
+-/** Runs in the page before the app: remembers what is written on the Wall's canvas, with its size in the window. */
++/** Runs in the page before the app: remembers what is written on the Wall's canvas, with its size in the window. The
++ * Wall writes its sheet once on a canvas that is kept aside and then lays that on the one that is seen, so the words are
++ * followed from the one to the other. */
+ function remember() {
+-  const write = CanvasRenderingContext2D.prototype.fillText;
++  const pen = CanvasRenderingContext2D.prototype;
++  const { fillText, drawImage } = pen;
++  const aside = new WeakMap();
++  const seen = (canvas) => canvas.classList.contains('kp-canvas');
+   globalThis.__written = [];
+-  CanvasRenderingContext2D.prototype.fillText = function fillText(text, x, y, ...rest) {
+-    if (this.canvas.classList.contains('kp-canvas') && globalThis.__written.length < 20_000) {
+-      const { a, b, d, e, f } = this.getTransform();
+-      const size =
+-        (parseFloat(/([\d.]+)px/u.exec(this.font)?.[1]) * Math.hypot(a, b)) / devicePixelRatio;
+-      const at = { x: (a * x + e) / devicePixelRatio, y: (d * y + f) / devicePixelRatio };
+-      globalThis.__written.push({ text: String(text), size, ...at, alpha: this.globalAlpha });
++  /** The scale and the place of a context's present state. */
++  const now = (context) => {
++    const { a, b, d, e, f } = context.getTransform();
++    return { scale: Math.hypot(a, b), a, d, e, f };
++  };
++  const keep = (text, size, x, y, alpha) => {
++    if (globalThis.__written.length < 30_000)
++      globalThis.__written.push({
++        text,
++        size: size / devicePixelRatio,
++        x: x / devicePixelRatio,
++        y: y / devicePixelRatio,
++        alpha,
++      });
++  };
++  pen.fillText = function write(text, x, y, ...rest) {
++    const { scale, a, d, e, f } = now(this);
++    const size = parseFloat(/([\d.]+)px/u.exec(this.font)?.[1]) * scale;
++    if (seen(this.canvas)) keep(String(text), size, a * x + e, d * y + f, this.globalAlpha);
++    else if (!this.canvas.isConnected) {
++      const wide = `${this.canvas.width}x${this.canvas.height}`;
++      let list = aside.get(this.canvas);
++      if (list?.wide !== wide || list.laid) aside.set(this.canvas, (list = { wide, words: [] }));
++      list.words.push([String(text), size, a * x + e, d * y + f, this.globalAlpha]);
++    }
++    return fillText.call(this, text, x, y, ...rest);
++  };
++  pen.drawImage = function lay(image, x, y, wide, high, ...rest) {
++    const list = aside.get(image);
++    if (list && seen(this.canvas) && wide && !rest.length) {
++      list.laid = true;
++      const { scale, a, d, e, f } = now(this);
++      const [across, down] = [wide / image.width, high / image.height];
++      for (const [text, size, left, top, alpha] of list.words)
++        keep(
++          text,
++          size * across * scale,
++          a * (x + left * across) + e,
++          d * (y + top * down) + f,
++          alpha,
++        );
+     }
+-    return write.call(this, text, x, y, ...rest);
++    return drawImage.apply(this, arguments);
+   };
+ }
+ 
++/** Waits until the sheet stands still, and has it drawn once more so that all its words are remembered. */
++export const settle = (page) =>
++  page.evaluate(async () => {
++    const wall = globalThis.__BUNKI_POSTER__;
++    const frame = () => new Promise((done) => globalThis.requestAnimationFrame(done));
++    for (let still = 0, was = ''; still < 2;) {
++      await frame();
++      const now = JSON.stringify(wall.getCamera());
++      still = now === was ? still + 1 : 0;
++      was = now;
++    }
++    globalThis.__written = [];
++    wall.setCamera(wall.getCamera(), false);
++    await frame();
++    await frame();
++  });
++
+ /** Opens the Wall and calls `visit(name)` on each view. The two rails of a preview build, which stand over every screen of
+  * the app, are taken away first. */
+ export async function walkWall(t, lang, visit) {
+   const { page } = await openWall(t, { lang, init: remember });
++  // the same screens without the glide from one to the next, which takes a slow machine seconds each time
++  await page.emulateMedia({ reducedMotion: 'reduce' });
+   await page.addStyleTag({
+     content: '#bunki-reports-root, #bunki-prototype-root { display: none !important }',
+   });
+   const wall = (selector) => page.locator(`${ROOT} ${selector}`).first();
+-  const settle = () =>
+-    page.evaluate(async () => {
+-      const frame = () => new Promise((done) => globalThis.requestAnimationFrame(done));
+-      const view = globalThis.__BUNKI_POSTER__;
+-      for (let still = 0, was = ''; still < 3;) {
+-        await frame();
+-        const now = JSON.stringify(view.getCamera());
+-        still = now === was ? still + 1 : 0;
+-        was = now;
+-      }
+-      globalThis.__written = [];
+-      {
+-        const { x, y, zoom } = view.getCamera();
+-        // a hair's breadth, so that the sheet is drawn anew
+-        view.setCamera({ x: x + 0.01, y, zoom }, false);
+-      }
+-      await frame();
+-      await frame();
+-    });
+   const see = async (name) => {
+-    await settle();
++    await settle(page);
+     await visit(name, page);
+   };
+ 
++  await settle(page);
++  await page.evaluate(() => {
++    globalThis.__firstCamera = { ...globalThis.__BUNKI_POSTER__.getCamera() };
++  });
+   await see('the Wall as it opens');
+   for (const [pop, name] of [
+     ['order', 'the menu of orders'],
+@@ -284,7 +327,14 @@ export function foreignWords() {
+   const shown = (node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+   const around = (node) => () => {
+     let up = node;
+-    for (let steps = 0; steps < 3 && up.parentElement && up.parentElement !== root; steps += 1)
++    // the kanji or word a meaning belongs to stands in the same row or panel
++    for (
++      let steps = 0;
++      (steps < 3 || !/\p{Script=Han}/u.test(up.textContent)) &&
++      up.parentElement &&
++      up.parentElement !== root;
++      steps += 1
++    )
+       up = up.parentElement;
+     return up.textContent;
+   };
+diff --git a/scripts/prototype/kanji-checks/wall.mjs b/scripts/prototype/kanji-checks/wall.mjs
+index 36e6002d5..79ecf21a6 100644
+--- a/scripts/prototype/kanji-checks/wall.mjs
++++ b/scripts/prototype/kanji-checks/wall.mjs
+@@ -1,9 +1,11 @@
+ /** The Wall and its Atelier for the browser rows: the way in, and an invented record to stand behind it. */
++import { setTimeout as delay } from 'node:timers/promises';
++import { isDeepStrictEqual } from 'node:util';
++import { readAppRecord } from '../../../prototypes/corridor/tools/record-test-support.mjs';
+ import '../../../tools/one-clock.mjs';
+ 
+ const DAY = 24 * 3600e3;
+ export const PRACTICE_KEY = 'bunki.poster.practice.v1';
+-export const STUDY_KEY = 'kairo-corridor-v1';
+ 
+ /** An invented learner's record. Each group is a string of kanji:
+  *  due       their review day has come
+@@ -71,3 +73,22 @@ export async function openAtelier(page, kanji) {
+   await page.locator('.kp-at-overlay').waitFor({ state: 'visible' });
+   await page.locator('.kp-at-kpick-k', { hasText: kanji }).waitFor({ state: 'visible' });
+ }
++
++/** The study record as it lies on the device, read once it has been the same for a third of a second: the app writes a
++ * change a moment after it was made. It lies in a store of its own; the copy in localStorage is only read when an old
++ * record is taken over. */
++export async function study(page) {
++  let was = await readAppRecord(page);
++  for (;;) {
++    await delay(330);
++    const now = await readAppRecord(page);
++    if (isDeepStrictEqual(now, was)) return now;
++    was = now;
++  }
++}
++
++/** The roots of the record that a review or a saved kanji writes and that these two records do not have in common. */
++export const changedRoots = (before, after) =>
++  ['srs', 'revlog', 'suspended', 'taken', 'stats'].filter(
++    (root) => !isDeepStrictEqual(before[root], after[root]),
++  );
 -- 
 2.43.0
 

@@ -1,7 +1,7 @@
 From a484285a7c9f19850c48073ed3e0f1ba50e1ee42 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:27:49 +0000
-Subject: [PATCH 1/2] test(kanji): the Wall's row in the menu is held from now
+Subject: [PATCH 1/3] test(kanji): the Wall's row in the menu is held from now
  on
 
 The new test file stands on the roster of the required check, and the row D01 of the kanji scoreboard has its paper row:
@@ -56,7 +56,7 @@ index 6da0450c7..343133100 100644
 From d302d13f01d1195b8e3aff80ed002956580e5aad Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 07:35:56 +0000
-Subject: [PATCH 2/2] test(kanji): the pinned list of modules knows the doors
+Subject: [PATCH 2/3] test(kanji): the pinned list of modules knows the doors
  into the kanji module
 
 `corridor.js` reads one module more since the Wall's row stands in every menu. The list in
@@ -90,6 +90,66 @@ index c04612116..17e921bd2 100644
        'modules/kanji-example-words.mjs',
        'modules/kanji-in-word.mjs',
        'modules/kanji-parts.mjs',
+-- 
+2.43.0
+
+
+From dc5d3da225047de3eeb330905e60b86aaae65414 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:54:00 +0000
+Subject: [PATCH 3/3] fix(wall): the Wall names its way out where it opens
+
+The name of the way out ("Sky" over the sky, "Back" over another screen) stood in a function of its own. Six existing
+tests of the Wall cut open() out of the file, or give it stand-in elements without a parent, and failed. The naming now
+stands in open() itself; what a learner reads is the same.
+
+Whats-new: none, the words on the button do not change
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K8cW4yWWe2fxfUAQG6eHVX
+---
+ prototypes/corridor/poster/poster-app.mjs | 21 ++++++++-------------
+ 1 file changed, 8 insertions(+), 13 deletions(-)
+
+diff --git a/prototypes/corridor/poster/poster-app.mjs b/prototypes/corridor/poster/poster-app.mjs
+index 0f6c3459f..66ab32e2d 100644
+--- a/prototypes/corridor/poster/poster-app.mjs
++++ b/prototypes/corridor/poster/poster-app.mjs
+@@ -4213,18 +4213,6 @@ export async function mountKanjiPoster(host) {
+   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+ 
+-  /** The way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki. */
+-  function nameWayOut() {
+-    const sky = state.homeView === 'drift';
+-    const english = document.body.classList.contains('ui-bi');
+-    el('out-mark')?.classList.toggle('is-hidden', !sky);
+-    const name = el('out-name');
+-    if (!name) return;
+-    name.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
+-    name.parentElement.title = sky ? 'Return to Bunki Living Sky (Esc)'
+-      : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）';
+-  }
+-
+   let onWallExit = null;
+   function exitWall() {
+     const after = onWallExit;
+@@ -4243,7 +4231,14 @@ export async function mountKanjiPoster(host) {
+     if (!restoring) {
+       onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
+       state.homeView = document.body.dataset.view || 'drift';
+-      nameWayOut();
++      // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
++      const sky = state.homeView === 'drift';
++      const english = document.body.classList.contains('ui-bi');
++      el('out-mark')?.classList.toggle('is-hidden', !sky);
++      const out = el('out-name');
++      if (out) out.textContent = sky ? 'Sky' : english ? 'Back' : '戻る';
++      out?.parentElement?.setAttribute('title', sky ? 'Return to Bunki Living Sky (Esc)'
++        : english ? 'Back to the page you came from (Esc)' : '元の画面に戻る（Esc）');
+       state.wordFocus = null;
+       const wfEl = el('word-focus');
+       if (wfEl) { wfEl.innerHTML = ''; wfEl.classList.add('is-hidden'); }
 -- 
 2.43.0
 
