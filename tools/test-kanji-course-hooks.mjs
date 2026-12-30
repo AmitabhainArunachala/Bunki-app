@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers';
-import { URL } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createCaller } from '../prototypes/corridor/review-caller.mjs';
@@ -24,9 +24,12 @@ import {
   corridorSandbox,
   liftCorridor,
 } from '../prototypes/corridor/tools/srs-hooks-corridor-layer.mjs';
+import { shownAttribution } from '../prototypes/corridor/modules/article-source.mjs';
+import { fixtureSource } from '../prototypes/corridor/tools/corridor-fixture-source.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const source = read('../prototypes/corridor/corridor.js');
+// The corridor as it is loaded: corridor.js and the modules it imports, each function from the file it lives in.
+const source = fixtureSource(fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)));
 const courseSource = read('../prototypes/corridor/kanji-course.js');
 const pinSource = read('../prototypes/corridor/data/fsrs-pin.json');
 const pin = JSON.parse(pinSource);
@@ -138,6 +141,11 @@ class Element {
       disabled: false,
       isConnected: true,
     });
+    this.classList = {
+      add: (name) => {
+        this.className = `${this.className} ${name}`.trim();
+      },
+    };
   }
   append(...children) {
     this.children.push(...children);
@@ -205,6 +213,7 @@ function harness({ learner = record() } = {}) {
     ...{ courseUnitFoot, courseUnitScore },
     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
     tx: (_ja, en) => en,
+    shownAttribution,
     document: {
       getElementById: (id) => descendants(main).find((element) => element.id === id) || null,
     },

@@ -1,0 +1,8 @@
+{
+  "row": "T03",
+  "surface": "No screen of its own: seven test scripts for the kanji course, the family panel and its way back, the library's inventory, the marks of the shape finder and the finder's reference data. All seven failed and no machine ran them.",
+  "data": "The app's own source and data files of the checkout, and the built site for the marks; 117 cases and one browser program on 30 December 2026. What each failure was is in judged-scripts.json.",
+  "action": "Nothing new to do. A change that breaks one of the 117 cases or the marks, drops a case or skips one can no longer land.",
+  "record": "Nothing is written into a study record; the scripts use invented learners only.",
+  "test": "tools/corridor-verifier-contracts.test.mjs"
+}

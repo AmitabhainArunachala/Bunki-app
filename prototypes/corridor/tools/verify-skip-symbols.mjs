@@ -3,8 +3,8 @@
  * in a darker color" · "is it traditional skip methodology? seems confusing").
  *
  * Open the search room, type the code 1-3-8 so the wheel opens, and ASSERT on
- * computed styles and DOM: every pattern mark's edge is ≥2px in the world's ink
- * token; the fourth column carries data-role="filter" with a label that says
+ * computed styles and DOM: every pattern mark's edge is ≥2px in the ink of the
+ * page the wheel stands on, the colour the learner reads its words in; the fourth column carries data-role="filter" with a label that says
  * it is not part of the code.
  *
  * Claim boundary: proves the marks' rendered edge and the filter's labelling
@@ -44,14 +44,15 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 820 
 await silenceBrowserAudio(context);
 const page = await context.newPage();
 await page.goto(`${base}/?entry=shelf`);
-await page.waitForSelector('#tray', { timeout: 30000 });
+await page.waitForSelector('#tab-today', { timeout: 30000 });
 await page.click('#chrome-search');
 await page.waitForSelector('#nav-search-input', { timeout: 30000 });
 await page.fill('#nav-search-input', '1-3-8');
 await page.waitForSelector('#skip-wheel-search-0', { timeout: 30000 });
 await page.waitForTimeout(500);
 const probe = await page.evaluate(`(() => {
-  const cs = getComputedStyle(document.documentElement);
+  // Since the rooms have an ink of their own (--color-ink), the root's ink is not the one on the page.
+  const cs = getComputedStyle(document.querySelector('#skip-wheel-search-0').closest('[class~="skip-ui"]'));
   const norm = (c) => c.replace(/\\s/g, '');
   const rgb = (hex) => { hex = hex.trim(); if (!hex.startsWith('#')) return norm(hex); const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1); return 'rgb(' + parseInt(h.slice(0,2),16) + ',' + parseInt(h.slice(2,4),16) + ',' + parseInt(h.slice(4,6),16) + ')'; };
   const ink = rgb(cs.getPropertyValue('--ink'));
@@ -62,10 +63,13 @@ const probe = await page.evaluate(`(() => {
   });
   const col = document.querySelectorAll('.skip-wheel-column')[3];
   const label = col ? (col.querySelector('.skip-wheel-label')?.textContent || '') : '';
-  return { ink, marks, filterRole: col ? col.dataset.role : null, filterClass: col ? col.className : null, label };
+  const heading = document.querySelector('[class~="skip-title"] h2');
+  return { ink, textInk: norm(cs.color), headingInk: heading ? norm(getComputedStyle(heading).color) : null, marks, filterRole: col ? col.dataset.role : null, filterClass: col ? col.className : null, label };
 })()`);
 receipt.probe = probe;
 if (!probe.marks.length) failures.push('no pattern marks found in the wheel');
+if (probe.textInk !== probe.ink) failures.push(`the words beside the wheel are ${probe.textInk}, not the ink ${probe.ink}`);
+if (probe.headingInk !== probe.ink) failures.push(`the heading above the wheel is ${probe.headingInk}, not the ink ${probe.ink}`);
 for (const m of probe.marks) {
   const edges = m.edges.length ? m.edges : [{ width: m.ownBorder, color: m.ownColor }];
   for (const e of edges) {

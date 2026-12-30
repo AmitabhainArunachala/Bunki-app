@@ -17,13 +17,13 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 import {radicalIndexFor, radicalDestination} from '../modules/radical-room.mjs';
+// corridor.js and every module it imports, each once: worlds.mjs and dictionary.mjs are in it already.
 const source = readAuthoredCorridor(fileURLToPath(new URL('..', import.meta.url))).source;
-const modules = Object.fromEntries(['worlds','dictionary'].map(name=>[name,read('../modules/'+name+'.mjs')]));
 const coreSource = read('../reference-core.js');
 const coreContext = { module: { exports: {} } };
 vm.runInNewContext(coreSource, coreContext, { filename: 'reference-core.js' });
 const core = coreContext.module.exports;
-const ast = ts.createSourceFile('corridor.js', [source,...Object.values(modules)].join('\n'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 assert.equal(ast.parseDiagnostics.length, 0, 'Actual corridor source must parse');
 const inputTexts = Object.fromEntries(['kanji', 'strokes', 'radicals214', 'reference-extra','kanji-indexes']
   .map(name => [name, read(`../data/share_alike/${name}.json`)]));
@@ -34,7 +34,7 @@ const radicalInfo = JSON.parse(inputTexts.radicals214);
 const indexData = JSON.parse(inputTexts['kanji-indexes']);
 const extra = JSON.parse(inputTexts['reference-extra']);
 console.log('source-only input SHA256', JSON.stringify(Object.fromEntries(
-  Object.entries({ 'authored-corridor': source, 'reference-core.js': coreSource, ...modules, ...inputTexts })
+  Object.entries({ 'authored-corridor': source, 'reference-core.js': coreSource, ...inputTexts })
     .map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]),
 )));
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -282,15 +282,19 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   assert.equal(button.id, 'kdx-character-' + '酒'.codePointAt(0));
   button.events.click();
   assert.deepEqual(a.context.lastOpened, { t: 'kanji', id: '酒' });
-  assert(result.textContent.includes('Dictionary classification'));
+  // The sentence about the classification went on 28 December. What tells the learner which list this is: the door to the
+  // whole dictionary group, and the count of that group's kanji in the Finder.
+  assert.deepEqual(result.children.slice(0, 2).map(node => node.textContent), ['Full dictionary · 72 kanji ›', '72 in Finder']);
+  assert.deepEqual(hits(result), plain(a.runtime.classicalRadicalHits(164)));
+  // Since the merge of 19 December the Finder lists the whole dictionary group, not only the kanji of the lessons.
   const earth = a.radical(32);
-  assert.equal(hits(earth).length, 60);
+  assert.equal(hits(earth).length, 220);
   const browse = visit(earth).find(node => node.className.includes('kdx-dictionary'));
   assert(browse.textContent.includes('220'));
   assert.equal(browse.id, 'kdx-dictionary-32');
-  assert(earth.textContent.includes('60 in Finder'));
+  assert(earth.textContent.includes('220 in Finder'));
   const flute = a.radical(214);
-  assert.equal(hits(flute).length, 0);
+  assert.deepEqual(hits(flute), [...'龠龡龢龥']);
   assert(flute.textContent.includes('4 kanji'));
   assert(!flute.textContent.includes('0 found'));
   assert(!flute.textContent.includes('No character matches'));
@@ -301,6 +305,15 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   const soil = a.radical(32);
   assert.equal(hits(soil).length, 220);
   assert(hits(soil).includes('㙊'));
+  // A long group shows 300 first; its one door brings every one of the 531, and says both numbers before it is pressed.
+  const tree = a.radical(75);
+  assert.equal(hits(tree).length, 300);
+  assert(tree.textContent.includes('531 found — first 300 shown'));
+  const all = visit(tree).find(node => node.dataset.kdxMore);
+  assert.equal(all.textContent, 'show all 531 — 231 more');
+  all.events.click();
+  assert.equal(hits(tree).length, 531);
+  assert(tree.textContent.includes('531 in Finder'));
   assert.equal(hits(a.radical(75)).length,531);
 });
 

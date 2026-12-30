@@ -5,12 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
+// The programs started here are no workers of Vitest. With the worker's number in hand each would leave its run folder
+// behind (scripts/resolve-corridor-site.mjs), with a whole build in it when no site is named. Without the number a run on a
+// developer's machine keeps the last three, as when the program is started by hand.
+const env = { ...process.env, VITEST_WORKER_ID: undefined };
+
 // Execute the actual Node contract suites through npm test's existing browser-capable
 // Vitest shard. TAP is the child test runner's explicit result protocol.
 function requireContracts(file, cases, timeout = 90000) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', file], {
     cwd: root,
+    env,
     encoding: 'utf8',
     timeout,
     maxBuffer: 4 * 1024 * 1024,
@@ -55,6 +61,13 @@ test.each([
   ['test-shape-labels.mjs', 7],
   ['test-stroke-speed-control.mjs', 9],
   ['test-wall-locator.mjs', 6],
+  // These five, the hooks below and the marks of the shape finder failed when they were first run; what each failure was is
+  // written in docs/KANJI_STUDY_SUBSYSTEM/year-end-build/judged-scripts.json.
+  ['test-kanji-course-ui.mjs', 35],
+  ['test-kanji-family.mjs', 8],
+  ['test-kanji-family-navigation.mjs', 20],
+  ['test-kanji-library-inventory.mjs', 9],
+  ['test-kanji-next-reference-ui.mjs', 33],
 ])(
   'the kanji contracts in %s execute every case without skips',
   (file, cases) => {
@@ -62,10 +75,14 @@ test.each([
   },
   270000,
 );
+test('the kanji course hook contracts execute every case without skips', () => {
+  requireContracts('tools/test-kanji-course-hooks.mjs', 12, 240000);
+}, 270000);
 // Plain programs without cases of their own: each prints what it found and ends with an exit other than 0 on a fault.
 function requireProgram(file, args = []) {
   const result = spawnSync(process.execPath, [file, ...args], {
     cwd: resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+    env,
     encoding: 'utf8',
     timeout: 240000,
     maxBuffer: 4 * 1024 * 1024,
@@ -73,7 +90,7 @@ function requireProgram(file, args = []) {
   expect(result.error).toBeUndefined();
   expect(result.status, result.stdout + result.stderr).toBe(0);
 }
-test.each(['verify-skip-left-parts.mjs', 'test-kanji-trust.mjs'])(
+test.each(['verify-skip-left-parts.mjs', 'test-kanji-trust.mjs', 'verify-skip-symbols.mjs'])(
   'the kanji program %s finds no fault',
   (file) => {
     requireProgram(`prototypes/corridor/tools/${file}`);
