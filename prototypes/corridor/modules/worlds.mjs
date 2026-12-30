@@ -905,6 +905,8 @@ function kankenLevels() {
   return [...seen].sort((a, b) => order(b) - order(a));
 }
 
+/** The kanji that the lessons' table names outside the twelve levels, or between two of them. */
+const KDX_OUTSIDE = '配当外';
 /* 漢検 — by Kanji Kentei level, the graded ladder the data already carries
  * (operator, 2026-09-17: "by grade search"). 10級 is the first school year;
  * 1級 the summit. */
@@ -913,8 +915,9 @@ function renderKdxLevel(main, opening = null) {
   // opening: the learner's level's grade, shown until he presses a grade himself (which also keeps this lens)
   const shown = opening || S.kdx.kk;
   const row = el('div', 'kdx-row');
-  // the exam's twelve; the names under which the lessons' table keeps the rest are no levels
-  for (const lv of kankenList(D.wall)?.levels ?? kankenLevels().filter((name) => /^準?\d+級$/u.test(name))) {
+  // the exam's twelve levels, then one button that is no level: the kanji which that list does not know
+  const levels = kankenList(D.wall)?.levels ?? kankenLevels().filter((name) => /^準?\d+級$/u.test(name));
+  for (const lv of [...levels, KDX_OUTSIDE]) {
     const on = shown === lv;
     const b = el('button', on ? 'kdx-chip on-list' : 'kdx-chip', tx(lv, kankenGradeLabel(lv)));
     b.type = 'button';
@@ -957,10 +960,12 @@ function kdxLevelsUnder(grid) {
 function kdxLevelHits(hits, shown, missing = false) {
   const list = kankenList(D.wall);
   if (list) {
-    const chars = list.kanjiOf(shown).filter((c) => D.kanji[c])
+    const outside = shown === KDX_OUTSIDE;
+    const chars = (outside ? Object.keys(D.kanji).filter((c) => D.kanji[c].kk && !list.has(c))
+      : list.kanjiOf(shown).filter((c) => D.kanji[c]))
       .sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
     hits.replaceChildren();
-    renderKdxGrid(hits, chars, 400, `kk:${shown}`, { paged: true, mark: (b) => { b.dataset.kk = shown; } });
+    renderKdxGrid(hits, chars, 400, `kk:${shown}`, { paged: !outside, mark: (b) => { b.dataset.kk = shown; } });
     return;
   }
   const line = el('p', 'sem-empty', missing ? tx('級の一覧を読み込めなかった。', 'The list of levels could not be loaded.')

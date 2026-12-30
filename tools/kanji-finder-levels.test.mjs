@@ -58,7 +58,7 @@ describe('the finder by Kanken level', () => {
       await page
         .locator('[data-kdx-kk]:not(.kdx-glyph)')
         .evaluateAll((all) => all.map((one) => one.dataset.kdxKk)),
-    ).toEqual(wall.levels);
+    ).toEqual([...wall.levels, '配当外']);
     const own = onLevel('7級');
     expect(own).toContain('芸');
     expect(await shown(page)).toEqual({ text: `${own.length} with a page`, count: own.length });
@@ -68,6 +68,23 @@ describe('the finder by Kanken level', () => {
     expect(there.map(([ch]) => ch).sort()).toEqual([...own].sort());
     expect(new Set(there.map(([, level]) => level))).toEqual(new Set(['7級']));
     expect(errors).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
+  it('keeps the kanji that the Wall’s list does not know behind one last button, and counts them for no level', async () => {
+    const { page } = await toLens();
+    await chip(page, '配当外').tap();
+    expect(await counted(page)).toBe(true);
+    const known = new Set(wall.chars);
+    // the ones that the finder could show by level before, under 配当外 and 1/準1級
+    const rest = Object.keys(pages).filter((ch) => pages[ch].kk && !known.has(ch));
+    expect(rest.length).toBeGreaterThan(0);
+    expect(await shown(page)).toEqual({ text: `${rest.length} found`, count: rest.length });
+    const there = await page
+      .locator(`${HITS} [data-kdx-hit]`)
+      .evaluateAll((all) => all.map((one) => [one.dataset.kdxHit, one.dataset.level]));
+    expect(there.map(([ch]) => ch).sort()).toEqual(rest.sort());
+    expect(there.filter(([, level]) => level)).toEqual([]);
     await page.context().close();
   }, 60_000);
 
