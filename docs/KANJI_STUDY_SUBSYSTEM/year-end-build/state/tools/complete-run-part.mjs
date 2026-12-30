@@ -2,13 +2,13 @@
  * repository's own runner. The required check does not start these programs; a change that touches the screens they open
  * has to try them here before it goes up (log, 30 December, 23:55).
  *
- *   node complete-run-part.mjs <checkout> <build> <folder for the results> --list
- *   node complete-run-part.mjs <checkout> <build> <folder for the results> <name> [<name> …]
+ *   node complete-run-part.mjs <checkout> <build> <new folder for the results> --list
+ *   node complete-run-part.mjs <checkout> <build> <new folder for the results> <name> [<name> …]
  *
  * The checkout has to be clean, and the build has to come from its commit
  * (`node scripts/build-corridor-site.mjs --out <folder>`). Where a program asks for every browser it gets Chromium. */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -38,7 +38,7 @@ const gates = names.map((name) => {
   if (own.KAIRO_BROWSER === 'all') own.KAIRO_BROWSER = 'chromium';
   return { ...gate, env: own };
 });
-if (existsSync(out)) rmSync(out, { recursive: true }); // several programs want an empty folder of their own
+if (existsSync(out)) throw new Error(`${out} exists already; the results need a new folder`);
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 let result;
 try {
