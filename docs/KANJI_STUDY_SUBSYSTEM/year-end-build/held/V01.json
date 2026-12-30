@@ -1,0 +1,8 @@
+{
+  "row": "V01",
+  "surface": "The Review home (menu, Review; the screen is called Today): the line \"Kanji · 4 waiting\" (漢字 · 4 枚 待っている) right under the line for all waiting cards. With no waiting kanji there is no line.",
+  "data": "The learner's own saved cards, read through today's queue (todayQueue in prototypes/corridor/corridor.js), the same queue a review serves. No data file and no edition of one is read or changed.",
+  "action": "Open the menu, press Review, and read how many of the waiting cards are kanji.",
+  "record": "Nothing. The line counts and is never written down.",
+  "test": "tools/kanji-review-door.test.mjs and the row's own check, scripts/prototype/kanji-checks/V01.mjs"
+}

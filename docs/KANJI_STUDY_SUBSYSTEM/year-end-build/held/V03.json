@@ -1,0 +1,8 @@
+{
+  "row": "V03",
+  "surface": "The closing screen of the kanji-only sitting: \"Session done — 20 kanji, 21 reviews\" (漢字の練習おわり — 20 字（21 回）), with nothing lying over it.",
+  "data": "The answers of this sitting, held in memory while it stands. No data file is read or changed.",
+  "action": "Answer the last card after the time is up, read how many different kanji were answered, and press Back to Today; or take the last answer back.",
+  "record": "Nothing. The number is counted from the sitting and shown once; taking an answer back works as before.",
+  "test": "tools/kanji-review-door.test.mjs and the row's own check, scripts/prototype/kanji-checks/V03.mjs"
+}
