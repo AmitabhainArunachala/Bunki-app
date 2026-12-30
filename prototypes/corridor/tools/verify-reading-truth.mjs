@@ -500,14 +500,18 @@ async function tapExactPrintedReaderGlyph(page, locator, { index, surface, annot
     'Every printed glyph must be in view and owned by this exact occurrence; never rescue another point');
   await page.evaluate(() => {
     window.__readingTruthGlyphWitness = null;
+    const armed = performance.now();
     document.addEventListener('click', event => {
-      window.__readingTruthGlyphWitness = { index: event.target.closest?.('#reader .tok')?.dataset.index ?? null,
+      window.__readingTruthGlyphWitness = { after: performance.now() - armed, index: event.target.closest?.('#reader .tok')?.dataset.index ?? null,
         trusted: event.isTrusted, pointerType: event.pointerType ?? null };
     }, { capture: true, once: true });
   });
   const point = evidence.glyphs[0]; await page.touchscreen.tap(point.x, point.y);
-  await page.waitForFunction(() => window.__readingTruthGlyphWitness !== null, null, { timeout: 1000 });
+  // The click must come within a second, by its own clock. Asking for it by frames called a tap lost whose click had come
+  // after 60 ms, because WebKit then drew no frame for more than a second (traced on 30 December: aozora:000628 #977, #1798).
+  await page.waitForFunction(() => window.__readingTruthGlyphWitness !== null, null, { timeout: 15000, polling: 50 });
   const witness = await page.evaluate(() => window.__readingTruthGlyphWitness);
+  assert(witness.after <= 1000, `The tap must reach the page within a second, not ${Math.round(witness.after)} ms`);
   assert(witness.trusted && witness.index === String(index), 'Native touch must activate the exact requested occurrence');
   return { ...evidence, witness };
 }
