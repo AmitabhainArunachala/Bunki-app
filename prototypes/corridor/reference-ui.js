@@ -284,12 +284,18 @@
       }
       jlpt.append(tabs);
       const grid = node('div', 'reference-level-grid reference-jlpt-grid');
+      const family = state.jlptKind === 'kanji' ? 'jlpt-kanji' : 'jlpt';
+      // a level with nothing in it has no list to open; a line says so instead
+      const empty = [];
       collections.forEach((collection, index) => {
-        if (collection.family === (state.jlptKind === 'kanji' ? 'jlpt-kanji' : 'jlpt')) {
-          grid.append(levelCard(collection, index, taken));
-        }
+        if (collection.family !== family) return;
+        if (collection.count) grid.append(levelCard(collection, index, taken));
+        else if (collection.level !== 'unknown') empty.push(levelName(collection.level));
       });
       jlpt.append(grid);
+      if (empty.length) jlpt.append(node('p', 'reference-footnote', state.jlptKind === 'kanji'
+        ? tx(`辞書で ${empty.join('・')} とされている漢字はありません。`, `Our dictionaries give no kanji the level ${empty.join(' or ')}.`)
+        : tx(`辞書で ${empty.join('・')} とされている語はありません。`, `Our dictionaries give no word the level ${empty.join(' or ')}.`)));
       jlpt.append(node('p', 'reference-footnote', tx(
         '辞書についている級の目安です。試験にはここにない語や漢字も出ます。',
         'These groups follow the level labels in our dictionaries. The exam may include other words and kanji.',
@@ -308,7 +314,7 @@
       )));
       const grades = node('div', 'reference-level-grid reference-kanken-grid');
       collections.forEach((collection, index) => {
-        if (collection.family === 'kanken') grades.append(levelCard(collection, index, taken));
+        if (collection.family === 'kanken' && collection.count) grades.append(levelCard(collection, index, taken));
       });
       kanken.append(grades);
       root.append(kanken, node('p', 'reference-quiet-note', tx(
