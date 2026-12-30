@@ -56,7 +56,10 @@ console.log(`${out.filter((line) => line.startsWith('## ')).length} slices on th
 if (site) {
   mkdirSync(site, { recursive: true });
   const text = (words) =>
-    words.replace(/[&<>"]/gu, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]);
+    words.replace(
+      /[&<>"]/gu,
+      (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one],
+    );
   const kept = (name, side) => existsSync(join(pictures, 'pairs', `${name}-${side}.jpg`));
   const shown = slices
     .map((slice) => ({ ...slice, shots: slice.shots.filter(({ name }) => kept(name, 'after')) }))
@@ -112,7 +115,7 @@ footer{padding:24px max(5vw,16px) 48px;color:var(--soft);max-width:70ch}
 </style>
 </head>
 <body>
-<header><b lang="ja">字</b><h1>Kanji before and after</h1><p>${text(score)} ${landed.length} of the ${shown.length} changes shown here ${landed.length === 1 ? 'has' : 'have'} landed in the working version.</p></header>
+<header><b lang="ja">字</b><h1>Kanji before and after</h1><p>${text(score)} ${['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][landed.length] ?? landed.length} of the ${shown.length} changes shown here ${landed.length === 1 ? 'has' : 'have'} landed in the working version.</p></header>
 <nav aria-label="Changes">${shown.map(({ folder, short, title, state }) => `<a href="#${folder.toLowerCase()}"${/^landed/u.test(state) ? ' class="in"' : ''}>${text(short ?? title)}</a>`).join('')}</nav>
 ${shown.map(section).join('\n')}
 <footer>Each picture is a phone screen of 390 by 844, taken by a program on an invented learner. Before is the working version of the morning of 30 December 2026, after is the same place with the change.</footer>
