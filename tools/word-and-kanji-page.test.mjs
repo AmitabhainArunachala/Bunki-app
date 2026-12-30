@@ -1424,6 +1424,35 @@ describe('the slip that asks where a held word goes, on a phone', () => {
       expect(await page.evaluate(slip)).toMatchObject({ cut: [], scrolls: false });
     });
   }, 90000);
+
+  it('Close in the panel of Saved today stands before the report sign, and a finger at its middle reaches it', async () => {
+    await onTouch({ width: 390 }, async (page) => {
+      const words = page
+        .locator('#reader .tok[data-index]:not(.particle):not(.named)')
+        .filter({ hasText: /[一-鿿]/u });
+      await hold(page, words.nth(4));
+      await inReview(page);
+      await page.keyboard.press('Escape');
+      await page.locator('#saved-today').tap();
+      await page.waitForSelector('#save-place-panel.is-drawer .save-place-word');
+      await page.waitForTimeout(800);
+      const close = await page.evaluate(() => {
+        const node = document.querySelector(
+          '#save-place-panel .save-place-head > button:last-of-type',
+        );
+        const r = node.getBoundingClientRect(),
+          sign = document.querySelector('#bunki-reports-root .br-bug').getBoundingClientRect();
+        return {
+          name: node.textContent.trim() || node.getAttribute('aria-label'),
+          reached: node.contains(
+            document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2),
+          ),
+          apart: r.right <= sign.left || r.bottom <= sign.top || r.top >= sign.bottom,
+        };
+      });
+      expect(close).toMatchObject({ reached: true, apart: true });
+    });
+  }, 90000);
 });
 
 describe('the two pages are one place', () => {
