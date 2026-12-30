@@ -263,7 +263,9 @@ async function openWordStage(page, selector, index = 0, scroll = true) {
   await page.waitForFunction(node => ['reading', 'gloss', 'stage'].includes(node?.dataset.ladderRung), await target.elementHandle());
   if (await target.getAttribute('data-ladder-rung') === 'reading') {
     assert.equal(await page.locator('#mini').count(), 0, 'Reading rung has no meaning stage');
-    assert(await target.evaluate(node => [...node.querySelectorAll('rt')].some(rt => !rt.classList.contains('hidden-rt') && getComputedStyle(rt).visibility !== 'hidden')), 'Reading rung reveals the pronunciation');
+    // a word inside a date (the 月 of 2005年7月14日) shows the date's one reading, which stands over the whole date (2026-12-17)
+    assert(await target.evaluate(node => [...node.querySelectorAll('rt'), ...node.closest('ruby.calendar-reading')?.querySelectorAll(':scope > rt') ?? []]
+      .some(rt => rt.textContent.trim() !== '' && rt.getClientRects().length > 0 && !rt.classList.contains('hidden-rt') && getComputedStyle(rt).visibility !== 'hidden')), 'Reading rung reveals the pronunciation');
     await touchAt(page, selector, index, 0, scroll);
   }
   // Ladder (John, 10-19): the English under the word comes before the stage; one more touch, only once it is seen
@@ -1366,7 +1368,10 @@ async function main() {
   await shoot(page, shotsDir, '15-phase1-full-story');
 
   // a v11 original reads with the same click grammar
-  await page.goBack().catch(() => {});
+  await page.goBack();
+  // Back is the app's own step: it stands on its history entry again and then draws the shelf. A page loaded in the
+  // middle of that step is aborted by the browser (2 of 14 tries), so the shelf stands first
+  await page.waitForFunction(() => document.body.dataset.view === 'shelf');
   await open('?entry=shelf');
   const quietIndex = (await page.evaluate(
     `[...document.querySelectorAll('.shelf-item:not([data-recommendation]) .shelf-title')].map((n) => n.textContent)`,
