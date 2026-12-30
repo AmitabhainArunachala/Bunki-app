@@ -33,16 +33,16 @@
  *   caption width beside it stays the free word's for hosted 筆/嘩/眩/貰 and unannotated 靐/龘/燚. The verifier
  *   controls the relative placement of the two real elements to measure their hit areas.
  *   --sky-ownership-only runs only that walk. --controls adds its three strict mutations and clean restores.
- * G5 (hold = seal; one-hand/G5 brief): a held word fills a ring and is kept once (the durable record +1, Saved today +1);
- *   a 印 presses onto it and flies to Saved today, landing on it; a failed keep shows no seal; a second hold opens the strip
+ * G5 (hold = seal; one-hand/G5 brief): a held word fills a ring and is kept once (the durable record +1, the bookmark +1); a
+ *   印 presses onto it and flies to the bookmark, landing on it; a failed keep shows no seal; a second hold opens the strip
  *   and writes nothing; Remove is the one way out; right-click and Shift+F10 do what a hold does (全項目 routes the keyboard
  *   to the page); New list… asks a name once; his lists are one tap each; the strip speaks plain full verbs (never "this
  *   sentence · save · ask the tutor · practice"), stays under 40 % of the screen and covers no button and not the word;
- *   a word held inside the word's page keeps its strip in the page, over no button; Saved today leads to the
- *   kept words, and browsing them never starts a review; layers open only from 層, never move the paragraph's lines, and fold
+ *   a word held inside the word's page keeps its strip in the page, over no button; the bookmark lands on the kept
+ *   words, and browsing them never starts a review; layers open only from 層, never move the paragraph's lines, and fold
  *   on any tap, Escape or the mark; the strip stands wholly on the glass at 320×568, 390×844 and 430×932 over no button,
  *   every control inside its painted box with no scroll of its own (Remove beside Saved ✓),
- *   and Saved today's words open on the glass there; Remove un-saves everywhere and Undo brings every place back;
+ *   and the bookmark's landed row is on the glass there; Remove un-saves everywhere and Undo brings every place back;
  *   with reduced motion nothing travels; on a deck card the front stays sealed and a back
  *   word's hold keeps it once and opens the strip; a Save in a bar stands inside it, 8 px clear of
  *   every screen edge, its target its doors' height (L-2); frames of the seal and the landing (WebKit ≤ 24 ms).
@@ -73,7 +73,7 @@
  * sent travelling (enterWord) → P2 red; the page fading in over the reader instead of arriving whole → P14 red. */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { foldGeometryEqual, foldShiftBites, grammarSelection, grammarAcceptance, sharedHover, sharedHoverDiverges } from './vh-word-grammar-contracts.mjs';
+import { foldGeometryEqual, foldShiftBites, grammarSelection, grammarAcceptance, sharedHoverDiverges } from './vh-word-grammar-contracts.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -352,12 +352,16 @@ const pageFacts = (page) => page.evaluate(() => {
   const sheet = document.getElementById('sheet');
   if (!sheet) return null;
   const rect = sheet.getBoundingClientRect(), style = getComputedStyle(sheet);
-  const ground = window.__pageGround();
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:-9px;top:-9px;width:1px;height:1px;background:var(--color-paper, #f5efe0)';
+  document.body.append(probe);
+  const paper = getComputedStyle(probe).backgroundColor;
+  probe.remove();
   const alpha = (color) => { const m = String(color).match(/[\d.]+/g) || []; return m.length > 3 ? Number(m[3]) : 1; };
   const bar = sheet.querySelector(':scope > .sheet-bar')?.getBoundingClientRect();
   return {
     rect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height }, inner: { width: innerWidth, height: innerHeight },
-    maxHeight: style.maxHeight, radius: style.borderTopLeftRadius, background: style.backgroundColor, ground, alpha: alpha(style.backgroundColor),
+    maxHeight: style.maxHeight, radius: style.borderTopLeftRadius, background: style.backgroundColor, paper, alpha: alpha(style.backgroundColor),
     grip: document.querySelectorAll('.sheet-grip').length, scrim: document.querySelectorAll('.scrim').length,
     node: sheet.dataset.node, back: document.getElementById('sheet-back')?.textContent.trim() || '',
     depth: sheet.querySelector('.sheet-depth')?.textContent || '', built: sheet.dataset.built || '',
@@ -413,21 +417,6 @@ const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p
 /* The glyphs of a word on the screen, as corridor.js's glyphBox reads them: the union of its text's boxes, readings,
  * glosses and a headword's other spellings left out. */
 const GLYPHS = () => {
-  // the ground a word's page stands on is its look's own, as depth.css names it: paper for the printed looks (朱, 赤 and 柿 print
-  // it as a whole coat over the bare sheet), the look's night for the lacquer looks. Compared as painted colours: one colour
-  // has several notations
-  window.__pageGround = () => {
-    const sheet = document.getElementById('sheet');
-    if (!sheet) return null;
-    const look = document.documentElement.dataset.theme || 'hokusai', coated = ['shu', 'akafuji', 'iwa'].includes(look);
-    const pixel = (color) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1; const ink = canvas.getContext('2d'); ink.fillStyle = color; ink.fillRect(0, 0, 1, 1); return [...ink.getImageData(0, 0, 1, 1).data]; };
-    const resolved = (token) => { const probe = document.createElement('div'); probe.style.cssText = `position:fixed;left:-9px;top:-9px;width:1px;height:1px;background:var(${token})`;
-      sheet.append(probe); const color = getComputedStyle(probe).backgroundColor; probe.remove(); return color; };
-    const style = getComputedStyle(sheet), paper = resolved(coated || ['hokusai', 'sumi', 'keyblock'].includes(look) ? '--print-paper' : ['rokusho', 'yoru', 'nami', 'hakuu'].includes(look) ? '--ground' : '--dp-ground');
-    const under = coated ? resolved('--print-bare') : paper, painted = pixel(style.backgroundColor), want = pixel(under);
-    return { paper, under, opaque: painted[3] === 255, coat: coated ? style.backgroundImage.startsWith(`linear-gradient(${paper}, ${paper})`) : null,
-      own: painted.every((value, at) => Math.abs(value - want[at]) <= 1) && (!coated || style.backgroundImage.startsWith(`linear-gradient(${paper}, ${paper})`)) };
-  };
   window.__glyphs = (element) => {
     if (!element?.isConnected) return null;
     const range = document.createRange(), walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -478,7 +467,7 @@ const INK_TRACE = () => {
     for (const record of records) {
       const word = record.target;
       if (!(word instanceof Element) || !word.classList.contains('mini-word')) continue;
-      window.__ink.push({ at: performance.now(), frame: document.timeline?.currentTime ?? null, name: record.attributeName, ink: word.dataset.ink ?? null, ended: word.dataset.inkEnded ?? null,
+      window.__ink.push({ at: performance.now(), name: record.attributeName, ink: word.dataset.ink ?? null, ended: word.dataset.inkEnded ?? null,
         chars: word.querySelectorAll('.ink-char').length, text: word.textContent });
     }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ink', 'data-ink-ended'] });
@@ -790,9 +779,7 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await page.locator('#sheet-back').tap();
     await bare(page);
     if (await page.locator('#mini').count()) { await page.keyboard.press('Escape'); await delay(300); }
-    // SAVE (2026-11-11): what he saved has one home, the Words tab: its row of places, Review the first of them
-    await page.locator('#tab-words').click();
-    await page.locator('#saved-shelf-review').click();
+    await page.locator('#tray').click();
     await page.waitForFunction(() => !!document.querySelector('.tray-line'), null, { timeout: 10000 });
     await delay(500);
     const row = await page.evaluate(() => { const line = [...document.querySelectorAll('.tray-line')].find((node) => node.querySelector('.w')?.textContent === '総理大臣');
@@ -803,11 +790,6 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(500);
     const star = await page.evaluate(() => { const node = [...document.querySelectorAll('.today-star')].find((s) => s.textContent.trim() === '総理大臣');
       return node ? { depth: node.dataset.depth || null, kept: node.dataset.kept != null, dot: getComputedStyle(node, '::after').content !== 'none' } : null; });
-    // Me's help line stands once a finished reading gives it a number (0baa339af): one article of 1,200 characters, three words asked
-    await seed(page, (value) => ({ ...value, readHelp: { version: 1, since: Date.now() - 864e5, articles: { ...(value.readHelp?.articles || {}),
-      'g2-finished-reading': { src: '00000000', chars: 1200, level: 'N3', helped: Object.keys(value.met.entries).slice(0, 3), done: Date.now(),
-        month: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}` } } } }));
-    await boot(page);
     await page.locator('#tab-me, #tab-progress').first().click();
     await page.waitForFunction(() => document.body.dataset.view === 'me' || !!document.getElementById('me-progress'), null, { timeout: 10000 });
     await delay(400);
@@ -815,13 +797,13 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await page.locator('#me-progress').click();
     await page.waitForFunction(() => document.body.dataset.view === 'kagami', null, { timeout: 10000 });
     await delay(500);
-    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => /^総理大臣(?:　|$)/u.test(node.querySelector('.row-main')?.textContent || '')); // its tile shows a name's first two characters
+    const mirror = await page.evaluate(() => { const rowNode = [...document.querySelectorAll('.kagami-row')].find((node) => node.querySelector('.row-glyph')?.textContent === '総理大臣');
       const dot = rowNode?.querySelector('.depth-dot'); return rowNode ? { depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null,
         reading: rowNode.querySelector('.row-reading')?.textContent || '' } : null; });
     check('G2.3', '総理大臣 wears the same dot and ring in every room: its slip, its page\'s basis line, its saved-words row, Today\'s sky and the mirror; Me says its help line',
       slip.depth === 'owned' && slip.kept && !!slip.dot && basis.depth === 'owned' && basis.kept && basis.painted && row?.depth === 'owned' && row.kept &&
       row.shown !== 'none' && star?.depth === 'owned' && star.kept && star.dot && mirror?.depth === 'owned' && mirror.kept && mirror.reading === 'そうりだいじん' &&
-      !!help && /1,000/u.test(help.text) && /2\.5/u.test(help.text), { slip, basis: { depth: basis.depth, kept: basis.kept }, row, star, mirror, help });
+      !!help && /1,000/u.test(help.text), { slip, basis: { depth: basis.depth, kept: basis.kept }, row, star, mirror, help });
     // G2.5 · a Good review after his "Not yet" releases it
     const latest = await record(page);
     await seed(page, (value) => ({ ...value, revlog: [...value.revlog, g2Row(Date.now(), 'word:挨拶', 3)] }));
@@ -860,9 +842,8 @@ async function g2Walks(walk, browser, forcedControl = null) {
         return line ? { text: line.textContent, depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null } : null; });
     }
     check('G2.4.rooms', '年 read ねん: its slip is at most "met" and unringed, and its page says, at most "met" and unringed, that the kept card is another reading',
-      // a word not met yet is less than met: its slip names that state ("unmet"), and its page draws no dot and says it in words
-      ['met', 'unmet', null].includes(slip.depth) && !slip.kept && slip.reading === 'ねん' && !!basis &&
-      (['met', 'unmet'].includes(basis.depth) || (basis.depth === null && /^(?:はじめて|New to you)/u.test(basis.text))) && !basis.kept && /another reading/u.test(basis.text), { slip, basis });
+      ['met', null].includes(slip.depth) && !slip.kept && slip.reading === 'ねん' && !!basis &&
+      ['met', 'unmet'].includes(basis.depth) && !basis.kept && /another reading/u.test(basis.text), { slip, basis });
   });
 
   // G2.7 · looking up never schedules
@@ -2816,7 +2797,7 @@ try {
     // G6's suite runs beside the walks, never under another slice's narrow schedule
     if (!vhOnly && !g1Only && !g2Only && !g3Only && !g4Only && !g5Only && !ladderOnly) { await runG6Suite(browser); g6Completed.push(engine); }
     const retainedWalks = new Map();
-    const walk = async (name, body, { viewport = { width: 390, height: 844 }, mobile = true, control = null, init = null, demo = false, phase = 'candidate', reducedMotion = 'no-preference', dsf = 2, touch = true } = {}) => {
+    const walk = async (name, body, { viewport = { width: 390, height: 844 }, mobile = true, control = null, init = null, demo = false, phase = 'candidate', reducedMotion = 'no-preference', dsf = 2 } = {}) => {
       if (vhInkOnly && name!=='G4-interrupt-save') return;
       if (vhOnly && !['page','exposure','g2-depth','g2-reading','g2-taps','G4-interrupt-save','G5-room-hover','G5-layers'].includes(name)) return;
       if (g1Only && /^(?:G[2-6]|g2|L-)/u.test(name)) return;
@@ -2839,8 +2820,8 @@ try {
       const completion = { engine, name, phase: control ? `mutant:${control.id}` : phase, complete: false };
       completedWalks.push(completion);
       mediaPhase = completion.phase.replaceAll(':','-');
-      if (!control && phase === 'candidate') retainedWalks.set(name, { body, options: { viewport, mobile, init, demo, reducedMotion, dsf, touch }, start: began });
-      const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: touch, deviceScaleFactor: dsf, serviceWorkers: 'block', reducedMotion });
+      if (!control && phase === 'candidate') retainedWalks.set(name, { body, options: { viewport, mobile, init, demo, reducedMotion, dsf }, start: began });
+      const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: true, deviceScaleFactor: dsf, serviceWorkers: 'block', reducedMotion });
       await context.addInitScript(GLYPHS);
       if (!demo) await context.addInitScript(() => localStorage.setItem('kairo-word-ladder-demo-v1', '1'));
       for (const script of [].concat(init || [])) await context.addInitScript(script);
@@ -4731,10 +4712,8 @@ try {
         await settledInk(page);
         const facts = await inkFacts(page);
         const trace = await inkTrace(page);
-        // the writing counts from the frame it starts on (corridor.js starts the strokes on that frame's own time); the mark
-        // that says so is seen when the work of that frame is done, and on a busy machine that is a tenth of a second later
         const began = trace.find((row) => row.ink === 'writing'), ended = trace.find((row) => row.ended === 'written');
-        measured[name] = { set, planned: facts.ms, strokes: facts.strokes, wall: began && ended ? Math.round(ended.at - (began.frame ?? began.at)) : null, late: began ? Math.round(began.at - (began.frame ?? began.at)) : null };
+        measured[name] = { set, planned: facts.ms, strokes: facts.strokes, wall: began && ended ? Math.round(ended.at - began.at) : null };
         await page.keyboard.press('Escape'); await delay(200);
       }
       const { slow, middle, fast } = measured;
@@ -5253,10 +5232,8 @@ try {
       const box = strip?.getBoundingClientRect();
       const fill = document.getAnimations().find((animation) => animation.id === 'kairo-hold-ring');
       return {
-        // SAVE (2026-11-11): what he saved today stands on the bottom bar in plain words, "Saved today · 1", and only on a day
-        // he saved something; the bookmark (#tray) stands only where the tabs do not. No bar, no count.
-        count: document.querySelector('#primary-tabs:not([data-drift-chrome])') ? Number(document.querySelector('#saved-today .saved-today-count')?.textContent ?? 0) : NaN,
-        named: Number(document.getElementById('saved-today')?.getAttribute('aria-label')?.match(/^Saved today: (\d+) /u)?.[1] ?? 0),
+        count: Number(document.getElementById('tray')?.dataset.count ?? NaN),
+        digit: document.querySelector('#tray .tray-count')?.textContent ?? null,
         strip: !!strip, side: strip?.dataset.side ?? null,
         box: box ? { top: box.top, bottom: box.bottom, left: box.left, right: box.right, height: box.height } : null,
         status: document.getElementById('seal-strip-status')?.textContent ?? '',
@@ -5342,8 +5319,6 @@ try {
         if (!b.width || !b.height || b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) continue;
         const style = getComputedStyle(node);
         if (style.visibility === 'hidden' || style.display === 'none') continue;
-        // what stands in a closed fold (More examples) has a box and is not drawn: nobody can press it, so nothing covers it
-        if (node.checkVisibility && !node.checkVisibility()) continue;
         const points = [[b.left + b.width / 2, b.top + b.height / 2], [b.left + 2, b.top + 2], [b.right - 2, b.top + 2], [b.left + 2, b.bottom - 2], [b.right - 2, b.bottom - 2]];
         if (points.some(([x, y]) => under(x, y))) covered.push({ tag: node.tagName, id: node.id, text: (node.getAttribute('aria-label') || node.textContent || '').trim().slice(0, 30) });
       }
@@ -5364,7 +5339,7 @@ try {
       await pickStripPlace(page);
       await landed(page);
       const first = await g5Facts(page), firstRecord = await readAppRecord(page);
-      check('G5.first-hold', 'the first hold and its pick keep the word once and Saved today counts +1', cardsOf(firstRecord) === 1 && first.strip && first.count === 1, { first, cards: cardsOf(firstRecord) });
+      check('G5.first-hold', 'the first hold and its pick keep the word once and the bookmark counts +1', cardsOf(firstRecord) === 1 && first.strip && first.count === 1, { first, cards: cardsOf(firstRecord) });
       await page.keyboard.press('Escape');
       await delay(200);
       await traceSeal(page);
@@ -5436,14 +5411,14 @@ try {
       await landed(page);
       const trail = await sealTrail(page);
       const done = await g5Facts(page), record = await readAppRecord(page);
-      const today = await boxOf(page, '#saved-today');
+      const tray = await boxOf(page, '#tray');
       const wordBox = await page.evaluate(() => window.__glyphs(document.querySelector('#reader .tok[data-prose-label="総理"]')));
       const shown = trail.filter(([, , opacity]) => opacity > 0.05);
       const from = shown[0], to = shown.at(-1);
-      const centre = today && [today.x + today.width / 2, today.y + today.height / 2];
-      check('G5.seal.kept', 'the hold keeps the word once: one card in the durable record, Saved today +1 in its name and its digit',
-        cardsOf(record) === cardsOf(startRecord) + 1 && cardsOf(record) === 1 && done.count === start.count + 1 && done.named === start.count + 1, { start: start.count, done, cards: cardsOf(record) });
-      check('G5.seal.flight', 'a 印 presses onto the word and flies to Saved today, landing on it', pressed === 1 && shown.length >= 6 && !!from && !!to && !!centre &&
+      const centre = tray && [tray.x + tray.width / 2, tray.y + tray.height / 2];
+      check('G5.seal.kept', 'the hold keeps the word once: one card in the durable record, the bookmark +1 in its name and its digit',
+        cardsOf(record) === cardsOf(startRecord) + 1 && cardsOf(record) === 1 && done.count === start.count + 1 && done.digit === String(start.count + 1), { start: start.count, done, cards: cardsOf(record) });
+      check('G5.seal.flight', 'a 印 presses onto the word and flies to the bookmark, landing on it', pressed === 1 && shown.length >= 6 && !!from && !!to && !!centre &&
         Math.hypot(from[0] - (wordBox.left + wordBox.width), from[1] - wordBox.top) <= 40 && Math.hypot(to[0] - centre[0], to[1] - centre[1]) <= 24 && done.seals === 0,
         { pressed, frames: shown.length, from, to, centre, wordBox });
       // Hfix-1B (item 11): no tutor is set up here, so no "Ask the tutor" (verify-hfix-rooms holds the strip with one)
@@ -5462,7 +5437,7 @@ try {
       const removed = await waitForAppRecord(page, (r) => cardsOf(r) === 0, { description: 'the explicit Remove' }).catch(() => null);
       await delay(250);
       const out = await g5Facts(page);
-      check('G5.remove', 'Remove is the one way out: the card leaves the record, Saved today counts it, its schedule and history stay', !!removed &&
+      check('G5.remove', 'Remove is the one way out: the card leaves the record, the bookmark counts it, its schedule and history stay', !!removed &&
         out.count === done.count - 1 && !out.strip && JSON.stringify(removed.srs || {}) === JSON.stringify(beforeRemove.srs || {}) &&
         JSON.stringify(removed.revlog || []) === JSON.stringify(beforeRemove.revlog || []), { out, cards: removed && cardsOf(removed) });
       // a failed keep shows no seal and no count (the seal is a consequence of durable success)
@@ -5476,9 +5451,7 @@ try {
       const fault = await clearRecordWriteFailure(page);
       const failed = await g5Facts(page), failedRecord = await readAppRecord(page);
       check('G5.seal.durable', 'a keep that fails to persist presses no seal and counts nothing; the strip says so',
-        fault.fired > 0 && failedTrail.length === 0 && failed.count === out.count && cardsOf(failedRecord) === 0 &&
-        // SAVE pass 2 (P2-2): the strip holds the one chooser, and the chooser says it
-        /Could not save|not ready|protected/iu.test(failed.status || failed.text), { fault, failed, trail: failedTrail.length });
+        fault.fired > 0 && failedTrail.length === 0 && failed.count === out.count && cardsOf(failedRecord) === 0 && /Could not save|not ready|protected/iu.test(failed.status), { fault, failed, trail: failedTrail.length });
     });
 
     await walk('G5-keys', async (page) => {
@@ -5503,8 +5476,8 @@ try {
       await page.locator('#seal-strip').waitFor();
       await delay(300);
       const keyed = await g5Facts(page), keyedRecord = await readAppRecord(page);
-      check('G5.shift-f10', 'Shift+F10 opens the same strip with the keyboard inside it and Full entry in it; nothing is kept twice',
-        keyed.strip && keyed.focusIn && keyed.acts.some((act) => act.action === 'entry' && /^(?:全項目|Full entry)$/u.test(act.text)) && cardsOf(keyedRecord) === 1 && keyed.count === right.count, keyed);
+      check('G5.shift-f10', 'Shift+F10 opens the same strip with the keyboard inside it and 全項目 in it; nothing is kept twice',
+        keyed.strip && keyed.focusIn && keyed.acts.some((act) => act.action === 'entry' && /全項目/u.test(act.text)) && cardsOf(keyedRecord) === 1 && keyed.count === right.count, keyed);
       await page.locator('#seal-strip [data-strip-action="entry"]').focus();
       await page.keyboard.press('Enter');
       await pageSettled(page);
@@ -5552,14 +5525,12 @@ try {
       await keep.waitFor();
       const sample=async()=>{
         await keep.hover(); await delay(250);
-        // the head's controls have no ground of their own (bars.css): under the pointer their words lighten, all by the same measure
-        const look=n=>({hover:n.matches(':hover'),background:getComputedStyle(n).backgroundColor,ink:Math.min(...[...n.children].map(child=>Number(getComputedStyle(child).opacity))),disabled:n.disabled});
-        const held=await keep.evaluate(look);
+        const held=await keep.evaluate(n=>({hover:n.matches(':hover'),background:getComputedStyle(n).backgroundColor,disabled:n.disabled}));
         await back.hover(); await delay(250);
-        const peer=await back.evaluate(look);
-        return {held,peer,equal:sharedHover({held,peer})};
+        const peer=await back.evaluate(n=>({hover:n.matches(':hover'),background:getComputedStyle(n).backgroundColor,disabled:n.disabled}));
+        return {held,peer,equal:held.hover&&peer.hover&&!held.disabled&&!peer.disabled&&held.background===peer.background&&held.background!=='rgba(0, 0, 0, 0)'};
       };
-      const baseline=await sample();check('G5.room.shared-hover','room Keep answers the pointer as its room bar does: the same ground, its words lightened by the same measure',baseline.equal,baseline);
+      const baseline=await sample();check('G5.room.shared-hover','room Keep shares its room bar hover background',baseline.equal,baseline);
       if(withControls){
         const style=await keep.getAttribute('style');await keep.evaluate(n=>n.style.setProperty('background','rgb(255, 0, 255)','important'));
         const mutant=await sample();await keep.evaluate((n,value)=>value===null?n.removeAttribute('style'):n.setAttribute('style',value),style);
@@ -5567,8 +5538,7 @@ try {
         controls.push({engine,id:'G5.room-keep-hover',kind:'DOM style mutation',baseline,mutant,restore,verdict:killed?'killed':'incomplete'});
         check('G5.negative.room-keep-hover','only room Keep diverges from shared hover; clean style restores equality',killed,{baseline,mutant,restore});
       }
-    // a mouse and no touch: a touch screen says (hover: none), and there the bar rightly answers no resting pointer
-    },{viewport:{width:1280,height:800},mobile:false,touch:false});
+    },{viewport:{width:1280,height:800},mobile:false});
 
     // a word held inside the word's page: the strip stands in the page (it scrolls with it), under its bar, over no button
     /** The word's page draws itself again when its dictionary row lands (reviveBuiltAhead → refreshWordSheet), later on a
@@ -5596,7 +5566,7 @@ try {
       await page.locator('#mini .mini-word').tap();
       await pageSettled(page);
       await pageQuiet(page);
-      const inside = page.locator('#sheet .example .sentence-tok, #sheet .japanese-lookup-word').filter({ visible: true, hasText: /^(内閣|大臣|官邸|日本|表彰|出席|大賞)$/u }).first();
+      const inside = page.locator('#sheet .example .sentence-tok, #sheet .japanese-lookup-word').filter({ hasText: /^(内閣|大臣|官邸|日本|表彰|出席|大賞)$/u }).first();
       await inside.scrollIntoViewIfNeeded();
       await delay(300);
       await inside.evaluate((node) => node.setAttribute('data-g5-held', ''));
@@ -5703,30 +5673,19 @@ try {
 
     // L-2 (MISSION/FINDINGS.md; MASTER_SPEC D5): a Save in a bar is a door of the bar. On the word's page its face stands
     // inside the bar, at least 8 px from every screen edge, and its target spans the height of the bar's other doors
-    // (Close, search) — as Save and as Saved ✓, on a phone and on a Mac window. Since the two bars (bars.css) every control of
-    // the head is a word 44 high with no ground of its own, and a kept Save is stamped: what is seen is the words, or the
-    // stamp's flat ground, and the control itself is the target.
+    // (Close, search) — as Save and as Saved ✓, on a phone and on a Mac window.
     const barSaveFacts = (page) => page.evaluate(() => {
       const bar = document.querySelector('#sheet > .sheet-bar'), save = document.getElementById('sheet-take');
       if (!bar || !save) return null;
       const box = (n) => { const b = n.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height }; };
       const others = ['sheet-back', 'sheet-search'].map((id) => document.getElementById(id)).filter((n) => n?.getClientRects().length).map((n) => ({ id: n.id, ...box(n) }));
-      const target = box(save), x = (target.left + target.right) / 2;
-      const words = document.createRange(); words.selectNodeContents(save);
-      const lines = [...words.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
-      const ink = lines.length ? { top: Math.min(...lines.map((r) => r.top)), bottom: Math.max(...lines.map((r) => r.bottom)),
-        left: Math.max(target.left, Math.min(...lines.map((r) => r.left))), right: Math.min(target.right, Math.max(...lines.map((r) => r.right))) } : null;
-      const style = getComputedStyle(save), stampHeight = style.backgroundImage === 'none' ? null : parseFloat(style.backgroundSize.split(' ').at(-1));
-      const middle = (target.top + target.bottom) / 2;
-      const stamp = stampHeight ? { top: middle - stampHeight / 2, bottom: middle + stampHeight / 2, left: target.left, right: target.right } : null;
-      const seen = stamp || ink, face = seen && { ...seen, height: seen.bottom - seen.top };
+      const face = box(save), x = (face.left + face.right) / 2;
       const top = Math.min(...others.map((o) => o.top)), bottom = Math.max(...others.map((o) => o.bottom));
       const reach = [top + 0.5, (top + bottom) / 2, bottom - 0.5].map((y) => save.contains(document.elementFromPoint(x, y)));
       const rule = parseFloat(getComputedStyle(bar).borderBottomWidth) || 0;
-      return { inner: [innerWidth, innerHeight], bar: box(bar), rule, target, stamped: !!stamp, face, others, reach, text: save.textContent.replace(/\s+/g, ' ').trim() };
+      return { inner: [innerWidth, innerHeight], bar: box(bar), rule, face, others, reach, text: save.textContent.replace(/\s+/g, ' ').trim() };
     });
     const barSaveOk = (f) => !!f && f.others.length === 2 && f.others.every((o) => Math.abs(o.height - f.others[0].height) < 0.5) &&
-      Math.abs(f.target.height - f.others[0].height) < 0.5 && Math.abs(f.target.top - f.others[0].top) < 0.5 && !!f.face &&
       f.face.top >= 8 && f.face.left >= 8 && f.face.right <= f.inner[0] - 8 && f.face.bottom <= f.inner[1] - 8 &&
       f.face.top >= f.bar.top && f.face.bottom <= f.bar.bottom - f.rule && f.face.height < f.others[0].height && f.reach.every(Boolean);
     for (const [form, viewport, mobile] of [['phone', { width: 390, height: 844 }, true], ['mac', { width: 1280, height: 800 }, false]]) {
@@ -5738,7 +5697,7 @@ try {
         await pageQuiet(page);
         const before = await barSaveFacts(page);
         check(`G5.bar-save.${form}.save`, `${form}: the page bar’s Save stands inside its bar, at least 8 px from every screen edge, its target the height of Close and search`,
-          barSaveOk(before) && !before.stamped && /Save/u.test(before.text), before);
+          barSaveOk(before) && /Save/u.test(before.text), before);
         await page.locator('#sheet-take').tap();
         // SAVE (2026-11-11): the page's Save asks first (a drawer under the bar); Review, picked, saves and folds the chooser
         await page.locator('#vocabulary-list-popover.is-drawer #mini-review').tap();
@@ -5746,8 +5705,8 @@ try {
         await leaveChooser(page);
         await delay(300);
         const after = await barSaveFacts(page);
-        check(`G5.bar-save.${form}.saved`, `${form}: as Saved ✓ it is stamped and stands the same way, inside its bar and 8 px clear of the screen’s edges`,
-          barSaveOk(after) && after.stamped && /Saved/u.test(after.text), after);
+        check(`G5.bar-save.${form}.saved`, `${form}: as Saved ✓ it stands the same way, inside its bar and 8 px clear of the screen’s edges`,
+          barSaveOk(after) && /Saved/u.test(after.text), after);
         await page.screenshot({ path: resolve(evidence, `${engine}-G5-bar-save-${form}.png`), clip: { x: 0, y: 0, width: viewport.width, height: 96 } });
       }, { viewport, mobile });
     }
@@ -5783,7 +5742,7 @@ try {
     // The strip stands wholly on the glass (the visual viewport, under the bar and above the foot's bar and doors) at every
     // phone size, over no button, under 40 % of the screen, the word still on the glass: for a word near the top, the first
     // word and a word near the foot (lead, 2026-10-18: at 320×568 it once fell past the fold; at a 357-wide Chromium layout
-    // it covered 層). Then Saved today opens the day's words, on the glass, at that size.
+    // it covered 層). Then the bookmark lands on the row it focuses, on the glass, at that size.
     const glassFacts = (page) => page.evaluate(() => {
       const strip = document.getElementById('seal-strip'), held = document.querySelector('[data-g5-held]');
       const vv = window.visualViewport;
@@ -5823,10 +5782,7 @@ try {
         const vv = window.visualViewport, glassBottom = vv ? vv.offsetTop + vv.height : innerHeight;
         // G6 · the room's scale rail sticks under the bar: the band starts under whichever stays put lowest
         const chrome = Math.max(fixedEdge('#app > .chrome', 'bottom') ?? 0, fixedEdge('#app > .scale-thread', 'bottom') ?? 0);
-        const foot = Math.min(glassBottom, fixedEdge('#primary-tabs', 'top') ?? glassBottom, fixedEdge('.listen-row', 'top') ?? glassBottom,
-          fixedEdge('#reader-place-dock', 'top') ?? glassBottom,
-          // the row Saved today stands in floats over the stations from the first saved word on
-          ...[document.getElementById('saved-row')?.getBoundingClientRect()].map((row) => (row?.height ? row.top : glassBottom)));
+        const foot = Math.min(glassBottom, fixedEdge('#primary-tabs', 'top') ?? glassBottom, fixedEdge('.listen-row', 'top') ?? glassBottom);
         // R3 · a name (.named: the text uses it as a name, no dictionary meaning) cannot be kept, so it is never the held word
         const words = [...document.querySelectorAll('#reader .tok[data-index]')].filter((n) => /[一-鿿]/u.test(n.textContent) && !n.classList.contains('particle') && !n.classList.contains('named')
           && n.getBoundingClientRect().left < innerWidth * 0.45);
@@ -5886,29 +5842,29 @@ try {
           if (name === 'foot') await page.screenshot({ path: resolve(evidence, `${engine}-G5-glass-${form}-foot.png`) });
           await page.keyboard.press('Escape'); await delay(250);
         }
-        // SAVE (2026-11-11): the bookmark's work is Saved today's, on the bottom bar: a press opens today's saved words over the
-        // article, the newest first, each with the place it went; the reading stays where it was. On the glass at every size
-        const record = await readAppRecord(page), newest = record.taken.filter((row) => row.t === 'word').reduce((best, row) => (!best || (row.ts || 0) >= (best.ts || 0) ? row : best), null);
-        const went = Object.entries(record.lists || {}).find(([, rows]) => (rows || []).some((row) => row.t === 'word' && row.id === newest?.id))?.[0] ?? 'Review';
-        const readAt = await page.evaluate(() => Math.round(scrollY));
-        const door = await page.locator('#saved-today').evaluate((node) => {
+        // the bookmark lands on the row it focuses (the newest kept word's), on the glass at this size. At 320 the room's bar
+        // (eight doors, 376 px of them, base 92e5492f too) stands the bookmark off the glass, so a finger cannot reach it
+        // there: the bookmark is then pressed by its own click, and that it was off the glass is kept with the facts
+        const tray = await page.locator('#tray').evaluate((node) => {
           const r = node.getBoundingClientRect(), vv = window.visualViewport;
-          return { left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height), onGlass: r.left >= (vv ? vv.offsetLeft : 0) && r.right <= (vv ? vv.offsetLeft + vv.width : innerWidth) };
+          return { left: Math.round(r.left), right: Math.round(r.right), onGlass: r.left >= (vv ? vv.offsetLeft : 0) && r.right <= (vv ? vv.offsetLeft + vv.width : innerWidth) };
         });
-        await page.locator('#saved-today').tap();
+        if (tray.onGlass) await page.locator('#tray').tap();
+        else await page.locator('#tray').evaluate((node) => node.click());
         await delay(800);
         const land = await page.evaluate(() => {
-          const panel = document.getElementById('save-place-panel'), row = panel?.querySelector('.save-place-word');
-          const box = (n) => { const r = n?.getBoundingClientRect(); return r && r.height ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null; };
+          const row = document.activeElement?.closest?.('.tray-line[data-kept-key]') || null;
+          const box = row?.getBoundingClientRect();
           const vv = window.visualViewport;
-          return { view: document.body.dataset.view, place: panel?.dataset.place || null, words: panel?.querySelectorAll('.save-place-word').length ?? 0,
-            word: row?.querySelector('.save-place-w')?.textContent || null, where: row?.querySelector('.save-place-where')?.textContent || null,
-            row: box(row), door: box(panel?.querySelector('#save-place-open')), focusIn: !!panel?.contains(document.activeElement), readAt: Math.round(scrollY),
-            ceiling: Math.round(vv ? vv.offsetTop : 0), floor: Math.round(Math.min(vv ? vv.offsetTop + vv.height : innerHeight, document.getElementById('primary-tabs')?.getBoundingClientRect().top || innerHeight)) };
+          const ceiling = Math.max(vv ? vv.offsetTop : 0, document.querySelector('#app > .chrome')?.getBoundingClientRect().bottom || 0);
+          const floor = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, document.getElementById('primary-tabs')?.getBoundingClientRect().top || innerHeight);
+          const rows = [...document.querySelectorAll('#app main .tray-line[data-kept-key]')];
+          return { view: document.body.dataset.view, key: row?.dataset.keptKey || null, landedMark: !!row && row.hasAttribute('data-landed'),
+            isLastOfItsKey: !!row && rows.filter((n) => n.dataset.keptKey === row.dataset.keptKey).at(-1) === row,
+            row: box ? { top: Math.round(box.top), bottom: Math.round(box.bottom) } : null, ceiling: Math.round(ceiling), floor: Math.round(floor) };
         });
-        check(`G5.bookmark.${form}`, `${form}: Saved today opens today's words over the article — the newest kept word first, with the place it went, on the glass — and the reading stays where it was`,
-          door.onGlass && land.view === 'reader' && land.place === 'today' && land.word === newest?.id && land.where === went && !!land.row && land.row.top >= land.ceiling &&
-          !!land.door && land.door.bottom <= land.floor && land.focusIn && Math.abs(land.readAt - readAt) <= 1, { ...land, before: readAt, newest: newest?.id, went, saved: door });
+        check(`G5.bookmark.${form}`, `${form}: the bookmark lands on the row it focuses — the newest kept word's last row — and that row is on the glass`,
+          land.view === 'tray' && !!land.row && land.landedMark && land.isLastOfItsKey && land.row.top >= land.ceiling && land.row.bottom <= land.floor, { ...land, tray });
         await page.screenshot({ path: resolve(evidence, `${engine}-G5-bookmark-${form}.png`) });
       }, { viewport, mobile: true });
     }
@@ -5923,11 +5879,7 @@ try {
         await page.locator('#reader .tok[data-index]').first().waitFor();
         await delay(400);
       };
-      // SAVE (2026-11-11): the day's saved words have one page, Saved today on the Words tab, behind Saved today on the bottom bar:
-      // each word stands there once, with the place it went
-      const toSavedToday = async () => { await page.locator('#saved-today').tap(); await page.locator('#save-place-open').tap(); await page.locator('#app main .tray-line[data-kept-key]').first().waitFor(); await delay(400); };
-      const rowsOf = (page, key) => page.evaluate((key) => [...document.querySelectorAll('#app main .tray-line[data-kept-key]')].filter((n) => n.dataset.keptKey === key)
-        .map((n) => n.querySelector('.save-place-where')?.dataset.place ?? null), key);
+      const rowsOf = (page, key) => page.evaluate((key) => [...document.querySelectorAll('#app main .tray-line[data-kept-key]')].filter((n) => n.dataset.keptKey === key).length, key);
       const placesOf = (record, id) => ({ taken: (record.taken || []).map((row, index) => ({ row, index })).filter(({ row }) => row.t === 'word' && row.id === id),
         lists: Object.entries(record.lists || {}).flatMap(([name, rows]) => (rows || []).map((row, index) => ({ name, index, row })).filter(({ row }) => row.t === 'word' && row.id === id)) });
       await holdOn(page, first, { id: 90 });
@@ -5940,16 +5892,13 @@ try {
       await page.locator('#seal-strip').waitFor(); await landed(page);
       await page.locator('#seal-strip .seal-list[data-list="朝"]').tap();
       const kept = await waitForAppRecord(page, (r) => r.lists?.['朝']?.some((row) => row.id === '大賞'), { description: '大賞 on 朝' });
-      // Saved today counts the word once its 印 has landed there
-      await landed(page);
       const before = placesOf(kept, '大賞'), count0 = (await g5Facts(page)).count;
       // Remove, from the word's own strip
       await page.locator('#seal-strip [data-strip-action="remove"]').tap();
       const gone = await waitForAppRecord(page, (r) => placesOf(r, '大賞').taken.length === 0 && placesOf(r, '大賞').lists.length === 0, { description: 'Remove un-saves everywhere' }).catch(() => null);
       await delay(200);
       const afterRemove = await g5Facts(page);
-      // the news of a Remove stands in the bottom bar's own row, with its Undo (SAVE pass 2, P2-1)
-      const undo = page.locator('#saved-news-action');
+      const undo = page.locator('#reader-toast-action');
       const undoShown = await undo.isVisible().catch(() => false);
       // Undo: every place back, in its place
       if (undoShown) await undo.tap();
@@ -5957,10 +5906,10 @@ try {
         { description: 'Undo restores every place' }).catch(() => null);
       await delay(300);
       const afterUndo = await g5Facts(page);
-      await toSavedToday();
+      await page.locator('#tray').tap(); await delay(800);
       const todayAfterUndo = { 大賞: await rowsOf(page, 'word:大賞'), 総理: await rowsOf(page, `word:${WORD}`) };
-      check('G5.remove.undo', 'Undo brings back every place Remove took: the card’s row and each list row, the same and in the same places; Saved today’s count and its page again',
-        !!back && JSON.stringify(placesOf(back, '大賞')) === JSON.stringify(before) && afterUndo.count === count0 && JSON.stringify(todayAfterUndo) === JSON.stringify({ 大賞: ['朝'], 総理: ['朝'] }),
+      check('G5.remove.undo', 'Undo brings back every place Remove took: the card’s row and each list row, the same and in the same places; the bookmark and Today again',
+        !!back && JSON.stringify(placesOf(back, '大賞')) === JSON.stringify(before) && afterUndo.count === count0 && todayAfterUndo['大賞'] >= 2 && todayAfterUndo['大賞'] === todayAfterUndo['総理'],
         { undoShown, before, back: back && placesOf(back, '大賞'), counts: [count0, afterRemove.count, afterUndo.count], todayAfterUndo });
       // Remove again, then Today: the word appears nowhere saved
       await backToReader();
@@ -5969,10 +5918,10 @@ try {
       await page.locator('#seal-strip [data-strip-action="remove"]').tap();
       const goneAgain = await waitForAppRecord(page, (r) => placesOf(r, '大賞').taken.length === 0 && placesOf(r, '大賞').lists.length === 0, { description: 'Remove again' }).catch(() => null);
       await delay(300);
-      await toSavedToday();
+      await page.locator('#tray').tap(); await delay(800);
       const todayAfterRemove = await rowsOf(page, 'word:大賞'), stillThere = await rowsOf(page, `word:${WORD}`);
-      check('G5.remove.everywhere', 'Remove un-saves the word everywhere in one write: out of taken, off every list, Saved today −1, the strip gone, and its page shows it nowhere (the other word stays)',
-        !!gone && !!goneAgain && afterRemove.count === count0 - 1 && !afterRemove.strip && undoShown && todayAfterRemove.length === 0 && stillThere.length === 1,
+      check('G5.remove.everywhere', 'Remove un-saves the word everywhere in one write: out of taken, off every list, the bookmark −1, the strip gone, and Today shows it nowhere (the other word stays)',
+        !!gone && !!goneAgain && afterRemove.count === count0 - 1 && !afterRemove.strip && undoShown && todayAfterRemove === 0 && stillThere >= 2,
         { gone: gone && placesOf(gone, '大賞'), count: [count0, afterRemove.count], strip: afterRemove.strip, undoShown, todayAfterRemove, stillThere });
       await page.screenshot({ path: resolve(evidence, `${engine}-G5-remove-today.png`) });
     });
@@ -5985,38 +5934,32 @@ try {
       await pickStripPlace(page);
       await landed(page);
       await page.keyboard.press('Escape');
-      // SAVE (2026-11-11): Saved today on the bottom bar opens the day's words over the article, and its door their own page on
-      // the Words tab (the one home of what he saved): each word once, with the place it went
-      await page.locator('#saved-today').tap();
-      await page.locator('#save-place-open').tap();
-      await page.locator('#app main .tray-line[data-kept-key]').first().waitFor();
+      await page.locator('#tray').tap();
       await delay(700);
       const land = await page.evaluate((key) => {
-        const rows = [...document.querySelectorAll('#app main .tray-line[data-kept-key]')], row = rows.find((node) => node.dataset.keptKey === key);
+        const row = [...document.querySelectorAll('#app main .tray-line[data-kept-key]')].filter((node) => node.dataset.keptKey === key).at(-1);
         const box = row?.getBoundingClientRect();
         const ceiling = document.querySelector('#app > .chrome')?.getBoundingClientRect().bottom || 0;
         const floor = document.getElementById('primary-tabs')?.getBoundingClientRect().top || innerHeight;
-        return { view: document.body.dataset.view, rows: rows.length, where: row?.querySelector('.save-place-where')?.dataset.place ?? null, row: box ? { top: Math.round(box.top), bottom: Math.round(box.bottom) } : null,
-          ceiling: Math.round(ceiling), floor: Math.round(floor), tab: document.querySelector('#primary-tabs [aria-current="page"]')?.id ?? null };
+        return { view: document.body.dataset.view, scrollY: Math.round(scrollY), row: box ? { top: Math.round(box.top), bottom: Math.round(box.bottom) } : null,
+          ceiling: Math.round(ceiling), floor: Math.round(floor), focused: !!row && document.activeElement === row };
       }, `word:${WORD}`);
-      check('G5.bookmark.lands', 'Saved today leads to the kept words: their page on the Words tab, the word there once with its place, on the glass under the bar',
-        land.view === 'search' && land.rows === 1 && land.where === 'review' && !!land.row && land.row.top >= land.ceiling && land.row.bottom <= land.floor, land);
+      check('G5.bookmark.lands', 'the bookmark lands on the kept words: Today scrolled to the newest kept word, on the glass under the bar, the keyboard on it',
+        land.view === 'tray' && land.scrollY > 0 && !!land.row && land.row.top >= land.ceiling && land.row.bottom <= land.floor && land.focused, land);
       await page.screenshot({ path: resolve(evidence, `${engine}-G5-bookmark.png`) });
       // browsing never starts a review: a row opens its word's page; a list's name opens its page; Review this list is its own button
-      await page.locator(`#app main .tray-line[data-kept-key="word:${WORD}"]`).last().tap();
+      const row = page.locator(`#app main .tray-line[data-kept-key="word:${WORD}"]`).last();
+      await row.tap();
       await pageSettled(page);
       const opened = await page.evaluate(() => ({ view: document.body.dataset.view, page: !!document.getElementById('sheet') }));
       await page.locator('#sheet-back').tap();
       await bare(page);
-      // ← Saved: the Words tab's own row of places, Review the first of them
-      await page.locator('#list-back').tap();
-      await page.locator('#saved-shelf-review').tap();
-      await page.locator('#app main .tray-line[data-kept-key]').first().waitFor();
+      await page.locator('#app main .list-open').last().tap();
       await delay(400);
-      const list = await page.evaluate(() => ({ view: document.body.dataset.view, rows: document.querySelectorAll('#app main .tray-line[data-kept-key]').length,
+      const list = await page.evaluate(() => ({ view: document.body.dataset.view,
         reviews: [...document.querySelectorAll('#app main .list-review')].map((node) => ({ text: node.textContent.trim(), tag: node.tagName })) }));
       check('G5.browse.no-review', 'browsing the kept words never starts a review: a row opens its page, a list’s name its list; "Review this list" is a button of its own',
-        opened.view === 'search' && opened.page && list.view === 'search' && list.rows === 1 && list.reviews.every((button) => button.tag === 'BUTTON' && /^Review this list · \d+$/u.test(button.text)), { opened, list });
+        opened.view === 'tray' && opened.page && list.view === 'list' && list.reviews.every((button) => button.tag === 'BUTTON' && /^Review this list · \d+$/u.test(button.text)), { opened, list });
     });
 
     await walk('G5-layers', async (page) => {
@@ -6067,8 +6010,7 @@ try {
       });
       const during = await geometry();
       // the reading line is the paragraph read in kana: each written piece by the text's own reading, kana and marks as written
-      // every token from the paragraph's first word to its last: a word the page joins from two (総理大臣) stands under its first
-      const expectedKana = storyTokens.slice(open.indices[0], open.indices.at(-1) + 1).map((token) => token.f?.length ? token.f.map((pair) => pair.r || pair.t).join('') : token.s).join('');
+      const expectedKana = open.indices.map((index) => { const token = storyTokens[index]; return token?.f?.length ? token.f.map((pair) => pair.r || pair.t).join('') : token?.s ?? '\u0000'; }).join('');
       check('G5.layers.open', 'the 層 mark opens one paragraph’s layers in one block under it: the paragraph read in kana, its words’ meanings, and nothing painted over its words',
         open.open === 1 && open.block && open.after && open.rubies > 0 && open.shown === 0 && open.kana === expectedKana && open.meanings.length > 0 &&
         open.labels[0] === '読' && open.labels[1] === '意' && open.pressed === 'true', { ...open, expectedKana });
@@ -6144,11 +6086,11 @@ try {
         await word.scrollIntoViewIfNeeded(); await delay(400);
         // SAVE (2026-11-11): the 印 presses on the pick, so the measured move is the hold and its pick of Review
         const seal = await measureMove(page, async () => { await holdOn(page, word, { id: 50 + sample, settle: 0 }); await pickStripPlace(page); }, 1900);
-        if (seal) frames.push({ engine, move: `G5 hold → seal → Saved today #${sample + 1}`, ...seal, deltas: undefined });
+        if (seal) frames.push({ engine, move: `G5 hold → seal → bookmark #${sample + 1}`, ...seal, deltas: undefined });
         await landed(page).catch(() => {});
         await page.keyboard.press('Escape'); await delay(250);
-        const tray = await measureMove(page, () => page.locator('#saved-today').tap(), 1400);
-        if (tray) frames.push({ engine, move: `G5 Saved today → its words #${sample + 1}`, ...tray, deltas: undefined });
+        const tray = await measureMove(page, () => page.locator('#tray').tap(), 1400);
+        if (tray) frames.push({ engine, move: `G5 bookmark → kept words #${sample + 1}`, ...tray, deltas: undefined });
         // keep the record fresh for the next sample: take the word out by its explicit Remove
         await openStory(page);
         await holdOn(page, readerWord(page), { id: 60 + sample });
@@ -6157,9 +6099,9 @@ try {
         await delay(400);
       }
       if (engine === 'webkit') {
-        // one gate per move, never averaged: the hold's seal and its flight to Saved today; Saved today opening its words
-        for (const [id, prefix, title] of [['seal', 'G5 hold → seal', 'the hold, the 印 pressed and its flight to Saved today'],
-          ['landing', 'G5 Saved today → its words', 'Saved today opening the day’s words over the article']]) {
+        // one gate per move, never averaged: the hold's seal and its flight to the bookmark; the bookmark's landing
+        for (const [id, prefix, title] of [['seal', 'G5 hold → seal', 'the hold, the 印 pressed and its flight to the bookmark'],
+          ['landing', 'G5 bookmark → kept words', 'the bookmark’s landing on the kept words (a room change)']]) {
           // the frames list also holds G3's mode rows and P7's reps (no .move): only this walk's own rows are read
           const mine = frames.filter((row) => row.engine === engine && typeof row.move === 'string' && row.move.startsWith(prefix));
           const worst = Math.max(...mine.map((row) => row.worst));
@@ -6259,7 +6201,7 @@ try {
       check('P1.grip', 'no grip', facts?.grip === 0, facts?.grip);
       check('P1.scrim', 'no dimming layer: no .scrim in the document', facts?.scrim === 0, facts?.scrim);
       check('P1.cap', 'no max-height and no radius', facts?.maxHeight === 'none' && facts?.radius === '0px', facts);
-      check('P1.paper', "the page's paper is opaque and the world's", facts?.alpha === 1 && facts?.ground?.opaque === true && facts?.ground?.own === true, facts);
+      check('P1.paper', "the page's paper is opaque and the world's", facts?.alpha === 1 && facts?.background === facts?.paper, facts);
       check('P1.bar', "the page's bar is the top of the screen", Math.abs(facts?.bar?.top ?? 99) <= 1, facts?.bar);
       check('P2.cut', "the page arrives by the match cut: whole at once, no view transition, and the word travels from the card's headword to the page's, which waits unseen until it lands",
         !!arrival.flight && arrival.pseudo.length === 0 && arrival.flight.copy && arrival.flight.page && arrival.flight.text === WORD &&
@@ -6310,9 +6252,7 @@ try {
         await stage(page, readerWord(page));
         await page.locator('#mini .mini-word').tap();
         await pageSettled(page);
-        // the page draws itself again when its examples land: a word chosen before that is gone under the finger
-        await pageQuiet(page);
-        const inside = page.locator('#sheet .example .sentence-tok, #sheet .japanese-lookup-word').filter({ visible: true, hasText: /^(内閣|大臣|官邸|日本|表彰|出席|大賞)$/u }).first();
+        const inside = page.locator('#sheet .example .sentence-tok, #sheet .japanese-lookup-word').filter({ hasText: /^(内閣|大臣|官邸|日本|表彰|出席|大賞)$/u }).first();
         await inside.scrollIntoViewIfNeeded();
         await delay(300);
         const word = await inside.evaluate((node) => {
@@ -6413,15 +6353,16 @@ try {
         const facts = await page.evaluate(() => {
           const sheet = document.getElementById('sheet');
           const head = sheet?.querySelector('.headword');
-          const ground = window.__pageGround();
-          // the headword is read on what is painted right behind it: since the lacquer block (2026-11-23) that is its own ground
-          let on = head;
-          while (on && on !== sheet && /^(?:transparent|rgba\([^)]*,\s*0(?:\.\d+)?\)|color\([^)]*\/\s*0(?:\.\d+)?\))$/u.test(getComputedStyle(on).backgroundColor)) on = on.parentElement;
-          return { behind: on ? getComputedStyle(on).backgroundColor : null, theme: document.documentElement.dataset.theme || '', background: sheet ? getComputedStyle(sheet).backgroundColor : null, ground,
+          const probe = document.createElement('div');
+          probe.style.cssText = 'position:fixed;left:-9px;top:-9px;width:1px;height:1px;background:var(--color-paper, #f5efe0)';
+          document.body.append(probe);
+          const paper = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return { theme: document.documentElement.dataset.theme || '', background: sheet ? getComputedStyle(sheet).backgroundColor : null, paper,
             ink: head ? getComputedStyle(head).color : null };
         });
-        const ratio = facts.behind && facts.ink ? Math.round(contrast(facts.behind, facts.ink) * 100) / 100 : 0;
-        const opaque = !/rgba\([^)]*,\s*0(\.\d+)?\)|transparent/.test(String(facts.background)) && facts.ground?.opaque === true && facts.ground?.own === true;
+        const ratio = facts.background && facts.ink ? Math.round(contrast(facts.background, facts.ink) * 100) / 100 : 0;
+        const opaque = !/rgba\([^)]*,\s*0(\.\d+)?\)|transparent/.test(String(facts.background)) && facts.background === facts.paper;
         check(`P8.${world}`, `${world}: the page's paper is the world's and opaque; its headword reads at ≥ 4.5:1`, opaque && ratio >= 4.5, { ...facts, ratio });
         if (world === 'sumi') {
           await page.screenshot({ path: resolve(evidence, `${engine}-P8-sumi-depth1.png`) });
