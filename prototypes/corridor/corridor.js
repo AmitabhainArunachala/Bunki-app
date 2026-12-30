@@ -33948,18 +33948,17 @@ function renderReview(main) {
   // time. No hand-made cards; the schedule is the same one card either way.
   let cloze = null;
   let matches = null;
-  // The question side's control stands only on a face known to stay as drawn (card audio, fix round 1): a face drawn with
-  // the word printed while the sentence it is asked in is still on its way (the saved sentence's article; for a second
-  // repetition, the example search) may be drawn again with the word blanked, and the hidden answer is never spoken.
+  // The question side's control stands only on a face known to stay as drawn. One with the word printed while its
+  // sentence is coming (its saved article; second time, the search) may be drawn again with the word blanked.
   let faceSettled = true;
   if (item.t === 'word') {
     const itemKey = srsKey(item.t, item.id);
-    // warm the bank; if it lands while THIS answer face is up, repaint once
-    // so the reveal never sits on an emptiness the corpus could fill
+    // warm the bank: THIS answer face repaints once, after a press (3 s at most)
     const resolvedAnswer = presented?.answer || savedAnswerFor(item);
     matches = reviewTokenMatcher(item.id, resolvedAnswer);
     if (!(D.exampleDesk?.ready(item.id, null, matches) ?? D.exampleBank?.has(item.id))) {
-      ensureBankExamples(item.id, null, matches).then((entries) => {
+      ensureBankExamples(item.id, null, matches).then(function land(entries, asked = 0) {
+        if (asked < 4 && (typeof pressHeld !== 'undefined' && pressHeld || document.querySelector?.('button:active'))) return afterPressLands(() => land(entries, asked + 1));
         if (entries.length && S.view === 'review' && S.review?.queue[S.review.ix] === item &&
             (S.review.revealed || (S.review.promptItemKey !== itemKey && (S.srs[itemKey]?.reps || 0) % 2 === 1))) {
           render();
