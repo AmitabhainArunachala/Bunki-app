@@ -533,6 +533,14 @@ describe('the kanji Wall over a screen', () => {
       expect(ui.back()).toBe('out of the app');
     }
   });
+
+  it('is closed by the first Back on the old front door too, which has no step of its own', () => {
+    const ui = app('entry');
+    ui.wall(1);
+    ui.settle();
+    expect([ui.back(), ui.wallSteps()]).toEqual(['entry', 0]);
+    expect(ui.back()).toBe('out of the app');
+  });
 });
 
 describe('the Study Room’s own way back', () => {
