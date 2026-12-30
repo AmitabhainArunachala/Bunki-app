@@ -515,6 +515,15 @@ const twoApart = (spots, apart) => {
 
 describe('the word view: one view from every way in, the column view\u2019s type in the map, two layers of depth', () => {
   const live = () => probe && (probe.hardware || process.env.SKY_WALK_ORIGIN);
+  /** without a graphics card the sky does not mount: such a walk is reported as skipped, never as passed */
+  const mustBeLive = (run) => {
+    if (!live()) run.skip('no graphics card here, the sky does not mount');
+  };
+
+  test('the machine says whether it can draw the sky: the walks below run where it can, and are skipped by name where it cannot', () => {
+    expect(probe.renderer).toMatch(/\S/u);
+    expect(typeof probe.hardware).toBe('boolean');
+  });
 
   /* Every way a word is opened in this sky, found in its code (sky-web.js, sky-world.js, star-words.mjs, word-inlay.mjs, night-chart.mjs):
    *   among the stars: a word on a touched star's ring ('sw'), a word that floats ('w' with nothing open), a word beside the open word ('vw'),
@@ -522,12 +531,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
    *   the app's door and its search (window.__SKY__.open); the street and the wall (window.__SKY__.openWord); a word tapped in another order
    *     (form, sound, radicals, texts, all), or inside a map; the keyboard's reach list (Tab, then Enter).
    * Each is driven as it is reached (a real click where one lands on it; else the very call the click makes) and each must give the same view. */
-  test('entries: the same word from every way in shows the same view (the map, its characters and its type), never the column view', async () => {
-    if (!live()) {
-      console.log('entries: no graphics card here, the sky does not mount; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'split') return;
+  test('entries: the same word from every way in shows the same view (the map, its characters and its type), never the column view', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'split') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page } = await sky();
     try {
       /* 1 among the stars: the largest star near the middle, clicked; then the first word on its ring, clicked */
@@ -669,12 +675,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 150000);
 
-  test('type: every fanned word carries its reading and its meaning; the open word its reading over each kanji, its level, how it is made (言語, 生活)', async () => {
-    if (!live()) {
-      console.log('type: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'gloss') return;
+  test('type: every fanned word carries its reading and its meaning; the open word its reading over each kanji, its level, how it is made (言語, 生活)', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'gloss') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page } = await sky();
     try {
       for (const word of ['言語', '生活']) {
@@ -700,12 +703,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 120000);
 
-  test('depth: nearer unfolds every word of each kanji and brings the meanings up; Escape and the wheel fold them away; on glass too; an unfolded word opens from where it stood', async () => {
-    if (!live()) {
-      console.log('depth: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'unfold') return;
+  test('depth: nearer unfolds every word of each kanji and brings the meanings up; Escape and the wheel fold them away; on glass too; an unfolded word opens from where it stood', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'unfold') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client } = await sky();
     try {
       await openByDoor(page, '生活');
@@ -926,12 +926,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     ['1728 x 1117', MAC, false],
     ['390 x 844', PHONE, true],
   ]) {
-    test(`overlap: no writing of the view over other writing at ${name}, at rest and nearer (言語, 会社)`, async () => {
-      if (!live()) {
-        console.log('overlap: no graphics card here; walk skipped');
-        return;
-      }
-      if (PLANT && PLANT !== 'overlap') return;
+    test(`overlap: no writing of the view over other writing at ${name}, at rest and nearer (言語, 会社)`, async (run) => {
+      mustBeLive(run);
+      if (PLANT && PLANT !== 'overlap') run.skip(`fault planted elsewhere: ${PLANT}`);
       const { ctx, page, client } = await sky({ size, touch });
       try {
         for (const word of ['言語', '会社']) {
@@ -1000,12 +997,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }, 150000);
   }
 
-  test('behind: no writing of the sky and no figure behind an open word, at 1728 x 1117 and 390 x 844 (言語, 生活); closed, the sky writes again', async () => {
-    if (!live()) {
-      console.log('behind: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'ghost') return;
+  test('behind: no writing of the sky and no figure behind an open word, at 1728 x 1117 and 390 x 844 (言語, 生活); closed, the sky writes again', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'ghost') run.skip(`fault planted elsewhere: ${PLANT}`);
     const none = { kanji: 0, words: 0, kana: 0, names: 0, figures: 0 };
     for (const [name, size, touch] of [
       ['1728 x 1117', MAC, false],
@@ -1045,12 +1039,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
       }
     }
   }, 150000);
-  test('back: one clean click on the empty sky goes back one layer, as Escape does, to the view as he left it; writing stays; a double click is one step; a tap on glass too', async () => {
-    if (!live()) {
-      console.log('back: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'click') return;
+  test('back: one clean click on the empty sky goes back one layer, as Escape does, to the view as he left it; writing stays; a double click is one step; a tap on glass too', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'click') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client, errors } = await sky();
     try {
       const before = await where(page);
@@ -1201,12 +1192,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 180000);
 
-  test('held: a drag, a trackpad stroke, a pinch or the wheel that ends over the empty sky closes nothing, at rest or nearer; on glass neither', async () => {
-    if (!live()) {
-      console.log('held: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'drag') return;
+  test('held: a drag, a trackpad stroke, a pinch or the wheel that ends over the empty sky closes nothing, at rest or nearer; on glass neither', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'drag') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client, errors } = await sky();
     try {
       await openByDoor(page, '言語');
@@ -1341,12 +1329,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     await page.mouse.click(q.x, q.y);
   };
 
-  test('return: a word the sky\u2019s search opened goes back at one step to the view from before the search (the eye, its width and turn, the touched star; a word open before, as near)', async () => {
-    if (!live()) {
-      console.log('return: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'ret') return;
+  test('return: a word the sky\u2019s search opened goes back at one step to the view from before the search (the eye, its width and turn, the touched star; a word open before, as near)', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'ret') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client, errors } = await sky();
     try {
       /* a star touched (neither of 言語's kanji), so the view before the search is not the sky at rest */
@@ -1424,12 +1409,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 150000);
 
-  test('trail: an earlier step of the trail comes back as he left it, a word as near and where it stood, a whole family with its zoom', async () => {
-    if (!live()) {
-      console.log('trail: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'trail') return;
+  test('trail: an earlier step of the trail comes back as he left it, a word as near and where it stood, a whole family with its zoom', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'trail') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client, errors } = await sky();
     const crumb = (label) =>
       w(
@@ -1562,12 +1544,10 @@ describe('the word view: one view from every way in, the column view\u2019s type
   const fontsIn = (page) =>
     page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 700))));
 
-  test('fork: a character of 言語 opens both its families at N2 (step 2); 伝言 opens step 3, its sound changing in gold; the empty sky closes one step at a time, to the view as it was', async () => {
-    if (!live()) {
-      console.log('fork: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && !['merge', 'leap', 'unlabel'].includes(PLANT)) return;
+  test('fork: a character of 言語 opens both its families at N2 (step 2); 伝言 opens step 3, its sound changing in gold; the empty sky closes one step at a time, to the view as it was', async (run) => {
+    mustBeLive(run);
+    if (PLANT && !['merge', 'leap', 'unlabel'].includes(PLANT))
+      run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, errors } = await sky({ level: 'N2' });
     try {
       await openByDoor(page, '言語');
@@ -1763,12 +1743,10 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 150000);
 
-  test('fork on glass: at 390 x 844 by touch, three rows a side, nothing wider than the screen; a tap on the empty sky goes back one step each time', async () => {
-    if (!live()) {
-      console.log('fork on glass: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && !['leap', 'unlabel'].includes(PLANT)) return;
+  test('fork on glass: at 390 x 844 by touch, three rows a side, nothing wider than the screen; a tap on the empty sky goes back one step each time', async (run) => {
+    mustBeLive(run);
+    if (PLANT && !['leap', 'unlabel'].includes(PLANT))
+      run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, client, errors } = await sky({ size: PHONE, touch: true, level: 'N2' });
     const tap = async (q) => {
       await client.send('Input.dispatchTouchEvent', {
@@ -1913,12 +1891,10 @@ describe('the word view: one view from every way in, the column view\u2019s type
     return g;
   };
 
-  test('fit: steps 2 and 3 inside the app\u2019s own bars at 390 x 844, 844 x 390 and 320 x 690; nothing over anything; the street button docked and given back; 伝言 in the 言 preview; the sound line; 44 px; one pool counted', async () => {
-    if (!live()) {
-      console.log('fit: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && !['fit', 'dock', 'undock', 'slot', 'ruby', 'hit', 'count'].includes(PLANT)) return;
+  test('fit: steps 2 and 3 inside the app\u2019s own bars at 390 x 844, 844 x 390 and 320 x 690; nothing over anything; the street button docked and given back; 伝言 in the 言 preview; the sound line; 44 px; one pool counted', async (run) => {
+    mustBeLive(run);
+    if (PLANT && !['fit', 'dock', 'undock', 'slot', 'ruby', 'hit', 'count'].includes(PLANT))
+      run.skip(`fault planted elsewhere: ${PLANT}`);
     for (const [name, size] of [
       ['390 x 844', PHONE],
       ['844 x 390', { width: 844, height: 390 }],
@@ -2158,12 +2134,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     );
   const depthNow = (page) => w(page, 'return W.web.deep().depth;');
 
-  test('entry: step 1 from the search at 844 x 390, 320 x 690, 390 x 844 and 1728 x 1117, at N2: nothing over anything; every word shown whole; the two totals short and apart; the level said once', async () => {
-    if (!live()) {
-      console.log('entry: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'entry') return;
+  test('entry: step 1 from the search at 844 x 390, 320 x 690, 390 x 844 and 1728 x 1117, at N2: nothing over anything; every word shown whole; the two totals short and apart; the level said once', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'entry') run.skip(`fault planted elsewhere: ${PLANT}`);
     for (const [name, size, touch] of [
       ['844 x 390', { width: 844, height: 390 }, true],
       ['320 x 690', { width: 320, height: 690 }, true],
@@ -2220,12 +2193,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 300000);
 
-  test('go: at 1728 x 1117, at N2, both branches inside the app\u2019s bars at rest and scrolled to the end; on the 語 branch, with 語る, both ways out on the screen above the tab bar at rest, the character still, and each way out answers', async () => {
-    if (!live()) {
-      console.log('go: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'go') return;
+  test('go: at 1728 x 1117, at N2, both branches inside the app\u2019s bars at rest and scrolled to the end; on the 語 branch, with 語る, both ways out on the screen above the tab bar at rest, the character still, and each way out answers', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'go') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, errors } = await sky({ size: MAC, level: 'N2' });
     const press = async (q) => {
       await page.mouse.click(q.x, q.y);
@@ -2319,12 +2289,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 200000);
 
-  test('level: at N5 every word offered at step 1 and step 2 is N5 or easier, the headword the learner chose apart (言語 from the search, at 1728 x 1117 and 390 x 844)', async () => {
-    if (!live()) {
-      console.log('level: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'level') return;
+  test('level: at N5 every word offered at step 1 and step 2 is N5 or easier, the headword the learner chose apart (言語 from the search, at 1728 x 1117 and 390 x 844)', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'level') run.skip(`fault planted elsewhere: ${PLANT}`);
     for (const [name, size, touch] of [
       ['1728 x 1117', MAC, false],
       ['390 x 844', PHONE, true],
@@ -2368,12 +2335,9 @@ describe('the word view: one view from every way in, the column view\u2019s type
     }
   }, 200000);
 
-  test('edge: at 844 x 390 by touch, a tap 9 px outside a head of step 2, where the sky is empty, goes back one step and opens nothing; so does the tap the review traced at (60, 128); a clear patch of 54 px stays for going back', async () => {
-    if (!live()) {
-      console.log('edge: no graphics card here; walk skipped');
-      return;
-    }
-    if (PLANT && PLANT !== 'edge') return;
+  test('edge: at 844 x 390 by touch, a tap 9 px outside a head of step 2, where the sky is empty, goes back one step and opens nothing; so does the tap the review traced at (60, 128); a clear patch of 54 px stays for going back', async (run) => {
+    mustBeLive(run);
+    if (PLANT && PLANT !== 'edge') run.skip(`fault planted elsewhere: ${PLANT}`);
     const { ctx, page, errors } = await sky({
       size: { width: 844, height: 390 },
       touch: true,
