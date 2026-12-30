@@ -57,12 +57,14 @@ export function judgeLanding(t, number) {
   /** What was there when the change landed; on a change that has not landed, all there is. */
   const inTime = (when) => !pull.merged_at || Date.parse(when) <= Date.parse(pull.merged_at);
 
-  const runs = checkRuns(t, head);
+  // a job that turned green only after the landing says nothing about what landed
+  const runs = checkRuns(t, head, pull.merged_at);
+  const when = pull.merged_at ? ' at the landing' : '';
   const core = said(runs.get(REQUIRED));
-  if (core !== 'success') problems.push(`"${REQUIRED}" is ${core} on ${head.slice(0, 9)}`);
-  for (const [name, run] of runs)
-    if (/^ready to show/u.test(name) && said(run) !== 'success')
-      problems.push(`"${name}" is ${said(run)}`);
+  if (core !== 'success') problems.push(`"${REQUIRED}" is ${core} on ${head.slice(0, 9)}${when}`);
+  for (const name of checkRuns(t, head).keys())
+    if (/^ready to show/u.test(name) && said(runs.get(name)) !== 'success')
+      problems.push(`"${name}" is ${said(runs.get(name))}${when}`);
 
   const talk = pages(t, `{repo}/issues/${number}/comments`);
   const states = talk
