@@ -1,7 +1,9 @@
 /** R03, R04, L03: the writing studio of the kanji Wall. */
-const studio = (ch, answer) => async (page, lib) => {
-  await lib.openMenu(page).catch(() => {});
+const studio = (ch, answer) => async (page) => {
+  // the studio lies inside the Wall, so the Wall is opened first
   await page.waitForFunction(() => window.__BUNKI_POSTER__, null, { timeout: 60_000 });
+  await page.evaluate(() => window.__BUNKI_POSTER__.open());
+  await page.locator('#bunki-poster-root [data-el="search"]').waitFor({ state: 'visible' });
   await page.evaluate((one) => window.__BUNKI_POSTER__.openPractice(one), ch);
   const room = page.locator('.kp-at-overlay');
   await room.waitFor({ state: 'visible' });

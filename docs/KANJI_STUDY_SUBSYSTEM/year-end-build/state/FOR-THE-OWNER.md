@@ -70,3 +70,5 @@ None yet.
   - On a very slow line the words "Opening the Kanji Wall…" go away after some seconds while the Wall is still on its way.
   - Three test programs that the required check will run now compare exact numbers of dictionary senses (91,024 and 976) and four files of
     example sentences. Honest work on the dictionary will have to change these numbers with it. They were so before; only nobody ran them.
+- 30 December, 10:48 UTC. The list of 1級 in the writing studio (2,497 kanji) now opens in about half a second instead of up to 1.1. The change
+  that made the list so long also carries this repair.

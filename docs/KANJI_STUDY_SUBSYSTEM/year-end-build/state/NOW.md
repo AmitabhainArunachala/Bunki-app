@@ -1,24 +1,26 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 10:36 UTC (19:36 Japan time). This page is rewritten every round.
+Written 30 December 2026, 10:49 UTC (19:49 Japan time). This page is rewritten every round.
 
 - **Score on `next`:** 2 of 55 in this run, 2 of 66 in all (G01 and E04, true from the start). Nothing of this run has landed yet. When 392
   lands it should be 4 (G02 and P02 come with it); that is measured then, not assumed.
 - **`next`:** bb937c78e (361 landed at 10:20 UTC). Other sessions' changes on their way: 391 (the `#tray` fault, about 11:00), 388 (one backup),
   389 (repairs after the join, not before 12:00).
 - **At the gate:** 392, `claude/kanji-scoreboard-2`, final commit 32c351ff0, ready since 10:28. It took the place of 390, which had used its one
-  repair push. When it is green and both robots have read it: number and commit to the coordinator.
+  repair push. Codex and Devin have read it, every finding is answered. When it is green: number and commit to the coordinator. **391 has to land
+  before it, and as one commit**, or the papers of this build conflict and two of them vanish (LOG, 10:43). The coordinator knows.
 - **Next at the gate, alone:** `claude/kanji-wall-door` 43a1ee348 (D01, R16), read, its loop running a second time. It waits for 392 and 391, then takes
   in `next` and goes up.
 - **Then two lanes, one change of each at the gate:**
-  1. The chain that touches the old main file, each on top of the one before: `claude/kanji-waiting` 1b05ab7a2 (V01–V03, read) →
-     `claude/kanji-review-card` c679cfb56 (R12a–c, read) → `claude/kanji-learn-row` 6a9871e15 (D02, R10a, R10b, read; one sentence to repair) →
-     `claude/kanji-page-doors` 380c5a24e (D03, not read) → `claude/kanji-page-forms` (R06, R09, loop running at its builder) → W01–W03.
+  1. The chain that touches the old main file, each on top of the one before: `claude/kanji-waiting` 8b2f3e083 (V01–V03, read) →
+     `claude/kanji-review-card` 8565ce767 (R12a–c, read) → `claude/kanji-learn-row` 6a9871e15 (D02, R10a, R10b, read; one sentence to repair) →
+     `claude/kanji-page-doors` 380c5a24e (D03, read; the page under the Wall has to learn what was done on the Wall) → `claude/kanji-page-forms` (R06, R09, loop running at its builder) → W01–W03.
   2. The independent ones: `claude/kanji-true-numbers` f8ef3ebcd (R07, R11: **read and its loop green, first to go**) ·
-     `claude/kanji-studio-true` 9137fc3fe (R03, R04, L03: read; loop green but for one paper row, repaired since) · `claude/kanji-first-screen` 3aeac53c0 (R18, D04:
+     `claude/kanji-studio-true` c99e31442 (R03, R04, L03: read; loop green but for one paper row, repaired since; its long list opens twice as fast) · `claude/kanji-first-screen` 3aeac53c0 (R18, D04:
      read; loop due) · `claude/kanji-scripts-run` c4f824b68 (T01, T02, T04: read; loop running) → `claude/kanji-failing-scripts` 58f469654 (T03: read; loop due) ·
      `claude/kanji-drill-truth` 73867695a (R05a, R05b: read; loop due) · `claude/kanji-papers` abce11943 (P01, L04: read; stands on the wall door) ·
-     `claude/kanji-wall-phone` a4579515a (R13) → `claude/kanji-wall-japanese` 74da3e2a2 (R14), both not read, on top of drill, studio and wall door · L02 to come.
+     `claude/kanji-wall-phone` 3b54f0450 (R13, being read) → `claude/kanji-wall-japanese` 35e7c7d55 (R14, not read), on top of drill, studio and wall door · L02 to come ·
+     `claude/kanji-landing-check` ae6b94640, a change of the checks alone (G04 asks for a written answer to each finding).
 - **Holder of `prototypes/corridor/corridor.js`:** builder 2.
 - **Parked:** L01 waits for the owner's own yes in the run's conversation (question 1 in `FOR-THE-OWNER.md`). A draft may be built.
 

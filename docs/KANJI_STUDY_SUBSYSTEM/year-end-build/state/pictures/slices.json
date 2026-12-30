@@ -17,7 +17,8 @@
         "name": "D01-wall-en",
         "says": "The Wall over Learn"
       }
-    ]
+    ],
+    "short": "The Wall in every menu"
   },
   {
     "folder": "V",
@@ -41,7 +42,8 @@
         "name": "V-end-ja",
         "says": "The same in Japanese"
       }
-    ]
+    ],
+    "short": "Waiting kanji on Today"
   },
   {
     "folder": "R12",
@@ -65,7 +67,8 @@
         "name": "R12-timed-en",
         "says": "In a timed sitting"
       }
-    ]
+    ],
+    "short": "The review card"
   },
   {
     "folder": "D04",
@@ -81,7 +84,8 @@
         "name": "D04-first-screen-ja",
         "says": "In Japanese"
       }
-    ]
+    ],
+    "short": "The first screen"
   },
   {
     "folder": "R07-R11",
@@ -101,7 +105,8 @@
         "name": "R11-craft-en",
         "says": "What the practice inside 海 announces"
       }
-    ]
+    ],
+    "short": "True numbers"
   },
   {
     "folder": "R03-R04-L03",
@@ -121,7 +126,8 @@
         "name": "studio-hon-en",
         "says": "ほん as the answer for ～本"
       }
-    ]
+    ],
+    "short": "The writing studio"
   },
   {
     "folder": "R05",
@@ -145,6 +151,7 @@
         "name": "R05-end-ja",
         "says": "The same in Japanese"
       }
-    ]
+    ],
+    "short": "The reading drill"
   }
 ]
