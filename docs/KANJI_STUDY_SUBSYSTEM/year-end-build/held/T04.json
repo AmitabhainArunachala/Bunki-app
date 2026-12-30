@@ -1,0 +1,8 @@
+{
+  "row": "T04",
+  "surface": "No screen of its own: the two programs that guard the quests a learner starts from a word in the kanji course, 26 cases on the pages and 23 on the record.",
+  "data": "The app's own source of the checkout and the modules of the built site (its folder modules/).",
+  "action": "Nothing new to do. A change that calls a quest done before it is saved, loses one or offers the wrong one can no longer land.",
+  "record": "Nothing is written into a study record; both programs keep invented learners in memory only.",
+  "test": "prototypes/corridor/tools/verify-m4-quests.mjs and prototypes/corridor/tools/verify-m4-quest-adapter.mjs, both started by tools/corridor-verifier-contracts.test.mjs"
+}
