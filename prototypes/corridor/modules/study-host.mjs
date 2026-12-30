@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
+import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, articleEnglish, bi, cardRecall, deckSummaries, el, enhanceJapaneseProse, ensureArticle, ensureArticleEnglish, fetchData, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { appendJapaneseLookup, lookup, wordExamples } from './dictionary.mjs';
@@ -567,6 +567,103 @@ function reviewBack(item) {
     }
   }
   return { reading: '', senses: [tx('まだ何もありません。', 'Nothing here yet.')], unrecorded: true };
+}
+
+/** Must M11: the back carries the English of the whole front. The example bank's sentences hold their own; an
+ * article's comes from the article's own English, fetched once when a back first shows it. */
+function appendReviewEnglish(face, example) {
+  const line = el('p', 'review-english reveal r-1');
+  line.lang = 'en';
+  const p = example.passage && example.passage !== 'bank' ? D.passages.find((row) => row.id === example.passage) : null;
+  const english = () => example.en || (p && Number.isInteger(example.start) ? articleEnglish(p, example.start, example.tokens.length) : '');
+  line.textContent = english();
+  line.hidden = !line.textContent;
+  face.append(line);
+  if (!line.hidden || !p?.file) return;
+  let again = null;
+  const load = async () => {
+    await ensureArticleEnglish(p);
+    if (!line.isConnected) return;
+    if (p.englishMissed && !p.englishAbsent && !p.english) {
+      // the connection dropped: the back says so and asks again on a press, as the word pages do
+      if (again) again.textContent = tx('英訳を読み込めませんでした。もう一度', 'English didn’t load. Try again');
+      else {
+        again = el('button', 'dictionary-retry english-retry', tx('英訳をもう一度読み込む', 'Retry English'));
+        again.type = 'button';
+        again.lang = bi() ? 'en' : 'ja';
+        again.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (again.getAttribute('aria-disabled') === 'true') return;
+          again.setAttribute('aria-disabled', 'true');
+          again.textContent = tx('英訳を読み込み中…', 'Loading English…');
+          void load();
+        });
+        line.append(again);
+      }
+      again.removeAttribute('aria-disabled');
+      line.hidden = false;
+      return;
+    }
+    const pressed = again && document.activeElement === again;
+    line.textContent = english() || (again ? tx('この文には英訳がありません。', 'No English is available for this sentence.') : '');
+    line.hidden = !line.textContent;
+    // focus left on the body would let the next Enter grade the card
+    if (pressed) { line.tabIndex = -1; line.focus({ preventScroll: true }); }
+  };
+  void load();
+}
+
+/** Must M11: a saved word's Japanese definition and explanation, from the words the decks define
+ * (decks/word-notes.json). Asked for once, when the first back shows; a word no deck defines shows neither. */
+let deckWordNotes = null;
+function ensureDeckWordNotes() {
+  if (window.__CORRIDOR_BUNDLE__ || window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(null);
+  return (deckWordNotes ||= fetchData('decks/word-notes.json')
+    .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+    .then((file) => new Map(file.rows.map(([word, reading, defJa, note]) => [`${word}|${reading}`, { defJa, note }])))
+    .catch(() => { deckWordNotes = null; return null; }));
+}
+/** An explanation is English when two Latin words stand side by side in it, wherever its Japanese examples stand
+ * ("Used as 一向に with a negative verb"); 「x座標」 inside a Japanese one is no English. */
+const noteLanguage = (note) => (/[A-Za-z]{2,}[^ぁ-んァ-ヶ一-龠]{0,3}\s+[A-Za-z]{2,}/u.test(note) ? 'en' : 'ja');
+function appendReviewNotes(face, item, reading) {
+  const box = el('div', 'review-notes reveal r-2');
+  box.hidden = true;
+  face.append(box);
+  void ensureDeckWordNotes().then((notes) => {
+    const row = notes?.get(`${item.id}|${reading || ''}`);
+    if (!row || !box.isConnected) return;
+    if (row.defJa) { const line = el('p', 'review-def-ja', row.defJa); line.lang = 'ja'; box.append(line); }
+    if (row.note) { const line = el('p', 'review-note', row.note); line.lang = noteLanguage(row.note); box.append(line); }
+    box.hidden = !box.childNodes.length;
+    // later than the room's own pass: until these words are doors too, a tap on one near the card's edge is an answer
+    enhanceJapaneseProse(box);
+  });
+}
+/** Must M11 on the cards that aren't words. A saved sentence turns over with the article's own English for it, once the
+ * article shows that it still says that sentence there. A grammar point adds the definition the face doesn't show (its
+ * first sense is in the language of the screen) and its explanation. A saved kanji has neither text in our data yet. */
+function appendSavedNotes(face, item, practice) {
+  if (item.t === 'sentence') {
+    const context = practice?.selectSentencePractice(S.sentencePractice, item.id)?.context;
+    const p = context?.sourceKind === 'bundled-passage' ? D.passages.find((row) => row.id === context.sourceId) : null;
+    if (!p) return;
+    const box = el('div', 'review-saved-english');
+    face.append(box);
+    void ensureArticle(p).then(() => {
+      const tokens = p.tokens?.slice(context.start, context.end);
+      if (box.isConnected && tokens?.map((token) => token.s).join('') === context.quote)
+        appendReviewEnglish(box, { passage: p.id, start: context.start, tokens });
+    }).catch(() => {}); // offline without the article: the back stands as it did
+    return;
+  }
+  const g = item.t === 'grammar' ? GRAMMARS().find((row) => row.id === item.id) : null;
+  if (!g) return;
+  const box = el('div', 'review-notes reveal r-2');
+  const other = bi() ? g.mJa : g.mJa && g.mEn;
+  if (other) { const line = el('p', bi() ? 'review-def-ja' : 'review-english', other); line.lang = bi() ? 'ja' : 'en'; box.append(line); }
+  if (g.note) { const line = el('p', 'review-note', g.note); line.lang = noteLanguage(g.note); box.append(line); }
+  if (box.childNodes.length) face.append(box);
 }
 
 function srsCardKind(item) {
@@ -1326,4 +1423,4 @@ function renderDeckTable(main, today) {
   }
   main.append(table);
 }
-export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, appendReviewEnglish, appendReviewNotes, appendSavedNotes, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };

@@ -564,4 +564,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
   },
+  {
+    id: 'saved-backs',
+    ja: '保存した文法と文のカードも、裏に全部',
+    en: 'Saved grammar and sentences answer in full',
+    lineJa: '文法の一覧から「〜によると」を開いて保存してみてください。復習で裏返すと、日本語と英語の両方の意味と説明が出ます。記事から保存した文は、裏にその文の英語が出ます。',
+    lineEn: 'Open 〜によると in the grammar list and save it. When it comes up in Review, the back gives its meaning in Japanese and English, and an explanation. A sentence saved from an article now shows its English on the back too.',
+    go: '?room=search&pl=saved-backs',
+    arrive: { press: '#words-grammar' },
+    land: { see: 'main [data-glevel][aria-pressed="true"]' },
+  },
 ]);
