@@ -340,6 +340,28 @@ async function opens(page, word, { said = dict[word].r, entry = false } = {}) {
       if (shots) await page.screenshot({ path: join(shots, `tapped-${word}.png`) });
     }
     assert.deepEqual(await lesson(), before, `the lesson moves when ${word} is tapped`);
+    // the English is read on the card's paper in the card's own ink, by day and by night, and lies over nothing
+    const english = await page.evaluate((where) => {
+      const text = document.querySelector('.cause-room .tok-en-text');
+      if (!text) return null;
+      const face = document.querySelector('.cause-room .review-face');
+      const own = document.querySelector(where).closest('.review-face > *');
+      const box = text.getBoundingClientRect();
+      const under = [...face.children].filter((n) => {
+        const b = n.getBoundingClientRect();
+        return n !== own && b.height && b.top < box.bottom - 1 && b.bottom > box.top + 1;
+      });
+      const root = document.documentElement;
+      const was = root.getAttribute('data-theme');
+      const inks = ['', 'yoru', 'nami'].map((look) => {
+        root.setAttribute('data-theme', look);
+        return getComputedStyle(text).color === getComputedStyle(face).color;
+      });
+      if (was === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', was);
+      return { covers: under.map((n) => n.className), inks };
+    }, at);
+    if (english) assert.deepEqual(english, { covers: [], inks: [true, true, true] });
   }
   await page.waitForSelector('#mini .mini-word');
   assert.ok((await page.locator('#mini .mini-word').first().textContent()).includes(word));
