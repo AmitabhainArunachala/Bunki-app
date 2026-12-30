@@ -4,6 +4,7 @@
 // Row D01 of the kanji scoreboard says that the row stands in every menu; these are the promises around it.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openWall as openDoor } from '../prototypes/corridor/modules/kanji-doors.mjs';
+import { readAppRecord } from '../prototypes/corridor/tools/record-test-support.mjs';
 import { startRoom } from '../scripts/prototype/kanji-checks/lib.mjs';
 import { learner } from '../scripts/prototype/kanji-checks/learner.mjs';
 import { siteOf } from '../scripts/prototype/kanji-scoreboard.mjs';
@@ -240,6 +241,32 @@ describe('the kanji Wall over a screen of Bunki', () => {
     60_000,
   );
 
+  it('a kanji put into Review on it counts in the room below, by either way out', async () => {
+    const waiting = (page, says) =>
+      until(page, (line) => document.querySelector('main').innerText.includes(line), says);
+    for (const out of [
+      (page) => phoneBack(page),
+      (page) => page.locator('#tab-learn').tap(), // the tab it stands over: the room itself does not change
+    ]) {
+      const { page } = await open({ go: '?room=dojo', record: learner({ due: '音' }) });
+      await waiting(page, '1 card waiting');
+      await page.evaluate(() => scrollTo(0, 120));
+      await openWall(page);
+      await page.evaluate(() => window.__BUNKI_POSTER__.showDetail('海'));
+      await page.locator('#bunki-poster-root [data-act="start-review"]').tap();
+      await vi.waitFor(
+        async () => expect((await readAppRecord(page)).taken.map((one) => one.id)).toContain('海'),
+        { timeout: 15_000 },
+      );
+      await page.locator('#bunki-poster-root [data-act="close-detail"]').tap();
+      await out(page);
+      await wall(page, false);
+      await waiting(page, '2 cards waiting');
+      expect(await place(page)).toMatchObject({ view: 'dojo', page: false, top: 120 });
+      await page.context().close();
+    }
+  }, 60_000);
+
   it('a press on the tab it stands over leaves it', async () => {
     const { page } = await open({ go: '?room=dojo' });
     await openWall(page);
@@ -273,6 +300,44 @@ describe('the kanji Wall over a screen of Bunki', () => {
     expect(await grades.count()).toBe(4); // the same card still waits for its answer
     await page.keyboard.press('3'); // in sight again, it hears the key
     await page.locator('#reveal').waitFor();
+    await page.context().close();
+  }, 60_000);
+
+  it('the keyboard reaches nothing that lies under it, and finds its way back to it afterwards', async () => {
+    const { page } = await open({ go: '?room=tray', record: learner({ due: '音海' }) });
+    await page.locator('#review-start').tap();
+    await page.locator('#reveal').tap();
+    await page.locator('.zen-more').tap();
+    await page.locator('#review-full-entry').tap();
+    await page.locator('#sheet').waitFor();
+    await openWall(page);
+    const { srs } = await readAppRecord(page);
+    /** Where the keyboard stands, when that is in the page and not in the Wall or on the tabs. */
+    const under = () =>
+      page.evaluate(() => {
+        const at = document.activeElement;
+        return at.closest('#app') && !at.closest('#primary-tabs') ? at.className || at.id : '';
+      });
+    // One step back from the way out of the Wall stood "Easy", the last grade of the covered card. The second time round
+    // the app has drawn its page anew under the open Wall.
+    for (const drawnAgain of [false, true]) {
+      if (drawnAgain) {
+        // the page's own code, read as text: the runner of the tests would rewrite an import that stands in a function
+        await page.evaluate(
+          `import(document.querySelector('script[type="module"][src*="corridor.js"]').src).then((app) => app.render())`,
+        );
+        await page.locator('#bunki-poster-root [data-act="close"]').focus();
+      }
+      for (let step = 0; step < 6; step += 1) {
+        await page.keyboard.press('Shift+Tab');
+        expect(await under()).toBe('');
+      }
+    }
+    await phoneBack(page);
+    await wall(page, false);
+    expect((await readAppRecord(page)).srs).toEqual(srs);
+    await page.locator('.grade-row .grade').first().focus();
+    expect(await under()).toMatch(/grade/u); // in sight again, it can be reached again
     await page.context().close();
   }, 60_000);
 });

@@ -6578,10 +6578,9 @@ function canWalkBack() {
   // armed while one is open, or Back would leave the app instead of it
   if (worldPickerEls || S.navOpen) return true;
   if (S.strokes || S.stack.length) return true;
-  if (S.view === 'drift') return S.driftDepth > 0 || !!document.querySelector('dialog[open], html[data-poster-open]');
-  if (S.view === 'entry') return false;
-  if (S.view === 'shelf') return true;
-  return true; // every inner room walks back somewhere
+  if (document.querySelector('html[data-poster-open]')) return true;
+  if (S.view === 'drift') return S.driftDepth > 0 || !!document.querySelector('dialog[open]');
+  return S.view !== 'entry'; // every inner room walks back somewhere
 }
 
 /** Keep exactly one armed sentinel while there is anywhere to walk back to.
@@ -6691,6 +6690,7 @@ addEventListener('popstate', () => {
 // as they open, some stand in it from the start and are only shown (the report).
 if (typeof MutationObserver === 'function') {
   const watch = new MutationObserver((changes) => {
+    if (changes.some((change) => change.attributeName === 'data-poster-open')) wallMoved();
     if (changes.some((change) => [change.target, ...change.addedNodes, ...change.removedNodes].some((node) => /^(DIALOG|HTML)$/.test(node.nodeName))))
       syncWalkSentinel();
   });
@@ -40824,7 +40824,7 @@ function posterHost() {
         }
         const persisted = (S.taken || []).find((r) => r.t === 'kanji' && r.id === ch) || null;
         const ok = Boolean(persisted && (finiteNumber(persisted.started) || S.srs?.[key]));
-        if (ok && S.view === 'tray') render();
+        if (ok && S.view !== 'drift') S.roomStale = true;
         return ok;
       } catch {
         return false;
@@ -43184,7 +43184,9 @@ function layerPathFor(view = S.view) {
  * also takes back, and only that: a child hidden for its own reasons keeps them. */
 const layerHidden = new WeakMap();
 function applyLayerLaw(root) {
-  const live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu' : S.stack.length ? 'sheet' : null;
+  const live = S.strokes ? 'stroke-page' : root.querySelector(':scope > #gate-menu') ? 'gate-menu' : S.stack.length ? 'sheet'
+    // the kanji Wall covers a room down to its tabs; over the sky the gate in the middle of the Wall is the app's own
+    : S.view !== 'drift' && root.querySelector('html[data-poster-open] *') ? 'primary-tabs' : null;
   for (const child of root.children) {
     const was = layerHidden.get(child);
     if (!live || child.id === live) {
@@ -43203,6 +43205,15 @@ function applyLayerLaw(root) {
     child.inert = true;
     child.setAttribute('aria-hidden', 'true');
   }
+}
+
+/** The kanji Wall came or went. What lies under it is out of reach meanwhile, and the room shows what was put into Review. */
+function wallMoved() {
+  applyLayerLaw($('#app'));
+  if (!S.roomStale || S.stack.length || document.querySelector('html[data-poster-open]')) return;
+  const at = window.scrollY;
+  render();
+  window.scrollTo(0, at);
 }
 
 /** The page layer, alone: the top node's page mounted (or none), the layer law, the crumb under it, the store alert's
