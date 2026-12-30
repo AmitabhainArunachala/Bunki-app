@@ -172,7 +172,7 @@ try {
       await other.close();checks.push(name+': complete backup round-trips into a second device context');
       // Every palette comes from Bunki's existing public roster (eleven since round 4: D2 made 殻 public).
       assert.equal(await page.locator('.pc [data-theme]').count(),11);
-      await page.locator('[data-theme="yoru"]').click();
+      await page.locator('.pc [data-theme="yoru"]').click();
       await page.screenshot({path:path.join(out,`${name}-390-settings-night.png`),fullPage:true});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.locator('[data-screen="study"]').click();

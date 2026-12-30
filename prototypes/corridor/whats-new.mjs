@@ -98,6 +98,15 @@ export const ROWS = Object.freeze([
     land: { room: true, see: '.today-plan' },
   },
   {
+    id: 'study-backup',
+    ja: '学習室のバックアップ',
+    en: 'Your Study Room backup',
+    lineJa: '学習室の「設定」で、同じ学習室から書き出したバックアップファイルを再び認識できるようになりました。',
+    lineEn: 'In Settings, the Study Room once again recognizes its own backup file.',
+    go: '?room=study-room',
+    land: { room: true, see: '.room-menu' },
+  },
+  {
     id: 'one-language',
     ja: '言語の選択はひとつ',
     en: 'One language choice',
