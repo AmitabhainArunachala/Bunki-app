@@ -210,7 +210,8 @@ test('L2', 'help not acknowledged within 300 ms displays once and holds the day 
     const shown = await lc.awaitHelp(token);
     assert.equal(shown.display, true); assert.equal(shown.held, true); assert.notEqual(shown.accepted, true);
     const marker = device.saved.get('bunki-journey:hold');
-    assert.equal(marker.reason, 'help-write-hold'); assert.deepEqual(Object.keys(marker).sort(), ['day', 'journeyId', 'reason']);
+    assert.equal(marker.reason, 'help-write-hold'); assert.deepEqual(Object.keys(marker).sort(), ['day', 'journeyId', 'reason', 'until']);
+    assert.equal(marker.until, corePort().endOfDay(new Date(base)), 'the hold ends with the day it was made in');
     assert.notEqual(lc.inspect().phase, 'active');
     await new Promise((r) => setTimeout(r, 600));
     assert.equal((await lc.finishHelp(token)).late, true); assert.ok(device.saved.has('bunki-journey:hold')); assert.notEqual(lc.inspect().phase, 'active');

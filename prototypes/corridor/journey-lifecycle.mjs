@@ -120,22 +120,27 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
  const inspect=()=>({phase,on,holdUntil,root:root&&cp(root),diagnostics:cp(diagnostics)});
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&dayKey(new Date(d+'T12:00:00').getTime())===d;
  const markerEnd=d=>dayEnd(new Date(d+'T12:00:00').getTime());
+ // A hold ends at one instant, and its marker keeps it (`until`). The day alone cannot: the study day ends at 03:59 of the next
+ // date, so a hold read by its date covered that day too and renewed itself there. A marker without `until` is an older version's.
+ const holdEnd=h=>h.until??markerEnd(h.day);
  function markOff(){const day=dayKey(clock());if(day===offDay)return;
   try{const prior=device.read(MARKERS.off),target=validDay(prior)&&prior>day?prior:day;
    insist(device.write(MARKERS.off,target)===true,'device-write-failed');offDay=day;}
   catch{diagnostics.push('off-marker-unavailable');}
  }
- function markHold(reason){try{const prior=device.read(MARKERS.hold),day=dayKey(Math.max(clock(),holdUntil));
-   if(prior&&validDay(prior.day)&&prior.day>day)return true; // never shorten future doubt
-   return device.write(MARKERS.hold,{day,journeyId:root?.id??'unavailable',reason})===true;}
+ function markHold(reason){try{const prior=device.read(MARKERS.hold),until=Math.max(clock(),holdUntil),day=dayKey(until);
+   if(prior&&validDay(prior.day)&&holdEnd(prior)>until)return true; // never shorten future doubt
+   return device.write(MARKERS.hold,{day,until,journeyId:root?.id??'unavailable',reason})===true;}
   catch{return false;}}
  function witnesses(){
   let off,hold;try{off=device.read(MARKERS.off);hold=device.read(MARKERS.hold);}catch{return {doubt:'device-read-unavailable'};}
   if(off!==undefined&&!validDay(off))return {doubt:'off-marker-invalid'};
-  if(hold!==undefined&&(!object(hold)||!validDay(hold.day)||!text(hold.journeyId)||!text(hold.reason)))return {doubt:'hold-marker-invalid'};
+  if(hold!==undefined&&(!object(hold)||!validDay(hold.day)||!text(hold.journeyId)||!text(hold.reason)||
+   (hold.until!==undefined&&!Number.isFinite(hold.until))))return {doubt:'hold-marker-invalid'};
   const today=dayKey(clock());
-  if(off&&off>=today)return {doubt:off===today?'off-day':'clock-reversal',until:Math.max(markerEnd(off),hold&&validDay(hold.day)?markerEnd(hold.day):-Infinity)};
-  if(hold&&hold.day>=today)return {doubt:hold.day===today?'help-write-hold':'clock-reversal',until:markerEnd(hold.day)};
+  if(off&&off>=today)return {doubt:off===today?'off-day':'clock-reversal',until:Math.max(markerEnd(off),hold?holdEnd(hold):-Infinity)};
+  if(hold&&(hold.until===undefined?hold.day>=today:clock()<=hold.until))
+   return {doubt:hold.until!==undefined||hold.day===today?'help-write-hold':'clock-reversal',until:holdEnd(hold)};
   return {expiredHold:hold!==undefined};
  }
  function clearRetiredHold(){const w=witnesses();if(w.expiredHold){try{insist(device.remove(MARKERS.hold)===true,'device-clear-failed');}catch{diagnostics.push('hold-marker-clear-unavailable');}}}
@@ -203,6 +208,7 @@ export function createLifecycle({port,device,buildId,core,clock,enabled,validate
    return held('cold-activation');
   }
   if(root.dayEnd>dayEnd(clock())){yield* hold('clock-reversal',Math.max(root.dayEnd,root.guard.until));return inspect();}
+  if(root.guard.reason!=='clear')holdUntil=root.guard.until; // a marker never shortens the end the record keeps
   const witness=witnesses();
   if(witness.doubt){yield* hold(witness.doubt,witness.until);return inspect();}
   if(root.lastWriterBuild!==buildId){yield* hold('build-changed');return inspect();}
