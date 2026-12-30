@@ -38608,9 +38608,7 @@ function ownSentenceExample(node) {
   const p = passageId ? D.passages?.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
   // Only the exact occurrence the learner opened lends its sentence.
-  const raw = p.tokens[index];
-  if (!node.id || !raw?.c) return null;
-  if (!wordStandsAt(node, p, index)) return null;
+  if (!node.id || !wordStandsAt(node, p, index)) return null;
   // as sentenceAround (modules/word-guide.mjs)
   const last = p.tokens.length - 1, ends = (i) => /^[。！？]$/u.test(p.tokens[i].s);
   const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
