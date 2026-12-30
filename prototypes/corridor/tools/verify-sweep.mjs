@@ -25,7 +25,7 @@
  *                    the row carries one (two Aozora excerpts), under the title; no row's authoring record (who wrote
  *                    it, John's pending read) is drawn anywhere; the rows the queue lists as originals carry no review
  *                    value and no 検収前. On four days running (the daily turn's four offsets), every card counted in DOM
- *                    order, today's six included: every new reading stands ahead of every inherited card, the shelf
+ *                    order: below the lead and the daily six, the newest group precedes the older one, the shelf
  *                    opens on the newest dated news piece, no two neighbours in the drop share a field or a style (the
  *                    queue rows' fields and style) and the reviewers' pairs stand apart, the drop keeps one order while
  *                    the shelf after it still turns; Today's story is the shelf's lead; each level filter keeps exactly
@@ -160,6 +160,7 @@ window.__SWEEP__ = {
     removeMini(); S.stack = []; S.shelfFilters = { sort: 'today', topic: '', jlpt: level, grade: '', text: '' }; S.view = 'shelf'; render(); window.scrollTo(0, 0);
   },
   shelfCards: () => [...document.querySelectorAll('#shelf-reading-results .shelf-item')].map((n) => ({
+    pickDay: n.closest('[data-shelf-section="today"] #shelf-today')?.dataset.day ?? null,
     id: n.dataset.passage, band: n.dataset.recommendation || '', candidate: !!n.querySelector('.library-candidate-tag'),
     step: n.querySelector('.level-chip')?.dataset.level || '', chip: (n.querySelector('.level-chip')?.textContent || '').trim(),
   })),
@@ -490,10 +491,10 @@ async function shelfRowsAndCards(page, engine, lang) {
   const drop = rows.filter((row) => ORIGINALS.includes(row.id)).map((row) => row.id);
   // the shelf as drawn on four days running — the daily turn's four offsets — every card in DOM order, today's six included
   const collection = await shelfOrderCollection(page, SHELF_CONTRACT, SOURCE_SHELF_ROWS, { engine, lang, days: [0, 1, 2, 3].map((n) => plusDays(day, n)),
-    controls: MODE === 'verify' && !NEGATIVE, visit: async (d) => {
-      await page.evaluate((x) => window.__SWEEP__.shelfOn(x), d);
-      return page.evaluate(() => window.__SWEEP__.shelfCards());
-    } });
+    controls: MODE === 'verify' && !NEGATIVE,
+    visit: (d) => page.evaluate((x) => window.__SWEEP__.shelfOn(x), d),
+    readDailyShelf: () => page.evaluate(() => window.__SWEEP__.shelfCards()),
+  });
   const shelves = collection.shelves;
   // every level filter, and the cards it keeps
   const levels = [];
@@ -549,7 +550,7 @@ async function shelfRowsAndCards(page, engine, lang) {
     const adjustedDrop = blocks.flat();
     const firstOther = ids.findIndex((id) => !adjustedDrop.includes(id));
     const lastDrop = Math.max(...adjustedDrop.map((id) => ids.indexOf(id)));
-    check(`${label} ${d}: the drops stand first — the newest whole, then N's whole — and every new reading stands ahead of every inherited card, today's six included`,
+    check(`${label} ${d}: after the lead and the daily six, finish the newest group before N's group, then the inherited list`,
       drop.length > 0 && blocksOk && firstOther > lastDrop,
       JSON.stringify(all.slice(0, drop.length + 2).map((c) => `${c.id}${c.band ? ` [${c.band}]` : ''}`)), `S04/${label}/${shelves.findIndex(row => row.day === d)}`);
     check(`${label} ${d}: the shelf opens on the newest drop's newest dated news piece (${newestNews})`,
@@ -575,7 +576,7 @@ async function shelfRowsAndCards(page, engine, lang) {
     check(`${label} ${d}: Nakaya's portrait of Terada stands within two places of Terada's pieces (Kimi, FIXES-batch-4)`, near <= 2, `${near} places`, `S08/${label}/${shelves.findIndex(row => row.day === d)}`);
   }
   const fourDayOrder = shelfOrderVerdict(collection, blocks.flat().length);
-  check(`${label} the drops keep one order on all four days — the daily turn moves only the shelf after them`, fourDayOrder.order.passed,
+  check(`${label} the lead and both groups keep one order on all four days`, fourDayOrder.order.passed,
     fourDayOrder.order.prefixes.map((o) => o.join(',').slice(0, 60)).join(' | '), `S09/${label}`, fourDayOrder.order);
   for (const mutation of fourDayOrder.controls) {
     controls.push(mutation);
@@ -583,8 +584,9 @@ async function shelfRowsAndCards(page, engine, lang) {
       `S01/${label}/${shelves.findIndex((row) => row.day === mutation.day)}/${mutation.id}`);
   }
   const firstInherited = shelves.map(({ cards: all }) => all.find((c) => !c.band && !ORIGINALS.includes(c.id))?.id);
-  check(`${label} after the drop the shelf still turns daily: its first inherited story changes across four days`,
-    new Set(firstInherited).size >= 2, firstInherited.join(', '), `S10/${label}`);
+  const daily = shelves.map(({ cards: all }) => all.filter(c => c.band === 'today').map(c => c.id).join(','));
+  check(`${label} the six change each day and the inherited list still turns across four days`,
+    new Set(daily).size === 4 && new Set(firstInherited).size >= 2, JSON.stringify({ daily, firstInherited }), `S10/${label}`);
   check(`${label} Today's story is the shelf's lead`, !!pick && pick === shelves[0].cards[0]?.id, `${pick} (shelf lead ${shelves[0].cards[0]?.id})`, `S11/${label}`);
   // N (round 2; Codex A–E) · Today's reading offers the newest drop first, whatever the record holds: five in-memory
   // records, each restored. The expectation is the brief's rule, computed here from the rows' forms and the drawn order
