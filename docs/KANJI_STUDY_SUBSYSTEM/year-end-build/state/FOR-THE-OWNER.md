@@ -37,6 +37,16 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    different levels. My proposal: yes, so that a kanji has one level wherever it is shown. The lists that number the lessons a learner has kept would stay as they
    are, as with L01. My assumption until you answer: not yet; those pages stay as they are.
 
+4. **Does the stop hold for the kanji run too, and if so, may its finished changes still land?** (30 December, 13:49 UTC) The coordinating session passed on that new
+   building is stopped for now, because it has to be settled first how a session gets to know the app before it starts, and that six finished repairs go on landing. One of
+   the six is from this run: the reading drill (#402). You have not written it in this run's own conversation. My assumption until you do: the stop holds for this run as well.
+   So nothing new goes up, both builders and the reader are paused, and what is finished lies safe on its branches (the table in `NOW.md`): 37 rows of the 55, most of them read
+   by another session with fresh eyes and tried in a browser of a phone's size. What you can say with one sentence: *go on* (the way to the Kanji Wall from every page goes up first, then one after
+   the other), *land only what is finished and build nothing more*, or *wait*.
+
+   What I can say about the reason for the stop: I tried every waiting change of this run against the draft of the list of the app's parts (#404). None of them brings a
+   new place that draws the strokes of a kanji or that makes sound. Three small helper files would need their line in that list.
+
 ## Drafts that wait for a yes
 
 None yet.
@@ -119,3 +129,17 @@ None yet.
   - "Due" on the Wall and the number of Today are not the same number, because Today keeps to the numbers a day that Settings sets.
   - On the Wall an open "Study progress" goes on saying "No history yet" after its kanji was put into Review, until the panel is opened again.
   - The voice that reads an article goes on while the Wall or another page lies over the article, and it moves the article along with it.
+- 30 December, 14:05 UTC. Asked for by no open row:
+  - **In Speak, the field for a typed line can lose the cursor while somebody writes.** When the tutor's turn ends, or the connection goes or comes back, the room draws the box around the field anew. The field
+    loses the cursor, and on a phone the keyboard would close in the middle of a word. What is typed at that very moment is lost. It was found because it turned a check red by
+    chance (2 of 404 runs). The cure is small: leave the field where it stands and change only the words around it. It is not a matter of kanji, so I built nothing.
+  - "Open in Sky" from a kanji's panel on the Wall, and then the phone's Back, leaves Bunki. Escape and 宙 lead back. It is older than this run.
+  - The list "New in this build" cannot say "not on this machine". On a browser without a graphics chip the older first screen stays, and the Go of a thing on the new
+    first screen shows a screen without it. This concerns previews, not learners.
+  - A kanji that the learner lets rest is counted as "in Review" by the Wall and by the new list of levels, and as beside it by the end of a course unit ("3 are in Review, 1 is
+    resting"). The reader would change that sentence, not the count.
+  - The article also moves, and stores its new place, under the open Bunki menu. And in a wide window a reload of an article stores a place near its beginning over the
+    place that was kept. Both were found by the coordinator's reader and are older than this run.
+- 30 December, 14:05 UTC. For you to know: Safari's engine now runs on this run's own machine, so that a change can be tried in it before it goes up. It comes from the official
+  Playwright image in Microsoft's public registry; nothing of it is in the repository but the small script that fetches it. It is the engine on a computer, not the
+  Safari of a phone.

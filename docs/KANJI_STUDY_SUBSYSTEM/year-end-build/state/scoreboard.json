@@ -6,28 +6,28 @@
       "name": "ground-required-check-green",
       "state": "true",
       "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "G02",
       "name": "scoreboard-runs",
       "state": "true",
       "proof": "on a stand-in with 3 false rows the runner printed 3 lines and ended with 0; all 55 rows of the run have a check",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "G03",
       "name": "walls-hold-per-change",
       "state": "true",
-      "proof": "all 2 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success",
-      "commit": "684f85a6a"
+      "proof": "all 3 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success · #398: corridor.js 0 lines, 0 bytes; walls success",
+      "commit": "f65ae219b"
     },
     {
       "id": "G04",
       "name": "landing-gate-per-change",
       "state": "true",
-      "proof": "all 2 landed changes passed the gate on the landed head: #392 (0 commits on the app), #395 (0 commits on the app)",
-      "commit": "684f85a6a"
+      "proof": "all 3 landed changes passed the gate on the landed head: #392 (0 commits on the app), #395 (0 commits on the app), #398 (1 commits on the app)",
+      "commit": "f65ae219b"
     },
     {
       "id": "R18",
@@ -123,9 +123,9 @@
     {
       "id": "R07",
       "name": "level-lists-are-honest",
-      "state": "false",
-      "proof": "the list N3 is offered and has nothing in it (21 lists looked at)",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 20 lists of kanji have something in them and show as many kanji as they promise",
+      "commit": "f65ae219b"
     },
     {
       "id": "R08",
@@ -158,9 +158,9 @@
     {
       "id": "R11",
       "name": "living-world-counts-its-questions",
-      "state": "false",
-      "proof": "the practice announces another number than it asks: 清 says \"Three short questions\" and asks 2; 晴 says \"Three short questions\" and asks 2; 海 says \"Two short questions\" and asks 1; 森 says \"Two short questions\" and asks 1",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "the practice asks as many questions as it announces (清 2, 晴 2, 海 1, 森 1)",
+      "commit": "f65ae219b"
     },
     {
       "id": "R12a",
@@ -216,14 +216,14 @@
       "name": "twelve-passing-scripts-on-the-required-check",
       "state": "true",
       "proof": "all 12 scripts run in the required check with 135 cases; they pass, none skipped",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "T02",
       "name": "two-plain-verifiers-on-the-required-check",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "T03",
@@ -237,7 +237,7 @@
       "name": "quest-verifiers-run",
       "state": "true",
       "proof": "all 2 scripts run in the required check; they pass, none skipped",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "P01",
@@ -307,7 +307,7 @@
       "name": "one-scheduler-untouched",
       "state": "true",
       "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
-      "commit": "684f85a6a"
+      "commit": "f65ae219b"
     },
     {
       "id": "L01",

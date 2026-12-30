@@ -1,0 +1,77 @@
+--- a/tools/speak-four-voices.test.mjs
++++ b/tools/speak-four-voices.test.mjs
+@@ -628,7 +628,7 @@
+       await context.route(
+         (url) => url.origin === host.origin && url.pathname === '/corridor.js',
+         async (route) => {
+-          const body = await (await route.fetch()).text();
++          const body = (await (await route.fetch()).text()).replace('commitTurn: async (archiveRows, found, xid) => {', 'commitTurn: async (archiveRows, found, xid) => { await new Promise((r) => setTimeout(r, window.__SLOW__ || 0));');
+           const hook =
+             '\nwindow.__RECORD__ = async () => { const said = await aiLogAll("speak"); return JSON.parse(JSON.stringify({ seen: S.obslog, said })); };';
+           await route.fulfill({
+@@ -686,35 +686,36 @@
+       await lines(5);
+       assert.deepEqual(sent, [WRITTEN, LONG], 'a long line is sent whole, a longer one not at all');
+ 
+-      // A local refusal must neither send nor clear the line. Returning online cannot submit it.
+-      await context.setOffline(true);
+-      await page.locator('.speak-status[data-kind="offline"]').waitFor();
+-      const draft = '　次の便は何時ですか。';
+-      await field.fill(draft);
+-      await send.click();
+-      assert.equal(await field.inputValue(), draft, 'offline submission leaves the draft intact');
+-      await context.setOffline(false);
+-      await page.locator('.speak-status[data-kind="typed"]').waitFor();
+-      assert.deepEqual(sent, [WRITTEN, LONG], 'no resend on reconnect');
+-
+-      // A rejected request after the network check leaves the same draft for a deliberate retry.
+-      await context.route(
+-        (url) => url.origin === host.origin && url.pathname.startsWith('/v1beta/'),
+-        (route) => route.abort(),
+-        { times: 1 },
+-      );
+-      await send.click();
+-      await page.locator('.speak-status[data-kind="error"]').waitFor();
+-      assert.equal(await field.inputValue(), draft, 'network failure leaves the draft intact');
+-
+-      await page.locator('.speak-scene-door').click();
+-      await page.locator('.speak-scene').first().click();
+-      await field.waitFor();
+-      assert.equal(
+-        await field.inputValue(),
+-        '',
+-        'a new conversation cannot inherit an unsent line',
+-      );
++      // PROBE (never committed). First the natural order of things on a slowed page, then the same with the status box drawn
++      // anew at the moment the field takes the focus.
++      const seen = [];
++      let count = 5;
++      const slow = await context.newCDPSession(page);
++      const rounds = [{ wait: 0, force: false }, { wait: 0, force: true }, { wait: 150, force: false }, { wait: 150, force: true }, { wait: 0, force: true }];
++      for (const { wait, force } of rounds) {
++        await page.locator('.speak-status[data-kind="typed"]').waitFor();
++        await page.waitForTimeout(500);
++        await field.fill('駅まで歩きました。');
++        await send.click();
++        count += 2;
++        await lines(count);
++        
++        await page.waitForTimeout(wait);
++        await context.setOffline(true);
++        await page.locator('.speak-status[data-kind="offline"]').waitFor();
++        if (force) await page.evaluate(() => document.querySelector('.speak-type-input').addEventListener('focus', () => setTimeout(() => window.dispatchEvent(new Event('offline')), 0), { once: true }));
++        const draft = '　次の便は何時ですか。';
++        await field.fill(draft);
++        await send.click();
++        const after = await field.inputValue(); const focus = await page.evaluate(() => document.activeElement?.className || document.activeElement?.localName);
++        seen.push(`${wait}${force ? ' box drawn anew while the field takes the focus' : ''}, focus then on ${focus}: ${after === draft ? 'kept' : after === '' ? 'EMPTY' : `"${after}"`}`);
++        await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
++        await context.setOffline(false);
++        await page.waitForTimeout(400);
++        await field.fill('');
++        await page.waitForTimeout(150);
++      }
++      console.log(`PROBE ${process.env.PROBE_NAME || ''} ${seen.join(' | ')}`);
+       await context.close();
+     } finally {
+       await browser?.close();
