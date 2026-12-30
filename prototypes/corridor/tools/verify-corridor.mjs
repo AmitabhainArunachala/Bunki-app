@@ -2619,7 +2619,9 @@ async function main() {
   await page.waitForTimeout(800);
   await tap(page, '#sheet [data-kanjirow]');
   await page.locator('#strokes-door').click();
-  const strokes = page.locator('#stroke-page .stroke-ink path');
+  // once the living ink writes, the numbered drawing moves to a layer of its own over the page (Safari could blank the
+  // canvas beneath it): it is read by its own name, wherever it stands
+  const strokes = page.locator('#stroke-canvas .stroke-ink path');
   await strokes.first().waitFor({ state: 'attached' });
   const strokeCount = await strokes.count();
   check('v1.2 · the kanji page draws its stroke order (KanjiVG)',
@@ -4362,6 +4364,9 @@ async function main() {
   check('R3-C · the turn-over probes leave no console errors',
     consoleErrors.length === errsBeforeR3C,
     consoleErrors.slice(errsBeforeR3C).join(' | ') || 'clean');
+
+  // the sitting is ended here, or it comes back over the next room this walk opens
+  await leaveOpenSitting(page);
 
   // ------------------- R3-E · small truths: crumbs, lesson scroll, world swap
   console.log('\n— R3-E · small truths: crumbs, lesson scroll, the world swap');
