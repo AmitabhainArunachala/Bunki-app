@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
+import { GRAMMAR_NOTES } from '../prototypes/corridor/modules/grammar-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
@@ -433,6 +434,24 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     for (const { id, mEn, mJa, note } of list)
       expect([mEn, mJa, note].every(Boolean), id).toBe(true);
   });
+  it('the grammar points that come from data/original have them too, once they are joined to the list', () => {
+    const at = app.indexOf('const GRAMMAR = [');
+    const GRAMMAR = vm.runInNewContext(`${app.slice(at, app.indexOf('\n];', at) + 3)};GRAMMAR`);
+    const { entries } = json('data/original/grammar-v11.json');
+    const learner = source('modules/learner.mjs');
+    const merge = vm.runInNewContext(
+      `${learner.slice(learner.indexOf('function mergeGrammar('), learner.indexOf('\nfunction readRecordDrafts('))};mergeGrammar`,
+      { GRAMMAR, GRAMMAR_NOTES },
+    );
+    const own = new Set(GRAMMAR.map((g) => g.id));
+    const joined = merge(entries).filter((g) => !own.has(g.id));
+    expect(joined.map((g) => g.id).sort()).toEqual(Object.keys(GRAMMAR_NOTES).sort());
+    for (const { id, mEn, mJa, note } of joined) {
+      expect([mEn, mJa, note].every(Boolean), id).toBe(true);
+      expect(mJa, id).toMatch(/^[\p{Script=Han}\p{Script=Hiragana}・]+$/u);
+      expect(note.length, id).toBeLessThanOrEqual(190);
+    }
+  });
   const rain = [
     { s: '雨', b: '雨', r: 'あめ', c: true },
     { s: 'だ', b: 'だ', r: 'だ' },
@@ -498,7 +517,7 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     }
   });
   it.todo(
-    'an explanation on saved sentences, saved kanji and the 20 grammar points of data/original; for these kanji and points a Japanese definition too',
+    'an explanation on saved sentences and saved kanji; for these kanji a Japanese definition too',
   );
 });
 
