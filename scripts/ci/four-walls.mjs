@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import {
   APP,
+  fileAt,
   filesAt,
   filesHere,
   lineOf,
@@ -26,16 +27,19 @@ const K = ts.SyntaxKind;
 /*
  * Wall 1. A place counts when one named function
  *  - weighs a card: compares its state with a number, or its stability, lapses, reps, interval, due
- *    time or recall chance with anything but zero; or
+ *    time or recall chance by size with anything but zero, or for equality with a number that isn't
+ *    zero (either way round; `due > 0` asks whether there is any and is free, and so are the ending
+ *    of a plural and the check that a state is from 0 to 3); or
  *  - weighs an answer: compares the grade in a row of the review or observation log; or
  *  - puts things in order (sort) and reads the schedule, a log, or what was read, done or marked.
  * The three files that own the schedule do not count. LISTED_JUDGES are the ones this rule can't see.
  * It does not see: a second rule inside a function that counts already, a rule reached through a
  * helper (`if (isHard(card))` counts at the helper), a first or best one picked without a sort, a value
- * put into a variable or through Number() first, a field under a new name, and minified code.
+ * put into a variable or through Number() first, a set of states ([2, 3].includes(card.state)), a
+ * field under a new name, and minified code.
  */
 const SCHEDULE_OWNERS =
-  /(?:^|\/)(?:vendor\/srs-core|vendor\/ts-fsrs|modules\/srs-days)\.mjs$|\/kyoto\.mjs$|\.html$/u;
+  /(?:^|\/)(?:vendor\/srs-core|vendor\/ts-fsrs|modules\/srs-days)\.mjs$|\/kyoto\.mjs$/u;
 const CARD_FIELDS = new Set([
   'stability',
   'lapses',
@@ -48,8 +52,11 @@ const CARD_FIELDS = new Set([
 ]);
 const LEARNER_LOGS = new Set(['revlog', 'obslog']);
 const LEARNER_RECORD = new Set(['srs', 'lessonsDone', 'readDone', 'readerPos', ...LEARNER_LOGS]);
-// A listed function that moves keeps its old name: 'modules/new.mjs pool, before corridor.js buildYomiPool'.
-export const namesOf = (listed) => listed.split(', before ');
+// When a listed function is renamed or moves, write its new name here in place of the old one. The old
+// name still counts in the version the change started from, because that version's own list has it.
+// A wrapper left under the old name counts as well, next to the new one: let its callers call the new
+// function and take the wrapper out in the same change. Must it stay for now, leave its name here and
+// the new one off: the wrapper then stands for the place, as long as the rule doesn't see the new one.
 export const LISTED_JUDGES = [
   'assessment-learning.mjs assessmentLearningSummary',
   'corridor.js buildYomiPool',
@@ -96,13 +103,19 @@ const PANEL_PART =
   /(?:^|[\s"'._#-])(?:pop|popover|popup|slip|mini|sheet|card|panel)(?=$|[\s"'._:>-])/u;
 const BUILDS = new Set(['createElement', 'append', 'innerHTML', 'replaceChildren']);
 
-const WEIGHS = new Set([
-  K.LessThanToken,
-  K.GreaterThanToken,
-  K.LessThanEqualsToken,
-  K.GreaterThanEqualsToken,
+/** The signs that weigh, each with the one that says the same with the sides changed. */
+const WEIGHS = new Map([
+  [K.LessThanToken, K.GreaterThanToken],
+  [K.GreaterThanToken, K.LessThanToken],
+  [K.LessThanEqualsToken, K.GreaterThanEqualsToken],
+  [K.GreaterThanEqualsToken, K.LessThanEqualsToken],
 ]);
-const SAME = new Set([K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken]);
+const SAME = new Set([
+  K.EqualsEqualsEqualsToken,
+  K.ExclamationEqualsEqualsToken,
+  K.EqualsEqualsToken,
+  K.ExclamationEqualsToken,
+]);
 
 const plain = (node) => {
   let at = node;
@@ -124,16 +137,44 @@ const isFixed = (node) => {
   return ts.isNumericLiteral(at) || (ts.isIdentifier(at) && /^[A-Z][A-Z0-9_]+$/u.test(at.text));
 };
 
+/** A check that a state is one at all: from 0 (new) to 3 (relearning). */
+const isAnyState = (sign, other) =>
+  [K.GreaterThanEqualsToken, K.LessThanToken].includes(sign)
+    ? isZero(other)
+    : [K.LessThanEqualsToken, K.GreaterThanToken].includes(sign) && plain(other).text === '3';
+/** The ending of a word after a number: `n === 1 ? '' : 's'`. */
+const isPlural = ({ parent: { parent } }) =>
+  ts.isConditionalExpression(parent) &&
+  [parent.whenTrue, parent.whenFalse].every(
+    (one) => ts.isStringLiteralLike(one) && /^(?:e?s)?$/u.test(one.text),
+  );
+/** Notes what comparing one side with the other says about a function. */
+function compared(fact, sign, side, other) {
+  if (!SAME.has(sign) && !WEIGHS.has(sign)) return;
+  const name = nameOf(side);
+  if (name === 'state' && isFixed(other) && !isAnyState(sign, other)) fact.weighsState = true;
+  if (!isZero(other) && (WEIGHS.has(sign) || (isFixed(other) && !isPlural(side))))
+    fact.weighs.add(name);
+  const cell = plain(side);
+  if (
+    isFixed(other) &&
+    ts.isElementAccessExpression(cell) &&
+    /^[23]$/u.test(cell.argumentExpression.getText())
+  )
+    fact.weighsRow = true;
+}
+
 const seen = new WeakMap();
 /** What the walls 1 and 3 need to know of every named function in a file. */
 function factsOf(tree) {
   if (seen.has(tree)) return seen.get(tree);
   const facts = new Map();
-  walkFunctions(tree, (node, owner) => {
-    if (!owner) return;
+  const top = { name: '(outside any function)', node: tree, top: true };
+  walkFunctions(tree, (node, owner = top) => {
     if (!facts.has(owner.node))
       facts.set(owner.node, {
         name: owner.name,
+        top: owner.top,
         line: lineOf(owner.node),
         fields: new Set(),
         weighs: new Set(),
@@ -159,16 +200,10 @@ function factsOf(tree) {
       if (PANEL_PART.test(node.text)) fact.panel = true;
     } else if (ts.isBinaryExpression(node)) {
       const sign = node.operatorToken.kind;
-      const left = nameOf(node.left);
-      const right = nameOf(node.right);
-      if (SAME.has(sign) && left === 'state' && isFixed(node.right)) fact.weighsState = true;
-      if (WEIGHS.has(sign) && !isZero(node.right)) fact.weighs.add(left).add(right);
-      if ((SAME.has(sign) || WEIGHS.has(sign)) && isFixed(node.right)) {
-        const cell = plain(node.left);
-        if (ts.isElementAccessExpression(cell) && /^[23]$/u.test(cell.argumentExpression.getText()))
-          fact.weighsRow = true;
-      }
-    }
+      compared(fact, sign, node.left, node.right);
+      compared(fact, WEIGHS.get(sign) ?? sign, node.right, node.left);
+    } else if (ts.isCaseClause(node))
+      compared(fact, K.EqualsEqualsEqualsToken, node.parent.parent.expression, node.expression);
   });
   const done = [...facts.values()];
   seen.set(tree, done);
@@ -181,11 +216,27 @@ const judges = (fact) =>
   [...fact.weighs].some((field) => CARD_FIELDS.has(field) && fact.fields.has(field)) ||
   (fact.weighsRow && reads(fact, LEARNER_LOGS)) ||
   (fact.sorts && (reads(fact, LEARNER_RECORD) || reads(fact, CARD_FIELDS)));
-const showsWord = (fact) => fact.builds && fact.reading && fact.meaning && fact.panel;
+const showsWord = (fact) => !fact.top && fact.builds && fact.reading && fact.meaning && fact.panel;
+
+/** The names on a list as another version of this script has it; none if it has no such list. */
+export function listIn(script, list) {
+  const names = [];
+  const visit = (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText() === list &&
+      ts.isArrayLiteralExpression(node.initializer)
+    )
+      names.push(...node.initializer.elements.map((one) => one.text));
+    ts.forEachChild(node, visit);
+  };
+  visit(treeOf('list.mjs', script));
+  return names;
+}
 
 function functionsWhere(files, listed, rule, skip = () => false) {
   const found = [];
-  const names = new Set(listed.flatMap(namesOf));
+  const names = new Set(listed);
   for (const [path, text] of files) {
     if (!path.startsWith(APP) || path.endsWith('.css') || skip(path)) continue;
     const file = path.slice(APP.length);
@@ -200,13 +251,21 @@ function functionsWhere(files, listed, rule, skip = () => false) {
 /*
  * Wall 4. A literal colour in the value of a declaration: hex, rgb(), hsl(), hwb(), lab(), lch(),
  * oklab(), oklch(), color(), also as the fallback inside var(). The one place where the colours of the looks are
- * defined, the --names on the root in corridor.css, doesn't count; a --name with a colour of its own
+ * defined, the --names of the root itself in corridor.css, doesn't count; a --name with a colour of its own
  * anywhere else does. Named colours (white) and colours in scripts are not seen.
  */
 const COLOUR =
   /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|(?<![\w-])(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\((?!\s*from\b)/giu;
 const LOOKS = `${APP}corridor.css`;
-const ON_ROOT = /^(?::root|html)(?![\w\s-]*[\s>+~])/u;
+/** Whether every selector of a rule is the root itself: nothing under it, beside it or before it. */
+const onRoot = (selector) => {
+  let flat = selector;
+  for (let was = ''; was !== flat;) {
+    was = flat;
+    flat = flat.replace(/\([^()]*\)|\[[^[\]]*\]/gu, '');
+  }
+  return flat.split(',').every((one) => /^\s*(?::root|html)(?::?[\w.#-])*\s*$/u.test(one));
+};
 
 export function coloursIn(path, css) {
   const text = css.replace(/\/\*[\s\S]*?\*\/|url\([^)]*\)|"[^"\n]*"|'[^'\n]*'/gu, (gone) =>
@@ -219,8 +278,7 @@ export function coloursIn(path, css) {
     if (end === '{') open.push(body.trim());
     else {
       const [name] = body.split(':', 1);
-      const isLook =
-        path === LOOKS && name.trim().startsWith('--') && ON_ROOT.test(open.at(-1) ?? '');
+      const isLook = path === LOOKS && name.trim().startsWith('--') && onRoot(open.at(-1) ?? '');
       if (!isLook)
         for (const colour of body.slice(name.length).matchAll(COLOUR)) {
           const at = line + body.slice(0, name.length + colour.index).split('\n').length - 1;
@@ -241,23 +299,25 @@ export const WALLS = [
     name: 'judges',
     counts: 'places that judge the learner or choose for them by rules of their own',
     help: "Ask the app's one schedule (modules/srs-days.mjs) or a place that already decides this.",
-    find: (files) =>
-      functionsWhere(files, LISTED_JUDGES, judges, (path) => SCHEDULE_OWNERS.test(path)),
+    find: (files, start) =>
+      functionsWhere(files, [...LISTED_JUDGES, ...listIn(start, 'LISTED_JUDGES')], judges, (path) =>
+        SCHEDULE_OWNERS.test(path),
+      ),
   },
   {
     name: 'copy',
     counts: "places that keep learner work and are missing from the learner's own copy",
     help: "Keep it in the learner's record, which the copy holds, or put it in the copy in this change.",
-    find: missingFromCopy,
+    find: (files) => missingFromCopy(files),
   },
   {
     name: 'word',
     counts: 'pages and panels for one word beside the quick look',
     help: 'Open the quick look (openSlip) or the word page instead.',
-    find: (files) =>
+    find: (files, start) =>
       functionsWhere(
         files,
-        LISTED_WORD_SURFACES,
+        [...LISTED_WORD_SURFACES, ...listIn(start, 'LISTED_WORD_SURFACES')],
         (fact, what) => what !== QUICK_LOOK && showsWord(fact),
       ),
   },
@@ -272,9 +332,9 @@ export const WALLS = [
   },
 ];
 
-/** Every place of every wall in one version. */
-export const measure = (files) =>
-  Object.fromEntries(WALLS.map((wall) => [wall.name, wall.find(files)]));
+/** Every place of every wall in one version; `start` is this script as it was where the change started. */
+export const measure = (files, start = '') =>
+  Object.fromEntries(WALLS.map((wall) => [wall.name, wall.find(files, start)]));
 
 /** What is in the second list more often than in the first. */
 function added(before, after) {
@@ -313,8 +373,11 @@ export function say({ counts, help, from, to, holds, added: news }) {
   ].join('\n');
 }
 
-export const check = (target = 'origin/next') =>
-  compare(measure(filesAt(mergeBase(target))), measure(filesHere()));
+export function check(target = 'origin/next') {
+  const base = mergeBase(target);
+  const start = fileAt(base, 'scripts/ci/four-walls.mjs');
+  return compare(measure(filesAt(base), start), measure(filesHere(), start));
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url))
   for (const wall of check(process.argv[2])) {

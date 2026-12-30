@@ -38,6 +38,12 @@ export function filesAt(commit) {
   return files;
 }
 
+/** One file of a commit, or no text where the commit doesn't have it. */
+export const fileAt = (commit, path) =>
+  git(['ls-tree', '--name-only', commit, '--', path]).length
+    ? git(['show', `${commit}:${path}`]).toString('utf8')
+    : '';
+
 /** The same for the checkout as it stands: files git knows, and new ones it does not ignore. */
 export function filesHere() {
   const listed = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']);
@@ -104,5 +110,14 @@ export function walkFunctions(tree, visit) {
     visit(node, inside);
     ts.forEachChild(node, (child) => go(child, inside));
   };
-  go(tree, null);
+  go(tree, undefined);
+}
+
+/** Every function of this name in a tree. */
+export function functionsNamed(tree, name) {
+  const found = [];
+  walkFunctions(tree, (node) => {
+    if (functionName(node) === name) found.push(node);
+  });
+  return found;
 }

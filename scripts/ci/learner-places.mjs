@@ -2,20 +2,36 @@
 // rest. A test compares both lists with the code (tools/old-file-wall.test.mjs) and the second of the
 // four walls counts what is missing from the learner's own copy (scripts/ci/four-walls.mjs).
 import ts from 'typescript';
-import { APP, functionName, lineOf, treeOf } from './app-source.mjs';
+import { APP, functionName, functionsNamed, lineOf, treeOf } from './app-source.mjs';
 
 // The copy is Settings' "Export a backup". It holds one thing: the learner's record with its log of
 // conversations and its operation history. The import puts back the same.
-const BACKUP = ['record-host.mjs', 'this.#backup(state.record, state.archive, journal)'];
+const BACKUP = [
+  {
+    file: 'record-host.mjs',
+    inside: 'exportBackup',
+    code: 'const backup = this.#backup(state.record, state.archive, journal);',
+  },
+];
 // Drafts are first written into the record; the export waits for that and refuses without it.
-const VIA_DRAFTS = ['corridor.js', '!(await flushRecordDrafts())) return'];
+const VIA_DRAFTS = [
+  {
+    file: 'corridor.js',
+    inside: 'buildExportRecord',
+    code: "if (!paused && !(await flushRecordDrafts())) return { text: null, warning: 'drafts-unsettled' };",
+  },
+];
 
 /*
  * keys   where it is kept; * stands for a part that differs (a deck, an installation)
- * kind   local (localStorage), session (sessionStorage), database (IndexedDB) or cache
+ * kind   local (localStorage), session (sessionStorage), database (IndexedDB) or cache;
+ *        a list where one name is used in two of them
  * file   the app file that names it
- * copy   the line of code that puts it in the copy, or false
- * leaves what the copy leaves out of it on purpose, and the line of code that does so
+ * copy   the statement that puts it in the copy and the function it stands in, or false
+ * leaves what the copy leaves out of it on purpose, and the code that does so, with its function
+ *        When the code of copy or leaves is renamed or moves, put the new one beside the old: the
+ *        version the change started from still has the old one, and must count the same. The old one
+ *        can go in a later change.
  * loses  whether work is lost when it goes; false for a place in a text or a card still in hand
  */
 export const LEARNER_PLACES = [
@@ -27,7 +43,13 @@ export const LEARNER_PLACES = [
     copy: BACKUP,
     leaves: {
       name: "answers to the learner's own imported test papers; the copy only names them",
-      by: ['record-host.mjs', 'withoutPrivateAssessments(record)).filter('],
+      by: [
+        {
+          file: 'record-host.mjs',
+          inside: 'portable',
+          code: 'withoutPrivateAssessments(record)',
+        },
+      ],
     },
     loses: true,
   },
@@ -249,8 +271,16 @@ export const LEARNER_PLACES = [
   },
   {
     name: 'the place in a text being edited',
-    keys: ['kairo-source-edit-resume-v1:*', 'kairo-source-edit-place-v1:*'],
+    keys: ['kairo-source-edit-resume-v1:*'],
     kind: 'local',
+    file: 'corridor.js',
+    copy: false,
+    loses: false,
+  },
+  {
+    name: 'the same place, for a reload of this window',
+    keys: ['kairo-source-edit-place-v1:*'],
+    kind: 'session',
     file: 'corridor.js',
     copy: false,
     loses: false,
@@ -265,22 +295,42 @@ export const LEARNER_PLACES = [
   },
 ];
 
-/** Kept as well, and not the learner's work: what it is, the app file that names it, its keys. */
+/** Kept as well, and not the learner's work: what it is, the app file that names it, its kind, its keys. */
 export const OTHER_PLACES = [
   [
-    'look: theme, sky, wash',
+    'look: theme, wash',
     'corridor.js',
+    'local',
     'kairo-theme',
-    'bunki-sky-look',
     'bunki-sky-wash',
     'bunki-look-linked',
   ],
-  ['language and layout', 'corridor.js', 'kairo-ui-lang', 'kairo-layout', 'bunki-trial-doors'],
-  ['folds and first-time hints', 'corridor.js', 'bunki-today-detail', 'kairo-word-ladder-demo-v1'],
-  ['English under a reading', 'corridor.js', 'bunki-reader-english'],
+  [
+    'look of the sky, and the one tried in this tab',
+    'corridor.js',
+    ['local', 'session'],
+    'bunki-sky-look',
+  ],
+  [
+    'language and layout',
+    'corridor.js',
+    'local',
+    'kairo-ui-lang',
+    'kairo-layout',
+    'bunki-trial-doors',
+  ],
+  [
+    'folds and first-time hints',
+    'corridor.js',
+    'local',
+    'bunki-today-detail',
+    'kairo-word-ladder-demo-v1',
+  ],
+  ['English under a reading', 'corridor.js', 'local', 'bunki-reader-english'],
   [
     'stroke speed, writing, voice, highlight',
     'corridor.js',
+    'local',
     'kairo-stroke-speed-v1',
     'kairo-word-brush-v1',
     'kairo-voice-by-itself-v2',
@@ -289,21 +339,24 @@ export const OTHER_PLACES = [
   [
     'goal, level and text size as chosen',
     'modules/learner.mjs',
+    'local',
     'bunki-goal-v1',
     'kairo-exam-level-v1',
     'kairo-reading-size-v1',
   ],
-  ['deck display choices', 'decks/player/mount.js', 'bunki-cloze:prefs:v3:*'],
-  ['context deck look', 'decks/context-dense/mount.js', 'bunki-srs-deck:*:look'],
+  ['deck display choices', 'decks/player/mount.js', 'local', 'bunki-cloze:prefs:v3:*'],
+  ['context deck look', 'decks/context-dense/mount.js', 'local', 'bunki-srs-deck:*:look'],
   [
     'study room look',
     'decks/player/shared-frame.mjs',
+    'local',
     'bunki-srs-study-room:*',
     'bunki-shared-study:appearance:*',
   ],
   [
     'study room choices',
     'vendor/shared-study-engine/client/app/app.mjs',
+    'local',
     'nihongo.interface-language.v1',
     'nihongo.qa.appearance.v1',
     'nihongo.interval-hints.v1',
@@ -316,63 +369,78 @@ export const OTHER_PLACES = [
   [
     'study room reading highlight',
     'vendor/shared-study-engine/client/app/card-audio.mjs',
+    'local',
     'nihongo.highlight-reading.v1',
   ],
-  ['guided session helpers on or off', 'guided-moments.mjs', 'kairo-moments-v1'],
+  ['guided session helpers on or off', 'guided-moments.mjs', 'local', 'kairo-moments-v1'],
   [
     'trial version switches',
     'prototype-layer.mjs',
+    'local',
     'bunki-prototype:intro-dismissed:v1',
     'bunki-prototype:ito-depth:v1',
   ],
-  ['poster paper and sound', 'poster/poster-app.mjs', 'bunki.poster.sound', 'bunki.poster.paper'],
-  ['first screen', 'sky/mount.mjs', 'bunki-live:first-screen', 'bunki-sky-hero'],
-  ['sky choice', 'world/choice.mjs', 'bunki-live:sky'],
+  [
+    'poster paper and sound',
+    'poster/poster-app.mjs',
+    'local',
+    'bunki.poster.sound',
+    'bunki.poster.paper',
+  ],
+  ['first screen', 'sky/mount.mjs', 'session', 'bunki-live:first-screen', 'bunki-sky-hero'],
+  ['sky choice', 'world/choice.mjs', 'local', 'bunki-live:sky'],
   [
     'known kanji when the street runs outside the app; in the app the record fills it',
     'sky/kyoto/kyoto.mjs',
+    'local',
     'bunki_v10_known_kanji',
   ],
   [
     'journal trial: days moved on',
     '/packages/journal/src/page/desk.ts',
+    'local',
     'bunki.journal.trial.ahead',
   ],
   [
     'name of the record and a move of it in progress',
     'record-binding.mjs',
+    'local',
     'kairo-local-record-binding-v1',
     'kairo-local-record-adoption-v1',
   ],
-  [
-    'return after a reload, signal between windows',
-    'corridor.js',
-    'kairo-retry-route-v1',
-    'kairo-crossing-v1',
-  ],
+  ['return after a reload', 'corridor.js', 'session', 'kairo-retry-route-v1'],
+  ['signal between windows', 'corridor.js', 'local', 'kairo-crossing-v1'],
   [
     'kanji course: day off and hold',
     'journey-lifecycle.mjs',
+    'local',
     'bunki-journey:off-day',
     'bunki-journey:hold',
   ],
   [
     'sources the learner let an AI service read',
     'source-processing.mjs',
+    'local',
     'kairo-source-processing-v1:*',
   ],
-  ['AI service address and key', 'corridor.js', 'kairo-ai-provider-v1', 'kairo-ai-key'],
-  ['report service address', 'corridor.js', 'kairo-report-relay-v1'],
-  ['which draft report a window edits', 'maintenance/report-client.js', 'bunki-reports-editor:*'],
-  ['speaking: key and cost', 'speak.js', 'kairo-speak-device-v1', 'kairo-speak-spend-v1'],
-  ['voice pairing', 'modules/voice-client.mjs', 'bunki-voice'],
-  ['voice clips made', 'modules/voice-clip-store.mjs', 'bunki-voice-clips-v*'],
-  ['last voice state', 'modules/voice-layer.mjs', 'kairo-voice-last'],
-  ['frame times', 'corridor.js', 'kairo-frames'],
+  ['AI service address and key', 'corridor.js', 'local', 'kairo-ai-provider-v1', 'kairo-ai-key'],
+  ['report service address', 'corridor.js', 'local', 'kairo-report-relay-v1'],
+  [
+    'which draft report a window edits',
+    'maintenance/report-client.js',
+    'session',
+    'bunki-reports-editor:*',
+  ],
+  ['speaking: key and cost', 'speak.js', 'local', 'kairo-speak-device-v1', 'kairo-speak-spend-v1'],
+  ['voice pairing', 'modules/voice-client.mjs', 'database', 'bunki-voice'],
+  ['voice clips made', 'modules/voice-clip-store.mjs', 'database', 'bunki-voice-clips-v*'],
+  ['last voice state', 'modules/voice-layer.mjs', 'session', 'kairo-voice-last'],
+  ['frame times', 'corridor.js', 'local', 'kairo-frames'],
+  ['study pairing: this device', 'shared-study-pairing.mjs', 'database', 'bunki-study-device'],
   [
     'study pairing',
     'shared-study-pairing.mjs',
-    'bunki-study-device',
+    'local',
     'bunki-shared-study:paired:v1',
     'bunki-shared-study:paired:v1:probe',
     'bunki-shared-study:ended:v1',
@@ -380,66 +448,87 @@ export const OTHER_PLACES = [
   [
     'name of the unpaired study record',
     'shared-study-preview-day.mjs',
+    'local',
     'bunki-shared-study:preview-install:*',
   ],
   [
     'cards delivered',
     'shared-study-content-history.mjs',
+    'local',
     'bunki-shared-study:content-history:v1:*',
   ],
-  ['test papers brought in as files', 'assessment-delivery.mjs', 'kairo-private-assessment'],
-  ['downloads: tests', 'assessment-delivery.mjs', 'kairo-assessment-public:*'],
+  [
+    'test papers brought in as files',
+    'assessment-delivery.mjs',
+    'database',
+    'kairo-private-assessment',
+  ],
+  ['downloads: tests', 'assessment-delivery.mjs', 'cache', 'kairo-assessment-public:*'],
   [
     'downloads: the app and dictionary',
     'sw.js',
+    'cache',
     'kairo:*',
     'kairo-dict-v2:*',
     'kairo-dict-control-v2:*',
   ],
-  ['downloads: articles', 'modules/day-articles.mjs', 'bunki-day-articles'],
+  ['downloads: articles', 'modules/day-articles.mjs', 'cache', 'bunki-day-articles'],
   [
     'downloads: study sound',
     'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
+    'database',
     'nihongo-audio-packs-v1-*',
   ],
   [
     'downloads: trial sound',
     'vendor/shared-study-engine/client/app/trial-audio.mjs',
+    'cache',
     'nihongo-kore-trial-audio-v1',
   ],
   [
     'sound asked for',
     'vendor/shared-study-engine/client/app/private-audio-demand.mjs',
+    'database',
     'nsrs-private-audio-demand-v1',
   ],
-  ['time of the last app update', 'modules/app-update.mjs', 'bunki-app-changed-at'],
+  ['time of the last app update', 'modules/app-update.mjs', 'local', 'bunki-app-changed-at'],
   [
     'test copy of the study room',
     'shared-study-test-host.mjs',
+    'database',
     'bunki-shared-study-qa-*',
+  ],
+  [
+    'test copy of the study room: its name',
+    'shared-study-test-host.mjs',
+    'local',
     'bunki-shared-study:qa:*',
   ],
   [
     'engine defaults the app always replaces: store',
     'vendor/shared-study-engine/client/storage/indexeddb.mjs',
+    'database',
     'nsrs-replica-qa-v1',
   ],
   [
     'engine defaults the app always replaces: sound',
     'vendor/shared-study-engine/client/storage/audio-pack-indexeddb.mjs',
+    'database',
     'nsrs-audio-pack-byte-store-v1',
   ],
   [
     'engine defaults the app always replaces: choices',
     'vendor/shared-study-engine/client/player/intent-journal.mjs',
+    'local',
     'nihongo.intent-journal.v1:*',
   ],
   [
     'package not used by the app',
     '/packages/persistence/src/web/adapter.ts',
+    'local',
     'bunki.persistence.web.v1',
   ],
-].map(([name, file, ...keys]) => ({ name, file, keys }));
+].map(([name, file, kind, ...keys]) => ({ name, file, kind, keys }));
 
 /** Names that look like a store's and are none: formats, catalogues, locks, channels. */
 export const NOT_STORES = [
@@ -481,9 +570,16 @@ export const HAND_READ = {
 
 const K = ts.SyntaxKind;
 const TELLS =
-  /setItem|indexedDB|IndexedDb|databaseName|caches\b|cacheStorage|localStorage|sessionStorage/u;
+  /setItem|indexedDB|IndexedDb|databaseName|caches\b|cacheStorage|localStorage|sessionStorage|\.open\(/u;
 /** A constant that looks like the name of a store: ours by its first word, with a version in it. */
 const STORE_NAME = /^(?:kairo|bunki|nihongo|nsrs)[-._:][^\s/]*v\d+(?:$|[-._:])/u;
+/** The browser's stores by the name they go by. As a text, a store stands for its kind with a mark before it. */
+const STORES = new Map([
+  ['localStorage', '\0local'],
+  ['sessionStorage', '\0session'],
+  ['indexedDB', '\0database'],
+  ['caches', '\0cache'],
+]);
 const EXAM_FORM = /^kairo-original-jlpt-/u;
 
 const unwrap = (node) => {
@@ -512,6 +608,7 @@ function indexFile(path, text) {
 }
 function indexTree(tree) {
   const declared = new Map();
+  const fields = new Map();
   const calls = new Map();
   const sinks = [];
   const texts = new Map();
@@ -524,6 +621,8 @@ function indexTree(tree) {
         if (one.name) exports.add(one.name.getText());
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name))
       add(declared, node.name.text, { scope: scopeOf(node), value: node.initializer });
+    else if (ts.isBindingElement(node) && STORES.has(node.propertyName?.getText()))
+      add(declared, node.name.getText(), { scope: scopeOf(node), value: node.propertyName });
     else if (ts.isFunctionDeclaration(node) && node.name)
       add(declared, node.name.text, { scope: scopeOf(node), value: node });
     else if (ts.isParameter(node)) {
@@ -551,6 +650,13 @@ function indexTree(tree) {
       ts.isIdentifier(node.left)
     )
       add(declared, node.left.text, { later: node, value: node.right });
+    const field = ts.isPropertyDeclaration(node)
+      ? [node.name, node.initializer]
+      : ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === K.EqualsToken &&
+        ts.isPropertyAccessExpression(node.left) &&
+        node.left.expression.kind === K.ThisKeyword && [node.left.name, node.right];
+    if (field?.[1]) add(fields, field[0].getText(), field[1]);
     if (ts.isCallExpression(node)) {
       const called = unwrap(node.expression);
       const name = ts.isPropertyAccessExpression(called)
@@ -560,12 +666,13 @@ function indexTree(tree) {
           : '';
       add(calls, name, node);
       if (name === 'setItem' && node.arguments.length > 1)
-        sinks.push({ node, key: node.arguments[0], kind: 'local' });
+        sinks.push({ node, key: node.arguments[0], kind: 'web', store: called.expression });
       if (name === 'open' && ts.isPropertyAccessExpression(called) && node.arguments.length) {
         const from = called.expression.getText();
         if (/cache/iu.test(from)) sinks.push({ node, key: node.arguments[0], kind: 'cache' });
         else if (/^(?:.*\.)?(?:indexedDB|idb|database|databases|factory)$/u.test(from))
           sinks.push({ node, key: node.arguments[0], kind: 'database' });
+        else sinks.push({ node, key: node.arguments[0], store: called.expression });
       }
     } else if (
       ts.isBinaryExpression(node) &&
@@ -573,7 +680,12 @@ function indexTree(tree) {
       (ts.isPropertyAccessExpression(node.left) || ts.isElementAccessExpression(node.left)) &&
       /(?:^|\.)(?:localStorage|sessionStorage)$/u.test(node.left.expression.getText())
     )
-      sinks.push({ node, key: node.left.argumentExpression ?? node.left.name, kind: 'local' });
+      sinks.push({
+        node,
+        key: node.left.argumentExpression ?? node.left.name,
+        kind: 'web',
+        store: node.left.expression,
+      });
     else if (ts.isPropertyAssignment(node) && node.name.getText() === 'databaseName')
       sinks.push({ node, key: node.initializer, kind: 'database', named: true });
     if (isText(node) || node.kind === K.TemplateHead)
@@ -581,7 +693,7 @@ function indexTree(tree) {
     ts.forEachChild(node, visit);
   };
   visit(tree);
-  return { declared, calls, sinks, texts, exports };
+  return { declared, fields, calls, sinks, texts, exports };
 }
 
 const inside = (node, scope) => {
@@ -631,6 +743,11 @@ function reader(files) {
       return ['*'];
     }
     if (ts.isPropertyAccessExpression(node)) {
+      if (STORES.has(node.name.text)) return [STORES.get(node.name.text)];
+      if (node.expression.kind === K.ThisKeyword) {
+        const values = file.fields.get(node.name.text) ?? [];
+        return values.length ? values.flatMap((one) => read(file, one, depth + 1)) : ['*'];
+      }
       const object = valueOf(file, node.expression);
       const field =
         object &&
@@ -663,6 +780,7 @@ function reader(files) {
         .filter((one) => one && !(isText(one) && one.text === ''));
       return values.length ? values.flatMap((one) => read(file, one, depth + 1)) : ['*'];
     }
+    if (STORES.has(node.text)) return [STORES.get(node.text)];
     const [other, value] = exported(node.text) ?? [];
     return value ? read(other, value, depth + 1) : ['*'];
   };
@@ -711,8 +829,10 @@ const lead = (key) => key.split('*')[0];
 const shown = (path) => (path.startsWith(APP) ? path.slice(APP.length) : path);
 
 /**
- * Every store the code names. `named`: key to the places it is written or spelled at. `unread`: writes
- * whose key the code alone does not give, by file and the function they stand in.
+ * Every store the code names. `named`: key to the places it is written or spelled at, with the kinds
+ * of store it is written to there (web: localStorage or sessionStorage, the code alone doesn't say
+ * which; none where it is only spelled). `unread`: writes whose key the code alone does not give, by
+ * file and the function they stand in.
  */
 export function storesIn(sources) {
   const files = new Map();
@@ -723,14 +843,21 @@ export function storesIn(sources) {
     )
       files.set(path, indexFile(path, text));
   const readKey = reader(files);
+  const kindsOf = (file, { kind, store }) => {
+    if (!store) return [kind];
+    const seen = readKey(file, store).filter((one) => one.startsWith('\0'));
+    return seen.length ? seen.map((one) => one.slice(1)) : kind ? [kind] : [];
+  };
   const named = new Map();
   const unread = new Map();
   const note = (map, key, place) => map.set(key, [...(map.get(key) ?? []), place]);
   for (const file of files.values()) {
     for (const sink of file.sinks) {
       const place = `${shown(file.path)}:${lineOf(sink.node)}`;
+      const kinds = kindsOf(file, sink);
+      if (!kinds.length) continue;
       for (const key of readKey(file, sink.key))
-        if (lead(key).length > 2) note(named, key, place);
+        if (lead(key).length > 2) note(named, key, { at: place, kinds });
         else if (!sink.named) {
           let owner = sink.node;
           while (owner && !functionName(owner)) owner = owner.parent;
@@ -739,7 +866,7 @@ export function storesIn(sources) {
     }
     for (const [text, line] of file.texts)
       if (STORE_NAME.test(text) && !EXAM_FORM.test(text))
-        note(named, text, `${shown(file.path)}:${line}`);
+        note(named, text, { at: `${shown(file.path)}:${line}` });
   }
   return { named, unread, files };
 }
@@ -753,30 +880,66 @@ const pattern = (key) =>
     'u',
   );
 
-/** The listed key a name in the code belongs to: the one that says most about it. */
-export function listedAs(name, keys) {
-  return keys
+const LISTED = [...LEARNER_PLACES, ...OTHER_PLACES];
+
+const isKind = (kinds, kind) =>
+  !kinds ||
+  [kind]
+    .flat()
+    .some(
+      (one) => kinds.includes(one) || (kinds.includes('web') && /^(?:local|session)$/u.test(one)),
+    );
+
+/** The listed key a name in the code belongs to: of the same kind of store, and the one that says most about it. */
+function listedAs(name, kinds, places = LISTED) {
+  return places
+    .filter((place) => isKind(kinds, place.kind))
+    .flatMap((place) => place.keys)
     .filter(
       (key) => pattern(key).test(name) || (key.endsWith('*') && lead(key).slice(0, -1) === name),
     )
     .sort((a, b) => lead(b).length - lead(a).length || b.length - a.length)[0];
 }
+/** The first place where a name is used for a store that is on no list. */
+const unlisted = (name, uses, places) =>
+  NOT_STORES.includes(name) ? null : uses.find(({ kinds }) => !listedAs(name, kinds, places));
 
-const LISTED = [...LEARNER_PLACES, ...OTHER_PLACES];
+/** Whether one of these pieces of code stands in its function: as code, not in a comment or a text. */
+const holds = (sources, pieces) =>
+  pieces.some(({ file, inside: name, code }) => {
+    const wanted = tokensOf(treeOf('code.mjs', code)).join('\n');
+    const bodies = functionsNamed(treeOf(file, sources.get(APP + file) ?? ''), name);
+    return (
+      bodies.length > 0 &&
+      bodies.every((body) => `\n${tokensOf(body.body).join('\n')}\n`.includes(`\n${wanted}\n`))
+    );
+  });
+/** The words of a piece of code, without comments and without the named functions inside it. */
+const tokensOf = (node) =>
+  node
+    .getChildren()
+    .filter((child) => !ts.isJSDoc(child) && !functionName(child))
+    .flatMap((child) => (child.getChildCount() ? tokensOf(child) : child.getText() || []));
 
 /** What the lists and the code disagree about, one plain line each. */
 export function disagreements(sources, { places = LISTED, handRead = HAND_READ } = {}) {
   const { named, unread, files } = storesIn(sources);
-  const keys = places.flatMap((place) => place.keys);
   const lines = [];
-  for (const [name, at] of named)
-    if (!NOT_STORES.includes(name) && !listedAs(name, keys))
-      lines.push(`${at[0]} keeps something under "${name}", which is on neither list`);
+  for (const [name, uses] of named) {
+    const use = unlisted(name, uses, places);
+    if (use)
+      lines.push(
+        `${use.at} keeps something under "${name}", which is on neither list${listedAs(name, null, places) ? ` for a store of this kind (${use.kinds.join(', ')})` : ''}`,
+      );
+  }
   for (const [writer, at] of unread)
     if (!(writer in handRead))
       lines.push(`${at[0]} writes under a name the code doesn't show (${writer})`);
   for (const writer of Object.keys(handRead))
     if (!unread.has(writer)) lines.push(`${writer} is listed as read by hand and is gone`);
+  for (const { leaves } of places)
+    if (leaves && !holds(sources, leaves.by))
+      lines.push(`the code that leaves out "${leaves.name}" is not where the list says`);
   for (const { file, keys: own } of places) {
     const path = file.startsWith('/') ? file.slice(1) : APP + file;
     const texts = [...(files.get(path)?.texts.keys() ?? [])];
@@ -794,23 +957,21 @@ export function disagreements(sources, { places = LISTED, handRead = HAND_READ }
 /** The learner's places a version has, and which of them its own copy leaves out. */
 export function missingFromCopy(sources) {
   const { named } = storesIn(sources);
-  const names = [...named.keys()];
-  const keys = LISTED.flatMap((place) => place.keys);
-  const used = new Set(names.map((name) => listedAs(name, keys)));
-  const holds = ([file, code]) => {
-    const flat = (text) => text.replace(/\s+/gu, ' ');
-    return flat(sources.get(APP + file) ?? '').includes(flat(code));
-  };
-  const missing = LEARNER_PLACES.filter(({ leaves }) => leaves && holds(leaves.by)).map(
+  const used = new Set(
+    [...named].flatMap(([name, uses]) => uses.map(({ kinds }) => listedAs(name, kinds))),
+  );
+  const missing = LEARNER_PLACES.filter(({ leaves }) => leaves && holds(sources, leaves.by)).map(
     ({ file, leaves }) => ({ what: leaves.name, where: shown(file) }),
   );
+  const inCopy = new Map([BACKUP, VIA_DRAFTS].map((one) => [one, holds(sources, one)]));
   for (const place of LEARNER_PLACES)
-    if (place.loses && !(place.copy && holds(place.copy)))
+    if (place.loses && !inCopy.get(place.copy))
       for (const key of place.keys)
         if (used.has(key))
           missing.push({ what: `${key} (${place.name})`, where: shown(place.file) });
-  for (const [name, at] of named)
-    if (!NOT_STORES.includes(name) && !listedAs(name, keys))
-      missing.push({ what: `${name} (on neither list yet)`, where: at[0] });
+  for (const [name, uses] of named) {
+    const use = unlisted(name, uses);
+    if (use) missing.push({ what: `${name} (on neither list yet)`, where: use.at });
+  }
   return missing;
 }

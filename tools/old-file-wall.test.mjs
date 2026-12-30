@@ -120,6 +120,52 @@ describe('everything the app keeps is on one of the two lists', { timeout: 60_00
     );
   });
 
+  it.each([
+    ['localStorage under a cache', "localStorage.setItem('kairo:practice-notes', text);", 'local'],
+    [
+      'localStorage under a database',
+      "localStorage.setItem('kairo-local-record:favorite-words', text);",
+      'local',
+    ],
+    ['a storage by another name', "const s = localStorage; s.setItem('kairo:x', 1);", 'local'],
+    ['one of the two storages', "ctx.store.setItem('kairo:practice-notes', 1);", 'web'],
+    ['a database under a cache', "indexedDB.open('kairo:practice-notes');", 'database'],
+    ['sessionStorage under localStorage', "sessionStorage['bunki-cloze:x'] = 1;", 'session'],
+  ])('asks for the kind of store as well: %s', (_, code, kind) => {
+    const lines = disagreements(planted({ 'modules/new.mjs': code }));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(`on neither list for a store of this kind (${kind})`);
+    const now = four.measure(planted({ 'modules/new.mjs': code })).copy;
+    expect(now).toHaveLength(four.measure(APP_NOW).copy.length + 1);
+  });
+
+  it.each([
+    'const dbs = indexedDB; dbs.open("notes");',
+    'const { indexedDB: dbs } = window; dbs.open("notes");',
+    'let dbs; dbs = globalThis.indexedDB; dbs.open("notes");',
+    'const put = (dbs) => dbs.open("notes"); put(indexedDB);',
+    'class A { constructor() { this.dbs = indexedDB; } go() { this.dbs.open("notes"); } }',
+    'const boxes = caches; boxes.open("notes");',
+  ])('follows a store under another name: %s', (code) => {
+    expect(disagreements(planted({ 'modules/new.mjs': code }))).toEqual([
+      'modules/new.mjs:1 keeps something under "notes", which is on neither list',
+    ]);
+  });
+
+  it('leaves other things that open alone', () => {
+    const code = 'window.open("notes"); door.open("notes", 1); door.open(name);';
+    expect(disagreements(planted({ 'modules/new.mjs': code }))).toEqual([]);
+  });
+
+  it('falls when the code that leaves something out of the copy is gone from its place', () => {
+    const renamed = (text) => text.replaceAll('withoutPrivateAssessments', 'withoutOwnPapers');
+    expect(disagreements(planted({ 'record-host.mjs': renamed }))).toEqual([
+      expect.stringMatching(
+        /^the code that leaves out "answers to .* is not where the list says$/u,
+      ),
+    ]);
+  });
+
   it('falls when the code hides the key, and when a listed store is gone', () => {
     const hidden = 'export function put(v) { localStorage.setItem(location.hash, v); }';
     expect(disagreements(planted({ 'modules/new.mjs': hidden }))).toEqual([
@@ -149,24 +195,52 @@ describe('the four walls', { timeout: 60_000 }, () => {
   it('count every place that was read by hand', () => {
     const found = [...before.judges, ...before.word].map(({ what }) => what);
     for (const listed of [...four.LISTED_JUDGES, ...four.LISTED_WORD_SURFACES])
-      expect(four.namesOf(listed).some((name) => found.includes(name))).toBe(true);
+      expect(found).toContain(listed);
   });
 
-  it('count a listed place once when it moves and keeps its old name on the list', () => {
-    const old = 'corridor.js buildYomiPool';
-    const at = four.LISTED_JUDGES.indexOf(old);
+  /** This change's list has `now` in place of `old`; the list it started from is given as text. */
+  const relisted = (old, now, files, start) => {
+    const at = old ? four.LISTED_JUDGES.indexOf(old) : four.LISTED_JUDGES.length;
+    four.LISTED_JUDGES[at] = now;
+    try {
+      return four.compare(four.measure(APP_NOW, start), four.measure(files, start))[0];
+    } finally {
+      if (old) four.LISTED_JUDGES[at] = old;
+      else four.LISTED_JUDGES.length = at;
+    }
+  };
+  const start = `const LISTED_JUDGES = ${JSON.stringify(four.LISTED_JUDGES)};`;
+
+  it('count a listed place once when it is renamed and the list has the new name', () => {
     const renamed = planted({
       'corridor.js': (text) => text.replaceAll('buildYomiPool', 'poolOfReadings'),
     });
     expect(four.measure(renamed).judges).toHaveLength(before.judges.length - 1);
-    four.LISTED_JUDGES[at] = `corridor.js poolOfReadings, before ${old}`;
-    try {
-      const walls = four.compare(four.measure(APP_NOW), four.measure(renamed));
-      expect(fallen(walls)).toEqual([]);
-      expect([walls[0].from, walls[0].to]).toEqual([before.judges.length, before.judges.length]);
-    } finally {
-      four.LISTED_JUDGES[at] = old;
+    const old = 'corridor.js buildYomiPool';
+    const { from, to } = relisted(old, 'corridor.js poolOfReadings', renamed, start);
+    expect([from, to]).toEqual([before.judges.length, before.judges.length]);
+  });
+
+  it('make no room for a new judge by naming an old function that never counted', () => {
+    const files = planted({ 'modules/new.mjs': 'export const choose = (rows) => rows[0];' });
+    const now = 'modules/new.mjs choose';
+    for (const base of [start, '']) {
+      const plain = relisted(null, now, files, base);
+      expect([plain.from, plain.to]).toEqual([before.judges.length, before.judges.length + 1]);
+      const { from } = relisted(null, `${now}, before corridor.js nonEmptyString`, files, base);
+      expect(from).toBe(before.judges.length);
     }
+  });
+
+  it('count a wrapper left under the old name', () => {
+    const files = planted({
+      'corridor.js': (text) =>
+        text.replace('function buildYomiPool(', 'function poolOfReadings(') +
+        '\nfunction buildYomiPool(...all) { return poolOfReadings(...all); }\n',
+    });
+    const old = 'corridor.js buildYomiPool';
+    expect(relisted(old, 'corridor.js poolOfReadings', files, start).holds).toBe(false);
+    expect(relisted(old, old, files, start).holds).toBe(true);
   });
 
   it("2 counts the answers the copy leaves out, until it doesn't", () => {
@@ -177,10 +251,72 @@ describe('the four walls', { timeout: 60_000 }, () => {
     expect(left(four.measure(planted({ 'record-host.mjs': kept })))).toEqual([]);
   });
 
+  it('2 counts what the copy leaves out the same when that code is renamed and both are listed', () => {
+    const { leaves } = LEARNER_PLACES.find((place) => place.leaves);
+    const [old] = leaves.by;
+    const files = planted({
+      'record-host.mjs': (text) => text.replaceAll('withoutPrivateAssessments', 'withoutOwnPapers'),
+    });
+    expect(four.measure(files).copy).toHaveLength(before.copy.length - 1);
+    leaves.by.unshift({ ...old, code: 'withoutOwnPapers(record)' });
+    try {
+      expect(four.measure(APP_NOW).copy).toHaveLength(before.copy.length);
+      expect(four.measure(files).copy).toHaveLength(before.copy.length);
+    } finally {
+      leaves.by.shift();
+    }
+  });
+
+  const CALL = 'const backup = this.#backup(state.record, state.archive, journal);';
+  const GUARD =
+    "if (!paused && !(await flushRecordDrafts())) return { text: null, warning: 'drafts-unsettled' };";
+  it.each([
+    ['the draft guard is gone', 'corridor.js', GUARD, '', 'teacher-draft'],
+    ['the draft guard is a comment', 'corridor.js', GUARD, `/* ${GUARD} */`, 'teacher-draft'],
+    ['the call is a comment', 'record-host.mjs', CALL, `// ${CALL}`, 'kairo-local-record:*'],
+    [
+      'the call is a doc comment of something',
+      'record-host.mjs',
+      CALL,
+      `/** ${CALL} */ const backup = this.#backup(null, null, journal);`,
+      'kairo-local-record:*',
+    ],
+    [
+      'the call is a text',
+      'record-host.mjs',
+      CALL,
+      `const backup = "${CALL}";`,
+      'kairo-local-record:*',
+    ],
+    [
+      'the call stands in another method',
+      'record-host.mjs',
+      `exportBackup() {`,
+      `other(state, journal) { ${CALL} return backup; }\n  exportBackup() { return null; }\n  was() {`,
+      'kairo-local-record:*',
+    ],
+  ])('2 falls when %s', (_, file, old, now, key) => {
+    expect(APP_NOW.get(APP + file)).toContain(old);
+    const walls = change({ [file]: (text) => text.replace(old, () => now) });
+    expect(fallen(walls)).toEqual(['copy']);
+    expect(walls[1].added.map(({ what }) => what).join()).toContain(key);
+  });
+
   it.each([
     ['a card weighed', 'const isHard = (card) => (card.lapses || 0) >= 4;'],
     ['a field taken out first', 'function known({ stability }) { return stability > 21; }'],
     ['a state read', "function label(rec) { return rec.state === 2 ? 'known' : 'new'; }"],
+    ['a state by size', 'const known = (card) => card.state >= 2;'],
+    ['a state, number first', 'const known = (card) => 2 === card.state;'],
+    ['a state by size, number first', 'const known = (card) => 1 < card.state;'],
+    ['a state, loosely', 'const known = (card) => card.state == 2;'],
+    ['a state in a switch', 'function f(card) { switch (card.state) { case 2: return 1; } }'],
+    ['lapses, exactly', 'const isHard = (card) => card.lapses === 4;'],
+    ['lapses, number first', 'const isHard = (card) => 4 !== card.lapses;'],
+    ['lapses by size, number first', 'const isHard = (card) => 4 <= card.lapses;'],
+    ['a word for hard', "const hard = (card) => (card.lapses === 4 ? 'hard' : '');"],
+    ['an answer, number first', 'const missed = (S) => S.revlog.filter((row) => 1 === row[2]);'],
+    ['a card weighed outside any function', 'cards.filter((card) => card.stability > 21);'],
     ['an answer weighed', 'const missed = (S) => S.revlog.filter((row) => row[2] === 1);'],
     ['an order made', 'const next = (S, a) => a.sort((x, y) => S.srs[x].at - S.srs[y].at);'],
   ])('1 falls at a new judge: %s', (_, code) => {
@@ -194,8 +330,20 @@ describe('the four walls', { timeout: 60_000 }, () => {
   it('1 holds for code that only shows a card or sorts something else', () => {
     const code = `const show = (card) => el('p', null, String(card.lapses));
       const byName = (rows) => rows.sort((a, b) => a.name.localeCompare(b.name));
-      const any = (sum) => sum.due > 0;`;
+      const any = (sum) => sum.due > 0;
+      const some = (sum) => 0 < sum.due;
+      const none = (sum) => sum.due === 0;
+      const same = (a, b) => a.reps === b.reps;
+      const many = (sum) => sum.due + ' card' + (sum.due === 1 ? '' : 's');
+      const isCard = (card) => card.state >= 0 && card.state <= 3;`;
     expect(fallen(plant(code))).toEqual([]);
+  });
+
+  it("1 reads a page's own scripts", () => {
+    const page = '<p>x</p>\n<script>const known = (card) => card.state >= 2;</script>';
+    const walls = plant(page, 'new.html');
+    expect(fallen(walls)).toEqual(['judges']);
+    expect(four.say(walls[0])).toContain('new.html:2  known');
   });
 
   it('2 falls at a new store, and when the copy leaves the record out', () => {
@@ -238,7 +386,17 @@ describe('the four walls', { timeout: 60_000 }, () => {
     ])
       expect(fallen(add(`#fade a:hover { ${fine}; } /* #abc */`))).toEqual([]);
     expect(fallen(plant(":root[data-theme='x'] { --new: #abc; }", 'corridor.css'))).toEqual([]);
-    expect(fallen(plant(':root .x { --new: #abc; }', 'corridor.css'))).toEqual(['colours']);
+    for (const root of [':root, html', "html[data-tint='x']:not(.y .z)", ':root:has(> .x, .y)'])
+      expect(fallen(plant(`${root} { --new: #abc; }`, 'corridor.css'))).toEqual([]);
+    for (const under of [
+      ':root .x',
+      ':root[data-theme="light"] .new',
+      ':root[data-theme="light"] > .new',
+      ':root, .new',
+      ':root:not(.y) .new',
+      ':root::before',
+    ])
+      expect(fallen(plant(`${under} { --new: #abc; }`, 'corridor.css'))).toEqual(['colours']);
   });
 
   it('hold when places go', () => {
