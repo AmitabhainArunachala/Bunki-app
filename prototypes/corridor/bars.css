@@ -6,38 +6,45 @@
    The foot carries the six stations: one kanji each, its name under it, the current one stamped.
    Nothing here is a box, a plate or a caption. One cascade layer, loaded last; the app's nodes, ids, order and
    handlers stay. Rule of this file: it never sets `display` to show a bar or a bar's own child, so whatever the app
-   hides (a focus room, a disabled Back, the night reader) stays hidden. */
+   hides (a focus room, a disabled Back, the night reader) stays hidden. One exception, said again where it stands: the
+   marker that carries the travelling stamp between two stations (.line-car.moving). An older sheet puts it away with
+   `display: none`, and nothing but `display` brings it back; it is seen for the fifth of a second of its travel only. */
 
 @font-face {
   font-family: GM; font-weight: 400 800; font-style: normal; font-display: block;
   src: url("fonts/eb-garamond-88603384163d301a.woff2") format("woff2");
 }
 
-/* ── each look's ground, ink, line and stamp ──────────────────────────── */
+/* ── each look's ground, ink, line and stamp ────────────────────────────
+   The frame is a place of its own. Its ground is the look's own deep at full strength (藍 its indigo ink, 墨 its sumi,
+   漆 the black of lacquer, 金 and 浪 the night's own ink: each is that look's --ink by day, its --zen-stage-deep by
+   night, no new colour), its type the look's paper, and the stamp its one bright mark. By day the change of ground is
+   the edge and no line is drawn; by night the look's one line is. Where the page under the head is deep as well (the
+   head of Read), one line parts the two by day too: it is drawn there, at the end of this file. */
 html {
-  --bars-ground: #f7ebd6; --bars-ink: #14171d;
-  --bars-line: color-mix(in srgb, var(--bars-ink) 85%, transparent);
+  --bars-ground: #1c2f42; --bars-ink: #f7ebd6;
+  --bars-line: var(--bars-ground);
   --bars-seal: var(--bars-ink); --bars-seal-ink: var(--bars-ground);
   --bars-dim: color-mix(in srgb, var(--bars-ink) 76%, var(--bars-ground));
   --bars-font: GM, "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", "Noto Serif", Georgia, serif;
   --bars-ja: "Shippori Mincho B1", "Noto Serif JP", "Hiragino Mincho ProN", serif;
   --bars-ease: cubic-bezier(.32, .72, 0, 1);
-  --bars-word: 1rem; --bars-step: 1rem; --bars-weight: 700; --bars-pad: 2px; --bars-in: 8px;
+  --bars-word: 1rem; --bars-step: 1rem; --bars-weight: 600; --bars-pad: 2px; --bars-in: 8px;
   --bars-w-bug: 2.75rem; --bars-w-notes: 3.375rem; --bars-w-look: 0rem;
   --bars-edge: calc(var(--bars-pad) + 17px);
   --bars-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 18'%3E%3Cpath d='M8.2 1.6 1.8 9l6.4 7.4' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-html[data-theme='sumi']     { --bars-ground: #f6f1e7; --bars-ink: #211e17; }
-html[data-theme='shu']      { --bars-ground: #faf6ec; --bars-ink: #2b2620; }
-html[data-theme='akafuji']  { --bars-ground: #f6e8d4; --bars-ink: #45291a; }
-html[data-theme='iwa']      { --bars-ground: #e6bd92; --bars-ink: #2e1a0c; }
-html[data-theme='keyblock'] { --bars-ground: #f6f0df; --bars-ink: #26221c; }
+html[data-theme='sumi']     { --bars-ground: #211e17; --bars-ink: #f6f1e7; }
+html[data-theme='shu']      { --bars-ground: #2b2620; --bars-ink: #faf6ec; }
+html[data-theme='akafuji']  { --bars-ground: #45291a; --bars-ink: #f6e8d4; }
+html[data-theme='iwa']      { --bars-ground: #2e1a0c; --bars-ink: #e6bd92; }
+html[data-theme='keyblock'] { --bars-ground: #26221c; --bars-ink: #f6f0df; }
 /* the night looks: the stamp is an aged gold (the dust of the word pages), never a bright one; the line is quieter still */
-html[data-theme='yoru']     { --bars-ground: #151d36; --bars-ink: #f4ecd9; --bars-seal: #c9a04a; --bars-line: #96702a; }
-html[data-theme='hakuu']    { --bars-ground: #241c13; --bars-ink: #efe5cf; --bars-seal: #c9a04a; --bars-line: #96702a; }
-html[data-theme='rokusho']  { --bars-ground: #221916; --bars-ink: #f2ecdf; --bars-seal: #d98a75; --bars-line: #8f5a4c; }
-html[data-theme='nami']     { --bars-ground: #0e2336; --bars-ink: #eae6d8; --bars-seal: #86c2cf; --bars-line: #4f7f8b; }
-html[data-theme='kaku']     { --bars-ground: #050d12; --bars-ink: #d8efe9; --bars-seal: #d8efe9; --bars-line: #5f7a76; }
+html[data-theme='yoru']     { --bars-ground: #090c18; --bars-ink: #f4ecd9; --bars-seal: #c9a04a; --bars-line: #96702a; }
+html[data-theme='hakuu']    { --bars-ground: #0b0906; --bars-ink: #efe5cf; --bars-seal: #c9a04a; --bars-line: #96702a; }
+html[data-theme='rokusho']  { --bars-ground: #0a0807; --bars-ink: #f2ecdf; --bars-seal: #d98a75; --bars-line: #8f5a4c; }
+html[data-theme='nami']     { --bars-ground: #081420; --bars-ink: #eae6d8; --bars-seal: #86c2cf; --bars-line: #4f7f8b; }
+html[data-theme='kaku']     { --bars-ground: #02070a; --bars-ink: #d8efe9; --bars-seal: #d8efe9; --bars-line: #5f7a76; }
 /* the five skies that stand on a night look and wear their own light over it: the app's own ground and ink for that light */
 html[data-tint] { --bars-ground: color-mix(in srgb, var(--ground) 75%, var(--ground-2)); --bars-ink: var(--ink); --bars-seal: #c9a04a; --bars-line: #96702a; }
 html[data-tint='sumi']  { --bars-seal: #c0b398; --bars-line: #7d7460; }
@@ -133,7 +140,7 @@ html:not(#\#):not(#\#):not(#\#) body:not(.zen) #primary-tabs > .primary-tab { fo
     display: inline-block !important; position: static !important; width: 1.3125rem !important; height: 1.3125rem !important; margin: 0 !important; flex: none !important;
     vertical-align: -.3125rem !important; opacity: 1 !important; transform: none !important;
   }
-  & > :is(#chrome-search, #sheet-search) > svg * { stroke-width: 2.2 !important; }
+  & > :is(#chrome-search, #sheet-search) > svg * { stroke-width: 1.9 !important; }
   & > .bar-gate > svg path { stroke-width: 4.6 !important; }
   & > .bar-gate > svg circle { stroke: currentColor !important; stroke-width: 1.8 !important; }
   /* Save: a word like the others; once kept, it is stamped. On a phone it is one word: what it saves is marked in the text. */
@@ -242,7 +249,7 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   }
   & > #bunki-reports-root > .br-rail > .br-bug::before { content: none !important; }
   & > #bunki-reports-root > .br-rail > .br-bug > svg { width: 1.3125rem !important; height: 1.3125rem !important; opacity: 1 !important; }
-  & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg :is(path, circle, line, rect, ellipse, polyline, polygon, g) { stroke-width: 2.4 !important; }
+  & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg :is(path, circle, line, rect, ellipse, polyline, polygon, g) { stroke-width: 2 !important; }
 
   /* Notes stands in the head wherever there is one, as its two neighbours do: the app pins the three to a head only on
      some pages (not on a deck's front page, not beside Look's open panel), and the head is the same on all */
@@ -286,7 +293,7 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
 @media (max-width: 429.98px) {
   body:not(.zen):not([data-view='drift']):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) { --bars-w-bug: 0rem; }
   body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
-    inset: auto auto calc(var(--primary-tabs-height, 62px) + 4px) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
+    inset: auto auto calc(var(--primary-tabs-height, 62px) + var(--bars-rest, 4px)) calc(4px + env(safe-area-inset-left, 0px)) !important; width: 2.75rem !important;
   }
   html:not([data-pl-ito='on']) body:not(.zen):not([data-view='drift']):not(:has(#app .kp-study, #app .kp-done)):has(#app > .chrome[data-bar='room'] > #chrome-keep):has(#app > .scale-thread):not(:has(#sheet > .sheet-bar[data-bar='sheet'])) > #bunki-reports-root > .br-rail {
     inset: calc(45px + env(safe-area-inset-top, 0px)) calc(var(--bars-pad) + env(safe-area-inset-right, 0px)) auto auto !important;
@@ -384,16 +391,15 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
 /* ══ THE FOOT · six stations ══════════════════════════════════════════ */
 body:not(.zen) #primary-tabs {
   box-sizing: border-box !important; height: auto !important; min-height: 0 !important;
-  padding: 8px max(2px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(2px, env(safe-area-inset-left, 0px)) !important;
+  padding: 7px env(safe-area-inset-right, 0px) calc(5px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px) !important;
   gap: 8px 0 !important; flex-wrap: wrap !important; align-items: flex-start !important; justify-content: flex-start !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) !important;
   background: var(--bars-ground) !important; background-blend-mode: normal !important;
   border: 0 !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   color: var(--bars-ink) !important;
 
   &::before, &::after { content: none !important; }
-  & > .line-car { display: none !important; }
   /* what was saved today: the bar's own first row, over the full width (where the app does not stand it elsewhere) */
   & > #saved-row { flex: 0 0 100% !important; }
 
@@ -402,21 +408,21 @@ body:not(.zen) #primary-tabs {
     /* one row of six while the names fit; three by two, then two by three, as the type is set larger */
     flex: var(--bars-grow, 1) 1 max(clamp(0px, calc((22em - 100%) * 999), 33.333%), clamp(0px, calc((var(--bars-two, 13.6em) - 100%) * 999), 50%)) !important;
     position: relative !important; box-sizing: border-box !important; width: auto !important; min-width: 44px !important; max-width: none !important;
-    height: auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 2px !important;
+    height: auto !important; min-height: 44px !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; outline-offset: -3px !important;
     color: var(--bars-ink) !important;
-    font-family: var(--bars-font) !important; font-weight: 600 !important; font-style: normal !important; letter-spacing: .01em !important; line-height: 1.2 !important;
+    font-family: var(--bars-font) !important; font-weight: 600 !important; font-style: normal !important; letter-spacing: .015em !important; line-height: 1.2 !important;
     text-transform: none !important; text-decoration: none !important; -webkit-tap-highlight-color: transparent !important;
   }
   & > .primary-tab::before, & > .primary-tab::after { content: none !important; }
   & > .primary-tab:focus-visible { outline: 2px solid var(--bars-ink) !important; }
-  & > #tab-study-room { --bars-grow: 2.3; }
-  & > #tab-me { --bars-grow: .85; }
+  /* one grid of seven units: the long name takes two, every other station one, so 読 stands on the bar's middle */
+  & > #tab-study-room { --bars-grow: 2; }
 
   & > .primary-tab > .primary-tab-label {
     display: block !important; position: static !important; order: 2 !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; opacity: 1 !important;
-    font-size: 1em !important; font-weight: inherit !important; line-height: 1.2 !important; letter-spacing: inherit !important; color: inherit !important;
+    font-size: .9286em !important; font-weight: inherit !important; line-height: 1.2 !important; letter-spacing: inherit !important; color: inherit !important;
     white-space: normal !important; overflow-wrap: anywhere !important; text-wrap: balance !important; text-align: center !important;
     text-decoration: none !important; text-shadow: none !important;
   }
@@ -426,7 +432,7 @@ body:not(.zen) #primary-tabs {
     box-sizing: border-box !important; width: 1.3334em !important; height: 1.3334em !important; margin: 0 !important; padding: 0 !important;
     border: 0 !important; border-radius: 0 !important; background: transparent !important;
     -webkit-mask: none !important; mask: none !important; transform: none !important; opacity: 1 !important;
-    color: inherit !important; font: 800 1.5em/1 var(--bars-ja) !important; font-style: normal !important; letter-spacing: 0 !important;
+    color: inherit !important; font: 800 1.7143em/1 var(--bars-ja) !important; font-style: normal !important; letter-spacing: 0 !important;
   }
   & > .primary-tab > .station-node::before {
     content: var(--bars-sign, '・') !important; display: block !important; position: static !important; inset: auto !important; width: auto !important; height: auto !important;
@@ -440,31 +446,89 @@ body:not(.zen) #primary-tabs {
   & > #tab-words { --bars-sign: '辞'; }
   & > #tab-me { --bars-sign: '私'; }
   & > .primary-tab[aria-current='page'] { font-weight: 700 !important; }
-  & > .primary-tab[aria-current='page'] > .station-node { background: var(--bars-seal) !important; color: var(--bars-seal-ink) !important; }
+  /* (the stamp's two colours pass through two names of their own, so that the stamp's arrival can hold them back) */
+  & > .primary-tab[aria-current='page'] > .station-node { --bars-stamp: var(--bars-seal); --bars-stamp-ink: var(--bars-seal-ink); background: var(--bars-stamp) !important; color: var(--bars-stamp-ink) !important; }
 
   /* what is due, beside the sign: a number in the bar's own ink */
   & > .primary-tab > :is(.station-due, .station-kept) {
-    position: absolute !important; inset: -3px auto auto calc(50% + 15px) !important; margin: 0 !important; padding: 0 !important;
+    position: absolute !important; inset: -2px auto auto calc(50% + 19px) !important; margin: 0 !important; padding: 0 !important;
     background: none !important; border: 0 !important; color: var(--bars-ink) !important;
     font: 600 11px/1 var(--bars-font) !important; font-style: normal !important; font-variant-numeric: tabular-nums !important;
   }
-  & > .primary-tab > .station-kept { inset: -3px calc(50% + 15px) auto auto !important; }
+  & > .primary-tab > .station-kept { inset: -2px calc(50% + 19px) auto auto !important; }
 }
 /* a phone's article: the strip 層 rests on (editorial.css, the reader's dock) is this same bar, one deeper bar with its one
    hairline on top and none between the two; as the strip fades, the hairline is the tabs' again */
 @media (max-width: 520px) {
   body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #app::after {
     background: var(--bars-ground) !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
-    bottom: calc(var(--nav-clearance) - .5px) !important; height: 52.5px !important; /* the tabs' height is no whole number of pixels: half of one lies under them, so that no page shows between */
+    bottom: calc(var(--nav-clearance) - .5px) !important; height: 44.5px !important; /* the tabs' height is no whole number of pixels: half of one lies under them, so that no page shows between */
   }
   body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark:not([data-docked])):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs { border-top-color: transparent !important; box-shadow: none !important; }
-  /* 層's name is wider than its ring is at the foot: the ring stops at the name, so that no line runs through the letters */
-  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked]) > .seal-caption { padding-inline: 2px !important; background: var(--bars-ground) !important; }
+  /* 層 is the last word of the foot's upper line, and that line is as high as every other line of the frame: 44. Its name
+     in the stations' own English, then its sign without a ring, on the axis of the last station (a fourteenth of the bar
+     in from the edge). The press takes the whole line. */
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark:not([data-docked])) { --bars-rest: 0px; }
+  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked]) {
+    inset: auto max(calc(2px + env(safe-area-inset-right, 0px)), calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 14 - .6875rem - 5px + env(safe-area-inset-right, 0px))) var(--nav-clearance) auto !important;
+    display: flex !important; flex-direction: row-reverse !important; align-items: center !important; justify-content: flex-start !important; gap: .4375rem !important;
+    box-sizing: border-box !important; width: auto !important; min-width: 44px !important; height: 44px !important; padding: 0 5px 0 8px !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    /* the line is 44 high whatever the reader's type size: the sign grows with it up to the stamp's 32, the name up to 20 */
+    color: var(--bars-ink) !important; font: 700 min(1.375rem, 32px)/1 var(--bars-ja) !important; letter-spacing: 0 !important; text-shadow: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked])[aria-pressed='true'] { color: var(--bars-seal) !important; }
+  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked]):focus-visible { outline: 2px solid var(--bars-ink) !important; outline-offset: -4px !important; }
+  body.has-primary-tabs[data-view='reader']:not(.zen) .layers-mark:not([data-docked]) > .seal-caption {
+    display: block !important; position: static !important; inset: auto !important; transform: none !important; width: auto !important;
+    margin: 0 !important; padding: 0 !important; background: none !important; text-shadow: none !important; opacity: 1 !important;
+    font: 600 min(.8125rem, 20px)/44px var(--bars-font) !important; letter-spacing: .015em !important; color: inherit !important; pointer-events: none !important;
+  }
+  /* what was saved today stands on the same line, as high as the line, and ends a finger's width before 層's name
+     (--bars-layers: 層's line with that width before it; its name is longer in 日本語. --bars-layers-name: how wide that
+     name is, in its own type size) */
+  body.has-primary-tabs:not(.zen) { --bars-layers: 8.3125rem; --bars-layers-name: 2.68; }
+  body.has-primary-tabs:not(.zen):not(.ui-bi) { --bars-layers: 10.25rem; --bars-layers-name: 5.08; }
+  body.has-primary-tabs[data-view='reader']:not(.zen):has(#layers-mark):not(:has(.listen-row.play-bar[data-open='true'])) #primary-tabs > #saved-row {
+    height: 44px !important; right: calc(var(--bars-layers) + env(safe-area-inset-right, 0px)) !important;
+  }
+  /* the bookmark's line (the reader's place dock, rooms/read.css) takes this band's place while a word is touched, and
+     stands above it when something was saved today. It is the same line of the frame: the same ground, ink and height,
+     so 層 keeps its ground under it in every look. Its words run up to 層's own box and are cut there: that box is 層's
+     place from the edge, its two paddings (13), its name, the gap and its sign, as 層's rule above sets them; 4 more
+     keep the two apart. */
+  body.has-primary-tabs:not(.zen) .reader-place-dock {
+    padding: 0 calc(max(calc(2px + env(safe-area-inset-right, 0px)), calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 14 - .6875rem - 5px + env(safe-area-inset-right, 0px))) + 17px + min(.8125rem, 20px) * var(--bars-layers-name) + .4375rem + min(1.375rem, 32px)) 0 max(8px, env(safe-area-inset-left, 0px)) !important;
+    background: var(--bars-ground) !important; box-shadow: inset 0 1px 0 var(--bars-line) !important;
+  }
+  /* above a row of saved words it is the frame's upper edge: its own line stays, and it paints out the band's line under it */
+  body.has-primary-tabs:not(.zen):has(#primary-tabs > #saved-row) .reader-place-dock {
+    bottom: calc(var(--nav-clearance) + 44px) !important; box-shadow: inset 0 1px 0 var(--bars-line), 0 1px 0 var(--bars-ground) !important;
+  }
+  body.has-primary-tabs:not(.zen) .reader-place-dock > #reader-place-here {
+    box-sizing: border-box !important; height: 44px !important; min-height: 44px !important; padding: 0 8px !important; vertical-align: top !important;
+    border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--bars-ink) !important;
+    font-family: var(--bars-font) !important; -webkit-tap-highlight-color: transparent !important;
+  }
+  body.has-primary-tabs:not(.zen) .reader-place-dock > #reader-place-here::after { font-family: var(--bars-font) !important; color: inherit !important; }
+  body.has-primary-tabs:not(.zen) .reader-place-dock > #reader-place-here:focus-visible { outline: 2px solid var(--bars-ink) !important; outline-offset: -3px !important; }
+  body.has-primary-tabs:not(.zen) .reader-place-dock > #reader-place-note { color: var(--bars-ink) !important; }
 }
+body:not(.zen) #primary-tabs > #saved-row { border-bottom-color: color-mix(in srgb, var(--bars-ink) 34%, transparent) !important; color: var(--bars-ink) !important; }
+body:not(.zen) #primary-tabs > #saved-row :is(#saved-today, #saved-news, .saved-news-action) { color: var(--bars-ink) !important; font-family: var(--bars-font) !important; letter-spacing: .015em !important; }
+body:not(.zen) #primary-tabs > #saved-row #saved-today:hover { background: none !important; }
+/* its number is printed, not boxed and not a second stamp: after a point, in the words' own type */
+body:not(.zen) #primary-tabs > #saved-row #saved-today > .saved-today-count {
+  display: inline !important; min-width: 0 !important; height: auto !important; padding: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--bars-ink) !important; font: inherit !important; font-variant-numeric: lining-nums tabular-nums !important; letter-spacing: inherit !important;
+}
+body:not(.zen) #primary-tabs > #saved-row #saved-today > .saved-today-count::before { content: '·' !important; margin-right: 7px !important; }
+body:not(.zen) #primary-tabs > #saved-row .saved-news-action { text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 3px !important; }
 
 /* 日本語: the station's name is already its sign, so it stands alone; the current one is underlined in the stamp's colour */
 body:not(.zen):not(.ui-bi) #primary-tabs {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr) !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) !important;
   & > #tab-study-room { --bars-grow: 2; }
   & > .primary-tab:not([hidden]) { --bars-two: 18.4em; justify-content: center !important; font-weight: 800 !important; letter-spacing: 0 !important; }
   & > .primary-tab > .station-node { display: none !important; }
@@ -478,7 +542,10 @@ body:not(.zen):not(.ui-bi) #primary-tabs {
   body:not(.zen):not(.ui-bi) #primary-tabs > .primary-tab > .primary-tab-label { font-size: 1em !important; }
 }
 
-/* the narrowest phones: the longest name keeps its one line at the lighter weight */
+/* the narrowest phones: the longest name keeps its one line in its two units, a size smaller and at the lighter weight */
+@media (max-width: 344.98px) {
+  body.ui-bi:not(.zen) #primary-tabs > .primary-tab > .primary-tab-label { font-size: .8572em !important; }
+}
 @media (max-width: 339.98px) {
   body:not(.zen) #primary-tabs > .primary-tab:not([hidden]):not([aria-current='page']) { font-weight: 500 !important; }
 }
@@ -542,16 +609,107 @@ body:not(.zen).has-primary-tabs:has(#app .pc-controls) > #bunki-reports-root > .
   font: inherit !important; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 3px !important;
 }
 
-/* a press is the house's one press (editorial.css): the whole control dims at once. A pointer resting on a word lightens it.
-   Only that lightening is timed: the bar is drawn anew in every room, so a fade of its inks never played */
+/* A press is the stamp coming down. Under the finger, at once and at full strength: a word of the head stands on the
+   stamp's flat ground; a station is framed by the stamp's edge, and the frame stays a third of a second after the finger
+   lifts, so that it is still there when the room has changed and the stamp arrives. Nothing moves under the finger: no
+   box changes, only paint. (The house's press dims a control to .55; in the two bars the stamp is the answer instead.) */
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet'], #primary-tabs) :is(button, button > *) { transition: none !important; }
+body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab, #bunki-reports-root > .br-rail > .br-bug, #bunki-prototype-root > .pl-rail > #prototype-open):active { opacity: 1 !important; }
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet']) > button:not(:disabled):active,
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet']) > .lang-switch > button:active,
+body:not(.zen):not(#\#) > #bunki-reports-root > .br-rail > .br-bug:active,
+body:not(.zen):not(#\#) > #bunki-prototype-root > .pl-rail > #prototype-open:active {
+  background: linear-gradient(var(--bars-seal), var(--bars-seal)) 50% 50% / calc(100% - 6px) 1.75rem no-repeat !important;
+  color: var(--bars-seal-ink) !important;
+}
+body:not(.zen):not(#\#) > #bunki-prototype-root > .pl-rail > #prototype-open:active > .seal-caption { color: var(--bars-seal-ink) !important; }
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet']) > .lang-switch > button:active::before,
+body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet']) > .lang-switch > button:active::after { color: var(--bars-seal-ink) !important; }
+html body:not(.zen) #primary-tabs > .primary-tab > .station-node { box-shadow: inset 0 0 0 2px transparent !important; transition: box-shadow 0s linear .34s !important; }
+body:not(.zen) #primary-tabs > .primary-tab:is(:active, [aria-current='page']) > .station-node { box-shadow: inset 0 0 0 2px var(--bars-seal) !important; transition: none !important; }
 @media (max-width: 1519.98px) { body:not(.zen) :is(#app, #sheet) > .scale-thread > button:active { color: var(--bars-dim) !important; } }
 @media (hover: hover) {
-  body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab:not([aria-current='page'])):hover > * { opacity: .58 !important; }
+  body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab:not([aria-current='page'])):hover:not(:active) > * { opacity: .58 !important; }
 }
-body:not(.zen) :is(#app > .chrome[data-bar='room'], #sheet > .sheet-bar[data-bar='sheet'], #primary-tabs) :is(button, button > *) { transition: none !important; }
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.zen) :is(#app > .chrome[data-bar='room'] button, #sheet > .sheet-bar[data-bar='sheet'] button, #primary-tabs > .primary-tab) > * {
-    transition: opacity .16s var(--bars-ease) !important;
+
+/* The stamp travels. When the room has changed, the app's own marker (.line-car: where the stamp was, --from, and where
+   it is now, --ix) carries the stamp from the last station to this one in a fifth of a second and is then put away: the
+   station's own stamp stands. It runs on the seven-unit grid, so only where that grid is (six stations in one row, the
+   long name second); anywhere else, and for a reader who asks for less motion, the stamp changes place at once. */
+/* (not important: the travel's own frames show it, and an important declaration would outrank them) */
+body:not(.zen) #primary-tabs > .line-car { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) and (max-width: 899.98px) {
+  body.ui-bi:not(.zen) #primary-tabs:has(> #tab-study-room:nth-child(2 of .primary-tab)):has(> .primary-tab:nth-child(6 of .primary-tab)):not(:has(> .primary-tab:nth-child(7 of .primary-tab))) > .line-car.moving {
+    /* the one place where this file shows a child the old sheets hide: they put the marker away whenever the names were
+       once measured as wrapping (data-wrapped), which this bar's own rows no longer follow */
+    display: block !important; position: absolute !important; z-index: -1 !important; pointer-events: none !important;
+    /* from the bar's foot, so a row of saved words above the stations does not move it: the bar's 5, the name's line, its 1 */
+    inset: auto auto calc(6px + .975rem + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px) !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    width: clamp(0px, calc((100% - 19.25rem) * 999), calc((100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 7)) !important; height: 2rem !important;
+    background: linear-gradient(var(--bars-seal), var(--bars-seal)) 50% 0 / 2rem 2rem no-repeat !important; box-shadow: none !important;
+    --bars-u: calc(var(--ix, 0) + min(var(--ix, 0), 1) * .5 + clamp(0, var(--ix, 0) - 1, 1) * .5);
+    --bars-u0: calc(var(--from, 0) + min(var(--from, 0), 1) * .5 + clamp(0, var(--from, 0) - 1, 1) * .5);
+    /* its place is set with translate and without "important": an important declaration outranks an animation's frames */
+    transform: none !important; translate: calc(var(--bars-u) * 100%) 0;
+    animation: bars-stamp-travel .2s var(--bars-ease) both !important;
+  }
+  body.ui-bi:not(.zen) #primary-tabs:has(> #tab-study-room:nth-child(2 of .primary-tab)):has(> .primary-tab:nth-child(6 of .primary-tab)):not(:has(> .primary-tab:nth-child(7 of .primary-tab))) > .line-car.moving::before { content: none !important; }
+  body.ui-bi:not(.zen) #primary-tabs:has(> #tab-study-room:nth-child(2 of .primary-tab)):has(> .primary-tab:nth-child(6 of .primary-tab)):not(:has(> .primary-tab:nth-child(7 of .primary-tab))):has(> .line-car.moving) > .primary-tab[aria-current='page'] > .station-node {
+    animation: bars-stamp-land .2s linear both !important;
+  }
+}
+@keyframes bars-stamp-travel {
+  from { visibility: visible; translate: calc(var(--bars-u0) * 100%) 0; }
+  99% { visibility: visible; }
+  to { visibility: hidden; }
+}
+@keyframes bars-stamp-land {
+  from, 30% { --bars-stamp-ink: var(--bars-ink); }
+  31%, to { --bars-stamp-ink: var(--bars-seal-ink); }
+  from, 62% { --bars-stamp: transparent; }
+  63%, to { --bars-stamp: var(--bars-seal); }
+}
+
+/* ══ THE HEAD OF READ ═════════════════════════════════════════════════
+   One place from the bar down to its own hard edge: the title leads, the date line speaks in the English voice (no
+   third face), and the two first actions are two lines of one measure, each closed by a rule and its sign at the
+   measure's end: no slip, no box, no shadow. The look's own deep lies evenly under all of it, on the print, and ends
+   in one line from edge to edge (drawn by the last line itself, so it ends where the head ends, whatever its height). */
+/* (set on the page, not on the root: the print's white is each look's own and the looks set it there; no colour is
+   written here) */
+body { --read-ink: var(--print-white, var(--bars-ink)); --read-shade: color-mix(in srgb, var(--bars-ground) 52%, transparent); --read-edge: var(--read-ink); }
+html:is([data-theme='yoru'], [data-theme='hakuu'], [data-theme='rokusho'], [data-theme='nami'], [data-theme='kaku']) body { --read-ink: var(--ink); --read-shade: color-mix(in srgb, var(--bars-ground) 70%, transparent); --read-edge: var(--bars-line); }
+/* 版 prints a drawn frame on the page: the head stands inside it, on its paper, and the two lines with their rules end
+   inside the frame's inner line (8 in from the column), so that no rule runs into the frame */
+html[data-theme='keyblock'] body { --read-ink: var(--ink); --read-shade: transparent; --read-edge: var(--ink); --read-in: 10px; --read-row: 8px; }
+body[data-view='shelf']:not(.zen) #app > main::before { background: none !important; box-shadow: none !important; }
+/* the top bar and this head are two places of one deep: one line parts them, in the head's own edge colour (by day the
+   print's white, by night the look's line), as the head's last line closes it below */
+html body[data-view='shelf']:not(.zen) #app > .chrome[data-bar='room'] { box-shadow: inset 0 -1px 0 var(--read-edge) !important; }
+body[data-view='shelf']:not(.zen) #shelf-body {
+  & > .shelf-masthead { margin: 4px 0 14px !important; padding: 0 var(--read-in, 0px) !important; }
+  & > .shelf-masthead .shelf-mast-name { gap: 12px !important; align-items: center !important; }
+  & > .shelf-masthead .shelf-art { width: 2.75rem !important; height: 2.75rem !important; border-radius: 0 !important; box-shadow: none !important; }
+  & > .shelf-masthead h1.view-title { margin: 0 !important; font: 700 clamp(2.125rem, 11.3vw, 2.75rem) / 1 var(--bars-font) !important; letter-spacing: -.012em !important; text-shadow: none !important; }
+  & > .shelf-masthead .shelf-dateline { margin: 9px 0 0 !important; font: 500 1.0625rem/1.25 var(--bars-font) !important; letter-spacing: .012em !important; font-variant-numeric: lining-nums !important; }
+  & > .shelf-masthead .shelf-dateline * { font: inherit !important; letter-spacing: inherit !important; }
+
+  & > .shelf-beginner { display: block !important; margin: 0 !important; padding: 0 !important; }
+  & #beginner-start.shelf-beginner-start, & #page-light-fresh.page-light-fresh {
+    display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: .5rem !important;
+    box-sizing: border-box !important; width: calc(100% - 2 * var(--read-row, 0px)) !important; inline-size: calc(100% - 2 * var(--read-row, 0px)) !important; max-inline-size: none !important; min-height: 48px !important;
+    margin: 0 var(--read-row, 0px) !important; padding: 0 calc(var(--read-in, 0px) - var(--read-row, 0px)) !important; border: 0 !important; border-radius: 0 !important; background: none !important;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--read-ink) 46%, transparent) !important;
+    color: var(--read-ink) !important; font: 600 1.0625rem/1.25 var(--bars-font) !important; letter-spacing: .012em !important;
+    text-align: start !important; text-decoration: none !important; text-shadow: none !important; transform: none !important;
+  }
+  & #beginner-start.shelf-beginner-start > *, & #page-light-fresh.page-light-fresh > .page-light-fresh-label { font: inherit !important; letter-spacing: inherit !important; color: inherit !important; text-decoration: none !important; }
+  & #beginner-start.shelf-beginner-start::after { margin-left: auto !important; padding-right: 2px !important; font: 500 1.375rem/1 var(--bars-font) !important; color: inherit !important; }
+  & #page-light-fresh.page-light-fresh > .page-light-fresh-mark { display: none !important; }
+  & #page-light-fresh.page-light-fresh > .page-light-fresh-arrow { margin-inline-start: auto !important; font: 500 1.25rem/1 var(--bars-font) !important; color: inherit !important; transform: none !important; }
+  & #page-light-fresh.page-light-fresh {
+    margin: 0 var(--read-row, 0px) 14px !important;
+    border-image: linear-gradient(to top, var(--read-edge) 0 2px, var(--read-shade) 0) fill 0 / 0 / 100vh 100vw 14px 100vw !important;
   }
 }
 

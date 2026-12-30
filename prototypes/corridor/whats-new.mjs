@@ -584,4 +584,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#sheet .ws-footer-status' },
   },
+  {
+    id: 'deep-frame',
+    ja: '上と下のバーを、濃い色の枠に',
+    en: 'The two bars are one deep frame',
+    lineJa: '上のバーと下の六つのタブが、テーマごとのいちばん濃い色になりました。今いるタブには四角い印がつき、別のタブを押すと印がそこへ移ります。記事では「層」がタブのすぐ上の一行におさまり、しおりの行も同じ色です。この記事の下を見て、タブを順に押してみてください。',
+    lineEn: 'The top bar and the six tabs now stand on each look’s deepest colour, and the tab you are on carries a square stamp. Press another tab and the stamp moves to it. In an article, 層 Layers sits on one line just above the tabs, and the bookmark’s line has the same ground. Look at the foot of this article, then press the tabs one after another.',
+    go: '?read=bunki-graded-n5-morning&pl=deep-frame',
+    arrive: { show: true },
+    land: { see: '#layers-mark' },
+  },
 ]);
