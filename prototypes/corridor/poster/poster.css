@@ -776,6 +776,13 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
   display: flex; flex-direction: column; gap: 10px;
 }
 .kp-drill-card.is-hidden { display: none; }
+/* The practice stays inside the sheet's own room, its first line with the way out always in sight. */
+.kp-drill-card { box-sizing: border-box; max-height: calc(100% - 26px); overflow-y: auto; }
+.kp-drill-card > .kp-drill-top { position: sticky; top: -14px; z-index: 1; margin-top: -14px; padding-top: 14px; background: var(--kp-card); }
+/* On a small phone the bar beside the level gives its room to the practice that was started from it, and comes back after it. */
+@media (max-width: 820px) and (max-height: 740px) {
+  #bunki-poster-root:has(.kp-drill-card:not(.is-hidden)) .kp-ribbon { display: none; }
+}
 .kp-drill-top { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--kp-ink-soft); }
 .kp-drill-hero { display: flex; align-items: center; gap: 14px; }
 .kp-drill-k { font: 700 46px/1 var(--kp-serif); width: 62px; text-align: center; }
