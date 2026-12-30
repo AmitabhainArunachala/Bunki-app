@@ -1,6 +1,6 @@
 # Where the kanji climb stands
 
-Written 30 December 2026, 18:03 UTC (31 December, 03:03 Japan time). This page is rewritten every round.
+Written 30 December 2026, 18:13 UTC (31 December, 03:13 Japan time). This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC the coordinator passed on that new building is stopped for now, and that only the finished repairs in its list go on landing (#402, #403, #394, #389 and #388 have landed; #397,
   of another session, is still to come). The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with its work pushed. Only the owner's own
@@ -12,8 +12,9 @@ Written 30 December 2026, 18:03 UTC (31 December, 03:03 Japan time). This page i
   since #402:** Devin had not read the very commit that landed (log, 14:48; question 5 for the owner). With #405 it should be 13; it is being measured.
 - **Landed:** #392, the scoreboard and its papers (11:06 UTC) · #395, sixteen kanji test programs in the required check (T01, T02, T04; 12:31) · #398, true numbers on the Wall and in the course (R07, R11; 13:30) · #402, the Wall's reading drill (R05a, R05b; 14:46) · #405, the first screen: 表 opens the Wall on a phone (R18, D04; 18:00).
 - **At the gate:** nothing of this run.
-- **Asked at 18:03 UTC:** whether the word on repairs, under which #405 landed, also covers `studio-true`, `failing-scripts` and `landing-check`. They stand apart from the Wall's new door. The coordinator puts it before the
-  session that gives the word. Nothing goes up without it. Until then the three take in `next` and run the short check on the lead's machine.
+- **Three finished repairs may go on** (the coordinator's word, 18:03 UTC): they are no new building, so the stop does not hit them. `landing-check` and `studio-true` go up as drafts, `failing-scripts` after the studio's round is green.
+  The coordinator marks them ready and lands them only with the word of the session that gives it for repairs, which it has asked. Order: another session's #406, then `landing-check`, `studio-true`, `failing-scripts` last.
+  Their texts are ready on the lead's machine; their last heads must be up by 21:00 UTC.
 - **Finished or nearly finished, on their branches without a pull request.** They hold 33 rows. Each of them has to take in `next` once more: it is 246be281b now, with #405 and
   the repairs of other sessions, and knows 390 unit test files, so the next change that adds one pins 391.
 
