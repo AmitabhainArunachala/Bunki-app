@@ -46,6 +46,24 @@ export function kanjiSittingDone(sitting, reviews, tx) {
     `Session done — ${n} kanji${more ? `, ${reviews} reviews` : ''}`);
 }
 
+/** What was answered in a finished unit of the kanji course, for each kind of question. */
+export function courseUnitScore(main, { visit, result, el, tx }) {
+  for (const [kind, counts] of Object.entries(result.targets)) {
+    if (!counts.total) continue;
+    const label = kind === 'meaning' ? tx('意味の選択', 'Meaning recognition') : tx('ことば全体の読み', 'Whole-word reading');
+    main.append(el('p', 'gloss', `${label}: ${counts.correct} / ${counts.total}`));
+    main.append(el('p', 'fine', tx(
+      `誤答 ${counts.wrong}・答えを見た ${counts.revealed}・スキップ ${counts.skipped}`,
+      `${counts.wrong} incorrect · ${counts.revealed} revealed · ${counts.skipped} skipped`,
+    )));
+  }
+  if (visit.run.schemaVersion === 2) {
+    const assisted = result.results.filter((row) => row.assisted).length;
+    main.append(el('p', 'fine', tx(`ヒントを使った答え：${assisted}`,
+      `Answers with help: ${assisted}`)));
+  }
+}
+
 /** The foot of a finished unit of the kanji course: how its kanji come into Review, and a door to each kanji's page. */
 export function courseUnitFoot(main, { visit, unit, button, el, tx, go, kanjiCourseEntryNode }) {
   main.append(el('p', 'fine', tx('カードにする場合は全項目を開き、そこで保存を選びます。', 'To add a review card, open its full entry and choose Save there.')));

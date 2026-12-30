@@ -9,7 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { liftCorridor } from './srs-hooks-corridor-layer.mjs';
-import { courseUnitFoot } from '../modules/kanji-doors.mjs';
+import { courseUnitFoot, courseUnitScore } from '../modules/kanji-doors.mjs';
 
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -39,7 +39,7 @@ export function page(source = SOURCE, { lang = 'en' } = {}) {
   let main = new Element('main');
   const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
   const context = vm.createContext({
-    console, courseUnitFoot,
+    console, courseUnitFoot, courseUnitScore,
     crypto: { randomUUID: () => `session-${++page.serial}` },
     S, recordEpoch: 1, personalHost: null, recordReady: () => true, placesLayout: () => false,
     el: (tag, cls, text) => new Element(tag, cls, text),

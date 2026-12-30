@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { courseUnitFoot, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
+import { courseUnitFoot, courseUnitScore, kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
@@ -21463,20 +21463,7 @@ function renderKanjiCourse(main) {
   }
   const result = course.summary(visit.run);
   if (typeof kanjiQuestSummary === 'function') kanjiQuestSummary(main, visit, button, start);
-  for (const [kind, counts] of Object.entries(result.targets)) {
-    if (!counts.total) continue;
-    const label = kind === 'meaning' ? tx('意味の選択', 'Meaning recognition') : tx('ことば全体の読み', 'Whole-word reading');
-    main.append(el('p', 'gloss', `${label}: ${counts.correct} / ${counts.total}`));
-    main.append(el('p', 'fine', tx(
-      `誤答 ${counts.wrong}・答えを見た ${counts.revealed}・スキップ ${counts.skipped}`,
-      `${counts.wrong} incorrect · ${counts.revealed} revealed · ${counts.skipped} skipped`,
-    )));
-  }
-  if (visit.run.schemaVersion === 2) {
-    const assisted = result.results.filter((row) => row.assisted).length;
-    main.append(el('p', 'fine', tx(`ヒントを使った答え：${assisted}`,
-      `Answers with help: ${assisted}`)));
-  }
+  courseUnitScore(main, { visit, result, el, tx });
   if (!visit.saved) {
     main.append(button('kanji-course-keep-result', 'この練習結果を記録', 'Keep this practice result', async () => {
       const completedRun = visit.run;
