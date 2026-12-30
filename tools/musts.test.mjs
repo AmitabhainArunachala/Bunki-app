@@ -243,7 +243,7 @@ describe('M10 · the level slider changes the whole app: the universe, the Wall,
     expect(body(wall, 'open')).toMatch(/else followLevel\(\);/u);
   });
   it.todo(
-    'the star sky’s own two walls (sky/star7/wall.js) light up at the level too, as the poster Wall does',
+    'the star sky’s own two walls light up at the level too (the sky is being reworked in #193)',
   );
 });
 
@@ -476,9 +476,8 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     }
   });
   it.todo(
-    'saved kanji: a Japanese definition and an explanation, which our data does not hold yet',
+    'an explanation on saved sentences, saved kanji and the 20 grammar points of data/original; for these kanji and points a Japanese definition too',
   );
-  it.todo('saved sentences: an explanation; and one for the 20 grammar points of data/original');
 });
 
 describe('M12 · any tapped word, conjugated forms included, opens a full dictionary entry in the same format everywhere', () => {
