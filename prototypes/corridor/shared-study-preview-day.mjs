@@ -3,7 +3,9 @@ import {dayBounds,newCardLimit,payloadHash} from './vendor/shared-study-engine/c
 /** The record of a device that is paired with nothing. */
 export const PREVIEW_SCOPE='test-bunki-shared-preview';
 
-const NAMED='bunki-shared-study:preview-install:v1',BEGUN='bunki-shared-study:preview-install:begun';
+/** Where the name of this device's own record stands. */
+export const NAMED='bunki-shared-study:preview-install:v1';
+const BEGUN='bunki-shared-study:preview-install:begun';
 
 /** The names under which this device's own database holds trial records. Nothing is made here: a database that is not there
  * stays away, another learner's record is left out, and a browser that cannot say gives none. */

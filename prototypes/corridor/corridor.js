@@ -19688,7 +19688,7 @@ async function buildImportPlan(value, trustedPolicy) {
     ...(journal ? { journal } : {}), device });
 }
 /** What the part of a backup outside the record works with (modules/device-copy.mjs): this device's stores, for this learner. */
-const devicePorts = (scope) => ({ storage: localStorage, scope, personal: personalPort(fsrsApi, D.pin), room: roomPort, sha256: recordSha256 });
+const devicePorts = (scope) => ({ storage: localStorage, scope, personal: personalPort(fsrsApi, D.pin), room: roomPort, sha256: recordSha256, srs: srsCore });
 
 /** Adoption is allowed only while nothing was studied here.
  * Only the verified automatic first journey may accompany the two default
@@ -19825,7 +19825,7 @@ function renderPortRow(main, { importNote = true } = {}) {
       portNote.textContent = result.join(' ');
       // lastExportTs dates the full export request. A browser cannot confirm a download.
       // Partial recovery files and native cancellations must leave the reminder due.
-      if (!rec.warning && !rec.paused && recordWritable(epoch) && app === recordApp) {
+      if (!rec.warning && !rec.paused && !whole.unread && recordWritable(epoch) && app === recordApp) {
         const updated = await commitStorePatch((latest) => {
           if (!recordWritable(epoch) || app !== recordApp) throw declineWrite('export-superseded');
           return { stats: { ...latest.stats, lastExportTs: requested } };

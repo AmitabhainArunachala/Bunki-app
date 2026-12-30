@@ -38,9 +38,9 @@ export const CARRIED = [
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const refuse = (why) => { throw Object.assign(new Error('incomplete or inconsistent backup'), { reason: why }); };
 /** In the list of what a file leaves out, beside the titles of collections that were too large: '' stands for all that is
- * beside the record, and these for the collections, the Study Room or the journal as a whole. */
+ * beside the record, and these for the collections, the Study Room, the journal or a deck as a whole. */
 export const UNREAD = ':collections-unread', ROOM_UNREAD = ':study-room-unread', ROOM_LARGE = ':study-room-large';
-const JOURNAL = ':journal';
+const JOURNAL = ':journal', DECK = ':deck';
 const parsed = (text) => { try { return JSON.parse(text); } catch { return null; } };
 /** The place a key belongs to, when a backup of this learner carries it; null otherwise. */
 export function carriedPlace(key, learner) {
@@ -92,14 +92,15 @@ async function gather({ storage, scope, personal, room }) {
 }
 /** The backup's text with that part added. `fits` says whether a file of this text can be read back. Whatever goes wrong
  * here, the learner still gets the record. What does not fit or cannot be read is left out and named, the largest
- * collection first. */
+ * collection first. `unread`: something here could not be read, so this is no full backup and the next one stays due. */
 export async function addDevicePart(text, ports) {
   try { return await withDevicePart(text, ports); }
-  catch { return { text, left: [''] }; }
+  catch { return { text, left: [''], unread: true }; }
 }
 async function withDevicePart(text, { storage, scope, personal, room, sha256, fits }) {
   const { local, rows, record, left } = await gather({ storage, scope, personal, room });
-  if (!Object.keys(local).length && !rows.length && record === null && !left.length) return { text, left };
+  const unread = left.length > 0;
+  if (!Object.keys(local).length && !rows.length && record === null && !unread) return { text, left, unread };
   const kept = [...(record === null ? [] : [{ title: ROOM_LARGE, text: record, room: true }]),
     ...rows.map((row) => ({ title: String(row.collection?.title || row.id), text: JSON.stringify(row) }))]
     .sort((a, b) => a.text.length - b.text.length);
@@ -108,8 +109,8 @@ async function withDevicePart(text, { storage, scope, personal, room, sha256, fi
       personal: kept.filter((row) => !row.room).map((row) => row.text), left: [...left] };
     const whole = `${text.slice(0, -1)},"device":${JSON.stringify({ ...part,
       counts: countPart(local, part.personal, part.room), sha256: await sha256(body(part)) })}}`;
-    if (fits(whole)) return { text: whole, left };
-    if (!kept.length) return { text, left: [...left, ''] };
+    if (fits(whole)) return { text: whole, left, unread };
+    if (!kept.length) return { text, left: [...left, ''], unread };
     left.push(kept.pop().title);
   }
 }
@@ -146,9 +147,6 @@ function keep(storage, key, text) {
   storage.setItem(key, text);
   if (storage.getItem(key) !== text) throw new Error('not-kept');
 }
-const answered = (card) => Date.parse(card?.last_review) || 0;
-/** Whether this ledger goes on from that one: every card is there and was answered no earlier. */
-const goesOnFrom = (here, there) => Object.entries(there.cards).every(([id, card]) => here.cards[id] && answered(here.cards[id]) >= answered(card));
 /* The writing journal: whether one book goes on from another. What was written, mended and noted is only ever added to;
  * where a page stands and what the app reads out of its text move with the text. Anything else that differs parts them. */
 const MOVES = new Set(['step', 'halves', 'uses', 'ahead', 'shows']);
@@ -160,14 +158,18 @@ const pageGoesOn = (now, was) => !!now && Object.entries(was).every(([name, valu
 const bookGoesOn = (now, was) => now.v === was.v && goesOn(now.notes, was.notes) &&
   was.pages.every((page) => pageGoesOn(now.pages.find((one) => one.id === page.id), page));
 const bookOf = (text) => { const book = parsed(text); return Array.isArray(book?.pages) && book.pages.every(plain) ? book : null; };
-function putOne(storage, key, text, { how, match }) {
+function putOne(storage, key, text, { how, match }, srs) {
   const here = storage.getItem(key);
   if (here === text) return;
   if (how === 'aside') return void setAside(storage, match[1], text);
   if (how === 'ledger') {
     // an unreadable ledger travels too, but never into the place of one that can be read
     if (!isLedger(text, match)) return void setAside(storage, `${key}:quarantine`, text);
-    if (here !== null && isLedger(here, match) && goesOnFrom(parsed(here), parsed(text))) return;
+    const [mine, theirs] = [here !== null && isLedger(here, match) && parsed(here), parsed(text)];
+    if (mine && srs.ledgerGoesOn(mine, theirs)) {
+      if (srs.ledgersLookAlike(mine, theirs)) throw new Error('apart');
+      return;
+    }
     if (here !== null) setAside(storage, `${key}:${ASIDE[match[1]]}`, here);
     return void keep(storage, key, text);
   }
@@ -191,17 +193,21 @@ function putOne(storage, key, text, { how, match }) {
   }
   if (here === null) keep(storage, key, text);
 }
-/** Put a checked part back, once the record itself is safely in place. `failed` counts what could not be kept: the same
+/** Put a checked part back, once the record itself is safely in place. `srs`: the app's one schedule
+ * (srs-days.mjs), as the app loaded it; it says of two records of a deck whether one goes on from the other. `failed` counts what could not be kept: the same
  * file can simply be chosen again. `apart` names what stays in the file, because this device's own cannot be joined with it. */
-export async function putDevicePart(part, { storage, scope, personal, room }) {
+export async function putDevicePart(part, { storage, scope, personal, room, srs }) {
   let failed = 0;
-  const apart = [], or = (title) => (error) => { if (error?.message === 'apart') apart.push(title); else failed += 1; };
+  const apart = [], or = (title) => (error) => {
+    if (error?.message !== 'apart') failed += 1;
+    else if (!apart.includes(title)) apart.push(title);
+  };
   for (const [key, text] of Object.entries(part?.local || {})) {
     const place = carriedPlace(key, ANYONE);
     try {
-      if (place.match.groups?.learner) putOne(storage, named(key, scope), named(text, scope), place);
-      else putOne(storage, key, text, place);
-    } catch (error) { or(JOURNAL)(error); }
+      if (place.match.groups?.learner) putOne(storage, named(key, scope), named(text, scope), place, srs);
+      else putOne(storage, key, text, place, srs);
+    } catch (error) { or(place.how === 'ledger' ? DECK : JOURNAL)(error); }
   }
   for (const row of part?.rows || []) {
     await personal.put(row).catch(or(String(row.collection.title || row.id)));
@@ -211,7 +217,7 @@ export async function putDevicePart(part, { storage, scope, personal, room }) {
 }
 
 /* ---------------------------------------------------------------- what the learner is told */
-const titled = (tx) => (title) => ({ [ROOM_LARGE]: tx('SRS学習室', 'SRS Study Room'), [JOURNAL]: tx('日記', 'Journal') })[title] || title;
+const titled = (tx) => (title) => ({ [ROOM_LARGE]: tx('SRS学習室', 'SRS Study Room'), [JOURNAL]: tx('日記', 'Journal'), [DECK]: tx('学習カード', 'Study deck') })[title] || title;
 /** What a file leaves out, after an export and before an import; '' when it holds everything. */
 export function leftNote(left, tx, chosen = false) {
   if (left.includes('')) return tx('学習カードの進み、SRS学習室の答え、自分の教材、調べたことばは入れられませんでした。',
@@ -355,5 +361,8 @@ export const roomPort = {
       if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('not-kept');
     } finally { await storage.close(); }
     keep(localStorage, ROOM.name, file.row.scope.installation);
+    // a room still open on the record that was here must end (onTrialReplaced in shared-study-runtime.mjs); other windows
+    // hear it from the browser, this one does not
+    globalThis.dispatchEvent(new Event('bunki:study-room-replaced'));
   }),
 };

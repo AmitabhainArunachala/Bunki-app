@@ -44,6 +44,7 @@ const serve = () =>
   });
 
 const DECK = 'bunki-cloze:n2';
+const CONTEXT = 'bunki-srs-deck:bunki-context-dense-2026'; // the one deck that keeps no log of its answers
 const SECRET = 'invented-key-that-must-not-travel';
 async function device(seed) {
   const context = await browser.newContext({
@@ -75,6 +76,14 @@ async function answerDeckCard(page) {
   await page.locator('#kp-grade-good:visible').first().click();
   await page.waitForFunction(([key, was]) => localStorage.getItem(key) !== was, [DECK, before]);
 }
+async function answerContextCard(page) {
+  await page.goto(`${origin}/?deck=context&ui=en`);
+  await page.locator('#cd-start').click();
+  await page.locator('#cd-got').click();
+  const before = await page.evaluate((key) => localStorage.getItem(key), CONTEXT);
+  await page.locator('#cd-good').click();
+  await page.waitForFunction(([key, was]) => localStorage.getItem(key) !== was, [CONTEXT, before]);
+}
 /** one card of the collection of their own */
 async function answerOwnCard(page) {
   const events = async () => (await beside(page)).rows[0]?.progress?.events.length || 0;
@@ -82,21 +91,41 @@ async function answerOwnCard(page) {
   await page.goto(`${origin}/?entry=shelf&ui=en&deck=personal`);
   await page.locator('[data-open]').click();
   await page.locator('.pc-controls [data-action="reveal"]').click();
-  await page.locator('.pc-controls [data-grade="3"]').click();
-  await until(async () => (await events()) > before);
+  await press(page.locator('.pc-controls [data-grade="3"]'), async () => (await events()) > before);
 }
-/** one card of the SRS Study Room, which is paired with nothing here */
-async function answerRoomCard(page) {
-  const before = (await roomAnswers(page)).length;
-  await home(page);
-  await page.locator('#tab-study-room').click();
+/** the SRS Study Room's own page, once it can be answered in */
+async function roomFrame(page) {
   const room = page.locator('#srs-study-room [data-study-room-frame]');
   await room.waitFor({ timeout: 60000 });
   const frame = await (await room.elementHandle()).contentFrame();
+  await frame.locator('[data-start]:not(:disabled)').first().waitFor();
+  return frame;
+}
+/** one card of the SRS Study Room, which is paired with nothing here */
+async function answerRoomCard(page) {
+  await home(page);
+  await page.locator('#tab-study-room').click();
+  await answerIn(page, await roomFrame(page));
+}
+async function answerIn(page, frame) {
+  const before = (await roomAnswers(page)).length;
   await frame.locator('[data-start]:not(:disabled)').first().click();
   await frame.locator('[data-reveal]').first().click();
-  await frame.locator('[data-grade="3"]').first().click();
-  await until(async () => (await roomAnswers(page)).length > before);
+  const good = frame.locator('[data-grade="3"]').first();
+  await press(good, async () => (await roomAnswers(page)).length > before);
+}
+/** Presses an answer. A page that draws itself anew between press and release loses the press, and the button still
+ * stands there: then it is pressed again, as a learner would. */
+async function press(button, done) {
+  for (let times = 0; times < 3; times += 1) {
+    if (!times || (await button.isVisible())) await button.click();
+    const end = Date.now() + 5000;
+    while (Date.now() < end) {
+      if (await done()) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  await until(done);
 }
 async function until(done) {
   const end = Date.now() + 20000;
@@ -139,7 +168,7 @@ const beside = (page) =>
     const local = {};
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
-      if (/^bunki-cloze:|^bunki\.reading-encounters/u.test(key))
+      if (/^bunki-(?:cloze|srs-deck):|^bunki\.reading-encounters/u.test(key))
         local[key.replace(/standalone:.+$/u, 'standalone:me')] = localStorage.getItem(key);
     }
     const rows = await new Promise((resolve, reject) => {
@@ -231,9 +260,8 @@ describe('one backup holds everything a learner does', () => {
     });
     await old.page.locator('[data-action="confirm-import"]').click();
     await old.page.locator('.pc-controls [data-action="reveal"]').click();
-    await old.page.locator('.pc-controls [data-grade="3"]').click();
-    await old.page.waitForFunction(() =>
-      /saved/iu.test(document.querySelector('.pc-status, [role="status"]')?.textContent || ''),
+    await press(old.page.locator('.pc-controls [data-grade="3"]'), async () =>
+      Boolean((await beside(old.page)).rows[0]?.progress?.events.length),
     );
     await home(old.page);
     await old.page.evaluate((key) => {
@@ -348,6 +376,132 @@ describe('one backup holds everything a learner does', () => {
     assert.equal((await readAppRecord(third.page)).taken[0].id, '電話');
     assert.deepEqual(await roomAnswers(third.page), further);
     for (const { context, errors } of [old, fresh, third]) {
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  }, 240000);
+
+  it('leaves every deck answer in the deck or one step away, whichever device takes the other’s file', async () => {
+    const devices = [await device(), await device()];
+    const answersOf = (text) => JSON.parse(text).log.map((row) => row.join(' '));
+    const ledgerOf = async ({ page }) => (await beside(page)).local[DECK];
+    for (const { page } of devices) {
+      await home(page);
+      await answerDeckCard(page); // the same first card, on each device by itself
+      await answerContextCard(page);
+    }
+    const contextOf = async ({ page }) => (await beside(page)).local[CONTEXT];
+    const context = [await contextOf(devices[0]), await contextOf(devices[1])];
+    const [one, two] = context.map((text) => Object.entries(JSON.parse(text).cards)[0]);
+    assert.equal(one[0], two[0]);
+    assert.notEqual(one[1].last_review, two[1].last_review);
+    const own = [];
+    const files = [];
+    for (const one of devices) {
+      own.push(await ledgerOf(one));
+      await home(one.page);
+      files.push(await exported(one.page));
+    }
+    assert.equal(answersOf(own[0])[0].split(' ')[0], answersOf(own[1])[0].split(' ')[0]);
+    assert.notDeepEqual(answersOf(own[0]), answersOf(own[1]));
+    for (const [i, { page, context: browsing, errors }] of devices.entries()) {
+      // read before the yes: which record the deck goes on with, and how this device's comes back
+      const { asked } = await imported(page, files[1 - i]);
+      assert.match(asked, /the deck goes on with the file’s; “Put back an earlier record”/u);
+      const inDeck = answersOf(await ledgerOf(devices[i]));
+      await page.goto(`${origin}/?deck=n2&ui=en`);
+      await page.locator('#kp-to-settings:visible').click();
+      const back = page.locator('#kp-earlier button');
+      await back.first().waitFor();
+      assert.match(await back.first().textContent(), /Put back an earlier record/u);
+      await back.first().click();
+      const offered = answersOf(await page.locator('#kp-backup').inputValue());
+      assert.deepEqual(
+        new Set([...inDeck, ...offered]),
+        new Set([...answersOf(own[0]), ...answersOf(own[1])]),
+        'no answer of either device is out of reach',
+      );
+      await page.locator('#kp-restore[data-arm]').click();
+      await until(async () => (await ledgerOf(devices[i])) !== files[1 - i]);
+      assert.deepEqual(answersOf(await ledgerOf(devices[i])), answersOf(own[i]));
+      // and the other one is offered in its turn
+      await back.first().click();
+      assert.deepEqual(answersOf(await page.locator('#kp-backup').inputValue()), inDeck);
+      // the other family of decks: the file's record stands, and this device's own comes back by the same words
+      assert.equal(await contextOf(devices[i]), context[1 - i]);
+      await page.goto(`${origin}/?deck=context&ui=en`);
+      await page.locator('#cd-put-back-1', { hasText: 'Put back an earlier record' }).click();
+      await page.locator('#cd-import-replace').click();
+      await until(async () => (await contextOf(devices[i])) === context[i]);
+      await page.locator('#cd-put-back-1').waitFor();
+      assert.deepEqual(errors, []);
+      await browsing.close();
+    }
+  }, 240000);
+
+  it('ends a room that stands open in another window, and counts no backup that could not read everything', async () => {
+    const from = await device();
+    await home(from.page);
+    await answerRoomCard(from.page);
+    const [first] = await roomAnswers(from.page);
+    await home(from.page);
+    // a journal on each device, so that the import ends with a word to the learner and its page stays as it is
+    const journal = (page, text) =>
+      page.evaluate(
+        (book) => localStorage.setItem('bunki.journal.trial.v1', book),
+        JSON.stringify({ v: 1, pages: [{ id: text, text }] }),
+      );
+    await journal(from.page, '今日は雨');
+    const file = await exported(from.page);
+    const lastExport = async (page) => (await readAppRecord(page)).stats?.lastExportTs || 0;
+    await until(async () => (await lastExport(from.page)) > 0);
+
+    const to = await device();
+    await home(to.page);
+    await journal(to.page, '明日は晴れ');
+    // a room that was opened and left stands behind the page
+    await to.page.locator('#tab-study-room').click();
+    await (await roomFrame(to.page)).getByRole('button', { name: 'Back to Bunki' }).click();
+    await to.page.locator('#srs-study-room').waitFor({ state: 'hidden' });
+    const other = await to.context.newPage();
+    other.setDefaultTimeout(20000);
+    await home(other);
+    await other.locator('#tab-study-room').click();
+    await roomFrame(other);
+    const { asked, note } = await imported(to.page, file);
+    assert.match(asked, /1 answer in the SRS Study Room/u);
+    assert.match(note, /^Journal: this device has work of its own/u);
+    assert.equal(await to.page.locator('#srs-study-room').count(), 0, 'the old room is gone');
+    // nothing more is answered into the record that was there: the room says why, and opens on the one in place
+    const alert = other.locator('#srs-study-room [role="alert"]');
+    await alert.waitFor();
+    assert.match(await alert.textContent(), /A backup was imported/u);
+    await other.locator('#srs-study-room button', { hasText: 'Try opening again' }).click();
+    await answerIn(other, await roomFrame(other));
+    const now = await roomAnswers(other);
+    assert.deepEqual([now.length, now.includes(first)], [2, true]);
+
+    // a store that cannot be read is named, and the reminder to export stays due
+    await home(to.page);
+    await to.page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('bunki-personal-collections-v1', 2);
+          request.onsuccess = () => (request.result.close(), resolve());
+          request.onerror = () => reject(request.error);
+        }),
+    );
+    const before = await lastExport(to.page);
+    const part = JSON.parse(await exported(to.page)).device;
+    assert.equal(part.counts.room, 2, 'the backup holds the answer given after the import');
+    await until(async () =>
+      /collections could not be read/u.test(
+        await to.page.locator('#record-portability-status').textContent(),
+      ),
+    );
+    await to.page.waitForFunction(() => !document.querySelector('#export-store').disabled);
+    assert.equal(await lastExport(to.page), before);
+    for (const { context, errors } of [from, to]) {
       assert.deepEqual(errors, []);
       await context.close();
     }

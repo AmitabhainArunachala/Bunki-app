@@ -26,6 +26,7 @@ import { createEngine } from '../prototypes/corridor/decks/personal/engine.mjs';
 import { mergeEnrichment } from '../prototypes/corridor/decks/personal/enrichment.mjs';
 import { DB_NAME } from '../prototypes/corridor/decks/personal/store.mjs';
 import { enrichmentFixture, fixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
+import * as srs from '../prototypes/corridor/modules/srs-days.mjs';
 import * as fsrs from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { DEVICE_PART, LEARNER_PLACES } from '../scripts/ci/learner-places.mjs';
 
@@ -73,6 +74,7 @@ const ports = (storage, personal = collections(), who = scope, room = roomOf()) 
   personal,
   room,
   sha256,
+  srs,
 });
 const TRIAL = 'test-bunki-shared-preview';
 const roomText = (answers, installation = 'test-bunki-one') =>
@@ -102,13 +104,19 @@ const stamped = async (part) => {
   return { ...part, sha256: await sha256({ version, local, room, personal, left }) };
 };
 const at = (day) => new Date(Date.UTC(2031, 0, day)).toISOString();
-const ledger = (family, deckId, cards) =>
-  JSON.stringify({
+/** A deck's ledger from the days on which each card was answered: { a: [1, 4] }. Only the first family keeps a log. */
+const ledger = (family, deckId, cards) => {
+  const days = Object.entries(cards).map(([id, d]) => [id, [d].flat()]);
+  const card = (on) => ({ introducedAt: at(on[0]), last_review: at(on.at(-1)), reps: on.length });
+  const log = days.flatMap(([id, on]) => on.map((d) => [id, 3, at(d)]));
+  return JSON.stringify({
     format: family === 'bunki-cloze' ? 'bunki-cloze-state' : 'bunki-srs-deck-state',
     version: 1,
     deckId,
-    cards: Object.fromEntries(Object.entries(cards).map(([id, d]) => [id, { last_review: at(d) }])),
+    cards: Object.fromEntries(days.map(([id, on]) => [id, card(on)])),
+    ...(family === 'bunki-cloze' ? { log: log.sort((a, b) => (a[2] < b[2] ? -1 : 1)) } : {}),
   });
+};
 const LOOKS = `bunki.reading-encounters.v1:standalone:${me}`;
 const NEXT = `bunki.intent-journal.v1:${me}`;
 const full = () => ({
@@ -175,7 +183,7 @@ describe('the part of a backup beside the record', () => {
     expect(there.getItem(NEXT)).toBeNull();
   });
   it('leaves a backup as it was when there is nothing beside the record', async () => {
-    expect(await copyOf(device(SECRET))).toEqual({ text: record, left: [] });
+    expect(await copyOf(device(SECRET))).toEqual({ text: record, left: [], unread: false });
     expect(await readDevicePart(undefined, ports(device()))).toBeNull();
   });
   it('never takes an answer away', async () => {
@@ -188,14 +196,24 @@ describe('the part of a backup beside the record', () => {
       return storage.all();
     };
     const older = ledger('bunki-cloze', 'kotoba', { a: 4 });
-    const newer = ledger('bunki-cloze', 'kotoba', { a: 6, b: 7 });
-    const other = ledger('bunki-cloze', 'kotoba', { a: 5, c: 8 });
+    const newer = ledger('bunki-cloze', 'kotoba', { a: [4, 6], b: 7 });
+    const other = ledger('bunki-cloze', 'kotoba', { a: [4, 5], c: 8 });
+    // the same card answered on two devices, each without the other: neither goes on from the other, whatever the dates
+    const [early, late] = [{ a: [1, 2] }, { a: 9 }].map((on) =>
+      ledger('bunki-cloze', 'kotoba', on),
+    );
+    // one beginning, then one answer on each device
+    const [left, right] = [5, 6].map((d) => ledger('bunki-cloze', 'kotoba', { a: [4, d] }));
     // what is here goes on from the file: it stays
     expect(await put(newer, older)).toEqual({ 'bunki-cloze:kotoba': newer });
     // the file goes on from what is here, or the two went different ways: both are kept
     for (const [here, file] of [
       [older, newer],
       [newer, other],
+      [late, early],
+      [early, late],
+      [left, right],
+      [right, left],
     ])
       expect(await put(here, file)).toEqual({
         'bunki-cloze:kotoba': file,
@@ -209,6 +227,55 @@ describe('the part of a backup beside the record', () => {
     const looks = (...ids) => JSON.stringify(ids.map((n) => ({ id: `c${n}`, ts: n })));
     expect(await put(looks(1, 3), looks(1, 2), LOOKS)).toEqual({ [LOOKS]: looks(1, 2, 3) });
     expect(await put('here', 'file', 'bunki-goal-v1')).toEqual({ 'bunki-goal-v1': 'here' });
+  });
+  it('knows whether one record of a deck goes on from another', () => {
+    const { ledgerGoesOn } = srs;
+    const cloze = (cards) => JSON.parse(ledger('bunki-cloze', 'kotoba', cards));
+    const both = (now, was) => [ledgerGoesOn(now, was), ledgerGoesOn(was, now)];
+    expect(both(cloze({ a: [1, 3], b: 2 }), cloze({ a: 1 }))).toEqual([true, false]);
+    expect(both(cloze({ a: [1, 3] }), cloze({ a: [1, 3] }))).toEqual([true, true]);
+    // more answers and a later date, and still one answer of the other is missing: only the log tells
+    const [more, less] = [cloze({ a: [1, 5, 6, 7] }), cloze({ a: [1, 4] })];
+    expect(both(more, less)).toEqual([false, false]);
+    expect(ledgerGoesOn({ cards: more.cards }, { cards: less.cards })).toBe(true);
+    // what a deck itself would pass over is no answer: a damaged card, a log that is none
+    expect(both({ cards: { x: null }, log: 'none' }, { cards: {} })).toEqual([true, true]);
+    // a card without a date still counts as one
+    expect(both({ cards: { y: { reps: 1, last_review: null } } }, { cards: {} })).toEqual([
+      true,
+      false,
+    ]);
+    // a log keeps 5,000 answers: what it has let go is not missing, and what it should still hold is
+    const days = Array.from({ length: 5010 }, (_, i) => i + 1);
+    const long = cloze({ a: days });
+    const short = { ...long, log: long.log.slice(-5000) };
+    expect(ledgerGoesOn(short, cloze({ a: days.slice(0, 40) }))).toBe(true);
+    expect(ledgerGoesOn(short, cloze({ a: days.slice(0, 5) }))).toBe(true);
+    const apart = cloze({ a: days.slice(0, 40) });
+    apart.log.splice(30, 0, ['a', 1, '2031-02-01T09:00:00.000Z']);
+    expect(ledgerGoesOn(short, apart)).toBe(false);
+  });
+  it('tells the learner to keep the file where a deck without a log cannot tell', async () => {
+    const dense = (cards) => ledger('bunki-srs-deck', 'dense', cards);
+    const put = async (here, file) => {
+      const storage = device({ 'bunki-srs-deck:dense': here });
+      const part = await partOf(device({ 'bunki-srs-deck:dense': file }));
+      const outcome = await putDevicePart(
+        await readDevicePart(part, ports(storage)),
+        ports(storage),
+      );
+      return { ...outcome, all: storage.all() };
+    };
+    // one answer, and further ones here since: that one is in them
+    const one = dense({ a: 1 });
+    const here = dense({ a: [1, 5, 6] });
+    expect(await put(here, one)).toEqual({ ...DONE, all: { 'bunki-srs-deck:dense': here } });
+    // several answers in the file, and later ones here: the second may have been given on the other device alone
+    const outcome = await put(here, dense({ a: [1, 4] }));
+    expect([outcome.failed, outcome.all]).toEqual([0, { 'bunki-srs-deck:dense': here }]);
+    expect(unkeptNote(outcome, (_ja, en) => en)).toMatch(
+      /^Study deck: this device has work of its own .* Keep the file\.$/u,
+    );
   });
   it('sets a third, different text aside under the next free name', async () => {
     const [one, two, three] = [1, 2, 3].map((d) => ledger('bunki-srs-deck', 'dense', { [d]: d }));
@@ -254,7 +321,7 @@ describe('the part of a backup beside the record', () => {
     expect([part.personal.length, part.left]).toEqual([1, ['大きい']]);
     expect((await readDevicePart(part, ports(device()))).left).toEqual(['大きい']);
     const none = await copyOf(device(full()), own, fits(100));
-    expect(none).toEqual({ text: record, left: ['大きい', '小さい', ''] });
+    expect(none).toEqual({ text: record, left: ['大きい', '小さい', ''], unread: false });
   });
   it('carries the Study Room of a device that is paired with nothing, whole', async () => {
     const text = roomText(['a', 'b']);
@@ -274,7 +341,7 @@ describe('the part of a backup beside the record', () => {
     const en = (_ja, text) => text;
     const some = { ...ports(device(full())), room: roomOf(roomText(['a'.repeat(4000)])) };
     const large = await addDevicePart(record, { ...some, fits: (text) => text.length < 4000 });
-    expect(large.left).toEqual([ROOM_LARGE]);
+    expect([large.left, large.unread]).toEqual([[ROOM_LARGE], false]);
     expect(JSON.parse(large.text).device.room).toBe(null);
     // the room has no export of its own to send anybody to; a collection has
     expect(leftNote(large.left, en)).toBe('Too large to include: SRS Study Room.');
@@ -282,7 +349,7 @@ describe('the part of a backup beside the record', () => {
     expect(leftNote([''], en)).toMatch(/SRS Study Room.*could not be included/u);
     some.room.read = async () => Promise.reject(new Error('store-blocked'));
     const unread = await addDevicePart(record, { ...some, fits: () => true });
-    expect(unread.left).toEqual([ROOM_UNREAD]);
+    expect([unread.left, unread.unread]).toEqual([[ROOM_UNREAD], true]);
     expect(leftNote(unread.left, en)).toMatch(/Study Room could not be read/u);
     const part = JSON.parse(
       (await addDevicePart(record, { ...some, room: roomOf(roomText(['a'])), fits: () => true }))
@@ -419,7 +486,8 @@ describe('the part of a backup beside the record', () => {
   it('gives the record when a store beside it cannot be read, and says so', async () => {
     const broken = { list: async () => Promise.reject(new Error('personal-store-blocked')) };
     const some = await copyOf(device(full()), broken);
-    expect(some.left).toEqual([UNREAD]);
+    // it says so, and it counts as no full backup: the reminder stays
+    expect([some.left, some.unread]).toEqual([[UNREAD], true]);
     expect(JSON.parse(some.text).device.counts.decks).toBe(2);
     expect(leftNote(some.left, (_ja, en) => en)).toMatch(/collections could not be read/u);
     const locked = {
@@ -430,7 +498,7 @@ describe('the part of a backup beside the record', () => {
       },
     };
     const none = await copyOf(locked);
-    expect(none).toEqual({ text: record, left: [''] });
+    expect(none).toEqual({ text: record, left: [''], unread: true });
     expect(leftNote(none.left, (_ja, en) => en)).toMatch(/could not be included/u);
     // even with nothing else there, a file with something missing says so when it is read
     const bare = JSON.parse((await copyOf(device(), broken)).text).device;

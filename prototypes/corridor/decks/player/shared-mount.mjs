@@ -1,9 +1,11 @@
 /** Host the exact canonical study UI in a same-origin frame. No second player,
  * admission policy, or legacy-ledger writer is implemented in this module. */
-import {sharedStudyRuntime,sharedPresentationBinding} from '../../shared-study-runtime.mjs';
+import {onTrialReplaced,sharedStudyRuntime,sharedPresentationBinding} from '../../shared-study-runtime.mjs';
 import {openBunkiStudyVoice} from '../../modules/shared-study-voice.mjs';
 import {acceptIntentEntries} from '../../vendor/shared-study-engine/client/engine.mjs';
 let serial=0;
+/** calls back when an open record has ended: a pairing that is over, or an unpaired record that a backup has replaced */
+const hearEnd=(paired,adapter,listener)=>paired?paired.onClosed?.(listener):onTrialReplaced(adapter,listener);
 const element=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 
 const NIGHT_LOOKS=new Set(['rokusho','yoru','kin','nami','hakuu','kaku','kara']);
@@ -202,7 +204,7 @@ export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedS
   frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
   frame.src=url.href;root.append(frame);
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
-  const unhear=paired?.onClosed?.(notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});
+  const unhear=hearEnd(paired,adapter,notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});
   if(unhear)disposers.add(unhear);
 }
 
@@ -465,9 +467,11 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null,
     ...(hostVoice?{voiceOnReveal:hostVoice}:{}),...(hostLanguage?{language:hostLanguage}:{})});
   frame.src=url.href;
   host.replaceChildren(frame);roomExit(host,english);host.dataset.studyRoom='ready';mine.state='ready';
-  const unhear=paired?.onClosed?.(notice=>{
+  const unhear=hearEnd(paired,adapter,notice=>{
     unhear?.();if(room!==mine)return;
-    closeRoom();const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);
+    const away=!paired&&host.hidden;closeRoom();
+    if(away)return; // nobody is looking at it: the next visit simply opens the record in place
+    const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);
     roomMessage(next,english,notice.line,notice.code);
   });
   if(unhear)disposers.add(unhear);
