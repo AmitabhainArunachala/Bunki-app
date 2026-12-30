@@ -2,7 +2,7 @@ import { acceptanceEnvironment, NARROWING_ENV } from '../../../scripts/ci/verifi
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { grammarSelection, grammarWalkNames, grammarControlSpec, grammarCandidateRows, wordGrammarNarrowingEnvironment, foldGeometryEqual, foldShiftBites, grammarAcceptance, grammarControlRows, grammarControlVerdicts, sharedHoverDiverges, WG_CANDIDATE_ROSTER, WG_CONTROL_EVIDENCE } from './vh-word-grammar-contracts.mjs';
+import { sharedHover, grammarSelection, grammarWalkNames, grammarControlSpec, grammarCandidateRows, wordGrammarNarrowingEnvironment, foldGeometryEqual, foldShiftBites, grammarAcceptance, grammarControlRows, grammarControlVerdicts, sharedHoverDiverges, WG_CANDIDATE_ROSTER, WG_CONTROL_EVIDENCE } from './vh-word-grammar-contracts.mjs';
 import { grammarFixture, sha } from './vh-word-grammar-fixture.mjs';
 const geometry = x => [{ id: 'p1', top: x, height: 24, tokens: [{ id: '76', left: 4, top: 9 }] }];
 test('WG-1 raw boundary rejects old rounded false green and malformed observations', () => {
@@ -332,6 +332,17 @@ test('the shared-hover mutant must observe the untouched peer still hovered, ena
   const value = g5Control('webkit', 'G5.room-keep-hover');
   assert.equal(sharedHoverDiverges(value.mutant, value.baseline), true);
   assert.equal(sharedHoverDiverges({ held: value.mutant.held }, value.baseline), false);
+});
+
+test('two controls answer the pointer alike by one ground or by one lightening of their words, and a pair that shows neither is refused', () => {
+  const side = (background, ink) => ({ hover: true, disabled: false, background, ...(ink === undefined ? {} : { ink }) }), bare = 'rgba(0, 0, 0, 0)';
+  assert.equal(sharedHover({ held: side('rgb(1, 2, 3)'), peer: side('rgb(1, 2, 3)') }), true, 'one ground, as before');
+  assert.equal(sharedHover({ held: side(bare, 0.58), peer: side(bare, 0.58) }), true, 'no ground, the words lightened by one measure');
+  for (const [why, held, peer] of [['nothing shows', side(bare, 1), side(bare, 1)], ['no ground and no reading of the words', side(bare), side(bare)],
+    ['only one lightens', side(bare, 1), side(bare, 0.58)], ['two measures', side(bare, 0.4), side(bare, 0.58)], ['two grounds', side('rgb(1, 2, 3)', 0.58), side(bare, 0.58)],
+    ['the pointer is elsewhere', { ...side(bare, 0.58), hover: false }, side(bare, 0.58)], ['a dead control', side(bare, 0.58), { ...side(bare, 0.58), disabled: true }]]) {
+    assert.equal(sharedHover({ held, peer }), false, why);
+  }
 });
 
 const G6_REVIEWED_ROWS = {

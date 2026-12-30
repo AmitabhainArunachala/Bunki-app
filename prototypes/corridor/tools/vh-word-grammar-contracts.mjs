@@ -355,8 +355,11 @@ function servedEditVerdict(spec, control, { engine, rows, digests }) {
   if (spec.control.startsWith('ladder:') && !ladderFaultWitness(spec, targets, { baseline, restore, engine })) return false;
   return targets.every(row => row && row.ok === false) && mutant.every(row => kills.includes(row.id) || row.ok === true) && restore.every(row => row.ok === true);
 }
-const sharedHover = sample => !!sample?.held && !!sample?.peer && sample.held.hover === true && sample.peer.hover === true && sample.held.disabled === false &&
-  sample.peer.disabled === false && typeof sample.held.background === 'string' && sample.held.background === sample.peer.background && sample.held.background !== 'rgba(0, 0, 0, 0)';
+/** Two controls answer the pointer alike: the same ground and the same ink, and one of the two shows it (a ground, or words
+ * lightened: `ink` is the opacity of the control's words, absent in a sample that does not read it). */
+export const sharedHover = sample => !!sample?.held && !!sample?.peer && sample.held.hover === true && sample.peer.hover === true && sample.held.disabled === false &&
+  sample.peer.disabled === false && typeof sample.held.background === 'string' && sample.held.background === sample.peer.background &&
+  sample.held.ink === sample.peer.ink && (sample.held.background !== 'rgba(0, 0, 0, 0)' || sample.held.ink < 1);
 function sharedHoverVerdict(spec, control, { engine, rows }) {
   const candidate = rows.find(row => row?.id === `${engine}/${spec.candidate}` && row.phase === 'candidate');
   return control.verdict === 'killed' && control.kind === 'DOM style mutation' && candidate?.ok === true && sameValue(control.baseline, candidate.observed) && sharedHover(control.baseline) &&
