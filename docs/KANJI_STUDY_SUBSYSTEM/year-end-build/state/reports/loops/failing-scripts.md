@@ -1,14 +1,15 @@
 # The local loop on failing-scripts
 
 Branch `claude/kanji-failing-scripts`, base `origin/claude/kanji-scripts-run`. Run on 30 December 2026, Chromium only. The branch moved
-while the loop ran, so there are two parts:
+while the loop ran and once more after it, so there are three parts:
 
 | Head | Stands on `next` | What ran |
 | --- | --- | --- |
 | `58f46965410ce8adc65b8a47592bb2cc08d45fdf` | `bb937c78e` | the whole loop |
 | `7a20c0a6eb96690179d3bd11457307b55ed8d23a` | `e28a34cac`, today's | the build, `tools/corridor-verifier-contracts.test.mjs`, the rungs, row T03 |
+| `73169b131bf23d92b47deae2b45d6940c0058aeb` | `e28a34cac`, today's | the build, `tools/corridor-verifier-contracts.test.mjs`, the rungs |
 
-**Result.** Green, both parts. The whole loop has not run on the new head.
+**Result.** Green, all three parts. The whole loop has run on the first head only.
 
 ## The whole loop on `58f469654`, as it was printed
 
@@ -40,6 +41,12 @@ ok walk (177 s)
 ```
 true      T03   seven-failing-scripts-judged · all 7 scripts run in the required check with 117 cases; they pass, none skipped; the paper has 21 lines and covers every changed assertion (23.0 s)
 ```
+
+## The short list on `73169b131`
+
+- The build and the check of its artifact: ok.
+- `tools/corridor-verifier-contracts.test.mjs`: 28 of 28 passed.
+- `tools/kanji-rungs-1.test.mjs`, `-2` and `-3`: 7 of 7 passed.
 
 ## The red cases
 
