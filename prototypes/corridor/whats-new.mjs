@@ -624,4 +624,14 @@ export const ROWS = Object.freeze([
     arrive: { open: 'wall' },
     land: { see: ':root[data-poster-open] #bunki-poster-root' },
   },
+  {
+    id: 'one-level-list',
+    ja: '漢検の級は、どこでも同じ一覧から',
+    en: 'One list of Kanken levels everywhere',
+    lineJa: '「漢字を調べる」でも、「芸」は漢字一覧表と同じ7級に入りました。自分の記録にある「漢検の漢字」は、漢検の12の級すべての漢字、5,477字のうちの数です。',
+    lineEn: 'Kanji by shape now has 芸 under 7級, as the Wall does. On your own page, the line “Kanken kanji” counts out of all 5,477 kanji of the twelve Kanken levels.',
+    go: '?room=me&pl=one-level-list',
+    arrive: { show: true },
+    land: { see: '.me-hz[data-horizon="kanken"]' },
+  },
 ]);

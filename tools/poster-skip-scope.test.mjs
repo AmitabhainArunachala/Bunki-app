@@ -26,7 +26,7 @@ const logic = new vm.Script(
     section(app, 'open', 'close'),
     // the helper for the Wall's two languages, which the pieces above call
     section(app, 'said', 'readingChoiceSet'),
-    '({renderPoster,buildScopeMenu,buildFilterMenu,open,activePool})',
+    '({renderPoster,buildScopeMenu,buildFilterMenu,open,activePool,kankenNote,kkldNote})',
   ].join('\n'),
 );
 const matchesSingleFilter = vm.runInNewContext(
@@ -264,12 +264,31 @@ test('bundled KKLD numbering, cross references and disclosures distinguish gaps 
     '3002',
     '畿',
   ]) {
-    assert.ok(
-      app
-        .slice(app.indexOf("state.filterTab === 'kkld'"), app.indexOf('const jumpRow'))
-        .includes(symbol),
-      symbol,
-    );
+    // what stands on the page, in both of its languages: the numbers are counted, not written in the source
+    for (const english of [true, false])
+      assert.ok(fixture({ english }).kkldNote().includes(symbol), symbol);
+  }
+});
+
+test('the totals in the Wall’s own texts are counted from the loaded kanji', () => {
+  const fewer = loaded.filter((x) => x.char !== '葛' && x.char !== '芸');
+  for (const english of [true, false]) {
+    const all = fixture({ english });
+    const less = fixture({ english, items: fewer });
+    for (const number of ['5,477', '140']) assert.ok(all.kankenNote().includes(number), number);
+    assert.ok(less.kankenNote().includes('5,475'), less.kankenNote());
+    assert.ok(less.kkldNote().includes('2,902'), less.kkldNote());
+    assert.ok(less.kkldNote().includes('100'), less.kkldNote());
+    less.buildScopeMenu();
+    const captions = less.scopeMenu.firstElementChild.children.map((n) => plain(n.innerHTML));
+    assert.ok(captions[1].includes('2,902'), captions[1]);
+    // before the lists are there, no total stands in a text
+    const early = fixture({ english, items: firstItems, full: false });
+    early.buildScopeMenu();
+    const first = early.scopeMenu.firstElementChild.children.map((n) => plain(n.innerHTML));
+    assert.doesNotMatch(first[1], /2,90\d|\b98\b/);
+    assert.equal(early.kankenNote(), '');
+    assert.doesNotMatch(early.kkldNote(), /2,90\d|\b98\b/);
   }
 });
 

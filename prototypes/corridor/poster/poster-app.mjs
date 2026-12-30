@@ -785,6 +785,7 @@ export async function mountKanjiPoster(host) {
 
   // Mount Kyoto Kanji Museum Arcade Games Studio (4 playable games, zero automatic FSRS spam!)
   const games = createPosterGames({
+    joyoCount: () => scopeCounts().joyo,
     root,
     stageEl: el('stage'),
     data,
@@ -1253,6 +1254,35 @@ export async function mountKanjiPoster(host) {
     return { joyo, kkld, all, kanken, kkldOnly };
   }
 
+  // Totals in a text are counted from the loaded kanji; until the lists are there the text says none.
+  const written = (n) => n.toLocaleString('en-US');
+
+  function kankenNote() {
+    if (!data.hasFullKanken) return '';
+    const { kanken, kkldOnly } = scopeCounts();
+    return said(
+      `Local Kanken corpus carries ${written(kanken)} glyphs across 10級–1級 (official 1級 cumulative is ~6,000 kanji). ${written(kkldOnly)} KKLD-only kanji sit outside Kanken tiers.`,
+      `ここにある漢検の字は、10級から1級までで${written(kanken)}字です（公式の1級は約6,000字）。ほかに、KKLDだけにある${written(kkldOnly)}字があります。`,
+    );
+  }
+
+  // The book numbers its kanji to 3,002; the free index does not reach all of them.
+  const KKLD_NUMBERS = 3002;
+
+  function kkldNote() {
+    const { kkld } = scopeCounts();
+    const rest = said(
+      ' Gaps include #1068–#1071 between entries with SKIP 1-5-5 and #2025 near 2-3-9. #2017 葛 is mapped to SKIP 2-3-8 (canonical) and 2-4-9 (alternate). #3001 爾 and #3002 畿 are also mapped.',
+      'SKIP 1-5-5の項目の間にある#1068–#1071と、2-3-9付近の#2025は未対応です。#2017 葛は登録済みで、標準のSKIPは2-3-8、別分類は2-4-9です。#3001 爾と#3002 畿も登録されています。',
+    );
+    if (!kkld) return rest.trim();
+    const [all, mapped, open] = [KKLD_NUMBERS, kkld, KKLD_NUMBERS - kkld].map(written);
+    return said(
+      `The bundled KKLD-2013 index maps ${mapped} / ${all} numbers via KANJIDIC2 (${open} unmapped).`,
+      `同梱のKKLD-2013索引では、KANJIDIC2に基づき、${all}件中${mapped}件の番号を漢字に対応付けています（未対応${open}件）。`,
+    ) + rest;
+  }
+
   function scopeLabel(scope, count, english) {
     const names = english ? { joyo: 'Jōyō', kkld: 'KKLD', all: 'All' } : { joyo: '常用', kkld: 'KKLD', all: '全体' };
     return `${names[scope]} ${count.toLocaleString('en-US')}`;
@@ -1353,7 +1383,9 @@ export async function mountKanjiPoster(host) {
       { id: 'joyo', label: english ? 'Jōyō kanji' : '常用漢字',
         sub: english ? 'Kanji for everyday use' : '日常生活で使う漢字' },
       { id: 'kkld', label: english ? 'Kodansha index (KKLD)' : '講談社の索引（KKLD）',
-        sub: english ? 'Bundled KKLD-2013 via KANJIDIC2 · 2,904 / 3,002 mapped (98 unmapped)' : '同梱のKKLD-2013索引（KANJIDIC2）· 3,002件中2,904件に対応（未対応98件）' },
+        sub: (english ? 'Bundled KKLD-2013 via KANJIDIC2' : '同梱のKKLD-2013索引（KANJIDIC2）') + (!counts.kkld ? '' : english
+          ? ` · ${written(counts.kkld)} / ${written(KKLD_NUMBERS)} mapped (${written(KKLD_NUMBERS - counts.kkld)} unmapped)`
+          : ` · ${written(KKLD_NUMBERS)}件中${written(counts.kkld)}件に対応（未対応${written(KKLD_NUMBERS - counts.kkld)}件）`) },
       { id: 'all', label: english ? 'All kanji' : '全体',
         sub: data.hasFullKanken
           ? (english ? `${kanken} Kanken + ${extra} KKLD-only` : `漢検${kanken}字 ＋ KKLDのみ${extra}字`)
@@ -1571,8 +1603,8 @@ export async function mountKanjiPoster(host) {
       wrap.append(kGrid);
       const kkNote = document.createElement('div');
       kkNote.className = 'kp-disclosure-note';
-      kkNote.textContent = said('Local Kanken corpus carries 5,477 glyphs across 10級–1級 (official 1級 cumulative is ~6,000 kanji). 140 KKLD-only kanji sit outside Kanken tiers.', 'ここにある漢検の字は、10級から1級までで5,477字です（公式の1級は約6,000字）。ほかに、KKLDだけにある140字があります。');
-      wrap.append(kkNote);
+      kkNote.textContent = kankenNote();
+      if (kkNote.textContent) wrap.append(kkNote);
 
       const jSep = document.createElement('div');
       jSep.className = 'kp-rad-sep';
@@ -1610,9 +1642,7 @@ export async function mountKanjiPoster(host) {
 
       const disc = document.createElement('div');
       disc.className = 'kp-disclosure-note';
-      disc.textContent = document.body.classList.contains('ui-bi')
-        ? 'The bundled KKLD-2013 index maps 2,904 / 3,002 numbers via KANJIDIC2 (98 unmapped). Gaps include #1068–#1071 between entries with SKIP 1-5-5 and #2025 near 2-3-9. #2017 葛 is mapped to SKIP 2-3-8 (canonical) and 2-4-9 (alternate). #3001 爾 and #3002 畿 are also mapped.'
-        : '同梱のKKLD-2013索引では、KANJIDIC2に基づき、3,002件中2,904件の番号を漢字に対応付けています（未対応98件）。SKIP 1-5-5の項目の間にある#1068–#1071と、2-3-9付近の#2025は未対応です。#2017 葛は登録済みで、標準のSKIPは2-3-8、別分類は2-4-9です。#3001 爾と#3002 畿も登録されています。';
+      disc.textContent = kkldNote();
       wrap.append(disc);
 
       const jumpRow = document.createElement('div');
