@@ -1,0 +1,8 @@
+{
+  "row": "D02",
+  "surface": "Learn, under Reference: the row \"Kanji Wall\" (漢字一覧表) stands first there, above the reference library.",
+  "data": "The Wall's own kanji, as before, loaded only when the row is pressed. No data file changed.",
+  "action": "Open Learn, press the row, choose a kanji on the Wall. The Wall's way out or one Back of the phone leads to Learn again, at the same place.",
+  "record": "Nothing is written.",
+  "test": "tools/kanji-learn-row.test.mjs and the row's own check, scripts/prototype/kanji-checks/D02.mjs"
+}
