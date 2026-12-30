@@ -5,7 +5,10 @@ const lists = async (page) => {
   await press(page, '#reference-tab-kanji');
   const first = page.locator('.reference-level').first();
   await first.waitFor({ state: 'visible' });
-  await page.locator('.reference-level').last().scrollIntoViewIfNeeded();
+  // the five levels stand at the head of the list; the one that was empty is the third
+  await first.evaluate((row) => {
+    row.scrollIntoView({ block: 'center' });
+  });
   await page.waitForTimeout(800);
 };
 function noScene() {
@@ -31,6 +34,7 @@ const craft = async (page) => {
 };
 export const pictures = [
   { name: 'R07-lists-en', lang: 'en', go: '?room=dojo', before: lists, after: lists },
+  { name: 'R07-lists-ja', lang: 'ja', go: '?room=dojo', before: lists, after: lists },
   {
     name: 'R11-craft-en',
     lang: 'en',
