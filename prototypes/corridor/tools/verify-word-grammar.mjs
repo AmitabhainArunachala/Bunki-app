@@ -1481,7 +1481,7 @@ function g6StaticSkyHubs() {
   assert(hubs.length > 0 && hubs.length <= 42, 'actual static hub list');
   return g6StaticHubCache = { hubs: [...hubs], sha256 };
 }
-async function g6PrivateHubPoint(page, hubs) {
+async function g6PrivateHubPoint(page, hubs, timeout = 5000) {
   const point = await page.waitForFunction(hubs => {
     const place = window.__DRIFT__?.capturePlace();
     if (!place) return null;
@@ -1509,8 +1509,28 @@ async function g6PrivateHubPoint(page, hubs) {
       }
     }
     return null;
-  }, hubs, { timeout: 5000 });
+  }, hubs, { timeout });
   try { return await point.jsonValue(); } finally { await point.dispose(); }
+}
+// In one arrangement of words every hub on the glass can lie under a word or behind the tabs. The sky is then pushed with
+// real drags, as a finger would, toward the next painted hub until one stands free. The journey begins only after that.
+async function g6PushToFreeHub(page, hubs) {
+  const tried = [];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    // words still arrive after a push and may cover it: free means free a second later as well
+    const free = () => g6PrivateHubPoint(page, hubs, 900).catch(() => null);
+    if (await free() && (await delay(1200), await free())) return tried;
+    const next = await page.evaluate((tried) => window.__paintedDriftHubs.filter((h) => performance.now() - h.at < 220 && !tried.includes(h.label))
+      .map((h) => ({ label: h.label, dx: innerWidth / 2 - h.x, dy: 410 - h.hubY })).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))[0] || null, tried);
+    assert(next, `no painted hub left to push toward after ${tried.join()}`);
+    const p = await g6SkyPoint(page), within = (d) => Math.max(-150, Math.min(150, d));
+    assert(p, 'unobstructed real push start');
+    if (Math.hypot(next.dx, next.dy) <= 150) tried.push(next.label);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x + within(next.dx), p.y + within(next.dy), { steps: 15 }); await page.mouse.up();
+    await g6CameraSettled(page);
+  }
+  assert.fail(`no hub stood free after ten pushes, tried ${tried.join()}`);
 }
 const g6PrivateFocusFacts = page => page.evaluate(() => {
   const n = document.activeElement, b = n?.getBoundingClientRect(), style = n ? getComputedStyle(n) : null;
@@ -1521,9 +1541,10 @@ const g6PrivateFocusFacts = page => page.evaluate(() => {
 });
 async function g6PrivateSkyKeyboardReturn(page, { emit }) {
   await page.addInitScript(installPaintedHubProbe);
-  const home = await g6SkyHome(page);
+  const home = await g6SkyHome(page), geometry = g6StaticSkyHubs();
+  await g6PushToFreeHub(page, geometry.hubs);
   const before = await g6SkyFacts(page), sourceBefore = await g6ScaleFacts(page);
-  const record = await readAppRecordSnapshot(page), geometry = g6StaticSkyHubs();
+  const record = await readAppRecordSnapshot(page);
   assert.equal(JSON.parse(before.place.path).length, 0, 'fixture begins at actual outer sky');
   assert.equal(sourceBefore.tokenIndex, String(home.origin.index), 'fixture retains a real nonzero source occurrence');
   const point = await g6PrivateHubPoint(page, geometry.hubs);
