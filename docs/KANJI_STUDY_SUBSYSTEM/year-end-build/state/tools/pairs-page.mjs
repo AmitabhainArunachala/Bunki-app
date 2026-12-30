@@ -4,7 +4,8 @@
  *   node pairs-page.mjs <folder that holds one folder of pictures for each slice> [<folder for the website> "<score>"]
  *
  * The slices, their words and their order stand in state/pictures/slices.json. A picture `<name>-before.jpg` or
- * `<name>-after.jpg` that pair.mjs made is copied beside the page. A slice without pictures yet is left out. */
+ * `<name>-after.jpg` that pair.mjs made is copied beside the page. A slice without pictures yet is left out. Where there
+ * was nothing to photograph before, the entry says why in `none`. */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
@@ -25,7 +26,7 @@ const out = [
 ];
 for (const { folder, title, says, state, shots } of slices) {
   const rows = [];
-  for (const { name, says: words } of shots) {
+  for (const { name, says: words, none } of shots) {
     const cell = (side) => {
       const file = `${name}-${side}.jpg`;
       const made = join(from, folder, file);
@@ -33,7 +34,7 @@ for (const { folder, title, says, state, shots } of slices) {
       if (existsSync(made)) cpSync(made, kept);
       return existsSync(kept)
         ? `<img src="pairs/${file}" width="300" alt="${words}, ${side}">`
-        : '(there was no such screen)';
+        : `(${none ?? 'There is no picture.'})`;
     };
     const [before, after] = [cell('before'), cell('after')];
     if (after.startsWith('<img')) rows.push(`| ${before} | ${after} |`, `| ${words} | |`);
@@ -65,9 +66,9 @@ if (site) {
     .map((slice) => ({ ...slice, shots: slice.shots.filter(({ name }) => kept(name, 'after')) }))
     .filter(({ shots }) => shots.length);
   const landed = shown.filter(({ state }) => /^landed/u.test(state));
-  const picture = (name, side, words) => {
+  const picture = (name, side, words, none = 'There is no picture.') => {
     if (!kept(name, side))
-      return '<figure class="none"><figcaption>Before</figcaption><p>There was no such screen.</p></figure>';
+      return `<figure class="none"><figcaption>Before</figcaption><p>${text(none)}</p></figure>`;
     cpSync(join(pictures, 'pairs', `${name}-${side}.jpg`), join(site, `${name}-${side}.jpg`));
     return `<figure class="${side}"><figcaption>${side === 'before' ? 'Before' : 'After'}</figcaption><img src="${name}-${side}.jpg" width="780" height="1688" loading="lazy" alt="${text(words)}, ${side}"></figure>`;
   };
@@ -75,7 +76,7 @@ if (site) {
 <h2>${text(title)}</h2>
 <p class="state ${/^landed/u.test(state) ? 'in' : ''}">${text(state[0].toUpperCase() + state.slice(1))}</p>
 <p>${text(says)}</p>
-${shots.map(({ name, says: words }) => `<h3>${text(words)}</h3>\n<div class="pair">${picture(name, 'before', words)}${picture(name, 'after', words)}</div>`).join('\n')}
+${shots.map(({ name, says: words, none }) => `<h3>${text(words)}</h3>\n<div class="pair">${picture(name, 'before', words, none)}${picture(name, 'after', words)}</div>`).join('\n')}
 </section>`;
   writeFileSync(
     join(site, 'index.html'),

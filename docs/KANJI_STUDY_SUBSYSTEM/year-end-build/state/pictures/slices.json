@@ -90,7 +90,7 @@
   {
     "folder": "D01",
     "title": "The kanji Wall is in the menu of every screen",
-    "state": "finished on its own branch, waits for your word",
+    "state": "built on its own branch, not in the working version; a reader's three points come first",
     "says": "The Wall of 5,617 kanji had its row in the menu of one first screen only. Now every menu has it, and one step back returns to the screen it was opened on.",
     "shots": [
       {
@@ -103,7 +103,8 @@
       },
       {
         "name": "D01-wall-en",
-        "says": "The Wall over Learn"
+        "says": "The Wall over Learn",
+        "none": "No way led from Learn to the Wall."
       }
     ],
     "short": "The Wall in every menu"
@@ -111,7 +112,7 @@
   {
     "folder": "V",
     "title": "Waiting kanji have a line of their own on Today",
-    "state": "finished on its own branch, waits for your word",
+    "state": "built on its own branch, not in the working version; it needs the change above",
     "says": "Today said how many cards wait, and not that kanji are among them. Now a line says how many kanji wait and starts them. At the end the screen says how many kanji it was.",
     "shots": [
       {
@@ -136,8 +137,8 @@
   {
     "folder": "R12",
     "title": "The review card of a kanji is tidier",
-    "state": "finished on its own branch, waits for your word",
-    "says": "Each reading stands once, a kanji without On or Kun readings has no empty line, and “Undo last grade” no longer lies over the count of cards or the clock.",
+    "state": "built on its own branch, not in the working version; the run in Safari's engine is missing",
+    "says": "A reading is no longer named twice, once with a dash and once without (なま and なま-). A kanji without On or Kun readings has no empty line, and “Undo last grade” no longer lies over the count of cards or the clock.",
     "shots": [
       {
         "name": "R12-card-en",

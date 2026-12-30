@@ -50,6 +50,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
   English word beside a number. That is needed as long as the Wall has no Japanese names for its steps, as on `next` today. Once
   the Wall is Japanese (row R14), the Japanese look has to ask for the Japanese names alone. The test for the repair: a list whose
   words stay English in Japanese comes out as false.
+- **Four smaller things in the same two checks** (the last reader of #415). L02 stops with an error, and does not say false, when the first look at
+  the list shows no row at all or none for 10級. It takes a list that writes "finished" on every row only when the list is opened again, because it looks for judging words in the first three looks alone. It refuses
+  a right list whose row shows the same number twice under one name. And in G04 an order to a robot on the same line as an answer makes the answer count for nothing, so an order goes on a line of its own.
 - `scripts/ci/battery.test.mjs`, line 767, keeps the job "Node contracts" red on `next` and on every change. It is not part of
   the required check. Behind it a second fault of that job would be seen only by somebody who reads the log.
 
