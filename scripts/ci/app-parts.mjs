@@ -339,9 +339,10 @@ export const PARTS = [
     id: 'look',
     job: 'colours, type and the looks',
     main: 'corridor.css',
-    call: 'var(--ink)',
-    like: 'corridor.css',
-    files: ['index.html'],
+    call: 'var(--color-ink)',
+    like: 'rooms/words.css',
+    files: ['index.html', 'editorial.css'],
+    not: 'the names --color-… stand in editorial.css; on the sky they are missing: there var(--ink)',
   },
   {
     id: 'menu',
