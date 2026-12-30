@@ -52,6 +52,10 @@ Questions with the assumption made, drafts that wait for a yes, and things notic
    leave room for a repair before midnight. With these times only the new first screen (#405, two rows) can still land this year; it is ready. Everything else would wait for January, unless
    you say otherwise. My assumption: the earlier times hold.
 
+   Added on 30 December, 18:22 UTC: the new first screen has landed. The coordinating session counts three more finished changes as repairs, which the stop does not hit, and has asked the session that gives the word
+   for repairs: the writing studio (#408, three rows), three checks of the scoreboard (#409), and seven old test programs (one row). They land only with that word. **29 rows are left on the branches and wait for
+   yours.** The question in one sentence: may the other finished kanji changes go up for landing, one after the other, beginning with the way to the Kanji Wall from every page, and nothing else be built?
+
 5. **May a landed change count as read by Devin when Devin read the version just before today's `next` was taken in?** (30 December, 14:50 UTC) Row G04 of the scoreboard
    says that both reading robots have read the very commit that landed. Devin reads a pull request only once. The reading drill (#402) needed a second round of checks, so I
    took in the newest `next` and pushed again. Devin read every line of the change itself, but not the commit that landed. The coordinator landed it on that ground and says so in the landing. By its own words the row is
