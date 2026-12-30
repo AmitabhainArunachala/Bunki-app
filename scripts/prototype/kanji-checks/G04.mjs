@@ -64,14 +64,15 @@ function filesOf(t, sha) {
   }
 }
 
-/** Is something said here, beside links, an order to Codex ("@codex …" always is one) and the line a tool puts below? */
+/** Is something said here? A quote says nothing, nor does an order to a robot ("@codex …", "/devin …"), a bare link, or the
+ * line that a tool puts below. */
 const speaks = (text) =>
   /\p{L}{2}/u.test(
     text
       .split('\n')
-      .filter((line) => !/^\s*@codex\b|generated (?:by|with) \[/iu.test(line))
+      .filter((line) => !/^\s*[>@/]|^[\W_]*generated (?:by|with) \[/iu.test(line))
       .join('\n')
-      .replace(/https?:\S+/gu, ''),
+      .replace(/https?:[!-~]+/gu, ''),
   );
 
 /** Judges one pull request on its present head: { ok, head, problems, beside }. `problems` are the things this row asks
@@ -135,9 +136,11 @@ export function judgeLanding(t, number) {
   // a finding is answered when a person or a session wrote below it; whether its thread was closed says nothing
   const comments = pages(t, `{repo}/pulls/${number}/comments`);
   const isRobot = (one) => /\[bot\]$/u.test(one.user.login);
-  const answers = [...comments, ...talk].filter(
-    (one) => !isRobot(one) && inTime(one.updated_at) && speaks(one.body),
-  );
+  const byPeople = [...comments, ...talk].filter((one) => !isRobot(one));
+  const answers = byPeople.filter((one) => inTime(one.updated_at) && speaks(one.body));
+  const later = byPeople.filter((one) => inTime(one.created_at) && !inTime(one.updated_at));
+  if (later.length)
+    beside.push(`${later.length} comments were edited after the landing and count for nothing`);
   const answered = new Set(answers.map((one) => one.in_reply_to_id));
   const told = comments.filter((one) => isRobot(one) && !one.in_reply_to_id);
   const findings = told.filter((one) => inTime(one.created_at));
