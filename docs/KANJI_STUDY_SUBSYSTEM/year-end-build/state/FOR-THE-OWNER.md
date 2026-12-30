@@ -74,3 +74,15 @@ None yet.
   that made the list so long also carries this repair.
 - 30 December, 11:01 UTC. At the end of a round of the Wall's reading drill the sentence says "Choose any kanji below to Start Review" (復習を始める字を下から選べます).
   The list stands above that sentence, not below it. It was so before this run.
+- 30 December, 11:35 UTC. From the readers' reports on the Wall in Japanese and on the kanji's page, older than this run and asked for by no open row:
+  - On the Wall the line "Growing · next in 8d" (次は8日後) gives the length of the interval, not the days that are left: a kanji that is due in 3 days
+    says 8. It is a wrong number, so I repair it in a small change of its own if the time allows.
+  - How well a kanji is known has different names in different rooms. The middle step is 定着中 on the Wall, 記憶中 on the kanji's page and 若い in the
+    statistics; a kanji at rest is 休止中 on the Wall and 休み中 elsewhere. The reader would take 学習中, 定着中, 定着 and 休み中 everywhere. The Wall takes
+    over 休み中 now; the rest waits for a word of yours, because these names are a matter of taste.
+  - About twenty Japanese labels of the Wall are understandable but not what a native speaker would write (list B in the reader's report R14, on the branch
+    `claude/kanji-readers-report`). The labels that say something wrong are repaired with row R14; of list B only the plainest ones are.
+  - In English the library names the related forms of a kanji in Japanese only (旧字, 親字), and a form that has no page still stands in a frame that
+    looks as if it could be pressed.
+  - When a save is refused at the end of a unit of the kanji course and the learner reloads, as the message says, they stand in Learn and not at the
+    end of the unit. To put the kanji into Review they walk the unit once more or save each kanji on its page.

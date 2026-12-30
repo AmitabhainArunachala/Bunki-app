@@ -6,28 +6,28 @@
       "name": "ground-required-check-green",
       "state": "true",
       "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
-      "commit": "41ec1c123"
+      "commit": "e28a34cac"
     },
     {
       "id": "G02",
       "name": "scoreboard-runs",
-      "state": "false",
-      "proof": "there is no scoreboard to run",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "on a stand-in with 3 false rows the runner printed 3 lines and ended with 0; all 55 rows of the run have a check",
+      "commit": "e28a34cac"
     },
     {
       "id": "G03",
       "name": "walls-hold-per-change",
-      "state": "false",
-      "proof": "no kanji change has landed yet",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 1 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success",
+      "commit": "e28a34cac"
     },
     {
       "id": "G04",
       "name": "landing-gate-per-change",
-      "state": "false",
-      "proof": "no kanji change has landed yet",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 1 landed changes passed the gate on the landed head: #392 (0 commits on the app)",
+      "commit": "e28a34cac"
     },
     {
       "id": "R18",
@@ -250,8 +250,8 @@
       "id": "P02",
       "name": "kanji-papers-kept-current",
       "state": "false",
-      "proof": "the papers of this build are not here, so no true row has one",
-      "commit": "41ec1c123"
+      "proof": "the papers are on `next` now, but the paper row of E04 names a file by a short path: 2 rows of this run are true; not filled: E04 (a test that exists)",
+      "commit": "e28a34cac"
     },
     {
       "id": "W01",
@@ -307,7 +307,7 @@
       "name": "one-scheduler-untouched",
       "state": "true",
       "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
-      "commit": "41ec1c123"
+      "commit": "e28a34cac"
     },
     {
       "id": "L01",
