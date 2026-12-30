@@ -40762,11 +40762,11 @@ let posterReady = null;
 function bootKanjiPoster(signal) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
   return posterReady ||= loadForPage(signal, async () => {
-    const mod = await import('./poster/poster-app.mjs');
+    const mod = await import('./poster/kanji-entry.mjs');
     // The Wall snapshots the host for its filters and games.
     if (referenceExtraTask) await referenceExtraTask;
     return mod;
-  }).then(mod => mod ? mod.mountKanjiPoster(posterHost()) : null)
+  }).then(mod => mod ? mod.mountKanji({ root: document.body, host: posterHost() }) : null)
     .then(poster => poster ? (mountedWall = poster) : (posterReady = null))
     .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
 }

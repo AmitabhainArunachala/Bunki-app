@@ -193,7 +193,7 @@ const OPEN = {
     'modules/study-host.mjs#lessonsDeckRow > row',
   ],
   'a room loaded late, named in CARRIED': [
-    'corridor.js#bootKanjiPoster > mountKanjiPoster',
+    'corridor.js#bootKanjiPoster > mountKanji',
     'corridor.js#createAssessmentRoom > createAssessmentView',
     'corridor.js#generatePersonalReading > prepareReadingRequest',
     'corridor.js#renderSentenceReadingSuggestions > recommendSentenceReadings',

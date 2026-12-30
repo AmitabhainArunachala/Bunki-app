@@ -194,7 +194,8 @@ function ensureCss() {
 
 let mountedPoster = null;
 
-export async function mountKanjiPoster(host) {
+/** Called by kanji-entry.mjs alone. `home` is the element the Wall is put into. */
+export async function mountKanjiPoster(host, home = document.body) {
   if (mountedPoster) return mountedPoster;
   await ensureCss();
 
@@ -541,7 +542,7 @@ export async function mountKanjiPoster(host) {
     </div>
   `;
 
-  document.body.append(root);
+  home.append(root);
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
   const funkyShort = root.querySelector('.kp-funky-short');
   if (funkyShort) funkyShort.textContent = 'FUNKY';

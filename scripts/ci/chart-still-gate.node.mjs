@@ -52,7 +52,7 @@ function host(lang = 'bi') {
     posterHost: () => ({}),
     load: async (id) => {
       log.push(id);
-      if (id === 'wall') return { mountKanjiPoster: () => ({ open: () => log.push('wall open') }) };
+      if (id === 'wall') return { mountKanji: () => ({ open: () => log.push('wall open') }) };
       if (context.blocked) throw Error('fixture refused');
       return {
         showStillChart: async (o) => {
@@ -63,7 +63,7 @@ function host(lang = 'bi') {
     },
   };
   const isolated = source
-    .replace("import('./poster/poster-app.mjs')", "load('wall')")
+    .replace("import('./poster/kanji-entry.mjs')", "load('wall')")
     .replace("import('./sky/star7/chart-still.mjs')", "load('chart')");
   assert.equal(isolated.includes('import('), false);
   vm.runInNewContext(isolated, context, { timeout: 300 });

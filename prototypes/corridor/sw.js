@@ -350,6 +350,7 @@ const SHELL = [
   'print/bokashi-block.webp',
   'print/bokashi-ai.webp',
   'print/bokashi-sumi.webp',
+  'poster/kanji-entry.mjs',
   'poster/poster-app.mjs',
   'poster/poster-canvas.mjs',
   'poster/poster-data.mjs',

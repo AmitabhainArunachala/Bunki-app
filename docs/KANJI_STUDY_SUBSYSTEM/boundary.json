@@ -17,6 +17,7 @@
     "prototypes/corridor/modules/shape-families.mjs",
     "prototypes/corridor/modules/shape-labels.mjs",
     "prototypes/corridor/modules/stroke-player.mjs",
+    "prototypes/corridor/poster/kanji-entry.mjs",
     "prototypes/corridor/poster/poster-app.mjs",
     "prototypes/corridor/poster/poster-canvas.mjs",
     "prototypes/corridor/poster/poster-data.mjs",

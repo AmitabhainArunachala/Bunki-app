@@ -14,25 +14,26 @@ Paths are counted from `prototypes/corridor/`. The folder `poster/` belongs to t
 where they have always lain; a file that is moved out of the old main file and belongs to kanji joins this list in the
 same change.
 
-| File                                                                     | What it is                                                                              |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `poster/poster-app.mjs`                                                  | The Wall: its screen, menus, search and the panel of a chosen kanji                     |
-| `poster/poster-canvas.mjs`                                               | Draws the Wall and finds the kanji under a finger                                       |
-| `poster/poster-data.mjs`                                                 | The Wall's kanji and their orders, what the record says of each, and the practice marks |
-| `poster/poster-practice.mjs`                                             | The Atelier: reading and writing one kanji by hand                                      |
-| `poster/poster-games.mjs`                                                | The four games of the Wall                                                              |
-| `poster/poster.css`                                                      | The look of all of these                                                                |
-| `modules/kanji-doors.mjs`                                                | The doors that lead from Bunki's screens into the module                                |
-| `modules/kanji-sheet.mjs`                                                | The page of one kanji                                                                   |
-| `modules/stroke-player.mjs`                                              | Shows how a kanji is written; the one authority on stroke order                         |
-| `modules/kanji-parts.mjs`                                                | The parts of a kanji and the forms of a radical                                         |
-| `modules/shape-labels.mjs`, `modules/shape-families.mjs`                 | How a part is named, and which kanji share a shape                                      |
-| `modules/radical-index.mjs`, `modules/radical-room.mjs`                  | The 214 radicals with their kanji, for the finder and the pages                         |
-| `modules/kanji-example-words.mjs`                                        | Example words for a kanji, made by a tool and not edited by hand                        |
-| `kanji-course.js`                                                        | The written kanji course: its units and the steps of a lesson, without a screen         |
-| `kanji-family.js`, `kanji-structure.js`                                  | Families of kanji, and how one kanji is put together, without a screen                  |
-| `skip-core.js`, `skip-ui.js`, `skip-ui.css`                              | Finding a kanji by its shape code (SKIP)                                                |
-| `kanji-world-encounter.mjs`, `kanji-world-encounter.css`, `kanji-world/` | The one picture lesson of 門: `rajomon-content.json` and `rajomon-r1.png`               |
+| File                                                                     | What it is                                                                                  |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `poster/kanji-entry.mjs`                                                 | The one way in: `mountKanji({ root, host })`. Nobody outside loads another file of the Wall |
+| `poster/poster-app.mjs`                                                  | The Wall: its screen, menus, search and the panel of a chosen kanji                         |
+| `poster/poster-canvas.mjs`                                               | Draws the Wall and finds the kanji under a finger                                           |
+| `poster/poster-data.mjs`                                                 | The Wall's kanji and their orders, what the record says of each, and the practice marks     |
+| `poster/poster-practice.mjs`                                             | The Atelier: reading and writing one kanji by hand                                          |
+| `poster/poster-games.mjs`                                                | The four games of the Wall                                                                  |
+| `poster/poster.css`                                                      | The look of all of these                                                                    |
+| `modules/kanji-doors.mjs`                                                | The doors that lead from Bunki's screens into the module                                    |
+| `modules/kanji-sheet.mjs`                                                | The page of one kanji                                                                       |
+| `modules/stroke-player.mjs`                                              | Shows how a kanji is written; the one authority on stroke order                             |
+| `modules/kanji-parts.mjs`                                                | The parts of a kanji and the forms of a radical                                             |
+| `modules/shape-labels.mjs`, `modules/shape-families.mjs`                 | How a part is named, and which kanji share a shape                                          |
+| `modules/radical-index.mjs`, `modules/radical-room.mjs`                  | The 214 radicals with their kanji, for the finder and the pages                             |
+| `modules/kanji-example-words.mjs`                                        | Example words for a kanji, made by a tool and not edited by hand                            |
+| `kanji-course.js`                                                        | The written kanji course: its units and the steps of a lesson, without a screen             |
+| `kanji-family.js`, `kanji-structure.js`                                  | Families of kanji, and how one kanji is put together, without a screen                      |
+| `skip-core.js`, `skip-ui.js`, `skip-ui.css`                              | Finding a kanji by its shape code (SKIP)                                                    |
+| `kanji-world-encounter.mjs`, `kanji-world-encounter.css`, `kanji-world/` | The one picture lesson of 門: `rajomon-content.json` and `rajomon-r1.png`                   |
 
 Still in the old main file, `corridor.js`, are the finder, the screens of the course, the family and structure panels and
 the writing room. They belong to the module and are to move.

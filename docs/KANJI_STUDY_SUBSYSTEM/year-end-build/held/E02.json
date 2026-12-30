@@ -1,0 +1,8 @@
+{
+  "row": "E02",
+  "surface": "The Wall without a network, for a learner who has opened Bunki before.",
+  "data": "The list of files that prototypes/corridor/sw.js keeps for offline use: the entry file stands on it beside the other files of the Wall.",
+  "action": "Open the Wall without a network.",
+  "record": "Nothing is written.",
+  "test": "tools/sw-shell.test.mjs and scripts/prototype/kanji-checks/E02.mjs"
+}
