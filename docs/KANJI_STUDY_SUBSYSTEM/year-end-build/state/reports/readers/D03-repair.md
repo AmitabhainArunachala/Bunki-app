@@ -44,3 +44,27 @@ The keyboard is on "See on the Wall" each time. A press on the new "Review" open
 - A word page has no door to the Wall of its own. One of its two folds is closed on the way back from a kanji's page; that is so without the Wall as well.
 - `tools/kanji-page-doors.test.mjs`: 12 of 12.
 - Still open, from `WALL-DOOR-repair.md`: with the Wall over a page, that page stays in reach of the keyboard. It belongs to the merge of the two branches.
+
+# Third reading: `20b1cf09f`, the Wall over the first screen
+
+**True, and I could not break it.** Nothing was ever left out of reach, and nothing under the Wall could be reached.
+
+Tried on both first screens (`?skydir=star7` and the bare address) at 390 by 844, 844 by 390 and 1280 by 800, each time from the menu: 78 visits, 13 ways each.
+
+| Way out | |
+|---|---|
+| the Wall's button, Back, Escape | |
+| opened twice; closed while a panel is open; the phone turned while it is open | |
+| a kanji's page from the panel and back; a word's page from the panel and back; the writing room and back | |
+| "Open in Sky" from the panel and back; a tab and back; a reload with the Wall open | |
+| the Wall left standing for 12 seconds | |
+
+Four more at 390 by 844 on both screens: after "+ Start Review"; the menu opened and closed twice before and once after; two quick presses on the menu's row; and the page of a kanji from the panel, its own door to the Wall, a second page from
+there, and every Back of it, down to the sky.
+
+After each visit I compared what was out of reach before and after, and pressed: the gate opens the menu, the words of the sky move, the level slider takes the arrow keys. While the Wall stood, Tab and Shift+Tab met only the Wall and the tabs.
+
+- **The point I had left open is closed too:** with the Wall over the page of a kanji nothing of that page is in reach.
+- If the keyboard has gone into the Wall's search field, the first Back or Escape closes its list and the second one the Wall. That is as it was.
+
+Not looked at: a real screen reader, Safari's engine. In a wide window the words that are in reach differ from one moment to the next, because the sky moves; I compared them by number there.
