@@ -1,4 +1,4 @@
-/* global process */
+/* global DOMException, process, setTimeout, structuredClone */
 // Exercise the mounted child with synthetic projections and the real callbacks.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -325,7 +325,7 @@ test('projected cards keep ready choices separate from pending and discarded car
 
 // A checked card's word reaches Review. Without shared study Review serves only the saved words, so the wish of
 // Save, Add to study or Save & study next must follow the reader's one keep, never replace it.
-const NEW_IN_WORD_ENTRY = ['captureAddition', 'keepDraftWord', 'draftKeepToUndo'];
+const NEW_IN_WORD_ENTRY = ['captureAddition', 'keepDraftWord', 'draftKeepToUndo', 'undoDraftWish'];
 const LIFTED =
   corridorDeclarations('corridor.js', [
     'createBridgeForScope',
@@ -351,8 +351,8 @@ const RARE_ROW = [1474280, '博士号', 'はくしごう'];
 const T = 1798300000000;
 
 /** The record's write queue: a producer works on the record as it is when its turn comes, and one that throws writes
- * nothing. `meanwhile` is another window's write that was in the queue first. */
-function recordQueue(S) {
+ * nothing. `meanwhile` is another window's write that was in the queue first. `write` is the disk under it. */
+function recordQueue(S, write = () => {}) {
   const queue = {
     meanwhile: null,
     commitStorePatch: async (patch) => {
@@ -361,7 +361,9 @@ function recordQueue(S) {
       await null;
       first?.();
       try {
-        Object.assign(S, patch(S));
+        const next = patch(S);
+        await write();
+        Object.assign(S, next);
         return true;
       } catch {
         return false;
@@ -379,20 +381,34 @@ async function bridgeWith({
   adapter = null,
   rows = [RARE_ROW],
   personalHost = null,
+  // the app opened again on what an earlier window left behind
+  after = null,
 } = {}) {
-  const values = new Map();
+  const values = new Map(after?.values);
+  // `full` is the journal's write that fails, counted from now, as on a full disk; `left` counts the writes, the record's and the
+  // journal's, that still happen before the window is closed: the next one never lands and never answers
+  const disk = { full: 0, left: Infinity };
+  const closed = () => (disk.left > 0 ? void (disk.left -= 1) : new Promise(() => {}));
   const journal = createLocalIntentJournal({
     storage: {
       getItem: (k) => values.get(k) ?? null,
-      setItem: (k, v) => values.set(k, String(v)),
+      setItem: (k, v) => {
+        if (disk.full && --disk.full === 0) {
+          throw new DOMException('full', 'QuotaExceededError');
+        }
+        const never = closed();
+        if (!never) values.set(k, String(v));
+        return never;
+      },
       removeItem: (k) => values.delete(k),
     },
+    locks: null,
     learner: 'words-inbox-test',
     installId: 'test-device',
     now: () => T + 1000,
   });
-  const S = { taken: [...taken], srs, suspended: {}, stats: {} };
-  const queue = recordQueue(S);
+  const S = after ? structuredClone(after.S) : { taken: [...taken], srs, suspended: {}, stats: {} };
+  const queue = recordQueue(S, closed);
   const asked = [];
   const around = {
     S,
@@ -442,6 +458,7 @@ async function bridgeWith({
         ts: T,
         ...(personalHost ? {} : { started: T }),
       };
+      await closed();
       S.taken = [...S.taken, item];
       const schedule = S.srs[key] ?? null;
       return { status: 'created', key, addition: { item, paused: false, answer: null, schedule } };
@@ -456,12 +473,14 @@ async function bridgeWith({
     Object.keys(around),
   )(...Object.values(around));
   const draftId = 'draft:test';
-  await journal.updateDraftAsync(draftId, {
-    draftId,
-    word: word.surface,
-    ...word,
-    status: 'ready',
-  });
+  if (!after) {
+    await journal.updateDraftAsync(draftId, {
+      draftId,
+      word: word.surface,
+      ...word,
+      status: 'ready',
+    });
+  }
   const act = (action) => bridge.dispatchIntentAction(action);
   // the button names the card it stands on, or the word and its reading where there is none (renderStickyWordFooter)
   const taskKey = taken.length ? `word:${word.surface}` : `word:${word.surface}|${word.reading}`;
@@ -472,7 +491,10 @@ async function bridgeWith({
       .filter((entry) => entry.type === 'draft-confirm')
       .map((entry) => entry.data);
   const review = () => due(new Date(T)).map((row) => `word:${row.id}`);
-  return { S, asked, act, confirm, wishes, review, journal, queue };
+  const undo = (wish) => act({ type: 'undo', targetCmdId: wish.cmdId });
+  // what the card to check says of itself: the wish that holds, or nothing
+  const said = () => journal.readProjection().drafts[draftId] ?? null;
+  return { S, asked, act, confirm, undo, said, wishes, review, journal, queue, disk, values };
 }
 
 for (const [kind, word] of [
@@ -647,6 +669,130 @@ test('Undo of the wish takes back the card it made, and leaves one that was answ
   second.S.srs['word:図書館'] = ANSWERED;
   await second.act({ type: 'undo', targetCmdId: answered.cmdId });
   assert.equal(second.S.taken.length, 1);
+});
+
+test('a second wish from a view that is out of date is refused, and the first one keeps its card and its Undo', async () => {
+  for (const again of ['save', 'add-to-study', 'save-and-study-next', 'discard']) {
+    const { confirm, undo, said, wishes, review } = await bridgeWith();
+    const first = await confirm('save');
+    const second = await confirm(again);
+    if (second) await undo(second);
+    assert.deepEqual(review(), ['word:図書館'], again);
+    assert.deepEqual([second, wishes().length, said()?.cmdId], [null, 1, first.cmdId]);
+    await undo(first);
+    assert.deepEqual([review(), said()], [[], null]);
+  }
+});
+
+test('two presses at once are one wish, and its Undo takes the card back', async () => {
+  const { confirm, undo, wishes, review } = await bridgeWith();
+  const pressed = await Promise.all([confirm('save'), confirm('add-to-study')]);
+  assert.equal(wishes().length, 1);
+  await undo(pressed.find(Boolean));
+  assert.deepEqual(review(), []);
+});
+
+test('two wishes for one card, as an older window left them: the card goes only with the last of them', async () => {
+  const { confirm, undo, review, journal } = await bridgeWith();
+  const first = await confirm('save');
+  const { draftId, contentHash } = first.data;
+  const data = { draftId, disposition: 'add-to-study', taskKey: 'word:図書館', contentHash };
+  const second = await journal.appendAsync('draft-confirm', data);
+  await undo(second);
+  assert.deepEqual(review(), ['word:図書館']);
+  await undo(first);
+  assert.deepEqual(review(), []);
+});
+
+const SAVED = [{ t: 'word', id: '図書館', ts: 5 }];
+test('a full disk at Undo changes nothing; pressed again, here or in a new window, it takes back the wish and what it kept', async () => {
+  for (const taken of [[], SAVED]) {
+    for (const reload of [false, true]) {
+      const here = await bridgeWith({ taken });
+      const wish = await here.confirm('add-to-study');
+      const kept = structuredClone(here.S.taken);
+      here.disk.full = 1;
+      await assert.rejects(here.undo(wish), /full/u);
+      assert.deepEqual([here.S.taken, here.said()?.cmdId], [kept, wish.cmdId]);
+      const next = reload ? await bridgeWith({ taken, after: here }) : here;
+      assert.deepEqual([next.review(), next.said()?.cmdId], [['word:図書館'], wish.cmdId]);
+      await next.undo(wish);
+      assert.deepEqual([next.S.taken, next.said()], [taken, null]);
+    }
+  }
+});
+
+const settle = () => new Promise((done) => setTimeout(done, 5));
+test('a window closed between any two writes of Undo never leaves a wish without its card, and Undo can be finished', async () => {
+  for (const taken of [[], SAVED]) {
+    for (let writes = 0; writes < 5; writes += 1) {
+      const here = await bridgeWith({ taken });
+      const wish = await here.confirm('add-to-study');
+      here.disk.left = writes;
+      void here.undo(wish);
+      await settle();
+      const reopen = () => bridgeWith({ taken, after: here });
+      const seen = await reopen();
+      if (seen.said()) assert.deepEqual(seen.review(), ['word:図書館'], `after ${writes} writes`);
+      await seen.undo(wish);
+      assert.deepEqual([seen.S.taken, seen.said()], [taken, null], `after ${writes} writes`);
+      assert.equal(seen.journal.readEntries().filter((e) => e.type === 'undo').length, 1);
+      // or by the buttons the card shows then: Save, and its Undo
+      const pressed = await reopen();
+      const shown = pressed.said() ?? (await pressed.confirm('add-to-study'));
+      assert.deepEqual(pressed.review(), ['word:図書館']);
+      await pressed.undo(shown);
+      assert.deepEqual([pressed.S.taken, pressed.said()], [taken, null]);
+    }
+  }
+});
+
+test('Undo that is cut off before it reached the card leaves a card that is answered since', async () => {
+  const here = await bridgeWith();
+  const wish = await here.confirm('save');
+  here.disk.left = 2;
+  void here.undo(wish);
+  await settle();
+  const next = await bridgeWith({ after: here });
+  next.S.srs['word:図書館'] = ANSWERED;
+  await next.undo(wish);
+  assert.deepEqual([next.S.taken.length, next.S.srs], [1, { 'word:図書館': ANSWERED }]);
+});
+
+test('a full disk at either write of Save keeps the word; pressed again it is one card and one wish, and Undo takes it back', async () => {
+  for (const taken of [[], SAVED]) {
+    for (const at of [1, 2]) {
+      const { S, confirm, undo, said, wishes, review, disk } = await bridgeWith({ taken });
+      disk.full = at;
+      await assert.rejects(confirm('add-to-study'), /full/u);
+      assert.deepEqual([review(), said()], [['word:図書館'], null], `write ${at}`);
+      const wish = await confirm('add-to-study');
+      assert.deepEqual([review(), S.taken.length, wishes().length], [['word:図書館'], 1, 1]);
+      await undo(wish);
+      assert.deepEqual([S.taken, said()], [taken, null], `write ${at}`);
+    }
+  }
+});
+
+test('a window closed between any two writes of Save loses no card: pressed again there is one card and one wish', async () => {
+  for (let writes = 0; writes < 4; writes += 1) {
+    const here = await bridgeWith();
+    here.disk.left = writes;
+    void here.confirm('save');
+    await settle();
+    const next = await bridgeWith({ after: here });
+    if (next.said()) assert.deepEqual(next.review(), ['word:図書館']);
+    await next.confirm('save');
+    const { S, said, wishes, review } = next;
+    assert.deepEqual([review(), S.taken.length, wishes().length], [['word:図書館'], 1, 1]);
+    await next.undo(said());
+    // closed before the journal knew whose card it was: Undo takes back the wish alone, and the card stays
+    assert.deepEqual(
+      [S.taken.length, said()],
+      [writes === 1 ? 1 : 0, null],
+      `after ${writes} writes`,
+    );
+  }
 });
 
 test('with shared study the card is still made in its record, and Review’s own keep is not asked', async () => {
