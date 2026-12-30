@@ -2,6 +2,13 @@
 
 Use this folder as the starting context for any kanji work in Bunki. It follows the operator’s 27 November 2026 brief. The Kanji Wall is one doorway into a coherent system of reading, looking up, exploring, writing, testing and reviewing kanji throughout the app.
 
+## The year-end build, 30 and 31 December 2026
+
+A two-day run on kanji is prepared for these days, to end on the afternoon of 31 December, Japan time. Its brief, the
+ground it stands on and the seed of its scoreboard are in [year-end-build/](year-end-build/README.md). If you change
+kanji code in these days, read them first, and ask the coordinating session named in the brief before you touch a file
+that one of the run's changes holds.
+
 ## Read in this order
 
 1. [CONTEXT.md](CONTEXT.md) defines the language for characters, readings, relationships, assessment and learner evidence.
