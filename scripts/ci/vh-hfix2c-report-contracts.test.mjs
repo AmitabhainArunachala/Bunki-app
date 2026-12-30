@@ -487,6 +487,28 @@ function contrast(p) {
   };
   return structuredClone({ raw, adapter });
 }
+test('X8 requires both histories for all five decks after the coaching line retired', () => {
+  const shots = ['n2', 'n1', 'senmon', 'mcd', 'kotoba'].flatMap((deck) =>
+    ['new', 'returning'].map(
+      (who) =>
+        `X8/${deck}/${who}: only the four grades stand in the bar, before and after a reload`,
+    ),
+  );
+  assert.deepEqual(
+    HFIX2C.focused.filter((key) => key.startsWith('X8/')),
+    shots,
+  );
+  for (const engine of ['chromium', 'webkit']) {
+    const pins = fixture(engine).pins();
+    const receipt = focused(pins);
+    assert.equal(validateHfix2cFocused(receipt, pins), true);
+    const histories = receipt.rows.filter((row) => row.group === 'X8');
+    // Preserve the number of passing rows but substitute a second fresh run for a returning learner.
+    histories[1].name = histories[0].name;
+    assert.throws(() => validateHfix2cFocused(receipt, pins), /Exact focused roster/);
+  }
+});
+
 test('focused real-data transition, exact136 roster and pins reject independently mutated receipts in both engines', () => {
   for (const engine of ['chromium', 'webkit']) {
     const p = fixture(engine).pins(),
