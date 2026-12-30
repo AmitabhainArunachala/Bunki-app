@@ -15,6 +15,7 @@ import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { reviewCard } from './support/review-card.mjs';
+import { voicePage } from './support/voice-layer-page.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
 const source = (path) => readFileSync(new URL(path, CORRIDOR), 'utf8');
@@ -396,7 +397,109 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       expect(card.find('.review-note').lang, word).toBe(lang);
     }
   });
-  it.todo('saved kanji, grammar and whole sentences: English and an explanation on every back');
+  const point = { id: 'niyoruto', p: '〜によると', lv: 'N3', form: '名詞 + によると' };
+  const both = {
+    ...point,
+    mEn: 'according to',
+    mJa: '情報の出どころを示す',
+    note: 'Marks the source of reported information.',
+    ex: [{ ja: '天気予報によると、雨だ。', en: 'According to the forecast, it will rain.' }],
+  };
+  it('a saved grammar point turns over with both definitions, its example in English and its explanation', async () => {
+    for (const english of [true, false]) {
+      const card = await reviewCard({ kind: 'grammar', word: point.id, grammars: [both], english });
+      expect(card.find('.review-notes')).toBeNull();
+      card.turn();
+      const back = card.find('.review-face').textContent;
+      for (const line of [both.mEn, both.mJa, both.ex[0].en, both.note])
+        expect(back.split(line).length, line).toBe(2);
+      expect(card.find('.review-note').lang).toBe('en');
+      expect(card.find(english ? '.review-def-ja' : '.review-english').lang).toBe(
+        english ? 'ja' : 'en',
+      );
+    }
+  });
+  it('a grammar point without a Japanese definition or an explanation shows no empty line for them', async () => {
+    const bare = { ...both, mJa: '', note: undefined };
+    const card = await reviewCard({ kind: 'grammar', word: point.id, grammars: [bare] });
+    card.turn();
+    expect(card.find('.review-notes')).toBeNull();
+    expect(card.find('.review-face').textContent).toContain('according to');
+  });
+  it('the grammar points of the app’s own list all have both definitions and an explanation', () => {
+    const at = app.indexOf('const GRAMMAR = [');
+    const list = vm.runInNewContext(`${app.slice(at, app.indexOf('\n];', at) + 3)};GRAMMAR`);
+    expect(list.length).toBeGreaterThanOrEqual(220);
+    for (const { id, mEn, mJa, note } of list)
+      expect([mEn, mJa, note].every(Boolean), id).toBe(true);
+  });
+  const rain = [
+    { s: '雨', b: '雨', r: 'あめ', c: true },
+    { s: 'だ', b: 'だ', r: 'だ' },
+    { s: '。', b: '。', r: '' },
+    { s: '助け', b: '助け', r: 'たすけ', c: true },
+    { s: '。', b: '。', r: '' },
+  ];
+  const sentence = (passages, archive) =>
+    reviewCard({
+      archive,
+      kind: 'sentence',
+      word: 'saved-1',
+      passages,
+      context: {
+        sourceKind: 'bundled-passage',
+        sourceId: 'rain',
+        start: 3,
+        end: 5,
+        quote: '助け。',
+      },
+    });
+  const english = [
+    [0, 3, 'It is raining.'],
+    [3, 5, 'Help.'],
+  ];
+  it('a saved sentence turns over with its article’s English for exactly that sentence', async () => {
+    const card = await sentence([{ id: 'rain', file: 'rain.json', tokens: rain, english }]);
+    await pause(5);
+    expect(card.find('.review-english')).toBeNull();
+    card.turn();
+    await pause(5);
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('a sentence saved from the archive has its English too, before the archive was opened again', async () => {
+    let read = 0;
+    const card = await sentence([], async (D) => {
+      read += 1;
+      await pause(1);
+      D.archive = [{ id: 'rain', file: 'archive/rain.json', tokens: rain, english }];
+      D.passages.push(...D.archive);
+    });
+    expect(read).toBe(0);
+    card.turn();
+    await pause(10);
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(read).toBe(1);
+  });
+  it('a saved sentence shows no English when its article is gone or says something else there now', async () => {
+    const moved = [rain[3], rain[4], ...rain.slice(0, 3)];
+    for (const passages of [[], [{ id: 'rain', file: 'rain.json', tokens: moved, english }]]) {
+      const card = await sentence(passages);
+      card.turn();
+      await pause(5);
+      expect(card.find('.review-english')).toBeNull();
+      // no English, no box: an empty one would leave a gap on the back (the reading's row holds the speaker, a double here)
+      const empty = card
+        .find('.review-face')
+        .querySelectorAll('div')
+        .filter((box) => !box.hidden && !box.childNodes.length)
+        .filter((box) => !box.classList.contains('review-reading-row'));
+      expect(empty.map((box) => box.className)).toEqual([]);
+    }
+  });
+  it.todo(
+    'an explanation on saved sentences, saved kanji and the 20 grammar points of data/original; for these kanji and points a Japanese definition too',
+  );
 });
 
 describe('M12 · any tapped word, conjugated forms included, opens a full dictionary entry in the same format everywhere', () => {
@@ -514,7 +617,32 @@ describe('M16 · nothing speaks by itself: a sound comes when a speaker is press
     expect(app).not.toMatch(/\bear: \[/u);
     expect(source('modules/voice-layer.mjs')).not.toMatch(/installEar|ear-mark|data-ear/u);
   });
-  it.todo('a card turned in one of the six deck players follows the same switch');
+  it('a card turned in one of the six deck players follows the same switch: its word once, or nothing', async () => {
+    for (const on of [false, true]) {
+      const page = await voicePage({ bySelf: () => on });
+      const { html } = page;
+      const card = html(
+        'article',
+        { class: 'kp-card', 'data-card': 'k1', 'data-kind': 'word' },
+        html('p', { class: 'kp-sentence' }, '助けを呼ぶ。'),
+      );
+      page.show(html('div', { class: 'kp' }, card));
+      expect(page.reads, `question, ${on}`).toEqual([]);
+      const word = html(
+        'div',
+        { class: 'kp-word' },
+        html('span', { class: 'kp-term' }, '助け'),
+        html('span', { class: 'kp-reading' }, 'たすけ'),
+      );
+      card.append(html('div', { class: 'kp-answer' }, word));
+      page.api.mount(page.doc);
+      page.api.mount(page.doc);
+      expect(
+        page.reads.map(({ texts, press }) => [texts.length, press]),
+        `answer, ${on}`,
+      ).toEqual(on ? [[1, false]] : []);
+    }
+  });
 });
 
 it('the list is whole: sixteen musts, each with its own block', () => {

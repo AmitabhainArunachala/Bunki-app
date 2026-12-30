@@ -1,4 +1,4 @@
-/** The review room's word card in Node: drawn, turned and touched by the app's own code on the small DOM of fake-dom.mjs.
+/** The review room's card in Node: drawn, turned and touched by the app's own code on the small DOM of fake-dom.mjs.
  * The card, the lock on its sentence, its English, its notes, the look-up words and the fast answers are the authored
  * functions; the sentences come from the shipped example desk and the notes from decks/word-notes.json. What is left out
  * is a double: the schedule, the voice, the record, and the page a look-up word opens (`opened` names the word). */
@@ -21,13 +21,8 @@ const program = new vm.Script(
     corridorDeclarations('corridor.js', [
       'renderReview',
       'cloneClozeSnapshot',
-      'appendReviewEnglish',
       'articleEnglish',
       'ensureArticleEnglish',
-      'deckWordNotes',
-      'ensureDeckWordNotes',
-      'noteLanguage',
-      'appendReviewNotes',
       'enhanceJapaneseProse',
       'reviewTurnedCard',
       'installProseWordRoving',
@@ -66,6 +61,13 @@ const program = new vm.Script(
       'reviewAnswerAvailable',
       'reviewCardBack',
       'presentReviewAnswer',
+      'reviewBack',
+      'appendReviewEnglish',
+      'deckWordNotes',
+      'ensureDeckWordNotes',
+      'noteLanguage',
+      'appendReviewNotes',
+      'appendSavedNotes',
     ]),
     corridorDeclarations('modules/word-entry.mjs', ['wordPresentationKey']),
     app.slice(wiring, app.indexOf('\n});', wiring) + 4),
@@ -75,7 +77,9 @@ const program = new vm.Script(
 );
 
 /** `reps` odd asks the word inside a sentence; `saved` is the sentence the word was saved with; `focus` is the dojo;
- * `articleFile` answers for an article's English file. */
+ * `articleFile` answers for an article's English file. `kind` is what the card holds: with 'grammar' `word` is the id of a
+ * point in `grammars`; with 'sentence' it is the id of a saved sentence, and `context` says where its article has it.
+ * `english` is the language of the screen. `archive` reads the archive's list: it gets the page's data. */
 export async function reviewCard({
   word,
   reading,
@@ -85,20 +89,25 @@ export async function reviewCard({
   passages = [],
   focus = null,
   articleFile = async () => ({ ok: false, status: 404 }),
+  kind = 'word',
+  grammars = [],
+  context = null,
+  english = true,
+  archive = async () => {},
 }) {
   const { doc, el } = fakeDocument();
   const heard = { capture: {}, bubble: {} };
   doc.addEventListener = (type, run, how) =>
     (heard[how === true ? 'capture' : 'bubble'][type] ??= []).push(run);
   doc.defaultView = { getSelection: () => ({ isCollapsed: true }) };
-  const item = { t: 'word', id: word, label: word };
+  const item = { t: kind, id: word, label: word };
   const S = {
     view: 'review',
     focus,
     stack: [],
     strokes: null,
     taken: [item],
-    srs: { [`word:${word}`]: { reps, state: 2 } },
+    srs: { [`${kind}:${word}`]: { reps, state: 2 } },
     review: { queue: [item], ix: 0, revealed: false, history: [], done: {} },
   };
   const D = { passages, dict: {}, kanji: {}, annotationNameReadings: {} };
@@ -116,8 +125,14 @@ export async function reviewCard({
     window: {},
     NodeFilter: { SHOW_TEXT: 4 },
     el,
-    tx: (_ja, en) => en,
-    bi: () => true,
+    tx: (ja, en) => (english ? en : ja),
+    bi: () => english,
+    kanjiAnswerAvailable: () => true,
+    GRAMMARS: () => grammars,
+    ensureArticle: async (p) => p,
+    ensureArchiveIndex: () => archive(D),
+    sentencePracticeModule: { selectSentencePractice: () => ({ context }) },
+    renderSentenceRecallFace: (face) => face.append(el('p', 'sentence-recall-cue', context.quote)),
     fetch: (path) => articleFile(path),
     biLabel: (tag, cls, _ja, en) => el(tag, cls, en),
     srsKey: (kind, id) => `${kind}:${id}`,
@@ -164,6 +179,7 @@ export async function reviewCard({
     reviewVoiceTarget: () => null,
     retireCardSpeech: nothing,
     renderReaderTicket: nothing,
+    renderSentenceRecallControls: nothing,
     bindReviewExit: nothing,
     renderReviewUndo: nothing,
     persistPendingReview: nothing,
