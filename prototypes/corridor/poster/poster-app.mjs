@@ -241,6 +241,7 @@ export async function mountKanjiPoster(host) {
     returnSnapshot: null,       // Exact Wall snapshot saved before opening word/kanji entry, Living World, or 筆
     homeView: 'drift',          // The screen of Bunki the Wall stands over: closing the Wall shows that screen again
     wordFocus: null,            // Whole-word focus: { word, reading, meaning, chars[] } (never split into a kanji)
+    pageVisit: null,            // The Wall over a kanji's own page, opened at that kanji; see endPageVisit
     skyVisit: null,             // The one accepted Sky handoff whose return may restore this Wall
     wallEpoch: 0,               // Invalidates deferred camera/enrich work after a newer open or close
   };
@@ -4172,7 +4173,7 @@ export async function mountKanjiPoster(host) {
   // Sync automatically if user switches theme seal (藍); a learner who goes to another screen leaves the Wall.
   const obs = new MutationObserver(() => {
     if (!state.open) return;
-    if ((document.body.dataset.view || '') !== state.homeView) return close();
+    if ((document.body.dataset.view || '') !== (state.pageVisit?.view || state.homeView)) return close();
     const p = syncPaperDom();
     canvasEngine.setPaper(p);
     renderPoster({ animate: false });
@@ -4181,6 +4182,44 @@ export async function mountKanjiPoster(host) {
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
   let onWallExit = null;
+  // `state.pageVisit` is the Wall over a page of Bunki, opened at one kanji (`at`). `holds` says that no hand has moved the
+  // Wall yet. The learner's own choice of what the Wall shows (`kept`) is laid aside only when it would leave the kanji out
+  // or in the dark. `below` is what stood before: this page may itself have been opened from the Wall.
+  const shownNow = () => JSON.stringify([state.corpusScope, state.filters]);
+  function layAsideFor(ch) {
+    const it = data.byChar.get(ch);
+    if (!it || (activePool().includes(it) && data.matchesFilters(it, state.filters))) return;
+    state.pageVisit.kept ||= { scope: state.corpusScope, filters: state.filters };
+    state.filters = [];
+    syncCompatFilter();
+    if (!activePool().includes(it)) state.corpusScope = data.hasFullKanken || !it.inKkld ? 'all' : 'kkld';
+    state.includeBeyondJoyo = state.corpusScope !== 'joyo';
+    state.pageVisit.laid = shownNow();
+  }
+  function endPageVisit() {
+    const { below, kept, laid } = state.pageVisit;
+    state.pageVisit = below.visit;
+    state.returnSnapshot = below.snapshot;
+    onWallExit = below.exit;
+    canvasEngine.setSelected(state.selectedChar);
+    if (!kept || laid !== shownNow()) return; // what the learner chose on this visit stays
+    state.filters = kept.filters;
+    state.corpusScope = kept.scope;
+    state.includeBeyondJoyo = kept.scope !== 'joyo';
+    syncCompatFilter();
+  }
+  /** Draws the Wall with the page's kanji in its middle, or as the learner has moved it. */
+  function renderAtKanji(autoFit) {
+    const { at } = state.pageVisit;
+    if (state.pageVisit.holds) layAsideFor(at);
+    renderPoster({ animate: false, autoFit, syncRecord: true });
+    if (!state.pageVisit.holds || !data.byChar.has(at)) return;
+    canvasEngine.setSelected(at); // its ring says which one it is; no card lies over its neighbours
+    canvasEngine.zoomToKanji(at, 3.4);
+    canvasEngine.pulseBeacon(at);
+  }
+  for (const type of ['pointerdown', 'wheel', 'gesturestart', 'keydown'])
+    root.addEventListener(type, () => { if (state.pageVisit) state.pageVisit.holds = false; }, { capture: true, passive: true });
   function exitWall() {
     const after = onWallExit;
     close();
@@ -4194,7 +4233,14 @@ export async function mountKanjiPoster(host) {
     state.open = true;
     const restoring = Boolean(opts.restoreSnapshot && state.returnSnapshot);
     const restoreSnap = restoring ? state.returnSnapshot : null;
-    state.homeView = document.body.dataset.view || 'drift';
+    const view = document.body.dataset.view || 'drift';
+    if (!restoring) {
+      if (!opts.at) while (state.pageVisit) endPageVisit();
+      else state.pageVisit = { at: opts.at, view, holds: true,
+        below: { visit: state.pageVisit, snapshot: state.returnSnapshot, exit: onWallExit } };
+    }
+    root.dataset.over = state.pageVisit ? 'page' : '';
+    state.homeView = state.pageVisit ? 'page' : view;
     // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
     const sky = state.homeView === 'drift';
     const english = document.body.classList.contains('ui-bi');
@@ -4212,6 +4258,11 @@ export async function mountKanjiPoster(host) {
       else followLevel();
       if (opts.colorBy) state.colorBy = opts.colorBy;
       if (opts.orderBy) state.orderBy = opts.orderBy;
+      if (state.pageVisit) {
+        // a card that was left open belongs to another kanji
+        state.selectedChar = null;
+        el('detail').classList.add('is-hidden');
+      }
     }
     root.classList.remove('is-hidden');
     document.documentElement.setAttribute('data-poster-open', '1');
@@ -4222,6 +4273,8 @@ export async function mountKanjiPoster(host) {
     canvasEngine.resize();
     if (restoring) {
       restoreWallSnapshot(restoreSnap);
+    } else if (state.pageVisit) {
+      renderAtKanji(true);
     } else {
       renderPoster({ animate: false, autoFit: true, syncRecord: true });
     }
@@ -4232,7 +4285,8 @@ export async function mountKanjiPoster(host) {
         if (restoring && restoreSnap) {
           restoreWallSnapshot(restoreSnap);
         } else {
-          renderPoster({ animate: false, autoFit: true, syncRecord: true });
+          if (state.pageVisit) renderAtKanji(false);
+          else renderPoster({ animate: false, autoFit: true, syncRecord: true });
           if (state.selectedChar) showDetail(state.selectedChar);
         }
         refreshScopePopup(el('pop-scope'), buildScopeMenu);
@@ -4248,7 +4302,10 @@ export async function mountKanjiPoster(host) {
     state.skyVisit = null;
     state.wordFocus = null;
     state.open = false;
-    if (!preserveReturn) onWallExit = null;
+    if (!preserveReturn) {
+      onWallExit = null;
+      if (state.pageVisit) endPageVisit();
+    }
     state.drill = null;
     state.gatherOpen = false;
     // Pause canvas & free offscreen cache FIRST so silent resets spawn ZERO rAF loops!

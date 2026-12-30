@@ -1868,6 +1868,13 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     worldDoor.id = 'kanji-world-door';
     doors.append(worldDoor);
   }
+  if (deps.seeOnWall) {
+    const wallDoor = ksEl(doc, 'button', 'chip', ksTx(deps, '漢字一覧表で見る', 'See on the Wall'));
+    wallDoor.type = 'button';
+    wallDoor.id = 'kanji-wall-door';
+    wallDoor.addEventListener('click', () => deps.seeOnWall());
+    doors.append(wallDoor);
+  }
   deps.renderKanjiCourseDoor?.(doors, node);
   if (doors.childElementCount) practiceSec.append(doors);
   deps.renderStudyFold?.(practiceSec, node, null);

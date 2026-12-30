@@ -8,6 +8,7 @@ import { owns } from './host.mjs';
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, pageLightDoor, toSources } from '../corridor.js';
+import { openWall } from './kanji-doors.mjs';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
@@ -3082,6 +3083,9 @@ function renderKanjiNode(sheet, node) {
     kanjiWorldEligible,
     openKanjiWorldEncounter,
     renderKanjiCourseDoor,
+    // the way to this kanji on the Wall: only where there is a Wall, and for a kanji that stands on it
+    seeOnWall: !window.__CORRIDOR_BUNDLE__ && (D.wallChars?.size ? D.wallChars.has(node.id) || kkldOf(node.id) : D.kanji[node.id]?.kk)
+      ? () => openWall({ at: node.id, back: '#kanji-wall-door' }) : null,
     renderStudyFold,
     kkldOf,
     kkldLine,

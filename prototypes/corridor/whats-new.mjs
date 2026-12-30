@@ -604,4 +604,14 @@ export const ROWS = Object.freeze([
     arrive: { show: true },
     land: { see: '#study-hall [data-study-door="wall"]' },
   },
+  {
+    id: 'kanji-page-wall',
+    ja: '漢字のページから、一覧表のその字へ',
+    en: 'See this kanji on the Wall',
+    lineJa: '「漢字一覧表で見る」を押すと、一覧表が開き、その漢字が真ん中に出ます。閉じると同じページに戻ります。',
+    lineEn: 'Press “See on the Wall” and the Wall opens with this kanji marked in the middle. Close it and you are back on the same page.',
+    go: '?kanji=%E6%B5%B7&pl=kanji-page-wall',
+    arrive: { show: true },
+    land: { see: '#sheet #kanji-wall-door' },
+  },
 ]);

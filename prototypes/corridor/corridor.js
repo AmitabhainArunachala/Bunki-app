@@ -40781,7 +40781,7 @@ function stillHome() {
 }
 
 hostKanjiDoors({ boot: bootKanjiPoster, say: (ja, en) => showReaderToast(tx(ja, en)),
-  place: () => [S.view, S.stack.length, S.navOpen, S.navigationDepartures, recordEpoch].join() });
+  place: () => [S.view, S.stack.length, S.stack.at(-1)?.id, S.navOpen, S.navigationDepartures, recordEpoch].join() });
 
 let stillRequest = 0;
 async function openStillDoor(which) {

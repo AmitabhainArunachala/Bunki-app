@@ -148,10 +148,15 @@ html[data-poster-open='1'] body:not([data-view='drift']) #bunki-poster-root {
   z-index: 46;
   bottom: calc(var(--primary-tabs-height, 60px) - 1px);
 }
+/* A kanji's own page covers the whole phone, so the Wall that is opened from it stands above that page and its bar. */
+html[data-poster-open='1'] #bunki-poster-root[data-over='page']:not([data-fullscreen='1']) {
+  z-index: 67;
+}
 /* From 900 px up a page's head prints the sign of the look, above everything. The Wall covers that head. */
 html[data-poster-open='1'] body:not([data-view='drift']) #bunki-look-seal { display: none !important; }
 /* Where no tabs stand (over a card in a review) it covers the whole phone: nothing of the card can be pressed under it. */
-html[data-poster-open='1'] body:not([data-view='drift'], .has-primary-tabs) #bunki-poster-root {
+html[data-poster-open='1'] body:not([data-view='drift'], .has-primary-tabs) #bunki-poster-root,
+html[data-poster-open='1'] body:not(.has-primary-tabs) #bunki-poster-root[data-over='page'] {
   bottom: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
