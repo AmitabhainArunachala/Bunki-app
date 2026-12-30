@@ -32,33 +32,46 @@ export function readQuestion(row) {
   return { skill: 'read', char: row.c, word: word?.w ?? row.c, gloss: word?.gloss ?? row.label, sentence: word ? row.sentence : null, accept: [...new Set(accept.map(plain))] };
 }
 
-/** what was typed, as kana; '' when nothing readable was typed */
-export const typedKana = (input) => normalizeReadingAnswer(romajiToHiragana(String(input ?? '').trim(), { finalize: true }));
-export const isReading = (question, input) => {
+/**
+ * What was typed, as kana, the likeliest way first; empty when nothing readable was typed. In Latin letters 'nn' before a
+ * vowel can be meant two ways: 'konnan' as こんなん, or, as a Japanese keyboard takes it, 'kinnen' as きんえん.
+ */
+export function typedKana(input) {
+  const typed = String(input ?? '').trim().toLowerCase();
+  const ways = [typed.replace(/nn(?=[aiueoy])/gu, "n'n"), typed].map((way) => normalizeReadingAnswer(romajiToHiragana(way, { finalize: true })));
+  return [...new Set(ways)].filter(Boolean);
+}
+export function isReading(question, input) {
   const typed = typedKana(input);
-  return typed !== '' && question.accept.some((reading) => normalizeReadingAnswer(reading) === typed);
-};
+  return question.accept.some((reading) => typed.includes(normalizeReadingAnswer(reading)));
+}
 
 const SMALL = new Set(['a', 'an', 'the', 'to', 'of', 'be', 'in', 'on', 'up', 'out', 'and', 'or', 'for', 'by', 'at']);
 const ideas = (label) => new Set(label.toLowerCase().replace(/[()]/gu, ' ').split(/[^a-z]+/u).filter((w) => w && !SMALL.has(w)).map((w) => w.slice(0, 5)));
-/** two labels that share an idea can both be right, so they never stand in one question */
+const allIdeas = (row) => ideas([row.label, ...(row.means ?? [])].join(' '));
+/** two kanji that share an idea in any of their meanings could both be right, so they never stand in one question */
 export function sharesIdea(a, b) {
-  const seen = ideas(a);
-  return a === b || [...ideas(b)].some((idea) => seen.has(idea));
+  const seen = allIdeas(a);
+  return [...allIdeas(b)].some((idea) => seen.has(idea));
 }
 
 export function knowQuestion(row, levelRows, random) {
-  const options = [row.label];
+  const chosen = [row];
   for (const other of shuffled(levelRows, random)) {
-    if (options.length === 4) break;
-    if (other.c !== row.c && other.label && options.every((label) => !sharesIdea(label, other.label))) options.push(other.label);
+    if (chosen.length === 4) break;
+    if (other.label && chosen.every((one) => !sharesIdea(one, other))) chosen.push(other);
   }
-  return { skill: 'know', char: row.c, options: shuffled(options, random), answer: row.label };
+  return { skill: 'know', char: row.c, options: shuffled(chosen, random).map((one) => one.label), answer: row.label };
 }
 
+/** the word with a gap where the kanji stands: parts { text, kana }, and in the gap's part `text` is cut round the gap */
 export function writeQuestion(row) {
   const word = row.words[0] ?? null;
-  const cue = word ? word.split.map(([text, kana]) => (text.includes(row.c) ? { gap: true, kana: plain(kana ?? text) } : { text, kana })) : [{ gap: true, kana: plain(row.on[0] ?? row.kun[0]) }];
+  const split = word?.split ?? [[row.c, row.on[0] ?? row.kun[0]]];
+  const cue = split.map(([text, kana]) => {
+    if (!text.includes(row.c)) return { text, kana };
+    return { gap: true, around: text.split(row.c), kana: plain(kana ?? text) };
+  });
   return { skill: 'write', char: row.c, label: row.label, gloss: word?.gloss ?? row.label, cue, strokes: row.strokes };
 }
 

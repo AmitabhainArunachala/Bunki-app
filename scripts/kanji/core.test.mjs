@@ -101,9 +101,38 @@ test('readings: kana, romaji, katakana, every listed one; nothing for empty', ()
   for (const x of ['にほん', 'nihon', 'ニホン', 'nippon', 'にっぽん', ' nihonn ']) assert.ok(Q.isReading(q, x), x);
   for (const x of ['', 'にちほん', 'n', '日本']) assert.ok(!Q.isReading(q, x), x);
 });
+test('nn before a vowel is understood both ways', () => {
+  const q = (r) => ({ accept: [r] });
+  for (const [typed, reading] of [
+    ['konnan', 'こんなん'],
+    ['konnnan', 'こんなん'],
+    ["kin'en", 'きんえん'],
+    ['kinnen', 'きんえん'],
+    ['kinnen', 'きんねん'],
+    ['tennou', 'てんのう'],
+    ['onna', 'おんな'],
+    ['shinnyuu', 'しんにゅう'],
+    ['hon', 'ほん'],
+    ['honn', 'ほん'],
+  ])
+    assert.ok(Q.isReading(q(reading), typed), `${typed} ${reading}`);
+  assert.ok(!Q.isReading(q('こなん'), 'konnan'));
+});
 test('no option is also right', () => {
-  assert.ok(Q.sharesIdea('Protect', 'Protect'));
-  assert.ok(Q.sharesIdea('Teach, Lesson', 'Lesson'));
-  assert.ok(!Q.sharesIdea('Fire', 'Water'));
-  assert.ok(!Q.sharesIdea('To Go', 'To Eat'));
+  const row = (label, ...means) => ({ label, means });
+  assert.ok(Q.sharesIdea(row('Protect'), row('Protect')));
+  assert.ok(Q.sharesIdea(row('Crime, Guilt', 'guilt', 'fault', 'blame'), row('Blame, Duty', 'blame', 'condemn')));
+  assert.ok(!Q.sharesIdea(row('Fire', 'fire'), row('Water', 'water')));
+  assert.ok(!Q.sharesIdea(row('To Go'), row('To Eat')));
+});
+test('writing asks for one kanji only, also where a reading belongs to the whole word', () => {
+  const { cue } = Q.writeQuestion({
+    c: '叔',
+    label: 'Uncle',
+    on: ['シュク'],
+    kun: [],
+    strokes: 8,
+    words: [{ w: '叔父', r: ['おじ'], split: [['叔父', 'おじ']], gloss: 'uncle' }],
+  });
+  assert.deepEqual(cue, [{ gap: true, around: ['', '父'], kana: 'おじ' }]);
 });

@@ -31,11 +31,13 @@ function modelSheet(row, paths, play) {
 export function teach(row, paths, { play = true, more = false } = {}) {
   const model = modelSheet(row, paths, play);
   const [first, ...others] = row.words;
+  // a kanji that is a word by itself carries its reading on the large form, and is not said twice
+  const alone = first?.w === row.c;
   const el = h('article', { class: 'teach' }, model.el,
     h('div', { class: 'about' },
-      h('h1', {}, h('span', { class: 'big', lang: 'ja' }, row.c), h('span', { class: 'label' }, plainLabel(row.label))),
+      h('h1', {}, h('span', { class: 'big', lang: 'ja' }, alone ? jp(first.split) : row.c), h('span', { class: 'label' }, plainLabel(row.label))),
       readings(row),
-      first && h('p', { class: 'word' }, h('span', { lang: 'ja' }, jp(first.split)), h('span', { class: 'en' }, first.gloss)),
+      first && !alone && h('p', { class: 'word' }, h('span', { lang: 'ja' }, jp(first.split)), h('span', { class: 'en' }, first.gloss)),
       row.sentence && h('p', { class: 'sentence' }, h('span', { lang: 'ja' }, jp(row.sentence.parts, { mark: row.sentence.at })), h('span', { class: 'en' }, row.sentence.en)),
       more && others.map((word) => h('p', { class: 'word other' }, h('span', { lang: 'ja' }, jp(word.split)), h('span', { class: 'en' }, word.gloss)))));
   return { el, start: () => model.start?.(), stop: () => model.stop() };

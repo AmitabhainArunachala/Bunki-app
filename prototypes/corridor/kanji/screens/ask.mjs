@@ -2,7 +2,6 @@
  * The three questions on the screen. Each builder returns { el, focus, stop } and calls `settle({ right, given })` once.
  * What the learner should have answered is shown only after that.
  */
-import { romajiToHiragana } from '../../modules/romaji-kana.mjs';
 import { isReading, typedKana } from '../questions.mjs';
 import { mountPad } from '../pad.mjs';
 import { h, jp, count, plainLabel } from './dom.mjs';
@@ -37,26 +36,27 @@ function askKnow({ question, settle }) {
 
 function askRead({ question, row, settle }) {
   let open = true;
+  /** the kana the page understands, shown while typing in Latin letters */
+  const heard = h('output', { class: 'heard', lang: 'ja' });
   const field = h('input', {
     type: 'text', lang: 'ja', 'aria-label': 'Its reading, in kana or in Latin letters', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off',
     spellcheck: 'false', enterkeyhint: 'done', placeholder: 'kana or romaji',
-    oninput: (e) => {
-      if (e.isComposing) return;
-      const kana = romajiToHiragana(field.value);
-      if (kana !== field.value) field.value = kana;
-    },
+    oninput: () => { heard.textContent = /[a-z]/iu.test(field.value) ? typedKana(field.value)[0] ?? '' : ''; },
   });
   const send = (e) => {
     e.preventDefault();
     const typed = typedKana(field.value);
-    if (!open || typed === '') return;
+    if (!open || !typed.length) return;
     open = false;
-    field.value = typed;
+    const right = isReading(question, field.value);
+    const given = typed.find((way) => right && isReading(question, way)) ?? typed[0];
+    field.value = given;
+    heard.textContent = '';
     field.disabled = true;
     form.classList.add('is-sent');
-    settle({ right: isReading(question, typed), given: typed });
+    settle({ right, given });
   };
-  const form = h('form', { onsubmit: send }, field, h('button', { type: 'submit', class: 'go' }, 'Check'));
+  const form = h('form', { onsubmit: send }, field, h('button', { type: 'submit', class: 'go' }, 'Check'), heard);
   const word = [...question.word].map((char) => (char === question.char ? h('b', { class: 'hot' }, char) : char));
   return {
     el: h('div', { class: 'ask read' },
@@ -99,7 +99,8 @@ function askWrite({ question, paths, settle, reveal }) {
   } }, 'Compare');
   const tools = h('div', { class: 'tools' }, undo, clear, compare);
   const gap = () => h('span', { class: 'gap' }, h('span', { class: 'sr' }, 'the kanji to write'));
-  const cue = question.cue.map((part) => (part.gap ? h('ruby', { class: 'hot' }, gap(), h('rt', {}, part.kana)) : jp([[part.text, part.kana]])));
+  const masked = (around) => around.flatMap((text, i) => (i ? [gap(), text] : [text]));
+  const cue = question.cue.map((part) => (part.gap ? h('ruby', { class: 'hot' }, masked(part.around), h('rt', {}, part.kana)) : jp([[part.text, part.kana]])));
   return {
     el: h('div', { class: 'ask write' },
       h('div', { class: 'cue' },

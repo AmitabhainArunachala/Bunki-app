@@ -5,6 +5,7 @@
  *   c        the kanji, one code point
  *   level    '10級' … '1級'
  *   label    what it means, short English
+ *   means    every meaning the dictionary gives the kanji; no other kanji with one of these is offered as a wrong choice
  *   on, kun  official readings, in kana; kun with its ending after a dot ('た.べる')
  *   strokes  how many
  *   words    [{ w, r, split, gloss, flag? }]  r: every reading the dictionary allows for this spelling, the taught one first;
@@ -38,6 +39,7 @@ export function rowFaults(row) {
   if (faults.length) return faults;
   const gap = (g) => row.gaps.includes(g);
   need(text(row.label) !== gap('label'), 'a label, or the gap written down');
+  need(gap('label') || (Array.isArray(row.means) && row.means.length > 0 && row.means.every(text)), 'its meanings');
   need(Number.isInteger(row.strokes) && row.strokes > 0, 'stroke count');
   need(Array.isArray(row.on) && Array.isArray(row.kun) && row.on.length + row.kun.length > 0, 'a reading');
   need(Array.isArray(row.words) && row.words.length > 0 !== gap('word'), 'a word, or the gap written down');

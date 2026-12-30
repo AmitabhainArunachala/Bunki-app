@@ -119,6 +119,7 @@
 .kanji .about { display: grid; gap: 14px; }
 .kanji .about h1 { display: flex; align-items: center; gap: 18px; }
 .kanji .about .big { font-size: 84px; line-height: 1; }
+.kanji .about .big rt { font-size: .24em; }
 .kanji .about .label { font-size: 32px; line-height: 1.12; font-weight: 600; }
 .kanji .readings { display: flex; flex-wrap: wrap; gap: 2px 22px; font-size: 23px; font-weight: 500; }
 .kanji .readings .ending { color: var(--soft); }
@@ -151,7 +152,8 @@
 .kanji .options .is-right { color: var(--ink) !important; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; }
 .kanji .options .is-wrong { text-decoration: line-through; }
 .kanji .around { font-size: 25px; line-height: 2; text-align: center; }
-.kanji .read form { display: flex; gap: 14px; }
+.kanji .read form { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.kanji .heard { flex-basis: 100%; min-height: 34px; font-size: 24px; line-height: 34px; }
 .kanji .read input { flex: 1; min-width: 0; height: 60px; padding: 0 2px; font: 800 30px var(--mincho); color: inherit; background: none; border: 0; border-bottom: 4px solid var(--ink); border-radius: 0; }
 .kanji .read input:focus { outline: 0; border-color: var(--red); }
 .kanji .read input::placeholder { color: var(--soft); font: 500 22px var(--en); opacity: 1; }
@@ -203,7 +205,8 @@
   .kanji .model .sheet, .kanji .stage .model .sheet { width: min(100%, 62svh); }
   .kanji .about { gap: 22px; }
   .kanji .about .big { font-size: 132px; }
-  .kanji .about .label { font-size: 46px; }
+  .kanji .about .big rt { font-size: .24em; }
+.kanji .about .label { font-size: 46px; }
   .kanji .word [lang='ja'] { font-size: 62px; }
   .kanji .sentence [lang='ja'] { font-size: 31px; }
   .kanji .sit { grid-template: auto 1fr / 23vw minmax(0, 1fr); }
