@@ -1,0 +1,62 @@
+{
+  "prototypes/corridor/tools/verify-m4-quest-adapter.mjs": [
+    {
+      "case": "Q6: a refused completion",
+      "wrong": "test",
+      "why": "The record port no longer takes a refusal for proof that nothing was written (d1272800b, 4 November, on purpose). The old demand stays, with a port that can tell a refusal. Beside it: the port's own word leaves the quest in progress, not done, and free again on the next open.",
+      "before": "() => d.q.settleRun(d.lc, d.state, qualified(run), { course }));",
+      "after": "() => d.q.settleRun(d.lc, d.state, qualified(run), { course }), NOT_PUBLISHED);"
+    },
+    {
+      "case": "Q8: a refused retirement",
+      "wrong": "test",
+      "why": "The same change of the record port. The whole case runs for both answers of the port, each compared exactly.",
+      "before": "assert.deepEqual(results.map((r) => [r.complete.kind, r.retire.kind]), [['published', 'not-published']]);",
+      "after": "assert.deepEqual(results.map((r) => [r.complete.kind, r.retire.kind]), [['published', kind]]);"
+    }
+  ],
+  "prototypes/corridor/tools/verify-m4-quests.mjs": [
+    {
+      "case": "U1: the course with quests switched off",
+      "wrong": "test",
+      "why": "The commit it was compared with, 910d8325, is not in this history. It is held against 04c9af0d8, the last change of corridor.js before the quest pages; at the commit that added the quests the comparison with it is equal. Every line changed on purpose since then is named with its day and commit; all others must be the same.",
+      "before": "assert.deepEqual(now.frames, was.frames);",
+      "after": "assert.deepEqual(now.frames, sinceThen(was.frames));"
+    },
+    {
+      "case": "U3: practice after the dictionary is not a first try",
+      "wrong": "test",
+      "why": "DESIGN-LAW.md names the old sentence as one that may not stand on a page (d634470b6, 23 November). Since 17 December (af35aa686) the reading room says it in other words, and these are asked for. The card itself is compared line for line.",
+      "before": "assert.ok(p.text().includes(lang === 'ja' ? '辞書を見たあとの練習です。初見のテストではありません。' : 'Practice after opening the dictionary.'), 'K-25');",
+      "after": "assert.ok(all(p.main).some((e) => e.text === (lang === 'ja' ? 'さっき見た項目で練習しましょう。' : 'Guided practice with the entry you opened.')), 'K-25');"
+    },
+    {
+      "case": "U10: a refused completion",
+      "wrong": "test",
+      "why": "The record port of 4 November (d1272800b) again. The old line is still asked for with a port that can tell a refusal; with the real port the learner reads that it could not be confirmed, and never that the quest is done.",
+      "before": "assert.ok(p.has('Q-22') && p.has('Q-25'));",
+      "after": "assert.ok(p.has(line) && p.has('Q-25'));"
+    },
+    {
+      "case": "U11: a refused start of a quest",
+      "wrong": "test",
+      "why": "The same change of the record port; both answers are played, and after either the quest can still be started.",
+      "before": "assert.ok(p.has('Q-20') && p.has('Q-25'));",
+      "after": "assert.ok(p.has(line) && p.has('Q-25'));"
+    },
+    {
+      "case": "U11: a second refused start of a quest",
+      "wrong": "test",
+      "why": "The same change of the record port: the line of the first refusal must stand there again at the second, for either answer of the port, and the warning about the day only once.",
+      "before": "assert.ok(p.has('Q-20'));",
+      "after": "assert.ok(p.has(line));"
+    },
+    {
+      "case": "U12: a refused end of a quest",
+      "wrong": "test",
+      "why": "The same change of the record port. The old demand stays with a port that can tell a refusal; with the real port the line is that it could not be confirmed, and the quest is still there.",
+      "before": "(nothing: this was missing)",
+      "after": "assert.ok(u.has('Q-21'));"
+    }
+  ]
+}
