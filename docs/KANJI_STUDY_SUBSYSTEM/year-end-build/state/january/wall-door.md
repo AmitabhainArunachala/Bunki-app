@@ -11,11 +11,11 @@ Every menu has the row "Kanji Wall" (漢字一覧表). The Wall opens over the p
 - The whole local loop, two readers, the rows D01 and R16 in Chromium and in Safari's engine (the latter on the review card's branch, which holds the door).
 - **It leaves the study record alone.** An article, a word's slip, a word's page and a kanji's page under the Wall, left by both ways: only the app's own bookmark of the article may be written, and it stands at the right place (log, 30 December, 20:59).
 
-## Two small points, to be settled first
+## Two small points a reader found; neither has to hold it up
 
-1. **The voice that reads an article moves the text under the Wall.** `coverOpen` in `modules/voice-layer.mjs` (line 1134) lists what may lie over an article and does not know the Wall. The app asks this question elsewhere with the attribute
-   `data-poster-open` on the page's root (`corridor.js` 5699, 6581, 34548, 47274); the same condition belongs into `coverOpen`. The check comes first, by another hand: with the voice reading and the Wall open for two sentences, the article does not move, and after the
-   Wall is closed it follows the voice again. Seen in the code, not yet tried in the app.
+1. **An article that is read aloud follows the voice under the open Wall.** Tried on 30 December, 23:00 UTC, on the joined copy, with a silent stand-in for the voice: while the Wall lay over the article, the voice read ten sentences and the article moved from 1229 to 2849. When the Wall was closed, the article stood at the sentence being read,
+   with its light on it, and followed the voice from there on. That is where a listener wants to be, and the bookmark says the same place. So it can stay, with one sentence in the pull request. The app's rule for a word's box or a page over an article is another one (`coverOpen` in `modules/voice-layer.mjs`, line 1134: the text does not move, and
+   following begins again with the next sentence). Whoever wants one rule for all covers adds the condition `data-poster-open` there, with a check first and by another hand.
 2. **In a wide window with a scroll bar that is always there, the tabs jump by 5 pixels when the Wall opens and closes.** The rule `overflow: hidden` in `poster/poster.css` (line 153) holds the page still and takes the bar away with it. Keeping the bar's room with
    `scrollbar-gutter` was tried and loses 158 pixels at the end of an article. What was not tried: measure the bar's width when the Wall opens and give the tabs that much room at their right edge while it is open. A phone has no such bar, so naming the jump in the pull
    request and leaving it is an answer, too.

@@ -203,3 +203,5 @@ One line for each round: time (UTC) · slice · rows · local result · result a
   not from a change of this run.
 - 2026-12-30 23:00 · the front page is rewritten for January, with one line for each waiting branch: who has read it and what it still needs of its own. Nobody has read the finder's levels, the one list of levels, the one entry, the kanji address and the repaired checks. The drafted texts of five pull requests lie in `january/texts/`, put right where
   the day had overtaken them.
+- 2026-12-30 23:00 · **the door's first open point is tried:** an article read aloud (a silent stand-in for the voice) follows the voice under the open Wall, from 1229 to 2849 in ten sentences, and when the Wall is closed it stands at the sentence being read. It harms nothing and does not hold the door up; the note and the drafted text say so. With
+  that, what is left of the reader's three points of 14:01 is the jump of 5 pixels in a wide window with a scroll bar that is always there.
