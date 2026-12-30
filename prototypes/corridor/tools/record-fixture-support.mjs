@@ -97,6 +97,12 @@ export async function restoreAppFixture(page, value, { archive, journal } = {}) 
   const backup = createAppBackupFixture(record, turns, journal);
   await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
   await page.waitForFunction(() => document.body?.dataset.ready === '1');
+  // a sitting left open comes back when the app opens, and has no bar: it is left by its own ×, as a learner leaves it
+  await page.locator('#tray:visible, #tab-today:visible, #zen-exit:visible').first().waitFor();
+  if (await page.locator('#zen-exit:visible').count()) {
+    await page.locator('#zen-exit').click();
+    await page.locator('#tray:visible, #tab-today:visible').first().waitFor();
+  }
   // Today: the bar's bookmark, or the Today tab where the tabs stand (the gate frame, 2026-11-10)
   await page.locator('#tray, #tab-today').click();
   const { lastWriterBuild } = (await waitForJourneyStart(page)).record.m4Journey; // this build, as the journey before the restore names it

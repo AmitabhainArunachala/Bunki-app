@@ -493,8 +493,9 @@ async function measureChromeTargets(page) {
       && (!popupOpen || (!!popupSave && popupSave.checkVisibility({ visibilityProperty: true })
       && rows.some(row => row.id === 'mini-take' && row.reachable && row.width >= 44 && row.height >= 44)));
     return { width: innerWidth, rows, overlaps, barSaves: barSaves.length, popupOpen, saveOwnership, port, page: pageState,
-      valid: saveOwnership && rows.length === 5 &&
-      ['back', 'bar-gate', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
+      // six since the bar printed anew (2026-12-27): Home stands in it, beside Back
+      valid: saveOwnership && rows.length === 6 &&
+      ['back', 'bar-home', 'bar-gate', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
       !overlaps.length &&
       rows.every(r => r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight && r.reachable) };
   });
@@ -754,7 +755,8 @@ export const MEASURE_FN = `(() => {
       measure('.reading', 'reading, the one red'),
     ].filter(Boolean),
     targets,
-    navigationLabelSize: Math.max(0, ...[...document.querySelectorAll('.chrome .l-ja, .chrome .lang-seg button, .chrome-dojo')]
+    // the bar's words are set on its buttons (Home, Menu); the older heads' labels stay in the list
+    navigationLabelSize: Math.max(0, ...[...document.querySelectorAll('.chrome .l-ja, .chrome .lang-seg button, .chrome-dojo, .chrome > .bar-home, .chrome > .bar-gate')]
       .filter(visible).map((n) => parseFloat(getComputedStyle(n).fontSize))),
     // B4 diagnostics (PR #99 CI), measurement only: every faint snippet with its context, and every
     // chrome child with its visible box — the crumb is clipped (register.css), the mast labels are not
@@ -1167,11 +1169,12 @@ async function main() {
   await page.waitForTimeout(60);
   await btouch('touchEnd', []);
   await bloomCdp.detach();
-  await page.waitForTimeout(600);
-  const bloomCleared = await page.evaluate(
-    `window.__bloomWaterTap === true && !!document.querySelector('#drift-layer.active') &&
-      !document.querySelector('#drift-layer .word.bctr') && document.querySelectorAll('#drift-layer .word.bsat').length === 0`,
-  );
+  // released: the tap was a real one on open water, and the constellation is gone. Waited for, up to 5 s, since the last
+  // satellites leave by a fade; a sky that keeps its constellation still fails
+  const bloomCleared = await page.waitForFunction(() =>
+    window.__bloomWaterTap === true && !!document.querySelector('#drift-layer.active') &&
+      !document.querySelector('#drift-layer .word.bctr') && !document.querySelector('#drift-layer .word.bsat'),
+  null, { timeout: 5000 }).then(() => true, () => false);
   check('bloom · a water tap releases the constellation', bloomCleared, JSON.stringify({ water, bloomCleared }));
 
   // ---------------------------------------------------------- step 1 arrive
@@ -2232,21 +2235,34 @@ async function main() {
   await page.setViewportSize(VIEWPORT);
   await page.evaluate(() => { window.scrollTo(0, 0); });
   await waitForFiniteMotion(page, '.chrome');
-  const narrowControl = await page.addStyleTag({ content: '#chrome-search { min-width: 20px !important; width: 20px !important; max-width: 20px !important; clip-path: inset(0); }' });
+  // the faults below are set on the elements themselves: the bar's own sheet is a layer of !important rules, which no
+  // stylesheet added to the page can outweigh, so a planted rule would change nothing and prove nothing
+  const plant = async (selector, styles) => {
+    const before = await page.evaluate(([sel, put]) => [...document.querySelectorAll(sel)].map((n) => {
+      const was = n.getAttribute('style');
+      for (const [name, value] of Object.entries(put)) n.style.setProperty(name, value, 'important');
+      return was;
+    }), [selector, styles]);
+    assert(before.length > 0, `${selector} is not there to plant a fault on`);
+    return () => page.evaluate(([sel, was]) => [...document.querySelectorAll(sel)].forEach((n, i) => {
+      if (was[i] === null) n.removeAttribute('style'); else n.setAttribute('style', was[i]);
+    }), [selector, before]);
+  };
+  const widen = await plant('#app > .chrome > #chrome-search', { 'min-width': '20px', width: '20px', 'max-width': '20px', 'clip-path': 'inset(0)' });
   const narrowProbe = await measureChromeTargets(page);
   const narrowSweep = await page.evaluate(MEASURE_FN);
   check('reader navigation · an undersized clipped control fails both geometry and the 44px sweep',
     !narrowProbe.valid && narrowSweep.targets.some(t => t.id === 'chrome-search' && t.hitW < MIN_TAP));
-  await narrowControl.evaluate(n => n.remove());
+  await widen();
   const smallReading = await page.addStyleTag({ content: '#reader.reader { font-size: 19px !important; }' });
   const smallProbe = await page.evaluate(MEASURE_FN);
   check('reader hierarchy · a smaller reading body (the old 19px) fails the ladder\'s 21px reading step',
     !hasApprovedPhoneHierarchy(smallProbe));
   await smallReading.evaluate(n => n.remove());
-  const largeNavigation = await page.addStyleTag({ content: '.chrome .l-ja { font-size: 19px !important; }' });
+  const calmNavigation = await plant('#app > .chrome > .bar-home', { 'font-size': '19px' });
   const largeProbe = await page.evaluate(MEASURE_FN);
   check('reader hierarchy · enlarged navigation fails the approved 17px fixture', !hasApprovedPhoneHierarchy(largeProbe));
-  await largeNavigation.evaluate(n => n.remove());
+  await calmNavigation();
 
   // ---------------- ONE TOP BAR (the one-hand pass, slice E; contract §2). Every bar in the house is one frame:
   // 44 high (no safe area in this headless walk), on one hairline, in the frame's material, with ONE back glyph
@@ -2263,9 +2279,14 @@ async function main() {
     const backs = [...bar.querySelectorAll('[data-bar-back]')].filter(shown);
     const back = backs[0] ? backs[0].getBoundingClientRect() : null;
     const glyph = backs[0] ? getComputedStyle(backs[0], '::after') : null;
-    return { sel, height: Math.round(r.height * 100) / 100, border: parseFloat(cs.borderBottomWidth), backs: backs.length,
+    // one hairline under the head: the bar's own (a border, or a shadow of 1 px without blur), or that of the path when
+    // it stands right under the bar and closes the head (2026-12-27). Two lines, or none, fail
+    const hair = (n) => parseFloat(getComputedStyle(n).borderBottomWidth) > 0 || /(?:^|\\s)0px 1px 0px/.test(getComputedStyle(n).boxShadow);
+    const path = [...bar.parentElement.children].find((n) => n.matches('.scale-thread:not([hidden])') && n.checkVisibility());
+    const lines = [bar, path].filter((n) => n && hair(n)).length;
+    return { sel, height: Math.round(r.height * 100) / 100, border: parseFloat(cs.borderBottomWidth), path: !!path, lines, backs: backs.length,
       back: back && { w: Math.round(back.width), h: Math.round(back.height), chevron: /url\\(/.test((glyph.maskImage || glyph.webkitMaskImage || '') + '') },
-      line: parseFloat(cs.borderBottomWidth) > 0, bg: cs.backgroundColor, wrap: cs.flexWrap };
+      line: lines === 1, bg: cs.backgroundColor, wrap: cs.flexWrap };
   })`;
   // 44 of doors plus the one hairline under them (outside the 44, so every door sits at y = 0): the bar's box is
   // more than 44 and at most 45 (Chromium reports a 0.5px border as "1px" in computed style, so the rect is the law)
