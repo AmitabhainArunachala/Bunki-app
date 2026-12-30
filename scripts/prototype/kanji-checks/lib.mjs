@@ -143,26 +143,39 @@ export const overlap = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /** Whether something is really there to press: drawn, inside the window's width, and not under another element. A page
- * that still moves is given three seconds to come to rest. */
-export const canBePressed = (locator) =>
-  locator.evaluate(async (node) => {
-    const free = () => {
-      node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      const box = node.getBoundingClientRect();
-      if (box.width < 1 || box.height < 1) return false;
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      let top = node.ownerDocument.elementFromPoint(x, y);
-      while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
-        top = top.shadowRoot.elementFromPoint(x, y);
-      return !!top && (node === top || node.contains(top) || top.contains(node));
-    };
-    for (const until = performance.now() + 3000; ;) {
-      if (free()) return true;
-      if (performance.now() > until || !node.isConnected) return false;
-      await new Promise((next) => requestAnimationFrame(next));
-    }
-  });
+ * that still moves is given three seconds to come to rest. A page may also draw itself again in that time, as Learn does
+ * when its counts arrive: what stands in the old one's place then is looked at, not the one that has left the page. */
+export async function canBePressed(locator) {
+  for (const until = Date.now() + 3000; ;) {
+    const found = (await locator.count())
+      ? await locator.evaluate(lookAt, until - Date.now())
+      : 'gone';
+    if (found !== 'gone') return found === 'free';
+    if (Date.now() > until) return false;
+    await locator.page().waitForTimeout(50);
+  }
+}
+
+/** Runs in the page: 'free', 'covered' when it still is after so many milliseconds, or 'gone' from the page. */
+async function lookAt(node, time) {
+  const free = () => {
+    node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const box = node.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) return false;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    let top = node.ownerDocument.elementFromPoint(x, y);
+    while (top?.shadowRoot && top.shadowRoot.elementFromPoint(x, y) !== top)
+      top = top.shadowRoot.elementFromPoint(x, y);
+    return !!top && (node === top || node.contains(top) || top.contains(node));
+  };
+  for (const until = performance.now() + time; ;) {
+    if (!node.isConnected) return 'gone';
+    if (free()) return 'free';
+    if (performance.now() > until) return 'covered';
+    await new Promise((next) => requestAnimationFrame(next));
+  }
+}
 
 /** Waits until something is true in the page; says so instead of throwing when it does not come. */
 export const comes = (page, test, arg = null, timeout = 8_000) =>
