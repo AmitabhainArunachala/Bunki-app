@@ -603,7 +603,7 @@ export function createPosterPractice({
           <form class="kp-at-form" data-at-read-form>
             <div class="kp-at-input-row">
               <input type="text" class="kp-at-input" data-at-read-in
-                placeholder="Type hiragana or romaji…"
+                placeholder="Type hiragana or romaji"
                 autocomplete="off" spellcheck="false" ${readingDone ? 'disabled' : ''} />
               <span class="kp-at-preview" data-at-read-prev lang="ja"></span>
               <button type="submit" class="kp-at-primary" ${readingDone ? 'disabled' : ''}>Check</button>
