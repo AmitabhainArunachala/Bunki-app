@@ -26,6 +26,14 @@ data. The first group is worth a slice of its own, because a learner meets it on
   question opens and not after a miss.
 - Labels, hints and buttons are in English also when the app is in Japanese. That is row R14 (`claude/kanji-wall-japanese`).
 
+## On the Wall
+
+- **Its index by level can name wrong totals.** The Wall stands with the first 2,430 kanji that have a level, and the rest is fetched after that. Opened before the rest is there (View, then the index by level), the index says 2級 183, 準1級 164 and 1級 133 in place of 185, 844 and 2,497. It keeps these numbers after the rest has arrived, until the menu is closed and
+  opened again. Tried on `next` (4c6b93891) with the later files held back for four seconds; on a quick line the numbers were right from the start. Where: `poster/poster-app.mjs`, line 4267, draws the open index anew only when its tab is `skip` or `radicals`. It should do so for every tab, and as long as `data.hasFullKanken` is false a level
+  should have no number instead of a wrong one.
+- **The new list of levels has the same first moment** (`claude/kanji-level-view`, seen on the joined copy): 7級 201, 2級 183, 準1級 164, 1級 133 until the rest arrives. It then draws itself anew and is right. Settle it before that branch goes up: no total until all kanji are there. The check comes first and by another hand: with the later files
+  held back the list names no wrong total.
+
 ## Around the scoreboard
 
 - **L03 cannot be pinned yet.** Its check asks that no backup holds the practice marks. In January Export begins to write them,

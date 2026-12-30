@@ -13,12 +13,14 @@ Found on 30 December 2026 by running the scoreboard of `next` on `claude/kanji-a
 3. ties → one-entry → address.
 4. In the gaps: review-card (after waiting) and papers (after the door).
 
-## Four checks to put right first, in one change of its own
+## Five checks to put right first, in one change of its own
 
-`january/check-repairs.patch` holds the repair of all four, about 60 lines in seven files, made on 4c6b93891. It is a change of the checks alone, so it goes up by itself, before the first change that needs it, and a fresh reader reads it. All four came out of the rehearsal; in none of them is the app at fault.
+`january/check-repairs.patch` holds the repair of all five, 90 lines in ten files, made on 4c6b93891. It is a change of the checks alone, so it goes up by itself, before the first change that needs it, and a fresh reader reads it. All five came out of the rehearsal. In D03, L01, E03 and W04 the app is not at fault; behind L02 stands a small fault of the app as well.
 
 - **D03** reads the kanji's page before the drawing of its strokes is there, and compares the first 60 characters after the Wall has closed. In Safari's engine that made a right answer false. It waits now until the words of the page have stayed the same for a second.
 - **L01** reads Me's line about kanji while it still says "counting your kanji…" and finds no total. It waits now until Me has counted.
+- **L02** asks the Wall how each of an invented learner's kanji stands before all kanji have arrived, and in Safari's engine 丐 was not there yet. It waits now until the Wall has all of them (`wallIsFull` in `wall.mjs`, for L01 as well). The learner can meet the same moment: the list names wrong totals until the rest is there
+  (`january/noticed.md`, "On the Wall"). That is to be settled on `claude/kanji-level-view` before it goes up.
 - **E03** is true in the scoreboard's own runner and false inside the unit test runner, where a held row is checked: that runner puts a function of its own in the place of every `import()`, also of one that is meant for the page. The page now gets the address in words (`loadedIn` in `lib.mjs`). M01 would have met the same.
 - **W04** compares the Wall's older tests with the start of the run. Since then other changes have worked on these files for good reasons, and each of them counts as a loss: two musts that were only named have been built (#416), and the note about the Kodansha numbers is asked for in both languages and no longer looked for in the source (row
   L01). It compares now with the file as it stood where the change began. And one kind of line may go: the lists `ASKS`, `MADE_WITH`, `CARRIED` and `OPEN` in `tools/level-window.test.mjs` hold permissions, places where a person has read that the learner's level is handed on. The ties hand the port over as a plain argument, so one of these places is

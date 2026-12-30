@@ -70,15 +70,24 @@ index ce62bd8c2..085b890b1 100644
          facts: '/data/share_alike/kanji.json',
        });
 diff --git a/scripts/prototype/kanji-checks/L01.mjs b/scripts/prototype/kanji-checks/L01.mjs
-index bb6131434..aa8518845 100644
+index bb6131434..58b25b27b 100644
 --- a/scripts/prototype/kanji-checks/L01.mjs
 +++ b/scripts/prototype/kanji-checks/L01.mjs
 @@ -1,4 +1,4 @@
 -/* global window */
-+/* global document, window */
++/* global document */
  /** L01 · one-total-per-named-set. A learner meets totals of kanji on Me, in the finder and on the Wall. Each of them says
   * which kanji it counts, and the same kanji are counted the same everywhere.
   *
+@@ -14,7 +14,7 @@
+  * page", ページのある) is compared with that set; the level of a kanji is the Wall's in either case. */
+ import { learner } from './learner.mjs';
+ import { APP, appScripts, short, some, treeOf, walk } from './source.mjs';
+-import { openWall } from './wall.mjs';
++import { openWall, wallIsFull } from './wall.mjs';
+ 
+ const LEVELS = '10級 9級 8級 7級 6級 5級 4級 3級 準2級 2級 準1級 1級'.split(' ');
+ /** The names a set goes by, in the order they are looked for. */
 @@ -61,6 +61,15 @@ async function onMe(t) {
    const { page, context } = await t.open({ go: '?room=me', record: learner({ due: '音海' }) });
    const lines = page.locator('.me-hz').filter({ hasText: /kanji|漢字/iu });
@@ -95,6 +104,41 @@ index bb6131434..aa8518845 100644
    const found = [];
    for (const text of await lines.allInnerTexts()) {
      const total = /\/\s*([\d,]+)/u.exec(text)?.[1];
+@@ -102,12 +111,7 @@ async function inFinder(t) {
+ async function onTheWall(t) {
+   const { page, context } = await openWall(t);
+   const root = page.locator('#bunki-poster-root');
+-  // the full set of kanji is fetched after the Wall stands: its number says when it is there
+-  await page
+-    .waitForFunction(() => window.__BUNKI_POSTER__?.data?.hasFullKanken ?? true, null, {
+-      timeout: 15_000,
+-    })
+-    .catch(() => {});
++  await wallIsFull(page);
+   const found = new Map();
+   const unnamed = [];
+   await root.locator('[data-pop="scope"]').tap();
+diff --git a/scripts/prototype/kanji-checks/L02.mjs b/scripts/prototype/kanji-checks/L02.mjs
+index 604b16a9a..ff751a36a 100644
+--- a/scripts/prototype/kanji-checks/L02.mjs
++++ b/scripts/prototype/kanji-checks/L02.mjs
+@@ -34,7 +34,7 @@ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ import { GROUND, runScript, some } from './source.mjs';
+-import { CARDS, openWall, wallLearner } from './wall.mjs';
++import { CARDS, openWall, wallIsFull, wallLearner } from './wall.mjs';
+ 
+ const COUNTS = ['total', 'review', 'due', 'learning', 'growing', 'strong'];
+ const JUDGING =
+@@ -215,6 +215,7 @@ export const check = {
+     const visit = async (daysAgo, lang = 'en') => {
+       const record = wallLearner(groups, { daysAgo, cards: BORDERS });
+       const { page } = await openWall(t, { record, lang });
++      await wallIsFull(page); // some of this learner's kanji are among those that come later
+       return { page, door: page.locator('#bunki-poster-root [data-act="open-levels"]').first() };
+     };
+     const view = async ({ page, door }) => {
 diff --git a/scripts/prototype/kanji-checks/W04.mjs b/scripts/prototype/kanji-checks/W04.mjs
 index 1a0f9a80a..7244d3e07 100644
 --- a/scripts/prototype/kanji-checks/W04.mjs
@@ -178,6 +222,29 @@ index 748fe4144..eeb584695 100644
  /** The words a learner can see in one part of the screen, in reading order. */
  export const seenText = (page, selector) =>
    page.locator(selector).first().innerText({ timeout: 10_000 });
+diff --git a/scripts/prototype/kanji-checks/wall.mjs b/scripts/prototype/kanji-checks/wall.mjs
+index 6411b2d8b..b5c74bf63 100644
+--- a/scripts/prototype/kanji-checks/wall.mjs
++++ b/scripts/prototype/kanji-checks/wall.mjs
+@@ -1,9 +1,18 @@
+ /** The Wall and its Atelier for the browser rows: the way in, and an invented record to stand behind it. */
++/* global window */
+ import { setTimeout as delay } from 'node:timers/promises';
+ import { isDeepStrictEqual } from 'node:util';
+ import { readAppRecord } from '../../../prototypes/corridor/tools/record-test-support.mjs';
+ import '../../../tools/one-clock.mjs';
+ 
++/** Until the Wall has all its kanji. More than half of them are fetched after it stands. */
++export const wallIsFull = (page) =>
++  page
++    .waitForFunction(() => window.__BUNKI_POSTER__?.data?.hasFullKanken ?? true, null, {
++      timeout: 15_000,
++    })
++    .catch(() => {});
++
+ const DAY = 24 * 3600e3;
+ export const PRACTICE_KEY = 'bunki.poster.practice.v1';
+ 
 diff --git a/scripts/prototype/kanji-checks/writing-room.mjs b/scripts/prototype/kanji-checks/writing-room.mjs
 index fde56d2fe..107a05945 100644
 --- a/scripts/prototype/kanji-checks/writing-room.mjs
