@@ -10,14 +10,14 @@
     {
       "case": "generic finder resume keeps current B provenance; generic finder resume from Atlas; owner change during generic resume; the prior top-frame-only fallback",
       "wrong": "test",
-      "why": "The case guards that a learner who comes back to the finder keeps the source the character was opened from. The app opens the finder by the level a learner chose (0ce158afe, 21 December) and remembers where in a radical she was (a1d5b44f8, 17 December); the stand-in for the app had neither. No assertion changed.",
+      "why": "The case guards that a learner who comes back to the finder keeps the source the character was opened from. The app opens the finder by the level a learner chose (0ce158afe, 21 December) and remembers where in a radical they were (a1d5b44f8, 17 December); the stand-in for the app had neither. No assertion changed.",
       "before": "'returnScroll', 'invokerKey', 'go', 'enterWord', 'recede'];",
       "after": "'kdxLevelGrade', 'invokerKey', 'go', 'enterWord', 'recede'];"
     },
     {
       "case": "reader, Atlas and review family word doors preserve the exact caller",
       "wrong": "test",
-      "why": "The case guards the way back from a word to the page it was opened on. Back also gives the reader her line again (5401a09db, 26 December); the stand-in lacked the state the app starts with, a reader at the top, and stopped with an error no learner can meet. The real functions run in the case now. No assertion changed.",
+      "why": "The case guards the way back from a word to the page it was opened on. Back also gives the reader their line again (5401a09db, 26 December); the stand-in lacked the state the app starts with, a reader at the top, and stopped with an error no learner can meet. The real functions run in the case now. No assertion changed.",
       "before": "(nothing: this was missing)",
       "after": "h.S.readerScroll = 0;"
     }
