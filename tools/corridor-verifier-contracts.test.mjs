@@ -5,12 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
+// The programs started here are no workers of Vitest. With the worker's number in hand each would leave its run folder
+// behind (scripts/resolve-corridor-site.mjs), with a whole build in it when no site is named. Without the number a run on a
+// developer's machine keeps the last three, as when the program is started by hand.
+const env = { ...process.env, VITEST_WORKER_ID: undefined };
+
 // Execute the actual Node contract suites through npm test's existing browser-capable
 // Vitest shard. TAP is the child test runner's explicit result protocol.
 function requireContracts(file, cases, timeout = 90000) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', file], {
     cwd: root,
+    env,
     encoding: 'utf8',
     timeout,
     maxBuffer: 4 * 1024 * 1024,
@@ -76,6 +82,7 @@ test('the kanji course hook contracts execute every case without skips', () => {
 function requireProgram(file, args = []) {
   const result = spawnSync(process.execPath, [file, ...args], {
     cwd: resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+    env,
     encoding: 'utf8',
     timeout: 240000,
     maxBuffer: 4 * 1024 * 1024,
