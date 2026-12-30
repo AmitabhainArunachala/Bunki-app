@@ -1,0 +1,8 @@
+{
+  "row": "D03",
+  "surface": "The page of a kanji, under Practice: the button \"See on the Wall\" (漢字一覧表で見る), and the Wall that it opens over the page.",
+  "data": "The Wall's own kanji, as before. The button stands only on pages of kanji that are on the Wall: those of sky/star7/wall.json and of share_alike/kkld.json. No data file changed.",
+  "action": "Press the button and look at the kanji in the middle of the Wall and at its neighbours. The way out, Escape or one Back of the phone leads to the same page again.",
+  "record": "Nothing is written. What the learner had chosen to see on the Wall is laid aside for the visit when it would leave the kanji out, and stands again afterwards; it is held in memory only.",
+  "test": "tools/kanji-page-doors.test.mjs and the row's own check, scripts/prototype/kanji-checks/D03.mjs"
+}

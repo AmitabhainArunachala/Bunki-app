@@ -1,5 +1,5 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, articleEnglish, bi, cardRecall, deckSummaries, el, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureArticleEnglish, fetchData, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
+import { assessmentAttemptVisible, assessmentV2Module, D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, articleEnglish, bi, cardRecall, deckSummaries, el, enhanceJapaneseProse, ensureArchiveIndex, ensureArticle, ensureArticleEnglish, fetchData, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kanjiAnswerAvailable, kanjiDisplayRecord, kataToHira, keepDoorReturn, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, render, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit, biLabel, commitStorePatch, ensureBankExamples, recordEpoch, renderSentenceTokens, scheduler, startReview } from '../corridor.js';
 import { kanjiLevelNumber, kankenLevelNumber, learnerLevel, levelDistance, meReviewPanel, nearLevelFirst } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { appendJapaneseLookup, lookup, wordExamples } from './dictionary.mjs';
@@ -10,7 +10,7 @@ import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { lessonWord, sameSense } from './word-guide.mjs';
-import { GRAMMARS } from './worlds.mjs';
+import { GRAMMARS, joyoOnNote } from './worlds.mjs';
 import { lessonKanji } from '../data/share_alike/kanji-labels.mjs';
 
 function sharedStudyActive() {
@@ -249,6 +249,23 @@ function mockSubjectKey(subject) {
   if (!known && !S.taken.some((item) => item.t === t && item.id === id)) return null;
   return srsKey(t, id);
 }
+
+/** A mock row names its paper and the kind of question ("n4-01#form"). The
+ * kind decides the band, because the same word can be asked about as a
+ * reading, a spelling or a form. Rows written before the suffix existed
+ * carry no '#' and fall back to the key's own band. */
+const KAGAMI_MOCK_BAND = {
+  'kanji-reading': 'readings',
+  orthography: 'lexis',
+  form: 'syntax',
+  'passage-cloze': 'lexis',
+  gist: 'lexis',
+};
+const kagamiMockBand = (setField, key) => {
+  const cut = String(setField || '').indexOf('#');
+  if (cut < 0) return kagamiBandFor(key);
+  return KAGAMI_MOCK_BAND[String(setField).slice(cut + 1)] || kagamiBandFor(key);
+};
 
 function learnerModel() {
   const state = S;
@@ -497,6 +514,56 @@ function reviewKanjiReadings(item) {
   const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
   const all = [...new Set([...(display?.on || []), ...(display?.kun || [])])];
   return { all, one: display?.readingsState === 'complete' && all.length === 1 && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(all[0]) ? all[0] : '' };
+}
+
+/** The readings of one kind, each with the ways it is written in the lists. な and -な are read the same: the hyphen only
+ * says that a word stands beside them. The form without a hyphen is the one to print. */
+function readingsOnce(readings) {
+  const ways = new Map();
+  for (const reading of readings) {
+    const plain = reading.replace(/[-‐－]/gu, '');
+    const forms = ways.get(plain) || [];
+    ways.set(plain, reading === plain ? [reading, ...forms] : [...forms, reading]);
+  }
+  return [...ways.values()];
+}
+
+/** The lines of readings on the back of a kanji card, with what is said about them. A kind the kanji has no reading of
+ * gets no line. */
+function kanjiReadingLines(item) {
+      const display = kanjiDisplayRecord(item.id) || retainedKanjiRecord(item.id);
+      const lesson = D.kanji[item.id] || {};
+      const readings = el('div', 'review-reading');
+      readings.dataset.kanjiReadings = display?.readingsState || 'listed';
+      for (const [kind, label] of [['on', tx('音読み', 'On readings')], ['kun', tx('訓読み', 'Kun readings')]]) {
+        const selected = display?.[kind === 'on' ? 'lessonOn' : 'lessonKun'] || lesson[kind] || [];
+        const ways = readingsOnce(display?.[kind] || []);
+        if (!ways.length) continue;
+        const line = el('p', 'review-kanji-readings');
+        line.append(el('span', 'sense-pos', label + ' · '));
+        for (const [i, forms] of ways.entries()) {
+          const [reading] = forms;
+          if (i) line.append(document.createTextNode(' · '));
+          const value = el('span', 'review-kanji-reading', reading);
+          value.dataset.reading = reading;
+          value.lang = 'ja';
+          if (forms.some((form) => selected.includes(form))) {
+            value.dataset.lessonSelection = 'true';
+            value.append(el('small', 'sense-pos', tx('（レッスン）', ' (lesson)')));
+          }
+          if (forms.some((form) => display?.officialReadings?.includes(form))) value.append(document.createTextNode('*'));
+          line.append(value);
+        }
+        readings.append(line);
+      }
+      if (readings.querySelector('[data-lesson-selection]')) readings.append(el('p', 'sense-pos review-kanji-note', tx('「レッスン」は、このレッスンで扱う読みです。', '“Lesson” marks the readings selected for this lesson.')));
+      if (display?.officialReadings?.length) readings.append(el('p', 'sense-pos review-kanji-note', tx('＊ 常用漢字表にある読み。', '* Reading supplied by the Jōyō Kanji Table.')));
+      const tableStatus = joyoOnNote(item.id, display?.on, 'p', 'sense-pos review-kanji-note');
+      if (tableStatus) readings.append(tableStatus);
+      if (display?.readingsState !== 'complete') readings.append(el('p', 'sense-pos review-kanji-status', display?.readingsState === 'pending'
+        ? tx('全ての読みを読み込み中…', 'Loading the complete reading set…')
+        : tx('全ての読みは現在表示できません。確認できる読みを表示しています。', 'The complete reading set is unavailable. Showing the available readings.')));
+      return readings;
 }
 
 function reviewCardBack(item, answer = null) {
@@ -1432,4 +1499,4 @@ function renderDeckTable(main, today) {
   }
   main.append(table);
 }
-export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, appendReviewEnglish, appendReviewNotes, appendSavedNotes, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth };
+export { learningRoom, renderCauseDoor, renderDeckTable, todayDeckDoor, sharedStudyActive, sharedStudyFence, gradeTag, focusProseWord, cardInk, markCardMore, focusReturnMarkOnce, srsPresetState, srsPrefValue, srsPrefStep, lessonLaneIds, lessonPlan, lessonMissedLast, lessonPreviousRuns, lessonGloss, lessonChoices, learningEnrollHeldText, practiceIdentity, mockLengthsRow, mockSubjectKey, learnerModel, learningContextRef, learningItemNode, focusSentencePracticeTarget, srsLearnerPolicy, srsWhen, srsForecast, reviewAnswerAvailable, reviewCardBack, reviewKanjiReadings, presentReviewAnswer, reviewBack, appendReviewEnglish, appendReviewNotes, appendSavedNotes, srsCardKind, reviewCounts, deckCounts, srsDecks, renderSrsStats, focusPool, guidedCardStatus, guidedDoorInJlptRoom, kanjiCourseEasier, guidedDoorLine, lessonOrder, decksInOrder, lessonsDeckRow, learnHead, renderLearnStage, deckSittingButton, deckWordsBegun, renderFocus, cardDepth, kanjiReadingLines };

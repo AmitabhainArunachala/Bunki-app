@@ -210,7 +210,8 @@ const SEARCH_MODES = [
 
 let mountedPoster = null;
 
-export async function mountKanjiPoster(host) {
+/** Called by kanji-entry.mjs alone. `home` is the element the Wall is put into. */
+export async function mountKanjiPoster(host, home = document.body) {
   if (mountedPoster) return mountedPoster;
   await ensureCss();
 
@@ -257,6 +258,7 @@ export async function mountKanjiPoster(host) {
     returnSnapshot: null,       // Exact Wall snapshot saved before opening word/kanji entry, Living World, or 筆
     homeView: 'drift',          // The screen of Bunki the Wall stands over: closing the Wall shows that screen again
     wordFocus: null,            // Whole-word focus: { word, reading, meaning, chars[] } (never split into a kanji)
+    pageVisit: null,            // The Wall over a kanji's own page, opened at that kanji; see endPageVisit
     skyVisit: null,             // The one accepted Sky handoff whose return may restore this Wall
     wallEpoch: 0,               // Invalidates deferred camera/enrich work after a newer open or close
   };
@@ -561,7 +563,7 @@ export async function mountKanjiPoster(host) {
     </div>
   `;
 
-  document.body.append(root);
+  home.append(root);
   const el = (n) => root.querySelector(`[data-el="${n}"]`);
 
   // The words that stand in the markup above: where, what of it, and the Japanese. The English is read from the markup.
@@ -784,13 +786,12 @@ export async function mountKanjiPoster(host) {
   }
 
   // Mount Kyoto Kanji Museum Arcade Games Studio (4 playable games, zero automatic FSRS spam!)
-  const games = createPosterGames({
+  const games = createPosterGames(host, {
     joyoCount: () => scopeCounts().joyo,
     root,
     stageEl: el('stage'),
     data,
     audio,
-    host,
     canvasEngine,
     setWallForHunt(orderMode) {
       if (!state.huntSavedState) {
@@ -843,10 +844,9 @@ export async function mountKanjiPoster(host) {
   });
 
   // Mount Sensei's Shibui Atelier (Modal Practice Studio for 音 + all 80 10級 & Jōyō kanji — separate from #stroke-page!)
-  const practice = createPosterPractice({
+  const practice = createPosterPractice(host, {
     root,
     data,
-    host,
     audio,
     openBrushStudio: (ch) => openBrushStudio(ch),
     enrollKanjiExplicitly: (ch) => enrollKanjiExplicitly(ch),
@@ -1068,7 +1068,7 @@ export async function mountKanjiPoster(host) {
         root.classList.remove('is-hidden');
         state.open = true;
         document.documentElement.setAttribute('data-poster-open','1');
-        window.__SKY__?.setPaused?.(true);
+        host.sky?.()?.setPaused?.(true);
         canvasEngine.setPaused(false);
         canvasEngine.resize();
         renderPoster({animate:false, autoFit:false, syncRecord:true});
@@ -1162,7 +1162,7 @@ export async function mountKanjiPoster(host) {
   function trySkyVisit(kind, payload, reading) {
     const english = document.body.classList.contains('ui-bi');
     // over another screen of Bunki the sky is not in sight, so there is nothing to fly to
-    const api = state.homeView === 'drift' ? window.__SKY__ : null;
+    const api = state.homeView === 'drift' ? host.sky?.() : null;
     const openFn = kind === 'word' ? api?.openWord : api?.openKanji;
     if (typeof openFn !== 'function') {
       setSkyStatus(english ? 'Sky is unavailable right now. The wall is unchanged.' : 'いま宙を開けません。一覧表はそのままです。');
@@ -1204,16 +1204,12 @@ export async function mountKanjiPoster(host) {
     return false;
   }
 
-  // Direct bridge to Bunki's native Quiet Writing Room (corridor.js openStrokePage!)
-  async function openBrushStudio(ch) {
+  // Bunki's own Quiet Writing Room, through the port. It keeps a Back entry of its own.
+  function openBrushStudio(ch) {
     if (!ch) return;
     captureWallSnapshot();
     try {
-      const mod = await import('../corridor.js');
-      if (typeof mod.openStrokePage === 'function') {
-        // Call without bogus null historyEntry so corridor.js pushes its real same-URL Back sentinel!
-        mod.openStrokePage(ch);
-      }
+      host.openWritingRoom(ch);
     } catch {
       strokeBox.replay();
     }
@@ -3055,7 +3051,7 @@ export async function mountKanjiPoster(host) {
     skyBtn.className = 'kp-wf-btn kp-wf-sky';
     skyBtn.dataset.act = 'open-word-in-sky';
     skyBtn.textContent = english ? 'Open in Sky' : '宙で開く';
-    skyBtn.disabled = state.homeView !== 'drift' || typeof window.__SKY__?.openWord !== 'function';
+    skyBtn.disabled = state.homeView !== 'drift' || typeof host.sky?.()?.openWord !== 'function';
     skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
     const pageBtn = document.createElement('button');
     pageBtn.type = 'button';
@@ -3439,7 +3435,7 @@ export async function mountKanjiPoster(host) {
     const skyBtn = root.querySelector('[data-act="open-in-sky"]');
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
-      skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof window.__SKY__?.openKanji !== 'function';
+      skyBtn.disabled = !inSky || state.homeView !== 'drift' || typeof host.sky?.()?.openKanji !== 'function';
       skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
       skyBtn.style.opacity = skyBtn.disabled ? '0.45' : '';
       skyBtn.title = skyBtn.disabled ? said('Sky is unavailable for this entry', 'この字は宙で開けません') : said('Fly to this kanji in Bunki Living Sky', '宙でこの漢字へ飛びます');
@@ -4369,7 +4365,7 @@ export async function mountKanjiPoster(host) {
   // Sync automatically if user switches theme seal (藍); a learner who goes to another screen leaves the Wall.
   const obs = new MutationObserver(() => {
     if (!state.open) return;
-    if ((document.body.dataset.view || '') !== state.homeView) return close();
+    if ((document.body.dataset.view || '') !== (state.pageVisit?.view || state.homeView)) return close();
     const p = syncPaperDom();
     canvasEngine.setPaper(p);
     renderPoster({ animate: false });
@@ -4378,6 +4374,44 @@ export async function mountKanjiPoster(host) {
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
   let onWallExit = null;
+  // `state.pageVisit` is the Wall over a page of Bunki, opened at one kanji (`at`). `holds` says that no hand has moved the
+  // Wall yet. The learner's own choice of what the Wall shows (`kept`) is laid aside only when it would leave the kanji out
+  // or in the dark. `below` is what stood before: this page may itself have been opened from the Wall.
+  const shownNow = () => JSON.stringify([state.corpusScope, state.filters]);
+  function layAsideFor(ch) {
+    const it = data.byChar.get(ch);
+    if (!it || (activePool().includes(it) && data.matchesFilters(it, state.filters))) return;
+    state.pageVisit.kept ||= { scope: state.corpusScope, filters: state.filters };
+    state.filters = [];
+    syncCompatFilter();
+    if (!activePool().includes(it)) state.corpusScope = data.hasFullKanken || !it.inKkld ? 'all' : 'kkld';
+    state.includeBeyondJoyo = state.corpusScope !== 'joyo';
+    state.pageVisit.laid = shownNow();
+  }
+  function endPageVisit() {
+    const { below, kept, laid } = state.pageVisit;
+    state.pageVisit = below.visit;
+    state.returnSnapshot = below.snapshot;
+    onWallExit = below.exit;
+    canvasEngine.setSelected(state.selectedChar);
+    if (!kept || laid !== shownNow()) return; // what the learner chose on this visit stays
+    state.filters = kept.filters;
+    state.corpusScope = kept.scope;
+    state.includeBeyondJoyo = kept.scope !== 'joyo';
+    syncCompatFilter();
+  }
+  /** Draws the Wall with the page's kanji in its middle, or as the learner has moved it. */
+  function renderAtKanji(autoFit) {
+    const { at } = state.pageVisit;
+    if (state.pageVisit.holds) layAsideFor(at);
+    renderPoster({ animate: false, autoFit, syncRecord: true });
+    if (!state.pageVisit.holds || !data.byChar.has(at)) return;
+    canvasEngine.setSelected(at); // its ring says which one it is; no card lies over its neighbours
+    canvasEngine.zoomToKanji(at, 3.4);
+    canvasEngine.pulseBeacon(at);
+  }
+  for (const type of ['pointerdown', 'wheel', 'gesturestart', 'keydown'])
+    root.addEventListener(type, () => { if (state.pageVisit) state.pageVisit.holds = false; }, { capture: true, passive: true });
   function exitWall() {
     const after = onWallExit;
     close();
@@ -4391,7 +4425,14 @@ export async function mountKanjiPoster(host) {
     state.open = true;
     const restoring = Boolean(opts.restoreSnapshot && state.returnSnapshot);
     const restoreSnap = restoring ? state.returnSnapshot : null;
-    state.homeView = document.body.dataset.view || 'drift';
+    const view = document.body.dataset.view || 'drift';
+    if (!restoring) {
+      if (!opts.at) while (state.pageVisit) endPageVisit();
+      else state.pageVisit = { at: opts.at, view, holds: true,
+        below: { visit: state.pageVisit, snapshot: state.returnSnapshot, exit: onWallExit } };
+    }
+    root.dataset.over = state.pageVisit ? 'page' : '';
+    state.homeView = state.pageVisit ? 'page' : view;
     // the way out names where it leads: the sky, or simply back when the Wall stands over another screen of Bunki
     const sky = state.homeView === 'drift';
     const english = document.body.classList.contains('ui-bi');
@@ -4410,16 +4451,23 @@ export async function mountKanjiPoster(host) {
       else followLevel();
       if (opts.colorBy) state.colorBy = opts.colorBy;
       if (opts.orderBy) state.orderBy = opts.orderBy;
+      if (state.pageVisit) {
+        // a card that was left open belongs to another kanji
+        state.selectedChar = null;
+        el('detail').classList.add('is-hidden');
+      }
     }
     root.classList.remove('is-hidden');
     document.documentElement.setAttribute('data-poster-open', '1');
-    if (window.__SKY__?.setPaused) window.__SKY__.setPaused(true);
+    host.sky?.()?.setPaused?.(true);
 
     // Unpause canvas engine ONLY now (0 hidden ticks before open!)
     canvasEngine.setPaused(false);
     canvasEngine.resize();
     if (restoring) {
       restoreWallSnapshot(restoreSnap);
+    } else if (state.pageVisit) {
+      renderAtKanji(true);
     } else {
       renderPoster({ animate: false, autoFit: true, syncRecord: true });
     }
@@ -4430,7 +4478,8 @@ export async function mountKanjiPoster(host) {
         if (restoring && restoreSnap) {
           restoreWallSnapshot(restoreSnap);
         } else {
-          renderPoster({ animate: false, autoFit: true, syncRecord: true });
+          if (state.pageVisit) renderAtKanji(false);
+          else renderPoster({ animate: false, autoFit: true, syncRecord: true });
           if (state.selectedChar) showDetail(state.selectedChar);
         }
         refreshScopePopup(el('pop-scope'), buildScopeMenu);
@@ -4447,7 +4496,10 @@ export async function mountKanjiPoster(host) {
     state.skyVisit = null;
     state.wordFocus = null;
     state.open = false;
-    if (!preserveReturn) onWallExit = null;
+    if (!preserveReturn) {
+      onWallExit = null;
+      if (state.pageVisit) endPageVisit();
+    }
     state.drill = null;
     state.gatherOpen = false;
     // Pause canvas & free offscreen cache FIRST so silent resets spawn ZERO rAF loops!
@@ -4479,7 +4531,7 @@ export async function mountKanjiPoster(host) {
     clearAcHits();
     root.classList.add('is-hidden');
     document.documentElement.removeAttribute('data-poster-open');
-    if (window.__SKY__?.setPaused) window.__SKY__.setPaused(false);
+    host.sky?.()?.setPaused?.(false);
   }
 
   window.addEventListener('bunki:open-poster', (e) => {

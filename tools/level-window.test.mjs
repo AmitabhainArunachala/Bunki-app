@@ -161,7 +161,7 @@ const CARRIED = {
   ],
   'the poster and the reference room: where they open': [
     'corridor.js#posterHost > learnerLevel',
-    'poster/poster-app.mjs#mountKanjiPoster > host',
+    'corridor.js#bootKanjiPoster > host', // the port, handed to the one way into the kanji module
     'poster/poster-app.mjs#mountKanjiPoster > levelFollowed',
     'corridor.js#keepNavigationReturn > pendingReferenceCollection',
   ],
@@ -193,7 +193,7 @@ const OPEN = {
     'modules/study-host.mjs#lessonsDeckRow > row',
   ],
   'a room loaded late, named in CARRIED': [
-    'corridor.js#bootKanjiPoster > mountKanjiPoster',
+    'corridor.js#bootKanjiPoster > mountKanji',
     'corridor.js#createAssessmentRoom > createAssessmentView',
     'corridor.js#generatePersonalReading > prepareReadingRequest',
     'corridor.js#renderSentenceReadingSuggestions > recommendSentenceReadings',

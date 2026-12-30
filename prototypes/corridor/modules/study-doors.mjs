@@ -103,6 +103,8 @@ export function studyDoors({ el, tx, bi, due, counts, places, guided, speaks, ro
     ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons')],
     ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved')],
     ['probe', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved')],
+    // the Wall, where this build has it
+    ...(go.wall ? [['wall', '漢字一覧表', 'Kanji Wall', tx('学年・部首・読みから漢字を選ぶ', 'choose a kanji by grade, radical or reading')]] : []),
     // the reference library, named in the layout under test for what it holds
     places ? ['levels', 'JLPT・漢検の一覧', 'JLPT & Kanken lists', tx('級ごとの語・漢字・文法', 'Words, kanji and grammar by level')]
       : ['levels', '参考書庫', 'reference library', tx('JLPT・漢検の一覧', 'JLPT and Kanji Kentei lists')],

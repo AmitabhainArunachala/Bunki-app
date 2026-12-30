@@ -96,7 +96,8 @@ async function studio(kanji, { english = true, strict = false } = {}) {
     gradeMeta: { label: kk ? 'Grade' : 'Beyond Jōyō (Pre-1/1)' },
   }));
   await loadStrokeAtlas({ atlas: {} });
-  const practice = createPosterPractice({
+  const host = { findReadingDistractors: () => ['～ほん', 'もといき', 'ほね', 'まくら'] };
+  const practice = createPosterPractice(host, {
     root: { append() {}, dataset: {} },
     data: {
       items,
@@ -106,7 +107,6 @@ async function studio(kanji, { english = true, strict = false } = {}) {
       ),
       recordLocalPractice: (mark) => marks.push(mark),
     },
-    host: { findReadingDistractors: () => ['～ほん', 'もといき', 'ほね', 'まくら'] },
   });
   await practice.open(kanji, { strict10Only: strict });
   const press = (name) => node(name).on.click();

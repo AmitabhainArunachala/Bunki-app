@@ -1,0 +1,8 @@
+{
+  "row": "R12c",
+  "surface": "A review on a phone: the button that takes the last answer back lies over no word of the card, none of the three counts and not over the clock of a timed sitting.",
+  "data": "None. Where the button, the counts and the clock stand on a narrow screen is said in corridor.css.",
+  "action": "Answer a card, then read the next one with the button on the screen, before and after turning it; or press the button.",
+  "record": "Nothing. Taking an answer back works as before.",
+  "test": "The row's own check, scripts/prototype/kanji-checks/R12c.mjs: twelve sides of cards, in an ordinary review and in a timed kanji sitting"
+}

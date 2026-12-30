@@ -32,7 +32,7 @@ function shuffle(arr) {
   return out;
 }
 
-export function createPosterGames({ joyoCount, root, stageEl, data, audio, host, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
+export function createPosterGames(host, { joyoCount, root, stageEl, data, audio, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
   // Full modal overlay (used for Launcher, Radical Forge, Compound Chain, Sound Detective, Summary)
   const modal = document.createElement('div');
   modal.className = 'kp-game-modal is-hidden';

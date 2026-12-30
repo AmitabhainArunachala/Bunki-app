@@ -1,0 +1,8 @@
+{
+  "row": "E03",
+  "surface": "The Wall in a page where Bunki is not.",
+  "data": "The app's kanji file, on a stand-in host with the port's names and no other.",
+  "action": "Nothing changes for a learner. The Wall needs nothing of Bunki but its port.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/E03.mjs"
+}

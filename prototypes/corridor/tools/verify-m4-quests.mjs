@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { liftCorridor } from './srs-hooks-corridor-layer.mjs';
 import { loadForPage } from '../modules/host.mjs';
+import { courseUnitFoot, courseUnitScore } from '../modules/kanji-doors.mjs';
 import { load } from './verify-journey-record.mjs';
 import { activeDay, closeGateDuring, journeyRows, lifecycleOn, NOT_PUBLISHED } from './verify-m4-goal-bridge.mjs';
 
@@ -134,7 +135,7 @@ function page(m, day, { source = current?.source ?? SOURCE, names = [...BASE, ..
   const toasts = [], returns = [], archive = { fail: false, passages: [] };
   const S = { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null };
   const context = vm.createContext({
-    loadForPage, pageLoads: new globalThis.AbortController(),
+    courseUnitFoot, courseUnitScore, loadForPage, pageLoads: new globalThis.AbortController(),
     console: { ...console, warn() {} },
     crypto: { randomUUID: () => `session-${++serial}` },
     S, recordEpoch: 1, personalHost: null, placesLayout: () => false, srsCore: { refusalWords: () => null }, recordApp: null,

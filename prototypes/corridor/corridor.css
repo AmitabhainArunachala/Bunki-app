@@ -7622,6 +7622,25 @@ body.zen .anki-counts .c-due { color: #9fd59c; }
 .anki-undo-slot .review-undo .en-sub {
   display: none;
 }
+/* on a phone the undo button reaches into the middle of this line, so the numbers, and the clock of a timed sitting,
+   stand beside the way out */
+@media (max-width: 640px) {
+  .anki-counts {
+    left: auto;
+    right: calc(62px + env(safe-area-inset-right));
+    margin: 0;
+  }
+  body.zen .focus-hud:not(.done) {
+    justify-content: flex-end;
+    padding-right: calc(88px + env(safe-area-inset-right));
+  }
+}
+@media (max-width: 359px) {
+  .anki-undo-slot .review-undo {
+    max-width: 104px;
+    line-height: 1.15;
+  }
+}
 /* on the dark room's ground, not the card's paper. :not(#\#) outranks the shared slip of tighten.css */
 body.zen #app > main > .review-step { color: var(--zen-text); }
 body.zen #app .anki-undo-slot .review-undo:not(#\#):not(#\#) {

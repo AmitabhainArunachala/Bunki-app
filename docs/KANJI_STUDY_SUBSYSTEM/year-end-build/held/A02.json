@@ -1,0 +1,8 @@
+{
+  "row": "A02",
+  "surface": "The same address, while the learner goes on from it.",
+  "data": "None. The address in the bar names the Wall or the tab the learner is at.",
+  "action": "Reload: the same place stands again. Back from a kanji's page leads to the Wall. Whoever has left the Wall and gone to another tab stays there after a reload.",
+  "record": "Nothing is written, neither in the study record nor in any other store: only the address changes.",
+  "test": "tools/kanji-address.test.mjs and scripts/prototype/kanji-checks/A02.mjs"
+}

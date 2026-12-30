@@ -999,6 +999,13 @@ function needsKanjiLookup(record, deps) {
   return !record || !!(record.wallUnlocked && !record.m && !record.on?.length && !record.kun?.length);
 }
 
+/** Whether another kanji has a page with something on it. A few have a record that knows only their shape. */
+function hasKanjiPage(deps, ch) {
+  if (typeof deps.kanjiEntryRecord !== 'function') return true;
+  const record = deps.kanjiEntryRecord(ch);
+  return !!(record && (record.on?.length || record.kun?.length || record.st));
+}
+
 /**
  * Render the canonical 4-layer KanjiSheet into `sheet` for `node` (`{ t: 'kanji', id }`).
  * All host state, data tables, and navigation callbacks arrive via `deps` (0 cycles!).
@@ -1376,7 +1383,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
         ),
       );
       fullDoor.append(
-        ksEl(doc, 'span', 'kj-stroke-text', ksTx(deps, '書き取り室で練習', 'Practice writing')),
+        ksEl(doc, 'span', 'kj-stroke-text', ksTx(deps, '筆順を見る', 'See the stroke order')),
         ksEl(
           doc,
           'span',
@@ -1449,9 +1456,9 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     for (const v of variants) {
       const target = v.to;
       if (!target || target === k.c) continue;
-      const badge = ksEl(doc, 'button', 'kj-variant-badge');
-      badge.type = 'button';
-      badge.dataset.variantTarget = target;
+      // a form without a page of its own is named here and is nothing to press
+      const opens = hasKanjiPage(deps, target);
+      const badge = ksEl(doc, opens ? 'button' : 'span', opens ? 'kj-variant-badge' : 'kj-variant-name');
       const g = ksEl(doc, 'span', 'kj-tile-glyph', target);
       g.lang = 'ja';
       // the relation names are DIRECTED_VARIANT_RELATIONS' own
@@ -1471,8 +1478,12 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
           ? ksTx(deps, `${delta}画多い`, `${delta} more ${delta === 1 ? 'stroke' : 'strokes'}`)
           : ksTx(deps, `${delta}画少ない`, `${delta} fewer ${delta === 1 ? 'stroke' : 'strokes'}`)
         : '';
-      badge.append(g, ksEl(doc, 'span', 'kj-variant-label', [relLabel, strokesApart].filter(Boolean).join(' · ')));
-      badge.addEventListener('click', () => deps.go?.({ t: 'kanji', id: target, from: node?.from }, { invoker: badge }));
+      badge.append(g, ' ', ksEl(doc, 'span', 'kj-variant-label', [relLabel, strokesApart].filter(Boolean).join(' · ')));
+      if (opens) {
+        badge.type = 'button';
+        badge.dataset.variantTarget = target;
+        badge.addEventListener('click', () => deps.go?.({ t: 'kanji', id: target, from: node?.from }, { invoker: badge }));
+      }
       varRow.append(badge);
     }
     if (varRow.childElementCount) builtSec.append(varRow);
@@ -1867,6 +1878,13 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     );
     worldDoor.id = 'kanji-world-door';
     doors.append(worldDoor);
+  }
+  if (deps.seeOnWall) {
+    const wallDoor = ksEl(doc, 'button', 'chip', ksTx(deps, '漢字一覧表で見る', 'See on the Wall'));
+    wallDoor.type = 'button';
+    wallDoor.id = 'kanji-wall-door';
+    wallDoor.addEventListener('click', () => deps.seeOnWall());
+    doors.append(wallDoor);
   }
   deps.renderKanjiCourseDoor?.(doors, node);
   if (doors.childElementCount) practiceSec.append(doors);

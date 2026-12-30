@@ -1,0 +1,8 @@
+{
+  "row": "L04",
+  "surface": "No screen reads it. The table docs/KANJI_STUDY_SUBSYSTEM/units/units.json and the paper beside it.",
+  "data": "The draft of 7 November 2026 at commit e65b4e532a1b40f28b483e13397aacf03671aa9f: 152 units over the 2,136 everyday kanji. Its readings and example words are left out, because nobody has checked them.",
+  "action": "Nothing changes for a learner. A later step can decide with the table in hand whether a screen teaches in this order.",
+  "record": "Nothing is written, and nothing in the study record knows these units.",
+  "test": "scripts/prototype/kanji-checks/L04.mjs, run by tools/kanji-rungs-1.test.mjs to -3 inside the required check"
+}

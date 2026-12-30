@@ -349,6 +349,7 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     getRadInfo: () => ({ 67: { c: '文', name: 'ぶん' }, 85: { c: '水' }, 120: { c: '糸' } }),
     getWordsForKanji: () => [],
     lightStarInFsrs: (...args) => writes.push(args),
+    sky: () => window.__SKY__,
   };
   const wall = await mountKanjiPoster(host),
     root = document.body.children[0];

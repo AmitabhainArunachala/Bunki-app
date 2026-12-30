@@ -5,9 +5,11 @@ import { wordKanjiContext } from '../corridor.js';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 import { owns } from './host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
-import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
+import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, pageLightDoor, toSources } from '../corridor.js';
+import { openWall } from './kanji-doors.mjs';
+import { kankenList } from './kanji-levels.mjs';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceExpression, sentencePartNote, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
@@ -768,6 +770,17 @@ function kanjiReference(id) {
   };
 }
 
+/** Current official reference is separate from a learner's preserved saved answer. */
+function currentJoyoKunNote(id, tag = 'p', className = 'fine') {
+  if (!retainedKanjiRecord(id)) return null;
+  const readings = kanjiReference(id)?.joyoKun;
+  if (!readings) return null;
+  const note = el(tag, className, tx('常用漢字表（2010年）の訓読み', 'Jōyō kun readings (2010 table)') +
+    ' — ' + (readings.join('・') || '—'));
+  note.dataset.currentJoyoKun = id;
+  return note;
+}
+
 function joyoOnNote(id, shown, tag = 'p', className = 'fine') {
   const current = kanjiReference(id);
   if (!current?.joyoOn) return null;
@@ -901,6 +914,86 @@ function kankenLevels() {
     return Number(m[2]) * 2 + (m[1] ? 1 : 0);
   };
   return [...seen].sort((a, b) => order(b) - order(a));
+}
+
+/** The kanji that the lessons' table names outside the twelve levels, or between two of them. */
+const KDX_OUTSIDE = '配当外';
+/* 漢検 — by Kanji Kentei level, the graded ladder the data already carries
+ * (operator, 2026-09-17: "by grade search"). 10級 is the first school year;
+ * 1級 the summit. */
+function renderKdxLevel(main, opening = null) {
+  main.append(withEn(el('p', 'eyebrow', '漢検'), 'by Kanji Kentei level — grade 10 first, grade 1 last', 'en-inline'));
+  // opening: the learner's level's grade, shown until he presses a grade himself (which also keeps this lens)
+  const shown = opening || S.kdx.kk;
+  const row = el('div', 'kdx-row');
+  // the exam's twelve levels, then one button that is no level: the kanji which that list does not know
+  const levels = kankenList(D.wall)?.levels ?? kankenLevels().filter((name) => /^準?\d+級$/u.test(name));
+  for (const lv of [...levels, KDX_OUTSIDE]) {
+    const on = shown === lv;
+    const b = el('button', on ? 'kdx-chip on-list' : 'kdx-chip', tx(lv, kankenGradeLabel(lv)));
+    b.type = 'button';
+    b.dataset.kdxKk = lv;
+    b.setAttribute('aria-pressed', String(on));
+    b.addEventListener('click', () => {
+      S.kdx.mode = 'level';
+      S.kdx.kk = on ? null : lv;
+      render();
+      window.scrollTo(0, 0);
+    });
+    row.append(b);
+  }
+  main.append(row);
+  if (!shown) return;
+  const hits = el('div');
+  hits.id = 'kdx-level-hits';
+  main.append(hits);
+  kdxLevelHits(hits, shown);
+}
+
+/** The level under each kanji that was found, by the same list. When it is not there yet it is asked for once, and the
+ * levels are written under the kanji that stand; a list that cannot be had is not asked for again by the next grid. */
+let kdxListMissing = false;
+function kdxLevelsUnder(grid) {
+  const list = kankenList(D.wall);
+  if (list) {
+    for (const b of grid.children) {
+      const level = list.levelOf(b.dataset.kdxHit);
+      if (level) b.dataset.level = level;
+    }
+  } else if (!kdxListMissing) void ensureCanonicalSheetData().catch(() => null).then(() => {
+    kdxListMissing = !kankenList(D.wall);
+    if (grid.isConnected && !kdxListMissing) kdxLevelsUnder(grid);
+  });
+}
+
+/** The kanji of one level that have a page here, by the Wall's list of the levels (kanji-levels.mjs). The list comes in a
+ * file of its own; until it is there no number is given, and when it cannot be had (`missing`) nothing asks by itself. */
+function kdxLevelHits(hits, shown, missing = false) {
+  const list = kankenList(D.wall);
+  if (list) {
+    const outside = shown === KDX_OUTSIDE;
+    const chars = (outside ? Object.keys(D.kanji).filter((c) => D.kanji[c].kk && !list.has(c))
+      : list.kanjiOf(shown).filter((c) => D.kanji[c]))
+      .sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
+    hits.replaceChildren();
+    renderKdxGrid(hits, chars, 400, `kk:${shown}`, { paged: !outside, mark: (b) => { b.dataset.kk = shown; } });
+    return;
+  }
+  const line = el('p', 'sem-empty', missing ? tx('級の一覧を読み込めなかった。', 'The list of levels could not be loaded.')
+    : tx('級の一覧を読み込み中。', 'Loading the list of levels.'));
+  line.setAttribute('role', 'status');
+  hits.replaceChildren(line);
+  if (missing) {
+    const retry = biLabel('button', 'chip', '再試行', 'Try again');
+    retry.type = 'button';
+    retry.id = 'kdx-level-retry';
+    retry.addEventListener('click', () => kdxLevelHits(hits, shown));
+    hits.append(retry);
+    return;
+  }
+  void ensureCanonicalSheetData().catch(() => null).then(() => {
+    if (hits.isConnected) kdxLevelHits(hits, shown, !kankenList(D.wall));
+  });
 }
 
 function kkldNumberGlyphs(ed, number) {
@@ -3082,6 +3175,9 @@ function renderKanjiNode(sheet, node) {
     kanjiWorldEligible,
     openKanjiWorldEncounter,
     renderKanjiCourseDoor,
+    // the way to this kanji on the Wall: only where there is a Wall, and for a kanji that stands on it
+    seeOnWall: !window.__CORRIDOR_BUNDLE__ && (D.wallChars?.size ? D.wallChars.has(node.id) || kkldOf(node.id) : D.kanji[node.id]?.kk)
+      ? () => openWall({ at: node.id, back: '#kanji-wall-door' }) : null,
     renderStudyFold,
     kkldOf,
     kkldLine,
@@ -3441,6 +3537,129 @@ async function animcjkGlyphFor(ch) {
   }
 }
 
+/* ------------------------------------------------- 書の間 · the living ink
+ * The stroke page's hero: the kanji WRITTEN in real fluid ink by the same
+ * D2Q9 lattice engine that made the design renders (corridor-ink.js — the
+ * canonical home of the physics). The ink follows the public ten-world
+ * canon; the historical 殻 pigment remains loadable for saved state.
+ * The sheet's paper is grown
+ * by the same painters as the app ground. The engine mounts when the page
+ * opens and stops when it leaves; reduced motion gets a hand-painted still;
+ * no GPU at all keeps the SVG diagram alone. */
+const INK_WORLDS = {
+  // 藍 ベロ藍 — Prussian blue, TUNED against ink-hoku-berlin.png (mean Δ ≤ 6/255)
+  hokusai: {
+    pal: { mode: 0, low: [0.33, 0.43, 0.6], high: [0.08, 0.17, 0.35], sheen: [0.05, 0.06, 0.08] },
+    wetScale: 1.0,
+    still: '#1f3766',
+  },
+  // 墨 — the canon, stroke-art-v5's exact numbers
+  sumi: {
+    pal: {
+      mode: 0,
+      low: [0.512, 0.448, 0.352],
+      high: [0.16, 0.16, 0.24],
+      sheen: [0.05, 0.055, 0.06],
+    },
+    wetScale: 1.0,
+    still: '#1c1913',
+  },
+  // 朱 — shrine vermilion, verbatim from stroke-art-iro
+  shu: {
+    pal: { mode: 0, low: [0.95, 0.52, 0.38], high: [0.62, 0.14, 0.1], sheen: [0.06, 0.05, 0.05] },
+    wetScale: 1.0,
+    still: '#a8281e',
+  },
+  // 赤 赤富士の錆 — rust, TUNED against ink-hoku-akafuji.png (mean Δ ≤ 4/255)
+  akafuji: {
+    pal: { mode: 0, low: [0.76, 0.44, 0.3], high: [0.55, 0.18, 0.09], sheen: [0.055, 0.05, 0.045] },
+    wetScale: 1.0,
+    still: '#8c351f',
+  },
+  // 柿 焦茶 — the iro card verbatim
+  iwa: {
+    pal: { mode: 0, low: [0.7, 0.52, 0.38], high: [0.3, 0.16, 0.08], sheen: [0.05, 0.045, 0.04] },
+    wetScale: 1.0,
+    still: '#3e2410',
+  },
+  // 漆 胡粉 — the iro card verbatim (additive shell-white)
+  rokusho: {
+    pal: {
+      mode: 1,
+      low: [0.3, 0.28, 0.25],
+      high: [0.94, 0.91, 0.85],
+      sheen: [0.14, 0.13, 0.12],
+      spark: [1.0, 0.98, 0.92],
+      metal: 0.25,
+    },
+    wetScale: 0.9,
+    still: '#efe9dc',
+  },
+  // 金 金泥 — the canon, kept no matter what
+  yoru: {
+    pal: {
+      mode: 1,
+      low: [0.42, 0.3, 0.1],
+      high: [1.0, 0.83, 0.45],
+      sheen: [0.1, 0.12, 0.2],
+      spark: [1.0, 0.9, 0.6],
+      metal: 1,
+    },
+    wetScale: 0.85,
+    still: '#d9b25f',
+  },
+  // 浪 波の泡 — spindrift, TUNED against ink-hoku-nami.png (light end exact)
+  nami: {
+    pal: {
+      mode: 1,
+      low: [0.5, 0.58, 0.66],
+      high: [0.9, 0.94, 0.97],
+      sheen: [0.1, 0.12, 0.16],
+      spark: [0.95, 1.0, 1.0],
+      metal: 0.35,
+    },
+    wetScale: 0.9,
+    still: '#eae6d8',
+  },
+  // 板 — canonical keyblock sumi on print cream
+  keyblock: {
+    pal: {
+      mode: 0,
+      low: [0.512, 0.448, 0.352],
+      high: [0.16, 0.16, 0.24],
+      sheen: [0.05, 0.055, 0.06],
+    },
+    wetScale: 1.0,
+    still: '#26221c',
+  },
+  // 雷 — canonical gold carried onto 山下白雨's storm paper
+  hakuu: {
+    pal: {
+      mode: 1,
+      low: [0.42, 0.3, 0.1],
+      high: [1.0, 0.83, 0.45],
+      sheen: [0.1, 0.12, 0.2],
+      spark: [1.0, 0.9, 0.6],
+      metal: 1,
+    },
+    wetScale: 0.85,
+    still: '#d9a93f',
+  },
+  // 殻 燐光 — phosphor, TUNED against ink-cyber-ghost.png (light end exact)
+  kaku: {
+    pal: {
+      mode: 1,
+      low: [0.12, 0.52, 0.42],
+      high: [0.36, 1.0, 0.82],
+      sheen: [0.08, 0.14, 0.12],
+      spark: [0.6, 1.0, 0.85],
+      metal: 0.6,
+    },
+    wetScale: 0.9,
+    still: '#50f0c3',
+  },
+};
+
 function inkSpecFor(INK, strokes) {
   const world = THEME_UI[themeIx()];
   const iw = INK_WORLDS[world.id] || INK_WORLDS.sumi;
@@ -3667,4 +3886,4 @@ function worldName(t) {
   }[t.id]);
 }
 
-export { _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };
+export { kdxLevelsUnder, renderKdxLevel, _kdxNorm, GRAMMARS, sentenceDraftInputMatches, sentenceDraftStatus, sentenceDraftCopyButton, beyondJoyo, storySeries, livingWords, cardVersion, nearStories, storyLevel, storyTopicKey, storyTopic, storyBlock, storyAccent, storyPictureSource, storyHeroKanji, storyPicture, storyKicker, storyVersions, storyYourWords, storyInstrument, storyLede, storyDate, paintTok, kanjiSlipReading, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseTeachingHelp, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseEntryNode, kanjiCourseRunKind, kanjiRoomEntry, kanjiChooseRoom, kanjiEnterCourseDoor, openKanjiRooms, renderKanjiRoomChooser, kanjiQuestStructural, kanjiQuestSeed, kanjiQuestSentences, kanjiQuestQuote, kanjiQuestStale, kanjiQuestLine, kanjiQuestLines, kanjiQuestBinding, kanjiQuestBound, kanjiQuestWordsDone, kanjiQuestRunStarted, kanjiQuestSettle, kanjiQuestSelfCheck, kanjiQuestRedraw, kanjiQuestAct, kanjiQuestCreate, kanjiQuestEnd, kanjiQuestClear, kanjiQuestOpen, kanjiQuestStage, kanjiQuestPool, kanjiQuestRender, kanjiQuestSummary, sentenceKept, kanjiFactsState, kanjiFacts, kanjiReferenceView, kanjiFactsStatus, kanjiReference, joyoOnNote, kanjiFinderUniverse, kanjiEntryRecord, strokeRoomRecord, kdxGridShown, kdxGlyphName, kdxPartHits, classicalRadicalHits, kdxRadicalResults, kdxFrequencyHits, kdxLoadFailed, kankenLevels, kkldNumberGlyphs, kkldNeighbours, kkldOf, kkldLine, kdxTextResults, renderKdxDraw, kdxDrawResults, recognizeKanji, wwSaveTrail, wwPush, wwKanjiOf, wwParts, wwWord, wwMine, wwDueToday, wwDefault, wwPassageIndex, wwSentences, wwPassages, wwKanjiPassage, wwGrammarFor, wwExcerpt, wwOpenPassage, wwKanjiCap, wwPartName, wwPartCap, wwModel, wwLearn, wwInkLabel, wwReadingChoices, wwSlipNode, wwValid, wwRecentre, renderParticleNode, renderGrammarNode, renderSentenceNode, sentenceDoor, sentencePracticeError, sentenceSource, _strokeOf, _componentsOf, _allSub, mainParts, componentLabel, renderKanjiClassifications, kanjiFamilyLiveVisit, kanjiFamilyHelpRow, kanjiFamilyAuthorize, kanjiFamilyHasExampleOrigin, activateKanjiFamily, kanjiFamilyControlId, kanjiFamilyStatus, kanjiFamilyRefusal, kanjiFamilyCourseExpectation, renderKanjiFamilyDisclosure, kanjiFamilyCitations, activateKanjiStructure, renderKanjiNode, strokeStart, strokeThumb, strokeDoor, paintStrokes, strokeControl, strokeReadingRow, strokeAwakeField, strokeReadingField, strokeClassificationLine, strokeReferenceStatus, strokeClassicReadings, strokeReadingsStatus, strokeMissing, animcjkGlyphFor, inkSpecFor, inkStrokeMs, inkCeremony, renderRadicalNode, renderIdiomNode, heroOf, storyHeroOnScreen, storyHeroArriving, nameStoryHero, clearStoryHero, worldPickerEsc, worldName };

@@ -1,0 +1,8 @@
+{
+  "row": "W03",
+  "surface": "No screen. Every file and address that the Wall loads.",
+  "data": "The lists `files` and `shared` in docs/KANJI_STUDY_SUBSYSTEM/boundary.json.",
+  "action": "Nothing changes for a learner.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/W03.mjs"
+}

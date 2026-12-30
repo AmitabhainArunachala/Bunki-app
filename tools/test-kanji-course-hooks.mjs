@@ -17,6 +17,7 @@ import { URL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createCaller } from '../prototypes/corridor/review-caller.mjs';
+import { courseUnitFoot, courseUnitScore } from '../prototypes/corridor/modules/kanji-doors.mjs';
 import * as core from '../prototypes/corridor/modules/srs-days.mjs';
 import * as fsrsApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
@@ -201,6 +202,7 @@ function harness({ learner = record() } = {}) {
   });
   Object.assign(context, {
     el: (tag, cls, text) => new Element(tag, cls, text),
+    ...{ courseUnitFoot, courseUnitScore },
     biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en),
     tx: (_ja, en) => en,
     document: {

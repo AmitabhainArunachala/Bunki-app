@@ -130,11 +130,16 @@ test('E3 real expectation functions preserve raw kun and affixes while completin
   );
   const good = focused(p);
   assert.equal(validateHfix2cFocused(good, p), true);
+  const printed = onTheCard(p.canonical).kun;
+  assert.deepEqual(printed, ['い.きる', 'う.まれる', 'う.む', 'なま', 'な.る', '-う']);
   for (const wrong of [
-    p.canonical.kun.filter((reading) => reading !== 'う.む'),
-    p.canonical.kun.map((reading) => (reading === 'う.まれる' ? 'うま.れる' : reading)),
-    [...p.canonical.kun, p.canonical.kun[0]],
-    p.canonical.kun.filter((reading) => reading !== 'なま-'),
+    printed.filter((reading) => reading !== 'う.む'),
+    printed.map((reading) => (reading === 'う.まれる' ? 'うま.れる' : reading)),
+    [...printed, printed[0]],
+    // a card that prints なま- beside なま, one that prints neither, and one that prints the hyphen for the reading
+    p.canonical.kun,
+    printed.filter((reading) => reading !== 'なま'),
+    printed.map((reading) => (reading === 'なま' ? 'なま-' : reading)),
   ]) {
     const bad = structuredClone(good);
     const observed = bad.rows.find((row) => row.name === HFIX2C.transition).observed;
@@ -289,6 +294,11 @@ test('E3 native missing-reading control removes both completion inputs without d
   assert.deepEqual(input.kanjiReadings[0][2], ['う.まれる', 'うま.れる', 'う.まれ', 'うまれ']);
 });
 
+/** What the card prints of a record of these stand-ins: each reading once, and なま, not なま- beside it. */
+const onTheCard = (record) => ({
+  ...record,
+  kun: [...new Set(record.kun)].filter((reading) => reading !== 'なま-'),
+});
 function snapshot(record, state) {
   return {
     state,
@@ -354,7 +364,7 @@ function focused(p) {
   };
   value.rows.find(
     (row) => row.name === '生/390/complete: actual merged canonical readings',
-  ).observed = { observed: snapshot(p.canonical, 'complete'), unchanged: true };
+  ).observed = { observed: snapshot(onTheCard(p.canonical), 'complete'), unchanged: true };
   const roots = Object.fromEntries(
     HFIX2C.protectedRoots.map((key) => [key, key === 'taken' ? [{ t: 'kanji', id: '生' }] : {}]),
   );
@@ -377,15 +387,15 @@ function focused(p) {
       status: 200,
     },
     pending: snapshot(
-      {
+      onTheCard({
         ...p.canonical,
         on: p.canonical.lessonOn,
         kun: p.canonical.lessonKun,
         officialReadings: [],
-      },
+      }),
       'pending',
     ),
-    complete: snapshot(p.canonical, 'complete'),
+    complete: snapshot(onTheCard(p.canonical), 'complete'),
     afterReleaseActions:
       'wait for public completion, observe; no click, reload, navigation or app helper',
   };

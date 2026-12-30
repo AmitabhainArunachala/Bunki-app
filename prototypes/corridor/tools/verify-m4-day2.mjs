@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import * as layer from './srs-hooks-corridor-layer.mjs';
+import { courseUnitFoot, courseUnitScore } from '../modules/kanji-doors.mjs';
 import { load, openApp } from './verify-journey-record.mjs';
 import { DUE, DAY, store } from './verify-journey-corridor.mjs';
 
@@ -105,6 +106,7 @@ async function page(env, modules, { controller, storage, time }) {
   const toasts = [];
   Object.assign(ctx.S, { view: 'lessons', stack: [], navigationReturns: [], kanjiCourse: null, lessonsDone: {}, lessonRun: null });
   Object.assign(ctx, {
+    courseUnitFoot, courseUnitScore,
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, en),
     document: { getElementById: (id) => all(main).find((e) => e.id === id) || null },

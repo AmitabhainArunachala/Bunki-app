@@ -1,0 +1,8 @@
+{
+  "row": "E01",
+  "surface": "No screen. The way into the kanji module: `mountKanji({ root, host })` in prototypes/corridor/poster/kanji-entry.mjs.",
+  "data": "None. The Wall stands in the `root` it is given and asks the `host` for everything else.",
+  "action": "Nothing changes for a learner. Bunki starts the Wall through this one file.",
+  "record": "Nothing is written.",
+  "test": "scripts/prototype/kanji-checks/E01.mjs, tools/level-window.test.mjs and scripts/ci/chart-still-gate.node.mjs"
+}

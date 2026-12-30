@@ -15,6 +15,8 @@ that one of the run's changes holds.
 2. [SURFACES.md](SURFACES.md) shows where those things already live, what each action does and which builds contain it.
 3. [ASSESSMENT_AND_REFERENCES.md](ASSESSMENT_AND_REFERENCES.md) maps official Kanken, JLPT and Japanese school expectations and compares dedicated products.
 4. [MASTERY_AND_BUILD.md](MASTERY_AND_BUILD.md) gives the exercise inventory and the contracts for connecting new work to the app.
+5. [BOUNDARY.md](BOUNDARY.md) says which files are the kanji module, what they may borrow from the app, and through which methods the two speak to each other.
+6. [units/README.md](units/README.md) is about a table of 152 units over the everyday kanji, a draft that no screen reads yet.
 
 ## The experience to build toward
 

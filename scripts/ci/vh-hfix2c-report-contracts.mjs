@@ -155,6 +155,18 @@ function common(p) {
   assert.equal(p.identity.artifactSha256, p.artifactSha256);
   for (const key of Object.keys(sourcePaths)) sha(p.sources[key]);
 }
+/** The forms of one reading that the card prints as one: なま and なま- are read the same, and the hyphen only says that a
+ * word stands beside them. The form without a hyphen is the one that is printed. */
+const bare = (reading) => reading.replace(/[-‐－]/gu, '');
+const formsOf = (reading, readings) => readings.filter((other) => bare(other) === bare(reading));
+const printed = (readings) => [
+  ...new Set(
+    readings.map((reading) => {
+      const forms = formsOf(reading, readings);
+      return forms.includes(bare(reading)) ? bare(reading) : forms[0];
+    }),
+  ),
+];
 function review(snapshot, record, state) {
   assert.equal(snapshot.state, state);
   assert.equal(snapshot.overflow, 0);
@@ -162,24 +174,26 @@ function review(snapshot, record, state) {
     snapshot.lines,
     ['on', 'kun'].map((key, index) => ({
       label: index ? 'Kun readings · ' : 'On readings · ',
-      readings: record[key],
+      readings: printed(record[key]),
     })),
     'Reading lines',
   );
   exact(
     snapshot.readings,
-    [...record.on, ...record.kun].map((reading) => {
-      const lesson = [...record.lessonOn, ...record.lessonKun].includes(reading);
-      return {
-        reading,
-        text:
-          reading +
-          (lesson ? ' (lesson)' : '') +
-          (record.officialReadings.includes(reading) ? '*' : ''),
-        lesson,
-      };
-    }),
-    'Exact canonical readings',
+    ['on', 'kun'].flatMap((key) =>
+      printed(record[key]).map((reading) => {
+        const marked = (marks) =>
+          formsOf(reading, record[key]).some((form) => marks.includes(form));
+        const lesson = marked([...record.lessonOn, ...record.lessonKun]);
+        return {
+          reading,
+          text:
+            reading + (lesson ? ' (lesson)' : '') + (marked(record.officialReadings) ? '*' : ''),
+          lesson,
+        };
+      }),
+    ),
+    'Exact canonical readings, each printed once',
   );
   assert(snapshot.text.includes('On readings') && snapshot.text.includes('Kun readings'));
   if (state === 'pending') assert(snapshot.text.includes('Loading the complete reading set'));

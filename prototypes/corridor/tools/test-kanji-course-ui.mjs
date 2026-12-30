@@ -16,6 +16,7 @@ import vm from 'node:vm';
 import { createCaller } from '../review-caller.mjs';
 import * as srsCoreModule from '../modules/srs-days.mjs';
 import { shownAttribution } from '../modules/article-source.mjs';
+import { courseUnitFoot, courseUnitScore } from '../modules/kanji-doors.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -104,6 +105,7 @@ function harness({ language = 'en' } = {}) {
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, language === 'ja' ? ja : en),
     tx: (ja, en) => language === 'ja' ? ja : en,
     document: { getElementById: id => descend(main).find(element => element.id === id) || null },
+    courseUnitFoot, courseUnitScore,
     recordReady: epoch => epoch === context.recordEpoch,
     preserveVisibleDrafts: () => true,
     keepNavigationReturn: destination => {
