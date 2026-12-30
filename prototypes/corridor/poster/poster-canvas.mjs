@@ -1264,7 +1264,19 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
   });
 
+  // What a tap opens can stand under the finger as it lifts, and a browser sends the click of the tap only then: one tap on
+  // 受 also pressed "+ Start Review". Such a click goes to the sheet, which is what was tapped.
+  let tapDone = false;
+  canvas.addEventListener('touchend', (e) => {
+    const { clientX, clientY } = e.changedTouches[0];
+    if (!tapDone || !e.cancelable || document.elementFromPoint(clientX, clientY) === canvas) return;
+    e.preventDefault();
+    // as a press beside a field does: the field gives up the keyboard, and open lists hear a click outside
+    if (document.activeElement?.matches('input, textarea')) document.activeElement.blur();
+    canvas.click();
+  }, { passive: false });
   const endPointer = (e) => {
+    tapDone = false;
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
     canvas.classList.remove('is-grabbing');
@@ -1274,6 +1286,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     pinchDist = 0;
     if (!d || d.moved > (e.pointerType === 'touch' ? 10 : 4) || e.type === 'pointercancel') return;
     if (elevatedMode || elevProg > 0) {
+      tapDone = true;
       if (elevatedMode && elevProg === 1) {
         const row = hitTestElevated(d.x0, d.y0);
         if (row) chooseLift(row);
@@ -1282,6 +1295,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       return;
     }
     const hit = hitTest(d.x0, d.y0);
+    tapDone = !!hit;
     if (hit?.kind === 'tile') {
       if (huntHandler) {
         huntHandler(hit.tile.char);
