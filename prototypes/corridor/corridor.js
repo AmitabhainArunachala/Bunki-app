@@ -46681,10 +46681,10 @@ function render() {
   // The gate on every bar (frame, 2026-11-10; John: the first screen's torii is "the TOORI, and portal to the menu and
   // navigation the whole app"; "the whole top is quite crowded"): in the current layout with the tabs the bar holds Back,
   // the gate, search and the language (and the article's Save). The look lives in the gate's menu, and the Learn and Today
-  // doors stand aside while the tabs that say them show.
+  // doors stand aside when their tabs show or will.
   const gated = gateFrame();
   if (gated) chrome.append(barGate('bar-gate'));
-  const tabDoors = barDoors && !primaryTabsShown();
+  const tabDoors = barDoors && !primaryTabsShown(true);
   if (gated && S.view !== 'search') chrome.append(chromeSearch());
   if (gated && barDoors) chrome.append(langSwitch());
   // the world seal, then EN | 日本語 — two visible states, the active one lit. The preferences
