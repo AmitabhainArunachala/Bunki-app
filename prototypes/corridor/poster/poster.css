@@ -142,10 +142,14 @@
 }
 
 /* Over a page of Bunki the Wall also covers what that page keeps at its foot (an article's 層 seal and its listening bar).
- * The tabs, the menu and the pages that open out of the Wall stand higher still. */
+ * The tabs, the menu and the pages that open out of the Wall stand higher still. It ends under the upper edge of the tabs,
+ * whatever their height is, so that no line of the page shows between them. */
 html[data-poster-open='1'] body:not([data-view='drift']) #bunki-poster-root {
   z-index: 46;
+  bottom: calc(var(--primary-tabs-height, 60px) - 1px);
 }
+/* From 900 px up a page's head prints the sign of the look, above everything. The Wall covers that head. */
+html[data-poster-open='1'] body:not([data-view='drift']) #bunki-look-seal { display: none !important; }
 /* Where no tabs stand (over a card in a review) it covers the whole phone: nothing of the card can be pressed under it. */
 html[data-poster-open='1'] body:not([data-view='drift'], .has-primary-tabs) #bunki-poster-root {
   bottom: 0;
@@ -1498,7 +1502,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-sea
 .kp-at-pcell-dots { font: 600 8px/1 sans-serif; letter-spacing: 1px; color: var(--kp-shu); }
 
 .kp-at-main {
-  flex: 1; min-height: 0; overflow-y: auto;
+  flex: 1; min-height: 0; max-width: none; overflow-y: auto;
   padding: 26px 30px;
   display: flex; flex-direction: column; align-items: center;
 }

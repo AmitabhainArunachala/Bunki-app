@@ -33,8 +33,23 @@ export function once(t, key, work) {
 
 export const git = (t, ...args) => t.run('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
+/** A clone that fetched only the newest commits does not hold the ground, and git then says of every file that it was not
+ * there. So the ground itself is asked for first. */
+const groundIsHere = (t) =>
+  once(t, 'the ground is here', () => {
+    try {
+      git(t, 'cat-file', '-e', `${GROUND}^{commit}`);
+      return true;
+    } catch {
+      throw new Error(
+        `this clone does not hold ${GROUND.slice(0, 9)}, where the run began: git fetch --unshallow origin`,
+      );
+    }
+  });
+
 /** A file as it was at the ground, or null when it was not there. */
 export const atGround = (t, path) =>
+  groundIsHere(t) &&
   once(t, `ground ${path}`, () => {
     try {
       return git(t, 'show', `${GROUND}:${path}`);
@@ -105,9 +120,9 @@ const literal = (node) =>
       : null;
 
 /** What a file brings in: { spec, target, late, line }. `target` is the path from the top of the repository, or null for
- * an address that is worked out while the app runs and cannot be read here. */
-export const importsOf = (t, path) =>
-  once(t, `imports ${path}`, () => {
+ * an address that is worked out while the app runs and cannot be read here. `text` is the file as it was at the ground. */
+export const importsOf = (t, path, text = null) =>
+  once(t, `imports ${path} ${text === null ? '' : 'ground'}`, () => {
     const found = [];
     const add = (node, spec, late) =>
       found.push({
@@ -121,7 +136,7 @@ export const importsOf = (t, path) =>
         late,
         line: node.loc.start.line,
       });
-    walk(treeOf(t, path), (node) => {
+    walk(text === null ? treeOf(t, path) : tree(text), (node) => {
       if (/^(?:Import|ExportNamed|ExportAll)Declaration$/u.test(node.type) && node.source)
         add(node, node.source.value, false);
       if (node.type === 'ImportExpression') add(node, literal(node.source), true);

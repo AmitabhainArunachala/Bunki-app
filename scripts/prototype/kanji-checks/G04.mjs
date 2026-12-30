@@ -6,8 +6,9 @@
  *
  *   node scripts/prototype/kanji-checks/G04.mjs <number of the pull request>
  *
- * It prints what stands in the way and exits 1 while something does. It then also names two things the coordinator reads
- * and this row does not ask for: the "ready to show" jobs, and findings on the pull request that nobody has answered.
+ * It prints what stands in the way and exits 1 while something does. It then also names what the coordinator reads and this
+ * row does not ask for: the "ready to show" jobs, findings on the pull request that nobody has answered, and who edited
+ * the checks. The last because no test sees a check that one change weakens and the next one then passes.
  * A change from another branch that touches the kanji files is named and not judged.
  * How it could be true for nothing: with no landed change the row is false; a robot that read an older commit does not
  * count, because the commit it names is compared with the head. */
@@ -104,6 +105,36 @@ export function judgeLanding(t, number) {
   return { ok: !problems.length, number, head, app, problems, beside };
 }
 
+const CHECKS = 'scripts/prototype/kanji-checks';
+/** Which files of the scoreboard a pull request edits, and for each row it wins who edited that row's check before it. */
+function whoEditedTheChecks(t, number) {
+  const files = pages(t, `{repo}/pulls/${number}/files`);
+  const before = (path) => {
+    const [last] = t.gh(`{repo}/commits?sha=next&path=${path}&per_page=1`);
+    if (!last) return 'by this change itself, which brings it in';
+    const pulls = t.gh(`{repo}/commits/${last.sha}/pulls`).map((one) => `#${one.number}`);
+    return `in ${[last.sha.slice(0, 9), ...pulls].join(', ')}`;
+  };
+  const edited = files
+    .filter((one) =>
+      [`${CHECKS}/`, 'scripts/prototype/kanji-scoreboard.mjs', 'tools/kanji-rungs-'].some((path) =>
+        one.filename.startsWith(path),
+      ),
+    )
+    .map((one) => `${one.status} ${one.filename}`);
+  const won = files
+    .filter((one) => one.status === 'added')
+    .map((one) => /\/year-end-build\/held\/(\w+)\.json$/u.exec(one.filename)?.[1])
+    .filter(Boolean);
+  return [
+    ...(edited.length > 12 ? [`${edited.length} files of the scoreboard are edited here`] : edited),
+    ...won.map(
+      (id) => `it wins ${id}, whose check was last edited ${before(`${CHECKS}/${id}.mjs`)}`,
+    ),
+    ...(won.length ? [`the folder of all checks was last edited ${before(CHECKS)}`] : []),
+  ];
+}
+
 export const check = {
   id: 'G04',
   needs: 'github',
@@ -137,7 +168,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     );
   const { ok, head, app, problems, beside } = judgeLanding({ gh }, number);
   for (const problem of problems) console.log(`IN THE WAY  ${problem}`);
-  for (const one of beside) console.log(`ALSO        ${one}`);
+  for (const one of [...beside, ...whoEditedTheChecks({ gh }, number)])
+    console.log(`ALSO        ${one}`);
   console.log(
     `#${number} at ${head.slice(0, 9)}, ${app} commits on the app: ${ok ? 'the gate is passed' : 'not yet'}`,
   );

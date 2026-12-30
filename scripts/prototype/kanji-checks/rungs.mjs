@@ -6,8 +6,9 @@
  * check. What a row asks of GitHub cannot be asked there; that is held by the landing itself, which looks at every change
  * (`node scripts/prototype/kanji-checks/G04.mjs <number>`).
  *
- * Two things are read from the branch a change goes into, because the change itself cannot be asked for them: no paper row
- * may be taken away together with its rung, and a change that wins a rung may not touch the checks. */
+ * Two things are read from `next`, because the change itself cannot be asked for them: no paper row may be taken away
+ * together with its rung, and a change that wins a rung may not touch the checks. This needs the whole history, as some rows
+ * do. Every workflow that runs the unit tests fetches it (`fetch-depth: 0`); one that did not would be red here. */
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { before, heldRows, rowsOf, runRows } from '../kanji-scoreboard.mjs';
