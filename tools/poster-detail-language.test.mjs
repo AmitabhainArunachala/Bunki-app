@@ -72,6 +72,10 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
   const NAMES = /\b(?:JLPT|N[1-5]|SKIP|KKLD|BUNKI|Esc|Shift)\b/gu;
   const isEnglish = (text) => /[a-z]{2}/iu.test(String(text).replace(NAMES, ''));
   const tables = await import('../prototypes/corridor/poster/poster-data.mjs');
+  const speak = (lang) => {
+    document.body.classList.toggle('ui-bi', lang === 'en');
+    wall.setColorBy(wall.state.colorBy);
+  };
 
   test('every row of the Wall’s tables that names something in English names it in Japanese', () => {
     let rows = 0;
@@ -98,6 +102,90 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
             assert.ok(!isEnglish(ja), `${name} ${row.id}: ${ja}`);
           }
     assert.ok(rows > 90, `${rows}`);
+  });
+
+  test('the words around the sheet follow the app’s language, and the English comes back letter for letter', () => {
+    const places = [
+      ['[data-el="search"]', 'aria-label'],
+      ['[data-el="search"]', 'placeholder'],
+      ['[data-el="btn-smode"]', 'title'],
+      ['[data-el="btn-filter"]', 'title'],
+      ['[data-el="btn-games"]', 'title'],
+      ['[data-el="btn-fs"]', 'aria-label'],
+      ['[data-sheet="wall"]', 'text'],
+      ['[data-sheet="grouped"]', 'text'],
+      ['[data-sheet="scale"]', 'text'],
+      ['[data-sheet="scale"]', 'title'],
+      ['[data-el="lbl-order"]', 'text'],
+      ['[data-el="lbl-color"]', 'text'],
+      ['[data-el="count"]', 'text'],
+      ['[data-el="detail"]', 'aria-label'],
+      ['[data-act="open-page"]', 'text'],
+      ['[data-act="open-in-sky"]', 'text'],
+    ];
+    const read = () =>
+      places.map(([where, what]) => {
+        const node = root.querySelector(where);
+        assert.ok(node, where);
+        return what === 'text'
+          ? node.textContent
+          : what === 'title' || what === 'placeholder'
+            ? node[what] || node.getAttribute(what)
+            : node.getAttribute(what);
+      });
+    wall.close();
+    speak('en');
+    wall.open();
+    const english = read();
+    assert.equal(english[5], 'Fullscreen Wall');
+    assert.equal(english[13], 'Kanji specimen inspector');
+    wall.close();
+    document.body.classList.remove('ui-bi');
+    wall.open();
+    try {
+      for (const [at, text] of read().entries()) {
+        assert.ok(text, places[at].join(' '));
+        assert.ok(!isEnglish(text), `${places[at].join(' ')}: ${text}`);
+      }
+    } finally {
+      wall.close();
+      document.body.classList.add('ui-bi');
+      wall.open();
+    }
+    assert.deepEqual(read(), english);
+  });
+
+  test('a filter is shown in Japanese and keeps the English name that a practice mark is kept under', () => {
+    try {
+      speak('ja');
+      wall.setFilter({ type: 'kanken', value: '10級', label: 'Kanken 10 (10級)' });
+      assert.equal(root.querySelector('.kp-chip').children[0].textContent, '漢検10級');
+      assert.deepEqual(
+        wall.state.filters.map(({ label }) => label),
+        ['Kanken 10 (10級)'],
+      );
+      speak('en');
+      assert.equal(root.querySelector('.kp-chip').children[0].textContent, 'Kanken 10 (10級)');
+    } finally {
+      document.body.classList.add('ui-bi');
+      wall.clearFilters();
+    }
+    const name = wall.data.filterNameJa;
+    for (const [filter, ja] of [
+      [{ type: 'grade', value: 'g3' }, '小学3年'],
+      [{ type: 'jlpt', value: 'N2' }, 'JLPT N2（推定）'],
+      [{ type: 'strokes', value: '7' }, '7画'],
+      [{ type: 'strokes', value: '3-5' }, '3〜5画'],
+      [{ type: 'strokes', value: '<4' }, '4画未満'],
+      [{ type: 'strokes', value: '>20' }, '20画超'],
+      [{ type: 'strokes', value: 's5' }, '17画以上'],
+      [{ type: 'freq', value: 300 }, '出現頻度 上位300字'],
+      [{ type: 'srs', value: 'frontier' }, '次のおすすめ'],
+      [{ type: 'part', value: '青' }, '「青」を含む漢字'],
+      [{ type: 'text', value: 'みず', label: '"みず"' }, '「みず」'],
+      [{ type: 'skip', value: '1-5', label: 'SKIP 1-5 (⿰)' }, 'SKIP 1-5 (⿰)'],
+    ])
+      assert.equal(name(filter), ja);
   });
 
   test('in every order each group on the sheet has a Japanese heading beside its English one', () => {
