@@ -1250,6 +1250,146 @@ describe('the strip on a phone', () => {
   );
 });
 
+describe('the slip that asks where a held word goes, on a phone', () => {
+  const STORY = 'bunki-read-n2-japan-us-chip-fab';
+  const onTouch = async ({ width, height = 844, address = `read=${STORY}` }, use) => {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      isMobile: true,
+      hasTouch: true,
+    });
+    try {
+      await context.route('**/v1/audio/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      );
+      await context.addInitScript(() => {
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        window.localStorage.setItem('kairo-word-ladder-demo-v1', '1');
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30000);
+      await page.goto(`${origin}/index.html?${address}`);
+      await page.waitForSelector('#reader .tok[data-index]');
+      await use(page);
+    } finally {
+      await context.close();
+    }
+  };
+  /** A finger that stays on the word until the slip asks. */
+  const hold = async (page, word) => {
+    await word.scrollIntoViewIfNeeded();
+    await word.evaluate((node) => node.setAttribute('data-held', ''));
+    await page.waitForTimeout(400);
+    const box = await word.boundingBox();
+    const finger = await page.context().newCDPSession(page);
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, radiusX: 5, radiusY: 5 };
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await page.waitForSelector('#seal-strip');
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await finger.detach();
+    await page.waitForTimeout(400);
+  };
+  const inReview = async (page) => {
+    await page.locator('#seal-strip-review').click();
+    await page.waitForSelector('#seal-strip[data-mode="placed"]');
+    await page.waitForFunction(() => !document.querySelector('.seal-stamp, .seal-flight'));
+    await page.waitForTimeout(400);
+  };
+  /** Runs in the page: how far the slip stands from its word, which controls it lies on, where the page's own dock begins,
+   * and which of its own controls are cut or need a scroll. */
+  const slip = () => {
+    const strip = document.getElementById('seal-strip');
+    const r = strip.getBoundingClientRect();
+    const held = document.querySelector('[data-held]').getBoundingClientRect();
+    const sheet = document.querySelector('#sheet[data-sheet-frame]');
+    const onSlip = (x, y) => strip.contains(document.elementFromPoint(x, y));
+    const lies = [...document.querySelectorAll('button, a[href], input, summary')]
+      .filter((node) => !strip.contains(node) && !node.closest('[inert], [hidden]'))
+      .filter((node) => node.checkVisibility({ visibilityProperty: true }))
+      .filter((node) => {
+        const b = node.getBoundingClientRect();
+        if (!b.width || b.right <= r.left || b.left >= r.right) return false;
+        if (b.bottom <= r.top || b.top >= r.bottom) return false;
+        return [
+          [b.left + b.width / 2, b.top + b.height / 2],
+          [b.left + 2, b.top + 2],
+          [b.right - 2, b.top + 2],
+          [b.left + 2, b.bottom - 2],
+          [b.right - 2, b.bottom - 2],
+        ].some(([x, y]) => onSlip(x, y));
+      })
+      .map((node) => (node.getAttribute('aria-label') || node.textContent).trim().slice(0, 30));
+    const inner = {
+      top: r.top + strip.clientTop,
+      bottom: r.top + strip.clientTop + strip.clientHeight,
+    };
+    return {
+      gap: Math.round(r.top >= held.bottom - 1 ? r.top - held.bottom : held.top - r.bottom),
+      wordSeen: held.top >= 0 && held.bottom <= window.innerHeight,
+      lies,
+      aboveFoot:
+        !sheet ||
+        r.bottom <= sheet.getBoundingClientRect().top + sheet.clientTop + sheet.clientHeight,
+      cut: [...strip.querySelectorAll('button, input')]
+        .filter((node) => node.checkVisibility())
+        .filter((node) => {
+          const b = node.getBoundingClientRect();
+          return b.top < inner.top - 0.5 || b.bottom > inner.bottom + 0.5;
+        })
+        .map((node) => node.textContent.trim().slice(0, 30)),
+      scrolls: strip.scrollHeight > strip.clientHeight + 1,
+    };
+  };
+
+  /** The page has every part it waits for: nothing in it has changed for more than a second. */
+  const quiet = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          let last = performance.now();
+          const watch = new MutationObserver(() => {
+            last = performance.now();
+          });
+          watch.observe(document.getElementById('sheet'), { childList: true, subtree: true });
+          const look = () => {
+            if (performance.now() - last < 1200) return setTimeout(look, 100);
+            watch.disconnect();
+            done();
+          };
+          look();
+        }),
+    );
+  it.each([
+    [390, 'a word of an example', 6],
+    [320, 'a word of an example', 6],
+  ])(
+    "at %i px, for %s on a word's page, it stands beside the word, above the page's foot and on no button, before and after the pick",
+    async (width, which, at) => {
+      const address = `read=${STORY}&word=${encodeURIComponent('運営')}`;
+      await onTouch({ width, address }, async (page) => {
+        await page.waitForSelector('#sheet [data-word-sheet-footer]');
+        await page.waitForSelector('#sheet .dictionary-senses');
+        await quiet(page);
+        const words = page
+          .locator('#sheet .example .sentence-tok, #sheet .japanese-lookup-word')
+          .filter({ visible: true, hasText: /[一-鿿]/u });
+        await hold(page, words.nth(at));
+        const right = { lies: [], aboveFoot: true, wordSeen: true };
+        const asking = await page.evaluate(slip);
+        expect(asking).toMatchObject(right);
+        expect(asking.gap).toBeGreaterThanOrEqual(0);
+        expect(asking.gap).toBeLessThanOrEqual(80);
+        await inReview(page);
+        const placed = await page.evaluate(slip);
+        expect(placed).toMatchObject(right);
+        expect(placed.gap).toBeGreaterThanOrEqual(0);
+        expect(placed.gap).toBeLessThanOrEqual(80);
+      });
+    },
+    90000,
+  );
+});
+
 describe('the two pages are one place', () => {
   it.each([1728, 1440, 1024])(
     'at %i px their paper is the same width, and the same printed sky stands beside it',

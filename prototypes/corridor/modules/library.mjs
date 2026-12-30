@@ -250,7 +250,13 @@ function placeSealStrip(open) {
   const leftOf = (word) => Math.max(glassLeft + 8, Math.min(glassRight - w - 8, word.left + word.width / 2 - w / 2));
   let word = glyphBox(anchor) || anchor.getBoundingClientRect();
   let left = leftOf(word);
-  const floorAt = (x) => Math.min(glassBottom, fixedEdge('.listen-row', 'top') ?? glassBottom, fixedEdge('#primary-tabs', 'top') ?? glassBottom,
+  // what stands over the foot: on a word's page the frame's own lower edge (under it is the page's dock: Unknown, Not sure,
+  // Know it, Make a card), in a room the row Saved today stands in, which floats over the stations
+  const page = onPage ? document.querySelector('#sheet[data-sheet-frame]') : null;
+  const pageFloor = page?.clientTop ? page.getBoundingClientRect().top + page.clientTop + page.clientHeight : glassBottom;
+  const savedRow = onPage ? null : document.getElementById('saved-row')?.getBoundingClientRect();
+  const rowFloor = savedRow?.height ? savedRow.top : glassBottom;
+  const floorAt = (x) => Math.min(glassBottom, pageFloor, rowFloor, fixedEdge('.listen-row', 'top') ?? glassBottom, fixedEdge('#primary-tabs', 'top') ?? glassBottom,
     fixedEdge('.kp-grades', 'top') ?? glassBottom, layersMarkTop(x, w) ?? glassBottom) - 8;
   let floor = floorAt(left);
   const cap = Math.max(96, Math.floor(Math.min(view * share, floor - ceiling)));
@@ -273,8 +279,11 @@ function placeSealStrip(open) {
     else window.scrollTo({ top: window.scrollY + dy, behavior: 'instant' });
   };
   const remeasure = () => { word = glyphBox(anchor) || anchor.getBoundingClientRect(); left = leftOf(word); floor = floorAt(left); };
-  let seat = seatsNow();
-  if (!seat) {
+  // a strip that has taken a room of its own keeps it until it closes: a seat measured while the room stands is free only
+  // because of the room, and taking the room away slid the page's buttons under the strip once the pick was made
+  if (open.room && !open.room.isConnected) open.room = null;
+  let seat = open.room ? null : seatsNow();
+  if (!seat && !open.room) {
     const room = scrollRoom();
     const moves = [];
     const downBy = Math.ceil(word.top + word.height + 10 + h - floor);
@@ -290,7 +299,7 @@ function placeSealStrip(open) {
       remeasure();
     }
   }
-  if (!seat) {
+  if (!seat && !open.room) {
     // shortened to the room before the nearest control on either side, two rows at least
     const below = word.top + word.height + 10, above = word.top - 10;
     const room = (top, tall, side) => {
@@ -307,11 +316,16 @@ function placeSealStrip(open) {
       .sort((a, b) => b.tall - a.tall);
     seat = tries[0] || null;
   }
-  const origin = scroller ? scroller.getBoundingClientRect() : { left: -window.scrollX, top: -window.scrollY };
+  // the strip's place inside a page counts from the page's padding edge: its frame's borders hold the bar and the dock
+  // (mountSheetFrame), and left out of the sum they set the strip a bar's height too low, on buttons and behind the dock
+  const originOf = () => {
+    if (!scroller) return { left: -window.scrollX, top: -window.scrollY };
+    const box = scroller.getBoundingClientRect();
+    return { left: box.left + scroller.clientLeft, top: box.top + scroller.clientTop };
+  };
+  const origin = originOf();
   const scrollTop = scroller ? scroller.scrollTop : 0, scrollLeft = scroller ? scroller.scrollLeft : 0;
   if (seat) {
-    open.room?.remove();
-    open.room = null;
     // a strip shortened to its room ends between two rows, never across a control; what is below it scrolls inside it
     const tall = Math.floor(seat.tall);
     let fit = tall;
@@ -347,7 +361,7 @@ function placeSealStrip(open) {
   else if (before > 0) scrollBy(-Math.min(before, scrollRoom().up));
   remeasure();
   box = open.room.getBoundingClientRect();
-  const placed = scroller ? scroller.getBoundingClientRect() : { left: -window.scrollX, top: -window.scrollY };
+  const placed = originOf();
   const placedTop = scroller ? scroller.scrollTop : 0, placedLeft = scroller ? scroller.scrollLeft : 0;
   strip.dataset.side = 'room';
   strip.style.maxHeight = `${tall}px`;
