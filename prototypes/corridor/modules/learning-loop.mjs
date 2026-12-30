@@ -48,7 +48,13 @@ const clamp = (p) => Math.min(0.98, Math.max(0.02, p));
 const logit = (p) => Math.log(clamp(p) / (1 - clamp(p)));
 const chance = (l) => 1 / (1 + Math.exp(-l));
 const given = (v) => typeof v === 'string' && v !== '';
-const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** At the same moment the row of the log decides: o9 stands before o10. */
+const byRow = (a, b) => {
+  const [, kind, row] = /^(\D*)(\d*)/u.exec(a);
+  const [, other, next] = /^(\D*)(\d*)/u.exec(b);
+  return (kind === other && row - next) || (a < b ? -1 : a > b ? 1 : 0);
+};
+const byTime = (a, b) => a.at - b.at || byRow(a.id, b.id);
 const thingOf = (node) => node.slice(0, node.lastIndexOf('@'));
 export const classOf = (node) => `${node.slice(0, node.indexOf(':'))}@${node.slice(node.lastIndexOf('@') + 1)}`;
 
@@ -490,15 +496,15 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   const teachable = (id) => methods(id).length > 0;
 
   /** One difficulty, followed down to its causes. It ends by itself: nothing is visited twice on the way down. */
-  function follow(state, id, reach, waits, path = []) {
+  function follow(state, id, reach, rests, path = []) {
     const n = state.nodes.get(id);
     const here = [...path, id];
     const miss = n.own.findLast((e) => !e.ok);
     const causes = blame(state, id);
-    const below = causes.filter((c) => c.cause === 'part' && !here.includes(c.node) && !waits(c.node) && !mended(state, c.node, miss));
+    const below = causes.filter((c) => c.cause === 'part' && !here.includes(c.node) && !rests(c.node) && !mended(state, c.node, miss));
     // a part that failed when it was asked by itself is a difficulty of its own: the same step, one level down
     const failing = below.find((c) => { const m = state.nodes.get(c.node); return m?.own.length && !m.own.at(-1).ok; });
-    if (failing) return follow(state, failing.node, reach, waits, here);
+    if (failing) return follow(state, failing.node, reach, rests, here);
     const deeper = (node) => parts(node).some((p) => need(state, node, p) * (1 - belief(state, p.node)) >= R.doubt);
     // the reason has been found and mended: back to the task, unless something else is more likely missing than not
     if (found(state, id, miss) && causes.filter((c) => c.node === id || !mended(state, c.node, miss)).reduce((p, c) => p * (1 - c.p), 1) >= R.back) return step('return', here[0], [here[0]], causes);
@@ -551,7 +557,7 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
       const n = state.nodes.get(id);
       if (resting(id)) continue;
       let s = null;
-      if (!n.own.at(-1).ok) s = placed(follow(state, id, reach, waits));
+      if (!n.own.at(-1).ok) s = placed(follow(state, id, reach, (part) => waits(part) || resting(part)));
       // mended for now: it is proved on a later day, somewhere new
       else if (dayOf(n.own.at(-1).at) < today && (s = placed(step('prove', id, [id], [])))) {
         const help = helpWith(state, id, now);

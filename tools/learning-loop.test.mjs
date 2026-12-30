@@ -427,6 +427,40 @@ describe('what it may never do', () => {
     }
   });
 
+  it('a part that has failed three times today does not hide the cause beside it', () => {
+    const loop = make();
+    const [whole, spent] = ['word:電話@reading', 'kanji:電=デン@reading'];
+    const state = loop.replay([
+      answer(3, whole, false),
+      ...[1, 2, 3].map(() => answer(3, spent, false)),
+    ]);
+    expect(loop.next(state, 3 * DAY + 9e6)).toMatchObject({ node: 'kanji:話=ワ@reading' });
+  });
+
+  it.each([1, 9, 10, 11, 99, 100])(
+    'a miss right after a helped answer at the same moment is seen, from row %i of the log',
+    (row) => {
+      const loop = make({ graph: { parts: () => [] } });
+      const at = 3 * DAY;
+      const helped = {
+        ...answer(3, 'word:電@card', true, { help: 'hint' }),
+        id: `o${row - 1}`,
+        at,
+      };
+      const missed = { ...answer(3, 'word:電@card', false), id: `o${row}`, at };
+      for (const events of [
+        [helped, missed],
+        [missed, helped],
+      ]) {
+        expect(loop.next(loop.replay(events), at + 1)?.node).toBe('word:電@card');
+        const state = loop.empty();
+        for (const event of events) loop.apply(state, event);
+        expect(loop.next(state, at + 1)?.node).toBe('word:電@card');
+        same(state, loop.replay(events));
+      }
+    },
+  );
+
   it('an evening of right answers ends, although every reading was shown that day', () => {
     const loop = make();
     const cards = ['電話', '電車', '電気'].map((w) => `word:${w}@card`);
