@@ -124,6 +124,19 @@ export function siteOf(root = ROOT, given = process.env.KAIRO_SITE_DIR || '') {
   return { path: join(own, 'site'), remove: () => rmSync(own, { recursive: true, force: true }) };
 }
 
+/** The commit the source that is read stands on; a folder that is no checkout has none. */
+function standsOn(root) {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return 'an unknown commit';
+  }
+}
+
 /** The commit a built site was made from, as the site itself says it. */
 function builtFrom(site) {
   const identity = join(resolve(site), 'build-identity.json');
@@ -259,7 +272,7 @@ async function main(args) {
   const shots = given.shots && resolve(given.shots);
   if (shots) mkdirSync(shots, { recursive: true });
   const root = resolve(given.repo);
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const commit = standsOn(root);
   const built = given.site ? builtFrom(given.site) : commit;
   if (built !== commit)
     console.warn(`The site was built from ${built}, and the source that is read is ${commit}.\n`);
