@@ -212,5 +212,14 @@
       "before": "(nothing: this was missing)",
       "after": "assert.ok(u.has('Q-21'));"
     }
+  ],
+  "prototypes/corridor/tools/verify-skip-left-parts.mjs": [
+    {
+      "case": "the start: the app is up",
+      "wrong": "test",
+      "why": "It waited for the old Today door in the head, which stood there only for a moment while a page opened. Since 30 December (57446e427, #391, on purpose) it no longer does, so the wait asks for what took its place, the Today tab. Nothing that the program compares has changed.",
+      "before": "await page.waitForSelector('#tray', { timeout: 30000 });",
+      "after": "await page.waitForSelector('#tab-today', { timeout: 30000 });"
+    }
   ]
 }
