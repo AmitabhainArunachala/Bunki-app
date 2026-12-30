@@ -3540,9 +3540,9 @@ export async function mountKanjiPoster(host) {
     const saveChecked = Boolean(el('drill-save-srs')?.checked);
     const summaryLine = saveChecked
       ? said(`Practice complete · ${dr.correct}/${dr.queue.length} right at once · ${dr.enrolled} enrolled in Review${dr.failedWrites ? ` (${dr.failedWrites} could not enroll)` : ''}.`,
-        `正解 ${dr.correct}/${dr.queue.length}・復習に入れた字 ${dr.enrolled}${dr.failedWrites ? `（保存できなかった字 ${dr.failedWrites}）` : ''}`)
+        `一度で正解 ${dr.correct}/${dr.queue.length}・復習に入れた字 ${dr.enrolled}${dr.failedWrites ? `（保存できなかった字 ${dr.failedWrites}）` : ''}`)
       : said(`Practice complete · ${dr.correct}/${dr.queue.length} right at once (practice only — 0 enrolled). Choose any kanji below to Start Review:`,
-        `正解 ${dr.correct}/${dr.queue.length}（練習のみ）。復習を始める字を下から選べます。`);
+        `一度で正解 ${dr.correct}/${dr.queue.length}（練習のみ）。復習を始める字を下から選べます。`);
     el('drill-fb').textContent = summaryLine;
 
     const tray = el('drill-done-tray');
