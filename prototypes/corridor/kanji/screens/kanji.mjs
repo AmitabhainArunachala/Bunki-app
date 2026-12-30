@@ -41,6 +41,13 @@ export function teach(row, paths, { play = true, more = false } = {}) {
   return { el, start: () => model.start?.(), stop: () => model.stop() };
 }
 
+/** the kanji before and after this one in its level */
+function neighbours(chars, char) {
+  const at = chars.indexOf(char);
+  const link = (other, says) => other && h('a', { href: `#kanji/${other}`, 'aria-label': `${says}: ${other}` }, h('small', {}, says), h('span', { lang: 'ja' }, other));
+  return h('nav', { class: 'beside' }, link(chars[at - 1], 'Before') || h('span'), link(chars[at + 1], 'After') || h('span'));
+}
+
 const TIMES = ['not yet', 'once', 'on two days'];
 
 export async function kanjiScreen({ store, days, place, onLeave }) {
@@ -51,10 +58,11 @@ export async function kanjiScreen({ store, days, place, onLeave }) {
   const lesson = teach(row, strokes?.[row.c], { more: true });
   onLeave(lesson.stop);
   const mine = days.get(row.c);
-  const sitting = (await store.path()).find((l) => l.id === level).sitting;
+  const { sitting, chars } = (await store.path()).find((l) => l.id === level);
   const el = h('main', { class: 'one', 'data-ground': LOOKS[level].key },
     h('a', { class: 'back', href: `#level/${level}` }, h('span', { lang: 'ja' }, level)),
     lesson.el,
-    h('p', { class: 'mine' }, h('span', {}, count(row.strokes, 'stroke')), sitting && SKILLS.map((skill) => h('span', {}, `${SKILL_NAME[skill]}: ${TIMES[Math.min(2, mine?.[skill].length ?? 0)]}`))));
+    h('p', { class: 'mine' }, h('span', {}, count(row.strokes, 'stroke')), sitting && SKILLS.map((skill) => h('span', {}, `${SKILL_NAME[skill]}: ${TIMES[Math.min(2, mine?.[skill].length ?? 0)]}`))),
+    neighbours(chars, row.c));
   return Object.assign(el, { ready: lesson.start });
 }

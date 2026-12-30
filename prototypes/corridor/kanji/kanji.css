@@ -127,6 +127,13 @@
 .kanji .sentence [lang='ja'] { font-size: 25px; line-height: 1.95; font-weight: 800; }
 .kanji .mine { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 26px; padding-top: 16px; border-top: 2px solid var(--ink); }
 
+.kanji .beside { display: flex; justify-content: space-between; margin-top: 28px; }
+.kanji .beside a { display: grid; min-width: 88px; text-decoration: none; }
+.kanji .beside a:last-child { text-align: right; }
+.kanji .beside small { font-size: 21px; }
+.kanji .beside [lang='ja'] { font-size: 60px; line-height: 1.2; }
+.kanji .beside a:hover [lang='ja'] { color: var(--red); }
+
 /* a sitting */
 .kanji .sit { min-height: 100svh; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr); }
 .kanji .edge { display: block; width: 100%; height: 56px; object-fit: cover; }

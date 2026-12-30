@@ -22,6 +22,33 @@ function aftermath(question, row, { right, given }) {
   return h('div', { class: 'after', role: 'status' }, h('p', { class: 'verdict' }, right ? 'Right.' : 'Not yet.'), answer.length > 0 && h('p', { class: 'was-right' }, answer), wrote, again);
 }
 
+/** which button a key stands for: Enter goes on, a number chooses; a focused button or field keeps its own Enter */
+function wantedBy(e) {
+  if (/^[1-4]$/u.test(e.key)) return `[data-key="${e.key}"]`;
+  return e.key === 'Enter' && !e.target.closest?.('button, a') ? '[data-enter]' : null;
+}
+
+function listenToKeys(stage, isDone) {
+  const keys = (e) => {
+    const busy = e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.target.matches?.('input');
+    const wanted = busy || isDone() ? null : wantedBy(e);
+    const button = wanted && stage.querySelector(wanted);
+    if (!button || button.disabled) return;
+    e.preventDefault();
+    button.click();
+  };
+  document.addEventListener('keydown', keys);
+  return () => document.removeEventListener('keydown', keys);
+}
+
+/** what the sitting moved, kanji by kanji */
+const movedSince = (chars, before, days, rowOf) =>
+  chars.map((char) => ({
+    char,
+    label: rowOf.get(char).label,
+    steps: SKILLS.filter((skill) => (days.get(char)?.[skill].length ?? 0) > (before.get(char)?.[skill].length ?? 0)),
+  }));
+
 export async function sittingScreen(app) {
   const { store, place, onLeave } = app;
   const level = (await store.path()).find((l) => l.id === place.level);
@@ -106,18 +133,9 @@ export async function sittingScreen(app) {
     if (step?.kind === 'meet') return meet(step);
     if (step) return ask(step);
     const days = daysRight(app.answers(), app.dayOf);
-    const moved = chars.map((char) => ({ char, label: rowOf.get(char).label, steps: SKILLS.map((skill) => (days.get(char)?.[skill].length ?? 0) > (daysAtStart.get(char)?.[skill].length ?? 0) ? skill : null) }));
-    return show(resultView({ level, moved, days, before, after: barsOf(level.chars, days) }));
+    return show(resultView({ level, moved: movedSince(chars, daysAtStart, days, rowOf), days, before, after: barsOf(level.chars, days) }));
   }
 
-  /** Enter goes on, a number chooses */
-  const keys = (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || isOver(sitting) || e.target.matches?.('input')) return;
-    const wanted = e.key === 'Enter' && !e.target.closest?.('button, a') ? '[data-enter]' : /^[1-4]$/u.test(e.key) ? `[data-key="${e.key}"]` : null;
-    const button = wanted && stage.querySelector(wanted);
-    if (button && !button.disabled) { e.preventDefault(); button.click(); }
-  };
-  document.addEventListener('keydown', keys);
-  onLeave(() => document.removeEventListener('keydown', keys));
+  onLeave(listenToKeys(stage, () => isOver(sitting)));
   return Object.assign(el, { ready: render });
 }
