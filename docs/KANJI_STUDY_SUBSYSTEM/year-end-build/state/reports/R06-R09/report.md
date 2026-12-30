@@ -38,7 +38,7 @@ The scripts your brief names, on this change and on untouched `next`:
 
 - `verify-writing-room.mjs`: 51 of 51 on both.
 - `verify-reference-connections.mjs`: "read-only source records expose attested related forms" passes on both. The script passes 29 of 33 on both.
-  The failing four are not the same ones from run to run: each looks for an element that the page has just drawn anew.
+  The failing four are not the same ones on both: all but one look for an element that the page has just drawn anew, and one on `next` timed out.
 - `test-kanji-page.mjs` does not exist in the repository.
 
 ## Files
