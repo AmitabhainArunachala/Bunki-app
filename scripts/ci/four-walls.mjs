@@ -30,8 +30,9 @@ const K = ts.SyntaxKind;
  *  - weighs an answer: compares the grade in a row of the review or observation log; or
  *  - puts things in order (sort) and reads the schedule, a log, or what was read, done or marked.
  * The three files that own the schedule do not count. LISTED_JUDGES are the ones this rule can't see.
- * It does not see: a second rule inside a function that counts already, a rule reached through a helper (`if (isHard(card))` counts at the helper), a first
- * or best one picked without a sort, a field under a new name, and anything decided in minified code.
+ * It does not see: a second rule inside a function that counts already, a rule reached through a
+ * helper (`if (isHard(card))` counts at the helper), a first or best one picked without a sort, a value
+ * put into a variable or through Number() first, a field under a new name, and minified code.
  */
 const SCHEDULE_OWNERS =
   /(?:^|\/)(?:vendor\/srs-core|vendor\/ts-fsrs|modules\/srs-days)\.mjs$|\/kyoto\.mjs$|\.html$/u;
@@ -47,6 +48,8 @@ const CARD_FIELDS = new Set([
 ]);
 const LEARNER_LOGS = new Set(['revlog', 'obslog']);
 const LEARNER_RECORD = new Set(['srs', 'lessonsDone', 'readDone', 'readerPos', ...LEARNER_LOGS]);
+// A listed function that moves keeps its old name: 'modules/new.mjs pool, before corridor.js buildYomiPool'.
+export const namesOf = (listed) => listed.split(', before ');
 export const LISTED_JUDGES = [
   'assessment-learning.mjs assessmentLearningSummary',
   'corridor.js buildYomiPool',
@@ -59,8 +62,9 @@ export const LISTED_JUDGES = [
 /*
  * Wall 3. LISTED_WORD_SURFACES were read by hand. Beside them a named function counts when it builds
  * elements, shows a reading and a meaning, and calls what it makes a pop, slip, mini, sheet, card or
- * panel. The quick look itself (showMini) doesn't count. It does not see a second surface inside a function that counts already, one put together by
- * several functions, one that names its parts otherwise, or the street sky (minified: no names).
+ * panel. The quick look itself (showMini) doesn't count. It does not see a second surface inside a
+ * function that counts already, one put together by several functions, one that names its parts
+ * otherwise, or the street sky (minified: no names).
  */
 const QUICK_LOOK = 'corridor.js showMini';
 export const LISTED_WORD_SURFACES = [
@@ -181,13 +185,13 @@ const showsWord = (fact) => fact.builds && fact.reading && fact.meaning && fact.
 
 function functionsWhere(files, listed, rule, skip = () => false) {
   const found = [];
+  const names = new Set(listed.flatMap(namesOf));
   for (const [path, text] of files) {
     if (!path.startsWith(APP) || path.endsWith('.css') || skip(path)) continue;
     const file = path.slice(APP.length);
     for (const fact of factsOf(treeOf(path, text))) {
       const what = `${file} ${fact.name}`;
-      if (listed.includes(what) || rule(fact, what))
-        found.push({ what, where: `${file}:${fact.line}` });
+      if (names.has(what) || rule(fact, what)) found.push({ what, where: `${file}:${fact.line}` });
     }
   }
   return found;

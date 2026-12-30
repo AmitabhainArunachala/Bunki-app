@@ -149,7 +149,32 @@ describe('the four walls', { timeout: 60_000 }, () => {
   it('count every place that was read by hand', () => {
     const found = [...before.judges, ...before.word].map(({ what }) => what);
     for (const listed of [...four.LISTED_JUDGES, ...four.LISTED_WORD_SURFACES])
-      expect(found).toContain(listed);
+      expect(four.namesOf(listed).some((name) => found.includes(name))).toBe(true);
+  });
+
+  it('count a listed place once when it moves and keeps its old name on the list', () => {
+    const old = 'corridor.js buildYomiPool';
+    const at = four.LISTED_JUDGES.indexOf(old);
+    const renamed = planted({
+      'corridor.js': (text) => text.replaceAll('buildYomiPool', 'poolOfReadings'),
+    });
+    expect(four.measure(renamed).judges).toHaveLength(before.judges.length - 1);
+    four.LISTED_JUDGES[at] = `corridor.js poolOfReadings, before ${old}`;
+    try {
+      const walls = four.compare(four.measure(APP_NOW), four.measure(renamed));
+      expect(fallen(walls)).toEqual([]);
+      expect([walls[0].from, walls[0].to]).toEqual([before.judges.length, before.judges.length]);
+    } finally {
+      four.LISTED_JUDGES[at] = old;
+    }
+  });
+
+  it("2 counts the answers the copy leaves out, until it doesn't", () => {
+    const left = ({ copy }) => copy.filter(({ what }) => what.includes('imported test papers'));
+    expect(left(before)).toHaveLength(1);
+    const kept = (text) =>
+      text.replace('withoutPrivateAssessments(record)).filter(', 'record).filter(');
+    expect(left(four.measure(planted({ 'record-host.mjs': kept })))).toEqual([]);
   });
 
   it.each([

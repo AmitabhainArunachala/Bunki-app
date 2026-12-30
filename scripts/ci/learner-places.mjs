@@ -15,6 +15,7 @@ const VIA_DRAFTS = ['corridor.js', '!(await flushRecordDrafts())) return'];
  * kind   local (localStorage), session (sessionStorage), database (IndexedDB) or cache
  * file   the app file that names it
  * copy   the line of code that puts it in the copy, or false
+ * leaves what the copy leaves out of it on purpose, and the line of code that does so
  * loses  whether work is lost when it goes; false for a place in a text or a card still in hand
  */
 export const LEARNER_PLACES = [
@@ -24,6 +25,10 @@ export const LEARNER_PLACES = [
     kind: 'database',
     file: 'record-binding.mjs',
     copy: BACKUP,
+    leaves: {
+      name: "answers to the learner's own imported test papers; the copy only names them",
+      by: ['record-host.mjs', 'withoutPrivateAssessments(record)).filter('],
+    },
     loses: true,
   },
   {
@@ -796,7 +801,9 @@ export function missingFromCopy(sources) {
     const flat = (text) => text.replace(/\s+/gu, ' ');
     return flat(sources.get(APP + file) ?? '').includes(flat(code));
   };
-  const missing = [];
+  const missing = LEARNER_PLACES.filter(({ leaves }) => leaves && holds(leaves.by)).map(
+    ({ file, leaves }) => ({ what: leaves.name, where: shown(file) }),
+  );
   for (const place of LEARNER_PLACES)
     if (place.loses && !(place.copy && holds(place.copy)))
       for (const key of place.keys)
