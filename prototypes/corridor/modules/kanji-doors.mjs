@@ -1,5 +1,5 @@
 /* global clearTimeout, document, setTimeout */
-/** The doors that lead from Bunki's own screens into the kanji module.
+/** The doors that lead from Bunki's own screens into the kanji module, and what a kanji sitting says when it is over.
  *
  * The Wall stands over the screen it was opened on and changes nothing there: leaving it, by its own way out or by the
  * phone's Back, shows that screen as it was. This file knows no screen of Bunki. What a door needs is handed in:
@@ -22,4 +22,26 @@ export async function openWall({ boot, place, say }) {
   // a keyboard stands on the menu's gate again, as when the menu itself is closed
   wall.open({ onWallExit() { document.getElementById('bar-gate')?.focus({ preventScroll: true }); } });
   document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
+}
+
+/** The Review home's line for the kanji that wait today, or nothing when none waits. `order` is today's queue, the one a
+ * review serves; it is counted here and never judged. `start` begins the kanji-only sitting. */
+export function waitingKanjiLine(order, { biLabel, el, start }) {
+  const n = order.filter((item) => item.t === 'kanji').length;
+  if (!n) return null;
+  const line = biLabel('button', 'today-kanji', `漢字 · ${n} 枚 待っている`, `Kanji · ${n} waiting`);
+  line.type = 'button';
+  line.id = 'review-kanji';
+  line.append(el('i', 'today-arrow'));
+  line.addEventListener('click', () => start());
+  return line;
+}
+
+/** The closing words of a kanji-only sitting: how many different kanji were answered, and after how many reviews when a
+ * kanji came back. An answer that was taken back does not stand in the history. */
+export function kanjiSittingDone(sitting, reviews, tx) {
+  const n = new Set(sitting.history.filter((one) => one.key in sitting.done).map((one) => one.item.id)).size;
+  const more = reviews > n;
+  return tx(`漢字の練習おわり — ${n} 字${more ? `（${reviews} 回）` : ''}`,
+    `Session done — ${n} kanji${more ? `, ${reviews} reviews` : ''}`);
 }

@@ -7,7 +7,7 @@ import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress, setResultCaptions, searchAnswer, firstRowOnEnter } from './modules/lookup-rows.mjs';
 import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
-import { openWall } from './modules/kanji-doors.mjs';
+import { kanjiSittingDone, openWall, waitingKanjiLine } from './modules/kanji-doors.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, sentenceEnglish } from './modules/reader-english.mjs';
 import { createPublicExamples } from './modules/public-examples.mjs';
@@ -6257,9 +6257,9 @@ function back({ instant = false } = {}) {
     return;
   }
   if (S.view === 'review') {
-    // a focus block returns to the dojo it was started from; an ordinary
+    // a focus block returns to the room it was started from; an ordinary
     // session returns to the room its cards were started from, Today when none is known
-    const home = S.focus ? 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
+    const home = S.focus ? S.focus.from || 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
       .includes(S.reviewFrom) ? S.reviewFrom : 'tray';
     if (S.focus) endFocus();
     clearPendingReview();
@@ -18822,7 +18822,7 @@ function renderTray(main) {
   if (pick) hero.append(renderTodayWord(pick));
   main.append(hero);
   requestAnimationFrame(() => todayPlaceSky(hero));
-  let lineDoor = null;
+  let lineDoor = null, kanjiDoor = null;
   const freshEpoch = recordEpoch;
   const freshHost = el('div', 'today-fresh');
   freshHost.id = 'today-fresh';
@@ -18883,7 +18883,7 @@ function renderTray(main) {
       btn.append(pace);
     }
     if (due.length) btn.append(el('i', 'today-arrow'));
-    if (legacyReview) lineDoor = btn;
+    if (legacyReview) { lineDoor = btn; kanjiDoor = waitingKanjiLine(due, { biLabel, el, start: () => startFocus(S.focusMin || 20, 'kanji') }); }
     const detail = renderTodayDetail(today);
     record.append(detail.section);
     const fold = detail.body;
@@ -18971,6 +18971,7 @@ function renderTray(main) {
   }
   if (lineDoor || readPick || deckDoor) {
     const line = renderTodayLine(lineDoor, readPick, deckDoor);
+    if (kanjiDoor) lineDoor.after(kanjiDoor);
     head.after(line);
     if (typeof line?.after === 'function') line.after(freshHost); else main.append(freshHost);
   } else main.append(freshHost);
@@ -32349,6 +32350,7 @@ function bindReviewExit(button, main, rv, deferred = false) {
       retireReviewExitNotice();
       clearPendingReview();
       S.review = null;
+      if (S.focus) endFocus();
       S.view = 'tray';
       if (intent.admission) {
         const destination = reviewExitOwner(null);
@@ -33367,6 +33369,8 @@ window.addEventListener('pagehide', () => {
 });
 function startReview(scope, { continueFrom } = {}) {
   if (S.view !== 'review') {
+    // a timed sitting left by a tab ends here: its rules are not today's review's
+    if (S.focus) endFocus();
     S.reviewFrom = S.view;
     S.reviewPractice = S.view === 'sentence-practice' ? S.sentencePracticeView : null;
   }
@@ -33645,7 +33649,8 @@ function renderReview(main) {
     const doneTitle = el('h1', 'view-title');
     // the close (concept C): the surface is clear, then the honest count beneath it
     if (!S.focus) doneTitle.append(el('span', 'review-clear', tx('机の上は、空になった。', 'The surface is clear.')));
-    doneTitle.append(el('span', 'review-clear-count', tx(`復習おわり — ${n} 回`, `Session done — ${n} review${n === 1 ? '' : 's'}`)));
+    doneTitle.append(el('span', 'review-clear-count', S.focus?.mode === 'kanji' ? kanjiSittingDone(rv, n, tx)
+      : tx(`復習おわり — ${n} 回`, `Session done — ${n} review${n === 1 ? '' : 's'}`)));
     main.append(doneTitle);
     // the sitting's words rise off the cleared surface: each once, the ones to see again in full ink
     if (!S.focus) {
@@ -34776,7 +34781,7 @@ function refillFocusQueue(rv) {
 }
 function startFocus(min, mode) {
   if (mode === 'yomi') return startProbe(min);
-  const pool = focusPool(mode);
+  const pool = focusPool(mode, scheduler ? todayQueue().order : []);
   if (!pool.length) {
     S.focusEmpty = mode;
     render();
@@ -34784,7 +34789,7 @@ function startFocus(min, mode) {
   }
   S.focusEmpty = null;
   const first = pool.slice(0, Math.min(pool.length, FOCUS_BATCH));
-  S.focus = { min, mode, deadline: Date.now() + min * 60000, ended: false, pool, cursor: first.length };
+  S.focus = { min, mode, from: S.view === 'tray' ? 'tray' : 'dojo', deadline: Date.now() + min * 60000, ended: false, pool, cursor: first.length };
   S.review = { queue: first.slice(), ix: 0, revealed: false, declared: null, done: { again: 0, hard: 0, good: 0, easy: 0 }, history: [] };
   S.view = 'review';
   startFocusTicker();
@@ -34794,6 +34799,10 @@ function startFocus(min, mode) {
 /** The fixed countdown strip shown while a focus block runs. */
 function renderFocusHud(root) {
   if (!S.focus || (S.view !== 'review' && S.view !== 'probe')) return;
+  // the closing screen says what there is to say, and has its own way back
+  const run = S.view === 'probe' ? S.probe : S.review;
+  if (run && run.ix >= run.queue.length) return;
+  const home = S.focus.from || 'dojo';
   const hud = el('div', 'focus-hud' + (S.focus.ended ? ' done' : ''));
   hud.setAttribute('data-drift-chrome', '');
   const left = el('span', 'focus-hud-left');
@@ -34808,13 +34817,13 @@ function renderFocusHud(root) {
   hud.append(left);
   const end = placesLayout()
     ? biLabel('button', 'focus-hud-end', S.focus.ended ? '復習へ' : '終わる', S.focus.ended ? 'Back to Review' : 'End')
-    : biLabel('button', 'focus-hud-end', S.focus.ended ? '道場へ' : '終わる', S.focus.ended ? 'dojo' : 'end');
+    : biLabel('button', 'focus-hud-end', !S.focus.ended ? '終わる' : home === 'tray' ? '今日へ' : '学ぶへ', !S.focus.ended ? 'end' : home === 'tray' ? 'Back to Today' : 'Back to Learn');
   end.type = 'button';
   end.addEventListener('click', () => {
     endFocus();
     S.probe = null;
     keepScroll();
-    S.view = 'dojo';
+    S.view = home;
     render();
   });
   hud.append(end);

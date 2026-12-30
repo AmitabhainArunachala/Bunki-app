@@ -728,12 +728,15 @@ function renderSrsStats(main, shared = null) {
   }
 }
 
-function focusPool(mode) {
+function focusPool(mode, today = []) {
   if (mode === 'kanji') {
     const seen = new Set();
     const out = [];
-    for (const i of S.taken) {
-      if (i.t === 'kanji' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
+    // a kanji the learner has put to rest takes no answer, so it is never asked here
+    const rests = (id) => S.suspended?.[srsKey('kanji', id)];
+    // the kanji that wait today come first, in the order of today's queue; then the other saved ones as they were saved
+    for (const i of [...today, ...S.taken]) {
+      if (i.t === 'kanji' && !seen.has(i.id) && !rests(i.id)) { seen.add(i.id); out.push(i); }
     }
     // M10 · the drill starts at the learner's level's Kanken grades and goes outward from them; with no level chosen, at 一
     const level = learnerLevel();
@@ -742,7 +745,7 @@ function focusPool(mode) {
       .filter((k) => D.kmeta?.[k.c]?.jlpt)
       .sort((a, b) => far(a) - far(b) || jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
     for (const k of deck) {
-      if (!seen.has(k.c)) { seen.add(k.c); out.push(focusKanjiItem(k.c)); }
+      if (!seen.has(k.c) && !rests(k.c)) { seen.add(k.c); out.push(focusKanjiItem(k.c)); }
     }
     return out;
   }

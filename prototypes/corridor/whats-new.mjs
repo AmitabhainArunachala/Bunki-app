@@ -574,4 +574,14 @@ export const ROWS = Object.freeze([
     arrive: { press: '#bar-gate' },
     land: { see: '#gate-menu #nav-wall' },
   },
+  {
+    id: 'kanji-waiting',
+    ja: '待っている漢字だけを復習する',
+    en: 'Your waiting kanji, in a line of their own',
+    lineJa: '「復習」を選んで「海」を保存し、「戻る」を押してください。「今日」に「漢字 · 1 枚 待っている」と出ます。押すと漢字だけの練習が始まり、終わると、答えた漢字の数が出ます。',
+    lineEn: 'Choose Review to save 海, then press Back. Today now says “Kanji · 1 waiting”. Press it to practise kanji only. When you finish, it tells you how many kanji you answered.',
+    go: '?room=tray&kanji=%E6%B5%B7&pl=kanji-waiting',
+    arrive: { press: '#sheet-take:not(:disabled)' },
+    land: { see: '#vocabulary-list-popover.is-chooser .save-place.is-review' },
+  },
 ]);
