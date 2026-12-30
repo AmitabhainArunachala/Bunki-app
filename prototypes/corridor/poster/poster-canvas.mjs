@@ -28,6 +28,18 @@ function isNotchedWheel(d) {
   return (Math.abs(q - Math.round(q)) < 1e-4 && Math.abs(a - Math.round(a)) > 1e-6) || (a >= 100 && (a % 100 === 0 || a % 120 === 0));
 }
 
+// A kanji that can be pressed is drawn at 18px or larger (design law 4.5). Below that a tap comes nearer, to where each
+// kanji is as wide as a finger.
+const LEAST_GLYPH = 18;
+const FINGER = 44;
+const WALL_GLYPH = 0.69; // how much of its tile a kanji fills on the plain sheet
+
+/** How many kanji a phone's sheet has across, so that it fits the window's width and each can still be read. */
+export function phoneColumns(vw, cell, gap, padX) {
+  const width = (vw - 14) * 0.98 * ((WALL_GLYPH * cell) / LEAST_GLYPH);
+  return Math.max(4, Math.floor((width - padX * 2 + gap) / (cell + gap)));
+}
+
 function hexToRgba(hex, alpha) {
   if (!hex || !hex.startsWith('#')) return `rgba(24,32,43,${alpha})`;
   let h = hex.slice(1);
@@ -134,18 +146,6 @@ function paintLiftOccurrence(target, ink) {
   target.append(svg);
   target.dataset.exactShape = '1';
   return true;
-}
-
-// A kanji that can be pressed is drawn at 18px or larger (design law 4.5). Below that a tap comes nearer, to where each
-// kanji is as wide as a finger.
-const LEAST_GLYPH = 18;
-const FINGER = 44;
-const WALL_GLYPH = 0.69; // how much of its tile a kanji fills on the plain sheet
-
-/** How many kanji a phone's sheet has across, so that it fits the window's width and each can still be read. */
-export function phoneColumns(vw, cell, gap, padX) {
-  const width = (vw - 14) * 0.98 * ((WALL_GLYPH * cell) / LEAST_GLYPH);
-  return Math.max(4, Math.floor((width - padX * 2 + gap) / (cell + gap)));
 }
 
 export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {

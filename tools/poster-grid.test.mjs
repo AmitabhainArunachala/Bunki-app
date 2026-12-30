@@ -278,7 +278,7 @@ test('in the wall hunt an unreadable kanji is not taken for an answer', () => {
 test('on every phone the sheet fits the window with kanji of 18px or more', () => {
   const { phoneColumns } = vm.runInNewContext(
     `${slice('const LEAST_GLYPH', '/** How many kanji')}
-     ${slice('export function phoneColumns', 'export function createPosterCanvas').replace('export ', '')}
+     ${slice('export function phoneColumns', 'function hexToRgba(').replace('export ', '')}
      ({ phoneColumns })`,
     { Math },
   );
