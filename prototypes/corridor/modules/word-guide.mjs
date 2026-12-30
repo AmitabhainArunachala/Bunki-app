@@ -981,15 +981,11 @@ export function sentenceAround(tokens, index) {
   const ends = (i) => ['。', '！', '？'].includes(tokens[i].s);
   const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(tokens[i].s);
   let start = index;
-  while (start > 0) {
-    let before = start - 1;
-    while (before > 0 && closes(before)) before -= 1;
-    if (ends(before)) break;
-    start -= 1;
-  }
+  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start < index && closes(start)) start += 1;
   let end = index;
   while (end < tokens.length - 1 && !ends(end)) end += 1;
-  while (end < tokens.length - 1 && ends(end) + closes(end) && closes(end + 1)) end += 1;
+  while (end < tokens.length - 1 && closes(end + 1)) end += 1;
   return { start, end };
 }
 

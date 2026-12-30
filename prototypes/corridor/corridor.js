@@ -38614,7 +38614,14 @@ function ownSentenceExample(node) {
   const raw = p.tokens[index];
   if (!node.id || !raw?.c) return null;
   if (!wordStandsAt(node, p, index)) return null;
-  const { start, end } = sentenceAround(p.tokens, index);
+  // as sentenceAround (modules/word-guide.mjs)
+  const last = p.tokens.length - 1, ends = (i) => /^[。！？]$/u.test(p.tokens[i].s);
+  const closes = (i) => /^[」』）】〉》〕］”’)\]]+$/u.test(p.tokens[i].s);
+  let start = index, end = index;
+  while (start > 0 && !ends(start - 1)) start -= 1;
+  while (start < index && closes(start)) start += 1;
+  while (end < last && !ends(end)) end += 1;
+  while (end < last && closes(end + 1)) end += 1;
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true, targetOffset: index - start,
     en: articleEnglish(p, start, end + 1 - start) };
 }
