@@ -2869,6 +2869,8 @@ export async function mountKanjiPoster(host) {
     const modeTag = state.sheetMode === 'scale' ? `SCALE · ${ordMeta.label.toUpperCase()}` : ordMeta.label.toUpperCase();
     const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
 
+    // the bars above may just have taken or given back room: the sheet is fitted to the room there is now
+    if (autoFit) canvasEngine.resize();
     canvasEngine.setLayout({
       data,
       groups,
