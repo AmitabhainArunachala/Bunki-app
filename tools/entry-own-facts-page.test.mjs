@@ -239,10 +239,13 @@ describe.skipIf(!BROWSERS).each([
     for (let touch = 0; touch < 4 && !(await page.locator('#mini').count()); touch += 1) {
       const rung = await word.getAttribute('data-ladder-rung');
       await word.tap();
+      // the word is at "stage" before its card stands: one more touch then would open the card's page
       await page.waitForFunction(
-        ([index, was]) =>
-          document.getElementById('mini') ||
-          document.querySelector(`#reader .tok[data-index="${index}"]`).dataset.ladderRung !== was,
+        ([index, was]) => {
+          const now = document.querySelector(`#reader .tok[data-index="${index}"]`).dataset
+            .ladderRung;
+          return document.getElementById('mini') || (now !== was && now !== 'stage');
+        },
         [at, rung ?? undefined],
       );
     }
