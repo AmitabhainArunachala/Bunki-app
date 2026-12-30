@@ -640,6 +640,122 @@ describe('what a fresh pair of eyes found', () => {
   });
 });
 
+describe('a miss that ordinary reviews have made good', () => {
+  const CARD = 'word:電話@card';
+  const review = (day, ok = true, more = {}) => answer(day, CARD, ok, { place: 'review', ...more });
+  const open = (events, id = CARD) => make().isOpen(make().replay(events), id);
+  it('is closed by three unaided right answers on three later days, though every review is the same place', () => {
+    const missed = [review(0), review(3, false)];
+    expect(open([...missed, review(4), review(7)])).toBe(true);
+    const log = [...missed, review(4), review(7), review(15)];
+    expect(open(log)).toBe(false);
+    const loop = make();
+    const state = loop.replay(log);
+    expect(loop.settledAt(state, CARD)).toBe(log.at(-1).at);
+    expect(loop.next(state, 40 * DAY)).toBeNull();
+    // the next miss opens it again, and the days before it count for nothing
+    loop.apply(state, review(41, false));
+    loop.apply(state, review(42));
+    expect(loop.isOpen(state, CARD)).toBe(true);
+  });
+  it('is not closed by answers of one day, with help, on the day of help, taken back, or only observed by a model', () => {
+    const missed = review(3, false);
+    const two = [missed, review(4), review(7)];
+    const last = review(15);
+    expect(open([...two, last])).toBe(false);
+    for (const [why, more] of Object.entries({
+      'the day of the miss itself': [review(3), review(3)],
+      'a day that has counted already': [review(7), review(7)],
+      'a hint': [review(15, true, { help: 'hint' })],
+      'its reading shown on that day': [review(15, true, { readingShownAt: 15 * DAY })],
+      'taught on that day': [taught(15, 'word:電話@reading'), review(15)],
+      'one of its kanji taught on that day': [taught(15, 'kanji:電=デン@reading'), review(15)],
+      'a model that heard it': [review(15, true, { observedOnly: true })],
+      'an answer taken back': [last, { id: 'gone', at: 16 * DAY, type: 'withdrawn', of: last.id }],
+    }))
+      expect(open([...two, ...more]), why).toBe(true);
+  });
+  it('counts for the reading and the meaning the card asks for, and never for a kanji inside the word', () => {
+    const log = [
+      review(3, false),
+      answer(3, 'word:電話@reading', false),
+      answer(3, 'word:電話@meaning', false),
+      answer(3, 'kanji:電=デン@reading', false),
+      // the word had been met in review before, so no review of it is a new place
+      review(1),
+      review(4),
+      review(7),
+    ];
+    for (const half of ['reading', 'meaning']) expect(open(log, `word:電話@${half}`)).toBe(true);
+    log.push(review(15));
+    for (const half of ['reading', 'meaning']) expect(open(log, `word:電話@${half}`)).toBe(false);
+    expect(open([...log, review(30), review(60)], 'kanji:電=デン@reading')).toBe(true);
+    // a card missed in between says nothing about which half it was: the days are counted anew
+    const broken = [...log.slice(0, -1), review(8, false), review(9), review(15)];
+    expect(open(broken, 'word:電話@meaning')).toBe(true);
+  });
+  it('is closed by reviews only: one lesson question or drill answered again and again is no review', () => {
+    for (const place of ['plain', 'drill:kanji', 'lesson:first']) {
+      const again = (day, ok = true) =>
+        answer(day, 'word:電話@reading', ok, { place, guess: 0.25 });
+      expect(
+        open([again(0, false), again(1), again(2), again(3), again(9)], 'word:電話@reading'),
+      ).toBe(true);
+      // nor do they make up the third day between two reviews; a wrong one there still starts the count anew
+      const mixed = [
+        review(0),
+        review(3, false),
+        review(4),
+        answer(5, CARD, true, { place }),
+        review(7),
+      ];
+      expect(open([answer(1, CARD, true, { place }), ...mixed])).toBe(true);
+      const wrong = [...mixed.slice(0, 3), answer(5, CARD, false, { place }), review(7), review(9)];
+      expect(open(wrong)).toBe(true);
+    }
+  });
+  it('no review of a word closes a miss of a kanji in it, not even the first review of that word or of another', () => {
+    const DEN = 'kanji:電=デン@reading';
+    const missed = answer(3, DEN, false, { place: '電車' });
+    const other = (day) => answer(day, 'word:電気@card', true, { place: 'review' });
+    expect(open([missed, review(4)], DEN)).toBe(true);
+    expect(
+      open([review(1), missed, review(4), review(5), review(9), other(9), other(12)], DEN),
+    ).toBe(true);
+    // asked for itself somewhere new, or needed in a word asked somewhere new, it is still proved
+    expect(open([missed, review(4), answer(5, DEN, true, { place: '電気' })], DEN)).toBe(false);
+    expect(open([missed, answer(5, 'word:電話@reading', true, { place: 'plain' })], DEN)).toBe(
+      false,
+    );
+  });
+  it('comes to the same whatever order the entries arrive in', () => {
+    const loop = make();
+    const roll = rng(4242);
+    const log = [
+      review(1),
+      review(3, false),
+      answer(3, 'word:電話@meaning', false),
+      taught(4, 'word:電話@meaning'),
+      review(4),
+      review(5),
+      review(8, false),
+      review(9),
+      review(12),
+      answer(13, 'word:電話@meaning', true),
+      review(20),
+      review(33),
+    ];
+    log.push({ id: 'undo', at: 34 * DAY, type: 'withdrawn', of: log[8].id });
+    const whole = loop.replay(log);
+    for (let i = 0; i < 80; i += 1) {
+      const state = [...log].sort(() => roll() - 0.5).reduce(loop.apply, loop.empty());
+      same(state, whole);
+      for (const id of [CARD, 'word:電話@meaning'])
+        expect(loop.settledAt(state, id)).toBe(loop.settledAt(whole, id));
+    }
+  });
+});
+
 describe('against simulated learners', () => {
   const run = (world, level, policies) =>
     compare({ world, level, learners: 6, policies, from: 150001 });
