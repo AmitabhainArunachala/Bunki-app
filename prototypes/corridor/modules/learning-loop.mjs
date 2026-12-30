@@ -49,6 +49,32 @@ const logit = (p) => Math.log(clamp(p) / (1 - clamp(p)));
 const chance = (l) => 1 / (1 + Math.exp(-l));
 const given = (v) => typeof v === 'string' && v !== '';
 const byTime = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** A sorted copy, made in parts of about `most`: runs of that length are sorted, then merged two by two. */
+export function* sortedInParts(list, compare, most = Infinity) {
+  if (list.length <= most) return [...list].sort(compare);
+  let runs = [];
+  for (let i = 0; i < list.length; i += most) {
+    if (i > 0) yield;
+    const run = list.slice(i, i + most).sort(compare);
+    // what is in order already stays one run
+    if (runs.length && compare(runs.at(-1).at(-1), run[0]) <= 0) for (const item of run) runs.at(-1).push(item);
+    else runs.push(run);
+  }
+  let done = 0;
+  while (runs.length > 1) {
+    const merged = [];
+    for (let r = 0; r < runs.length; r += 2) {
+      const a = runs[r], b = runs[r + 1] || [], out = [];
+      for (let i = 0, j = 0; i < a.length || j < b.length;) {
+        if (done++ % most === 0) yield;
+        out.push(j >= b.length || (i < a.length && compare(a[i], b[j]) <= 0) ? a[i++] : b[j++]);
+      }
+      merged.push(out);
+    }
+    runs = merged;
+  }
+  return runs[0];
+}
 const thingOf = (node) => node.slice(0, node.lastIndexOf('@'));
 export const classOf = (node) => `${node.slice(0, node.indexOf(':'))}@${node.slice(node.lastIndexOf('@') + 1)}`;
 
@@ -319,23 +345,24 @@ export function createLearningLoop({ graph, activities, methods, dayOf, pool = {
   }
   // Rebuild only on a collision, including when the disputed event had withdrawn another answer.
   // The surviving entries are unique by construction. Keep the disputed ids to ignore later retries.
-  function replayUncontested(state) {
+  function* uncontested(state, most) {
     const { conflicts } = state;
-    return Object.assign(state, replay(state.entries.values()), { conflicts });
+    return Object.assign(state, yield* replaying(state.entries.values(), most), { conflicts });
   }
+  const replayUncontested = (state) => uncontested(state).next().value;
   /** A whole log at once: the same state as adding its entries one by one, worked out once per thing at the end. It comes
    * in parts of about `most` entries, so that a page can answer whoever is using it before it asks for the next one. */
   function* replaying(events, most = Infinity) {
     const state = empty();
     const ids = new Set();
-    const list = [...events].sort(byTime);
+    const list = yield* sortedInParts([...events], byTime, most);
     for (let i = 0; i < list.length;) {
       if (i > 0) yield;
       waiting = ids;
       try { for (const end = Math.min(list.length, i + most); i < end; i += 1) apply(state, list[i]); }
       finally { waiting = null; }
     }
-    if (state.conflicts.size) return replayUncontested(state);
+    if (state.conflicts.size) return yield* uncontested(state, most);
     let part = 0;
     for (const id of ids) {
       // what thousands of answers speak about takes as long as many things few speak about

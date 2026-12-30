@@ -313,7 +313,11 @@ function levelApp(level, extra = {}) {
     ownSentenceExample: () => extra.own || null,
   });
   levelSource ??= [
-    corridorDeclarations('modules/learning-map.mjs', ['lessonWithdrawals']),
+    corridorDeclarations('modules/learning-map.mjs', [
+      'visitInParts',
+      'withdrawalsInParts',
+      'lessonWithdrawals',
+    ]),
     corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
     corridorDeclarations(
       'corridor.js',

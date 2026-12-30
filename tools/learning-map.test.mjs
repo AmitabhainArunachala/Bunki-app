@@ -4,7 +4,7 @@
  * dictionary: the record read as evidence, what rests on what, and questions with exactly one right answer.
  */
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createLearningLoop, parseEvent } from '../prototypes/corridor/modules/learning-loop.mjs';
 import {
   createLearner,
@@ -535,6 +535,119 @@ describe('the record as evidence', () => {
     }
     expect(pauses).toBeGreaterThan(12);
     expect(read(live, extra)).toEqual(loop.replay(recordEvents(live, extra)));
+  });
+  describe('getting a long record ready', () => {
+    const MOST = 250;
+    /** Reads it in parts → the state, and for each part how many rows it looked at and how much it sorted. */
+    const inSteps = (live) => {
+      let rows = 0;
+      const seen = (list) =>
+        new Proxy(list, {
+          get(from, name) {
+            if (typeof name === 'string' && /^\d+$/u.test(name)) rows += 1;
+            return Reflect.get(from, name);
+          },
+        });
+      const read = createLearner(loop);
+      const steps = [];
+      let sorted = 0;
+      const { sort } = Array.prototype;
+      const spy = vi.spyOn(Array.prototype, 'sort').mockImplementation(function (by) {
+        sorted += this.length;
+        return sort.call(this, by);
+      });
+      try {
+        const parts = read.inParts(
+          { ...live, revlog: seen(live.revlog || []), obslog: seen(live.obslog || []) },
+          {},
+          MOST,
+        );
+        for (let done = false; !done;) {
+          rows = 0;
+          sorted = 0;
+          done = parts.next().done;
+          steps.push({ rows, sorted });
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      return { state: read(live), steps };
+    };
+    const bounded = (steps) => {
+      expect(steps.length).toBeGreaterThan(7000 / MOST);
+      expect(Math.max(...steps.map((s) => s.rows))).toBeLessThanOrEqual(3 * MOST);
+      expect(Math.max(...steps.map((s) => s.sorted))).toBeLessThanOrEqual(3 * MOST);
+    };
+    it('furigana opened 7,000 times, the newest first, is put in order in parts and not again for each', () => {
+      const obslog = Array.from({ length: 7000 }, (_, i) => [t - i * 60000, 'tap', 'word:電話', 1]);
+      const { state, steps } = inSteps({ obslog });
+      expect(state).toEqual(loop.empty());
+      bounded(steps);
+      // each once, however late it comes
+      expect(steps.reduce((n, s) => n + s.sorted, 0)).toBeLessThanOrEqual(7000);
+    });
+    it('an answer still finds the last reveal before it, in whatever order the rows stand', () => {
+      const roll = rng(17);
+      const obslog = Array.from({ length: 7000 }, (_, i) => {
+        const at = t + Math.floor(roll() * 400) * 3600000;
+        const key = `word:${words[Math.floor(roll() * 12)]}`;
+        return i % 2 ? [at, 'tap', key, 1, 'a1'] : [at, 'probe', key, roll() < 0.5 ? 1 : 3, 0];
+      });
+      const plainly = (e) =>
+        Math.max(
+          ...obslog
+            .filter((r) => r[1] === 'tap' && `${r[2]}@reading` === e.node && r[0] <= e.at)
+            .map((r) => r[0]),
+        );
+      const found = recordEvents({ obslog });
+      expect(found).toHaveLength(3500);
+      for (const e of found.slice(0, 300)) expect(e.readingShownAt ?? -Infinity).toBe(plainly(e));
+      const { state, steps } = inSteps({ obslog });
+      bounded(steps);
+      expect(state).toEqual(loop.replay(found));
+    });
+    it('grades taken back and doubled reports are found in parts too', () => {
+      const roll = rng(23);
+      const any = (list) => list[Math.floor(roll() * list.length)];
+      const revlog = [];
+      const obslog = [];
+      for (let i = 0; i < 4000; i += 1) {
+        const key = `word:${words[Math.floor(roll() * 200)]}`;
+        const at = t + i * 60000;
+        revlog.push(
+          i && roll() < 0.1
+            ? [at, key, 0, Math.floor(roll() * i)]
+            : [at, key, roll() < 0.4 ? 1 : 3],
+        );
+        obslog.push(
+          roll() < 0.3
+            ? [at, 'sensei', key, any([1, 3]), any(['form-miss', 'prod-gap']), `turn${i >> 3}`]
+            : [at, 'dojo', key, any([0, 1, 3, 3]), 'kanji'],
+        );
+      }
+      const { state, steps } = inSteps({ revlog, obslog });
+      bounded(steps);
+      expect(state).toEqual(loop.replay(recordEvents({ revlog, obslog })));
+    });
+    it('a few new rows are quick to add, thousands at once are not, and both end the same', () => {
+      const rows = (from, n) =>
+        Array.from({ length: n }, (_, i) => [
+          t + (from + i) * 120000,
+          `word:${words[(from + i) % 300]}`,
+          i % 5 ? 3 : 1,
+        ]);
+      const live = { revlog: rows(0, 4000), obslog: [] };
+      const read = createLearner(loop);
+      const state = read(live);
+      live.revlog.push(...rows(4000, 20));
+      expect(read.quick(live)).toBe(true);
+      expect(read(live)).toBe(state);
+      live.revlog.push(...rows(4020, 3000));
+      live.obslog.push([t + 8000 * 120000, 'tap', 'word:電話', 2, 'a1']);
+      expect(read.quick(live)).toBe(false);
+      expect(read(live)).toEqual(loop.replay(recordEvents(live)));
+      expect(read.quick(live)).toBe(true);
+    });
   });
   it('passing over what led nowhere before finds the same steps in the same order', () => {
     const now = t + DAY + 3600000;
@@ -1225,6 +1338,34 @@ describe('the room', () => {
       atOnce.causes();
       expect(says(room)).toEqual(says(atOnce));
     });
+    it.each(['nothing', 'an undo'])(
+      'thousands of rows added at once are read a little at a time too, with %s in between',
+      (what) => {
+        const { obslog } = long();
+        const record = { revlog: [], obslog };
+        const { room, host, jobs } = slow(record);
+        room.causes();
+        run(jobs);
+        expect(room.door()).not.toBeNull();
+        const at = (i) => 60 * DAY + i * 1000;
+        for (let i = 0; i < 12000; i += 1)
+          obslog.push([at(i), 'dojo', `word:${words[(i * 7) % 400]}`, i % 5 ? 3 : 1, 'kanji']);
+        host.redraws = 0;
+        expect(room.causes()).toEqual([]);
+        expect(jobs).toHaveLength(1);
+        const undo = () =>
+          what === 'an undo' && obslog.push([at(12000), 'dojo', obslog.at(-1)[2], 0]);
+        expect(run(jobs, undo)).toBeGreaterThan(20);
+        expect(host.redraws).toBe(0); // causes() was asked with nothing to draw again
+        const { room: atOnce } = open(record);
+        atOnce.causes();
+        expect(says(room)).toEqual(says(atOnce));
+        // a few more are added there and then
+        obslog.push([at(12001), 'dojo', 'word:電話', 1, 'kanji']);
+        expect(room.door()).not.toBeNull();
+        expect(jobs).toHaveLength(0);
+      },
+    );
     it('is dropped half read when the learner changes, and a failure leaves the way open to try again', () => {
       let epoch = 1;
       let broken = false;

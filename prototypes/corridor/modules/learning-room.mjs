@@ -269,8 +269,8 @@ export function createLearningRoom(host) {
     if (first) {
       const epoch = owner;
       let parts = null;
-      // A long record is read a little at a time: between two parts the page answers whoever is using it. If something
-      // other than new rows has come in by the end, a merge or an undo, it is read again in the same way.
+      // A long record is read a little at a time: between two parts the page answers whoever is using it. If more than
+      // a few new rows has come in by the end, a merge or an undo, it is read again in the same way.
       const work = () => {
         if (epoch !== host.epoch()) return;
         const from = host.now();

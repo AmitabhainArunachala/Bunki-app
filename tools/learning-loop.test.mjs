@@ -5,7 +5,7 @@
 /* global URL */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLearningLoop,
   parseEvent,
@@ -646,6 +646,28 @@ describe('replay after synchronization', () => {
         expect(part.value).toEqual(whole);
         expect([...part.value.open]).toEqual([...whole.open]);
       }
+    });
+    it('puts a log in order a part at a time, and starts again in parts when an answer is disputed', () => {
+      const log = logOf(600, 31).reverse();
+      const pausesOf = (events) => {
+        const { sort } = Array.prototype;
+        let longest = 0;
+        const spy = vi.spyOn(Array.prototype, 'sort').mockImplementation(function (by) {
+          longest = Math.max(longest, this.length);
+          return sort.call(this, by);
+        });
+        const parts = loop.replaying(events, 50);
+        let pauses = 0;
+        let part = parts.next();
+        for (; !part.done; part = parts.next()) pauses += 1;
+        spy.mockRestore();
+        expect(longest).toBeLessThanOrEqual(50);
+        expect(part.value).toEqual(loop.replay(events));
+        return pauses;
+      };
+      const plain = pausesOf(log);
+      const one = log.find((e) => e.type === 'answer');
+      expect(pausesOf([...log, { ...one, ok: !one.ok }])).toBeGreaterThan(plain);
     });
     /** without the empty shell of a thing whose only answer was taken back */
     const filled = (state) => ({
