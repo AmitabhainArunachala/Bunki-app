@@ -114,3 +114,8 @@ None yet.
 - 30 December, 11:55 UTC. Everything on the Wall was tried in a browser window of a phone's size, with touch. Nobody has tried it on a real phone in this run.
 - 30 December, 12:15 UTC. Older than this run: the SRS Study Room has no Bunki menu, so it is the one room from which there is no way to the Kanji Wall but over
   Learn.
+- 30 December, 13:20 UTC. Older than this run, asked for by no open row:
+  - The Wall's own legend counts a kanji that is due as "Due" and not as "Strong", so its "Strong" falls with time. The new list of levels does not (question 2); the legend stays as it is.
+  - "Due" on the Wall and the number of Today are not the same number, because Today keeps to the numbers a day that Settings sets.
+  - On the Wall an open "Study progress" goes on saying "No history yet" after its kanji was put into Review, until the panel is opened again.
+  - The voice that reads an article goes on while the Wall or another page lies over the article, and it moves the article along with it.

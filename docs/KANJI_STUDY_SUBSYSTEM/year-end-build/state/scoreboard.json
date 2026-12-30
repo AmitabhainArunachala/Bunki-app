@@ -6,28 +6,28 @@
       "name": "ground-required-check-green",
       "state": "true",
       "proof": "\"next / core\" on d1a8cfa78: success; its files are those of the ground 41ec1c123; old-file-wall holds, four-walls holds",
-      "commit": "e28a34cac"
+      "commit": "684f85a6a"
     },
     {
       "id": "G02",
       "name": "scoreboard-runs",
       "state": "true",
       "proof": "on a stand-in with 3 false rows the runner printed 3 lines and ended with 0; all 55 rows of the run have a check",
-      "commit": "e28a34cac"
+      "commit": "684f85a6a"
     },
     {
       "id": "G03",
       "name": "walls-hold-per-change",
       "state": "true",
-      "proof": "all 1 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success",
-      "commit": "e28a34cac"
+      "proof": "all 2 landed changes kept the walls: #392: corridor.js 0 lines, 0 bytes; walls success · #395: corridor.js 0 lines, 0 bytes; walls success",
+      "commit": "684f85a6a"
     },
     {
       "id": "G04",
       "name": "landing-gate-per-change",
       "state": "true",
-      "proof": "all 1 landed changes passed the gate on the landed head: #392 (0 commits on the app)",
-      "commit": "e28a34cac"
+      "proof": "all 2 landed changes passed the gate on the landed head: #392 (0 commits on the app), #395 (0 commits on the app)",
+      "commit": "684f85a6a"
     },
     {
       "id": "R18",
@@ -214,16 +214,16 @@
     {
       "id": "T01",
       "name": "twelve-passing-scripts-on-the-required-check",
-      "state": "false",
-      "proof": "0 of 12 scripts run in the required check; no machine runs test-kanji-course.mjs, test-kanji-structure.mjs, test-kanji-structure-ui.mjs, test-kanji-context.mjs and 8 more",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 12 scripts run in the required check with 135 cases; they pass, none skipped",
+      "commit": "684f85a6a"
     },
     {
       "id": "T02",
       "name": "two-plain-verifiers-on-the-required-check",
-      "state": "false",
-      "proof": "0 of 2 scripts run in the required check; no machine runs verify-skip-left-parts.mjs, test-kanji-trust.mjs",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 2 scripts run in the required check; they pass, none skipped",
+      "commit": "684f85a6a"
     },
     {
       "id": "T03",
@@ -235,9 +235,9 @@
     {
       "id": "T04",
       "name": "quest-verifiers-run",
-      "state": "false",
-      "proof": "0 of 2 scripts run in the required check; no machine runs verify-m4-quests.mjs, verify-m4-quest-adapter.mjs",
-      "commit": "41ec1c123"
+      "state": "true",
+      "proof": "all 2 scripts run in the required check; they pass, none skipped",
+      "commit": "684f85a6a"
     },
     {
       "id": "P01",
@@ -307,7 +307,7 @@
       "name": "one-scheduler-untouched",
       "state": "true",
       "proof": "the test is the one of 41ec1c123 and passes (13 cases); none of 5 kanji scripts (poster and what the paper lists) reaches the scheduler; poster/poster-data.mjs:1202 keeps a clock of its own for a host that gives no standing, as at the ground",
-      "commit": "e28a34cac"
+      "commit": "684f85a6a"
     },
     {
       "id": "L01",
