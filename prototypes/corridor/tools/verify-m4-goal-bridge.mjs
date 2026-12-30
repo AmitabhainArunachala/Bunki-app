@@ -18,14 +18,14 @@ const SEED = Object.freeze({ kind: 'reading', sourceOccurrence: { article: 'bunk
 const goalData = () => ({ seed: structuredClone(SEED), inspected: false, practiceSession: null });
 
 /** the record port, with two test seams: `gate.close` names the action whose next commit meets a closed host gate (the host
- * refuses it, journey-gate-closed); `lie.next` rewrites the result of the next commit of `lie.action` (default 'work') after
+ * refuses it, journey-gate-closed), and `gate.report`, when given, is the port's word on that refusal; `lie.next` rewrites the result of the next commit of `lie.action` (default 'work') after
  * the commit itself happened */
 export function lifecycleOn(m, app, { time, epoch }) {
   let serial = 0;
-  const device = memoryDevice(), lie = { next: null, action: 'work' }, gate = { close: null };
+  const device = memoryDevice(), lie = { next: null, action: 'work' }, gate = { close: null, report: null };
   const real = m.lifecycle.recordPort({ app, binding: () => ({ epoch: epoch.v }), nextId: () => `journey-${++serial}-${crypto.randomUUID()}` });
   const port = { ...real, commit: async (expected, next, meta, open) => {
-    if (gate.close === meta.action) { gate.close = null; return real.commit(expected, next, meta, () => false); }
+    if (gate.close === meta.action) { gate.close = null; const said = await real.commit(expected, next, meta, () => false); return gate.report ? gate.report(said) : said; }
     const result = await real.commit(expected, next, meta, open);
     if (meta.action !== lie.action || !lie.next) return result;
     const swap = lie.next; lie.next = null; return swap(result);
@@ -48,8 +48,13 @@ async function withGoal(m) {
   assert.deepEqual(seen.map((r) => [r.action, r.outcome]), [['work', 'published']]);
   return { ...day, goal: day.lc.inspect().root.goals.at(-1) };
 }
-/** the next commit of `action` meets a closed host gate: the host refuses it and the port reports not-published */
-export const closeGateDuring = async (day, action, start) => { day.gate.close = action; try { return await start(); } finally { day.gate.close = null; } };
+/** the next commit of `action` meets a closed host gate: the host refuses it and nothing is written. What the port says of it is
+ * its own word (uncertain since 2026-11-04), or `report`'s: NOT_PUBLISHED is a port that can tell */
+export const closeGateDuring = async (day, action, start, report = null) => {
+  Object.assign(day.gate, { close: action, report });
+  try { return await start(); } finally { Object.assign(day.gate, { close: null, report: null }); }
+};
+export const NOT_PUBLISHED = () => ({ outcome: 'not-published', acknowledged: false });
 export const journeyRows = (c) => c.rows(COMMANDS).filter((r) => r.type === 'journey.lifecycle/1');
 /** a refusal where success is expected is a failed assertion, so a mutant that throws is counted as killed, not as a crash */
 export const must = async (start, what) => { try { return await start(); } catch (error) { return assert.fail(`${what} was refused: ${error.message}`); } };
