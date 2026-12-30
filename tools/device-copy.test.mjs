@@ -99,7 +99,7 @@ const roomText = (answers, installation = 'test-bunki-one') =>
     ]),
     local: {},
   });
-const DONE = { failed: 0, apart: [] };
+const DONE = { failed: 0, apart: [], moved: false };
 /** a part with a fingerprint that fits, however wrong it is otherwise */
 const stamped = async (part) => {
   const { version, local, room, personal, left } = part;
@@ -407,9 +407,20 @@ describe('the part of a backup beside the record', () => {
     const to = ports(device());
     to.room.put = async () => Promise.reject(new Error('apart'));
     const outcome = await putDevicePart(await readDevicePart(part, to), to);
-    expect(outcome).toEqual({ failed: 0, apart: [ROOM_LARGE] });
+    expect(outcome).toEqual({ ...DONE, apart: [ROOM_LARGE] });
     expect(unkeptNote(outcome, en)).toMatch(/^SRS Study Room: this device has work of its own/u);
     expect(unkeptNote(DONE, en)).toBe('');
+    // the room was in use while the file came in: that is no lack of space, and is not said to be one
+    to.room.put = async () => Promise.reject(new Error('moved'));
+    const moved = await putDevicePart(await readDevicePart(part, to), to);
+    expect(moved).toEqual({ ...DONE, moved: true });
+    expect(unkeptNote(moved, en)).toBe(
+      'Your record is restored. The SRS Study Room changed while the file came in, so it stays as it is. ' +
+        'Close other Bunki windows, reload, and import the same file again.',
+    );
+    expect(unkeptNote({ ...moved, failed: 1 }, en)).toMatch(
+      /^Your record is restored, but [^.]+\. Free some space, [^.]+\. The SRS Study Room changed/u,
+    );
   });
   it('never writes over a journal that has pages of its own', async () => {
     const KEY = 'bunki.journal.trial.v1';
@@ -457,7 +468,7 @@ describe('the part of a backup beside the record', () => {
       const { apart } = await putDevicePart(await readDevicePart(part, ports(there)), ports(there));
       const stands = there.all();
       expect(await putDevicePart(await readDevicePart(part, ports(there)), ports(there))).toEqual({
-        failed: 0,
+        ...DONE,
         apart,
       });
       expect(there.all(), 'a second time changes nothing').toEqual(stands);

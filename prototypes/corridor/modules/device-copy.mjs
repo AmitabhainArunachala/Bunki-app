@@ -207,11 +207,13 @@ function putOne(storage, key, text, { what, how, match }, srs) {
 }
 /** Put a checked part back, once the record itself is safely in place. `srs`: the app's one schedule
  * (srs-days.mjs), as the app loaded it; it says of two records of a deck whether one goes on from the other. `failed` counts what could not be kept: the same
- * file can simply be chosen again. `apart` names what stays in the file, because this device's own cannot be joined with it. */
+ * file can simply be chosen again. `apart` names what stays in the file, because this device's own cannot be joined with it. `moved`: the Study Room was
+ * in use meanwhile, so the exchange did not take place. */
 export async function putDevicePart(part, { storage, scope, personal, room, srs }) {
-  let failed = 0;
+  let failed = 0, moved = false;
   const apart = [], or = (title) => (error) => {
-    if (error?.message !== 'apart') failed += 1;
+    if (error?.message === 'moved') moved = true;
+    else if (error?.message !== 'apart') failed += 1;
     else if (!apart.includes(title)) apart.push(title);
   };
   for (const [key, text] of Object.entries(part?.local || {})) {
@@ -225,7 +227,7 @@ export async function putDevicePart(part, { storage, scope, personal, room, srs 
     await personal.put(row).catch(or(String(row.collection.title || row.id)));
   }
   if (typeof part?.room === 'string') await room.put(part.room).catch(or(ROOM_LARGE));
-  return { failed, apart };
+  return { failed, apart, moved };
 }
 
 /* ---------------------------------------------------------------- what the learner is told */
@@ -269,9 +271,11 @@ export function besideNote(part, tx) {
   ].filter(Boolean).join(' ');
 }
 /** After an import that could not put everything back; '' when all of it is here. */
-export const unkeptNote = ({ failed, apart }, tx) => [
+export const unkeptNote = ({ failed, apart, moved }, tx) => [
   failed ? tx('記録は戻りました。学習カードなどの一部は戻せていません。空きを作り、再読み込みして、同じファイルをもう一度読み込んでください。',
     'Your record is restored, but some study decks, collections or Study Room answers are not. Free some space, reload, and import the same file again.') : '',
+  moved ? (failed ? '' : tx('記録は戻りました。', 'Your record is restored. ')) + tx('読み込み中にSRS学習室の記録が変わったため、学習室はそのまま残しました。ほかの Bunki の窓を閉じ、再読み込みして、同じファイルをもう一度読み込んでください。',
+    'The SRS Study Room changed while the file came in, so it stays as it is. Close other Bunki windows, reload, and import the same file again.') : '',
   apart.length ? tx(`この端末の「${apart.map(titled(tx)).join('」「')}」には、ファイルにないものがあるため、そのまま残しました。ファイルの分は加えていません。このファイルを残しておいてください。`,
     `${apart.map(titled(tx)).join(', ')}: this device has work of its own that the file lacks, so it stays as it is and nothing from the file was added. Keep the file.`) : '',
 ].filter(Boolean).join(' ');
@@ -375,16 +379,19 @@ export const roomPort = {
       if (here && holdsAll(here, file)) return;
       if ((here && !holdsAll(file, here)) || (before && !(there && holdsAll(file, there)))) throw new Error('apart');
       const row = { ...file.row, storageRevision: Math.max(before?.storageRevision || 0, file.row.storageRevision) + 1 };
-      if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('not-kept');
+      if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('moved');
       keep(localStorage, ROOM.name, file.row.scope.installation);
       // The record that stood here under another name stays, whole, and is closed: the engine saves nothing more into a
       // record of another epoch. An answer saved into it since the look above has moved its revision; then it cannot be
       // closed, and its name comes back.
       const was = here?.row;
-      if (was && was.scope.installation !== file.row.scope.installation && !(await storage.compareAndSwap(was.scope, was.storageRevision,
-        { ...was, storageRevision: was.storageRevision + 1, epoch: was.epoch + 1 }).catch(() => false))) {
-        keep(localStorage, ROOM.name, was.scope.installation);
-        throw new Error('not-kept');
+      if (was && was.scope.installation !== file.row.scope.installation) {
+        const closed = await storage.compareAndSwap(was.scope, was.storageRevision,
+          { ...was, storageRevision: was.storageRevision + 1, epoch: was.epoch + 1 }).catch(() => null);
+        if (!closed) {
+          keep(localStorage, ROOM.name, was.scope.installation);
+          throw new Error(closed === false ? 'moved' : 'not-kept');
+        }
       }
     } finally { await storage.close(); }
     // a room still open on the record that was here must end (onRecordReplaced in shared-study-preview-day.mjs); other windows

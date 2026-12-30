@@ -653,7 +653,7 @@ describe('one backup holds everything a learner does', () => {
     await home(same.page);
     assert.deepEqual(await meanwhile(same.page, JSON.parse(roomOf(early)), 'read'), [
       true,
-      'not-kept',
+      'moved',
       true,
     ]);
     assert.deepEqual(
@@ -675,7 +675,7 @@ describe('one backup holds everything a learner does', () => {
     assert.equal(here.length, 1);
     await home(own.page);
     for (const at of ['read', 'named']) {
-      assert.deepEqual(await meanwhile(own.page, empty, at), [true, 'not-kept', true], at);
+      assert.deepEqual(await meanwhile(own.page, empty, at), [true, 'moved', true], at);
       assert.deepEqual(await roomAnswers(own.page), here, `${at}: the answer is still in the room`);
     }
 

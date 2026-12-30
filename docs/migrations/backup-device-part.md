@@ -14,9 +14,15 @@ Export writes the part, all that the paragraph above names is still in no backup
 
 1. See that the version that reads the part has reached the people who will be given such files. Whoever stays on 1.2.3
    cannot open them.
-2. Let `writesPart()` return true. The sentence beside Import and the count of places missing from the copy
+2. Put the context deck right. When two devices share a beginning and the file is ahead on every card that this
+   device answered since, the deck goes on with the file's ledger and does not offer this device's own under "Put back an
+   earlier record". The question before the import no longer promises it, and the record stays on the device and in its
+   backups, but no screen shows it. The deck should offer it whenever it cannot tell (`goesOnFrom` says 'unsure'); its own
+   import has the same rule, held by `context-deck-ledger.test.mjs`. The false alarm of a full log, below, can be weighed
+   in the same change.
+3. Let `writesPart()` return true. The sentence beside Import and the count of places missing from the copy
    (`scripts/ci/learner-places.mjs`) follow by themselves.
-3. Say it in "New in this build", and turn the cases that hold today's state: "is read already and not yet written"
+4. Say it in "New in this build", and turn the cases that hold today's state: "is read already and not yet written"
    (`tools/device-copy.test.mjs`), "until Export writes the part" and the sentence beside Import (`tools/record-port.test.mjs`),
    "missing until Export writes it" (`tools/old-file-wall.test.mjs`) and "by the app as it is" (`tools/whole-backup.test.mjs`).
    The other walks there already run with writing on.
@@ -77,7 +83,8 @@ Only when it is confirmed is the rest put back, place by place:
   record under another name is put in place, a room still open on the old one ends, in this window or another, and says
   why: what was answered there would be found by nobody. The old record stays on the device, whole, and is closed: its
   epoch moves by one, and the engine saves nothing more into it. An answer that an open room saves while the file goes in
-  stops the exchange: the record here and its name stay, and the learner is asked to choose the file again. A record
+  stops the exchange: the record here and its name stay, and the app says that the room changed and asks for the file
+  again. A record
   written by a later version than the app here waits in the room until the app is updated.
 - **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
   it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside
