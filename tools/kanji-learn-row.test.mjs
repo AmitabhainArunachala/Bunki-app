@@ -271,6 +271,11 @@ describe('the button and the door themselves, with stand-ins', () => {
     await new Promise((done) => setTimeout(done, 0));
     vi.stubGlobal('document', { querySelector: vi.fn(() => null) });
     for (const [{ onWallExit }] of wall.open.mock.calls) onWallExit();
-    expect(document.querySelector.mock.calls.map(([door]) => door)).toEqual(['#bar-gate', ROW]);
+    expect(document.querySelector).not.toHaveBeenCalled(); // what the Wall covered is still out of reach
+    await Promise.resolve();
+    expect(document.querySelector.mock.calls.map(([door]) => door)).toEqual([
+      '#bar-gate, #ginga-symbol',
+      ROW,
+    ]);
   });
 });
