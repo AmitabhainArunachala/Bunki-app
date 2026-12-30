@@ -55,8 +55,9 @@ Only when it is confirmed is the rest put back, place by place:
   longer one stands. If both hold answers the other lacks, the one here stays, nothing from the file is added, and the
   learner is told to keep the file. Joining two such records would change the study engine, and is not done here. When a
   record under another name is put in place, a room still open on the old one ends, in this window or another, and says
-  why: what was answered there would be found by nobody. An answer that an open room saves while the file goes in stops
-  the exchange: nothing is written, and the learner is asked to choose the file again. A record
+  why: what was answered there would be found by nobody. The old record stays on the device, whole, and is closed: its
+  epoch moves by one, and the engine saves nothing more into it. An answer that an open room saves while the file goes in
+  stops the exchange: the record here and its name stay, and the learner is asked to choose the file again. A record
   written by a later version than the app here waits in the room until the app is updated.
 - **The writing journal:** the book that goes on from the other stands: every page, correction and note of the other is in
   it. This device's own habit and level stay. Of two that part, the one here stays, the one from the file is laid aside

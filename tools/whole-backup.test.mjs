@@ -1,4 +1,4 @@
-/* global Buffer, document, IDBObjectStore, indexedDB, localStorage, process, sessionStorage, setTimeout, structuredClone, URL, window */
+/* global Buffer, document, EventTarget, IDBObjectStore, indexedDB, Storage, localStorage, process, sessionStorage, setTimeout, structuredClone, URL, window */
 /**
  * One backup holds everything a learner does, walked in the built app (prototypes/corridor/modules/device-copy.mjs, the
  * export and import in corridor.js). An invented learner studies on one device: a saved word, a card of a shipped deck,
@@ -507,7 +507,7 @@ describe('one backup holds everything a learner does', () => {
     }
   }, 240000);
 
-  it('never writes over an answer another window saves in the Study Room while a file goes in', async () => {
+  it('loses no answer another window saves in the Study Room while a file goes in', async () => {
     const roomOf = (file) => JSON.parse(file).device.room;
     const from = await device();
     await home(from.page);
@@ -517,50 +517,132 @@ describe('one backup holds everything a learner does', () => {
     await answerRoomCard(from.page);
     await home(from.page);
     const later = roomOf(await exported(from.page));
+    // The file goes in while another window saves an answer: `first` is this device's record before that answer. The answer
+    // is saved either the moment the import has read the record, or the moment it has set the file's name.
+    const meanwhile = async (page, first, at) => {
+      const module = await page.evaluateHandle("import('/modules/device-copy.mjs')");
+      return page.evaluate(
+        async ([stood, file, when, { roomPort }]) => {
+          const ask = (request) =>
+            new Promise((resolve, reject) => {
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+          const name = 'bunki-shared-study:preview-install:v1';
+          const own = localStorage.getItem(name);
+          const db = await ask(indexedDB.open('bunki-shared-study-preview-v1'));
+          const replicas = () => db.transaction('replicas', 'readwrite').objectStore('replicas');
+          const rows = await ask(replicas().getAll());
+          const answered = rows.find(({ scope }) => scope.installation === own);
+          const key = JSON.stringify([
+            answered.scope.environment,
+            answered.scope.learner,
+            answered.scope.installation,
+          ]);
+          await ask(replicas().put(stood, key));
+          let saved = 0;
+          const save = () => void (saved++ || replicas().put(answered, key));
+          const { getAll } = IDBObjectStore.prototype;
+          const { setItem } = Storage.prototype;
+          if (when === 'read')
+            IDBObjectStore.prototype.getAll = function (...args) {
+              const request = getAll.apply(this, args);
+              request.addEventListener('success', save);
+              return request;
+            };
+          else
+            Storage.prototype.setItem = function (...args) {
+              setItem.apply(this, args);
+              if (args[0] === name) save();
+            };
+          const said = await roomPort.put(file).then(
+            () => 'taken',
+            (error) => error.message,
+          );
+          Object.assign(IDBObjectStore.prototype, { getAll });
+          Object.assign(Storage.prototype, { setItem });
+          db.close();
+          return [saved > 0, said, localStorage.getItem(name) === own];
+        },
+        [first, later, at, module],
+      );
+    };
+    /** every record of the room on this device, as the engine keeps it */
+    const records = (page) =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            indexedDB.open('bunki-shared-study-preview-v1').onsuccess = ({ target }) => {
+              const db = target.result;
+              const all = db.transaction('replicas').objectStore('replicas').getAll();
+              all.onsuccess = () => (db.close(), resolve(all.result));
+            };
+          }),
+      );
+    const answersIn = ({ local, canonical }) =>
+      [...Object.values(local), ...Object.values(canonical)].filter(
+        ({ event }) => event.type === 'review',
+      ).length;
 
-    const to = await device();
-    await home(to.page);
-    await imported(to.page, early);
-    await answerRoomCard(to.page);
-    const here = await roomAnswers(to.page);
-    await home(to.page);
-    const module = await to.page.evaluateHandle("import('/modules/device-copy.mjs')");
-    const [kept, told] = await to.page.evaluate(
-      async ([first, file, { roomPort }]) => {
-        const db = await new Promise((resolve, reject) => {
-          const request = indexedDB.open('bunki-shared-study-preview-v1');
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        const replicas = () => db.transaction('replicas', 'readwrite').objectStore('replicas');
-        const ask = (request) =>
-          new Promise((resolve, reject) => {
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-          });
-        // the record as it stood before the last answer; that answer is saved the moment the import has read it
-        const [answered] = await ask(replicas().getAll());
-        const [key] = await ask(replicas().getAllKeys());
-        await ask(replicas().put(first, key));
-        const { getAll } = IDBObjectStore.prototype;
-        IDBObjectStore.prototype.getAll = function (...args) {
-          IDBObjectStore.prototype.getAll = getAll;
-          const request = getAll.apply(this, args);
-          request.addEventListener('success', () => replicas().put(answered, key));
-          return request;
-        };
-        const said = await roomPort.put(file).then(
-          () => 'taken',
-          (error) => error.message,
-        );
-        db.close();
-        return [IDBObjectStore.prototype.getAll === getAll, said];
-      },
-      [JSON.parse(roomOf(early)), later, module],
+    // the file's record under the same name: the exchange fails
+    const same = await device();
+    await home(same.page);
+    await imported(same.page, early);
+    await answerRoomCard(same.page);
+    let here = await roomAnswers(same.page);
+    await home(same.page);
+    assert.deepEqual(await meanwhile(same.page, JSON.parse(roomOf(early)), 'read'), [
+      true,
+      'not-kept',
+      true,
+    ]);
+    assert.deepEqual(
+      await roomAnswers(same.page),
+      here,
+      'the answer saved meanwhile is still there',
     );
-    assert.equal(kept, true);
-    assert.deepEqual(await roomAnswers(to.page), here, 'the answer saved meanwhile is still there');
-    assert.equal(told, 'not-kept');
-    for (const { context } of [from, to]) await context.close();
+
+    // under a name of its own, in a room that was open without an answer: its name comes back
+    const own = await device();
+    await home(own.page);
+    await own.page.locator('#tab-study-room').click();
+    await roomFrame(own.page);
+    const [empty] = await records(own.page);
+    assert.equal(answersIn(empty), 0);
+    await home(own.page);
+    await answerRoomCard(own.page);
+    here = await roomAnswers(own.page);
+    assert.equal(here.length, 1);
+    await home(own.page);
+    for (const at of ['read', 'named']) {
+      assert.deepEqual(await meanwhile(own.page, empty, at), [true, 'not-kept', true], at);
+      assert.deepEqual(await roomAnswers(own.page), here, `${at}: the answer is still in the room`);
+    }
+
+    // a window that hears of the exchange too late: its room can no longer save under the name that nobody opens
+    const late = await device();
+    await home(late.page); // the window that opens first is the one that may import
+    const other = await late.context.newPage();
+    await other.addInitScript(() => {
+      const { addEventListener } = EventTarget.prototype;
+      EventTarget.prototype.addEventListener = function (type, ...rest) {
+        if (!['storage', 'pageshow', 'visibilitychange'].includes(type))
+          addEventListener.call(this, type, ...rest);
+      };
+    });
+    await home(other);
+    await other.locator('#tab-study-room').click();
+    const frame = await roomFrame(other);
+    await imported(late.page, early);
+    here = await roomAnswers(late.page);
+    assert.equal(here.length, 1);
+    await frame.locator('[data-start]:not(:disabled)').first().click();
+    const good = frame.locator('[data-grade="3"]').first();
+    await press(frame.locator('[data-reveal]').first(), () => good.isVisible());
+    const unsaved = frame.getByText('The save could not be confirmed.').first();
+    await press(good, () => unsaved.isVisible());
+    assert.deepEqual((await records(late.page)).map(answersIn).sort(), [0, 1]);
+    assert.deepEqual(await roomAnswers(late.page), here);
+    for (const { context } of [from, same, own, late]) await context.close();
   }, 240000);
 });

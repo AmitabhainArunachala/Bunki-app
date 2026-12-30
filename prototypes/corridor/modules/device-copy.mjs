@@ -361,8 +361,17 @@ export const roomPort = {
       if ((here && !holdsAll(file, here)) || (before && !(there && holdsAll(file, there)))) throw new Error('apart');
       const row = { ...file.row, storageRevision: Math.max(before?.storageRevision || 0, file.row.storageRevision) + 1 };
       if (!(await storage.compareAndSwap(file.row.scope, before?.storageRevision ?? null, row))) throw new Error('not-kept');
+      keep(localStorage, ROOM.name, file.row.scope.installation);
+      // The record that stood here under another name stays, whole, and is closed: the engine saves nothing more into a
+      // record of another epoch. An answer saved into it since the look above has moved its revision; then it cannot be
+      // closed, and its name comes back.
+      const was = here?.row;
+      if (was && was.scope.installation !== file.row.scope.installation && !(await storage.compareAndSwap(was.scope, was.storageRevision,
+        { ...was, storageRevision: was.storageRevision + 1, epoch: was.epoch + 1 }).catch(() => false))) {
+        keep(localStorage, ROOM.name, was.scope.installation);
+        throw new Error('not-kept');
+      }
     } finally { await storage.close(); }
-    keep(localStorage, ROOM.name, file.row.scope.installation);
     // a room still open on the record that was here must end (onRecordReplaced in shared-study-preview-day.mjs); other windows
     // hear it from the browser, this one does not
     globalThis.dispatchEvent(new Event('bunki:study-room-replaced'));
