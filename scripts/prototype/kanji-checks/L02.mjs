@@ -26,8 +26,9 @@
  * record has kanji in Review on every level, with cards on both sides of each border.
  * The view may not judge. One level of the record is strong to its last kanji with nothing due, and thirty days later half
  * of it is due: its row has to look like every other on both days, and no word of the view may say done, passed or how many
- * percent. A number that is none of the six has no place in a row. And the count of places that judge the learner
- * (scripts/ci/four-walls.mjs) may not be higher than at the ground. */
+ * percent, neither one that can be seen nor one in a name for reading aloud (aria-label, aria-description, title, alt). No
+ * number but the six may be seen in a row. And the count of places that judge the learner (scripts/ci/four-walls.mjs) may
+ * not be higher than at the ground. */
 /* global document */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,20 +86,36 @@ const isDue = (group, later = 0) =>
 function read(names) {
   const view = document.querySelector('#bunki-poster-root [data-el="levels"]');
   const rows = [...view.querySelectorAll('[data-level]')];
-  const numbers = rows.map((row) =>
-    Object.fromEntries(
-      [...row.querySelectorAll('[data-count]')]
-        .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        .map((one) => [
-          one.dataset.count,
-          Number(/\d[\d,]*/u.exec(one.innerText)?.[0].replace(/,/gu, '') ?? NaN),
-        ]),
-    ),
-  );
-  for (const one of view.querySelectorAll('[data-count]'))
-    one.textContent = names.includes(one.dataset.count) ? `<${one.dataset.count}>` : '';
+  const numbers = rows.map((row) => {
+    const counts = {};
+    for (const one of row.querySelectorAll('[data-count]'))
+      if (one.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        const { count } = one.dataset;
+        const number = Number(/\d[\d,]*/u.exec(one.innerText)?.[0].replace(/,/gu, '') ?? NaN);
+        counts[count] = count in counts ? NaN : number; // two of one name: nobody can know which one counts
+      }
+    return counts;
+  });
+  // only the number itself gives way to its name; what stands beside it, or in a counter of another name, is read and judged
+  for (const one of view.querySelectorAll('[data-count]')) {
+    const inside = document.createTreeWalker(one, 4);
+    while (names.includes(one.dataset.count) && inside.nextNode())
+      if (/\d/u.test(inside.currentNode.data)) {
+        inside.currentNode.data = inside.currentNode.data.replace(
+          /\d[\d,]*/u,
+          `<${one.dataset.count}>`,
+        );
+        break;
+      }
+  }
   return {
     text: view.innerText,
+    aloud: [view, ...view.querySelectorAll('*')]
+      .flatMap((node) =>
+        ['aria-label', 'aria-description', 'title', 'alt'].map((name) => node.getAttribute(name)),
+      )
+      .filter(Boolean)
+      .join('\n'),
     rows: rows.map((row, at) => {
       const plain = (text) => text.replaceAll(row.dataset.level, '').replace(/\s+/gu, ' ').trim();
       return {
@@ -241,22 +258,21 @@ export const check = {
     }
 
     const faults = [];
+    const wantAll = (shown, when) => {
+      const levels = shown.map(({ level }) => level);
+      if (levels.join() !== order.join())
+        faults.push(
+          `the rows${when} are ${some(levels, 12) || 'none'}, not the ${order.length} levels in order`,
+        );
+    };
     const seen = [
       ['', 0, await view(today)],
       [' thirty days later', 30, await view(await visit(30))],
       [' in Japanese', 0, await view(await visit(0, 'ja'))],
     ];
     const [, , { rows, text }] = seen[0];
-    if (rows.map(({ level }) => level).join() !== order.join())
-      faults.push(
-        `the rows are ${
-          some(
-            rows.map(({ level }) => level),
-            12,
-          ) || 'none'
-        }, not the ${order.length} levels in order`,
-      );
     for (const [when, later, one] of seen) {
+      wantAll(one.rows, when);
       const unnamed = one.rows.filter(({ named }) => !named).map(({ level }) => level);
       if (unnamed.length) faults.push(`rows without their level's name${when}: ${some(unnamed)}`);
       for (const { level, counts } of one.rows) {
@@ -275,7 +291,7 @@ export const check = {
         faults.push(`a row has a number that is none of the six${when}`);
       if (new Set(one.rows.map((row) => `${row.make}\n${row.words}`)).size > 1)
         faults.push(`the rows of the levels do not all look and read alike${when}`);
-      const verdict = JUDGING.exec(one.text);
+      const verdict = JUDGING.exec(`${one.text}\n${one.aloud}`);
       if (verdict) faults.push(`the view judges${when}: “${verdict[0]}”`);
     }
     if (seen[1][2].text !== text || seen[1][2].rows[0]?.make !== rows[0]?.make)
@@ -296,7 +312,9 @@ export const check = {
     }, taken);
     await wall.locator('[data-act="close-detail"]').first().tap();
     const { due } = await answer.jsonValue();
-    for (const { level, counts } of (await view(today)).rows) {
+    const again = (await view(today)).rows;
+    wantAll(again, ', opened again,');
+    for (const { level, counts } of again) {
       if (!sets[level]) continue;
       const truth = tally(level, 0);
       if (level === order[1])

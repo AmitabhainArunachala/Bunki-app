@@ -18,8 +18,10 @@
  * that over the one summary it keeps, so its earlier reading is looked for in the reviews and notes that name the commit. A
  * reading that found nothing leaves neither, unless somebody had asked for it. Then nobody can show it any more, and the
  * check says so. So the judge belongs before a landing, and not only after it.
- * What it cannot tell: whether an answer is a good one. A finding that stands in the text of a review and on no line has no
- * thread. Its answer is a comment that gives the link of that review (…#pullrequestreview-…) and says something. */
+ * What it cannot tell: whether an answer is a good one. An answer is a sentence of a person or a session below the finding,
+ * written before the landing; a line to a robot, a quote or a link alone is none. A finding that stands in the text of a
+ * review and on no line has no thread. Its answer is a comment that gives the link of that review (…#pullrequestreview-…)
+ * and says something. */
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -64,15 +66,18 @@ function filesOf(t, sha) {
   }
 }
 
-/** Is something said here? A quote says nothing, nor does an order to a robot ("@codex …", "/devin …"), a bare link, or the
- * line that a tool puts below. */
+/** Is something said here? A quote says nothing, nor does a name alone, a link alone, bare or with a label, or the line that
+ * a tool puts below. A line to a robot ("@codex …", "/devin …") counts for nothing whatever it says: an order and an answer
+ * cannot be told apart by their words, and a refusal shows before the landing, while an order that counts does not. */
 const speaks = (text) =>
   /\p{L}{2}/u.test(
     text
       .split('\n')
-      .filter((line) => !/^\s*[>@/]|^[\W_]*generated (?:by|with) \[/iu.test(line))
+      .filter((line) => !/^\s*[>/]|^[\W_]*generated (?:by|with) \[/iu.test(line))
+      .filter((line) => !/@(?:chatgpt|claude|codex|devin)/iu.test(line))
+      .filter((line) => !/^\P{L}*\[[^\]]*\]\([^)]*\)\P{L}*$/u.test(line))
       .join('\n')
-      .replace(/https?:[!-~]+/gu, ''),
+      .replace(/https?:[!-~]+|@[\w-]+/gu, ''),
   );
 
 /** Judges one pull request on its present head: { ok, head, problems, beside }. `problems` are the things this row asks
@@ -116,7 +121,7 @@ export function judgeLanding(t, number) {
       talk.some(
         (one) =>
           one.user.login === CODEX &&
-          inTime(one.created_at) &&
+          inTime(one.updated_at) &&
           one.body.includes(`Reviewed commit:** \`${head.slice(0, 10)}`),
       ));
   /** The summary speaks of what was there at the landing. */
@@ -149,7 +154,7 @@ export function judgeLanding(t, number) {
   const open = findings.filter((one) => !answered.has(one.id));
   if (open.length)
     problems.push(
-      `${open.length} of ${findings.length} findings have no written answer: ` +
+      `${open.length} of ${findings.length} findings have no written answer (a line to a robot is none): ` +
         open.map((one) => `${one.user.login.split('-')[0]} on ${one.path}`).join(', '),
     );
   const read = reviews.filter((one) => one.user.login === DEVIN).map((one) => one.commit_id);
