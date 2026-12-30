@@ -16870,7 +16870,7 @@ function renderReader(main) {
     dials.append(readerMarksControl(main));
     // the tap ladder, recallable here after the one-time tip is gone
     dials.append(el('p', 'dials-hint', tapLadderHint()));
-    main.append(dials);
+    main.append(dials); main.classList.add('has-dials');
   }
 
   // a narrated article's listen door, open: one tap to hear the article, one tap to stop (folded, it is in the head);

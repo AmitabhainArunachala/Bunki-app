@@ -703,7 +703,7 @@ html[data-live-depth='1'] body .sheet .row-self { opacity: 1; color: var(--dp-di
    word's box. Its keep (Save, Practise) stands on that sheet; the way on to its article is a slip on the ground.
    The sheet is drawn behind the page's own blocks, which stay where they were.
    ===================================================================================== */
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader), p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep) { position: relative; }
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep) { position: relative; }
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.sent-reader-en, p.example-src, div.sent-keep)::before {
   content: '';
   position: absolute;
@@ -721,22 +721,6 @@ html[data-live-depth='1'] #sheet:has(> p.sent-reader) > :where(p.sent-reader, p.
 }
 /* a translation stands 12 px under its sentence, not 16 */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader-en::before { --dp-seam: 24.5px; }
-/* the head (drawn on ::after: an eyebrow's ::before is the app's own rule mark). Since the build of 23:38 a listen
-   mark may stand between the head and the sentence */
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader) { border-top-color: transparent; color: var(--dp-star); }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader) * { color: inherit; }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-reader, + .voice-say + p.sent-reader)::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -8px -12px -24px;
-  border-radius: 12px 12px 0 0;
-  background: /* bokashi: atenashi — tonal light wash — light */
-    radial-gradient(70% 260% at 6% -60%, color-mix(in oklab, var(--dp-night-glow) 62%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-mid) 100%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-star) 22%, transparent), var(--dp-shadow-sheet);
-  pointer-events: none;
-}
 /* Draw the paper inside its own border box. Its twelve-pixel overhang
    otherwise inflates the measured text column on both mobile engines. */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader {
@@ -826,7 +810,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card > .view-title-en { border-left-color: color-mix(in srgb, var(--dp-star) 34%, transparent); color: color-mix(in oklab, var(--dp-star) 80%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card > .reader-head { border-top-color: color-mix(in oklab, var(--dp-star) 18%, transparent); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta,
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main.has-dials > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .level-chip { border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials { background: var(--dp-sheet); box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card); }
@@ -968,7 +952,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   text-wrap: pretty;
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit) { color: inherit; }
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > h1.view-title rt { color: var(--dp-night-read); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(.has-dials) > .reader-hero + .reader-card > h1.view-title rt { color: var(--dp-night-read); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > .view-title-en {
   margin-top: 2px;
   padding-left: 0;
@@ -977,7 +961,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card > .reader-head { border-top-color: color-mix(in oklab, var(--dp-star) 18%, transparent); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta,
-html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
+html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(.has-dials) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
 html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
@@ -2022,7 +2006,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     border-radius: 50%;
     background: var(--red);
   }
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > * {
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > :where(.scale-out, .scale-home, .scale-bead, .scale-current, .scale-in) {
     writing-mode: vertical-rl;
     text-orientation: mixed;
     max-width: none;

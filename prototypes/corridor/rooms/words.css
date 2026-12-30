@@ -1263,7 +1263,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) {
 }
 /* the one sheet of washi the page is printed on (depth.css 21) is a sticky layer: in the grid it spans every column and takes no row */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword)::before { grid-column: 1 / -1; order: -20; margin-inline: calc(-1 * min(var(--word-gutter), 19px)); } /* the paper is as wide as a kanji page's, so the same printed sky stands beside both (2026-12-16) */
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
+html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :where(h2.headword, .sheet-bar, .scale-thread), html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ * { grid-column: 1 / -1; order: 10; min-width: 0; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .sheet-bar { order: -10; margin-inline: calc(-1 * var(--word-gutter)); }
 /* the strip runs the full width like the bar above it, and its first step stands just outside the page's column */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .scale-thread { order: -9; margin-inline: calc(-1 * var(--word-gutter)); padding-inline: max(12px, calc(var(--word-gutter) - 8px)); }
@@ -1313,7 +1313,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
 }
 /* the speaker comes a moment after the page, or not at all for a word without a voice: until it stands, the word's own plate fills its corner */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):not(:has(> .voice-say[data-voice-say='entry-headword'])) > h2.headword { grid-column: 1 / -1; padding-inline-end: var(--word-pad); border-radius: var(--radius-card) var(--radius-card) 0 0; }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) div#sheet[id] > h2.headword :is(.japanese-lookup-text, .japanese-lookup-word, .ja-unit, rt) { color: inherit; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword .headword-alt { display: block; margin-top: var(--space-1); font: 500 var(--type-lead)/1.3 var(--font-reading); letter-spacing: 0.04em; color: color-mix(in srgb, var(--color-lacquer-ink) 78%, transparent); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
   grid-column: 2; order: 2;
@@ -1378,7 +1378,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts {
   letter-spacing: 0.06em;
   color: color-mix(in srgb, var(--color-lacquer-ink) 70%, transparent);
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > * + *::before { content: '\00b7'; margin-right: var(--space-2); }
+html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ p.entry-facts > * + *::before { content: '\00b7'; margin-right: var(--space-2); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts :is(button.pool-tag.cat-chip, .entry-fact) {
   position: relative; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
   font: inherit; letter-spacing: inherit; text-transform: none; color: inherit;
@@ -1437,7 +1437,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teach
   min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
   font: 600 var(--type-label)/1.3 var(--font-ui); letter-spacing: 0.02em; color: var(--color-accent);
 }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) * { color: inherit; }
+html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ .teacher-door .teacher-actions > :is(button, .take, .save-one) * { color: inherit; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples { order: 23; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .more-examples > summary { min-height: 48px; font: 500 var(--type-control)/1.3 var(--font-ui); color: var(--color-ink-2); }
 
@@ -1492,7 +1492,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionar
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .senses > .dictionary-homographs .dictionary-homograph { min-height: 48px; border-radius: 0; background: none; box-shadow: none; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .example[data-own] { border-bottom: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > :is(button, .take, .save-one) { padding-inline: 0; }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > .save-one, html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .teacher-door .teacher-actions > span { padding: 0; }
+html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ .teacher-door .teacher-actions > .save-one, html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ .teacher-door .teacher-actions > span { padding: 0; }
 
 /* forms and nearby words: the same labelled sections, rows not cards */
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .conj-table { order: 33; margin: 0; padding: 0; background: none; box-shadow: none; }
@@ -1504,7 +1504,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] 
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-group { margin: 0 0 var(--space-3); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head { margin: var(--space-3) 0 var(--space-1); padding: 0; border-top: 0; font: 600 var(--type-caption)/1.4 var(--font-ui); letter-spacing: 0.06em; color: var(--color-muted); }
-html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-head span:first-child { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; color: var(--color-ink); }
+html:not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ [data-sec='nearby'] .sem-head span:first-child { font: 800 var(--type-control)/1.3 var(--font-headword); letter-spacing: 0.06em; color: var(--color-ink); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-row { min-height: 56px; padding: var(--space-2) 2px; border-top: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] .sem-word { font: 800 var(--type-lead)/1.3 var(--font-headword); }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='forms'] { order: 32; }
@@ -1631,7 +1631,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door > * { min-widt
 /* ---- below the block: one sheet of raised paper, as the kanji page's (.kj-book), ruled into sections ----
    Every part under the lacquer block is a grid item; each carries the paper and an inset made of a paper-coloured border,
    so the parts join into one sheet and their rows keep the page's own width. Sources stand on the ground below it. */
-html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :not(h2.headword, .voice-say, p.reading, p.word-lead, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
+html:not(#\#):not(#\#):not(#\#):not(#\#) div#sheet[id] > :where(h2.headword) ~ :not(h2.headword, .voice-say, p.reading, p.word-lead, p.entry-facts, p.depth-basis, .sheet-bar, .scale-thread, .entry-sources) {
   border-inline: var(--space-4) solid var(--tone-raised);
   background-color: var(--tone-raised);
   box-shadow: var(--stroke-hairline) 0 0 var(--color-line), calc(-1 * var(--stroke-hairline)) 0 0 var(--color-line);
@@ -1876,7 +1876,7 @@ html #sheet:has(> p.sent-reader) > :is(p.sent-reader, p.sent-reader-en, div.sent
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-#sheet:has(> p.sent-reader) > p.sent-reader .tok {
+div#sheet[id] > p.sent-reader .tok {
   font-size: inherit;
   max-width: 100%;
   white-space: normal;

@@ -242,7 +242,7 @@ body:not(.zen):is(:not([data-view='drift']):not(:has(#app .kp-study, #app .kp-do
   }
   & > #bunki-reports-root > .br-rail > .br-bug::before { content: none !important; }
   & > #bunki-reports-root > .br-rail > .br-bug > svg { width: 1.3125rem !important; height: 1.3125rem !important; opacity: 1 !important; }
-  & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg * { stroke-width: 2.4 !important; }
+  & > #bunki-reports-root > .br-rail > .br-bug > svg, & > #bunki-reports-root > .br-rail > .br-bug > svg :is(path, circle, line, rect, ellipse, polyline, polygon, g) { stroke-width: 2.4 !important; }
 
   /* Notes stands in the head wherever there is one, as its two neighbours do: the app pins the three to a head only on
      some pages (not on a deck's front page, not beside Look's open panel), and the head is the same on all */
