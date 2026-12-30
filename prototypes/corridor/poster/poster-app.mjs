@@ -785,13 +785,12 @@ export async function mountKanjiPoster(host) {
   }
 
   // Mount Kyoto Kanji Museum Arcade Games Studio (4 playable games, zero automatic FSRS spam!)
-  const games = createPosterGames({
+  const games = createPosterGames(host, {
     joyoCount: () => scopeCounts().joyo,
     root,
     stageEl: el('stage'),
     data,
     audio,
-    host,
     canvasEngine,
     setWallForHunt(orderMode) {
       if (!state.huntSavedState) {
@@ -844,10 +843,9 @@ export async function mountKanjiPoster(host) {
   });
 
   // Mount Sensei's Shibui Atelier (Modal Practice Studio for 音 + all 80 10級 & Jōyō kanji — separate from #stroke-page!)
-  const practice = createPosterPractice({
+  const practice = createPosterPractice(host, {
     root,
     data,
-    host,
     audio,
     openBrushStudio: (ch) => openBrushStudio(ch),
     enrollKanjiExplicitly: (ch) => enrollKanjiExplicitly(ch),

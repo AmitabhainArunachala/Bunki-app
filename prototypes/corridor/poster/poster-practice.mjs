@@ -185,10 +185,9 @@ function isKanjiChar(ch) {
   return (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf);
 }
 
-export function createPosterPractice({
+export function createPosterPractice(host, {
   root,
   data,
-  host,
   audio,
   openBrushStudio,
   enrollKanjiExplicitly,

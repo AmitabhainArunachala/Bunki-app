@@ -161,7 +161,6 @@ const CARRIED = {
   ],
   'the poster and the reference room: where they open': [
     'corridor.js#posterHost > learnerLevel',
-    'poster/poster-app.mjs#mountKanjiPoster > host',
     'poster/poster-app.mjs#mountKanjiPoster > levelFollowed',
     'corridor.js#keepNavigationReturn > pendingReferenceCollection',
   ],
