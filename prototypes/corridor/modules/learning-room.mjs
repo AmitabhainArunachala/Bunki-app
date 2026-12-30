@@ -456,7 +456,7 @@ export function createLearningRoom(host) {
   /** A dictionary word or a kanji of the lesson. Once nothing is being asked it opens whole, as what it is here: 市場調査
    * is one word, never いちば and ちょうさ, and a 人 being studied is the kanji, not the word ひと. */
   function study(node, id, { kind = 'word', block = node, mark = '' } = {}) {
-    if (open()) host.openWord(node, id, { kind, block, mark });
+    if (open()) host.openWord(node, id, { kind, block, mark, reading: kind === 'word' ? host.word(id)?.r : '' });
     else node.textContent = id;
     return node;
   }

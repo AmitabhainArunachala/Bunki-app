@@ -784,6 +784,23 @@ it('a short reading in brackets beside its word gives it away too, a short sound
   expect(host.sentences('丑').map((s) => s.ja)).toEqual(['丑年のうしろの子年。']);
 });
 
+it('a word opens in the reading the lesson taught, also where the quick dictionary leads with another', () => {
+  const doors = [];
+  const host = lessonHost({
+    lookup: (id) => ({ 人: { r: 'じん' }, 電話: { r: 'でんわ' } })[id],
+    kataToHira: String,
+    appendJapaneseLookup: (_, id, context) => doors.push([id, context.reading]),
+  });
+  host.openWord({}, '人', { kind: 'word', reading: 'ひと' });
+  host.openWord({}, '電話', { kind: 'word', reading: 'でんわ' });
+  host.openWord({}, '人', { kind: 'kanji' });
+  expect(doors).toEqual([
+    ['人', 'ひと'],
+    ['電話', undefined],
+    ['人', undefined],
+  ]);
+});
+
 it('the menu on a kanji in a lesson saves that kanji, not a word written the same', () => {
   const text = readFileSync(
     new URL('../prototypes/corridor/modules/dictionary.mjs', import.meta.url),
