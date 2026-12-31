@@ -70,6 +70,9 @@ data. The first group is worth a slice of its own, because a learner meets it on
   04:00 of the learner's clock (`modules/study-day.mjs`). #421 of another session repairs both.
 - **One program will turn red with a newer Chromium:** `prototypes/corridor/tools/verify-prefetch-lifecycle.mjs`, case `real-pagehide-close`, puts an `unload` listener into the page to watch it close. Chromium 159 answers that with an error in the console, and the case allows no error. With the version GitHub uses today (153) it is green. The app itself has no such listener.
 
+- **`type-ruby` counts every text size written as a number, and most of the Wall's stylesheet is written that way.** It is red on `next` with about a thousand such lines. The waiting changes alter five (`kp-atelier-pill`, `kp-chip button`, `kp-chip-clr`, `kp-drill-btn`, `kp-slice-bar`) and add four (`kp-pos-btn > [lang='ja']`, `kp-level-name`, `kp-level-tiers`, the entries of the
+  menu of levels). Whoever brings the Wall onto the app's one ladder of sizes finds them there.
+
 ## Elsewhere in the app, seen in passing
 
 - **The Speak room can swallow what a learner types** (`speak.js`, `paintStatus`): when the tutor's turn ends while they type,
