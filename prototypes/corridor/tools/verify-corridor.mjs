@@ -3138,7 +3138,8 @@ async function main() {
     `${dojoTakenFront} → ${dojoTakenRow.whens.join(' · ')}`);
   await page.evaluate(`document.querySelector('.grade.g-good')?.click()`);
   await page.waitForTimeout(400);
-  const dojoDay = `(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })()`;
+  // the study day runs from 04:00 to 04:00 (modules/study-day.mjs), so before four in the morning it is still yesterday's
+  const dojoDay = `(() => { const d = new Date(); d.setHours(d.getHours() - 4); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })()`;
   await waitForAppRecord(page, (r) => (r.revlog || []).length === 1, { timeout: 8000 }).catch(() => {});
   const dojoTakenAfter = await evaluateAppRecord(page, `(() => {
     const e = record;
@@ -4487,7 +4488,9 @@ async function main() {
     const due = (soon < cap ? soon : new Date(now.getTime() + 90000)).toISOString();
     for (const rec of Object.values(e.srs || {})) Object.assign(rec, { due, state: 3, learning_steps: 0 });
     const p2 = (n) => String(n).padStart(2, '0');
-    const day = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
+    const study = new Date(now); // the study day, from 04:00 to 04:00
+    study.setHours(study.getHours() - 4);
+    const day = study.getFullYear() + '-' + p2(study.getMonth() + 1) + '-' + p2(study.getDate());
     e.stats = e.stats || {};
     e.stats[day] = Object.assign({}, e.stats[day], { nnew: 20 });
     return e;
