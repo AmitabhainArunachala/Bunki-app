@@ -402,6 +402,46 @@ it('sets loading and responsive sizes before the shelf can start a picture reque
   }
 });
 
+it('keeps the shelf controls still when a missing thumbnail has no key kanji', () => {
+  const render = new Function(
+    'window',
+    'el',
+    corridorDeclarations('modules/worlds.mjs', [
+      'storyPictureSource',
+      'storyHeroKanji',
+      'storyPicture',
+    ]) + '\nreturn storyPicture;',
+  );
+  let before = 0;
+  let after = 0;
+  for (const height of [96, 121.75, 109.5]) {
+    let removed = false;
+    const row = { style: {}, getBoundingClientRect: () => ({ height: removed ? 86 : height }) };
+    const frame = {
+      append() {},
+      closest: (selector) => (selector === '.shelf-row' ? row : null),
+      remove() {
+        removed = true;
+      },
+    };
+    const img = {
+      addEventListener(event, fn) {
+        if (event === 'error') this.fail = fn;
+      },
+    };
+    const picture = render({}, (tag) => (tag === 'img' ? img : frame));
+    picture(
+      { picture: { src: 'articles/pictures/bridge.webp' } },
+      { cls: 'story-picture shelf-row-thumb' },
+    );
+    before += row.getBoundingClientRect().height;
+    img.fail();
+    expect(removed).toBe(true);
+    after += Math.max(row.getBoundingClientRect().height, parseFloat(row.style.minBlockSize) || 0);
+  }
+  expect(after).toBe(before);
+});
+
 describe('a whole day', () => {
   it('stands on the shelf, opens through the reader’s own loader, and opens again without a connection', async () => {
     await layDay('2026-01-05', ['bridge', 'shelf-two']);

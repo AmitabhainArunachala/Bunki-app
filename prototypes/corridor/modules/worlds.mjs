@@ -137,7 +137,13 @@ function storyPicture(p, { eager = false, cls = 'story-picture' } = {}) {
   img.loading = eager ? 'eager' : 'lazy';
   img.decoding = 'async';
   // a picture that cannot load gives way to the key kanji, or takes its band with it
-  img.addEventListener('error', () => { if (!kanjiSheet()) frame.remove(); }, { once: true });
+  img.addEventListener('error', () => {
+    if (kanjiSheet()) return;
+    // Keep the shelf doors under the pointer as failed thumbnails give up their space.
+    const row = frame.closest('.shelf-row');
+    if (row) row.style.minBlockSize = row.getBoundingClientRect().height + 'px';
+    frame.remove();
+  }, { once: true });
   if (pic.srcSmall && /^articles\/pictures\/[\w.-]+$/u.test(pic.srcSmall) && pic.wSmall && pic.w) {
     img.sizes = '(max-width: 520px) 100vw, 50vw';
     img.srcset = `data/${pic.srcSmall} ${pic.wSmall}w, data/${pic.src} ${pic.w}w`;
