@@ -1,11 +1,12 @@
 # Where the kanji climb stands
 
-Written 31 December 2026, 06:10 UTC. This page is rewritten every round.
+Written 31 December 2026, 07:16 UTC. This page is rewritten every round.
 
 - **The run is on hold.** At 13:49 UTC on 30 December the coordinator passed on that new building is stopped for now and that only finished repairs go on landing. The owner has not written it in this run's own conversation. The lead asked there and holds until the answer: no new pull request, no new slice, every helper paused with
   its work pushed. Only the owner's own message in the run's conversation ends the hold. The question is number 4 in `FOR-THE-OWNER.md`.
-- **January is open again (31 December, 06:05 UTC).** Another window builds a new kanji app and has laid the waiting branches against it: door, waiting, ties, entry and address collide with it in 13 to 22 files each. It compares every branch with that app: already there, better here and to be taken over, no longer needed, or free to land. The table comes here to be contradicted before anything is
-  decided, and the owner decides. **Until then no pull request goes up for any of them.** `kanji-failing-scripts` collides with nothing and stays the first change of January. What each branch brings a learner, and what in it is worth keeping, stands in `january/one-line-each.md`. The lead's question to the owner about landing them one after the other is withdrawn.
+- **January is being sorted anew (31 December).** Another window builds a new kanji app and has compared the waiting branches with it. Its first order: the seven repaired test programs land first; eight things go into the new app; three land after them; five are undecided. My answer stands in `january/answer-to-the-comparison.md`: the rows I would change, all 88 commits with their branch and order, and the five undecided ones.
+  What each branch brings a learner stands in `january/one-line-each.md`. **The owner decides in the end, and until then no pull request goes up for any of them.** The lead's question to the owner about landing them one after the other is withdrawn.
+- **All 16 at once, for reading and comparing:** branch `claude/kanji-joined`, f990c7347, joined with `next` 24edbe09b, without a pull request.
 - **Nothing more of this run lands this year.** The coordinator had set the last push to 21:00 UTC on 30 December, because the complete run of `next` takes about seven hours. Still to come: the final report by 08:00 UTC on the 31st.
 - **`next` is 24edbe09b.** Since this run's last landing other sessions have landed #418 and #419 (tests of the complete run), #420 (the card of 嗅がす) and #421 (a pinned build tool, and two tests that count the study day). Apart from the three files that the card of 嗅がす changes, the built app is the one of 4c6b93891.
 - **Score: 16 of 55 in this run, 16 of 66 in all.** It is measured on 4c6b93891 (21:27 UTC), on 312aa9593 (01:01) and on c1992ee85 (01:41), whose files are those of `next` today, the whole board each time, with the rows that ask GitHub; none is broken: G01, G02, G03, T01, T02, T04, E04, R03, R04, R05a, R05b, R07, R11, R18, D04, L03. It began at 2.
