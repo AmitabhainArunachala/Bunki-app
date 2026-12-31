@@ -249,7 +249,7 @@ function roomCardRequest(cards) {
  * the keep alone, so what the journal writes stays as the engine made it. */
 function roomCardJournal(journal,learner,cards) {
   if(!['appendAsync','readEntries','sync'].every(name=>typeof journal?.[name]==='function'))return journal;
-  const undos=new Map();
+  const undos=new Map(),undoing=new Map();
   let accepting=Promise.resolve();
   // one acceptance at a time: each reads the serial numbers the one before it gave
   const accept=cmdId=>(accepting=accepting.then(()=>journal.sync({syncIntents:async({entries=[]}={})=>{
@@ -264,19 +264,32 @@ function roomCardJournal(journal,learner,cards) {
       const word=typeof wordOf==='function'?await wordOf().catch(()=>null):null;
       const outcome=await cards.keep({surface:entry.data?.surface||'',lemma:word?.lemma||'',reading:word?.reading||entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
       if(!CARD_KEPT.has(outcome?.status))return;
-      if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
+      // An existing card is not ours to remove. Acknowledge the request's
+      // cancellation so a pending undo cannot override a later request.
+      if(outcome.status==='already-kept')undos.set(entry.cmdId,async()=>true);
+      else if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
       await accept(entry.cmdId);
     } else if(entry?.type==='undo'&&undos.has(entry.data?.targetCmdId)){
       const undo=undos.get(entry.data.targetCmdId);undos.delete(entry.data.targetCmdId);
       if(await undo())await accept(entry.cmdId);
     }
   };
-  return Object.freeze({...journal,async appendAsync(type,data,wordOf) {
+  const append=async(type,data,wordOf)=>{
     const entry=await journal.appendAsync(type,data);
     // bounded: a keep that never answers leaves the entry as written (Pending) and the popover free
     let timer;
     await Promise.race([settle(entry,wordOf).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,10000);})]).finally(()=>clearTimeout(timer));
     return entry;
+  };
+  return Object.freeze({...journal,async appendAsync(type,data,wordOf) {
+    const target=type==='undo'&&data?.targetCmdId;
+    if(!target)return append(type,data,wordOf);
+    if(undoing.has(target))return undoing.get(target);
+    if(!journal.readEntries().some(row=>row.cmdId===target&&row.type==='card-request'))return append(type,data,wordOf);
+    // Share the write as well as the inverse. A failed write can be retried.
+    const task=append(type,data,wordOf).finally(()=>undoing.delete(target));
+    undoing.set(target,task);
+    return task;
   }});
 }
 

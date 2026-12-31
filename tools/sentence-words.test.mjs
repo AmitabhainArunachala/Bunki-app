@@ -3681,3 +3681,102 @@ test('a dictionary that could not be reached leaves the Save held, and the next 
   await bar.answer();
   assert.deepEqual(bar.look(), ['博士号', false]);
 });
+
+// Use the real Study journal. Only Bunki's final keep is simulated, with a
+// distinct inverse for an addition and none for a word the learner already had.
+async function roomRequestFixture(keep) {
+  const { createStandaloneIntentJournal } =
+    await import('../prototypes/corridor/study-engine-adapter.mjs');
+  const { acceptIntentEntries } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs');
+  const { roomCardJournal } = vm.runInNewContext(
+    corridorDeclarations('decks/player/shared-mount.mjs', ['CARD_KEPT', 'roomCardJournal']) +
+      ';({ roomCardJournal })',
+    {
+      acceptIntentEntries,
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+    },
+  );
+  const learner = 'room-request-test';
+  const disk = new Map();
+  const storage = {
+    getItem: (key) => disk.get(key) ?? null,
+    setItem: (key, value) => disk.set(key, value),
+  };
+  const journal = createStandaloneIntentJournal({
+    learner,
+    installId: 'test-device',
+    storageKey: 'test-intents',
+    storage,
+  });
+  const room = roomCardJournal(journal, learner, { keep });
+  const save = () =>
+    room.appendAsync('card-request', {
+      surface: '期待',
+      reading: 'きたい',
+      contextTaskKey: 'passage',
+      contextSentence: '期待した。',
+    });
+  const undo = (targetCmdId) => room.appendAsync('undo', { targetCmdId });
+  return { journal, save, undo };
+}
+
+test('Undo of a request for an existing word leaves the word alone and the next request active', async () => {
+  const saved = new Set(['期待']);
+  const { journal, save, undo } = await roomRequestFixture(async ({ surface }) => {
+    assert(saved.has(surface));
+    return { status: 'already-kept' };
+  });
+  try {
+    const first = await save();
+    await undo(first.cmdId);
+    assert(saved.has('期待'));
+    const again = await save();
+    const projection = journal.readProjection();
+    const [request] = Object.values(projection.cardRequests);
+    assert.equal(request.cmdId, again.cmdId);
+    assert.equal(request.status, 'requested');
+    assert.equal(projection.pendingCount, 0);
+    assert.equal(projection.entryCount, 3);
+  } finally {
+    journal.dispose();
+  }
+});
+
+test('two presses during one Study Room undo share one journal entry and one inverse', async () => {
+  let calls = 0,
+    release,
+    entered;
+  const started = new Promise((resolve) => {
+    entered = resolve;
+  });
+  const wait = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { journal, save, undo } = await roomRequestFixture(async () => ({
+    status: 'created',
+    undo: async () => {
+      calls += 1;
+      entered();
+      await wait;
+      return true;
+    },
+  }));
+  try {
+    const { cmdId } = await save();
+    const first = undo(cmdId);
+    await started;
+    const second = undo(cmdId);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    assert.equal(a.cmdId, b.cmdId);
+    assert.equal(calls, 1);
+    const projection = journal.readProjection();
+    assert.equal(projection.entryCount, 2);
+    assert.equal(projection.pendingCount, 0);
+    assert.equal(Object.values(projection.cardRequests)[0].status, 'cancelled');
+  } finally {
+    journal.dispose();
+  }
+});
