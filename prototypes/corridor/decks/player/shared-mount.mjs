@@ -249,7 +249,7 @@ function roomCardRequest(cards) {
  * the keep alone, so what the journal writes stays as the engine made it. */
 function roomCardJournal(journal,learner,cards) {
   if(!['appendAsync','readEntries','sync'].every(name=>typeof journal?.[name]==='function'))return journal;
-  const undos=new Map(),undoing=new Map();
+  const undos=new Map(),undoing=new Map(),keeping=new Set();
   let accepting=Promise.resolve();
   // one acceptance at a time: each reads the serial numbers the one before it gave
   const accept=cmdId=>(accepting=accepting.then(()=>journal.sync({syncIntents:async({entries=[]}={})=>{
@@ -264,14 +264,19 @@ function roomCardJournal(journal,learner,cards) {
       const word=typeof wordOf==='function'?await wordOf().catch(()=>null):null;
       // Reading Encounters can offer Undo while the passage is still loading.
       // Only an undo of this exact command cancels its keep, even after a new request.
+      const cancelling=undoing.get(entry.cmdId);
+      if(cancelling)await cancelling.catch(()=>{}); // a refused write leaves this request live
       if(journal.readEntries().some(row=>row?.type==='undo'&&row.data?.targetCmdId===entry.cmdId))return;
-      const outcome=await cards.keep({surface:entry.data?.surface||'',lemma:word?.lemma||'',reading:word?.reading||entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
-      if(!CARD_KEPT.has(outcome?.status))return;
-      // An existing card is not ours to remove. Acknowledge the request's
-      // cancellation so a pending undo cannot override a later request.
-      if(outcome.status==='already-kept')undos.set(entry.cmdId,{undo:async()=>true});
-      else if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome);
-      await accept(entry.cmdId);
+      keeping.add(entry.cmdId);
+      try {
+        const outcome=await cards.keep({surface:entry.data?.surface||'',lemma:word?.lemma||'',reading:word?.reading||entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
+        if(!CARD_KEPT.has(outcome?.status))return;
+        // An existing card is not ours to remove. Acknowledge the request's
+        // cancellation so a pending undo cannot override a later request.
+        if(outcome.status==='already-kept')undos.set(entry.cmdId,{undo:async()=>true});
+        else if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome);
+        await accept(entry.cmdId);
+      } finally {keeping.delete(entry.cmdId);}
     } else if(entry?.type==='undo'&&undos.has(entry.data?.targetCmdId)){
       const {undo}=undos.get(entry.data.targetCmdId);undos.delete(entry.data.targetCmdId);
       if(await undo())await accept(entry.cmdId);
@@ -288,6 +293,9 @@ function roomCardJournal(journal,learner,cards) {
     const target=type==='undo'&&data?.targetCmdId;
     if(!target)return append(type,data,wordOf);
     if(undoing.has(target))return undoing.get(target);
+    // The bounded UI wait can end while Bunki is still writing. Until the
+    // outcome is known, no inverse can establish that this card is ours.
+    if(keeping.has(target))throw Error('bunki-card-undo-unavailable');
     const prior=journal.readEntries().find(row=>row?.cmdId===target);
     if(prior?.type!=='card-request')return append(type,data,wordOf);
     // A reopened room no longer holds the exact inverse of a successful

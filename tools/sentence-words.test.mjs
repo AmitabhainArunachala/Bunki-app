@@ -3684,7 +3684,7 @@ test('a dictionary that could not be reached leaves the Save held, and the next 
 
 // Use the real Study journal. Only Bunki's final keep is simulated, with a
 // distinct inverse for an addition and none for a word the learner already had.
-async function roomRequestFixture(keep, disk = new Map()) {
+async function roomRequestFixture(keep, disk = new Map(), wrap = (journal) => journal) {
   const { createStandaloneIntentJournal } =
     await import('../prototypes/corridor/study-engine-adapter.mjs');
   const { acceptIntentEntries } =
@@ -3709,7 +3709,7 @@ async function roomRequestFixture(keep, disk = new Map()) {
     storageKey: 'test-intents',
     storage,
   });
-  const room = roomCardJournal(journal, learner, { keep });
+  const room = roomCardJournal(wrap(journal), learner, { keep });
   const save = (wordOf) =>
     room.appendAsync(
       'card-request',
@@ -3947,6 +3947,120 @@ test('Undo while the passage loads cancels only that request, even after another
       assert.equal(journal.readEntries().length, replace ? 3 : 2);
     } finally {
       release();
+      journal.dispose();
+    }
+  }
+});
+
+test('Undo waits for ownership of an in-flight Study keep before any cancellation', async () => {
+  for (const prior of [false, true]) {
+    let entered, release;
+    const started = new Promise((resolve) => {
+      entered = resolve;
+    });
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    let saved = prior,
+      calls = 0,
+      removals = 0;
+    const { journal, save, undo } = await roomRequestFixture(async () => {
+      if (++calls === 1) {
+        entered();
+        await held;
+      }
+      if (saved) return { status: 'already-kept' };
+      saved = true;
+      return {
+        status: 'created',
+        undo: async () => {
+          removals++;
+          saved = false;
+          return true;
+        },
+      };
+    });
+    try {
+      const saving = save();
+      await started;
+      const [first] = journal.readEntries();
+      const active = () => Object.values(journal.readProjection().cardRequests)[0];
+      try {
+        await assert.rejects(undo(first.cmdId), /bunki-card-undo-unavailable/);
+        assert.equal(active().status, 'requested');
+        assert.deepEqual(journal.readEntries(), [first]);
+      } finally {
+        release();
+        await saving;
+      }
+      assert.equal(active().durability, 'durable');
+      assert.equal(saved, true);
+      await undo(first.cmdId);
+      assert.equal(saved, prior);
+      assert.equal(removals, prior ? 0 : 1);
+      assert.equal(active().status, 'cancelled');
+      const next = await save();
+      assert.equal(active().status, 'requested');
+      assert.equal(active().cmdId, next.cmdId);
+      assert.equal(active().durability, 'durable');
+      assert.equal(journal.readProjection().pendingCount, 0);
+      assert.equal(saved, true);
+      assert.equal(calls, 2);
+    } finally {
+      journal.dispose();
+    }
+  }
+});
+
+test('a pending Study undo wins the lookup race unless its write fails', async () => {
+  for (const refused of [false, true]) {
+    const reading = Promise.withResolvers();
+    const word = Promise.withResolvers();
+    const writing = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let keeps = 0;
+    const { journal, save, undo } = await roomRequestFixture(
+      async () => {
+        keeps++;
+        return { status: 'created' };
+      },
+      new Map(),
+      (base) => ({
+        ...base,
+        async appendAsync(type, data) {
+          if (type === 'undo') {
+            writing.resolve();
+            await release.promise;
+            if (refused) throw Error('undo-write-refused');
+          }
+          return base.appendAsync(type, data);
+        },
+      }),
+    );
+    try {
+      const saving = save(async () => {
+        reading.resolve();
+        return word.promise;
+      });
+      await reading.promise;
+      const [first] = journal.readEntries();
+      const cancelling = undo(first.cmdId);
+      await writing.promise;
+      word.resolve({ lemma: '期待' });
+      await tick();
+      const whileWriting = keeps;
+      release.resolve();
+      if (refused) await assert.rejects(cancelling, /undo-write-refused/);
+      else await cancelling;
+      await saving;
+      assert.equal(whileWriting, 0);
+      assert.equal(keeps, refused ? 1 : 0);
+      const [request] = Object.values(journal.readProjection().cardRequests);
+      assert.equal(request.status, refused ? 'requested' : 'cancelled');
+      assert.equal(journal.readEntries().length, refused ? 1 : 2);
+      if (refused) assert.equal(request.durability, 'durable');
+    } finally {
+      release.resolve();
       journal.dispose();
     }
   }
