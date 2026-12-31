@@ -407,7 +407,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K010',
     phase: 'browser',
-    name: 'when storage refuses the write, the card stays (1/N), the ledger is unchanged and the page says 保存できませんでした',
+    name: 'when storage refuses the write, the card stays (1/N), the ledger is unchanged and the page shows the admission’s refusal line (the mark could not be written, HOOKS-SPEC §3.3), with no backup prompt',
     dynamic: false,
   },
   {
@@ -785,7 +785,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K078',
     phase: 'browser',
-    name: 'tap: the study pages carry the gloss map of their own deck (bunki-cloze-gloss), still no tokens, their popover and no entry-sheet builder',
+    name: 'standalone executed bundle inventory: exact own-deck gloss data, no token side bundle; popover/no-sheet behavior is K076',
     dynamic: false,
   },
   {
@@ -821,7 +821,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K085',
     phase: 'browser',
-    name: 'c) 英訳 is the target sentence only (not the passage); 漢字 closed on a 語 card; 類語 absent on a new card; other passages are titles only',
+    name: 'c) 英訳 is the whole passage with the target sentence marked in it (the owner’s must M11); 漢字 closed on a 語 card; 類語 absent on a new card; other passages are titles only',
     dynamic: false,
   },
   {
@@ -857,7 +857,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K091',
     phase: 'browser',
-    name: 'c) a passage with no matched sentence (km-109-m05) keeps the 英訳 fold in its place, saying 未対応, never the whole translation',
+    name: 'c) a passage with no matched sentence (km-109-m05) keeps the 英訳 fold in its place, with the whole translation (M11)',
     dynamic: false,
   },
   {
@@ -1164,7 +1164,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K145',
     phase: 'browser',
-    name: '集中道場 lists 私の文脈, N2, N1, 専門, 言葉の鉱脈・MCD and ・文, 文脈札, and the saved-word queue',
+    name: '集中道場 lists 私の文脈, N2, N1, 専門, わたしの言葉, 言葉の鉱脈・MCD and ・文, 文脈札, and the saved-word queue',
     dynamic: false,
   },
   {
@@ -1212,7 +1212,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K153',
     phase: 'browser',
-    name: '4-choice mode: four words, one tap answers and grades',
+    name: '4-choice mode: four words, one tap answers, and nothing in the ledger changes',
     dynamic: false,
   },
   {

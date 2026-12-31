@@ -104,13 +104,13 @@ export const RETAINED_CASES = Object.freeze({
     // INT-VH (2026-10-19): the lead's ruling e9b020ee (on 09c9239d, after this roster's 384d4a70 review) replaced the
     // 320 px scroll rows and their control: under 360 px the bar yields its Learn door to the tab bar and its seven doors
     // stand whole; at 390 the Learn door stands in the bar; the control gives it back at 320 and the bar no longer fits
-    'reader navigation · 320px unselected: seven doors stand whole, each 44 px and its own target, Learn in the tab bar, the page 320 wide',
+    'reader navigation · 320px unselected: six doors stand whole, each 44 px and its own target, Learn in the tab bar, the page 320 wide',
     // INT-VH (merge 2): Hfix-1A's one Save on screen (item 4): with the stage up, the bar's Save steps aside in its own slot
-    "reader navigation · 320px selected: six doors stand whole around the bar's Save, which steps aside in its own slot while the stage's Save is the one, each 44 px and its own target, Learn in the tab bar, the page 320 wide",
+    "reader navigation · 320px selected: five doors stand whole around the bar's Save, which steps aside in its own slot while the stage's Save is the one, each 44 px and its own target, Learn in the tab bar, the page 320 wide",
     'reader navigation · 390px unselected controls remain reachable',
-    'reader navigation · 390px the Learn door stands in the bar: it yields to the tab bar only under 360 px',
+    'reader navigation · 390px Learn and Today remain reachable in the tab bar',
     'reader navigation · 390px selected controls remain reachable',
-    'reader navigation · a 320px bar given its Learn door back no longer stands whole, and the page stays 320 wide',
+    'reader navigation · a 320px bar crowded by an extra Learn button no longer stands whole, and the page stays 320 wide',
     'reader navigation · an undersized clipped control fails both geometry and the 44px sweep',
     // INT-VH (merge 2): Hfix-1A item 18, Save pressed while the meaning is "…" (the corridor gate is Chromium's)
     'Hfix-1A · 18 · chromium · pending-save.during · Saved ✓ pressed while the meaning is "…" opens its menu; the meaning then arrives in place, the card and menu kept (5 of 5 on cold pages)',
@@ -130,7 +130,8 @@ export const RETAINED_CASES = Object.freeze({
     'PWA · the worker answers offline duty, and the https guard kept it out of this run',
     'ひとこと · the note lands in the obslog through the guarded boundary',
     'ひとこと · a reload later the note still stands in the tray',
-    'reader · with no approved recording no listen mark is drawn and nothing offers to play',
+    'reader · the voice layer offers a single listen control',
+    'reader · with no voice layer or approved recording no listen mark is drawn and nothing offers to play',
     'the variant strip exposes all four open decisions, the v1.1 depth toggle and the drift tap ladder',
     'language law · navigation is English by default (a learner can steer)',
     'v1.2 · the language toggle reads exactly EN | 日本語',
@@ -172,7 +173,7 @@ export const RETAINED_CASES = Object.freeze({
     'pool · thousands of untaken compounds, banded and typed',
     'draw · a batch of 20 spreads bands, no head kanji repeats',
     'the probe room keeps the zen glass',
-    'a missed probe saves an unstarted card and one observation without changing review',
+    'a missed probe saves a card that waits in Today, and one observation, with no grade',
     'dojo · a taken card keeps its honest next-due intervals',
     'dojo · grading the taken card writes the deck — FSRS record, revlog row, one new-card slot',
     'dojo · a never-taken card promises no schedule — every seal stamps practice',
@@ -284,7 +285,7 @@ export const RETAINED_CASES = Object.freeze({
     'R3-D · the probes leave no console errors',
     'R4-C · the trail counts this item’s own encounters, not the ledger’s',
     'R4-C · the last row is said in the learner’s own terms',
-    'R4-C · practice is counted as evidence and named as evidence, never mastery',
+    'R4-C · practice is counted, and called no more than practice',
     'R4-C · reading the ledger writes nothing to the deck',
     'R4-C · the rest pill prints small and takes a whole finger',
     'R4-C · a press at the target’s edge rests the card and never falls through to the row',
