@@ -1027,6 +1027,9 @@ export function installVoiceLayer(host) {
     prime();
     // a read of the article that was playing and was ended in this same tap (the word box's 音: the app ends the read
     // before the word is said) yields to the word and takes itself up again when the word ends (yieldEnded)
+    // Word and sentence speakers mounted inside a lookup bypass the app's stopPassageRead prelude.
+    // Hand off the same sentence and pause state before the seam replaces either the read or a prior word.
+    if (!automatic && toggle && readerBusy() && host.view?.() === 'reader' && button?.closest?.('#mini, #sheet')) readerApi.stop();
     const yieldFrom = automatic ? null : reader.justStopped;
     reader.justStopped = null;
     // `find`: the same control of the same word after the app has drawn its screen again (anchorOf)
