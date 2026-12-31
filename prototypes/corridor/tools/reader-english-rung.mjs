@@ -81,7 +81,14 @@ export async function observeEnglish({ expected, arm, trigger, now = () => perfo
     try {
       const work = Promise.resolve().then(operation);
       const value = bounded ? await Promise.race([work, new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new EnglishRungError('deadline')), left);
+        // Timers can wake before their fractional delay. Only the original
+        // monotonic deadline decides when a stalled operation has expired.
+        const expire = () => {
+          const rest = deadline - now();
+          if (active && rest > 0) timer = setTimeout(expire, Math.ceil(rest));
+          else reject(new EnglishRungError('deadline'));
+        };
+        timer = setTimeout(expire, Math.ceil(left));
       })]) : await work;
       remaining();
       return value;
@@ -110,10 +117,14 @@ export async function observeEnglish({ expected, arm, trigger, now = () => perfo
         // A final frame drains mutation records and catches same-task transient changes.
         await call(() => monitor.frame ? monitor.frame() : sleep(16));
         const final = await sample();
-        if (judgeEnglishSnapshot(final, expected)) return {
-          ...final, elapsedMs: now() - started, totalDeadlineMs: ENGLISH_DEADLINE_MS,
-          armedBeforeTrigger: true, actionSettled: true, selectionAttempts: 1,
-        };
+        if (judgeEnglishSnapshot(final, expected)) {
+          const finished = now();
+          if (finished >= deadline) throw new EnglishRungError('deadline');
+          return {
+            ...final, elapsedMs: finished - started, totalDeadlineMs: ENGLISH_DEADLINE_MS,
+            armedBeforeTrigger: true, actionSettled: true, selectionAttempts: 1,
+          };
+        }
       }
       await call(() => sleep(Math.min(16, remaining())));
     }

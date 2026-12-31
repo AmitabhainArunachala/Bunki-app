@@ -111,6 +111,46 @@ test('setup, trigger and final-frame time all spend the original deadline', asyn
   }), error => error.code === 'deadline');
   assert.equal(triggers, 1); assert.equal(closed, true);
 });
+for (const finish of ['before', 'at', 'late', 'stalled']) {
+  test('an early English timer still honors the first deadline: ' + finish, async t => {
+    let time = 0, triggered = false, closed = 0;
+    const timers = new Set();
+    t.mock.method(globalThis, 'setTimeout', (fn, delay) => {
+      const timer = { fn, delay }; timers.add(timer); return timer;
+    });
+    t.mock.method(globalThis, 'clearTimeout', timer => timers.delete(timer));
+    const wake = () => {
+      assert.equal(timers.size, 1);
+      const [timer] = timers;
+      timers.delete(timer);
+      timer.fn();
+    };
+    const result = observeEnglish({ expected: CONTROL_EXPECTATION, now: () => time,
+      arm: async () => {
+        time = 2500.25;
+        return {
+          read: () => triggered ? syntheticEnglishSnapshot() : syntheticEnglishBaseline(CONTROL_EXPECTATION),
+          frame: () => {}, close: () => { closed++; },
+        };
+      },
+      trigger: async () => {
+        triggered = true;
+        time = 4999.959;
+        wake();
+        assert.equal(timers.size, 1, 'an early callback must rearm the timer');
+        assert.equal([...timers][0].delay, 1, 'only the remaining fraction is pending');
+        if (finish === 'before') { time = 4999.99; return; }
+        time = finish === 'late' ? 5000.01 : 5000;
+        if (finish === 'stalled') { wake(); return new Promise(() => {}); }
+        // Completion can beat a delayed timeout callback, never the deadline.
+      },
+    });
+    if (finish === 'before') assert.equal((await result).elapsedMs, 4999.99);
+    else await assert.rejects(result, e => e.code === 'deadline' && e.elapsedMs >= 5000 && e.totalDeadlineMs === 5000);
+    assert.equal(closed, 1);
+    assert.equal(timers.size, 0);
+  });
+}
 test('arming cannot begin after the English was already shown', () => {
   assert.throws(() => judgeEnglishSnapshot(syntheticEnglishSnapshot(), CONTROL_EXPECTATION, { baseline: true }), /not-armed-before-trigger/u);
 });
