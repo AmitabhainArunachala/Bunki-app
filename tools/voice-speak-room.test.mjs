@@ -353,7 +353,7 @@ describe('only the current listening request may keep a microphone', () => {
       requests[index].grant({ getTracks: () => [track] });
       return track;
     };
-    return { app: sandbox, st, requests, grant };
+    return { app: sandbox, st, requests, grant, lift };
   };
 
   for (const edge of ['enter', 'exit', 'hidden']) {
@@ -431,6 +431,290 @@ describe('only the current listening request may keep a microphone', () => {
       expect([before, stream.readyState, !!st.take]).toEqual(['ended', 'ended', false]);
     });
   }
+
+  for (const edge of [
+    'same',
+    'duplicate',
+    'enter',
+    'back',
+    'bridge',
+    'fresh',
+    'end',
+    'leave',
+    'no-flush',
+  ]) {
+    it('the last audio chunk belongs to its original exercise, ' + edge, async () => {
+      const { app, st, grant, lift } = micRoom();
+      app.core = await import('../prototypes/corridor/speak-core.mjs');
+      vm.runInContext(['onBridge', 'back'].map(lift).join(';\n'), app);
+      app.paintRing = app.paintBridgeHint = () => {};
+      const sent = [];
+      app.startTurn = (input) => {
+        sent.push(input.wav.length);
+        return true;
+      };
+      st.requests = new Set();
+      st.session.remember = [];
+      if (edge === 'back') app.onShadow();
+      const pending = app.startListening();
+      const track = grant(0);
+      await pending;
+      const { port } = st.take.node;
+      port.onmessage({ data: { pcm: new Float32Array(7200) } });
+      const finishing = app.finishTake();
+      expect(track.readyState).toBe('ended');
+      if (edge === 'duplicate') app.onRing();
+      if (edge === 'enter' || edge === 'no-flush') app.onShadow();
+      if (edge === 'back') app.back();
+      if (edge === 'bridge') app.onBridge();
+      if (edge === 'end') await app.onEnd();
+      if (edge === 'leave') app.leaveSession();
+      if (edge === 'fresh') {
+        app.document.hidden = true;
+        app.onVisibility();
+        app.document.hidden = false;
+        const fresh = app.startListening();
+        grant(1);
+        await fresh;
+      }
+      if (edge !== 'no-flush') port.onmessage({ data: { last: true } });
+      await finishing;
+      expect(sent).toHaveLength(['same', 'duplicate'].includes(edge) ? 1 : 0);
+      if (edge === 'fresh') expect([st.phase, !!st.take]).toEqual(['listening', true]);
+      if (edge === 'enter') expect(st.shadow.mine).toBe(null);
+    });
+  }
+
+  it('sending text releases a pending microphone before the typed turn starts', async () => {
+    const { app, st, grant, lift } = micRoom();
+    vm.runInContext(lift('startTurn'), app);
+    const graph = Promise.withResolvers(),
+      reached = Promise.withResolvers();
+    app.ensureWorklet = () => {
+      reached.resolve();
+      return graph.promise;
+    };
+    app.paintStatus = () => {};
+    const pending = app.startListening();
+    const track = grant(0);
+    await reached.promise;
+    const seen = [];
+    app.turn = async () => {
+      seen.push(track.readyState);
+    };
+    expect(app.startTurn({ typed: 'こんにちは' })).toBe(true);
+    expect(seen).toEqual(['ended']);
+    graph.resolve();
+    await pending;
+    expect(st.take).toBeFalsy();
+  });
+
+  it('a microphone that returns clears its missing-device message', async () => {
+    const { app, st, requests, grant } = micRoom();
+    app.setStatus = (kind) => {
+      st.status = kind && { kind };
+    };
+    const pending = app.startListening();
+    requests[0].deny({ name: 'NotFoundError' });
+    await pending;
+    expect(st.status.kind).toBe('mic-missing');
+    const retry = app.startListening();
+    grant(1);
+    await retry;
+    expect([st.status, st.typeOnly]).toEqual([null, false]);
+  });
+
+  for (const edge of ['same', 'new-target', 'end']) {
+    it('late answers stay with their own Shadow line, ' + edge, async () => {
+      const { app, st, lift } = micRoom();
+      vm.runInContext(lift('turn'), app);
+      st.requests = new Set();
+      st.session.remember = [];
+      const reply = Promise.withResolvers();
+      app.brain = () => reply.promise;
+      const targets = [];
+      app.shadowResult = () => targets.push(st.shadow?.line.text);
+      app.onShadow({ text: 'こんにちは' });
+      const turn = app.turn({});
+      if (edge === 'new-target') app.onShadow({ text: 'こんばんは' });
+      if (edge === 'end') await app.onEnd();
+      reply.resolve({ turn: {} });
+      await turn;
+      expect(targets).toEqual(edge === 'same' ? ['こんにちは'] : []);
+    });
+  }
+
+  it('switching Shadow targets during audio decoding leaves the next ring usable', async () => {
+    const { app, st, lift } = micRoom();
+    app.core = await import('../prototypes/corridor/speak-core.mjs');
+    vm.runInContext(lift('shadowResult'), app);
+    const decoded = Promise.withResolvers();
+    st.ctx.decodeAudioData = () => decoded.promise;
+    app.onShadow({ text: 'こんにちは', heardAudio: { clips: [{ bytes: new Uint8Array(1) }] } });
+    st.phase = 'thinking';
+    const result = app.shadowResult(
+      { heardKana: 'こんにちは', targetKana: 'こんにちは' },
+      null,
+      {},
+    );
+    app.onShadow({ text: 'こんばんは' });
+    decoded.resolve({});
+    await result;
+    expect([st.phase, st.shadow.result]).toEqual(['rest', null]);
+  });
+
+  it('a completed opening is kept quiet when Shadow is already in front', async () => {
+    const { app, st, lift } = micRoom();
+    vm.runInContext(lift('openLine'), app);
+    st.session.lines = [];
+    st.scene = { id: 'free' };
+    st.waitingForOpening = true;
+    st.phase = 'thinking';
+    app.brain = async () => ({ turn: { reply: { text: 'こんにちは' } } });
+    app.addLine = (line) => {
+      st.session.lines.push(line);
+      return line;
+    };
+    app.nextXid = () => 1;
+    app.row = () => ({});
+    const gate = Promise.withResolvers(),
+      writing = Promise.withResolvers();
+    app.host.commitTurn = () => {
+      writing.resolve();
+      return gate.promise;
+    };
+    let voices = 0;
+    app.speakThenListen = () => {
+      voices++;
+    };
+    const opening = app.openLine('ring');
+    await writing.promise;
+    app.onShadow();
+    gate.resolve({ ok: true });
+    expect(await opening).toBe(true);
+    expect([voices, st.phase, st.waitingForOpening]).toEqual([0, 'rest', false]);
+  });
+
+  it('the previous reply cannot reopen the ring while a typed turn is waiting', async () => {
+    const { app, st, lift } = micRoom();
+    vm.runInContext(lift('startTurn'), app);
+    const voice = Promise.withResolvers();
+    app.host.sayLine = () => voice.promise;
+    app.turn = async () => {
+      st.phase = 'thinking';
+    };
+    app.paintStatus = () => {};
+    const earlier = app.speakThenListen(st.session.lines[0]);
+    expect(st.phase).toBe('speaking');
+    expect(app.startTurn({ typed: 'こんにちは' })).toBe(true);
+    voice.resolve({ state: 'done' });
+    await earlier;
+    expect(st.phase).toBe('thinking');
+  });
+
+  it('a failed typed turn restores its draft without undoing a newer Shadow choice', async () => {
+    const { app, st, lift } = micRoom();
+    app.core = await import('../prototypes/corridor/speak-core.mjs');
+    vm.runInContext(lift('typedForm'), app);
+    let submit, restore;
+    app.el = () => ({
+      setAttribute() {},
+      append(...nodes) {
+        this.children = nodes;
+      },
+      addEventListener(_, fn) {
+        submit = fn;
+      },
+    });
+    const form = app.typedForm();
+    st.typedFormEl = form;
+    app.startTurn = ({ restoreDraft }) => {
+      restore = restoreDraft;
+      return true;
+    };
+    form.children[0].value = 'こんにちは';
+    submit({ preventDefault() {} });
+    app.onShadow();
+    restore();
+    expect([form.children[0].value, st.mode]).toEqual(['こんにちは', 'shadow']);
+  });
+
+  it('a refused English line after End remains in its Shadow field', async () => {
+    const { app, st, lift } = micRoom();
+    app.core = await import('../prototypes/corridor/speak-core.mjs');
+    vm.runInContext(['typedForm', 'turn', 'paintStatus'].map(lift).join(';\n'), app);
+    let submit, attempt;
+    app.el = () => ({
+      setAttribute() {},
+      append(...nodes) {
+        this.children = nodes;
+      },
+      addEventListener(_, fn) {
+        submit = fn;
+      },
+    });
+    app.els.status = {
+      dataset: {},
+      replaceChildren() {},
+      append(node) {
+        this.visible = node;
+      },
+    };
+    st.typeOnly = true;
+    st.session.ended = true;
+    app.onShadow();
+    const form = app.typedForm();
+    st.typedFormEl = form;
+    const calls = [];
+    app.brain = async (request) => calls.push(request);
+    app.startTurn = (input) => {
+      attempt = app.turn(input);
+      return true;
+    };
+    form.children[0].value = 'Question';
+    submit({ preventDefault() {} });
+    await attempt;
+    app.paintStatus();
+    expect(calls).toHaveLength(0);
+    expect([form.children[0].value, st.mode]).toEqual(['Question', 'shadow']);
+    expect(app.els.status.visible).toBe(form);
+  });
+
+  it('a live typed Bridge answer is recorded without replacing the selected Shadow target', async () => {
+    const { app, st, lift } = micRoom();
+    vm.runInContext(lift('turn'), app);
+    let saved;
+    Object.assign(st.session, { plants: [], reached: [], remember: [] });
+    st.scene = { id: 'free' };
+    app.onShadow();
+    const target = st.shadow;
+    st.mode = 'bridge';
+    Object.assign(app, {
+      brain: async () => ({
+        turn: {
+          heard: 'Question',
+          reply: { text: 'こんにちは' },
+          used: [],
+          reached: [],
+          remember: [],
+          corrections: [],
+        },
+      }),
+      addLine: (line) => line,
+      nextXid: () => 1,
+      row: (role, content) => ({ role, content }),
+      transport: () => ({ lock: {} }),
+      paintScript() {},
+    });
+    app.host.commitTurn = async (rows) => {
+      saved = JSON.parse(rows.at(-1).content);
+      return { ok: true };
+    };
+    await app.turn({ typed: 'Question' });
+    expect([saved.kind, saved.mode, st.mode]).toEqual(['turn', 'bridge', 'shadow']);
+    expect(st.shadow).toBe(target);
+    expect(target.result).toBe(null);
+  });
 
   for (const active of [true, false]) {
     it(
